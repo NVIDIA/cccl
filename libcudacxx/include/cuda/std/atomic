@@ -70,12 +70,14 @@ struct atomic : public __atomic_impl<_Tp>
 
   using value_type = _Tp;
 
+  using __base _CCCL_NODEBUG = __atomic_impl<_Tp>;
+
   _CCCL_HOST_DEVICE_API constexpr atomic() noexcept
-      : __atomic_impl<_Tp>()
+      : __base()
   {}
 
   _CCCL_HOST_DEVICE_API constexpr atomic(_Tp __d) noexcept
-      : __atomic_impl<_Tp>(__d)
+      : __base(__d)
   {}
 
   atomic(const atomic&)                     = delete;
@@ -100,6 +102,8 @@ struct atomic_ref : public __atomic_ref_impl<_Tp>
 {
   using value_type = remove_cv_t<_Tp>;
 
+  using __base _CCCL_NODEBUG = __atomic_ref_impl<_Tp>;
+
   static constexpr size_t required_alignment = sizeof(_Tp);
 
   static constexpr bool is_always_lock_free = __atomic_ref_impl<_Tp>::is_always_lock_free;
@@ -110,7 +114,7 @@ struct atomic_ref : public __atomic_ref_impl<_Tp>
                 "std::atomic_ref<volatile T> requires T to be always lock-free (P3323R1)");
 
   _CCCL_HOST_DEVICE_API inline explicit atomic_ref(_Tp& __ref)
-      : __atomic_ref_impl<_Tp>(__ref)
+      : __base(__ref)
   {}
 
   _CCCL_TEMPLATE(class _T2 = _Tp)
