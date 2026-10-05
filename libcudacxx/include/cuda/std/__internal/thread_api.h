@@ -66,6 +66,26 @@
 #  define _CCCL_UNSUPPORTED_THREAD_API
 #endif // no thread API
 
+// Native mutex follows the thread API selected above, and only when that platform's header can be included.
+// A blocking host lock wins over the CUDA ticket lock. nvc++ sets _CCCL_DEVICE_COMPILATION() while it still
+// compiles host code, so it keeps the platform lock.
+#if _CCCL_HAS_THREAD_API(PTHREAD) && __has_include(<pthread.h>) && !_CCCL_COMPILER(NVRTC) \
+  && !(_CCCL_DEVICE_COMPILATION() && !_CCCL_CUDA_COMPILER(NVHPC))
+#  define _CCCL_NATIVE_MUTEX_PTHREAD() 1
+#else // ^^^ pthread host lock ^^^ / vvv no pthread host lock vvv
+#  define _CCCL_NATIVE_MUTEX_PTHREAD() 0
+#endif // no pthread host lock
+
+#if _CCCL_HAS_THREAD_API(WIN32) && __has_include(<windows.h>) && !_CCCL_NATIVE_MUTEX_PTHREAD() \
+  && !_CCCL_COMPILER(NVRTC) && !(_CCCL_DEVICE_COMPILATION() && !_CCCL_CUDA_COMPILER(NVHPC))
+#  define _CCCL_NATIVE_MUTEX_SRWLOCK() 1
+#else // ^^^ Win32 host lock ^^^ / vvv no Win32 host lock vvv
+#  define _CCCL_NATIVE_MUTEX_SRWLOCK() 0
+#endif // no Win32 host lock
+
+#define _CCCL_NATIVE_MUTEX(_BACKEND) _CCCL_NATIVE_MUTEX_##_BACKEND()
+#define _CCCL_HAS_NATIVE_MUTEX() (_CCCL_NATIVE_MUTEX(PTHREAD) || _CCCL_NATIVE_MUTEX(SRWLOCK))
+
 #ifndef __STDCPP_THREADS__
 #  define __STDCPP_THREADS__ 1
 #endif // __STDCPP_THREADS__
