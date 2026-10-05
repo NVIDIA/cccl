@@ -32,7 +32,7 @@
 
 constexpr cuda::std::once_flag global_flag{};
 
-static_assert(sizeof(global_flag) >= sizeof(::cuda::std::__cccl_mutex_t), "");
+static_assert(sizeof(global_flag) == sizeof(unsigned int), "");
 
 static_assert(cuda::std::is_same_v<cuda::std::once_flag, cuda::once_flag<>>, "");
 static_assert(cuda::std::is_same_v<cuda::std::once_flag, cuda::once_flag<cuda::thread_scope_system>>, "");

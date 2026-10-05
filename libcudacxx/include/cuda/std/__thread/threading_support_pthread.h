@@ -20,6 +20,9 @@
 #  pragma system_header
 #endif // no system header
 
+// Defines `__cccl_mutex_t`. An unknown pthread ABI disables the native lock and selects the ticket lock.
+#include <cuda/std/__thread/threading_support_fallback.h>
+
 #if _CCCL_NATIVE_MUTEX(PTHREAD)
 
 #  include <nv/target>

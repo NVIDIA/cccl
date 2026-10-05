@@ -30,12 +30,17 @@
 // glibc/musl pthread mutex and SRWLOCK_INIT.
 #if _CCCL_HAS_THREAD_API(PTHREAD)
 // glibc LP64 sizes from `sysdeps/{x86,aarch64}/nptl/bits/pthreadtypes-arch.h`:
-// `__SIZEOF_PTHREAD_MUTEX_T` is 40 on x86_64 and 48 on aarch64. CCCL hosts are those two.
+// `__SIZEOF_PTHREAD_MUTEX_T` is 40 on x86_64 and 48 on aarch64.
 // `_CCCL_OS(LINUX)` also matches Apple, Android, QNX, and NVRTC, which do not use these sizes.
 #  if _CCCL_OS(LINUX) && !_CCCL_OS(APPLE) && !_CCCL_OS(ANDROID) && !_CCCL_OS(QNX) && _CCCL_HOST_ARCH(X86_64)
 #    define _CCCL_MUTEX_ABI_BYTES 40
 #  elif _CCCL_OS(LINUX) && !_CCCL_OS(APPLE) && !_CCCL_OS(ANDROID) && !_CCCL_OS(QNX) && _CCCL_HOST_ARCH(ARM64)
 #    define _CCCL_MUTEX_ABI_BYTES 48
+#  else
+// Apple, Android, QNX, MinGW, and other libcs do not use the glibc sizes above. Keep the ticket lock.
+#    define _CCCL_MUTEX_ABI_BYTES 8
+#    undef _CCCL_NATIVE_MUTEX_PTHREAD
+#    define _CCCL_NATIVE_MUTEX_PTHREAD() 0
 #  endif
 #elif _CCCL_HAS_THREAD_API(WIN32)
 #  define _CCCL_MUTEX_ABI_BYTES 8
