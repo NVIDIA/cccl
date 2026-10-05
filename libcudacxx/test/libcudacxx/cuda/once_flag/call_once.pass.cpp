@@ -66,7 +66,15 @@ TEST_HOST_DEVICE_FUNC void test()
     cuda::std::call_once(*flag, count_call{calls});
     cuda::std::call_once(*flag, count_call{calls});
   };
-  concurrent_agents_launch(caller, caller);
+  // thread_scope_thread synchronizes a thread only with itself.
+  if constexpr (Flag::_Scope == cuda::thread_scope_thread)
+  {
+    execute_on_main_thread(caller);
+  }
+  else
+  {
+    concurrent_agents_launch(caller, caller);
+  }
 
   execute_on_main_thread([&] {
     assert(*calls == 1);

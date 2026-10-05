@@ -20,6 +20,9 @@
 #  pragma system_header
 #endif // no system header
 
+// Defines `__cccl_mutex_t` so this header can be included on its own.
+#include <cuda/std/__thread/threading_support_fallback.h>
+
 #if _CCCL_NATIVE_MUTEX(SRWLOCK)
 
 #  include <nv/target>
@@ -30,8 +33,8 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-static_assert(sizeof(__cccl_mutex_t) == sizeof(void*), "mutex storage must match SRWLOCK");
-static_assert(alignof(__cccl_mutex_t) == alignof(void*), "mutex storage must match SRWLOCK");
+static_assert(sizeof(__cccl_mutex_t) >= sizeof(::SRWLOCK), "mutex storage must contain SRWLOCK");
+static_assert(alignof(__cccl_mutex_t) >= alignof(::SRWLOCK), "mutex storage must be aligned for SRWLOCK");
 
 _CCCL_HOST_API inline void __cccl_mutex_lock_host(__cccl_mutex_t* __mutex)
 {

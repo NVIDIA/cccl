@@ -23,6 +23,7 @@
 // UNSUPPORTED: force-tile
 // error: asm statement is not supported
 
+#include <cuda/std/atomic>
 #include <cuda/std/cassert>
 #include <cuda/std/mutex>
 
@@ -31,12 +32,12 @@
 #include "test_macros.h"
 
 cuda::std::mutex blocking_mutex;
-int blocking_ready        = 0;
+cuda::std::atomic<int> blocking_ready{0};
 int blocking_held_by_main = 1;
 
 void blocking_lock()
 {
-  blocking_ready = 1;
+  blocking_ready.store(1);
   blocking_mutex.lock();
   assert(blocking_held_by_main == 0);
   blocking_mutex.unlock();
@@ -66,7 +67,7 @@ int main(int, char**)
 {
   blocking_mutex.lock();
   std::thread worker(blocking_lock);
-  while (blocking_ready == 0)
+  while (blocking_ready.load() == 0)
   {
   }
   blocking_held_by_main = 0;

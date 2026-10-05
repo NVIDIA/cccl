@@ -80,7 +80,15 @@ TEST_HOST_DEVICE_FUNC void test()
     section();
     section();
   };
-  concurrent_agents_launch(worker, worker);
+  // thread_scope_thread synchronizes a thread only with itself.
+  if constexpr (Mutex::_Scope == cuda::thread_scope_thread)
+  {
+    execute_on_main_thread(worker);
+  }
+  else
+  {
+    concurrent_agents_launch(worker, worker);
+  }
 
   execute_on_main_thread([&] {
     assert(*counter == 0);
