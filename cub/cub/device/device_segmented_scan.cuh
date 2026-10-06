@@ -122,7 +122,7 @@ private:
     TuningEnvT)
   {
     using accum_t = detail::segmented_scan::deduced_accum_t<ScanOpT, InitValueT, detail::it_value_t<InputIteratorT>>;
-    using default_policy_selector_t = detail::segmented_scan::policy_selector_from_types<accum_t>;
+    using default_policy_selector_t = detail::segmented_scan::policy_selector_from_types<accum_t, InputIteratorT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedScanPolicy, default_policy_selector_t>;
     return _CUB::detail::segmented_scan::dispatch<EnforceInclusive>(

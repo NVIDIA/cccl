@@ -473,7 +473,9 @@ private:
     using default_policy_selector = detail::reduce_by_key::policy_selector_from_types<
       ::cuda::std::__accumulator_t<ReductionOpT, detail::it_value_t<ValuesInputIteratorT>>,
       detail::non_void_value_t<UniqueOutputIteratorT, detail::it_value_t<KeysInputIteratorT>>,
-      detail::it_value_t<ValuesInputIteratorT>>;
+      detail::it_value_t<ValuesInputIteratorT>,
+      KeysInputIteratorT,
+      ValuesInputIteratorT>;
     return _CUB::detail::dispatch_with_env_validation_and_tuning<default_policy_selector>(
       d_temp_storage,
       temp_storage_bytes,
