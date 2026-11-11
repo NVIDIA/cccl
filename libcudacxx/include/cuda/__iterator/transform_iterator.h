@@ -235,14 +235,14 @@ public:
   }
 
 #ifndef _CCCL_DOXYGEN_INVOKED
-  //! @brief Rebuilds the stored iterator in place over the storage at @p __ptr.
-  //! @param[in] __ptr The address of the storage that replaces the storage this iterator reads from.
+  //! @brief Rebuilds the stored iterator in place over the storage at @p __ptrs.
+  //! @param[in] __ptrs The addresses of the storage that replaces the storage this iterator reads from.
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Tp)
-  _CCCL_REQUIRES(__iter_can_rebind<_Iter, _Tp>)
-  _CCCL_API constexpr void __rebind(_Tp* __ptr)
+  _CCCL_TEMPLATE(class... _Tps)
+  _CCCL_REQUIRES(__iter_can_rebind<_Iter, ::cuda::std::tuple<_Tps*...>>)
+  _CCCL_API constexpr void __rebind(const ::cuda::std::tuple<_Tps*...>& __ptrs)
   {
-    ::cuda::__rebind_iterator_adaptor(__iter(), __ptr);
+    ::cuda::__rebind_iterator_adaptor(__iter(), __ptrs);
   }
 #endif // !_CCCL_DOXYGEN_INVOKED
 

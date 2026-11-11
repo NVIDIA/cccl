@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/__fwd/iterator.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/std/__concepts/equality_comparable.h>
 #include <cuda/std/__concepts/totally_ordered.h>
 #include <cuda/std/__iterator/concepts.h>
@@ -190,6 +191,23 @@ public:
   [[nodiscard]] _CCCL_API constexpr const _Index& __index() const noexcept
   {
     return __index_;
+  }
+
+  //! @brief Returns the raw pointers of the storage behind the index iterator, see __unwrap_iterator_adaptor. The
+  //! permuted iterator is accessed randomly, so it is not unwrapped.
+  [[nodiscard]] _CCCL_API constexpr auto __unwrap() const
+  {
+    return ::cuda::__unwrap_iterator_adaptor(__index_);
+  }
+
+  //! @brief Rebuilds the index iterator in place over the storage at @p __ptrs.
+  //! @param[in] __ptrs The addresses of the storage that replaces the storage the index iterator reads from.
+  _CCCL_EXEC_CHECK_DISABLE
+  _CCCL_TEMPLATE(class... _Tps)
+  _CCCL_REQUIRES(__iter_can_rebind<_Index, ::cuda::std::tuple<_Tps*...>>)
+  _CCCL_API constexpr void __rebind(const ::cuda::std::tuple<_Tps*...>& __ptrs)
+  {
+    ::cuda::__rebind_iterator_adaptor(__index_, __ptrs);
   }
   //! @endcond
 
