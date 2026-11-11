@@ -34,6 +34,9 @@
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
+#include <cuda/std/__concepts/concept_macros.h>
+
 // Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
 #ifdef empty_bases
 #  pragma push_macro("empty_bases")
@@ -158,6 +161,17 @@ public:
       : super_t(rhs.base())
       , m_element_iterator(rhs.m_element_iterator)
   {}
+
+  //! @brief Rebuilds the index iterator in place. The element iterator is accessed randomly, so it is kept, over the
+  //! storage at @p ptrs.
+  //! @param[in] ptrs The addresses of the storage that replaces the storage this iterator reads its indices from.
+  _CCCL_TEMPLATE(class... Ts)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<IndexIterator, ::cuda::std::tuple<Ts*...>>)
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  _CCCL_HOST_DEVICE_API void __rebind(const ::cuda::std::tuple<Ts*...>& ptrs)
+  {
+    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptrs);
+  }
 
   //! \cond
 

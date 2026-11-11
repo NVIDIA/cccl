@@ -16,6 +16,9 @@
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
+#include <cuda/std/__concepts/concept_macros.h>
+
 THRUST_NAMESPACE_BEGIN
 namespace detail
 {
@@ -43,6 +46,16 @@ public:
   _CCCL_HOST_DEVICE_API explicit tagged_iterator(Iterator x)
       : super_t(x)
   {}
+
+  //! @brief Rebuilds the stored iterator in place over the storage at @p ptrs.
+  //! @param[in] ptrs The addresses of the storage that replaces the storage this iterator accesses.
+  _CCCL_TEMPLATE(class... Ts)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Iterator, ::cuda::std::tuple<Ts*...>>)
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  _CCCL_HOST_DEVICE_API void __rebind(const ::cuda::std::tuple<Ts*...>& ptrs)
+  {
+    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptrs);
+  }
 };
 
 //! \p make_tagged_iterator creates a \p tagged_iterator from a \c Iterator with system tag \c Tag.

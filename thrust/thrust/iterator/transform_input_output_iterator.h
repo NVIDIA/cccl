@@ -23,6 +23,8 @@
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/invoke.h>
 
 THRUST_NAMESPACE_BEGIN
@@ -187,6 +189,16 @@ public:
       , input_function(input_function)
       , output_function(output_function)
   {}
+
+  //! @brief Rebuilds the stored iterator in place over the storage at @p ptrs.
+  //! @param[in] ptrs The addresses of the storage that replaces the storage this iterator reads from and writes to.
+  _CCCL_TEMPLATE(class... Ts)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Iterator, ::cuda::std::tuple<Ts*...>>)
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  _CCCL_HOST_DEVICE_API void __rebind(const ::cuda::std::tuple<Ts*...>& ptrs)
+  {
+    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptrs);
+  }
 
   //! \cond
 

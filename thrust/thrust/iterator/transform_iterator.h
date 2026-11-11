@@ -288,14 +288,14 @@ public:
     return m_f;
   }
 
-  //! @brief Rebuilds the stored iterator in place over the storage at @p ptr.
-  //! @param[in] ptr The address of the storage that replaces the storage this iterator reads from.
-  _CCCL_TEMPLATE(class T)
-  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Iterator, T>)
+  //! @brief Rebuilds the stored iterator in place over the storage at @p ptrs.
+  //! @param[in] ptrs The addresses of the storage that replaces the storage this iterator reads from.
+  _CCCL_TEMPLATE(class... Ts)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Iterator, ::cuda::std::tuple<Ts*...>>)
   // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
-  _CCCL_HOST_DEVICE_API void __rebind(T* ptr)
+  _CCCL_HOST_DEVICE_API void __rebind(const ::cuda::std::tuple<Ts*...>& ptrs)
   {
-    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptr);
+    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptrs);
   }
 
   //! \cond
