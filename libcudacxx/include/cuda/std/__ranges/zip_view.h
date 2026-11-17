@@ -96,7 +96,7 @@ struct __zv_functors
     [[nodiscard]] _CCCL_API static constexpr auto __get_min(_Sizes&&... __tuple_sizes) noexcept
     {
       using __size_type = make_unsigned_t<common_type_t<_Sizes...>>;
-      return ::cuda::std::ranges::min({static_cast<__size_type>(__tuple_sizes)...});
+      return (::cuda::std::ranges::min) ({static_cast<__size_type>(__tuple_sizes)...});
     }
 
     template <class... _Types>

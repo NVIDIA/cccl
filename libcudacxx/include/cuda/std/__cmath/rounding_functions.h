@@ -101,14 +101,14 @@ template <class _Integer>
 {
   const __float128 __r = ::cuda::std::__rint_fp128(__x);
   // -min() is a power of two, so the bounds are exact
-  constexpr __float128 __bound = -static_cast<__float128>(numeric_limits<_Integer>::min());
+  constexpr __float128 __bound = -static_cast<__float128>((numeric_limits<_Integer>::min)());
   if (__r >= -__bound && __r < __bound)
   {
     return static_cast<_Integer>(__r);
   }
   // The result is unspecified for NaN and out of range values. Avoid the undefined conversion and return min(), as
   // the x86 conversion instructions do
-  return numeric_limits<_Integer>::min();
+  return (numeric_limits<_Integer>::min)();
 }
 
 // llround and lround are defined before round
@@ -119,14 +119,14 @@ template <class _Integer>
 {
   const __float128 __r = ::cuda::std::round(__x);
   // -min() is a power of two, so the bounds are exact
-  constexpr __float128 __bound = -static_cast<__float128>(numeric_limits<_Integer>::min());
+  constexpr __float128 __bound = -static_cast<__float128>((numeric_limits<_Integer>::min)());
   if (__r >= -__bound && __r < __bound)
   {
     return static_cast<_Integer>(__r);
   }
   // The result is unspecified for NaN and out of range values, and converting them is undefined, so return min() like
   // the x86 conversion instructions do
-  return numeric_limits<_Integer>::min();
+  return (numeric_limits<_Integer>::min)();
 }
 #endif // _CCCL_HAS_FLOAT128()
 

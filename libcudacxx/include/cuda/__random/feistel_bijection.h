@@ -59,8 +59,10 @@ public:
   template <class _RNG>
   _CCCL_HOST_DEVICE_API __feistel_bijection(uint64_t __num_elements, _RNG&& __gen)
       : __feistel_bijection(
-          static_cast<uint64_t>(::cuda::std::max(
-            8, ::cuda::std::bit_width(::cuda::std::max(static_cast<uint64_t>(1), __num_elements) - 1))),
+          static_cast<uint64_t>(
+            (::cuda::std::max) (8,
+                                ::cuda::std::bit_width(
+                                  (::cuda::std::max) (static_cast<uint64_t>(1), __num_elements) - 1))),
           __from_total_bits_tag{})
   {
     ::cuda::std::uniform_int_distribution<uint32_t> __dist{}; // NOLINT(misc-const-correctness)

@@ -246,18 +246,18 @@ template <class _Tp>
   // NOLINTEND(bugprone-branch-clone)
   if (__fp == FP_INFINITE)
   {
-    return numeric_limits<int>::max();
+    return (numeric_limits<int>::max)();
   }
 
   constexpr auto __fmt = __fp_format_of_v<_Tp>;
   const int __exp      = ::cuda::std::__fp_get_exp(__x);
   if (__exp > __fp_exp_max_v<__fmt>)
   {
-    return numeric_limits<int>::max();
+    return (numeric_limits<int>::max)();
   }
   if (__exp < __fp_exp_min_v<__fmt>)
   {
-    return numeric_limits<int>::min();
+    return (numeric_limits<int>::min)();
   }
   return __exp;
 }

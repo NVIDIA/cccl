@@ -63,7 +63,7 @@ template <class _Tp>
   {
     return false;
   }
-  return __x > numeric_limits<_Tp>::max() || __x < numeric_limits<_Tp>::lowest();
+  return __x > (numeric_limits<_Tp>::max)() || __x < numeric_limits<_Tp>::lowest();
 }
 
 [[nodiscard]] _CCCL_API constexpr bool isinf(float __x) noexcept

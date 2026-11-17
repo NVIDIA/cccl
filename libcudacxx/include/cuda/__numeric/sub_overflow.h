@@ -341,7 +341,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
       // Then, there are two cases depending on the sign of the rhs
       using _SignedCommonAll          = make_signed_t<common_type_t<_Common, _ActualResult>>;
       const auto __sub                = ::cuda::__sub_as_unsigned<_SignedCommonAll>(__lhs, __rhs);
-      constexpr auto __result_min     = numeric_limits<_ActualResult>::min();
+      constexpr auto __result_min     = (numeric_limits<_ActualResult>::min)();
       const auto __is_out_of_range    = ::cuda::std::cmp_less(__sub, __result_min);
       const auto __sub_ret            = static_cast<_ActualResult>(__sub);
       const bool __rhs_less_than_zero = !is_unsigned_v<_Rhs> && __rhs < _Rhs{0};
@@ -357,8 +357,8 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
         //   because the sum is always representable
         // * if sizeof(_ActualResult) < sizeof(_Rhs) and _Rhs is unsigned, we can still use the signed common type
         //   if rhs <= result_max because the sum is always representable, e.g. INT_MIN + uint64_t{UINT_MAX} = INT_MAX
-        constexpr auto __signed_min = numeric_limits<_ActualResult>::min();
-        constexpr auto __result_max = numeric_limits<make_signed_t<_ActualResult>>::max();
+        constexpr auto __signed_min = (numeric_limits<_ActualResult>::min)();
+        constexpr auto __result_max = (numeric_limits<make_signed_t<_ActualResult>>::max)();
         if (sizeof(_ActualResult) >= sizeof(_Rhs)
             || is_signed_v<_Rhs> || ::cuda::std::cmp_less_equal(__rhs, __result_max))
         {
@@ -385,7 +385,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
     using _UnsignedCommonAll     = make_unsigned_t<common_type_t<_Common, _ActualResult>>;
     const auto __sub             = ::cuda::__sub_as_unsigned<_UnsignedCommonAll>(__lhs, __rhs);
     const auto __sub_ret         = static_cast<_ActualResult>(__sub);
-    constexpr auto __result_max  = numeric_limits<_ActualResult>::max();
+    constexpr auto __result_max  = (numeric_limits<_ActualResult>::max)();
     const auto __is_out_of_range = ::cuda::std::cmp_greater(__sub, __result_max);
     const bool __is_rhs_ge_zero  = is_unsigned_v<_Rhs> || __rhs >= 0;
     if (__is_rhs_ge_zero || __is_out_of_range) // rhs >= 0 -> lhs - rhs < lhs -> no overflow
@@ -395,7 +395,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
     // lhs >= 0 && rhs < 0 -> lhs - rhs > result_max? -> lhs > result_max + rhs
     {
       using _Up                     = make_unsigned_t<common_type_t<_Rhs, _ActualResult>>;
-      constexpr auto __unsigned_max = numeric_limits<_ActualResult>::max();
+      constexpr auto __unsigned_max = (numeric_limits<_ActualResult>::max)();
       const auto __sum              = ::cuda::__add_as_unsigned<_Up>(__unsigned_max, __rhs);
       const bool __is_overflow      = ::cuda::std::cmp_greater(__lhs, __sum);
       return overflow_result<_ActualResult>{__sub_ret, __is_overflow};
