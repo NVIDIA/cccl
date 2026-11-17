@@ -460,7 +460,7 @@ public:
           while (keep_going && x0 < t0)
           {
             const size_t pad_pos = row_pad_base + x0;
-            const size_t seg     = ::cuda::std::min(t0 - x0, s - (pad_pos % s));
+            const size_t seg     = (::cuda::std::min) (t0 - x0, s - (pad_pos % s));
             push((ind + x0) * elemsize, seg * elemsize, owner(pos4(x0, x1, x2, x3))); // pos4 widens to ssize_t; dims
                                                                                       // may exceed INT_MAX
             x0 += seg;
@@ -512,7 +512,7 @@ public:
       if (place_leaves_[k].extent > 1)
       {
         const auto stride = static_cast<size_t>(place_leaves_[k].stride);
-        s                 = (s == 0) ? stride : ::cuda::std::min(s, stride);
+        s                 = (s == 0) ? stride : (::cuda::std::min) (s, stride);
       }
     }
     return s;
@@ -610,7 +610,7 @@ public:
           cur_block++;
           continue;
         }
-        const size_t chunk = ::cuda::std::min(byte_len, block_end - byte_start);
+        const size_t chunk = (::cuda::std::min) (byte_len, block_end - byte_start);
         bool found         = false;
         for (auto& e : hist)
         {
@@ -702,7 +702,7 @@ public:
       const size_t first = start / block_size_bytes;
       // the last run's tail may end mid-block; the block is still pure
       const size_t count =
-        (::cuda::std::min(start + len, total_bytes) - start + block_size_bytes - 1) / block_size_bytes;
+        ((::cuda::std::min) (start + len, total_bytes) - start + block_size_bytes - 1) / block_size_bytes;
       runs.push_back(block_run{o, first, count});
       return true;
     });

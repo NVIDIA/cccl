@@ -166,7 +166,7 @@ public:
   int max_prereq_id() const
   {
     int res = read_prereq.max_prereq_id();
-    res     = ::cuda::std::max(res, write_prereq.max_prereq_id());
+    res     = (::cuda::std::max) (res, write_prereq.max_prereq_id());
     return res;
   }
 
