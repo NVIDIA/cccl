@@ -36,6 +36,18 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_COMPILER(MSVC) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_COMPILER(MSVC) && defined(min)
+#if _CCCL_COMPILER(MSVC) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_COMPILER(MSVC) && defined(max)
+
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 //! @class philox_engine
@@ -546,6 +558,15 @@ using philox4x64 =
   philox_engine<uint_fast64_t, 64, 4, 10, 0xCA5A826395121157, 0x9E3779B97F4A7C15, 0xD2E7470EE14C6C93, 0xBB67AE8584CAA73B>;
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

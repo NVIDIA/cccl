@@ -71,7 +71,9 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr size_t __write_request(size_t __code_units) noexcept
   {
     const auto __result =
-      (__code_units_written_ < __max_size_) ? ::cuda::std::min(__code_units, __max_size_ - __code_units_written_) : 0;
+      (__code_units_written_ < __max_size_)
+        ? (::cuda::std::min) (__code_units, __max_size_ - __code_units_written_)
+        : 0;
     __code_units_written_ += __code_units;
     return __result;
   }
@@ -296,7 +298,7 @@ public:
     do
     {
       __prepare_write(__n);
-      const auto __chunk = ::cuda::std::min(__n, __available());
+      const auto __chunk = (::cuda::std::min) (__n, __available());
       ::cuda::std::copy_n(__first, __chunk, __ptr_ + __size_);
       __size_ += __chunk;
       __first += __chunk;
@@ -334,7 +336,7 @@ public:
     do
     {
       __prepare_write(__n);
-      const auto __chunk = ::cuda::std::min(__n, __available());
+      const auto __chunk = (::cuda::std::min) (__n, __available());
       ::cuda::std::transform(__first, __first + __chunk, __ptr_ + __size_, __operation);
       __size_ += __chunk;
       __first += __chunk;
@@ -363,7 +365,7 @@ public:
     do
     {
       __prepare_write(__n);
-      const auto __chunk = ::cuda::std::min(__n, __available());
+      const auto __chunk = (::cuda::std::min) (__n, __available());
       ::cuda::std::fill_n(__ptr_ + __size_, __chunk, __value);
       __size_ += __chunk;
       __n -= __chunk;

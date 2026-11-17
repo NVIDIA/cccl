@@ -57,7 +57,7 @@ struct __simd_abs_generator
     }
     else if constexpr (is_integral_v<__result_t>)
     {
-      _CCCL_ASSERT(__x >= -numeric_limits<__result_t>::max(),
+      _CCCL_ASSERT(__x >= -(numeric_limits<__result_t>::max)(),
                    "cuda::std::simd::abs precondition: each element must be greater than the minimum value");
       return (__x < __result_t{0}) ? static_cast<__result_t>(-__x) : __x;
     }
