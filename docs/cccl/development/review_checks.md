@@ -290,10 +290,11 @@ resolution, and numerical behavior.
 
 Flag an unparenthesized call to a function literally named `max`/`min` (e.g.
 `std::numeric_limits<T>::max()`), and any new member or trait named `max`/`min`. On Windows,
-`<windows.h>` defines `max`/`min` as function-like macros, breaking such code. Headers sandwiched
-between `<cuda/std/__cccl/prologue.h>`/`epilogue.h` (libcudacxx, cudax) are safe; everywhere else
-(CUB, Thrust, tests, examples), require the macro-safe spelling `(std::numeric_limits<T>::max)()`
-and prefer other member names. Candidate for a pre-commit grep.
+`<windows.h>` defines `max`/`min` as function-like macros, breaking such code; CI misses it because
+CCCL's CMake defines `NOMINMAX` for MSVC. The prologue does not protect them: only headers that
+push and undefine `min`/`max` locally, like `<cuda/std/__limits/numeric_limits.h>`, are safe.
+Everywhere else, require the macro-safe spelling `(std::numeric_limits<T>::max)()` and prefer
+other member names. Candidate for a pre-commit grep.
 
 ## perf.benchmark-exec-tag-sync-without-sync-call (important, nvbench benchmark harness `state.exec(...)` calls)
 
