@@ -70,7 +70,7 @@ def _metadata(content: bytes, version: str | None) -> None:
         )
     if metadata.get("Requires-Python") != ">=3.10":
         raise SystemExit("The standalone package requires Python >=3.10")
-    if set(metadata.get_all("Provides-Extra", [])) != {"cu13", "test"}:
+    if set(metadata.get_all("Provides-Extra", [])) != {"bench", "cu13", "test"}:
         raise SystemExit("Unexpected standalone package extras")
     requirements = [Requirement(r) for r in metadata.get_all("Requires-Dist", [])]
     names = {canonicalize_name(r.name) for r in requirements}
