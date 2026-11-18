@@ -40,6 +40,7 @@ dynamic = ["version"]
 readme = { file = "README.md", content-type = "text/markdown" }
 
 [project.optional-dependencies]
+bench = ["cuda-bench[cu13,compare]>=0.3.0"]
 cu13 = [
   # On Linux, CuTe DSL 4.9 links with an embedded CUDA 13.4 nvJitLink that
   # rejects LTO-IR produced by NVRTC 13.5+, so cap NVRTC below 13.5 there.
