@@ -85,10 +85,10 @@ struct __fn
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Ip)
   _CCCL_REQUIRES(__unqualified_iter_move<_Ip>)
-  [[nodiscard]] _CCCL_API constexpr decltype(auto)
-  _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(noexcept(iter_move(::cuda::std::forward<_Ip>(__i))))
+  [[nodiscard]] _CCCL_API constexpr decltype(auto) _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(
+    noexcept(iter_move(::cuda::std::forward<_Ip>(__i)))) // NOLINT(cccl-avoid-adl)
   {
-    return iter_move(::cuda::std::forward<_Ip>(__i));
+    return iter_move(::cuda::std::forward<_Ip>(__i)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE

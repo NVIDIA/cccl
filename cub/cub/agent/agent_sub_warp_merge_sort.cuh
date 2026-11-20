@@ -114,13 +114,15 @@ class AgentSubWarpSort
         // Need to explicitly cast to float for SM <= 52.
         if constexpr (IsDescending)
         {
-          NV_IF_ELSE_TARGET(
-            NV_PROVIDES_SM_53, (return __hgt(lhs, rhs);), (return __half2float(lhs) > __half2float(rhs);));
+          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
+                            (return __hgt(lhs, rhs);), // NOLINT(cccl-avoid-adl)
+                            (return __half2float(lhs) > __half2float(rhs);));
         }
         else
         {
-          NV_IF_ELSE_TARGET(
-            NV_PROVIDES_SM_53, (return __hlt(lhs, rhs);), (return __half2float(lhs) < __half2float(rhs);));
+          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
+                            (return __hlt(lhs, rhs);), // NOLINT(cccl-avoid-adl)
+                            (return __half2float(lhs) < __half2float(rhs);));
         }
       }
       else
@@ -131,13 +133,15 @@ class AgentSubWarpSort
         // Need to explicitly cast to float for SM < 80.
         if constexpr (IsDescending)
         {
-          NV_IF_ELSE_TARGET(
-            NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return __bfloat162float(lhs) > __bfloat162float(rhs);));
+          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
+                            (return __hgt(lhs, rhs);),
+                            (return __bfloat162float(lhs) > __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
         }
         else
         {
-          NV_IF_ELSE_TARGET(
-            NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return __bfloat162float(lhs) < __bfloat162float(rhs);));
+          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
+                            (return __hlt(lhs, rhs);),
+                            (return __bfloat162float(lhs) < __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
         }
       }
       else
@@ -163,7 +167,9 @@ class AgentSubWarpSort
     if constexpr (::cuda::std::is_same_v<T, __half>)
     {
       // Need to explicitly cast to float for SM <= 52.
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __heq(lhs, rhs);), (return __half2float(lhs) == __half2float(rhs);));
+      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
+                        (return __heq(lhs, rhs);), // NOLINT(cccl-avoid-adl)
+                        (return __half2float(lhs) == __half2float(rhs);));
     }
     else
 #endif // _CCCL_HAS_NVFP16()
@@ -171,8 +177,9 @@ class AgentSubWarpSort
       if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
     {
       // Need to explicitly cast to float for SM < 80.
-      NV_IF_ELSE_TARGET(
-        NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return __bfloat162float(lhs) == __bfloat162float(rhs);));
+      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
+                        (return __heq(lhs, rhs);),
+                        (return __bfloat162float(lhs) == __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVBF16()
@@ -268,23 +275,23 @@ public:
       }();
 
       WarpLoadKeysT(storage.load_keys).Load(keys_input, keys, segment_size, oob_default);
-      __syncwarp(warp_merge_sort.get_member_mask());
+      ::__syncwarp(warp_merge_sort.get_member_mask());
 
       if (!KEYS_ONLY)
       {
         WarpLoadItemsT(storage.load_items).Load(values_input, values, segment_size);
 
-        __syncwarp(warp_merge_sort.get_member_mask());
+        ::__syncwarp(warp_merge_sort.get_member_mask());
       }
 
       warp_merge_sort.Sort(keys, values, BinaryOpT{}, segment_size, oob_default);
-      __syncwarp(warp_merge_sort.get_member_mask());
+      ::__syncwarp(warp_merge_sort.get_member_mask());
 
       WarpStoreKeysT(storage.store_keys).Store(keys_output, keys, segment_size);
 
       if (!KEYS_ONLY)
       {
-        __syncwarp(warp_merge_sort.get_member_mask());
+        ::__syncwarp(warp_merge_sort.get_member_mask());
         WarpStoreItemsT(storage.store_items).Store(values_output, values, segment_size);
       }
     }

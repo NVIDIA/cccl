@@ -126,7 +126,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x);
+        return __habs(__x); // NOLINT(cccl-avoid-adl)
       }
     }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -135,7 +135,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x);
+        return __habs(__x); // NOLINT(cccl-avoid-adl)
       }
     }
 #endif // _LIBCUDACXX_HAS_NVBF16()

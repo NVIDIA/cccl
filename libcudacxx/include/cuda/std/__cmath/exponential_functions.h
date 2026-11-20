@@ -111,7 +111,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _Tp exp(_Tp __x) noexcept
 {
   {
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({ // NOLINT(cccl-avoid-adl)
                         float __xf = ::cuda::std::__nvfp16_to_float(__x);
                         __xf       = ::expf(__xf);
                         auto __ret_repr =
@@ -141,7 +141,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp(__x);),
+    (return hexp(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::expf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -375,7 +375,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp2(__x);),
+    (return hexp2(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::exp2f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
