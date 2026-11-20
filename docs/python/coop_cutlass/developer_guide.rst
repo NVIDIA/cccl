@@ -788,6 +788,7 @@ exists, add the entry to its ``configurations`` list:
          "env": {
            "PYTHONPATH": "${workspaceFolder}/python/cuda_coop_cutlass",
            "CUDA_COOP_CUTLASS_CCCL_ROOT": "${workspaceFolder}",
+           "CUDA_COOP_CUTLASS_AOT_MODE": "off",
            "CUDA_COOP_CUTLASS_SOURCE_DUMP_DIR": "${workspaceFolder}/build/coop-cutlass-debug-sources"
          }
        }
@@ -796,10 +797,9 @@ exists, add the entry to its ``configurations`` list:
 
 ``justMyCode: false`` permits stepping into library code. ``PYTHONPATH`` and
 ``CUDA_COOP_CUTLASS_CCCL_ROOT`` select this checkout's Python sources and
-C++ headers. ``cute.compile`` explicitly requests CuTe compilation. When run
-as a script, the example also selects a new temporary provider-cache
-directory and removes it on exit. A new process with that empty provider
-cache lets each debug session reach NVRTC.
+C++ headers. ``CUDA_COOP_CUTLASS_AOT_MODE=off`` disables pack selection for
+the debug session. The script creates a fresh temporary provider cache, so
+the first ``cute.compile`` reaches NVRTC. The script removes the cache on exit.
 
 On a machine with several GPUs, add ``CUDA_VISIBLE_DEVICES`` to ``env``.
 Use the toolkit configured for your compatible compiler environment.
@@ -1021,7 +1021,7 @@ and start a new debug session. From a terminal, the equivalent is:
 
 .. code-block:: bash
 
-   python docs/python/coop_cutlass/debugger_walkthrough.py --algorithm transpose
+   CUDA_COOP_CUTLASS_AOT_MODE=off python docs/python/coop_cutlass/debugger_walkthrough.py --algorithm transpose
 
 The kernel, launch dimensions, and expected output are unchanged. At the
 plan stop, ``ALGORITHM`` now selects ``::cub::BLOCK_LOAD_TRANSPOSE`` or
@@ -1078,12 +1078,12 @@ If a breakpoint does not stop
   the first ``import cuda.coop.cutlass``, whether CuTe or the package is
   imported first. A failed validation raises an import error. Read it
   before investigating later compiler stops.
-* If NVRTC is skipped, restart the complete script. Its temporary provider
-  cache is created only under ``if __name__ == "__main__"``. Check that
-  the provider directory is new and that you set the breakpoint before
-  ``cute.compile``. A stop in ``_jit_bundle()`` can show a
-  provider-cache hit. The backend writes the source dump before it
-  looks up a cached provider, so a dump appears whether or not NVRTC ran.
+* If NVRTC is skipped, check that the debugger sets
+  ``CUDA_COOP_CUTLASS_AOT_MODE=off``. A matching pack supplies the provider
+  before ``_jit_bundle()`` runs. Set the breakpoint before ``cute.compile``
+  and restart the complete script to get a fresh temporary provider cache.
+  In ``_jit_bundle()``, inspect the cache lookup. The backend can write the
+  source dump even on a cache hit.
 * If a later launch retraces, check that you are calling ``compiled``.
   This walkthrough retains the callable returned by ``cute.compile``
   and invokes it twice. Calling the decorated ``launch`` directly follows
