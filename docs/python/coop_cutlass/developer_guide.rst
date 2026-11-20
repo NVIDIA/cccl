@@ -40,8 +40,9 @@ Developer Guide
 
 CuTe compiles your kernel and its control flow. For each cooperative
 primitive, ``cuda.coop.cutlass`` generates a C++ device function that calls
-CUB. NVRTC compiles those functions to LTO-IR. The device linker can
-inline them into the kernel. The implementation calls these generated
+CUB. An AOT pack or the provider cache can supply their LTO-IR. On a
+JIT miss, NVRTC compiles them. The device linker can inline them into the
+kernel. The implementation calls these generated
 functions *providers*.
 
 During tracing, CuTe runs the kernel's Python code with symbolic values
@@ -147,7 +148,7 @@ record carries information between steps.
 
       .. figure:: visualizations/cutlass-compiler-phases.svg
          :alt: CUTLASS compilation phases, from tracing cooperative calls
-               through provider collection, bundle compilation, scratch
+               through provider collection, bundle lookup or compilation, scratch
                materialization, convergent provider calls, and final linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
@@ -157,7 +158,7 @@ record carries information between steps.
 
       .. figure:: visualizations/cutlass-compiler-phases-mobile.svg
          :alt: CUTLASS compilation phases arranged vertically, from tracing
-               through provider compilation, scratch materialization,
+               through bundle lookup or compilation, scratch materialization,
                convergent provider calls, linking, and execution.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
@@ -177,17 +178,17 @@ record carries information between steps.
          :figclass: coop-cutlass-diagram-desktop
 
          Classes and records describe ownership and data. Module functions
-         render, compile, and finalize the provider bundle.
+         render the bundle and obtain its LTO-IR and scratch layouts.
 
       .. figure:: visualizations/cutlass-compiler-phases-classes-mobile.svg
          :alt: Detailed CUTLASS phases in a vertical layout, including
-               BundleSession, provider request records, bundle compilation,
+               BundleSession, provider requests, bundle lookup or compilation,
                deferred scratch plans, and convergent provider calls.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
          Classes and records describe ownership and data. Module functions
-         render, compile, and finalize the provider bundle.
+         render the bundle and obtain its LTO-IR and scratch layouts.
 
 Each cooperative call is planned as CuTe traces it. The lowering already
 has the operand types and exact launch facts needed to select its provider.
@@ -196,9 +197,10 @@ trace-finalization hook runs after these requests have been collected and
 before device linking.
 
 The next figure expands this boundary. It shows a nonempty session on a
-provider-cache miss, with deferred scratch. NVRTC compiles the provider
-bundle. CuTe compiles the enclosing kernel to LTO-IR. nvJitLink combines
-that LTO-IR with the bundle and any device operators to produce a cubin.
+JIT provider-cache miss, with deferred scratch and no selected AOT pack.
+NVRTC compiles the provider bundle. CuTe compiles the enclosing kernel to
+LTO-IR. nvJitLink combines that LTO-IR with the bundle and any device
+operators to produce a cubin.
 
 .. tab-set::
    :class: coop-cutlass-compiler-tabs
@@ -253,9 +255,10 @@ that LTO-IR with the bundle and any device operators to produce a cubin.
 
 Equivalent provider requests share one generated wrapper. Scratch events
 retain each traced use, because separate uses can need separate slices.
-A valid cache entry supplies both the LTO-IR and the queried layouts, so
-that path skips NVRTC compilation. A session with no providers needs no
-bundle. Separate trace modules keep separate sessions. A trace module can
+A matching :ref:`AOT pack <coop-cutlass-aot-packs>` or a valid cache entry
+supplies both LTO-IR and the queried layouts. Either hit skips provider
+compilation. A session with no providers needs no bundle.
+Separate trace modules keep separate sessions. A trace module can
 contain several kernels. Deferred scratch is allocated separately for each
 kernel.
 
@@ -450,18 +453,19 @@ providers together.
 CuTe. The hook runs for every trace on that DSL. It finds the session
 belonging to the module being finalized and leaves unrelated or nested
 sessions alone. The hook renders the requests into one C++ translation unit
-and compiles it to NVIDIA LTO-IR. It marks the provider calls convergent
-and records the bundle and each requested device operator as
+and obtains its LTO-IR from a selected AOT pack, the JIT cache or NVRTC.
+It marks the provider calls convergent and records the bundle and each
+requested device operator as
 :ref:`device link inputs <cuda.coop.cutlass.windows_device_link>`.
 
-Header and toolkit discovery use the helpers under ``_headers``.
+On the JIT path, header and toolkit discovery use the helpers under ``_headers``.
 The compiler libraries for the selected toolkit are loaded before importing
 the NVRTC bindings, and the loaded NVRTC version is checked against that
 selection. A mismatch reports an error before provider compilation. The
 final linker must also accept the generated LTO-IR. A bundle that NVRTC
 compiles can still fail at the final link.
 
-The cache identity includes the rendered source, header identity, compiler
+The JIT cache identity includes the rendered source, header identity, compiler
 options, architecture, and resolved toolkit/compiler information. Cache
 loads check the artifact's size and digest and any recorded scratch
 layouts. Cache writes use a lock and atomic replacement. The LTO-IR file
@@ -574,7 +578,7 @@ provider calls.
        ``_compiler/_convergence.py``
    * - Rendering, compilation, and artifacts
      - ``_compiler/_rendering.py``, ``_compiler/_bundle.py``,
-       ``_compiler/_nvrtc.py``, ``_compiler/_cache.py``
+       ``_compiler/_nvrtc.py``, ``_compiler/_cache.py``, ``_aot_pack.py``
    * - Windows device linking
      - ``_compiler/_windows_pipeline.py``, ``_compiler/_windows_lto.py``,
        ``_compiler/_nvjitlink.py``
@@ -947,7 +951,7 @@ a two-item C++ array, calls ``BlockLoad::Load``, and writes the result
 buffer. The Store wrapper builds its array from the two scalar arguments
 and calls ``BlockStore::Store``.
 
-In ``_compiler/_bundle.py:_compile_bundle_source()``, break on
+In ``_compiler/_bundle.py:_jit_bundle()``, break on
 ``options = _nvrtc.compiler_options(context, arch)``. Continue, inspect
 ``context.include_dirs`` and ``context.toolkit_root``, then step over
 the assignment. ``options`` contains C++17, relocatable device code,
@@ -1077,7 +1081,7 @@ If a breakpoint does not stop
 * If NVRTC is skipped, restart the complete script. Its temporary provider
   cache is created only under ``if __name__ == "__main__"``. Check that
   the provider directory is new and that you set the breakpoint before
-  ``cute.compile``. A stop in ``_compile_bundle_source()`` can show a
+  ``cute.compile``. A stop in ``_jit_bundle()`` can show a
   provider-cache hit. The backend writes the source dump before it
   looks up a cached provider, so a dump appears whether or not NVRTC ran.
 * If a later launch retraces, check that you are calling ``compiled``.
