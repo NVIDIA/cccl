@@ -75,10 +75,8 @@ def make_prologue(file):
     write_section(
         file,
         """\
-_CCCL_DIAG_PUSH
-_CCCL_NV_DIAG_PUSH()
-
-// disable some msvc warnings
+// Unlike other compilers, MSVC reports warnings in system headers unless /external:W<n> is passed, so disable some
+// msvc warnings
 // https://github.com/microsoft/STL/blob/master/stl/inc/yvals_core.h#L353
 // warning C4100: 'quack': unreferenced formal parameter
 // warning C4127: conditional expression is constant
@@ -91,36 +89,24 @@ _CCCL_NV_DIAG_PUSH()
 // warning C4668: 'meow' is not defined as a preprocessor macro, replacing with '0' for '#if/#elif'
 // warning C4800: 'boo': forcing value to bool 'true' or 'false' (performance warning)
 // warning C4996: 'meow': was declared deprecated
+#ifdef _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
+_CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4100 4127 4180 4197 4296 4324 4455 4503 4522 4668 4800 4996)
+#endif // _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
 
-// Suppress compiler warnings about C++ extensions.
-
-#if _CCCL_COMPILER(GCC, >=, 12)
-_CCCL_DIAG_SUPPRESS_GCC("-Wc++20-extensions")
-_CCCL_DIAG_SUPPRESS_GCC("-Wc++23-extensions")
-#endif // _CCCL_COMPILER(GCC, >=, 12)
-#if _CCCL_COMPILER(GCC, >=, 14)
-_CCCL_DIAG_SUPPRESS_GCC("-Wc++26-extensions")
-#endif // _CCCL_COMPILER(GCC, >=, 14)
-
-_CCCL_DIAG_SUPPRESS_CLANG("-Wc++20-extensions")
-#if _CCCL_COMPILER(CLANG, >=, 17)
-_CCCL_DIAG_SUPPRESS_CLANG("-Wc++23-extensions")
-_CCCL_DIAG_SUPPRESS_CLANG("-Wc++26-extensions")
-#else // ^^^ _CCCL_COMPILER(CLANG, >=, 17) ^^^ / vvv _CCCL_COMPILER(CLANG, <, 17) vvv
-_CCCL_DIAG_SUPPRESS_CLANG("-Wc++2b-extensions")
-#endif // ^^^ _CCCL_COMPILER(CLANG, <, 17) ^^^
-
-// Suppress `static operator()`-related warnings.
+// nvc++ drops the system header pragmas when it preprocesses code for nvcc, so suppress the warnings that CCCL's own
+// builds suppress on the command line.
+#ifdef _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
+_CCCL_DIAG_PUSH
+_CCCL_NV_DIAG_PUSH()
 _CCCL_DIAG_SUPPRESS_NVHPC(static_member_operator_not_allowed)
-
-_CCCL_DIAG_SUPPRESS_NVCC(342)
-
-// Suppress `if consteval`-related warnings.
-
 _CCCL_DIAG_SUPPRESS_NVHPC(if_consteval_nonstandard)
-
-_CCCL_DIAG_SUPPRESS_NVCC(3215) // "if consteval" and "if not consteval" are not standard in this mode""",
+_CCCL_DIAG_SUPPRESS_NVCC(342) // operator may not be a static member function
+_CCCL_DIAG_SUPPRESS_NVCC(3060) // call to __builtin_is_constant_evaluated appearing in a non-constexpr function always
+                               // produces "false"
+_CCCL_DIAG_SUPPRESS_NVCC(3206) // "if consteval" and "if not consteval" are meaningless in a non-constexpr function
+_CCCL_DIAG_SUPPRESS_NVCC(3215) // "if consteval" and "if not consteval" are not standard in this mode
+#endif // _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS""",
     )
 
     # Write the common footer.
@@ -153,8 +139,14 @@ def make_epilogue(file):
     write_section(
         file,
         """\
+#ifdef _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
 _CCCL_NV_DIAG_POP()
-_CCCL_DIAG_POP""",
+_CCCL_DIAG_POP
+#endif // _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
+
+#ifdef _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
+_CCCL_DIAG_POP
+#endif // _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS""",
     )
 
     # Write the common footer.

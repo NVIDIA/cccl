@@ -1250,6 +1250,8 @@ class Configuration(object):
             # can be constexpr. Users do not see these warnings, because its headers are system headers, which the
             # tests disable.
             self.cxx.warning_flags += ["--diag-suppress=3060,3206"]
+            # libcu++ uses `static operator()` and `if consteval` before C++23 when the compiler supports them.
+            self.cxx.warning_flags += ["--diag-suppress=342,3215"]
             if "msvc" in self.config.available_features:
                 self.cxx.warning_flags += ["-Xcompiler", "/W4"]
                 # warning C4100: 'quack': unreferenced formal parameter
@@ -1289,6 +1291,11 @@ class Configuration(object):
                 addIfHostSupports("-Wno-deprecated-declarations")
                 addIfHostSupports("-Wno-noexcept-type")
                 addIfHostSupports("-Wno-unused-function")
+                # libcu++ uses features of later C++ standards when the compiler supports them as extensions.
+                addIfHostSupports("-Wno-c++20-extensions")
+                addIfHostSupports("-Wno-c++23-extensions")
+                addIfHostSupports("-Wno-c++2b-extensions")
+                addIfHostSupports("-Wno-c++26-extensions")
 
                 if "gcc-4.8" in self.config.available_features:
                     # GCC pre-GCC5 spuriously generates these on reasonable aggregate initialization.
@@ -1301,6 +1308,10 @@ class Configuration(object):
                         "--diag_suppress=is_constant_evaluated_in_nonconstexpr_context",
                         "-Xcompiler",
                         "--diag_suppress=if_consteval_in_nonconstexpr_function",
+                        "-Xcompiler",
+                        "--diag_suppress=static_member_operator_not_allowed",
+                        "-Xcompiler",
+                        "--diag_suppress=if_consteval_nonstandard",
                     ]
 
                 # TODO: port the warning disables from the non-NVCC path?
@@ -1330,11 +1341,17 @@ class Configuration(object):
             self.cxx.addWarningFlagIfSupported("-Wno-user-defined-literals")
             self.cxx.addWarningFlagIfSupported("-Wno-noexcept-type")
             self.cxx.addWarningFlagIfSupported("-Wno-aligned-allocation-unavailable")
+            # See the NVCC flags above.
+            self.cxx.addWarningFlagIfSupported("-Wno-c++20-extensions")
+            self.cxx.addWarningFlagIfSupported("-Wno-c++23-extensions")
+            self.cxx.addWarningFlagIfSupported("-Wno-c++2b-extensions")
+            self.cxx.addWarningFlagIfSupported("-Wno-c++26-extensions")
             if "nvhpc" in self.config.available_features:
-                # See the NVCC flags above.
                 self.cxx.warning_flags += [
                     "--diag_suppress=is_constant_evaluated_in_nonconstexpr_context",
                     "--diag_suppress=if_consteval_in_nonconstexpr_function",
+                    "--diag_suppress=static_member_operator_not_allowed",
+                    "--diag_suppress=if_consteval_nonstandard",
                 ]
             # These warnings should be enabled in order to support the MSVC
             # team using the test suite; They enable the warnings below and
