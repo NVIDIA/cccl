@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 861" role="img" aria-labelledby="cutlass-phases-overview-title cutlass-phases-overview-desc">
   <title id="cutlass-phases-overview-title">Compiler phases: overview</title>
-  <desc id="cutlass-phases-overview-desc">Top-to-bottom host compilation phases: symbolic CuTe tracing, CUB call planning, external call and request recording, provider bundle compilation via NVRTC, deferred scratch allocation and convergent call lowering, whole-program LTO-IR linking via nvJitLink, and GPU kernel launch.</desc>
+  <desc id="cutlass-phases-overview-desc">Top-to-bottom host compilation phases: symbolic CuTe tracing, CUB call planning, external call and request recording, provider bundle compilation via NVRTC, deferred scratch allocation and convergent call lowering, whole-program LTO-IR linking via nvJitLink, and GPU kernel launch. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="960" height="861" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <g data-node="1. Trace Python kernel into typed IR">

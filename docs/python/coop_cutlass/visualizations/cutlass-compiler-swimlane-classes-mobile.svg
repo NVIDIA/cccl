@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1562" role="img" aria-labelledby="swimlane-mobile-title swimlane-mobile-desc">
   <title id="swimlane-mobile-title">Compilation handoffs: Python classes (mobile)</title>
-  <desc id="swimlane-mobile-desc">Vertical implementation-level handoffs across CuTeDSL, BundleSession, _trace_finalize_hook, NVRTC, SmemAllocator, nvJitLink, and JitCompiledFunction.</desc>
+  <desc id="swimlane-mobile-desc">Vertical implementation-level handoffs across CuTeDSL, BundleSession, _trace_finalize_hook, NVRTC, SmemAllocator, nvJitLink, and JitCompiledFunction. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="360" height="1562" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <line x1="180.0" y1="107.0" x2="180.0" y2="143.5" stroke="#44556b" stroke-width="1.5"/>
@@ -121,8 +121,8 @@
       <path d="M 18.0 1181.6 H 17.5 Q 12.6 1181.6 12.6 1187.5 V 1267.5 Q 12.6 1273.4 17.5 1273.4 H 18.0 Z" fill="#3b76b5"/>
       <text x="26.0" y="1201.0" font-size="10.8px" font-weight="bold" fill="#1e4f82">CuTe Compiler · Module hash &amp; lowering</text>
       <text x="26.0" y="1218.0" font-family="monospace" font-size="12px" font-weight="bold" fill="#172b3a">CuTeDSL.generate_original_ir()</text>
-      <text x="26.0" y="1236.5" font-size="12px" font-weight="normal" fill="#33475b">Hash the finalized IR and lower</text>
-      <text x="26.0" y="1253.5" font-size="12px" font-weight="normal" fill="#33475b">the kernel to device LTO-IR.</text>
+      <text x="26.0" y="1236.5" font-size="12px" font-weight="normal" fill="#33475b">Hash the final IR. On Linux, merge</text>
+      <text x="26.0" y="1253.5" font-size="12px" font-weight="normal" fill="#33475b">link inputs. Lower the kernel IR.</text>
     </g>
     <g data-node="nvJitLink">
       <rect x="12.0" y="1318.0" width="336.0" height="93.0" rx="7" fill="#ffffff" stroke="#8d74b8" stroke-width="1.3"/>

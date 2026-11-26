@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1244" role="img" aria-labelledby="swimlane-mobile-title swimlane-mobile-desc">
   <title id="swimlane-mobile-title">Compilation handoffs: overview (mobile)</title>
-  <desc id="swimlane-mobile-desc">Time-ordered compilation handoffs across CuTe Compiler, cuda.coop.cutlass, NVRTC, and nvJitLink.</desc>
+  <desc id="swimlane-mobile-desc">Time-ordered compilation handoffs across CuTe Compiler, cuda.coop.cutlass, NVRTC, and nvJitLink. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="360" height="1244" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <line x1="180.0" y1="110.0" x2="180.0" y2="146.5" stroke="#44556b" stroke-width="1.5"/>

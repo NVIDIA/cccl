@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 2244" role="img" aria-labelledby="cutlass-phases-classes-mobile-title cutlass-phases-classes-mobile-desc">
   <title id="cutlass-phases-classes-mobile-title">Compiler phases: Python classes (mobile)</title>
-  <desc id="cutlass-phases-classes-mobile-desc">Vertical layout of Python classes, data records, and functions across all seven CUTLASS compilation phases.</desc>
+  <desc id="cutlass-phases-classes-mobile-desc">Vertical layout of Python classes, data records, and functions across all seven CUTLASS compilation phases. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="360" height="2244" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <g data-node="1. Trace the kernel">

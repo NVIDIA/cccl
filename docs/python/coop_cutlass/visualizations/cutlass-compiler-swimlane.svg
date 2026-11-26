@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1260" role="img" aria-labelledby="swimlane-title swimlane-desc">
   <title id="swimlane-title">Compilation handoffs: overview</title>
-  <desc id="swimlane-desc">Top-to-bottom actor swimlanes across CuTe Compiler, cuda.coop.cutlass, NVRTC, and nvJitLink showing symbolic tracing, CUB request collection, single-pass NVRTC LTO-IR compilation and scratch layout queries, shared-memory finalization, and whole-program LTO-IR inlining.</desc>
+  <desc id="swimlane-desc">Top-to-bottom actor swimlanes across CuTe Compiler, cuda.coop.cutlass, NVRTC, and nvJitLink showing symbolic tracing, CUB request collection, single-pass NVRTC LTO-IR compilation and scratch layout queries, shared-memory finalization, and whole-program LTO-IR inlining. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="1180" height="1260" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <path d="M 20.0 64.0 H 305.0 V 1244.0 H 30.0 Q 20.0 1244.0 20.0 1234.0 V 64.0 Z" fill="#f1f7fd"/>

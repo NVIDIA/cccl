@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 1674" role="img" aria-labelledby="swimlane-title swimlane-desc">
   <title id="swimlane-title">Compilation handoffs: Python classes</title>
-  <desc id="swimlane-desc">Implementation-level swimlanes showing handoffs across CuTeDSL, GroupLoweringPlan, BundleSession, FFI, _trace_finalize_hook, BundleRenderer, nvrtcCompileProgram, BundleCompilation, DeferredTempStoragePlan, SmemAllocator, lower_convergent_provider_calls, nvJitLink, and JitCompiledFunction.</desc>
+  <desc id="swimlane-desc">Implementation-level swimlanes showing handoffs across CuTeDSL, GroupLoweringPlan, BundleSession, FFI, _trace_finalize_hook, BundleRenderer, nvrtcCompileProgram, BundleCompilation, DeferredTempStoragePlan, SmemAllocator, lower_convergent_provider_calls, nvJitLink, and JitCompiledFunction. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="1300" height="1674" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <path d="M 20.0 64.0 H 335.0 V 1658.0 H 30.0 Q 20.0 1658.0 20.0 1648.0 V 64.0 Z" fill="#f1f7fd"/>
@@ -138,8 +138,8 @@
       <path d="M 38.0 1267.6 H 37.5 Q 32.6 1267.6 32.6 1273.5 V 1353.5 Q 32.6 1359.4 37.5 1359.4 H 38.0 Z" fill="#3b76b5"/>
       <text x="47.0" y="1287.0" font-size="11px" font-weight="bold" fill="#526577">Module hash &amp; lowering</text>
       <text x="47.0" y="1304.5" font-family="monospace" font-size="12.6px" font-weight="bold" fill="#172b3a">CuTeDSL.generate_original_ir()</text>
-      <text x="47.0" y="1324.0" font-size="12.4px" font-weight="normal" fill="#33475b">Hash the finalized IR and lower</text>
-      <text x="47.0" y="1341.5" font-size="12.4px" font-weight="normal" fill="#33475b">the kernel to device LTO-IR.</text>
+      <text x="47.0" y="1324.0" font-size="12.4px" font-weight="normal" fill="#33475b">Hash the final IR. On Linux, merge</text>
+      <text x="47.0" y="1341.5" font-size="12.4px" font-weight="normal" fill="#33475b">link inputs. Lower the kernel IR.</text>
     </g>
     <g data-node="nvJitLink">
       <rect x="977.0" y="1406.0" width="291.0" height="93.0" rx="7" fill="#ffffff" stroke="#8d74b8" stroke-width="1.3"/>

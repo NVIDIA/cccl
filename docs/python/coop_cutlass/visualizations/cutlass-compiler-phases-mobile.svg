@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 1018" role="img" aria-labelledby="cutlass-phases-mobile-title cutlass-phases-mobile-desc">
   <title id="cutlass-phases-mobile-title">Compiler phases: overview (mobile)</title>
-  <desc id="cutlass-phases-mobile-desc">Vertical host compilation phases from CuTe symbolic tracing through provider bundle compilation, scratch materialization, LTO-IR linking, and GPU launch.</desc>
+  <desc id="cutlass-phases-mobile-desc">Vertical host compilation phases from CuTe symbolic tracing through provider bundle compilation, scratch materialization, LTO-IR linking, and GPU launch. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="350" height="1018" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <g data-node="1. Trace Python kernel into typed IR">
