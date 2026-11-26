@@ -32,9 +32,10 @@
 #include <cuda/std/__utility/move.h>
 
 #include <cuda/experimental/coop/__group/concepts.cuh>
+#include <cuda/experimental/coop/__group/dispatch.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 #include <cuda/experimental/coop/__group/group_view.cuh>
-#include <cuda/experimental/coop/__group/mapping/common.cuh>
+#include <cuda/experimental/coop/__group/tags.cuh>
 #include <cuda/experimental/coop/__group/traits.cuh>
 #include <cuda/experimental/coop/__group/virtual_group.cuh>
 
@@ -113,9 +114,9 @@ public:
           ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result_)}
   {}
 
-  // internal constructor used by make_group(non_exhaustive_t, ...)
+  // Internal constructor for make_group(non_exhaustive_t, ...).
   _CCCL_DEVICE_API explicit generic_group(
-    const non_exhaustive_t&,
+    const __private_tag&,
     const _Unit&,
     const _ParentGroup& __parent,
     const ::cuda::std::type_identity_t<_MappingResult>& __mapping_result,
@@ -125,9 +126,10 @@ public:
       , __synchronizer_instance_{__synchronizer_instance}
   {}
 
+  // Internal constructor for make_group(non_exhaustive_t, ...).
   template <class _ParentUnit, class _ParentMappingResult>
   _CCCL_DEVICE_API explicit generic_group(
-    const non_exhaustive_t&,
+    const __private_tag&,
     const _Unit&,
     const group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>& __parent,
     const ::cuda::std::type_identity_t<_MappingResult>& __mapping_result,
@@ -148,12 +150,16 @@ public:
     __synchronizer_instance_.deinit(__mapping_result_, __hier_);
   }
 
-  //! @brief Invokes the callable with a view specialized for this group's static unit count.
-  //! Counts that are only known at runtime remain dynamic.
   template <class _Fn>
-  _CCCL_DEVICE_API decltype(auto) with_static_unit_count(_Fn&& __fn) const
+  _CCCL_DEVICE_API decltype(auto) dispatch(const by_group_rank_t& __tag, _Fn&& __fn) const
   {
-    return ::cuda::experimental::coop::__with_static_unit_count(*this, ::cuda::std::forward<_Fn>(__fn));
+    return ::cuda::experimental::coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
+  }
+
+  template <class _Fn>
+  _CCCL_DEVICE_API decltype(auto) dispatch(const by_unit_count_t& __tag, _Fn&& __fn) const
+  {
+    return ::cuda::experimental::coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
   }
 
   [[nodiscard]] _CCCL_DEVICE_API const hierarchy_type& hierarchy() const _CCCL_LIFETIMEBOUND
