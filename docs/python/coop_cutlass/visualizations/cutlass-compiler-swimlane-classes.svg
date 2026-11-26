@@ -52,7 +52,7 @@
     <path d="M 492.5 1221.0 V 1237.0 Q 492.5 1244.0 485.5 1244.0 H 184.5 Q 177.5 1244.0 177.5 1251.0 V 1259.5" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
     <polygon points="173.0,1259.5 182.0,1259.5 177.5,1266.5" fill="#44556b"/>
     <rect x="234.2" y="1233.0" width="201.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
-    <text x="335.0" y="1248.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Final IR + link-libraries</text>
+    <text x="335.0" y="1248.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Final IR + link inputs</text>
     <path d="M 177.5 1360.0 V 1376.0 Q 177.5 1383.0 184.5 1383.0 H 1115.5 Q 1122.5 1383.0 1122.5 1390.0 V 1398.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="1118.0,1398.5 1127.0,1398.5 1122.5,1405.5" fill="#44556b"/>
     <rect x="552.8" y="1372.0" width="194.4" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
@@ -131,23 +131,23 @@
       <text x="362.0" y="1148.0" font-size="11px" font-weight="bold" fill="#526577">Convergence &amp; link input</text>
       <text x="362.0" y="1165.5" font-family="monospace" font-size="12.6px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
       <text x="362.0" y="1185.0" font-size="12.4px" font-weight="normal" fill="#33475b">Rewrite calls to convergent llvm.call.</text>
-      <text x="362.0" y="1202.5" font-size="12.4px" font-weight="normal" fill="#33475b">append_link_library_attr() on module.</text>
+      <text x="362.0" y="1202.5" font-size="12.4px" font-weight="normal" fill="#33475b">_attach_link_inputs() records paths.</text>
     </g>
     <g data-node="CuTeDSL.generate_original_ir()">
       <rect x="32.0" y="1267.0" width="291.0" height="93.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
       <path d="M 38.0 1267.6 H 37.5 Q 32.6 1267.6 32.6 1273.5 V 1353.5 Q 32.6 1359.4 37.5 1359.4 H 38.0 Z" fill="#3b76b5"/>
       <text x="47.0" y="1287.0" font-size="11px" font-weight="bold" fill="#526577">Module hash &amp; lowering</text>
       <text x="47.0" y="1304.5" font-family="monospace" font-size="12.6px" font-weight="bold" fill="#172b3a">CuTeDSL.generate_original_ir()</text>
-      <text x="47.0" y="1324.0" font-size="12.4px" font-weight="normal" fill="#33475b">Hash finalized module, merge link</text>
-      <text x="47.0" y="1341.5" font-size="12.4px" font-weight="normal" fill="#33475b">options, and compile kernel IR.</text>
+      <text x="47.0" y="1324.0" font-size="12.4px" font-weight="normal" fill="#33475b">Hash the finalized IR and lower</text>
+      <text x="47.0" y="1341.5" font-size="12.4px" font-weight="normal" fill="#33475b">the kernel to device LTO-IR.</text>
     </g>
     <g data-node="nvJitLink">
       <rect x="977.0" y="1406.0" width="291.0" height="93.0" rx="7" fill="#ffffff" stroke="#8d74b8" stroke-width="1.3"/>
       <path d="M 983.0 1406.6 H 982.5 Q 977.6 1406.6 977.6 1412.5 V 1492.5 Q 977.6 1498.4 982.5 1498.4 H 983.0 Z" fill="#694ea0"/>
       <text x="992.0" y="1426.0" font-size="11px" font-weight="bold" fill="#526577">Device LTO linker</text>
       <text x="992.0" y="1443.5" font-family="monospace" font-size="12.6px" font-weight="bold" fill="#172b3a">nvJitLink</text>
-      <text x="992.0" y="1463.0" font-size="12.4px" font-weight="normal" fill="#33475b">Resolve and inline provider symbols.</text>
-      <text x="992.0" y="1480.5" font-size="12.4px" font-weight="normal" fill="#33475b">Return the linked cubin.</text>
+      <text x="992.0" y="1463.0" font-size="12.4px" font-weight="normal" fill="#33475b">On Windows, lower_and_link() calls</text>
+      <text x="992.0" y="1480.5" font-size="12.4px" font-weight="normal" fill="#33475b">nvJitLink and embeds the cubin.</text>
     </g>
     <g data-node="JitCompiledFunction">
       <rect x="32.0" y="1545.0" width="291.0" height="93.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>

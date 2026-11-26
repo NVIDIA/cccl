@@ -57,14 +57,14 @@
     </g>
     <line x1="480.0" y1="490.0" x2="480.0" y2="508.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="475.5,508.5 484.5,508.5 480.0,515.5" fill="#44556b"/>
-    <g data-node="5. Materialize scratch, mark convergent, attach LTO-IR">
+    <g data-node="5. Materialize scratch, mark convergent, record link inputs">
       <rect x="24.0" y="516.0" width="912.0" height="91.0" rx="8" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
       <path d="M 31.0 516.6 H 29.5 Q 24.6 516.6 24.6 522.5 V 600.5 Q 24.6 606.4 29.5 606.4 H 31.0 Z" fill="#4f8433"/>
       <rect x="788.4" y="527.0" width="133.6" height="20.0" rx="10" fill="#e7f3dc" stroke="#73a159" stroke-width="0.9"/>
       <text x="855.2" y="540.8" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
-      <text x="44.0" y="543.0" font-size="15px" font-weight="bold" fill="#172b3a">5. Materialize scratch, mark convergent, attach LTO-IR</text>
+      <text x="44.0" y="543.0" font-size="15px" font-weight="bold" fill="#172b3a">5. Materialize scratch, mark convergent, record link inputs</text>
       <text x="44.0" y="565.0" font-size="13.2px" font-weight="normal" fill="#33475b">Allocate shared memory via SmemAllocator at kernel entry and replace placeholder operands.</text>
-      <text x="44.0" y="584.5" font-size="13.2px" font-weight="normal" fill="#33475b">Rewrite provider calls as convergent llvm.call ops and attach LTO-IR to link-libraries.</text>
+      <text x="44.0" y="584.5" font-size="13.2px" font-weight="normal" fill="#33475b">Rewrite provider calls as convergent llvm.call ops and record the LTO-IR inputs before hashing.</text>
     </g>
     <line x1="480.0" y1="607.0" x2="480.0" y2="625.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="475.5,625.5 484.5,625.5 480.0,632.5" fill="#44556b"/>
@@ -76,8 +76,8 @@
       <rect x="728.4" y="644.0" width="106.4" height="20.0" rx="10" fill="#e6f1fc" stroke="#6d98c4" stroke-width="0.9"/>
       <text x="781.6" y="657.8" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
       <text x="44.0" y="660.0" font-size="15px" font-weight="bold" fill="#172b3a">6. Lower kernel IR and link device LTO-IR</text>
-      <text x="44.0" y="682.0" font-size="13.2px" font-weight="normal" fill="#33475b">CuTe hashes and lowers the finalized kernel module and merges gpu.module link-libraries.</text>
-      <text x="44.0" y="701.5" font-size="13.2px" font-weight="normal" fill="#33475b">nvJitLink links kernel LTO-IR with provider LTO-IR and inlines CUB wrappers into a cubin.</text>
+      <text x="44.0" y="682.0" font-size="13.2px" font-weight="normal" fill="#33475b">CuTe hashes and lowers the finalized kernel. On Linux it merges the GPU module’s link libraries.</text>
+      <text x="44.0" y="701.5" font-size="13.2px" font-weight="normal" fill="#33475b">On Windows, CCCL calls nvJitLink to link kernel and provider LTO-IR, inline CUB wrappers, and emit a cubin.</text>
     </g>
     <line x1="480.0" y1="724.0" x2="480.0" y2="742.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="475.5,742.5 484.5,742.5 480.0,749.5" fill="#44556b"/>

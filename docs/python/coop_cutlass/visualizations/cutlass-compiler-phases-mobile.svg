@@ -55,14 +55,14 @@
     </g>
     <line x1="175.0" y1="586.0" x2="175.0" y2="600.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,600.5 179.5,600.5 175.0,607.5" fill="#44556b"/>
-    <g data-node="5. Materialize scratch, mark convergent, attach LTO-IR">
+    <g data-node="5. Materialize scratch, mark convergent, record link inputs">
       <rect x="12.0" y="608.0" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
       <path d="M 18.0 608.6 H 17.5 Q 12.6 608.6 12.6 614.5 V 719.0 Q 12.6 724.9 17.5 724.9 H 18.0 Z" fill="#4f8433"/>
       <text x="27.0" y="629.0" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
       <text x="27.0" y="648.0" font-size="13.5px" font-weight="bold" fill="#172b3a">5. Resolve Scratch</text>
       <text x="27.0" y="666.5" font-size="12.2px" font-weight="normal" fill="#33475b">Allocate scratch with SmemAllocator</text>
       <text x="27.0" y="684.0" font-size="12.2px" font-weight="normal" fill="#33475b">and replace placeholder operands.</text>
-      <text x="27.0" y="701.5" font-size="12.2px" font-weight="normal" fill="#33475b">Mark convergent and attach LTO-IR.</text>
+      <text x="27.0" y="701.5" font-size="12.2px" font-weight="normal" fill="#33475b">Mark convergent and record link inputs.</text>
     </g>
     <line x1="175.0" y1="725.5" x2="175.0" y2="740.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,740.0 179.5,740.0 175.0,747.0" fill="#44556b"/>
@@ -72,8 +72,8 @@
       <text x="27.0" y="768.5" font-size="11px" font-weight="bold" fill="#1e4f82">CuTe Compiler + nvJitLink</text>
       <text x="27.0" y="787.5" font-size="13.5px" font-weight="bold" fill="#172b3a">6. Compile &amp; Link</text>
       <text x="27.0" y="806.0" font-size="12.2px" font-weight="normal" fill="#33475b">Hash and lower finalized kernel IR.</text>
-      <text x="27.0" y="823.5" font-size="12.2px" font-weight="normal" fill="#33475b">nvJitLink links kernel + provider</text>
-      <text x="27.0" y="841.0" font-size="12.2px" font-weight="normal" fill="#33475b">LTO-IR and inlines CUB into cubin.</text>
+      <text x="27.0" y="823.5" font-size="12.2px" font-weight="normal" fill="#33475b">On Windows, CCCL calls nvJitLink to</text>
+      <text x="27.0" y="841.0" font-size="12.2px" font-weight="normal" fill="#33475b">link kernel and provider LTO-IR into a cubin.</text>
     </g>
     <line x1="175.0" y1="865.0" x2="175.0" y2="879.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,879.5 179.5,879.5 175.0,886.5" fill="#44556b"/>
