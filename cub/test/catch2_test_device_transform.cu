@@ -22,6 +22,8 @@
 #include <thrust/system/cuda/execution_policy.h>
 #include <thrust/zip_function.h>
 
+#include <cuda/__memory/aligned_ptr.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
