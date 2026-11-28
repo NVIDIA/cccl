@@ -182,3 +182,36 @@ def test_package_checks_git_and_archive_inputs(tmp_path):
         external / "vendor", target_is_directory=True
     )
     check("outside the source tree")
+
+
+def test_top_level_checks_before_installing_component_headers(tmp_path):
+    source = tmp_path / "src"
+    cub = source / "cub/cub/version.cuh"
+    cub.parent.mkdir(parents=True)
+    cub.write_text("// synthetic CUB header")
+    (source / "lib/cmake/cub").mkdir(parents=True)
+    sdk = source / "libcudacxx/include/cuda/cccl_tile_linkage_provider.h"
+    sdk.parent.mkdir(parents=True)
+    sdk.write_text("// synthetic SDK marker")
+    rules = REPO_ROOT / "cmake/CCCLInstallRules.cmake"
+    (source / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.21)\n"
+        "project(CCCL LANGUAGES NONE)\n"
+        "set(CMAKE_INSTALL_LIBDIR lib)\n"
+        "set(CCCL_TOPLEVEL_PROJECT OFF)\n"
+        "set(CCCL_ENABLE_TILE_COOP ON)\n"
+        'set(CUB_ENABLE_INSTALL_RULES ON CACHE BOOL "")\n'
+        f"include([[{rules.as_posix()}]])\n"
+    )
+    build = tmp_path / "build"
+    prefix = tmp_path / "install"
+    subprocess.run(["cmake", "-S", source, "-B", build], check=True)
+    install = ["cmake", "--install", build, "--prefix", prefix]
+    rejected = subprocess.run(install, capture_output=True, text=True)
+    assert rejected.returncode
+    assert "preview SDK input" in rejected.stderr
+    assert not any(path.is_file() for path in prefix.rglob("*"))
+
+    sdk.unlink()
+    subprocess.run(install, check=True)
+    assert (prefix / "include/cub/version.cuh").read_bytes() == cub.read_bytes()
