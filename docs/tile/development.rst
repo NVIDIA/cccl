@@ -241,6 +241,12 @@ build and install commands. The :doc:`Python installation guide
 </tile/python/installation>` passes the same native inputs through the wheel
 build. Both consume the same provider source and declaration interface.
 
+When packaging from a Git checkout, release wheels and CMake installs require
+committed Tile provider sources, declarations and build inputs. Untracked files
+under ``tile/cpp/tilelib`` and ``tile/cpp/cmake`` also block packaging, including
+files matched by ``.gitignore``. Use the ``cuda_coop_tile_library`` build target
+or an editable Python install while developing the provider.
+
 Focused validation
 ------------------
 

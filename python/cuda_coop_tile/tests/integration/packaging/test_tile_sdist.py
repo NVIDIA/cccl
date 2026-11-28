@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -268,7 +269,13 @@ def test_top_level_checks_before_installing_component_headers(tmp_path):
     sdk = source / "libcudacxx/include/cuda/cccl_tile_linkage_provider.h"
     sdk.parent.mkdir(parents=True)
     sdk.write_text("// synthetic SDK marker")
-    rules = REPO_ROOT / "cmake/CCCLInstallRules.cmake"
+    shutil.copytree(REPO_ROOT / "cmake/install", source / "cmake/install")
+    for name in (
+        "cmake/CCCLInstallRules.cmake",
+        "tile/cpp/cmake/check-package-inputs.cmake",
+    ):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / name, source / name)
     (source / "CMakeLists.txt").write_text(
         "cmake_minimum_required(VERSION 3.21)\n"
         "project(CCCL LANGUAGES NONE)\n"
@@ -276,7 +283,7 @@ def test_top_level_checks_before_installing_component_headers(tmp_path):
         "set(CCCL_TOPLEVEL_PROJECT OFF)\n"
         "set(CCCL_ENABLE_TILE_COOP ON)\n"
         'set(CUB_ENABLE_INSTALL_RULES ON CACHE BOOL "")\n'
-        f"include([[{rules.as_posix()}]])\n"
+        "include(cmake/CCCLInstallRules.cmake)\n"
     )
     build = tmp_path / "build"
     prefix = tmp_path / "install"
