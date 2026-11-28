@@ -190,7 +190,4 @@ resolve_request_target(TileIRStringView architecture, const FamilyDescriptor& en
   CallMetadata*);
 
 [[nodiscard]] bool merge_sort_block_threads_are_supported(int64_t block_threads);
-
-[[nodiscard]] bool argument_is_scalar_by_value(
-  const FamilyDescriptor& entry, size_t argument_index, const TileIRForeignType& type, TileIRLPAccessKind access);
 } // namespace cuda::coop::tile::detail::provider

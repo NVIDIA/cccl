@@ -76,6 +76,7 @@ TILEIR_DIM_CONCRETE = 1
 TILEIR_TYPE_TILE = 0
 
 TILEIR_DTYPE_I8 = 2
+TILEIR_DTYPE_I16 = 3
 
 TILEIR_DTYPE_I32 = 4
 
@@ -124,6 +125,8 @@ TILEIR_LP_RANK_SCORED = 2
 DTYPE_KINDS = {
     "i8": TILEIR_DTYPE_I8,
     "u8": TILEIR_DTYPE_I8,
+    "i16": TILEIR_DTYPE_I16,
+    "u16": TILEIR_DTYPE_I16,
     "i32": TILEIR_DTYPE_I32,
     "u32": TILEIR_DTYPE_I32,
     "i64": TILEIR_DTYPE_I64,
@@ -660,7 +663,10 @@ def _fnv1a(value: str) -> int:
 
 
 def _artifact_identity(
-    semantic_identity: str, architecture: str = "sm_80"
+    semantic_identity: str,
+    architecture: str = "sm_80",
+    *,
+    control_dtype: str | None = None,
 ) -> str:
     """Mirror the provider's exact target-family artifact identity boundary."""
     spelling = architecture
@@ -671,6 +677,8 @@ def _artifact_identity(
     family = spelling[-1] if spelling.endswith(("a", "f")) else ""
     digits = spelling[:-1] if family else spelling
     target = f"sm_{int(digits)}{family}"
+    if control_dtype in ("i8", "u8", "i16", "u16"):
+        semantic_identity += "|narrow_control=singleton_ptr"
     return f"{semantic_identity}|tile_interface_abi=2|target={target}"
 
 

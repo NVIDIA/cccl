@@ -12,6 +12,7 @@ namespace cuda::coop::tile::detail::provider
 [[nodiscard]] std::string replace_all(std::string source, const std::string& from, const std::string& to);
 [[nodiscard]] std::string build_include_block(const std::vector<std::string>& includes);
 [[nodiscard]] bool is_source_symbol_identifier(const std::string& symbol) noexcept;
+[[nodiscard]] bool is_narrow_integer_dtype(const std::string& dtype_suffix);
 [[nodiscard]] bool is_integer_dtype_suffix(const std::string& dtype_suffix);
 [[nodiscard]] bool decode_dtype_suffix(
   const std::string& dtype_suffix, std::string* cpp_type, std::string* extra_include, std::string* zero_expression);

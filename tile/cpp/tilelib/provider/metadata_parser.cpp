@@ -2279,18 +2279,6 @@ parse_call_metadata(const TileIRResolvedCall& call, const FamilyDescriptor& entr
   return bound.is_supported() ? materialize_call_request(ResolvedCallView{call}, entry, *demand, 0, out) : bound;
 }
 
-bool argument_is_scalar_by_value(
-  const FamilyDescriptor& entry, size_t argument_index, const TileIRForeignType& type, TileIRLPAccessKind access)
-{
-  if (access != TILEIR_LP_ACCESS_IN)
-  {
-    return false;
-  }
-  static_cast<void>(entry);
-  static_cast<void>(argument_index);
-  return type.kind == TILEIR_TYPE_TILE && type.num_shape == 0;
-}
-
 namespace
 {
 // Resolve family constant names through the canonical schema's ordered slots.

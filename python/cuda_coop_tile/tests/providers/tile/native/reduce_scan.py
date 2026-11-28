@@ -375,7 +375,9 @@ def _scan_impl_symbol(
     **scan_options,
 ) -> str:
     identity = _scan_semantic_key(items_per_thread, dtype, **scan_options)
-    artifact_hash = _fnv1a(_artifact_identity(identity, architecture))
+    artifact_hash = _fnv1a(
+        _artifact_identity(identity, architecture, control_dtype=dtype)
+    )
     return f"{SCAN_DECL}_impl__lpv4_{artifact_hash:x}"
 
 
