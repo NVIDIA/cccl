@@ -36,67 +36,13 @@ set(
 )
 option(CUDA_COOP_TILE_BUILD_TESTS "Build Tile C++ runtime tests" OFF)
 
-foreach (_input CUDA_COOP_TILE_SDK_ROOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
-  if (NOT ${_input} AND DEFINED ENV{${_input}})
-    set(${_input} "$ENV{${_input}}")
-  endif()
-  if (NOT ${_input})
-    message(
-      FATAL_ERROR
-      "${_input} must identify the separately supplied CUDA 13.5 provider build input"
-    )
-  endif()
-  set(_value "${${_input}}")
-  if (
-    NOT IS_ABSOLUTE "${_value}"
-    AND NOT EXISTS "${CMAKE_BINARY_DIR}/${_value}"
-  )
-    # CMake's CLI also accepts paths relative to the invoking process. Its
-    # working directory can differ from both the source and binary directories.
-    if (CMAKE_HOST_WIN32)
-      set(_pwd cmd /d /c cd)
-    else()
-      set(_pwd pwd)
-    endif()
-    execute_process(
-      COMMAND ${_pwd}
-      OUTPUT_VARIABLE _caller_dir
-      OUTPUT_STRIP_TRAILING_WHITESPACE
-      COMMAND_ERROR_IS_FATAL ANY
-    )
-    file(REAL_PATH "${_value}" _value BASE_DIRECTORY "${_caller_dir}")
-  else()
-    file(REAL_PATH "${_value}" _value BASE_DIRECTORY "${CMAKE_BINARY_DIR}")
-  endif()
-  if (_input STREQUAL "CUDA_COOP_TILE_SDK_ROOT")
-    set(
-      ${_input}
-      "${_value}"
-      CACHE PATH
-      "Separately supplied Tile linkage-provider SDK"
-      FORCE
-    )
-  else()
-    set(
-      ${_input}
-      "${_value}"
-      CACHE FILEPATH
-      "CUDA Tile 13.5 declaration translator"
-      FORCE
-    )
-  endif()
-  set(${_input} "${_value}")
-  foreach (_source "${CCCL_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
-    file(REAL_PATH "${_source}" _source)
-    cmake_path(IS_PREFIX _source "${${_input}}" NORMALIZE _inside_source)
-    if (_inside_source)
-      message(
-        FATAL_ERROR
-        "${_input} must be outside the Tile and CCCL source trees"
-      )
-    endif()
-  endforeach()
-endforeach()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cpp/cmake/resolve-build-input.cmake")
+_cuda_coop_tile_resolve_build_input(
+  CUDA_COOP_TILE_SDK_ROOT PATH "Separately supplied Tile linkage-provider SDK"
+)
+_cuda_coop_tile_resolve_build_input(
+  CUDA_COOP_TILE_INTERFACE_TRANSLATOR FILEPATH "CUDA Tile 13.5 declaration translator"
+)
 
 find_package(CUDAToolkit 13.5 REQUIRED)
 if (NOT CUDAToolkit_VERSION VERSION_LESS 13.6)

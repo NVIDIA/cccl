@@ -25,7 +25,9 @@ See :doc:`/tile/development` for the native source and declaration build.
 
 Relative SDK and translator paths are resolved against the CMake build
 directory first, then against the directory where CMake was invoked.
-CMake records the resolved absolute paths in its cache.
+CMake caches the absolute path for an explicit ``-D`` setting until you change
+it or remove it with ``-U``. For each input without a cache setting, CMake
+reads the corresponding environment variable on each configure.
 
 From the repository root:
 
