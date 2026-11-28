@@ -107,9 +107,12 @@ The provider uses its installed CCCL header bundle by default. To override the
 headers used for its generated CUB implementations, prefer
 ``CUDA_COOP_CCCL_ROOT``. Its header resolver uses the first nonempty environment
 variable among ``CUDA_COOP_CCCL_ROOT``, ``CCCL_ROOT``, and ``CCCL_DIR``. Each
-must name a CCCL source checkout or a header bundle containing ``cub``,
-``thrust``, and ``cuda`` directories, directly or under ``include``. An invalid
-explicit root produces an error.
+must name a complete CCCL source checkout or a complete header bundle with
+``cub``, ``thrust``, and ``cuda`` directories, directly or under ``include``.
+The provider checks the root markers and reports any missing CCCL header that
+the selected implementation includes directly. If the toolkit include directory
+also contains CCCL, NVRTC can read a missing transitive dependency from that
+directory when an explicit checkout or bundle is incomplete.
 
 For a conventional CMake installation, ``CCCL_DIR`` can also name
 ``<prefix>/lib/cmake/cccl`` (or its ``lib64`` or ``share`` equivalent).
