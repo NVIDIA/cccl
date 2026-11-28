@@ -27,7 +27,9 @@ Relative SDK and translator paths are resolved against the CMake build
 directory first, then against the directory where CMake was invoked.
 CMake caches the absolute path for an explicit ``-D`` setting until you change
 it or remove it with ``-U``. For each input without a cache setting, CMake
-reads the corresponding environment variable on each configure.
+reads the corresponding environment variable on each configure. Use absolute
+paths in the environment so automatic reconfiguration from the build directory
+finds the same inputs.
 
 From the repository root:
 
