@@ -360,7 +360,7 @@ class block_topk_air
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int pass = 0; pass < max_passes; ++pass)
       {
-        if (pass >= num_passes || run_pass(pass))
+        if (run_pass(pass) || pass + 1 >= num_passes)
         {
           break;
         }
