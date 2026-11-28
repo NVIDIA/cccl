@@ -57,7 +57,13 @@ if (SKBUILD_STATE MATCHES "^(sdist|wheel)$")
     )
     set(_package_inputs ".")
   else()
-    set(_package_inputs "cuda/coop/tile")
+    cuda_coop_tile_check_native_inputs()
+    set(
+      _package_inputs
+      cuda/coop/tile
+      CMakeLists.txt
+      cmake/install_provider_manifest.cmake.in
+    )
   endif()
   # scikit-build-core also reads the project's .gitignore for ordinary
   # package files. Its sdist.force-include directories use only sdist.exclude.
@@ -67,13 +73,16 @@ if (SKBUILD_STATE MATCHES "^(sdist|wheel)$")
     REGEX "^[^#]"
   )
   list(TRANSFORM _local_excludes REPLACE "/$" "")
+  set(_package_git_inputs ${_package_inputs})
+  list(TRANSFORM _package_git_inputs PREPEND "python/cuda_coop_tile/")
   cuda_coop_tile_check_git_inputs(
     EXCLUDES ${_git_excludes} "--exclude-from=${CMAKE_CURRENT_SOURCE_DIR}/.gitignore"
-    PATHS "python/cuda_coop_tile/${_package_inputs}"
+    PATHS ${_package_git_inputs}
   )
+  list(TRANSFORM _package_inputs PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
   cuda_coop_tile_check_payload("${_source_root}"
     EXCLUDES ${_archive_excludes} ${_local_excludes}
-    PATHS "${CMAKE_CURRENT_SOURCE_DIR}/${_package_inputs}"
+    PATHS ${_package_inputs}
   )
 endif()
 if (SKBUILD_STATE STREQUAL "sdist")
