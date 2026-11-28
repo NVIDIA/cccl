@@ -123,6 +123,23 @@ function(cuda_coop_tile_check_payload allowed_root)
   endwhile()
 endfunction()
 
+# The native build compiles its provider and interface from the Tile sources.
+# Resolve their Git root independently of a separately supplied CCCL header root.
+function(cuda_coop_tile_check_native_inputs)
+  get_filename_component(
+    tile_root
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../.."
+    ABSOLUTE
+  )
+  get_filename_component(CCCL_SOURCE_DIR "${tile_root}/.." ABSOLUTE)
+  get_filename_component(tile_name "${tile_root}" NAME)
+  set(inputs CMakeLists.txt cpp/CMakeLists.txt cpp/cmake cpp/tilelib)
+  list(TRANSFORM inputs PREPEND "${tile_name}/")
+  cuda_coop_tile_check_git_inputs(PATHS ${inputs})
+  list(TRANSFORM inputs PREPEND "${CCCL_SOURCE_DIR}/")
+  cuda_coop_tile_check_payload("${CCCL_SOURCE_DIR}" PATHS ${inputs})
+endfunction()
+
 function(cuda_coop_tile_check_header_inputs)
   cuda_coop_tile_check_git_inputs(
     PATHS LICENSE cub/LICENSE.TXT thrust/LICENSE libcudacxx/LICENSE.TXT ":(glob)tile/cpp/include/**/*.cuh" ":(glob)cub/cub/**/*.cuh"
@@ -159,6 +176,7 @@ function(cuda_coop_tile_install_input_check)
     set(CCCL_SOURCE_DIR [[${CCCL_SOURCE_DIR}]])
     set(SKBUILD_STATE [[${SKBUILD_STATE}]])
     include([[${CMAKE_CURRENT_FUNCTION_LIST_FILE}]])
+    cuda_coop_tile_check_native_inputs()
     cuda_coop_tile_check_header_inputs()
   "
   )
