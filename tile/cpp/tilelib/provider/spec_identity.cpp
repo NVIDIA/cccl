@@ -9,6 +9,7 @@
 #include <type_traits>
 
 #include "provider/registry.h"
+#include "provider/source_common.h"
 
 namespace cuda::coop::tile::detail::provider
 {
@@ -213,10 +214,18 @@ std::string primitive_identity(const ImplementationSpec& request, bool pin_const
   return "coop::" + std::string(descriptor.decl_symbol) + "|" + metadata_impl(request, pin_constant_spelling);
 }
 
-std::string target_identity(TargetArchitecture architecture)
+std::string target_identity(const ImplementationSpec& request, TargetArchitecture architecture)
 {
+  // An old catalog row only carries the symbol and execution constraints back
+  // to the provider. Distinguish the singleton-pointer signature from the old
+  // by-value signature even when the logical request and its target agree.
+  const auto* scan       = std::get_if<ScanSpec>(&request.primitive());
+  const auto* merge_sort = std::get_if<MergeSortSpec>(&request.primitive());
+  const bool narrow_control =
+    (scan && is_narrow_integer_dtype(scan->dtype)) || (merge_sort && is_narrow_integer_dtype(merge_sort->key_dtype));
   const std::string target = architecture.sm_name();
-  return "|tile_interface_abi=2|target=" + (target.empty() ? "<invalid>" : target);
+  return std::string(narrow_control ? "|narrow_control=singleton_ptr" : "")
+       + "|tile_interface_abi=2|target=" + (target.empty() ? "<invalid>" : target);
 }
 } // namespace
 
@@ -251,12 +260,12 @@ std::string semantic_identity(const ImplementationSpec& request)
 // Runtime cache layers add the explicit cache epoch and include-path identity.
 std::string artifact_identity(const ImplementationSpec& request)
 {
-  return semantic_identity(request) + target_identity(request.target().sm_arch);
+  return semantic_identity(request) + target_identity(request, request.target().sm_arch);
 }
 
 std::string catalog_identity(const ImplementationSpec& request, TargetArchitecture architecture)
 {
-  return primitive_identity(request, true) + target_identity(architecture);
+  return primitive_identity(request, true) + target_identity(request, architecture);
 }
 
 // Payload selects the family source/resource template. Scan is the only family

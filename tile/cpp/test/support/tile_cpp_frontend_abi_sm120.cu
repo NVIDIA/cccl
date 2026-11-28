@@ -45,6 +45,18 @@ __tile_global__ void frontend_abi_kernel(
   bfloat_output_view.store(bfloat_sum, 0);
 }
 
+template <class T>
+__tile_global__ void narrow_control_kernel(T* buffer, const T* scalar)
+{
+  namespace coop   = ::cuda::coop::tile;
+  const auto seed  = ct::partition_view{ct::tensor_span{scalar, ct::shape<1>{}}, ct::shape<1>{}}.load(0);
+  auto tiles       = ct::partition_view{ct::tensor_span{buffer, ct::shape<4 * tile_size>{}}, ct::shape<tile_size>{}};
+  const auto zeros = tiles.load(0);
+  tiles.store(coop::exclusive_scan(zeros, seed), 1);
+  tiles.store(coop::inclusive_sum(zeros, seed), 2);
+  tiles.store(coop::merge_sort_keys(zeros, 0, seed), 3);
+}
+
 bool check_cuda(cudaError_t status, const char* operation)
 {
   if (status == cudaSuccess)
@@ -53,6 +65,35 @@ bool check_cuda(cudaError_t status, const char* operation)
   }
   std::cerr << operation << " failed: " << cudaGetErrorString(status) << '\n';
   return false;
+}
+
+template <class T>
+bool check_narrow_control(T extreme)
+{
+  constexpr size_t elements = 4 * tile_size;
+  T* device                 = nullptr;
+  std::vector<T> result(elements);
+  if (!check_cuda(cudaMalloc(&device, (elements + 1) * sizeof(T)), "allocate narrow control case"))
+  {
+    return false;
+  }
+  bool valid = check_cuda(cudaMemset(device, 0, elements * sizeof(T)), "clear inputs")
+            && check_cuda(cudaMemcpy(device + elements, &extreme, sizeof(T), cudaMemcpyHostToDevice), "copy control");
+  if (valid)
+  {
+    narrow_control_kernel<<<1, 1>>>(device, device + elements);
+    valid = check_cuda(cudaGetLastError(), "launch narrow control kernel")
+         && check_cuda(cudaMemcpy(result.data(), device, elements * sizeof(T), cudaMemcpyDeviceToHost), "read outputs");
+  }
+  for (size_t i = tile_size; valid && i < elements; ++i)
+  {
+    valid = result[i] == extreme;
+    if (!valid)
+    {
+      std::cerr << "narrow control mismatch at " << i << ": expected " << +extreme << ", got " << +result[i] << '\n';
+    }
+  }
+  return check_cuda(cudaFree(device), "free narrow control case") && valid;
 }
 
 int main()
@@ -117,6 +158,11 @@ int main()
     return EXIT_FAILURE;
   }
 
-  std::cout << "PASS: C++ Tile frontend ABI f16/bf16\n";
+  if (!check_narrow_control<signed char>(-128) || !check_narrow_control<unsigned char>(255)
+      || !check_narrow_control<short>(-32768) || !check_narrow_control<unsigned short>(65535))
+  {
+    return EXIT_FAILURE;
+  }
+  std::cout << "PASS: C++ Tile frontend ABI f16/bf16 and narrow integer controls\n";
   return EXIT_SUCCESS;
 }

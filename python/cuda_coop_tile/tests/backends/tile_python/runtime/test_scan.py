@@ -285,3 +285,36 @@ def test_float64_scan_control_precision(
         else value
     )
     assert torch.equal(output, torch.full_like(output, expected))
+
+
+@pytest.mark.parametrize(
+    "dtype,extreme",
+    [("int8", -128), ("uint8", 255), ("int16", -32768), ("uint16", 65535)],
+)
+def test_scan_narrow_runtime_controls(monkeypatch, dtype, extreme):
+    _configure_e2e_environment(monkeypatch)
+    torch, _, _ = _import_e2e_modules()
+    zeros = torch.zeros(128, dtype=getattr(torch, dtype), device="cuda")
+    seed = torch.full_like(zeros[:1], extreme)
+    initial_output = torch.empty_like(zeros)
+    prefix_output = torch.empty_like(zeros)
+
+    @ct.kernel(num_worker_warps=4)
+    def kernel(
+        xs: ct.Array, seeds: ct.Array, initial: ct.Array, prefix: ct.Array
+    ):
+        values = ct.load(xs, (0,), shape=(128,))
+        scalar = ct.reshape(ct.load(seeds, (0,), shape=(1,)), ())
+        ct.store(
+            initial, (0,), coop.exclusive_scan(values, initial_value=scalar)
+        )
+        ct.store(prefix, (0,), coop.inclusive_sum(values, prefix_value=scalar))
+
+    ct.launch(
+        torch.cuda.current_stream(),
+        (1,),
+        kernel,
+        (zeros, seed, initial_output, prefix_output),
+    )
+    assert initial_output.cpu().tolist() == [extreme] * 128
+    assert prefix_output.cpu().tolist() == [extreme] * 128

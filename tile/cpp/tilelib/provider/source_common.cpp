@@ -61,10 +61,15 @@ bool is_source_symbol_identifier(const std::string& symbol) noexcept
   return true;
 }
 
+bool is_narrow_integer_dtype(const std::string& dtype_suffix)
+{
+  return dtype_suffix == "i8" || dtype_suffix == "u8" || dtype_suffix == "i16" || dtype_suffix == "u16";
+}
+
 bool is_integer_dtype_suffix(const std::string& dtype_suffix)
 {
-  return dtype_suffix == "i8" || dtype_suffix == "u8" || dtype_suffix == "i16" || dtype_suffix == "u16"
-      || dtype_suffix == "i32" || dtype_suffix == "u32" || dtype_suffix == "i64" || dtype_suffix == "u64";
+  return is_narrow_integer_dtype(dtype_suffix) || dtype_suffix == "i32" || dtype_suffix == "u32"
+      || dtype_suffix == "i64" || dtype_suffix == "u64";
 }
 
 // Map the validated dtype token to C++ spelling, headers, and a typed zero.
