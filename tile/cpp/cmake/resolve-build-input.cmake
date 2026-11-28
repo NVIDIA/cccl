@@ -5,13 +5,13 @@
 function(_cuda_coop_tile_resolve_build_input name type description)
   set(value "${${name}}")
   if (NOT value)
+    # Expose empty inputs in cmake-gui without converting a relative -D
+    # value to an absolute path before applying our lookup order.
+    set(${name} "" CACHE ${type} "${description}")
     set(value "$ENV{${name}}")
   endif()
   if (NOT value)
-    message(
-      FATAL_ERROR
-      "${name} must identify the separately supplied CUDA 13.5 provider build input"
-    )
+    return()
   endif()
 
   if (IS_ABSOLUTE "${value}" OR EXISTS "${CMAKE_BINARY_DIR}/${value}")

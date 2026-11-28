@@ -44,6 +44,15 @@ _cuda_coop_tile_resolve_build_input(
   CUDA_COOP_TILE_INTERFACE_TRANSLATOR FILEPATH "CUDA Tile 13.5 declaration translator"
 )
 
+foreach (_input CUDA_COOP_TILE_SDK_ROOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
+  if (NOT ${_input})
+    message(
+      FATAL_ERROR
+      "${_input} must identify the separately supplied CUDA 13.5 provider build input"
+    )
+  endif()
+endforeach()
+
 find_package(CUDAToolkit 13.5 REQUIRED)
 if (NOT CUDAToolkit_VERSION VERSION_LESS 13.6)
   message(
