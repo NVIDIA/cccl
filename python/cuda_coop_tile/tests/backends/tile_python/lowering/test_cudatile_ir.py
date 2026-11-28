@@ -6,28 +6,17 @@ from __future__ import annotations
 
 import importlib
 import os
-import sys
 from pathlib import Path
 
 import pytest
 
-from ....support.paths import PACKAGE_ROOT
-
-SOURCE_ROOT = PACKAGE_ROOT
+from ..support.e2e import checkout_frontend
 
 
 @pytest.fixture(autouse=True)
 def _remove_new_coop_modules(monkeypatch):
-    # This dependency makes cleanup run before monkeypatch restores old modules.
-    include_path_env = "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"
-    monkeypatch.setenv(include_path_env, os.environ.get(include_path_env, ""))
-    existing_modules = set(sys.modules)
-    yield
-    for name in list(sys.modules):
-        if name not in existing_modules and (
-            name == "cuda.coop" or name.startswith("cuda.coop.")
-        ):
-            del sys.modules[name]
+    with checkout_frontend(monkeypatch):
+        yield
 
 
 def _configure_tile_library(monkeypatch) -> Path:
@@ -36,33 +25,6 @@ def _configure_tile_library(monkeypatch) -> Path:
     tile_library = _get_tile_library_linker_input()[2].resolve()
     monkeypatch.setenv("CUDA_COOP_TILE_LIBRARY_PATH", str(tile_library))
     return tile_library
-
-
-def _configure_imports(monkeypatch):
-    # Keep the real compiler and its extension paired with their cuda parent.
-    importlib.import_module("cuda.tile")
-
-    monkeypatch.syspath_prepend(str(SOURCE_ROOT))
-    monkeypatch.setattr(
-        sys,
-        "meta_path",
-        [
-            finder
-            for finder in sys.meta_path
-            if "cuda.coop.tile" not in getattr(finder, "known_source_files", {})
-        ],
-    )
-    for module_name in list(sys.modules):
-        if module_name == "cuda.coop" or module_name.startswith("cuda.coop."):
-            monkeypatch.delitem(sys.modules, module_name)
-
-    cuda_package = sys.modules["cuda"]
-    monkeypatch.delitem(cuda_package.__dict__, "coop", raising=False)
-    monkeypatch.setattr(
-        cuda_package,
-        "__path__",
-        [str(SOURCE_ROOT / "cuda"), *cuda_package.__path__],
-    )
 
 
 class _FakeCudaArray:
@@ -162,7 +124,6 @@ def test_cooperative_call_orders_surrounding_memory(monkeypatch):
     # Foreign calls order all memory chains, including arrays that
     # are not operands of the tile-only cooperative primitive.
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -206,7 +167,6 @@ def test_cooperative_call_orders_surrounding_memory(monkeypatch):
 @pytest.mark.link
 def test_sum_symbolic_schema_spans_dtypes_and_extents(monkeypatch):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -290,12 +250,12 @@ def test_sum_symbolic_schema_spans_dtypes_and_extents(monkeypatch):
         (-3, "out of range"),
         ((1, -1), "Repeated reduction axis"),
         (1.5, "integer"),
+        (True, "integer"),
         ((0, "last"), "integers"),
     ],
 )
 def test_sum_rejects_invalid_axes(monkeypatch, axis, diagnostic):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -321,7 +281,6 @@ def test_radix_sort_keys_static_options_reach_foreign_call_const_args(
     monkeypatch,
 ):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -396,7 +355,6 @@ def test_radix_sort_pairs_static_options_reach_foreign_call_const_args(
     monkeypatch,
 ):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -478,7 +436,6 @@ def test_topk_keys_static_options_and_k_operands_reach_foreign_call(
     monkeypatch, literal_k, valid_items
 ):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -542,7 +499,6 @@ def test_topk_keys_static_options_and_k_operands_reach_foreign_call(
 @pytest.mark.link
 def test_non_sort_static_options_reach_foreign_call_const_args(monkeypatch):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -740,7 +696,6 @@ def test_non_sort_static_options_reach_foreign_call_const_args(monkeypatch):
 @pytest.mark.link
 def test_tilelib_lowerings_require_bytecode_13_5(monkeypatch):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -782,7 +737,6 @@ def test_tilelib_lowerings_require_bytecode_13_5(monkeypatch):
 @pytest.mark.link
 def test_unary_mode_static_options_reach_foreign_call_const_args(monkeypatch):
     tile_library_path = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
 
     global ct, coop
     ct = importlib.import_module("cuda.tile")
@@ -863,7 +817,6 @@ def test_registered_exchange_inverse_fold_requires_same_width(
     monkeypatch, second_width, reverse
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -903,7 +856,6 @@ def test_registered_exchange_inverse_fold_requires_same_width(
 @pytest.mark.link
 def test_registered_exchange_does_not_fold_another_foreign_callee(monkeypatch):
     tile_library = _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop, preview
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -947,7 +899,6 @@ def test_merge_sort_checks_constant_valid_item_extent(
     monkeypatch, pairs, valid_items
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -981,62 +932,56 @@ def test_merge_sort_checks_constant_valid_item_extent(
 @pytest.mark.link
 @pytest.mark.parametrize("pairs", [False, True])
 @pytest.mark.parametrize("use_methods", [False, True])
+@pytest.mark.parametrize("count", [True, 1])
 def test_merge_sort_rejects_boolean_valid_items(
-    monkeypatch, pairs, use_methods
+    monkeypatch, pairs, use_methods, count
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
     from cuda.tile._cext import default_tile_context
     from cuda.tile._exception import TileTypeError
 
-    for count in (True, 1):
-        valid_items = None if use_methods else count
-        oob_default = None if use_methods else 999
-        methods = (
-            ("valid_items", count, "oob_default", 999) if use_methods else None
-        )
+    valid_items = None if use_methods else count
+    oob_default = None if use_methods else 999
+    methods = (
+        ("valid_items", count, "oob_default", 999) if use_methods else None
+    )
 
-        @ct.kernel
-        def kernel(inp: ct.Array, out: ct.Array):
-            keys = ct.load(inp, (0,), shape=(128,))
-            if pairs:
-                result, _ = coop.merge_sort_pairs(
-                    keys,
-                    keys,
-                    valid_items=valid_items,
-                    oob_default=oob_default,
-                    methods=methods,
-                )
-            else:
-                result = coop.merge_sort_keys(
-                    keys,
-                    valid_items=valid_items,
-                    oob_default=oob_default,
-                    methods=methods,
-                )
-            ct.store(out, (0,), result)
-
-        arguments = (_FakeCudaArray((128,)), _FakeCudaArray((128,)))
-        if count is True:
-            with pytest.raises(
-                TileTypeError, match="valid_items must be an int"
-            ):
-                _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
-        else:
-            func_ir = _get_final_ir(
-                kernel._pyfunc, arguments, default_tile_context
+    @ct.kernel
+    def kernel(inp: ct.Array, out: ct.Array):
+        keys = ct.load(inp, (0,), shape=(128,))
+        if pairs:
+            result, _ = coop.merge_sort_pairs(
+                keys,
+                keys,
+                valid_items=valid_items,
+                oob_default=oob_default,
+                methods=methods,
             )
-            assert len(_preview_foreign_calls(func_ir)) == 1
+        else:
+            result = coop.merge_sort_keys(
+                keys,
+                valid_items=valid_items,
+                oob_default=oob_default,
+                methods=methods,
+            )
+        ct.store(out, (0,), result)
+
+    arguments = (_FakeCudaArray((128,)), _FakeCudaArray((128,)))
+    if count is True:
+        with pytest.raises(TileTypeError, match="valid_items must be an int"):
+            _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
+    else:
+        func_ir = _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
+        assert len(_preview_foreign_calls(func_ir)) == 1
 
 
 @pytest.mark.link
 @pytest.mark.parametrize("primitive", ["keys", "pairs", "rank"])
 def test_radix_rejects_extent_beyond_cub_rank_capacity(monkeypatch, primitive):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -1066,60 +1011,51 @@ def test_radix_rejects_extent_beyond_cub_rank_capacity(monkeypatch, primitive):
 @pytest.mark.parametrize("pairs", [False, True])
 @pytest.mark.parametrize("use_methods", [False, True])
 @pytest.mark.parametrize("control", ["begin_bit", "end_bit", "radix_bits"])
+@pytest.mark.parametrize("value", [True, 1])
 def test_radix_sort_rejects_boolean_integer_controls(
-    monkeypatch, pairs, use_methods, control
+    monkeypatch, pairs, use_methods, control, value
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
     from cuda.tile._cext import default_tile_context
     from cuda.tile._exception import TileTypeError
 
-    for value in (True, 1):
-        begin_bit = (
-            value if control == "begin_bit" and not use_methods else None
-        )
-        end_bit = value if control == "end_bit" and not use_methods else None
-        radix_bits = (
-            value if control == "radix_bits" and not use_methods else None
-        )
-        methods = (control, value) if use_methods else None
+    begin_bit = value if control == "begin_bit" and not use_methods else None
+    end_bit = value if control == "end_bit" and not use_methods else None
+    radix_bits = value if control == "radix_bits" and not use_methods else None
+    methods = (control, value) if use_methods else None
 
-        @ct.kernel
-        def kernel(inp: ct.Array, out: ct.Array):
-            keys = ct.load(inp, (0,), shape=(128,))
-            if pairs:
-                result, _ = coop.radix_sort_pairs(
-                    keys,
-                    keys,
-                    begin_bit=begin_bit,
-                    end_bit=end_bit,
-                    radix_bits=radix_bits,
-                    methods=methods,
-                )
-            else:
-                result = coop.radix_sort_keys(
-                    keys,
-                    begin_bit=begin_bit,
-                    end_bit=end_bit,
-                    radix_bits=radix_bits,
-                    methods=methods,
-                )
-            ct.store(out, (0,), result)
-
-        arguments = (_FakeCudaArray((128,)), _FakeCudaArray((128,)))
-        if value is True:
-            with pytest.raises(
-                TileTypeError, match=f"{control} must be an int"
-            ):
-                _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
-        else:
-            func_ir = _get_final_ir(
-                kernel._pyfunc, arguments, default_tile_context
+    @ct.kernel
+    def kernel(inp: ct.Array, out: ct.Array):
+        keys = ct.load(inp, (0,), shape=(128,))
+        if pairs:
+            result, _ = coop.radix_sort_pairs(
+                keys,
+                keys,
+                begin_bit=begin_bit,
+                end_bit=end_bit,
+                radix_bits=radix_bits,
+                methods=methods,
             )
-            assert len(_preview_foreign_calls(func_ir)) == 1
+        else:
+            result = coop.radix_sort_keys(
+                keys,
+                begin_bit=begin_bit,
+                end_bit=end_bit,
+                radix_bits=radix_bits,
+                methods=methods,
+            )
+        ct.store(out, (0,), result)
+
+    arguments = (_FakeCudaArray((128,)), _FakeCudaArray((128,)))
+    if value is True:
+        with pytest.raises(TileTypeError, match=f"{control} must be an int"):
+            _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
+    else:
+        func_ir = _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
+        assert len(_preview_foreign_calls(func_ir)) == 1
 
 
 @pytest.mark.link
@@ -1130,7 +1066,6 @@ def test_exchange_dtype_diagnostic_names_the_public_operation(
     monkeypatch, name
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -1165,7 +1100,6 @@ def test_topk_checks_runtime_integer_controls(
     monkeypatch, pairs, control, control_dtype
 ):
     _configure_tile_library(monkeypatch)
-    _configure_imports(monkeypatch)
     global ct, coop
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
@@ -1209,3 +1143,35 @@ def test_topk_checks_runtime_integer_controls(
     else:
         with pytest.raises(TileTypeError, match=f"{control} must be an int"):
             _get_final_ir(kernel._pyfunc, arguments, default_tile_context)
+
+
+@pytest.mark.link
+@pytest.mark.parametrize(
+    "typestr,seed",
+    [("|i1", 128), ("|u1", -1), ("<f2", 100000.0), ("<f4", 1e40)],
+)
+@pytest.mark.parametrize("method_seed", [False, True])
+def test_scan_constant_must_fit_target_dtype(
+    monkeypatch, typestr, seed, method_seed
+):
+    _configure_tile_library(monkeypatch)
+    global ct, coop
+    ct = importlib.import_module("cuda.tile")
+    coop = importlib.import_module("cuda.coop.tile")
+    from cuda.tile._cext import default_tile_context
+    from cuda.tile._exception import TileTypeError
+
+    methods = ("prefix_value", seed) if method_seed else None
+    explicit_seed = None if method_seed else seed
+
+    @ct.kernel
+    def kernel(source: ct.Array, dest: ct.Array):
+        values = ct.load(source, (0,), (32,))
+        result = coop.inclusive_sum(
+            values, prefix_value=explicit_seed, methods=methods
+        )
+        ct.store(dest, (0,), result)
+
+    array = _FakeCudaArray((32,), typestr)
+    with pytest.raises(TileTypeError, match="prefix_value"):
+        _get_final_ir(kernel._pyfunc, (array, array), default_tile_context)

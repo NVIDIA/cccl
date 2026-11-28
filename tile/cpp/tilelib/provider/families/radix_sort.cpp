@@ -69,6 +69,7 @@ extern "C" __device__ void %ENTRY_NAME%(
     if (runtime_begin_bit < 0 || runtime_begin_bit > runtime_end_bit ||
         runtime_end_bit > %KEY_BITS%) {
         asm volatile("trap;");
+        return;
     }
 
     KeyT thread_keys[kItemsPerThread];
@@ -77,7 +78,8 @@ extern "C" __device__ void %ENTRY_NAME%(
         thread_keys[i] = input_rmem[i];
     }
 
-%SORT_CALL%
+    if (runtime_begin_bit != runtime_end_bit) {
+%SORT_CALL%    }
 #pragma unroll
     for (int i = 0; i < kItemsPerThread; ++i) {
         output_rmem[i] = thread_keys[i];
@@ -134,6 +136,7 @@ extern "C" __device__ void %ENTRY_NAME%(
     if (runtime_begin_bit < 0 || runtime_begin_bit > runtime_end_bit ||
         runtime_end_bit > %KEY_BITS%) {
         asm volatile("trap;");
+        return;
     }
 
     KeyT thread_keys[kItemsPerThread];
@@ -144,7 +147,8 @@ extern "C" __device__ void %ENTRY_NAME%(
         thread_vals[i] = input_vals_rmem[i];
     }
 
-%SORT_CALL%
+    if (runtime_begin_bit != runtime_end_bit) {
+%SORT_CALL%    }
 #pragma unroll
     for (int i = 0; i < kItemsPerThread; ++i) {
         output_keys_rmem[i] = thread_keys[i];
@@ -216,18 +220,18 @@ bool emit_radix_sort_source(
   if (spec->descending)
   {
     sort_call = spec->pairs
-                ? "    BlockRadixSortT(scratch.temp_storage).SortDescending(\n"
-                  "        thread_keys, thread_vals, runtime_begin_bit, runtime_end_bit);\n"
-                : "    BlockRadixSortT(scratch.temp_storage).SortDescending(\n"
-                  "        thread_keys, runtime_begin_bit, runtime_end_bit);\n";
+                ? "        BlockRadixSortT(scratch.temp_storage).SortDescending(\n"
+                  "            thread_keys, thread_vals, runtime_begin_bit, runtime_end_bit);\n"
+                : "        BlockRadixSortT(scratch.temp_storage).SortDescending(\n"
+                  "            thread_keys, runtime_begin_bit, runtime_end_bit);\n";
   }
   else
   {
     sort_call = spec->pairs
-                ? "    BlockRadixSortT(scratch.temp_storage).Sort(\n"
-                  "        thread_keys, thread_vals, runtime_begin_bit, runtime_end_bit);\n"
-                : "    BlockRadixSortT(scratch.temp_storage).Sort(\n"
-                  "        thread_keys, runtime_begin_bit, runtime_end_bit);\n";
+                ? "        BlockRadixSortT(scratch.temp_storage).Sort(\n"
+                  "            thread_keys, thread_vals, runtime_begin_bit, runtime_end_bit);\n"
+                : "        BlockRadixSortT(scratch.temp_storage).Sort(\n"
+                  "            thread_keys, runtime_begin_bit, runtime_end_bit);\n";
   }
 
   const std::string bit_control_parameters =

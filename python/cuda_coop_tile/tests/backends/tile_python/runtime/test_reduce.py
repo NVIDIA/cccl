@@ -91,6 +91,7 @@ def test_cuda_coop_tile_sum_items_per_thread_matrix(monkeypatch, num_items):
         device="cuda",
         dtype=torch.float32,
     ).repeat(batch_size, 1)
+    input_2d[1].fill_(-0.0)
     input_data = input_2d.flatten()
     output_data = torch.zeros_like(input_data)
 
@@ -111,6 +112,7 @@ def test_cuda_coop_tile_sum_items_per_thread_matrix(monkeypatch, num_items):
 
     expected = input_2d.sum(dim=1, keepdim=True).repeat(1, num_items)
     assert torch.allclose(output_data.view_as(expected), expected)
+    assert torch.signbit(output_data.view_as(expected)[1]).all()
 
 
 @pytest.mark.parametrize(

@@ -7,12 +7,9 @@ from io import BytesIO
 
 import pytest
 
-from .test_cudatile_ir import _configure_imports
-
 
 @pytest.mark.parametrize("workers", [1, 2])
-def test_small_worker_hints_require_bytecode_13_5(monkeypatch, workers):
-    _configure_imports(monkeypatch)
+def test_small_worker_hints_require_bytecode_13_5(workers):
     ct = importlib.import_module("cuda.tile")
     from cuda.tile._exception import TileUnsupportedFeatureError
     from cuda.tile.compilation import (

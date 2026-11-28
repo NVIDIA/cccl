@@ -21,10 +21,14 @@ from dataclasses import dataclass
 from functools import cache
 from importlib.resources import as_file, files
 from pathlib import Path
+from threading import Lock
 
 _CUB_PROBE = Path("cub/version.cuh")
+_THRUST_PROBE = Path("thrust/version.h")
+_LIBCUDACXX_PROBE = Path("cuda/__cccl_config")
 _CUDA_PROBE = Path("cuda_runtime.h")
 _INSTALLED_HEADER_CONTEXTS = ExitStack()
+_INSTALLED_HEADER_LOCK = Lock()
 atexit.register(_INSTALLED_HEADER_CONTEXTS.close)
 
 
@@ -95,7 +99,13 @@ def _source_checkout_paths(root: Path) -> tuple[Path, ...]:
         root / "libcudacxx" / "include",
     )
     missing = tuple(
-        path.relative_to(root) for path in candidates if not path.is_dir()
+        (path / marker).relative_to(root)
+        for path, marker in zip(
+            candidates,
+            (_THRUST_PROBE, _CUB_PROBE, _LIBCUDACXX_PROBE),
+            strict=True,
+        )
+        if not (path / marker).is_file()
     )
     if missing:
         rendered = ", ".join(path.as_posix() for path in missing)
@@ -118,7 +128,10 @@ def _packaged_header_paths(root: Path) -> tuple[Path, ...]:
         root / "include",
     )
     for candidate in candidates:
-        if not (candidate / _CUB_PROBE).is_file():
+        if not all(
+            (candidate / marker).is_file()
+            for marker in (_CUB_PROBE, _THRUST_PROBE, _LIBCUDACXX_PROBE)
+        ):
             continue
         if (candidate / "cuda_runtime.h").is_file():
             raise HeaderResolutionError(
@@ -187,7 +200,9 @@ def _installed_header_root() -> Path:
 def _installed_include_paths() -> CoopIncludePaths:
     """Require the wheel's CUB bundle and discover CUDA headers separately."""
 
-    cccl = _packaged_header_paths(_installed_header_root())
+    with _INSTALLED_HEADER_LOCK:
+        root = _installed_header_root()
+    cccl = _packaged_header_paths(root)
 
     if not any((path / _CUB_PROBE).is_file() for path in cccl):
         raise HeaderResolutionError(
@@ -292,15 +307,34 @@ def _validate_required_headers(
         )
 
 
+def _configured_header_root() -> Path | None:
+    for name in ("CUDA_COOP_CCCL_ROOT", "CCCL_ROOT", "CCCL_DIR"):
+        value = os.environ.get(name)
+        if not value:
+            continue
+        root = Path(value).expanduser().resolve()
+        if (
+            name == "CCCL_DIR"
+            and root.parts[-2:] == ("cmake", "cccl")
+            and root.parent.parent.name in ("lib", "lib64", "share")
+            and (root / "cccl-config.cmake").is_file()
+        ):
+            prefix = root.parents[2]
+            if bundle := _packaged_header_paths(prefix / "include/cccl"):
+                return bundle[0]
+            return prefix
+        return root
+    return None
+
+
 def resolve_include_paths(
     *,
     start: Path,
-    configured_roots: Iterable[Path | str | None] = (),
     required_headers: Iterable[str] = (),
 ) -> CoopIncludePaths:
     """Select one CCCL header source and discover CUDA runtime headers.
 
-    The first nonempty entry in ``configured_roots`` takes precedence. Without
+    The first configured CCCL environment root takes precedence. Without
     one, use the checkout containing ``start`` if it is inside this package's
     source directory. Otherwise, use the installed wheel's header bundle.
     An invalid explicit root raises :class:`HeaderResolutionError`.
@@ -311,7 +345,7 @@ def resolve_include_paths(
     :meth:`CoopIncludePaths.as_tuple` method requires one before compilation.
     """
 
-    configured = next((Path(root) for root in configured_roots if root), None)
+    configured = _configured_header_root()
     if configured is not None:
         cccl = _configured_cccl_paths(configured)
         origin = f"configured CCCL root {configured.expanduser().resolve()}"

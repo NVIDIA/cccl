@@ -161,13 +161,14 @@ readonly combinations
 # The root devcontainer.json file is used as the default container as well as a template for all
 # other devcontainer.json files by replacing the `image:` field with the appropriate image name
 readonly base_devcontainer_file="./devcontainer.json"
-NEWEST_GCC_CUDA_ENTRY=$(echo "$combinations" | jq -rs '[.[] | select(.compiler_name == "gcc")] | sort_by((.cuda | split(".") | map(tonumber)), (.compiler_version | tonumber)) | .[-1]')
+# Keep preview toolkits available without changing everyone's default.
+DEFAULT_CUDA=$(echo "$matrix_json" | jq -r '.default_cuda')
+readonly DEFAULT_CUDA
+NEWEST_GCC_CUDA_ENTRY=$(echo "$combinations" | jq -rs --arg cuda "$DEFAULT_CUDA" '[.[] | select(.compiler_name == "gcc" and .cuda == $cuda)] | max_by(.compiler_version | tonumber)')
 readonly NEWEST_GCC_CUDA_ENTRY
 NEWEST_LLVM_CUDA_ENTRY=$(echo "$combinations" | jq -rs '[.[] | select(.compiler_name == "llvm")] | sort_by((.cuda | split(".") | map(tonumber)), (.compiler_version | tonumber)) | .[-1]')
 # shellcheck disable=SC2034
 readonly NEWEST_LLVM_CUDA_ENTRY
-DEFAULT_CUDA=$(echo "$NEWEST_GCC_CUDA_ENTRY" | jq -r '.cuda')
-readonly DEFAULT_CUDA
 readonly DEFAULT_CUDA_EXT=false
 DEFAULT_COMPILER_NAME=$(echo "$NEWEST_GCC_CUDA_ENTRY" | jq -r '.compiler_name')
 readonly DEFAULT_COMPILER_NAME

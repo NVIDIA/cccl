@@ -1539,6 +1539,7 @@ def print_devcontainer_info(args):
 
     devcontainer_json = {
         "devcontainer_version": devcontainer_version,
+        "default_cuda": canonicalize_ctk_version(matrix_yaml["tags"]["ctk"]["default"]),
         "cuda99_gcc_version": cuda99_gcc_version,
         "cuda99_clang_version": cuda99_clang_version,
         "combinations": unique_combinations,

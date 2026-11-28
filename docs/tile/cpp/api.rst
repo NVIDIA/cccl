@@ -342,15 +342,15 @@ a prefix. ``scan<Mode>(input, value)`` uses addition with the same mode-dependen
 meaning. Exclusive non-addition requires a seed. Supported operations and value
 types are listed below.
 
-.. cpp:function:: template <typename T, size_t N, typename OpT, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> exclusive_scan(ct::tile<T, ct::shape<N>> input, ::cuda::std::plus<OpT>, scan_policy<Algorithm> policy = {}) noexcept
+.. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> exclusive_scan(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> policy = {}) noexcept
    :no-typesetting:
 
 .. code-block:: cpp
 
-   template <typename T, size_t N, typename OpT,
+   template <typename T, size_t N,
              scan_algorithm Algorithm = scan_algorithm::raking>
    ct::tile<T, ct::shape<N>>
-   exclusive_scan(ct::tile<T, ct::shape<N>> input, ::cuda::std::plus<OpT>,
+   exclusive_scan(ct::tile<T, ct::shape<N>> input,
                   scan_policy<Algorithm> policy = {}) noexcept;
 
 Compute an exclusive prefix, preserving shape and dtype. The overload without an
@@ -674,7 +674,8 @@ Run-length decode
                      ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
                      run_length_decode_policy<> = {}) noexcept;
 
-Expand runs into a value Tile of extent ``DecodedN``. Input extents must match.
+Expand runs into a value Tile of extent ``DecodedN``, a power of two of at least
+32 that fits in an ``int``. Input extents must match.
 ``LengthT`` is ``unsigned int``, ``unsigned long``, or ``unsigned long long``; run-length sums must fit that type. An overload accepts ``decoded_window_offset``
 between ``run_lengths`` and the policy: an integral scalar convertible to
 ``LengthT`` or ``ct::tile<LengthT, ct::shape<1>>``. The default offset is zero. Use
@@ -844,15 +845,15 @@ only its first ``min(k, valid_items)`` positions are defined and their order
 is unspecified. The four numerical control forms below are available before
 the final optional policy.
 
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t N> topk_pair_result<KeyT, ValueT, N> topk_max_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<N>> values, int k, topk_policy<> policy = {}) noexcept
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_max_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> policy = {}) noexcept
    :no-typesetting:
 
 .. code-block:: cpp
 
-   template <typename KeyT, typename ValueT, size_t N>
+   template <typename KeyT, typename ValueT, size_t N, size_t ValueN>
    topk_pair_result<KeyT, ValueT, N>
    topk_max_pairs(ct::tile<KeyT, ct::shape<N>> keys,
-                  ct::tile<ValueT, ct::shape<N>> values, int k,
+                  ct::tile<ValueT, ct::shape<ValueN>> values, int k,
                   topk_policy<> policy = {}) noexcept;
 
 Select the largest ``k`` keys with associated payloads. The output retains input
@@ -860,15 +861,15 @@ capacity; only its first ``min(k, valid_items)`` positions are defined and their
 order is unspecified. The four numerical-control forms below are available before the final
 optional policy. Pair results return keys first; input shapes must match.
 
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t N> topk_pair_result<KeyT, ValueT, N> topk_min_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<N>> values, int k, topk_policy<> policy = {}) noexcept
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_min_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> policy = {}) noexcept
    :no-typesetting:
 
 .. code-block:: cpp
 
-   template <typename KeyT, typename ValueT, size_t N>
+   template <typename KeyT, typename ValueT, size_t N, size_t ValueN>
    topk_pair_result<KeyT, ValueT, N>
    topk_min_pairs(ct::tile<KeyT, ct::shape<N>> keys,
-                  ct::tile<ValueT, ct::shape<N>> values, int k,
+                  ct::tile<ValueT, ct::shape<ValueN>> values, int k,
                   topk_policy<> policy = {}) noexcept;
 
 Select the smallest ``k`` keys with associated payloads. The output retains input
