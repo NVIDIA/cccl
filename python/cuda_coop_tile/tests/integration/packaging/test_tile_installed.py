@@ -6,6 +6,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -140,7 +141,9 @@ assert torch.equal(source, torch.arange(128, device="cuda", dtype=torch.int32))
 @pytest.mark.gpu
 @pytest.mark.runtime
 def test_installed_cmake_executes_cpp_scan_and_reduce(tmp_path):
-    root = _installed_root()
+    package = Path("cuda/coop/tile")
+    isolated = tmp_path / "installed" / package
+    shutil.copytree(_installed_root() / package, isolated)
     source = REPO_ROOT / "tile/cpp/test/support/tile_cpp_scan_reduce.cu"
     examples = REPO_ROOT / "tile/cpp/examples"
     project = tmp_path / "consumer"
@@ -163,12 +166,24 @@ def test_installed_cmake_executes_cpp_scan_and_reduce(tmp_path):
             str(build),
             "-G",
             "Ninja",
-            f"-Dcuda-coop-tile_DIR={root / 'cuda/coop/tile/cmake'}",
+            f"-Dcuda-coop-tile_DIR={isolated / 'cmake'}",
             "-DCMAKE_CUDA_ARCHITECTURES=120",
         ],
         tmp_path,
     )
     _run(["cmake", "--build", str(build)], tmp_path)
+    (obj,) = (
+        path
+        for path in (build / "CMakeFiles/consumer.dir").rglob("*")
+        if path.suffix in {".o", ".obj"}
+    )
+    original = obj.stat().st_mtime_ns
+    rebuild = ["cmake", "--build", str(build), "--target", "consumer"]
+    _run(rebuild, tmp_path)
+    assert obj.stat().st_mtime_ns == original
+    (isolated / "_native/cuda_coop_tile.tilelib").touch()
+    _run(rebuild, tmp_path)
+    assert obj.stat().st_mtime_ns > original
     _run(
         [str(build / ("consumer.exe" if os.name == "nt" else "consumer"))],
         tmp_path,

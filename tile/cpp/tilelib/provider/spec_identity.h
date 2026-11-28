@@ -14,6 +14,6 @@ std::string codegen_metadata(const ImplementationSpec& request);
 std::string semantic_metadata(const ImplementationSpec& request);
 std::string semantic_identity(const ImplementationSpec& request);
 std::string artifact_identity(const ImplementationSpec& request);
-std::string artifact_identity(const ImplementationSpec& request, TargetArchitecture target);
+std::string catalog_identity(const ImplementationSpec& request, TargetArchitecture target);
 std::string request_payload(const PrimitiveSpec& primitive);
 } // namespace cuda::coop::tile::detail::provider
