@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -75,6 +76,12 @@ bool trace_enabled()
   return std::strcmp(value, "0") != 0 && std::strcmp(value, "false") != 0 && std::strcmp(value, "False") != 0;
 }
 
+bool trace_output_enabled()
+{
+  const auto* const file = std::getenv("CUDA_COOP_TILE_PROVIDER_TRACE_FILE");
+  return (file && *file) || trace_enabled();
+}
+
 void trace_const_params(const TileIRResolvedCall& call, size_t call_index)
 {
   if (!trace_enabled())
@@ -135,6 +142,8 @@ void emit_trace_line(const std::string& line)
   if (const char* const trace_file = std::getenv("CUDA_COOP_TILE_PROVIDER_TRACE_FILE");
       trace_file && trace_file[0] != '\0')
   {
+    static std::mutex file_mutex;
+    const std::lock_guard<std::mutex> lock(file_mutex);
     if (FILE* const fp = std::fopen(trace_file, "a"))
     {
       std::fprintf(fp, "%s\n", line.c_str());
@@ -149,7 +158,7 @@ void emit_trace_line(const std::string& line)
 
 void trace_artifact_event(const char* event, const CallMetadata& meta, const std::string& cache_key)
 {
-  if (!meta.request)
+  if (!meta.request || !trace_output_enabled())
   {
     return;
   }
@@ -164,6 +173,10 @@ void trace_artifact_event(const char* event, const CallMetadata& meta, const std
 
 void trace_bundle_event(const char* event, const std::string& bundle_key, size_t primitive_count)
 {
+  if (!trace_output_enabled())
+  {
+    return;
+  }
   std::ostringstream oss;
   oss << "[coop_linkage_provider][trace] " << event << " key=" << bundle_key << " primitives=" << primitive_count;
   emit_trace_line(oss.str());
@@ -172,7 +185,7 @@ void trace_bundle_event(const char* event, const std::string& bundle_key, size_t
 void trace_resource_event(
   const char* event, const CallMetadata& meta, const PrimitiveResourceEstimate& estimate, uint64_t limit_bytes)
 {
-  if (!meta.request)
+  if (!meta.request || !trace_output_enabled())
   {
     return;
   }
@@ -193,6 +206,10 @@ void trace_resource_event(
 
 void trace_resource_query_batch_event(const char* event, TargetArchitecture target_arch, size_t primitive_count)
 {
+  if (!trace_output_enabled())
+  {
+    return;
+  }
   std::ostringstream oss;
   oss << "[coop_linkage_provider][trace] " << event << " sm=" << target_arch.sm_name()
       << " primitives=" << primitive_count;

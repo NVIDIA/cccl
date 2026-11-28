@@ -32,7 +32,9 @@ cannot also appear in ``methods``. Unknown method keys are errors. Numeric
 runtime controls convert to the required dtype; integer controls use signed
 32-bit values, except Run Length Decode offsets, which use the unsigned length
 dtype. For integer data, constant seeds and padding keys must be integers, not
-floating-point values or booleans. Invalid constant controls fail during
+floating-point values or booleans. Constants must fit the destination integer
+range, and finite floating-point seeds and padding keys must fit the finite
+range of the destination dtype. Invalid constant controls fail during
 compilation; runtime controls must satisfy each family's documented bounds.
 
 Importing this package also exposes the C++ configuration helpers without
@@ -42,10 +44,8 @@ its lowering once. Install ``cuda-coop-tile`` with compatible ``cuda-tile`` and
 for Python kernel compilation.
 """
 
-from __future__ import annotations
-
-from collections.abc import Mapping
-from threading import Lock
+from collections.abc import Mapping as _Mapping
+from threading import Lock as _Lock
 
 from ._cpp import (
     CppTileConfig,
@@ -102,8 +102,8 @@ __all__ = [  # noqa: PLE0604
     "register",
 ]
 
-_loaded_api: Mapping[str, object] | None = None
-_load_api_lock = Lock()
+_loaded_api: _Mapping[str, object] | None = None
+_load_api_lock = _Lock()
 
 
 def _cuda_tile_import_failed(exc: ImportError) -> bool:
@@ -121,7 +121,7 @@ def _missing_cuda_tile_error(exc: ImportError) -> ImportError:
     ).with_traceback(exc.__traceback__)
 
 
-def _load_api() -> Mapping[str, object]:
+def _load_api() -> _Mapping[str, object]:
     global _loaded_api
     if _loaded_api is not None:
         return _loaded_api
@@ -157,6 +157,4 @@ def __getattr__(name: str) -> object:
 
 
 def __dir__() -> list[str]:
-    module_attrs = set(globals())
-    module_attrs.update(__all__)
-    return sorted(module_attrs)
+    return sorted(__all__)

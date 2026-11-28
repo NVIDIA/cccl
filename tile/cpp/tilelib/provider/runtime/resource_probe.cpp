@@ -335,9 +335,10 @@ bool estimate_primitive_resources_batch(
 
     {
       const std::lock_guard<std::mutex> lock(state->cache_mutex);
+      const size_t cache_limit = resource_cache_limit();
       for (auto& [resource_key, estimate] : cache_entries)
       {
-        clear_cache_if_at_limit(&state->resource_estimate_cache, resource_cache_limit());
+        clear_cache_if_at_limit(&state->resource_estimate_cache, cache_limit);
         state->resource_estimate_cache.insert_or_assign(resource_key, std::move(estimate));
       }
     }

@@ -13,6 +13,7 @@
 // compiled in one batched NVRTC LTO-IR module.
 
 #include <algorithm>
+#include <charconv>
 #include <climits>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +22,8 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -46,13 +49,13 @@ using cuda::coop::tile::detail::provider::bind_call_request;
 using cuda::coop::tile::detail::provider::bundle_cache_limit;
 using cuda::coop::tile::detail::provider::CallMetadata;
 using cuda::coop::tile::detail::provider::clear_cache_if_at_limit;
-using cuda::coop::tile::detail::provider::collect_bundle_include_paths;
 using cuda::coop::tile::detail::provider::compile_source_to_ltoir;
 using cuda::coop::tile::detail::provider::declaration_symbol_matches_family;
 using cuda::coop::tile::detail::provider::emit_family_source;
 using cuda::coop::tile::detail::provider::emit_trace_line;
 using cuda::coop::tile::detail::provider::estimate_primitive_resources_batch;
 using cuda::coop::tile::detail::provider::family_candidate_preference_score;
+using cuda::coop::tile::detail::provider::family_descriptor;
 using cuda::coop::tile::detail::provider::family_name;
 using cuda::coop::tile::detail::provider::FamilyDescriptor;
 using cuda::coop::tile::detail::provider::FamilyId;
@@ -61,6 +64,7 @@ using cuda::coop::tile::detail::provider::find_family_descriptor_for_implementat
 using cuda::coop::tile::detail::provider::fnv1a_hash;
 using cuda::coop::tile::detail::provider::hex_u64;
 using cuda::coop::tile::detail::provider::ImplementationSpec;
+using cuda::coop::tile::detail::provider::include_paths_contain_cccl_file;
 using cuda::coop::tile::detail::provider::include_paths_contain_file;
 using cuda::coop::tile::detail::provider::is_source_symbol_identifier;
 using cuda::coop::tile::detail::provider::LogicalRequest;
@@ -69,6 +73,7 @@ using cuda::coop::tile::detail::provider::make_codegen_artifact_cache_key;
 using cuda::coop::tile::detail::provider::materialize_call_request;
 using cuda::coop::tile::detail::provider::MetadataResult;
 using cuda::coop::tile::detail::provider::MetadataStatus;
+using cuda::coop::tile::detail::provider::nvrtc_supports_architecture;
 using cuda::coop::tile::detail::provider::parse_call_metadata;
 using cuda::coop::tile::detail::provider::parse_sm_arch;
 using cuda::coop::tile::detail::provider::PrimitiveResourceEstimate;
@@ -80,19 +85,21 @@ using cuda::coop::tile::detail::provider::required_header;
 using cuda::coop::tile::detail::provider::resolve_provider_include_paths;
 using cuda::coop::tile::detail::provider::resolve_request_target;
 using cuda::coop::tile::detail::provider::RuntimeState;
+using cuda::coop::tile::detail::provider::ScratchLayout;
 using cuda::coop::tile::detail::provider::seen_artifact_cache_limit;
 using cuda::coop::tile::detail::provider::semantic_identity;
 using cuda::coop::tile::detail::provider::SourceEmissionRequest;
 using cuda::coop::tile::detail::provider::SourceEmissionStatus;
 using cuda::coop::tile::detail::provider::specialize_source_for_bundle;
 using cuda::coop::tile::detail::provider::split_source_includes_and_body;
+using cuda::coop::tile::detail::provider::static_smem_limit_from_env;
 using cuda::coop::tile::detail::provider::symbol_is_concrete_specialization_of;
 using cuda::coop::tile::detail::provider::TargetArchitecture;
 using cuda::coop::tile::detail::provider::TargetArchitectureFamily;
 using cuda::coop::tile::detail::provider::trace_artifact_event;
 using cuda::coop::tile::detail::provider::trace_bundle_event;
 using cuda::coop::tile::detail::provider::trace_const_params;
-using cuda::coop::tile::detail::provider::trace_enabled;
+using cuda::coop::tile::detail::provider::trace_output_enabled;
 using cuda::coop::tile::detail::provider::trace_resource_event;
 using cuda::coop::tile::detail::provider::uses_warp_execution_scope;
 using cuda::coop::tile::detail::provider::validate_provider_configuration;
@@ -254,23 +261,6 @@ bool build_resource_source_for_primitive(const CallMetadata& meta, std::string* 
   return true;
 }
 
-uint64_t max_static_smem_bytes_for_provider_bundle(TargetArchitecture target_arch)
-{
-  if (const char* env = std::getenv("CUDA_COOP_TILE_PROVIDER_MAX_STATIC_SMEM_BYTES"); env && env[0] != '\0')
-  {
-    char* end                       = nullptr;
-    const unsigned long long parsed = std::strtoull(env, &end, 10);
-    if (end && *end == '\0' && parsed > 0)
-    {
-      return static_cast<uint64_t>(parsed);
-    }
-  }
-  (void) target_arch;
-  // The compiler owns the advertised scratch allocation. The provider
-  // applies this discovery and bundle precheck only for an explicit debug limit.
-  return 0;
-}
-
 const char* provider_family_name(FamilyId family)
 {
   return family_name(family);
@@ -284,18 +274,13 @@ const char* provider_family_required_header(FamilyId family)
 bool provider_include_paths_have_required_headers(const std::vector<std::string>& include_paths, FamilyId family)
 {
   const char* family_header = provider_family_required_header(family);
-  return family_header && include_paths_contain_file(include_paths, family_header)
+  return family_header && include_paths_contain_cccl_file(include_paths, family_header)
       && include_paths_contain_file(include_paths, "cuda_runtime.h");
 }
 
 constexpr char kTileIRFloat16Type[]       = "f16";
 constexpr char kTileIRBFloat16Type[]      = "bf16";
 constexpr char kFrontendHalfWrapperType[] = "!llvm.struct<(i16)>";
-
-bool string_view_is_valid(TileIRStringView value)
-{
-  return value.len == 0 || value.data != nullptr;
-}
 
 bool impl_symbol_is_specialization_of(const std::string& value, const std::string& base)
 {
@@ -327,7 +312,7 @@ const char* metadata_status_name(MetadataStatus status)
 
 void trace_metadata_result(const char* phase, const std::string& symbol, size_t index, const MetadataResult& result)
 {
-  if (!trace_enabled())
+  if (!trace_output_enabled())
   {
     return;
   }
@@ -434,8 +419,39 @@ std::string make_impl_symbol(const FamilyDescriptor& entry, const CallMetadata& 
   return std::string(entry.impl_symbol) + "__lpv4_" + hex_u64(fnv1a_hash(artifact_identity(*meta.request)));
 }
 
+inline constexpr std::string_view scratch_suffix = "__scratch_";
+
+// The preview ABI retains the implementation symbol across callbacks but drops
+// its scratch metadata. Carry the exact discovery allocation in that symbol,
+// before any concrete bindings or numeric uniquifier appended by the compiler.
+bool read_advertised_scratch(const std::string& symbol, const std::string& base, std::optional<ScratchLayout>& budget)
+{
+  budget.reset();
+  if (symbol.compare(base.size(), scratch_suffix.size(), scratch_suffix) != 0)
+  {
+    return true; // Older catalogs did not carry their allocation in the symbol.
+  }
+  const char* const begin = symbol.data() + base.size() + scratch_suffix.size();
+  const char* const end   = symbol.data() + symbol.size();
+  ScratchLayout layout{};
+  const auto bytes = std::from_chars(begin, end, layout.bytes);
+  if (bytes.ec != std::errc{} || !layout.bytes || bytes.ptr == end || *bytes.ptr != 'x')
+  {
+    return false;
+  }
+  const auto alignment = std::from_chars(bytes.ptr + 1, end, layout.alignment);
+  if (alignment.ec != std::errc{} || !layout.alignment || (layout.alignment & (layout.alignment - 1))
+      || layout.bytes % layout.alignment != 0
+      || !impl_symbol_is_specialization_of(symbol, symbol.substr(0, alignment.ptr - symbol.data())))
+  {
+    return false;
+  }
+  budget = layout;
+  return true;
+}
+
 bool impl_symbol_matches_admitted_metadata(
-  const std::string& value, const FamilyDescriptor& entry, const CallMetadata& meta, std::string* expected)
+  const std::string& value, const FamilyDescriptor& entry, CallMetadata& meta, std::string* expected)
 {
   const std::string exact = make_impl_symbol(entry, meta);
   if (impl_symbol_is_specialization_of(value, exact))
@@ -444,7 +460,7 @@ bool impl_symbol_matches_admitted_metadata(
     {
       *expected = exact;
     }
-    return true;
+    return read_advertised_scratch(value, exact, meta.advertised_scratch);
   }
 
   // NVCC can discover an implementation for a generic target (for example,
@@ -463,7 +479,7 @@ bool impl_symbol_matches_admitted_metadata(
       {
         *expected = discovery;
       }
-      return true;
+      return read_advertised_scratch(value, discovery, meta.advertised_scratch);
     }
     if (expected)
     {
@@ -597,7 +613,7 @@ std::optional<lp::ImplCatalogBuilder::Type> make_reduction_fragment(
   const auto& spec            = std::get<ReduceSpec>(request.primitive());
   const int64_t threads       = request.topology().block_threads;
   const int64_t row_extent    = request.demand().extent() / spec.batches;
-  const int64_t valid_threads = std::min(row_extent, threads);
+  const int64_t valid_threads = (std::min) (row_extent, threads);
   const bool input            = argument_index == 0;
   const int64_t batches       = request.topology().reduction_batches_per_invocation;
   const int64_t items         = request.topology().items_per_thread;
@@ -705,6 +721,11 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
     {
       return lp::ProviderError("cuda.coop.tile compiler configuration is invalid", std::move(toolkit_error));
     }
+    if (!nvrtc_supports_architecture(discovery_target))
+    {
+      return lp::ProviderError("unsupported cuda.coop.tile compilation target",
+                               "[LP-TARGET-001] loaded NVRTC does not support " + discovery_target.sm_name());
+    }
     const auto include_paths = resolve_provider_include_paths();
     if (!provider_include_paths_have_required_headers(include_paths, entry->family))
     {
@@ -736,6 +757,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
           materialize_call_request(callsite, request.compilationContext, *entry, *demand, threads, &meta);
         if (result.is_supported())
         {
+          meta.include_paths = include_paths;
           metas.push_back(std::move(meta));
           continue;
         }
@@ -763,6 +785,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
         materialize_call_request(callsite, request.compilationContext, *entry, *demand, 0, &meta);
       if (result.is_supported())
       {
+        meta.include_paths = include_paths;
         metas.push_back(std::move(meta));
       }
       else
@@ -834,7 +857,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
         emit_trace_line(trace.str());
         continue;
       }
-      const uint64_t static_smem_limit = max_static_smem_bytes_for_provider_bundle(meta.request->target().sm_arch);
+      const uint64_t static_smem_limit = static_smem_limit_from_env();
       if (static_smem_limit > 0 && estimate.static_smem_bytes > static_smem_limit)
       {
         trace_resource_event("discovery_resource_over_budget", meta, estimate, static_smem_limit);
@@ -845,7 +868,10 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
         uses_warp_execution_scope(*meta.request)
           ? lp::ImplCatalogBuilder::Synchronization::Warp
           : lp::ImplCatalogBuilder::Synchronization::CTA;
-      auto impl = builder.implementation(admitted_impl_symbols[meta_index], decl_symbol, synchronization)
+      auto& impl_symbol = admitted_impl_symbols[meta_index];
+      impl_symbol += std::string{scratch_suffix} + std::to_string(estimate.static_smem_bytes) + "x"
+                   + std::to_string(estimate.scratch_alignment_bytes);
+      auto impl = builder.implementation(impl_symbol, decl_symbol, synchronization)
                     .frontendABI(kTileIRFloat16Type, kFrontendHalfWrapperType)
                     .frontendABI(kTileIRBFloat16Type, kFrontendHalfWrapperType);
       for (size_t j = 0; j < callsite.decl->num_const_params; ++j)
@@ -895,7 +921,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
                  static_cast<int64_t>(estimate.scratch_alignment_bytes))
         .providerScore(provider_score)
         .architecture(meta.request->target().sm_arch.sm_name());
-      if (trace_enabled())
+      if (trace_output_enabled())
       {
         std::ostringstream trace;
         trace
@@ -1022,7 +1048,7 @@ lp::Result<void> CoopProviderState::filterAndRank(lp::FilterAndRankBatch& batch)
     {
       result.disposition = TILEIR_LP_RANK_FILTERED;
       result.score       = 0;
-      if (trace_enabled())
+      if (trace_output_enabled())
       {
         std::ostringstream trace;
         trace << "[coop_linkage_provider][trace] filter candidate=" << i << " decl=" << decl_symbol
@@ -1038,8 +1064,8 @@ lp::Result<void> CoopProviderState::filterAndRank(lp::FilterAndRankBatch& batch)
     const auto expected_scope = warp_scope ? TILEIR_EXEC_SCOPE_WARP : TILEIR_EXEC_SCOPE_CTA;
     const bool scope_valid    = resolved_context.scope == expected_scope;
     const bool topology_valid =
-      warp_scope || (meta.request && resolved_context.num_warps_per_cta * 32 == meta.request->topology().block_threads);
-    if (trace_enabled())
+      warp_scope || (meta.request && resolved_context.num_warps_per_cta == meta.request->topology().block_threads / 32);
+    if (trace_output_enabled())
     {
       trace_const_params(candidate.resolved_call, i);
       std::ostringstream trace;
@@ -1292,6 +1318,18 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     return lp::ProviderError("cuda.coop.tile compiler configuration is invalid", std::move(toolkit_error));
   }
 
+  if (!nvrtc_supports_architecture(*target_arch))
+  {
+    return lp::ProviderError("unsupported cuda.coop.tile compilation target",
+                             "[LP-TARGET-001] loaded NVRTC does not support " + target_arch->sm_name());
+  }
+  const auto include_paths = resolve_provider_include_paths();
+  if (include_paths.empty())
+  {
+    return lp::ProviderError("provider bundle has no include paths",
+                             "[LP-HEADERS-001] provider headers are unavailable");
+  }
+
   std::vector<CallMetadata> unique_metas;
   std::vector<std::string> unique_symbols;
   std::unordered_map<std::string, size_t> artifact_key_to_meta_index;
@@ -1315,7 +1353,8 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
       continue;
     }
     artifact_keys.push_back(artifact_key);
-    unique_metas.push_back(meta);
+    call_metas[i].include_paths = include_paths;
+    unique_metas.push_back(std::move(call_metas[i]));
     unique_symbols.push_back(symbol);
   }
 
@@ -1330,13 +1369,6 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     }
   }
 
-  const std::vector<std::string> include_paths = collect_bundle_include_paths(unique_metas);
-  if (include_paths.empty())
-  {
-    return lp::ProviderError("provider bundle has no include paths",
-                             "[LP-PROVIDER-INTERNAL-001] admitted metadata lost its compiler include paths");
-  }
-
   for (size_t i = 0; i < unique_metas.size(); ++i)
   {
     bool seen_artifact_inserted = false;
@@ -1348,46 +1380,8 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     trace_artifact_event(seen_artifact_inserted ? "cache_miss" : "cache_hit", unique_metas[i], artifact_keys[i]);
   }
 
-  const uint64_t static_smem_limit = max_static_smem_bytes_for_provider_bundle(*target_arch);
-  uint64_t max_modeled_static_smem = 0;
-  std::vector<PrimitiveResourceEstimate> resource_estimates;
-  std::string resource_error;
-  if (!estimate_primitive_resources_batch(
-        &runtime, unique_metas, *target_arch, build_resource_source_for_primitive, &resource_estimates, &resource_error))
-  {
-    if (resource_error.empty())
-    {
-      resource_error = "[LP-PROVIDER-INTERNAL-001] selected provider specialization failed its resource probe for "
-                     + target_arch->sm_name();
-    }
-    return lp::ProviderError("failed to estimate primitive resources", std::move(resource_error));
-  }
-  for (size_t meta_index = 0; meta_index < unique_metas.size(); ++meta_index)
-  {
-    const CallMetadata& meta                  = unique_metas[meta_index];
-    const PrimitiveResourceEstimate& estimate = resource_estimates[meta_index];
-    if (!estimate.modeled)
-    {
-      continue;
-    }
-    trace_resource_event("resource_estimate", meta, estimate, static_smem_limit);
-    max_modeled_static_smem = std::max(max_modeled_static_smem, estimate.static_smem_bytes);
-  }
-  if (static_smem_limit > 0 && max_modeled_static_smem > static_smem_limit)
-  {
-    std::ostringstream oss;
-    oss << "[coop_linkage_provider][trace] resource_over_budget"
-        << " static_smem=" << max_modeled_static_smem << " limit=" << static_smem_limit
-        << " primitives=" << unique_metas.size();
-    emit_trace_line(oss.str());
-
-    std::ostringstream details;
-    details << "[LP-UNSUPPORTED-001] modeled static shared memory " << max_modeled_static_smem
-            << " exceeds configured limit " << static_smem_limit << " for " << target_arch->sm_name();
-    return lp::ProviderError("provider bundle exceeds the configured static shared-memory limit", details.str());
-  }
-
-  const std::string bundle_key = make_bundle_cache_key(*target_arch, *target_epoch, artifact_keys, include_paths);
+  const uint64_t static_smem_limit = static_smem_limit_from_env();
+  const std::string bundle_key     = make_bundle_cache_key(*target_arch, *target_epoch, artifact_keys, include_paths);
 
   std::vector<char> module_bytes;
   bool bundle_cache_hit = false;
@@ -1398,6 +1392,51 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     {
       module_bytes     = bundle_it->second;
       bundle_cache_hit = true;
+    }
+  }
+  std::vector<PrimitiveResourceEstimate> resource_estimates;
+  if (!bundle_cache_hit || static_smem_limit != 0)
+  {
+    uint64_t max_modeled_static_smem = 0;
+    std::string resource_error;
+    if (!estimate_primitive_resources_batch(
+          &runtime,
+          unique_metas,
+          *target_arch,
+          build_resource_source_for_primitive,
+          &resource_estimates,
+          &resource_error))
+    {
+      if (resource_error.empty())
+      {
+        resource_error = "[LP-PROVIDER-INTERNAL-001] selected provider specialization failed its resource probe for "
+                       + target_arch->sm_name();
+      }
+      return lp::ProviderError("failed to estimate primitive resources", std::move(resource_error));
+    }
+    for (size_t meta_index = 0; meta_index < unique_metas.size(); ++meta_index)
+    {
+      const CallMetadata& meta                  = unique_metas[meta_index];
+      const PrimitiveResourceEstimate& estimate = resource_estimates[meta_index];
+      if (!estimate.modeled)
+      {
+        continue;
+      }
+      trace_resource_event("resource_estimate", meta, estimate, static_smem_limit);
+      max_modeled_static_smem = (std::max) (max_modeled_static_smem, estimate.static_smem_bytes);
+    }
+    if (static_smem_limit > 0 && max_modeled_static_smem > static_smem_limit)
+    {
+      std::ostringstream oss;
+      oss << "[coop_linkage_provider][trace] resource_over_budget"
+          << " static_smem=" << max_modeled_static_smem << " limit=" << static_smem_limit
+          << " primitives=" << unique_metas.size();
+      emit_trace_line(oss.str());
+
+      std::ostringstream details;
+      details << "[LP-UNSUPPORTED-001] modeled static shared memory " << max_modeled_static_smem
+              << " exceeds configured limit " << static_smem_limit << " for " << target_arch->sm_name();
+      return lp::ProviderError("provider bundle exceeds the configured static shared-memory limit", details.str());
     }
   }
   if (bundle_cache_hit)
@@ -1429,7 +1468,45 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
           emission_error.empty() ? "[LP-PROVIDER-INTERNAL-001] source emitter returned no diagnostic"
                                  : std::move(emission_error));
       }
-      const PrimitiveResourceEstimate& estimate = resource_estimates[i];
+      PrimitiveResourceEstimate estimate = resource_estimates[i];
+      const auto& request                = *meta.request;
+      const auto& descriptor             = family_descriptor(family_id(request.primitive()));
+      if (meta.advertised_scratch)
+      {
+        estimate.static_smem_bytes       = meta.advertised_scratch->bytes;
+        estimate.scratch_alignment_bytes = meta.advertised_scratch->alignment;
+      }
+      else if (request.target().sm_arch.family != TargetArchitectureFamily::none
+               && !impl_symbol_is_specialization_of(unique_symbols[i], make_impl_symbol(descriptor, meta)))
+      {
+        // The selected symbol authenticated a generic discovery row. Its
+        // allocation remains authoritative when NVCC later refines the target.
+        const TargetArchitecture discovery_arch{request.target().sm_arch.code};
+        std::optional<LogicalRequest> demand;
+        CallMetadata discovery_meta;
+        discovery_meta.include_paths = include_paths;
+        if (!make_logical_request(
+               descriptor.family,
+               request.primitive(),
+               request.demand().extent(),
+               {discovery_arch, request.target().cache_epoch},
+               &demand)
+               .is_supported()
+            || !select_implementation(*demand, request.topology().block_threads, &discovery_meta.request).is_supported()
+            || !estimate_primitive_resources(
+              &runtime, discovery_meta, discovery_arch, build_resource_source_for_primitive, &estimate))
+        {
+          return lp::ProviderError("could not recover advertised scratch layout",
+                                   "[LP-SCRATCH-001] failed to query the discovery target " + discovery_arch.sm_name());
+        }
+      }
+      if (resource_estimates[i].static_smem_bytes > estimate.static_smem_bytes
+          || resource_estimates[i].scratch_alignment_bytes > estimate.scratch_alignment_bytes)
+      {
+        return lp::ProviderError("implementation exceeds advertised scratch layout",
+                                 "[LP-SCRATCH-001] " + unique_symbols[i]
+                                   + " requires more scratch size or alignment than discovery advertised");
+      }
       source = replace_all(source, "%ADVERTISED_SCRATCH_BYTES%", std::to_string(estimate.static_smem_bytes));
       source = replace_all(source, "%ADVERTISED_SCRATCH_ALIGNMENT%", std::to_string(estimate.scratch_alignment_bytes));
       if (!specialize_source_for_bundle(&source, meta, i))

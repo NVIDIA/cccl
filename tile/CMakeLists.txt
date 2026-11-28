@@ -58,6 +58,17 @@ foreach (_input CUDA_COOP_TILE_SDK_ROOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
       "${_input} must identify the separately supplied CUDA 13.5 provider build input"
     )
   endif()
+  file(REAL_PATH "${${_input}}" ${_input} BASE_DIRECTORY "${CMAKE_BINARY_DIR}")
+  foreach (_source "${CCCL_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
+    file(REAL_PATH "${_source}" _source)
+    cmake_path(IS_PREFIX _source "${${_input}}" NORMALIZE _inside_source)
+    if (_inside_source)
+      message(
+        FATAL_ERROR
+        "${_input} must be outside the Tile and CCCL source trees"
+      )
+    endif()
+  endforeach()
 endforeach()
 
 find_package(CUDAToolkit 13.5 REQUIRED)
@@ -83,11 +94,17 @@ foreach (
   include/linkage_providers/ImplCatalogBuilder.h
   src/TileIRBytecodeBuilder.c
 )
-  if (NOT EXISTS "${CUDA_COOP_TILE_SDK_ROOT}/${_file}")
+  if (
+    NOT EXISTS "${CUDA_COOP_TILE_SDK_ROOT}/${_file}"
+    OR IS_DIRECTORY "${CUDA_COOP_TILE_SDK_ROOT}/${_file}"
+  )
     message(FATAL_ERROR "The supplied Tile provider SDK is missing ${_file}")
   endif()
 endforeach()
-if (NOT EXISTS "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}")
+if (
+  NOT EXISTS "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
+  OR IS_DIRECTORY "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
+)
   message(
     FATAL_ERROR
     "CUDA_COOP_TILE_INTERFACE_TRANSLATOR does not name a file"

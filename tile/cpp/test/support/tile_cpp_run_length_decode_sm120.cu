@@ -335,16 +335,21 @@ int main()
     return EXIT_FAILURE;
   }
 
-  cudaFree(device_relative_offsets_u64_high);
-  cudaFree(device_decoded_u64_high);
-  cudaFree(device_relative_offsets_u64_tail);
-  cudaFree(device_decoded_u64_tail);
-  cudaFree(device_relative_offsets);
-  cudaFree(device_decoded_with_offsets);
-  cudaFree(device_decoded);
-  cudaFree(device_run_lengths_u64);
-  cudaFree(device_run_lengths);
-  cudaFree(device_run_values);
+  bool released = true;
+  released &= check_cuda(cudaFree(device_relative_offsets_u64_high));
+  released &= check_cuda(cudaFree(device_decoded_u64_high));
+  released &= check_cuda(cudaFree(device_relative_offsets_u64_tail));
+  released &= check_cuda(cudaFree(device_decoded_u64_tail));
+  released &= check_cuda(cudaFree(device_relative_offsets));
+  released &= check_cuda(cudaFree(device_decoded_with_offsets));
+  released &= check_cuda(cudaFree(device_decoded));
+  released &= check_cuda(cudaFree(device_run_lengths_u64));
+  released &= check_cuda(cudaFree(device_run_lengths));
+  released &= check_cuda(cudaFree(device_run_values));
+  if (!released)
+  {
+    return EXIT_FAILURE;
+  }
 
   std::cout << "PASS: C++ Tile API Run-Length Decode\n";
   return EXIT_SUCCESS;

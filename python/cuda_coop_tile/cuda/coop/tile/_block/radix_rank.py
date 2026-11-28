@@ -8,7 +8,11 @@ from cuda.tile import _datatype as datatype
 from cuda.tile._exception import TileTypeError
 
 from ._base import BlockPrimitive
-from .radix_sort import _INNER_SCAN_TO_TOKEN, _SMEM_CONFIG_TO_TOKEN
+from .radix_sort import (
+    _INNER_SCAN_TO_TOKEN,
+    _SMEM_CONFIG_TO_TOKEN,
+    _normalize_smem_config,
+)
 
 _SUPPORTED_DTYPES = frozenset(
     {
@@ -89,11 +93,9 @@ class BlockRadixRank(BlockPrimitive):
                 "coop.radix_rank_keys inner_scan_algorithm must be one of: "
                 "raking, raking_memoize, warp_scans"
             )
-        if smem_config not in _SMEM_CONFIG_TO_TOKEN:
-            raise TileTypeError(
-                "coop.radix_rank_keys smem_config must be one of: default, "
-                "four_byte, eight_byte, 4, 8"
-            )
+        smem_config = _normalize_smem_config(
+            smem_config, primitive="radix_rank_keys"
+        )
 
         self.items_per_thread = items_per_thread
         self.dtype = _normalize_dtype(dtype)

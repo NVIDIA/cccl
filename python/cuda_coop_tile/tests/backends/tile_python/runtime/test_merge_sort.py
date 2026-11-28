@@ -352,3 +352,32 @@ def test_float64_merge_sort_default_precision(monkeypatch, value, selection):
     expected = torch.full_like(output, value)
     expected[:3] = torch.tensor([1, 2, 3], device="cuda")
     assert torch.equal(output, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype,padding",
+    [("int8", -128), ("uint8", 255), ("int16", -32768), ("uint16", 65535)],
+)
+def test_merge_sort_narrow_runtime_padding(monkeypatch, dtype, padding):
+    _configure_e2e_environment(monkeypatch)
+    torch, _, _ = _import_e2e_modules()
+    source = torch.zeros(32, device="cuda", dtype=getattr(torch, dtype))
+    padding_input = torch.full_like(source[:1], padding)
+    output = torch.empty_like(source)
+
+    @ct.kernel(num_worker_warps=4)
+    def kernel(inp: ct.Array, pad: ct.Array, out: ct.Array):
+        values = ct.load(inp, (0,), shape=(32,))
+        scalar = ct.reshape(ct.load(pad, (0,), shape=(1,)), ())
+        sorted_values = coop.merge_sort_keys(
+            values, valid_items=1, oob_default=scalar
+        )
+        ct.store(out, (0,), sorted_values)
+
+    ct.launch(
+        torch.cuda.current_stream(),
+        (1,),
+        kernel,
+        (source, padding_input, output),
+    )
+    assert output.cpu().tolist() == sorted([0] + [padding] * 31)

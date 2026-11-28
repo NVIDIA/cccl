@@ -15,7 +15,9 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -stage) stage="${2:?Missing stage}"; shift 2 ;;
     -stage=*) stage="${1#*=}"; shift ;;
-    *) shift ;;
+    -py-version) shift 2 ;;
+    -py-version=*) shift ;;
+    *) echo "Error: unknown Tile CI argument: $1" >&2; exit 1 ;;
   esac
 done
 case "$stage" in
@@ -35,6 +37,8 @@ cd "$repo_root/python/cuda_coop_tile"
 python "$repo_root/tile/tools/generate_tile_declarations.py" --check
 
 if [[ "$stage" == host ]]; then
+  python -m mypy --explicit-package-bases --follow-imports=skip --warn-unused-ignores \
+    cuda/coop/tile/__init__.pyi tests/support/fixtures/typing_tile_surfaces.py
   python -m pytest -q -m "not link" \
     tests/backends/tile_python/unit \
     tests/backends/tile_cpp/api \
@@ -42,6 +46,7 @@ if [[ "$stage" == host ]]; then
     tests/backends/tile_python/lowering/test_lowerings.py \
     tests/providers/tile/source \
     tests/integration/packaging/test_tile_header_discovery.py \
+    tests/integration/packaging/test_tile_sdist.py \
     tests/integration/docs/test_tile_sphinx.py
 else
   # This compiles public C++ declarations to TileIR without loading a provider.
@@ -70,7 +75,7 @@ else
     grep -q 'requires nvcc --enable-tile --tile-preview=simt' "$output/$mode.log"
   done
   for name in api_sm120 scan_reduce scan_prefix reduce_axes radix_sort_sm120 radix_rank_sm120 \
-    frontend_abi_sm120 exchange_smoke histogram_smoke histogram_256_smoke \
+    radix_rank_workers adjacent_difference_workers frontend_abi_sm120 exchange_smoke histogram_smoke histogram_256_smoke \
     discontinuity_flags_smoke adjacent_shuffle_sm120 merge_sort merge_sort_keys_smoke \
     run_length_decode_sm120 topk_sm120 topk_keys_smoke; do
     "$nvcc" --enable-tile --tile-preview=simt --tilebc -std=c++20 -arch=sm_120 \

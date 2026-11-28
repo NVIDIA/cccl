@@ -64,10 +64,15 @@ def _normalize_inner_scan(inner_scan_algorithm: str | None) -> str | None:
     return inner_scan_algorithm
 
 
-def _normalize_smem_config(smem_config: str | int | None) -> str | int | None:
-    if smem_config not in _SMEM_CONFIG_TO_TOKEN:
+def _normalize_smem_config(
+    smem_config: str | int | None, *, primitive: str
+) -> str | int | None:
+    if smem_config is not None and (
+        not isinstance(smem_config, (str, int))
+        or smem_config not in _SMEM_CONFIG_TO_TOKEN
+    ):
         raise TileTypeError(
-            "coop.radix_sort smem_config must be one of: default, "
+            f"coop.{primitive} smem_config must be one of: default, "
             "four_byte, eight_byte, 4, 8"
         )
     return smem_config
@@ -211,7 +216,9 @@ class BlockRadixSortKeys(BlockPrimitive):
         )
         self.inner_scan_algorithm = _normalize_inner_scan(inner_scan_algorithm)
         self.inner_scan_token = _INNER_SCAN_TO_TOKEN[self.inner_scan_algorithm]
-        self.smem_config = _normalize_smem_config(smem_config)
+        self.smem_config = _normalize_smem_config(
+            smem_config, primitive="radix_sort_keys"
+        )
         self.smem_config_token = _SMEM_CONFIG_TO_TOKEN[self.smem_config]
         if self.begin_bit < 0:
             raise TileTypeError("coop.radix_sort_keys begin_bit must be >= 0")
@@ -307,7 +314,9 @@ class BlockRadixSortPairs(BlockPrimitive):
         )
         self.inner_scan_algorithm = _normalize_inner_scan(inner_scan_algorithm)
         self.inner_scan_token = _INNER_SCAN_TO_TOKEN[self.inner_scan_algorithm]
-        self.smem_config = _normalize_smem_config(smem_config)
+        self.smem_config = _normalize_smem_config(
+            smem_config, primitive="radix_sort_pairs"
+        )
         self.smem_config_token = _SMEM_CONFIG_TO_TOKEN[self.smem_config]
         if self.begin_bit < 0:
             raise TileTypeError("coop.radix_sort_pairs begin_bit must be >= 0")
@@ -411,11 +420,9 @@ class BlockRadixSortKeysOptions:
                 "coop.radix_sort_keys inner_scan_algorithm must be one of: "
                 "raking, raking_memoize, warp_scans"
             )
-        if smem_config is not None and smem_config not in _SMEM_CONFIG_TO_TOKEN:
-            raise TileTypeError(
-                "coop.radix_sort_keys smem_config must be one of: "
-                "default, four_byte, eight_byte, 4, 8"
-            )
+        smem_config = _normalize_smem_config(
+            smem_config, primitive="radix_sort_keys"
+        )
         return cls(
             descending=descending,
             begin_bit=begin_bit,
@@ -519,11 +526,9 @@ class BlockRadixSortPairsOptions:
                 "coop.radix_sort_pairs inner_scan_algorithm must be one of: "
                 "raking, raking_memoize, warp_scans"
             )
-        if smem_config is not None and smem_config not in _SMEM_CONFIG_TO_TOKEN:
-            raise TileTypeError(
-                "coop.radix_sort_pairs smem_config must be one of: "
-                "default, four_byte, eight_byte, 4, 8"
-            )
+        smem_config = _normalize_smem_config(
+            smem_config, primitive="radix_sort_pairs"
+        )
         return cls(
             descending=descending,
             begin_bit=begin_bit,

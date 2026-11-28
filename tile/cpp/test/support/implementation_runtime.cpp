@@ -179,6 +179,7 @@ provider::CallMetadata parse_metadata(
     std::cerr << frontend_name << " canonical metadata was rejected: " << result.diagnostic << '\n';
     std::exit(2);
   }
+  metadata.include_paths = provider::resolve_provider_include_paths();
   return metadata;
 }
 

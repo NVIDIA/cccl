@@ -1,15 +1,20 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/block/block_topk.cuh>
 #include <cub/block/specializations/block_topk_air.cuh>
 
 #include <thrust/memory.h>
 
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/bit>
+#include <cuda/std/cstdint>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <functional>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -129,8 +134,8 @@ CUB_TEST("block_topk_air preserves bit ranges across implementation options",
   std::sort(reference.begin(), reference.end());
 
   c2h::device_vector<unsigned> device_input(input);
-  c2h::device_vector<unsigned> device_output(k);
-  c2h::device_vector<unsigned> device_payload(k);
+  c2h::device_vector<unsigned> device_output(k, thrust::no_init);
+  c2h::device_vector<unsigned> device_payload(pairs ? k : 0, thrust::no_init);
   topk_range_kernel<unroll, memoize, select_max, pairs, full><<<1, 128>>>(
     cuda::std::span<const unsigned>(thrust::raw_pointer_cast(device_input.data()), device_input.size()),
     cuda::std::span<unsigned>(thrust::raw_pointer_cast(device_output.data()), device_output.size()),
@@ -165,4 +170,86 @@ CUB_TEST("block_topk_air preserves bit ranges across implementation options",
     std::sort(output.begin(), output.end());
   }
   REQUIRE(output == reference);
+}
+
+namespace
+{
+template <typename Key>
+__global__ void topk_wrapper_kernel(const Key* input, Key* output, unsigned* indices, int begin_bit, int end_bit)
+{
+  using topk_t = cub::detail::block_topk<Key, 64, 1, unsigned>;
+  __shared__ typename topk_t::TempStorage storage;
+  Key key[1]        = {input[threadIdx.x]};
+  unsigned index[1] = {threadIdx.x};
+  topk_t(storage).template max_pairs<false>(key, index, 13, 59, begin_bit, end_bit);
+  if (threadIdx.x < 13)
+  {
+    output[threadIdx.x]  = key[0];
+    indices[threadIdx.x] = index[0];
+  }
+}
+} // namespace
+
+CUB_TEST("block_topk selects transformed key bits and preserves payloads",
+         "[block][topk][bit-ranges]",
+         CUB_SMALL,
+         c2h::type_list<int, float, cuda::std::uint64_t>)
+{
+  using key_t           = c2h::get<0, TestType>;
+  using bits_t          = cuda::std::conditional_t<sizeof(key_t) == 4, cuda::std::uint32_t, cuda::std::uint64_t>;
+  constexpr int width   = sizeof(key_t) * 8;
+  constexpr bits_t sign = bits_t{1} << (width - 1);
+  const int begin_bit   = GENERATE(0, width - 9);
+  const int end_bit     = begin_bit == 0 ? 8 : width;
+
+  c2h::host_vector<key_t> input(64);
+  for (unsigned i = 0; i < 64; ++i)
+  {
+    // Include both zeros, signed subnormals and NaNs in the floating-point case.
+    const bits_t patterns[] = {0, sign, 1, sign | 1, ~bits_t{0}, (~bits_t{0}) >> 1};
+    const bits_t raw        = i < 6 ? patterns[i] : (bits_t{i * 37u} << (width - 8)) | bits_t{i * 11u};
+    input[i]                = cuda::std::bit_cast<key_t>(raw);
+  }
+  const auto rank = [=](key_t key) {
+    bits_t raw = cuda::std::bit_cast<bits_t>(key);
+    if constexpr (cuda::std::is_floating_point_v<key_t>)
+    {
+      raw = raw == sign ? 0 : raw;
+      raw = raw & sign ? ~raw : raw ^ sign;
+    }
+    else if constexpr (cuda::std::is_signed_v<key_t>)
+    {
+      raw ^= sign;
+    }
+    return (raw >> begin_bit) & ((bits_t{1} << (end_bit - begin_bit)) - 1);
+  };
+  c2h::host_vector<bits_t> expected(59);
+  std::transform(input.begin(), input.begin() + 59, expected.begin(), rank);
+  std::sort(expected.begin(), expected.end(), std::greater<bits_t>{});
+  expected.resize(13);
+
+  c2h::device_vector<key_t> device_input(input);
+  c2h::device_vector<key_t> device_output(13, thrust::no_init);
+  c2h::device_vector<unsigned> device_indices(13, thrust::no_init);
+  topk_wrapper_kernel<<<1, 64>>>(
+    thrust::raw_pointer_cast(device_input.data()),
+    thrust::raw_pointer_cast(device_output.data()),
+    thrust::raw_pointer_cast(device_indices.data()),
+    begin_bit,
+    end_bit);
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  const c2h::host_vector<key_t> output(device_output);
+  c2h::host_vector<unsigned> indices(device_indices);
+  c2h::host_vector<bits_t> actual(13);
+  for (int i = 0; i < 13; ++i)
+  {
+    REQUIRE(indices[i] < 59);
+    REQUIRE(cuda::std::bit_cast<bits_t>(output[i]) == cuda::std::bit_cast<bits_t>(input[indices[i]]));
+    actual[i] = rank(output[i]);
+  }
+  std::sort(indices.begin(), indices.end());
+  REQUIRE(std::adjacent_find(indices.begin(), indices.end()) == indices.end());
+  std::sort(actual.begin(), actual.end(), std::greater<bits_t>{});
+  REQUIRE(actual == expected);
 }

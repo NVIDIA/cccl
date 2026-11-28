@@ -4,6 +4,8 @@
 
 import ctypes
 
+import pytest
+
 from .harness import (
     DEFAULT_LATE_CALLBACK_SUFFIX,
     TILEIR_LP_CANDIDATE_PROVIDER,
@@ -205,8 +207,10 @@ def test_native_provider_optional_ranking_preserves_catalog_scores(
         instance.vtable.destroy(instance.handle)
 
 
+@pytest.mark.parametrize("warps", [33, 2**59 + 4, 2**63 - 1])
 def test_native_provider_rejects_topologies_above_1024_at_discovery_and_ranking(
     monkeypatch,
+    warps,
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     instance = _create_provider(lib)
@@ -219,7 +223,9 @@ def test_native_provider_rejects_topologies_above_1024_at_discovery_and_ranking(
             TILEIR_LP_REQUEST_FORMAT_VERSION,
             callsites,
             len(callsites),
-            TileIRLPCompilationContext(_string_view("sm_80"), 64, -1, None, 0),
+            TileIRLPCompilationContext(
+                _string_view("sm_80"), warps, -1, None, 0
+            ),
             None,
             0,
         )
@@ -228,7 +234,7 @@ def test_native_provider_rejects_topologies_above_1024_at_discovery_and_ranking(
         call, call_keepalive = _resolved_scan_call(1, "f32")
         call_keepalive[0][0].value = 2048
         call.const_arguments[0].int_val = 2048
-        call.resolved_execution_context.num_warps_per_cta = 64
+        call.resolved_execution_context.num_warps_per_cta = warps
         candidates = (TileIRLPFilterCandidate * 1)(
             TileIRLPFilterCandidate(
                 7, 0, TILEIR_LP_CANDIDATE_PROVIDER, 100, call
@@ -236,7 +242,9 @@ def test_native_provider_rejects_topologies_above_1024_at_discovery_and_ranking(
         )
         rank_request = TileIRLPFilterAndRankRequest(
             TILEIR_LP_REQUEST_FORMAT_VERSION,
-            TileIRLPCompilationContext(_string_view("sm_80"), 64, -1, None, 0),
+            TileIRLPCompilationContext(
+                _string_view("sm_80"), warps, -1, None, 0
+            ),
             candidates,
             len(candidates),
         )

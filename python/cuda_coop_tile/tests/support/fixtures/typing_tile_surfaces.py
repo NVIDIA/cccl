@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     )
     tile_histogram: Tile = tile_coop.histogram(tile_value, methods=())
     mapping_methods: dict[str, object] = {}
-    tile_coop.histogram(tile_value, methods=mapping_methods)  # pyright: ignore[reportArgumentType]
+    tile_coop.histogram(tile_value, methods=mapping_methods)  # type: ignore[arg-type]
     tile_scan: Tile = tile_coop.scan(tile_value, mode="inclusive")
     tile_discontinuity: tuple[Tile, Tile] = (
         tile_coop.discontinuity_flag_heads_and_tails(tile_value)

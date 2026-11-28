@@ -57,6 +57,14 @@ def _run(command, tmp_path):
 
 def test_installed_helpers_validate_payload_identity(tmp_path):
     root = _installed_root()
+    (licenses,) = root.glob("cuda_coop_tile-*.dist-info/licenses")
+    for name in (
+        "LICENSE",
+        "cub/LICENSE.TXT",
+        "libcudacxx/LICENSE.TXT",
+        "thrust/LICENSE",
+    ):
+        assert (licenses / name).read_bytes() == (REPO_ROOT / name).read_bytes()
     script = """
 import json, sys
 from pathlib import Path

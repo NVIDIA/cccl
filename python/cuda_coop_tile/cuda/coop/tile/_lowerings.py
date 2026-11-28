@@ -22,10 +22,12 @@ import hashlib
 import json
 import numbers
 import os
+import sys
 from collections.abc import Mapping
 from itertools import pairwise
-from math import prod
+from math import inf, prod
 from pathlib import Path
+from threading import Lock
 
 from cuda.tile import _datatype as datatype
 from cuda.tile._exception import TileTypeError
@@ -215,6 +217,18 @@ _PROVIDER_REQUIRED_CCCL_HEADERS = (
 )
 _PROVIDER_INCLUDE_PATH_ENV = "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"
 _PROVIDER_INCLUDE_PATH_SEPARATOR = "\x1f"
+_HEADER_ROOT_ENV = (
+    "CUDA_COOP_CCCL_ROOT",
+    "CCCL_ROOT",
+    "CCCL_DIR",
+    "CUDA_COOP_TILE_CUDA_ROOT",
+    "CUDA_HOME",
+    "CUDA_ROOT",
+    "CUDA_PATH",
+    "CUDA_TOOLKIT_PATH",
+)
+_last_exported_includes: tuple[tuple[str, ...], str] | None = None
+_include_export_lock = Lock()
 
 _PROVIDER_SUM_DTYPES = {
     datatype.bfloat16,
@@ -249,6 +263,13 @@ _INTEGER_DTYPES = {
     datatype.uint64,
 }
 
+_MAX_FINITE_FLOAT = {
+    datatype.float16: 65504.0,
+    datatype.bfloat16: float.fromhex("0x1.fep127"),
+    datatype.float32: float.fromhex("0x1.fffffep127"),
+    datatype.float64: sys.float_info.max,
+}
+
 _MISSING = object()
 _RUNTIME_VALUE = object()
 
@@ -262,13 +283,16 @@ def _constant_value(var):
     """
 
     ty = var.get_loose_type()
-    if isinstance(ty, LooselyTypedScalar):
-        return ty.value
     if isinstance(ty, TupleTy):
         return tuple(
             _constant_value(item) for item in var.get_aggregate().items
         )
-    return var.get_constant()
+    value = (
+        ty.value if isinstance(ty, LooselyTypedScalar) else var.get_constant()
+    )
+    if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+        return int(value)
+    return value
 
 
 def _require_optional_constant_object(var, name: str):
@@ -320,18 +344,26 @@ def _reject_runtime_method_overlap(
         )
 
 
-def _validate_i32_constant(value, *, primitive: str, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TileTypeError(f"coop.{primitive} {name} must be an int")
-    return value
-
-
 def _validate_numeric_constant(value, dtype, *, primitive: str, name: str):
+    if dtype in _INTEGER_DTYPES:
+        if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+            raise TileTypeError(f"coop.{primitive} {name} must be an integer")
+        info = datatype.IntegerInfo(dtype)
+        if not info.min <= value <= info.max:
+            raise TileTypeError(
+                f"coop.{primitive} {name} must fit in {dtype} "
+                f"[{info.min}, {info.max}]"
+            )
+        return int(value)
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise TileTypeError(f"coop.{primitive} {name} must be a numeric value")
-    if dtype in _INTEGER_DTYPES and not isinstance(value, int):
-        raise TileTypeError(f"coop.{primitive} {name} must be an integer")
-    return value
+    # Preserve explicitly nonfinite constants. Compare before converting large
+    # Python integers to float, which can itself raise OverflowError.
+    if value not in (-inf, inf) and abs(value) > _MAX_FINITE_FLOAT[dtype]:
+        raise TileTypeError(
+            f"coop.{primitive} {name} exceeds the finite range of {dtype}"
+        )
+    return float(value)
 
 
 def _constant_scalar_tile(value, dtype, *, shape=()):
@@ -404,11 +436,7 @@ def _scalar_tile_operand(
             if default is _MISSING:
                 raise TileTypeError(f"coop.{primitive} {name} must be provided")
             value = default
-        if int_value:
-            value = _validate_i32_constant(
-                value, primitive=primitive, name=name
-            )
-        elif numeric_value:
+        if int_value or numeric_value:
             value = _validate_numeric_constant(
                 value, dtype, primitive=primitive, name=name
             )
@@ -566,7 +594,7 @@ def _provider_include_paths() -> list[str]:
     except RuntimeError as exc:
         raise TileTypeError(
             "cuda.coop.tile could not resolve source-tree or wheel-bundled "
-            "CCCL headers."
+            f"CCCL headers: {exc}"
         ) from exc
 
 
@@ -578,11 +606,26 @@ def _ensure_provider_include_paths() -> None:
     process's environment so later compiler children inherit it.
     """
 
-    if os.environ.get(_PROVIDER_INCLUDE_PATH_ENV):
-        return
-    os.environ[_PROVIDER_INCLUDE_PATH_ENV] = (
-        _PROVIDER_INCLUDE_PATH_SEPARATOR.join(_provider_include_paths())
-    )
+    global _last_exported_includes
+    # cuTile's compiler child inherits the process environment. Refresh our own
+    # export when roots change while honoring a caller-supplied path list.
+    with _include_export_lock:
+        current = os.environ.get(_PROVIDER_INCLUDE_PATH_ENV, "")
+        if current and (
+            _last_exported_includes is None
+            or current != _last_exported_includes[1]
+        ):
+            return
+        roots = tuple(os.environ.get(name, "") for name in _HEADER_ROOT_ENV)
+        if any(path and not Path(path).is_absolute() for path in roots):
+            roots += (os.getcwd(),)
+        if current and _last_exported_includes == (roots, current):
+            return
+        encoded = _PROVIDER_INCLUDE_PATH_SEPARATOR.join(
+            _provider_include_paths()
+        )
+        os.environ[_PROVIDER_INCLUDE_PATH_ENV] = encoded
+        _last_exported_includes = (roots, encoded)
 
 
 def _unary_static_prefix(
@@ -882,14 +925,7 @@ def _coop_tile_linker_input() -> tuple[str, str, Path]:
         for name in (
             _PROVIDER_INCLUDE_PATH_ENV,
             "CUDA_COOP_TILE_INCLUDE_PATHS",
-            "CUDA_COOP_CCCL_ROOT",
-            "CCCL_ROOT",
-            "CCCL_DIR",
-            "CUDA_COOP_TILE_CUDA_ROOT",
-            "CUDA_HOME",
-            "CUDA_ROOT",
-            "CUDA_PATH",
-            "CUDA_TOOLKIT_PATH",
+            *_HEADER_ROOT_ENV,
             "CUDACXX",
         )
     )
@@ -1017,6 +1053,10 @@ def _resolve_provider_decl_tile_type(
             raise TileTypeError(
                 "internal error: canonical provider schema for "
                 f"{decl_sym_name} resolved a non-integral extent {extent!r}"
+            )
+        if extent > 2**31 - 1:
+            raise TileTypeError(
+                "cooperative tile extents must fit in a signed 32-bit integer"
             )
         shape.append(int(extent))
     return dtype, tuple(shape)
@@ -1259,17 +1299,13 @@ def exclusive_sum_impl(value, prefix_value, algorithm, methods):
     out_ty = make_tile_ty(tile_ty.dtype, shape)
     initial_operand = _constant_rank_zero_tile(0, tile_ty.dtype)
     prefix_present = prefix_is_runtime or options.prefix_value is not None
-    prefix_operand = (
-        _constant_rank_zero_tile(options.prefix_value, tile_ty.dtype)
-        if not _is_provided(prefix_value) and options.prefix_value is not None
-        else _rank0_scalar_tile_operand(
-            prefix_value,
-            tile_ty.dtype,
-            primitive="exclusive_sum",
-            name="prefix_value",
-            default=0,
-            numeric_value=True,
-        )[0]
+    prefix_operand, _ = _rank0_scalar_tile_operand(
+        prefix_value,
+        tile_ty.dtype,
+        primitive="exclusive_sum",
+        name="prefix_value",
+        default=options.prefix_value if options.prefix_value is not None else 0,
+        numeric_value=True,
     )
     return _emit_provider_foreign_call(
         operands=(value, initial_operand, prefix_operand),
@@ -1333,17 +1369,13 @@ def inclusive_sum_impl(value, prefix_value, algorithm, methods):
     out_ty = make_tile_ty(tile_ty.dtype, shape)
     initial_operand = _constant_rank_zero_tile(0, tile_ty.dtype)
     prefix_present = prefix_is_runtime or options.prefix_value is not None
-    prefix_operand = (
-        _constant_rank_zero_tile(options.prefix_value, tile_ty.dtype)
-        if not _is_provided(prefix_value) and options.prefix_value is not None
-        else _rank0_scalar_tile_operand(
-            prefix_value,
-            tile_ty.dtype,
-            primitive="inclusive_sum",
-            name="prefix_value",
-            default=0,
-            numeric_value=True,
-        )[0]
+    prefix_operand, _ = _rank0_scalar_tile_operand(
+        prefix_value,
+        tile_ty.dtype,
+        primitive="inclusive_sum",
+        name="prefix_value",
+        default=options.prefix_value if options.prefix_value is not None else 0,
+        numeric_value=True,
     )
     return _emit_provider_foreign_call(
         operands=(value, initial_operand, prefix_operand),
@@ -1425,29 +1457,23 @@ def exclusive_scan_impl(
     out_ty = make_tile_ty(tile_ty.dtype, shape)
     initial_present = initial_is_runtime or options.initial_value is not None
     prefix_present = prefix_is_runtime or options.prefix_value is not None
-    initial_operand = (
-        _constant_rank_zero_tile(options.initial_value, tile_ty.dtype)
-        if not _is_provided(initial_value) and options.initial_value is not None
-        else _rank0_scalar_tile_operand(
-            initial_value,
-            tile_ty.dtype,
-            primitive="exclusive_scan",
-            name="initial_value",
-            default=0,
-            numeric_value=True,
-        )[0]
+    initial_operand, _ = _rank0_scalar_tile_operand(
+        initial_value,
+        tile_ty.dtype,
+        primitive="exclusive_scan",
+        name="initial_value",
+        default=options.initial_value
+        if options.initial_value is not None
+        else 0,
+        numeric_value=True,
     )
-    prefix_operand = (
-        _constant_rank_zero_tile(options.prefix_value, tile_ty.dtype)
-        if not _is_provided(prefix_value) and options.prefix_value is not None
-        else _rank0_scalar_tile_operand(
-            prefix_value,
-            tile_ty.dtype,
-            primitive="exclusive_scan",
-            name="prefix_value",
-            default=0,
-            numeric_value=True,
-        )[0]
+    prefix_operand, _ = _rank0_scalar_tile_operand(
+        prefix_value,
+        tile_ty.dtype,
+        primitive="exclusive_scan",
+        name="prefix_value",
+        default=options.prefix_value if options.prefix_value is not None else 0,
+        numeric_value=True,
     )
     return _emit_provider_foreign_call(
         operands=(value, initial_operand, prefix_operand),
@@ -1528,17 +1554,13 @@ def inclusive_scan_impl(
     out_ty = make_tile_ty(tile_ty.dtype, shape)
     prefix_present = prefix_is_runtime or options.prefix_value is not None
     initial_operand = _constant_rank_zero_tile(0, tile_ty.dtype)
-    prefix_operand = (
-        _constant_rank_zero_tile(options.prefix_value, tile_ty.dtype)
-        if not _is_provided(prefix_value) and options.prefix_value is not None
-        else _rank0_scalar_tile_operand(
-            prefix_value,
-            tile_ty.dtype,
-            primitive="inclusive_scan",
-            name="prefix_value",
-            default=0,
-            numeric_value=True,
-        )[0]
+    prefix_operand, _ = _rank0_scalar_tile_operand(
+        prefix_value,
+        tile_ty.dtype,
+        primitive="inclusive_scan",
+        name="prefix_value",
+        default=options.prefix_value if options.prefix_value is not None else 0,
+        numeric_value=True,
     )
     return _emit_provider_foreign_call(
         operands=(value, initial_operand, prefix_operand),
@@ -1828,7 +1850,7 @@ def _run_length_decode_impl(
             f"coop.{primitive} run and decoded extents must be a power of two"
         )
     if decoded_window_offset.is_constant():
-        offset = decoded_window_offset.get_constant()
+        offset = _constant_value(decoded_window_offset)
         if isinstance(offset, bool) or not isinstance(offset, int):
             raise TileTypeError(
                 f"coop.{primitive} decoded_window_offset must be an integer"
@@ -2535,37 +2557,23 @@ def merge_sort_keys_impl(keys, descending, valid_items, oob_default, methods):
             "coop.merge_sort_keys requires both valid_items and oob_default "
             "when either is present"
         )
-    valid_items_operand = (
-        _constant_scalar_tile(options.valid_items, datatype.int32)
-        if not _is_provided(valid_items) and options.valid_items is not None
-        else _rank0_scalar_tile_operand(
-            valid_items,
-            datatype.int32,
-            primitive="merge_sort_keys",
-            name="valid_items",
-            default=numel,
-            int_value=True,
-        )[0]
+    valid_items_operand, _ = _rank0_scalar_tile_operand(
+        valid_items,
+        datatype.int32,
+        primitive="merge_sort_keys",
+        name="valid_items",
+        default=options.valid_items
+        if options.valid_items is not None
+        else numel,
+        int_value=True,
     )
-    oob_default_operand = (
-        _constant_scalar_tile(
-            _validate_numeric_constant(
-                options.oob_default,
-                tile_ty.dtype,
-                primitive="merge_sort_keys",
-                name="oob_default",
-            ),
-            tile_ty.dtype,
-        )
-        if not _is_provided(oob_default) and options.oob_default is not None
-        else _rank0_scalar_tile_operand(
-            oob_default,
-            tile_ty.dtype,
-            primitive="merge_sort_keys",
-            name="oob_default",
-            default=0,
-            numeric_value=True,
-        )[0]
+    oob_default_operand, _ = _rank0_scalar_tile_operand(
+        oob_default,
+        tile_ty.dtype,
+        primitive="merge_sort_keys",
+        name="oob_default",
+        default=options.oob_default if options.oob_default is not None else 0,
+        numeric_value=True,
     )
     decision = dispatch_merge_sort_keys(
         numel=numel,
@@ -2664,37 +2672,23 @@ def merge_sort_pairs_impl(
             "coop.merge_sort_pairs requires both valid_items and oob_default "
             "when either is present"
         )
-    valid_items_operand = (
-        _constant_scalar_tile(options.valid_items, datatype.int32)
-        if not _is_provided(valid_items) and options.valid_items is not None
-        else _rank0_scalar_tile_operand(
-            valid_items,
-            datatype.int32,
-            primitive="merge_sort_pairs",
-            name="valid_items",
-            default=numel,
-            int_value=True,
-        )[0]
+    valid_items_operand, _ = _rank0_scalar_tile_operand(
+        valid_items,
+        datatype.int32,
+        primitive="merge_sort_pairs",
+        name="valid_items",
+        default=options.valid_items
+        if options.valid_items is not None
+        else numel,
+        int_value=True,
     )
-    oob_default_operand = (
-        _constant_scalar_tile(
-            _validate_numeric_constant(
-                options.oob_default,
-                keys_ty.dtype,
-                primitive="merge_sort_pairs",
-                name="oob_default",
-            ),
-            keys_ty.dtype,
-        )
-        if not _is_provided(oob_default) and options.oob_default is not None
-        else _rank0_scalar_tile_operand(
-            oob_default,
-            keys_ty.dtype,
-            primitive="merge_sort_pairs",
-            name="oob_default",
-            default=0,
-            numeric_value=True,
-        )[0]
+    oob_default_operand, _ = _rank0_scalar_tile_operand(
+        oob_default,
+        keys_ty.dtype,
+        primitive="merge_sort_pairs",
+        name="oob_default",
+        default=options.oob_default if options.oob_default is not None else 0,
+        numeric_value=True,
     )
     decision = dispatch_merge_sort_pairs(
         numel=numel,
@@ -3086,6 +3080,7 @@ def _topk_keys_impl(
         else None
     )
     decision = dispatch_topk_keys(
+        primitive=primitive,
         numel=numel,
         dtype=tile_ty.dtype,
     )
@@ -3262,6 +3257,7 @@ def _topk_pairs_impl(
         else None
     )
     decision = dispatch_topk_pairs(
+        primitive=primitive,
         numel=numel,
         key_dtype=keys_ty.dtype,
         value_dtype=values_ty.dtype,

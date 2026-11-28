@@ -106,8 +106,8 @@ struct reduce_policy
 {};
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct topk_policy
@@ -116,8 +116,8 @@ struct topk_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct histogram_policy
@@ -126,8 +126,8 @@ struct histogram_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct run_length_decode_policy
@@ -136,8 +136,8 @@ struct run_length_decode_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct discontinuity_policy
@@ -146,8 +146,8 @@ struct discontinuity_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct adjacent_difference_policy
@@ -156,8 +156,8 @@ struct adjacent_difference_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct shuffle_policy
@@ -195,8 +195,8 @@ struct radix_rank_policy
 };
 
 /**
- * @brief Empty policy for this family. Only the empty template argument list is supported; it allocates
- * no scratch storage.
+ * @brief Stateless policy for this family. Use an empty template argument list.
+ * The compiler allocates any scratch storage required by the operation.
  */
 template <typename... Options>
 struct merge_sort_policy
@@ -257,6 +257,7 @@ struct cpp_dtype_token
       inline static constexpr auto value     = cte::fixedString{_Token}; \
     }
 
+_CCCL_COOP_TILE_DTYPE_TOKEN(char, ::cuda::std::is_signed_v<char> ? "i8" : "u8");
 _CCCL_COOP_TILE_DTYPE_TOKEN(signed char, "i8");
 _CCCL_COOP_TILE_DTYPE_TOKEN(unsigned char, "u8");
 _CCCL_COOP_TILE_DTYPE_TOKEN(short, "i16");
@@ -278,7 +279,7 @@ template <typename T>
 inline constexpr bool supported_element_v = cpp_dtype_token<T>::supported;
 
 template <typename T>
-_CCCL_CONSTEVAL auto checked_cpp_dtype_token() noexcept
+_CCCL_COOP_TILE_API _CCCL_CONSTEVAL auto checked_cpp_dtype_token() noexcept
 {
   static_assert(supported_element_v<T>,
                 "cuda::coop::tile supports signed and unsigned 8-, 16-, "
@@ -342,7 +343,7 @@ template <typename T, typename OpT>
 inline constexpr bool compatible_functor_v = ::cuda::std::is_void_v<OpT> || ::cuda::std::is_same_v<T, OpT>;
 
 template <typename T, typename OpT>
-_CCCL_CONSTEVAL void validate_functor() noexcept
+_CCCL_COOP_TILE_API _CCCL_CONSTEVAL void validate_functor() noexcept
 {
   static_assert(compatible_functor_v<T, OpT>,
                 "cuda::coop::tile functor value_type must be void or exactly "
@@ -497,13 +498,20 @@ reduction_rows(Tile input, ::cuda::std::index_sequence<Indices...>) noexcept
   return ct::reshape(rows, ct::shape<ct::tile_size_v<Tile>>{});
 }
 
+// Validate the result extent before the CUDA Tile frontend forms its shape.
+template <size_t Bins>
+  requires(Bins == 32 || Bins == 64 || Bins == 128 || Bins == 256)
+inline constexpr size_t histogram_bin_count = Bins;
+
+template <size_t N>
+  requires(N >= 32 && (N & (N - 1)) == 0 && N <= 2147483647)
+inline constexpr size_t decoded_tile_extent = N;
+
 template <size_t Bins, size_t N>
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<int, ct::shape<Bins>>
 histogram_call(ct::tile<unsigned char, ct::shape<N>> input) noexcept
 {
   static_assert(N > 0 && N % 32 == 0, "cuda::coop::tile Histogram expects a positive input tile size divisible by 32");
-  static_assert(Bins >= 32 && Bins <= 256 && Bins % 32 == 0,
-                "cuda::coop::tile Histogram bins must be a multiple of 32 in [32, 256]");
   return detail::histogram_foreign<N, Bins, cpp_dtype_token_v<unsigned char>>(input);
 }
 
@@ -524,10 +532,7 @@ template <size_t DecodedN, typename ValueT, typename LengthT, size_t RunN>
 {
   static_assert(RunN > 0 && RunN % 32 == 0,
                 "cuda::coop::tile Run-Length Decode expects a positive run tile size divisible by 32");
-  static_assert(DecodedN > 0 && DecodedN % 32 == 0,
-                "cuda::coop::tile Run-Length Decode expects a positive decoded tile size divisible by 32");
   static_assert(RunN <= 2147483647, "cuda::coop::tile Run-Length Decode run extent must fit in int");
-  static_assert(DecodedN <= 2147483647, "cuda::coop::tile Run-Length Decode decoded extent must fit in int");
   static_assert(run_length_decode_length_type_v<LengthT>,
                 "cuda::coop::tile Run-Length Decode length dtype must be u32 or u64");
 
@@ -552,10 +557,7 @@ run_length_decode_with_offsets_call(ct::tile<ValueT, ct::shape<RunN>> run_values
 {
   static_assert(RunN > 0 && RunN % 32 == 0,
                 "cuda::coop::tile Run-Length Decode expects a positive run tile size divisible by 32");
-  static_assert(DecodedN > 0 && DecodedN % 32 == 0,
-                "cuda::coop::tile Run-Length Decode expects a positive decoded tile size divisible by 32");
   static_assert(RunN <= 2147483647, "cuda::coop::tile Run-Length Decode run extent must fit in int");
-  static_assert(DecodedN <= 2147483647, "cuda::coop::tile Run-Length Decode decoded extent must fit in int");
   static_assert(run_length_decode_length_type_v<LengthT>,
                 "cuda::coop::tile Run-Length Decode length dtype must be u32 or u64");
 
@@ -766,10 +768,10 @@ topk_keys_call(ct::tile<T, ct::shape<N>> keys, int k, int valid_items, int begin
     keys, k, valid_items, begin_bit, end_bit);
 }
 
-template <size_t Descending, size_t FullTile, typename KeyT, typename ValueT, size_t N>
+template <size_t Descending, size_t FullTile, typename KeyT, typename ValueT, size_t N, size_t ValueN>
 [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> topk_pairs_call(
   ct::tile<KeyT, ct::shape<N>> keys,
-  ct::tile<ValueT, ct::shape<N>> values,
+  ct::tile<ValueT, ct::shape<ValueN>> values,
   int k,
   int valid_items,
   int begin_bit,
@@ -777,9 +779,17 @@ template <size_t Descending, size_t FullTile, typename KeyT, typename ValueT, si
 {
   static_assert(N > 0 && N % 32 == 0, "cuda::coop::tile TopK expects a positive tile size divisible by 32");
   static_assert(N <= 2147483647, "cuda::coop::tile TopK tile extent must fit in int");
-  return detail::
-    topk_pairs_foreign<N, KeyT, ValueT, Descending, FullTile, cpp_dtype_token_v<KeyT>, cpp_dtype_token_v<ValueT>>(
-      keys, values, k, valid_items, begin_bit, end_bit);
+  static_assert(N == ValueN, "cuda::coop::tile TopK key and value tiles must have matching extents");
+  if constexpr (N == ValueN)
+  {
+    return detail::
+      topk_pairs_foreign<N, KeyT, ValueT, Descending, FullTile, cpp_dtype_token_v<KeyT>, cpp_dtype_token_v<ValueT>>(
+        keys, values, k, valid_items, begin_bit, end_bit);
+  }
+  else
+  {
+    return {};
+  }
 }
 
 template <size_t Descending,
@@ -1265,7 +1275,7 @@ _CCCL_COOP_TILE_REDUCE_OVERLOAD(::cuda::std::bit_xor, "bit_xor", true)
  * `N` and `Bins`. Counts start at zero for each call.
  */
 template <size_t Bins = 256, typename T, size_t N>
-[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<int, ct::shape<Bins>>
+[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<int, ct::shape<detail::histogram_bin_count<Bins>>>
 histogram(ct::tile<T, ct::shape<N>> input, histogram_policy<> = {}) noexcept
 {
   if constexpr (::cuda::std::is_same_v<T, unsigned char>)
@@ -1311,13 +1321,13 @@ histogram_256(ct::tile<T, ct::shape<N>> input, histogram_policy<> = {}) noexcept
  * ct::shape<1>>`. The default offset is zero. Use a nonnegative representable offset. Output
  * beyond the expanded sequence is zero.
  *
- * Both input extents and `DecodedN` must be positive multiples of 32.
+ * `DecodedN` must be a power of two of at least 32 that fits in an int. Both input extents must be multiples of 32.
  */
 template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN>
-[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<ValueT, ct::shape<DecodedN>> run_length_decode(
-  ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
-  ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
-  run_length_decode_policy<> = {}) noexcept
+[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<ValueT, ct::shape<detail::decoded_tile_extent<DecodedN>>>
+run_length_decode(ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
+                  ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
+                  run_length_decode_policy<> = {}) noexcept
 {
   return detail::run_length_decode_checked<DecodedN, ValueT, LengthT, ValueRunN, LengthRunN>(
     run_values, run_lengths, LengthT{});
@@ -1325,11 +1335,11 @@ template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, 
 
 template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN, typename OffsetControlT>
   requires(detail::compatible_run_length_decode_offset_v<LengthT, OffsetControlT>)
-[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<ValueT, ct::shape<DecodedN>> run_length_decode(
-  ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
-  ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
-  OffsetControlT decoded_window_offset,
-  run_length_decode_policy<> = {}) noexcept
+[[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<ValueT, ct::shape<detail::decoded_tile_extent<DecodedN>>>
+run_length_decode(ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
+                  ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
+                  OffsetControlT decoded_window_offset,
+                  run_length_decode_policy<> = {}) noexcept
 {
   const LengthT scalar_offset = detail::normalize_run_length_decode_offset<LengthT>(decoded_window_offset);
   return detail::run_length_decode_checked<DecodedN, ValueT, LengthT, ValueRunN, LengthRunN>(
@@ -1344,7 +1354,9 @@ template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, 
  * extents must admit a common worker count.
  */
 template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN>
-[[nodiscard]] _CCCL_COOP_TILE_API inline run_length_decode_with_offsets_result<ValueT, LengthT, DecodedN>
+[[nodiscard]] _CCCL_COOP_TILE_API inline run_length_decode_with_offsets_result<ValueT,
+                                                                               LengthT,
+                                                                               detail::decoded_tile_extent<DecodedN>>
 run_length_decode_with_offsets(ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
                                ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
                                run_length_decode_policy<> = {}) noexcept
@@ -1355,7 +1367,9 @@ run_length_decode_with_offsets(ct::tile<ValueT, ct::shape<ValueRunN>> run_values
 
 template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN, typename OffsetControlT>
   requires(detail::compatible_run_length_decode_offset_v<LengthT, OffsetControlT>)
-[[nodiscard]] _CCCL_COOP_TILE_API inline run_length_decode_with_offsets_result<ValueT, LengthT, DecodedN>
+[[nodiscard]] _CCCL_COOP_TILE_API inline run_length_decode_with_offsets_result<ValueT,
+                                                                               LengthT,
+                                                                               detail::decoded_tile_extent<DecodedN>>
 run_length_decode_with_offsets(
   ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
   ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
@@ -2206,52 +2220,6 @@ topk_keys(ct::tile<T, ct::shape<N>> keys, int k, int valid_items, int begin_bit,
 {
   return detail::topk_keys_call<Descending, 0, T, N>(keys, k, valid_items, begin_bit, end_bit);
 }
-
-template <size_t Descending, typename KeyT, typename ValueT, size_t N>
-[[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N>
-topk_pairs(ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<N>> values, int k, topk_policy<>) noexcept
-{
-  return detail::topk_pairs_call<Descending, 1, KeyT, ValueT, N>(
-    keys, values, k, static_cast<int>(N), 0, static_cast<int>(sizeof(KeyT) * 8));
-}
-
-template <size_t Descending, typename KeyT, typename ValueT, size_t N>
-[[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> topk_pairs(
-  ct::tile<KeyT, ct::shape<N>> keys,
-  ct::tile<ValueT, ct::shape<N>> values,
-  int k,
-  int begin_bit,
-  int end_bit,
-  topk_policy<>) noexcept
-{
-  return detail::topk_pairs_call<Descending, 1, KeyT, ValueT, N>(
-    keys, values, k, static_cast<int>(N), begin_bit, end_bit);
-}
-
-template <size_t Descending, typename KeyT, typename ValueT, size_t N>
-[[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> topk_pairs(
-  ct::tile<KeyT, ct::shape<N>> keys,
-  ct::tile<ValueT, ct::shape<N>> values,
-  int k,
-  int valid_items,
-  topk_policy<>) noexcept
-{
-  return detail::topk_pairs_call<Descending, 0, KeyT, ValueT, N>(
-    keys, values, k, valid_items, 0, static_cast<int>(sizeof(KeyT) * 8));
-}
-
-template <size_t Descending, typename KeyT, typename ValueT, size_t N>
-[[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> topk_pairs(
-  ct::tile<KeyT, ct::shape<N>> keys,
-  ct::tile<ValueT, ct::shape<N>> values,
-  int k,
-  int valid_items,
-  int begin_bit,
-  int end_bit,
-  topk_policy<>) noexcept
-{
-  return detail::topk_pairs_call<Descending, 0, KeyT, ValueT, N>(keys, values, k, valid_items, begin_bit, end_bit);
-}
 } // namespace detail
 
 #  define _CCCL_COOP_TILE_TOPK_KEYS_OVERLOADS(_Name, _Descending)                                            \
@@ -2310,48 +2278,50 @@ _CCCL_COOP_TILE_TOPK_KEYS_OVERLOADS(topk_min_keys, 0)
 
 #  undef _CCCL_COOP_TILE_TOPK_KEYS_OVERLOADS
 
-#  define _CCCL_COOP_TILE_TOPK_PAIRS_OVERLOADS(_Name, _Descending)                                      \
-    template <typename KeyT, typename ValueT, size_t N>                                                 \
-    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                   \
-      ct::tile<KeyT, ct::shape<N>> keys,                                                                \
-      ct::tile<ValueT, ct::shape<N>> values,                                                            \
-      int k,                                                                                            \
-      topk_policy<> policy = {}) noexcept                                                               \
-    {                                                                                                   \
-      return detail::topk_pairs<_Descending>(keys, values, k, policy);                                  \
-    }                                                                                                   \
-    template <typename KeyT, typename ValueT, size_t N>                                                 \
-    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                   \
-      ct::tile<KeyT, ct::shape<N>> keys,                                                                \
-      ct::tile<ValueT, ct::shape<N>> values,                                                            \
-      int k,                                                                                            \
-      int begin_bit,                                                                                    \
-      int end_bit,                                                                                      \
-      topk_policy<> policy = {}) noexcept                                                               \
-    {                                                                                                   \
-      return detail::topk_pairs<_Descending>(keys, values, k, begin_bit, end_bit, policy);              \
-    }                                                                                                   \
-    template <typename KeyT, typename ValueT, size_t N>                                                 \
-    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                   \
-      ct::tile<KeyT, ct::shape<N>> keys,                                                                \
-      ct::tile<ValueT, ct::shape<N>> values,                                                            \
-      int k,                                                                                            \
-      int valid_items,                                                                                  \
-      topk_policy<> policy = {}) noexcept                                                               \
-    {                                                                                                   \
-      return detail::topk_pairs<_Descending>(keys, values, k, valid_items, policy);                     \
-    }                                                                                                   \
-    template <typename KeyT, typename ValueT, size_t N>                                                 \
-    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                   \
-      ct::tile<KeyT, ct::shape<N>> keys,                                                                \
-      ct::tile<ValueT, ct::shape<N>> values,                                                            \
-      int k,                                                                                            \
-      int valid_items,                                                                                  \
-      int begin_bit,                                                                                    \
-      int end_bit,                                                                                      \
-      topk_policy<> policy = {}) noexcept                                                               \
-    {                                                                                                   \
-      return detail::topk_pairs<_Descending>(keys, values, k, valid_items, begin_bit, end_bit, policy); \
+#  define _CCCL_COOP_TILE_TOPK_PAIRS_OVERLOADS(_Name, _Descending)                                              \
+    template <typename KeyT, typename ValueT, size_t N, size_t ValueN>                                          \
+    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                           \
+      ct::tile<KeyT, ct::shape<N>> keys,                                                                        \
+      ct::tile<ValueT, ct::shape<ValueN>> values,                                                               \
+      int k,                                                                                                    \
+      topk_policy<> = {}) noexcept                                                                              \
+    {                                                                                                           \
+      return detail::topk_pairs_call<_Descending, 1>(                                                           \
+        keys, values, k, static_cast<int>(N), 0, static_cast<int>(sizeof(KeyT) * 8));                           \
+    }                                                                                                           \
+    template <typename KeyT, typename ValueT, size_t N, size_t ValueN>                                          \
+    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                           \
+      ct::tile<KeyT, ct::shape<N>> keys,                                                                        \
+      ct::tile<ValueT, ct::shape<ValueN>> values,                                                               \
+      int k,                                                                                                    \
+      int begin_bit,                                                                                            \
+      int end_bit,                                                                                              \
+      topk_policy<> = {}) noexcept                                                                              \
+    {                                                                                                           \
+      return detail::topk_pairs_call<_Descending, 1>(keys, values, k, static_cast<int>(N), begin_bit, end_bit); \
+    }                                                                                                           \
+    template <typename KeyT, typename ValueT, size_t N, size_t ValueN>                                          \
+    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                           \
+      ct::tile<KeyT, ct::shape<N>> keys,                                                                        \
+      ct::tile<ValueT, ct::shape<ValueN>> values,                                                               \
+      int k,                                                                                                    \
+      int valid_items,                                                                                          \
+      topk_policy<> = {}) noexcept                                                                              \
+    {                                                                                                           \
+      return detail::topk_pairs_call<_Descending, 0>(                                                           \
+        keys, values, k, valid_items, 0, static_cast<int>(sizeof(KeyT) * 8));                                   \
+    }                                                                                                           \
+    template <typename KeyT, typename ValueT, size_t N, size_t ValueN>                                          \
+    [[nodiscard]] _CCCL_COOP_TILE_API inline topk_pair_result<KeyT, ValueT, N> _Name(                           \
+      ct::tile<KeyT, ct::shape<N>> keys,                                                                        \
+      ct::tile<ValueT, ct::shape<ValueN>> values,                                                               \
+      int k,                                                                                                    \
+      int valid_items,                                                                                          \
+      int begin_bit,                                                                                            \
+      int end_bit,                                                                                              \
+      topk_policy<> = {}) noexcept                                                                              \
+    {                                                                                                           \
+      return detail::topk_pairs_call<_Descending, 0>(keys, values, k, valid_items, begin_bit, end_bit);         \
     }
 
 /**

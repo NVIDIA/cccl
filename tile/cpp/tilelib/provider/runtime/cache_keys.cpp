@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -23,42 +24,22 @@ inline constexpr size_t default_seen_artifact_cache_entries = 4096;
 inline constexpr size_t default_bundle_cache_entries        = 128;
 inline constexpr size_t default_resource_cache_entries      = 512;
 
-[[nodiscard]] bool parse_int64_strict(const std::string& value, int64_t* out)
+template <typename Int>
+[[nodiscard]] Int integer_from_env(const char* key, Int default_value)
 {
-  if (!out || value.empty())
-  {
-    return false;
-  }
-  size_t consumed = 0;
-  try
-  {
-    const long long parsed = std::stoll(value, &consumed, 10);
-    if (consumed != value.size())
-    {
-      return false;
-    }
-    *out = static_cast<int64_t>(parsed);
-    return true;
-  }
-  catch (...)
-  {
-    return false;
-  }
-}
-
-[[nodiscard]] size_t cache_entry_limit_from_env(const char* env_key, size_t default_value)
-{
-  const char* const raw = std::getenv(env_key);
-  if (!raw || raw[0] == '\0')
+  const char* const raw = std::getenv(key);
+  if (!raw || !*raw)
   {
     return default_value;
   }
-  int64_t parsed = 0;
-  if (!parse_int64_strict(raw, &parsed) || parsed < 0)
+  Int value{};
+  const char* const end = raw + std::strlen(raw);
+  const auto result     = std::from_chars(raw, end, value);
+  if (result.ec != std::errc{} || result.ptr != end)
   {
-    return default_value;
+    throw std::invalid_argument(std::string("[LP-CONFIG-001] invalid integer for ") + key + ": " + raw);
   }
-  return static_cast<size_t>(parsed);
+  return value;
 }
 } // namespace
 
@@ -82,17 +63,22 @@ std::string hex_u64(uint64_t value)
 
 size_t seen_artifact_cache_limit()
 {
-  return cache_entry_limit_from_env("CUDA_COOP_TILE_PROVIDER_SEEN_CACHE_ENTRIES", default_seen_artifact_cache_entries);
+  return integer_from_env("CUDA_COOP_TILE_PROVIDER_SEEN_CACHE_ENTRIES", default_seen_artifact_cache_entries);
 }
 
 size_t bundle_cache_limit()
 {
-  return cache_entry_limit_from_env("CUDA_COOP_TILE_PROVIDER_BUNDLE_CACHE_ENTRIES", default_bundle_cache_entries);
+  return integer_from_env("CUDA_COOP_TILE_PROVIDER_BUNDLE_CACHE_ENTRIES", default_bundle_cache_entries);
 }
 
 size_t resource_cache_limit()
 {
-  return cache_entry_limit_from_env("CUDA_COOP_TILE_PROVIDER_RESOURCE_CACHE_ENTRIES", default_resource_cache_entries);
+  return integer_from_env("CUDA_COOP_TILE_PROVIDER_RESOURCE_CACHE_ENTRIES", default_resource_cache_entries);
+}
+
+uint64_t static_smem_limit_from_env()
+{
+  return integer_from_env("CUDA_COOP_TILE_PROVIDER_MAX_STATIC_SMEM_BYTES", uint64_t{0});
 }
 
 TargetArchitecture parse_sm_arch(TileIRStringView architecture)
@@ -146,18 +132,7 @@ TargetArchitecture parse_sm_arch(TileIRStringView architecture)
 
 int64_t parse_cache_epoch_from_env()
 {
-  const char* const epoch_env = std::getenv("CUDA_COOP_TILE_PROVIDER_CACHE_EPOCH");
-  if (!epoch_env || epoch_env[0] == '\0')
-  {
-    return 0;
-  }
-  char* end_ptr          = nullptr;
-  const long long parsed = std::strtoll(epoch_env, &end_ptr, 10);
-  if (!end_ptr || *end_ptr != '\0')
-  {
-    return 0;
-  }
-  return static_cast<int64_t>(parsed);
+  return integer_from_env("CUDA_COOP_TILE_PROVIDER_CACHE_EPOCH", int64_t{0});
 }
 
 // Identify emitted code by selected symbol, topology, target, and static options.
@@ -191,7 +166,7 @@ std::string ordered_include_paths_hash_key(const std::vector<std::string>& inclu
   std::ostringstream oss;
   for (const std::string& path : include_paths)
   {
-    oss << "|include=" << path;
+    oss << path.size() << ":" << path;
   }
   return hex_u64(fnv1a_hash(oss.str()));
 }
@@ -209,12 +184,6 @@ std::string make_bundle_cache_key(
 {
   std::vector<std::string> sorted_artifact_keys = artifact_keys;
   std::sort(sorted_artifact_keys.begin(), sorted_artifact_keys.end());
-  std::ostringstream include_key_builder;
-  for (const auto& path : include_paths)
-  {
-    include_key_builder << "|include=" << path;
-  }
-
   std::ostringstream oss;
   oss << "sm=" << target_arch.sm_name() << "|epoch=" << target_epoch;
   for (const auto& key : sorted_artifact_keys)
@@ -223,7 +192,7 @@ std::string make_bundle_cache_key(
   }
   if (!include_paths.empty())
   {
-    oss << "|include_hash=" << hex_u64(fnv1a_hash(include_key_builder.str()));
+    oss << "|include_hash=" << ordered_include_paths_hash_key(include_paths);
   }
   return oss.str();
 }

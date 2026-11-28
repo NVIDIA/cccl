@@ -16,7 +16,7 @@ namespace coop = cuda::coop::tile;
 inline constexpr size_t cases = 8;
 
 template <size_t N>
-__tile_global__ void scan_prefix(int* input, const int* prefix, int scalar_seed, int* output)
+__tile_global__ void scan_prefix(const int* input, const int* prefix, int scalar_seed, int* output, int* preserved)
 {
   const auto values = ct::partition_view{ct::tensor_span{input, ct::shape<N>{}}, ct::shape<N>{}}.load(0);
   const auto seed   = ct::partition_view{ct::tensor_span{prefix, ct::shape<1>{}}, ct::shape<1>{}}.load(0);
@@ -31,7 +31,7 @@ __tile_global__ void scan_prefix(int* input, const int* prefix, int scalar_seed,
     5);
   out.store(coop::scan(values, cuda::maximum<>{}, seed), 6);
   out.store(coop::scan(values, scalar_seed), 7);
-  ct::partition_view{ct::tensor_span{input, ct::shape<N>{}}, ct::shape<N>{}}.store(values, 0);
+  ct::partition_view{ct::tensor_span{preserved, ct::shape<N>{}}, ct::shape<N>{}}.store(values, 0);
 }
 
 bool check(cudaError_t status)
@@ -52,18 +52,19 @@ bool run(int prefix)
   {
     input[index] = static_cast<int>((index * 7) % 11) - 5;
   }
-  int *device_input = nullptr, *device_prefix = nullptr, *device_output = nullptr;
+  int *device_input = nullptr, *device_prefix = nullptr, *device_output = nullptr, *device_preserved = nullptr;
   if (!check(cudaMalloc(&device_input, N * sizeof(int))) || !check(cudaMalloc(&device_prefix, sizeof(int)))
+      || !check(cudaMalloc(&device_preserved, N * sizeof(int)))
       || !check(cudaMalloc(&device_output, cases * N * sizeof(int)))
       || !check(cudaMemcpy(device_input, input.data(), N * sizeof(int), cudaMemcpyHostToDevice))
       || !check(cudaMemcpy(device_prefix, &prefix, sizeof(int), cudaMemcpyHostToDevice)))
   {
     return false;
   }
-  scan_prefix<N><<<1, 1>>>(device_input, device_prefix, prefix, device_output);
+  scan_prefix<N><<<1, 1>>>(device_input, device_prefix, prefix, device_output, device_preserved);
   if (!check(cudaGetLastError()) || !check(cudaDeviceSynchronize())
       || !check(cudaMemcpy(output.data(), device_output, cases * N * sizeof(int), cudaMemcpyDeviceToHost))
-      || !check(cudaMemcpy(preserved.data(), device_input, N * sizeof(int), cudaMemcpyDeviceToHost)))
+      || !check(cudaMemcpy(preserved.data(), device_preserved, N * sizeof(int), cudaMemcpyDeviceToHost)))
   {
     return false;
   }
@@ -89,7 +90,8 @@ bool run(int prefix)
       }
     }
   }
-  return check(cudaFree(device_input)) && check(cudaFree(device_prefix)) && check(cudaFree(device_output)) && valid;
+  return check(cudaFree(device_input)) && check(cudaFree(device_prefix)) && check(cudaFree(device_output))
+      && check(cudaFree(device_preserved)) && valid;
 }
 
 int main()

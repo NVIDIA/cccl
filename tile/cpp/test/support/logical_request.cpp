@@ -201,6 +201,14 @@ int main()
     return 1;
   }
 
+  frontend.symbolic_constants[0].int_val = int64_t{1} << 31;
+  const auto oversized                   = bind();
+  if (!check(oversized.status == provider::MetadataStatus::unsupported && !demand,
+             "logical extent exceeding the CUB index range was admitted"))
+  {
+    return 1;
+  }
+
   frontend.symbolic_constants[0].int_val    = 256;
   frontend.symbolic_constants[3].string_val = tile_string_view("u32");
   if (!check(bind().is_supported() && demand, "unsigned dtype token did not bind")

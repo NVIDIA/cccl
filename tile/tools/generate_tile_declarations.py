@@ -219,7 +219,7 @@ def render_header(declarations):
         "#ifndef CUDA_COOP_TILE_FOREIGN_DECLARATIONS_CUH",
         "#define CUDA_COOP_TILE_FOREIGN_DECLARATIONS_CUH",
         "",
-        "#include <cstddef>",
+        "#include <cuda/std/cstddef>",
         "#include <cuda_tile.h>",
         "",
         (
@@ -239,7 +239,7 @@ def render_header(declarations):
         "{",
         "namespace ct = ::cuda::tiles;",
         "namespace cte = ::cuda::tiles::experimental;",
-        "using ::std::size_t;",
+        "using ::cuda::std::size_t;",
     ]
     for declaration in declarations:
         parameters = [
@@ -537,7 +537,7 @@ def main():
                 parser.exit(1, f"{path} is stale; run {Path(__file__).name}\n")
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(rendered, encoding="utf-8")
+            path.write_text(rendered, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

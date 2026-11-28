@@ -194,11 +194,10 @@ def test_native_provider_batches_deduplicates_and_caches_call_symbols(
         ]
         assert len(resource_compiles) == 1
         assert f"sm={architecture} primitives=1" in resource_compiles[0]
-        resource_hits = [
-            line for line in trace_lines if "resource_query_cache_hit" in line
-        ]
-        assert len(resource_hits) == 1
-        assert f"sm={architecture} primitives=2" in resource_hits[0]
+        assert any("bundle_cache_hit" in line for line in trace_lines)
+        assert not any(
+            "resource_query_cache_hit" in line for line in trace_lines
+        )
 
         for _ in range(2):
             module_ptr = instantiate([call_one, call_four])

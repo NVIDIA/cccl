@@ -4,11 +4,11 @@
 
 #include <sstream>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "provider/runtime/runtime.h"
+#include "provider/source_common.h"
 #include "provider/spec_identity.h"
 
 namespace cuda::coop::tile::detail::provider
@@ -18,17 +18,6 @@ namespace
 [[nodiscard]] bool starts_with(const std::string& value, const std::string& prefix)
 {
   return prefix.size() <= value.size() && value.compare(0, prefix.size(), prefix) == 0;
-}
-
-[[nodiscard]] std::string replace_all(std::string source, const std::string& from, const std::string& to)
-{
-  size_t pos = 0;
-  while ((pos = source.find(from, pos)) != std::string::npos)
-  {
-    source.replace(pos, from.size(), to);
-    pos += to.size();
-  }
-  return source;
 }
 
 [[nodiscard]] bool rewrite_macro_define_value(std::string* source, const std::string& macro, int value)
@@ -74,7 +63,6 @@ bool specialize_source_for_bundle(std::string* source, const CallMetadata& meta,
     return false;
   }
   const ImplementationSpec& request = *meta.request;
-  const std::string identity        = semantic_identity(request);
   const std::string block_macro     = "CUDA_COOP_TILE_BLOCK_THREADS_BUNDLE_" + std::to_string(fragment_index);
   const std::string items_macro     = "CUDA_COOP_TILE_ITEMS_PER_THREAD_BUNDLE_" + std::to_string(fragment_index);
 
@@ -82,14 +70,14 @@ bool specialize_source_for_bundle(std::string* source, const CallMetadata& meta,
   *source = replace_all(std::move(*source), "CUDA_COOP_TILE_ITEMS_PER_THREAD", items_macro);
   if (!rewrite_macro_define_value(source, block_macro, request.topology().block_threads))
   {
-    emit_trace_line(
-      "[coop_linkage_provider][trace] failed to specialize block_threads macro for semantic_key=" + identity);
+    emit_trace_line("[coop_linkage_provider][trace] failed to specialize block_threads macro for semantic_key="
+                    + semantic_identity(request));
     return false;
   }
   if (!rewrite_macro_define_value(source, items_macro, request.topology().items_per_thread))
   {
-    emit_trace_line(
-      "[coop_linkage_provider][trace] failed to specialize items_per_thread macro for semantic_key=" + identity);
+    emit_trace_line("[coop_linkage_provider][trace] failed to specialize items_per_thread macro for semantic_key="
+                    + semantic_identity(request));
     return false;
   }
   return true;
@@ -132,26 +120,5 @@ void split_source_includes_and_body(
   }
 
   *out_body = body.str();
-}
-
-std::vector<std::string> collect_bundle_include_paths(const std::vector<CallMetadata>& metas)
-{
-  std::vector<std::string> include_paths;
-  std::unordered_set<std::string> seen;
-  for (const CallMetadata& meta : metas)
-  {
-    for (const std::string& path : meta.include_paths)
-    {
-      if (path.empty())
-      {
-        continue;
-      }
-      if (seen.insert(path).second)
-      {
-        include_paths.push_back(path);
-      }
-    }
-  }
-  return include_paths;
 }
 } // namespace cuda::coop::tile::detail::provider

@@ -22,13 +22,21 @@ def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):
         pytest.skip("header discovery regression requires a C++ compiler")
     nvrtc_include, nvrtc_library = _toolkit_nvrtc()
     unrelated = tmp_path / "unrelated-checkout"
-    for relative in ("cub/cub", "libcudacxx/include", "thrust"):
-        (unrelated / relative).mkdir(parents=True)
-    (unrelated / "cub/cub/version.cuh").touch()
     prefix = unrelated / "installed"
     bundle = prefix / "include/cccl"
-    (bundle / "cub").mkdir(parents=True)
-    (bundle / "cub/version.cuh").touch()
+    for relative in (
+        "cub/version.cuh",
+        "cuda/__cccl_config",
+        "thrust/version.h",
+    ):
+        component = {
+            "cub": "cub",
+            "thrust": "thrust",
+            "cuda": "libcudacxx/include",
+        }[relative.split("/")[0]]
+        for header in (bundle / relative, unrelated / component / relative):
+            header.parent.mkdir(parents=True, exist_ok=True)
+            header.touch()
     executable = prefix / "lib/cuda-coop-tile/resolve_headers"
     executable.parent.mkdir(parents=True)
     result = subprocess.run(
@@ -59,6 +67,7 @@ def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):
         "CCCL_DIR",
         "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS",
         "CUDA_COOP_TILE_INCLUDE_PATHS",
+        "CUDA_COOP_TILE_CUDA_ROOT",
         "CUDA_HOME",
         "CUDA_ROOT",
         "CUDA_PATH",
@@ -85,16 +94,34 @@ def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):
     (outside_build / "CMakeFiles/cuda_coop_tile_provider.dir").mkdir(
         parents=True
     )
-    (outside_build / "cuda-coop-tile-cccl-root.txt").write_text(
-        f"{unrelated}\n"
+    config_dir = outside_build / "Release"
+    config_dir.mkdir()
+    (config_dir / "cuda-coop-tile-cccl-root.txt").write_bytes(
+        f"{unrelated}\r\n".encode()
     )
-    outside_program = outside_build / executable.name
+    outside_program = config_dir / executable.name
     shutil.copy2(executable, outside_program)
     result = resolve(outside_program)
     assert result.returncode == 0, result.stderr
     assert (
         Path(result.stdout.splitlines()[0]) == unrelated / "libcudacxx/include"
     )
+
+    cmake_dir = prefix / "lib/cmake/cccl"
+    cmake_dir.mkdir(parents=True)
+    (cmake_dir / "cccl-config.cmake").touch()
+    env["CCCL_DIR"] = str(cmake_dir)
+    assert Path(resolve().stdout.splitlines()[0]) == bundle
+    del env["CCCL_DIR"]
+
+    no_bundle = tmp_path / "no-bundle"
+    shutil.copy2(executable, no_bundle)
+    assert not resolve(no_bundle).stdout.strip()
+    explicit = tmp_path / "cuda-headers"
+    explicit.mkdir()
+    (explicit / "cuda_runtime.h").touch()
+    env["CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"] = str(explicit)
+    assert Path(resolve().stdout.splitlines()[1]) == explicit
 
     env["CUDA_COOP_CCCL_ROOT"] = str(unrelated)
     result = resolve()

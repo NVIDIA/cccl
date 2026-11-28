@@ -222,10 +222,11 @@ int main()
     && run_case<128, true>(keys, values, device_keys, device_values, device_output, tile_size, 11, 4, 20)
     && run_case<256, true>(keys, values, device_keys, device_values, device_output, tile_size, tile_size, 4, 20);
 
-  cudaFree(device_output);
-  cudaFree(device_values);
-  cudaFree(device_keys);
-  if (!passed)
+  bool released = true;
+  released &= check_cuda(cudaFree(device_output), "cudaFree(device_output)");
+  released &= check_cuda(cudaFree(device_values), "cudaFree(device_values)");
+  released &= check_cuda(cudaFree(device_keys), "cudaFree(device_keys)");
+  if (!passed || !released)
   {
     return EXIT_FAILURE;
   }

@@ -9,7 +9,7 @@
 #ifndef CUDA_COOP_TILE_FOREIGN_DECLARATIONS_CUH
 #define CUDA_COOP_TILE_FOREIGN_DECLARATIONS_CUH
 
-#include <cstddef>
+#include <cuda/std/cstddef>
 #include <cuda_tile.h>
 
 #if !defined(__CUDACC_TILE__) || !defined(__CUDACC_TILE_PREVIEW_SIMT__) || !defined(__experimental_foreign_decl__) || !defined(__experimental_foreign_name__)
@@ -20,7 +20,7 @@ namespace cuda::coop::tile::detail
 {
 namespace ct = ::cuda::tiles;
 namespace cte = ::cuda::tiles::experimental;
-using ::std::size_t;
+using ::cuda::std::size_t;
 
 template <size_t N,
           typename T,

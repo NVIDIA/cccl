@@ -112,6 +112,7 @@ bool emit_shuffle_source(
     shuffle_call =
       "    if (distance <= -kBlockThreads || distance >= kBlockThreads) {\n"
       "        asm volatile(\"trap;\");\n"
+      "        return;\n"
       "    }\n"
       "    BlockShuffleT(scratch.temp_storage).Offset(thread_data[0], thread_out[0], distance);\n";
   }
@@ -124,6 +125,7 @@ bool emit_shuffle_source(
     shuffle_call =
       "    if (distance < 0 || distance >= kBlockThreads) {\n"
       "        asm volatile(\"trap;\");\n"
+      "        return;\n"
       "    }\n"
       "    BlockShuffleT(scratch.temp_storage).Rotate(\n"
       "        thread_data[0], thread_out[0], static_cast<unsigned int>(distance));\n";

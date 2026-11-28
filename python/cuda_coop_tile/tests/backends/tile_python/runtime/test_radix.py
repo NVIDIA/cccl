@@ -128,10 +128,11 @@ def test_radix_rank_keys_signed_order_and_stable_ties(
 
 
 @pytest.mark.parametrize(
-    "descending,end_bit_value", [(False, 4), (True, 4), (True, 0)]
+    "descending,begin_bit_value,end_bit_value",
+    [(False, 0, 4), (True, 0, 4), (True, 0, 0), (False, 32, 32)],
 )
 def test_cuda_coop_tile_executes_radix_sort_keys(
-    monkeypatch, descending, end_bit_value
+    monkeypatch, descending, begin_bit_value, end_bit_value
 ):
     _configure_e2e_environment(monkeypatch)
     torch, _, _ = _import_e2e_modules()
@@ -148,7 +149,9 @@ def test_cuda_coop_tile_executes_radix_sort_keys(
     )
     keys_in = keys_2d.flatten()
     keys_out = torch.zeros_like(keys_in)
-    begin_bit_in = torch.tensor([0], device="cuda", dtype=torch.int32)
+    begin_bit_in = torch.tensor(
+        [begin_bit_value], device="cuda", dtype=torch.int32
+    )
     end_bit_in = torch.tensor([end_bit_value], device="cuda", dtype=torch.int32)
 
     @ct.kernel
@@ -179,7 +182,9 @@ def test_cuda_coop_tile_executes_radix_sort_keys(
     torch.cuda.synchronize()
 
     out_2d = keys_out.view(batch_size, num_items)
-    digits = keys_2d & ((1 << end_bit_value) - 1)
+    digits = (keys_2d.to(torch.int64) >> begin_bit_value) & (
+        (1 << (end_bit_value - begin_bit_value)) - 1
+    )
     permutation = torch.argsort(
         digits, dim=1, descending=descending, stable=True
     )

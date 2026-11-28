@@ -117,8 +117,9 @@ class BlockTopKKeys(_BlockTopKBase):
         end_bit: int | None = None,
     ) -> None:
         super().__init__(name="block_topk_keys", block_threads=block_threads)
+        primitive = "topk_max_keys" if descending else "topk_min_keys"
         self._init_common(
-            primitive="topk_keys",
+            primitive=primitive,
             items_per_thread=items_per_thread,
             block_threads=block_threads,
             descending=descending,
@@ -146,8 +147,9 @@ class BlockTopKPairs(_BlockTopKBase):
         end_bit: int | None = None,
     ) -> None:
         super().__init__(name="block_topk_pairs", block_threads=block_threads)
+        primitive = "topk_max_pairs" if descending else "topk_min_pairs"
         self._init_common(
-            primitive="topk_pairs",
+            primitive=primitive,
             items_per_thread=items_per_thread,
             block_threads=block_threads,
             descending=descending,
@@ -160,7 +162,7 @@ class BlockTopKPairs(_BlockTopKBase):
         self.value_dtype = _normalize_dtype(value_dtype)
         if self.value_dtype not in _SUPPORTED_DTYPES:
             raise TileTypeError(
-                f"coop.topk_pairs does not support value dtype "
+                f"coop.{primitive} does not support value dtype "
                 f"{self.value_dtype}"
             )
 
@@ -192,8 +194,9 @@ class BlockTopKKeysOptions:
         end_bit: int | None,
         methods: dict | tuple | None,
     ) -> BlockTopKKeysOptions:
+        primitive = "topk_max_keys" if descending else "topk_min_keys"
         merged = _merge_methods(
-            primitive="topk_keys",
+            primitive=primitive,
             methods=methods,
             allowed_keys=("begin_bit", "end_bit"),
             explicit_values={
@@ -203,15 +206,15 @@ class BlockTopKKeysOptions:
         )
         begin_bit = merged.get("begin_bit")
         end_bit = merged.get("end_bit")
-        _validate_int_range(k, name="k", primitive="topk_keys", lower=0)
+        _validate_int_range(k, name="k", primitive=primitive, lower=0)
         _validate_int_range(
-            num_valid, name="valid_items", primitive="topk_keys", lower=0
+            num_valid, name="valid_items", primitive=primitive, lower=0
         )
         _validate_int_range(
-            begin_bit, name="begin_bit", primitive="topk_keys", lower=0
+            begin_bit, name="begin_bit", primitive=primitive, lower=0
         )
         _validate_int_range(
-            end_bit, name="end_bit", primitive="topk_keys", lower=0
+            end_bit, name="end_bit", primitive=primitive, lower=0
         )
         return cls(
             descending=descending,
@@ -249,8 +252,9 @@ class BlockTopKPairsOptions:
         end_bit: int | None,
         methods: dict | tuple | None,
     ) -> BlockTopKPairsOptions:
+        primitive = "topk_max_pairs" if descending else "topk_min_pairs"
         merged = _merge_methods(
-            primitive="topk_pairs",
+            primitive=primitive,
             methods=methods,
             allowed_keys=("begin_bit", "end_bit"),
             explicit_values={
@@ -260,15 +264,15 @@ class BlockTopKPairsOptions:
         )
         begin_bit = merged.get("begin_bit")
         end_bit = merged.get("end_bit")
-        _validate_int_range(k, name="k", primitive="topk_pairs", lower=0)
+        _validate_int_range(k, name="k", primitive=primitive, lower=0)
         _validate_int_range(
-            num_valid, name="valid_items", primitive="topk_pairs", lower=0
+            num_valid, name="valid_items", primitive=primitive, lower=0
         )
         _validate_int_range(
-            begin_bit, name="begin_bit", primitive="topk_pairs", lower=0
+            begin_bit, name="begin_bit", primitive=primitive, lower=0
         )
         _validate_int_range(
-            end_bit, name="end_bit", primitive="topk_pairs", lower=0
+            end_bit, name="end_bit", primitive=primitive, lower=0
         )
         return cls(
             descending=descending,

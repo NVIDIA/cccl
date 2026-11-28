@@ -10,6 +10,8 @@ foreach (
   reduce_axes
   radix_sort_sm120
   radix_rank_sm120
+  radix_rank_workers
+  adjacent_difference_workers
   frontend_abi_sm120
   exchange_smoke
   histogram_smoke

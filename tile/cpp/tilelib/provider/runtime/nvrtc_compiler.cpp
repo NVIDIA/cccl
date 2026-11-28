@@ -2,11 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <algorithm>
 #include <cctype>
 #include <climits>
 #include <cstdlib>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -61,6 +64,13 @@ void record_nvrtc_failure(const char* expression, nvrtcResult result, nvrtcProgr
       std::vector<char> log(log_size);
       if (nvrtcGetProgramLog(prog, log.data()) == NVRTC_SUCCESS)
       {
+        const std::string_view message{log.data()};
+        if ((result == NVRTC_ERROR_INVALID_OPTION && message.find("--gpu-architecture") != std::string_view::npos)
+            || message.find("invalid or no value specified with --nv_arch") != std::string_view::npos)
+        {
+          detail.str("");
+          detail << "[LP-TARGET-001] unsupported NVRTC target";
+        }
         detail << '\n' << log.data();
       }
     }
@@ -215,10 +225,28 @@ parse_ptx_resource_sizes(const std::string& ptx, size_t expected_count, std::vec
 }
 } // namespace
 
+bool nvrtc_supports_architecture(TargetArchitecture arch)
+{
+  // NVRTC fixes this list for the lifetime of the loaded library.
+  static const std::vector<int> supported = [] {
+    int count = 0;
+    if (nvrtcGetNumSupportedArchs(&count) != NVRTC_SUCCESS || count <= 0)
+    {
+      throw std::runtime_error("[LP-TOOLKIT-001] NVRTC did not report its supported architectures");
+    }
+    std::vector<int> archs(static_cast<size_t>(count));
+    if (nvrtcGetSupportedArchs(archs.data()) != NVRTC_SUCCESS)
+    {
+      throw std::runtime_error("[LP-TOOLKIT-001] could not query the architectures supported by NVRTC");
+    }
+    return archs;
+  }();
+  return std::binary_search(supported.begin(), supported.end(), arch.code);
+}
+
 // Compile generated device source and copy its LTO-IR into out_ltoir.
 // Option strings remain alive while NVRTC borrows their c_str pointers. The
-// output buffer is cleared on entry, but callers must use it only on success:
-// a failure while copying the result can leave a resized, incomplete vector.
+// output buffer stays empty until the complete compiled module is available.
 // The program guard cleans up after both compiler and extraction failures.
 bool compile_source_to_ltoir(
   const std::string& source,
@@ -295,8 +323,9 @@ bool compile_source_to_ltoir(
   size_t lto_size = 0;
   CUDA_COOP_TILE_NVRTC_CHECK(nvrtcGetLTOIRSize(prog, &lto_size), prog, out_error, return false);
 
-  out_ltoir->resize(lto_size);
-  CUDA_COOP_TILE_NVRTC_CHECK(nvrtcGetLTOIR(prog, out_ltoir->data()), prog, out_error, return false);
+  std::vector<char> ltoir(lto_size);
+  CUDA_COOP_TILE_NVRTC_CHECK(nvrtcGetLTOIR(prog, ltoir.data()), prog, out_error, return false);
+  *out_ltoir = std::move(ltoir);
 
   return true;
 }

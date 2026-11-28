@@ -10,6 +10,10 @@ namespace cuda::coop::tile::detail::provider
 {
 std::string replace_all(std::string source, const std::string& from, const std::string& to)
 {
+  if (from.empty())
+  {
+    return source;
+  }
   size_t position = 0;
   while ((position = source.find(from, position)) != std::string::npos)
   {

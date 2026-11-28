@@ -11,7 +11,6 @@ this module does not load the provider or compile device code.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from ._headers import resolve_include_paths
@@ -28,10 +27,6 @@ def _include_paths(*, required_headers: tuple[str, ...] = ()) -> list[str]:
 
     paths = resolve_include_paths(
         start=Path(__file__),
-        configured_roots=(
-            os.environ.get(name)
-            for name in ("CUDA_COOP_CCCL_ROOT", "CCCL_ROOT", "CCCL_DIR")
-        ),
         required_headers=("cub/version.cuh", *required_headers),
     )
     return [str(path) for path in (*paths.cccl, *paths.cuda)]
