@@ -70,7 +70,7 @@ from ._thread_data import (
     CutlassTensorSSASample,
     ThreadData,
 )
-from ._typing import BlockGroup, ReadableThreadDataLike, TempStorageLike
+from ._typing import BlockGroup, ReadableThreadDataLike
 
 if TYPE_CHECKING:
     from cutlass import cute
@@ -104,7 +104,7 @@ def histogram(
     bins_per_thread: int = 1,
     counter_dtype: type[int | _Counter] | np.dtype | None = None,
     algorithm: Literal["atomic", "sort"] = "atomic",
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Count how many of a block's samples equal each bin index.
 
@@ -306,14 +306,22 @@ def histogram_init(
 
 def histogram_composite(
     group: BlockGroup,
-    samples: ReadableThreadDataLike
+    samples: ReadableThreadDataLike[
+        int
+        | np.uint8
+        | np.int32
+        | np.uint32
+        | np.int64
+        | np.uint64
+        | CompilerIntegerLike
+    ]
     | CutlassTensorSample
     | CutlassTensorSSASample,
     counters: cute.Tensor,
     /,
     *,
     algorithm: Literal["atomic", "sort"] = "atomic",
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> None:
     """Add one block tile's samples to existing shared counters in place.
 

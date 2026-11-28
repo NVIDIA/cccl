@@ -19,6 +19,19 @@ from typing_extensions import assert_type
 import cuda.coop.cutlass as coop
 
 
+class _ReadOnlySamples:
+    """Supply bin indices without writable item access."""
+
+    items_per_thread: int = 2
+    dtype: object | None = np.int32
+
+    def __len__(self) -> int:
+        return self.items_per_thread
+
+    def __getitem__(self, index: int, /) -> np.int32:
+        return np.int32(index)
+
+
 def check_cutlass_histogram(
     algorithm: Literal["atomic", "sort"],
     optional_storage: coop.TempStorage | None,
@@ -101,3 +114,7 @@ def check_cutlass_histogram(
         algorithm="sort",
         temp_storage=storage,
     )
+    readonly = _ReadOnlySamples()
+    counts = coop.histogram(block, readonly, bins=2)
+    assert_type(counts, coop.ThreadData[Int32])
+    coop.histogram_composite(block, readonly, counters)
