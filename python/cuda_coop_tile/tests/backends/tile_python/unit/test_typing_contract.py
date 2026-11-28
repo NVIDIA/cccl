@@ -9,6 +9,7 @@ import importlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 from ....support.paths import PACKAGE_ROOT, TESTS_ROOT
 
@@ -66,3 +67,17 @@ def test_public_stubs_match_runtime_marker_signatures():
         name: (args.replace("_Tile", "Tile"), result.replace("_Tile", "Tile"))
         for name, (args, result) in stubs.items()
     }
+
+
+def test_package_namespace_matches_public_exports():
+    import cuda.coop.tile as coop
+
+    assert (
+        Path(coop.__file__).resolve()
+        == PACKAGE_ROOT / "cuda/coop/tile/__init__.py"
+    )
+    assert dir(coop) == sorted(coop.__all__)
+    assert not any(
+        hasattr(coop, name)
+        for name in ("annotations", "importlib", "Lock", "Mapping", "_")
+    )

@@ -56,13 +56,21 @@ class BlockShuffle(BlockPrimitive):
         super().__init__(name="block_shuffle", block_threads=block_threads)
         if mode not in ("up", "down", "offset", "rotate"):
             raise TileTypeError(f"unsupported shuffle mode {mode}")
-        if items_per_thread <= 0:
-            raise TileTypeError("items_per_thread must be positive")
+        for name, count in (
+            ("block_threads", block_threads),
+            ("items_per_thread", items_per_thread),
+        ):
+            if (
+                isinstance(count, bool)
+                or not isinstance(count, int)
+                or count <= 0
+            ):
+                raise TileTypeError(f"{name} must be a positive integer")
         if mode in ("offset", "rotate") and items_per_thread != 1:
             raise TileTypeError(
                 f"coop.shuffle_{mode} requires one item per thread"
             )
-        if not isinstance(distance, int):
+        if isinstance(distance, bool) or not isinstance(distance, int):
             raise TileTypeError(f"coop.shuffle_{mode} distance must be an int")
         if mode == "rotate":
             if distance < 0:

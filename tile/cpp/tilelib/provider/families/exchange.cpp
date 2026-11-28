@@ -23,7 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char exchange_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_exchange.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

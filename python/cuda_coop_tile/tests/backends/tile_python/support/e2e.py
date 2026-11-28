@@ -4,63 +4,10 @@
 
 """Run primitive tests with installed cuTile and the selected CUDA toolkit."""
 
-import importlib
 import os
-import sys
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-
-from ....support.paths import PACKAGE_ROOT
-
-
-@contextmanager
-def checkout_frontend(monkeypatch):
-    # Keep the real compiler and its extension paired with their cuda parent.
-    importlib.import_module("cuda.tile")
-
-    init_file = PACKAGE_ROOT / "cuda/coop/tile/__init__.py"
-    monkeypatch.syspath_prepend(str(PACKAGE_ROOT))
-
-    def competing_editable(finder):
-        path = getattr(finder, "known_source_files", {}).get("cuda.coop.tile")
-        return path is not None and Path(path).resolve() != init_file
-
-    monkeypatch.setattr(
-        sys,
-        "meta_path",
-        [f for f in sys.meta_path if not competing_editable(f)],
-    )
-    include_env = "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"
-    monkeypatch.setenv(include_env, os.environ.get(include_env, ""))
-    loaded = sys.modules.get("cuda.coop.tile")
-    origin = getattr(loaded, "__file__", None)
-    if origin and Path(origin).resolve() == init_file:
-        # Keep the same function objects cuTile may already have registered.
-        yield
-        return
-
-    for module_name in list(sys.modules):
-        if module_name == "cuda.coop" or module_name.startswith("cuda.coop."):
-            monkeypatch.delitem(sys.modules, module_name)
-
-    cuda_package = sys.modules["cuda"]
-    monkeypatch.setitem(cuda_package.__dict__, "coop", None)
-    del cuda_package.coop
-    monkeypatch.setattr(
-        cuda_package,
-        "__path__",
-        [str(PACKAGE_ROOT / "cuda"), *cuda_package.__path__],
-    )
-    try:
-        tile = importlib.import_module("cuda.coop.tile")
-        assert Path(tile.__file__).resolve() == init_file
-        yield
-    finally:
-        for name in list(sys.modules):
-            if name == "cuda.coop" or name.startswith("cuda.coop."):
-                del sys.modules[name]
 
 
 def configure_e2e_environment(monkeypatch):

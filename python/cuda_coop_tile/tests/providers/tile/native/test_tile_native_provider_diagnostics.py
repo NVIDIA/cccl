@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import re
 import shutil
 
 import pytest
@@ -54,6 +55,7 @@ from .reduce_scan import (
     _resolved_reduce_call,
     _resolved_scan_call,
     _scan_callsite,
+    _scan_impl_symbol,
 )
 from .topk_sort import (
     _merge_sort_callsite,
@@ -337,8 +339,11 @@ def test_native_provider_reports_invalid_numeric_configuration(
         instance.vtable.destroy(instance.handle)
 
 
+@pytest.mark.parametrize(
+    "late", [False, True], ids=["discovery", "instantiation"]
+)
 def test_native_provider_owned_declaration_reports_missing_headers(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, late
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     bundle = tmp_path / "incomplete-headers"
@@ -353,28 +358,67 @@ def test_native_provider_owned_declaration_reports_missing_headers(
             for component in ("cub", "thrust", "libcudacxx/include")
         ),
     )
-    monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(bundle))
     instance = _create_provider(lib)
     try:
         callsite, keepalive = _scan_callsite(1, "f32")
         request, request_keepalive = _provide_request(callsite)
-        error = _assert_malformed(instance, request, "[LP-HEADERS-001]")
+        if late:
+            pattern = (
+                _scan_impl_symbol(1, "f32").encode()
+                + rb"__scratch_[0-9]+x[0-9]+"
+            )
+            (symbol,) = re.findall(pattern, _provide_impls(instance, request))
+            call, call_keepalive = _resolved_scan_call(
+                1, "f32", impl_symbol=symbol.decode()
+            )
+        # A toolkit may also ship a CUB tree at its include root. Neither that
+        # tree nor the inherited checkout may supply the missing CCCL header.
+        mixed = tmp_path / "mixed-toolkit-include"
+        (mixed / "cub/block").mkdir(parents=True)
+        (mixed / "cuda_runtime.h").touch()
+        (mixed / "cub/block/block_scan.cuh").touch()
+        for variable in (
+            "CUDA_COOP_TILE_CUDA_ROOT",
+            "CUDA_HOME",
+            "CUDA_ROOT",
+            "CUDA_PATH",
+            "CUDA_TOOLKIT_PATH",
+        ):
+            monkeypatch.delenv(variable, raising=False)
+        monkeypatch.setenv("CUDA_COOP_TILE_INCLUDE_PATHS", str(mixed))
+        monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(bundle))
+        if late:
+            result, error = _instantiate_result(instance, [call])
+            assert result == TILEIR_LP_ERROR
+            assert error is not None and "[LP-HEADERS-001]" in error.details
+            assert call_keepalive
+        else:
+            error = _assert_malformed(instance, request, "[LP-HEADERS-001]")
         assert "cub/block/block_scan.cuh" in error.details
         assert str(bundle) in error.details
+        assert str(mixed) in error.details
         assert keepalive and request_keepalive
     finally:
         instance.vtable.destroy(instance.handle)
 
 
-def test_native_provider_reports_missing_batched_reduction_header(
-    monkeypatch, tmp_path
+@pytest.mark.parametrize(
+    "family,header",
+    [
+        ("batched_reduce", "cub/warp/warp_reduce_batched.cuh"),
+        ("batched_reduce", "cub/thread/thread_reduce.cuh"),
+        ("merge_sort", "cub/warp/warp_merge_sort.cuh"),
+    ],
+)
+def test_native_provider_reports_missing_selected_header(
+    monkeypatch, tmp_path, family, header
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     incomplete = tmp_path / "incomplete-cccl"
     shutil.copytree(
         CCCL_ROOT / "cub/cub",
         incomplete / "cub/cub",
-        ignore=shutil.ignore_patterns("warp_reduce_batched.cuh"),
+        ignore=shutil.ignore_patterns(header.rsplit("/", 1)[1]),
     )
     (incomplete / "libcudacxx").mkdir()
     (incomplete / "libcudacxx/include").symlink_to(
@@ -386,12 +430,18 @@ def test_native_provider_reports_missing_batched_reduction_header(
     monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(incomplete))
     instance = _create_provider(lib)
     try:
-        callsite, keepalive = _batched_reduce_callsite("sum", 8, 2, "f64")
+        if family == "batched_reduce":
+            callsite, keepalive = _batched_reduce_callsite("sum", 8, 2, "f64")
+        else:
+            callsite, keepalive = _merge_sort_callsite(
+                "keys", 1, "i32", None, False, False
+            )
+            keepalive[0][0].value = 32
+            callsite.const_arguments[0].int_val = 32
         request, request_keepalive = _provide_request(callsite)
-        error = _assert_malformed(
-            instance, request, "cub/warp/warp_reduce_batched.cuh"
-        )
-        assert "cannot open source file" in error.details
+        error = _assert_malformed(instance, request, "[LP-HEADERS-001]")
+        assert header in error.details
+        assert str(incomplete) in error.details
         assert keepalive and request_keepalive
     finally:
         instance.vtable.destroy(instance.handle)
@@ -800,8 +850,9 @@ def test_native_provider_ranking_filters_incompatible_implementation_context(
         instance.vtable.destroy(instance.handle)
 
 
+@pytest.mark.parametrize("impl_warps", [2, 0, -2])
 def test_provider_instantiation_rejects_incompatible_implementation_context(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, impl_warps
 ):
     # Regression: ranking rejected these constraints, but instantiation compiled
     # the same selected calls without checking their implementation context.
@@ -822,7 +873,7 @@ def test_provider_instantiation_rejects_incompatible_implementation_context(
         )
         wrong_warps, warps_keepalive = _resolved_scan_call(2, "f32")
         context = wrong_warps.impl.contents.execution_context_constraints
-        context.num_warps_per_cta = 2
+        context.num_warps_per_cta = impl_warps
 
         for call in (wrong_scope, wrong_warps):
             result, rank, error = _filter_result(instance, call)

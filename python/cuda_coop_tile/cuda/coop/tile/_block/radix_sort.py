@@ -55,8 +55,13 @@ _RADIX_SORT_BITS_LIMIT_ERROR = (
 )
 
 
-def _normalize_inner_scan(inner_scan_algorithm: str | None) -> str | None:
-    if inner_scan_algorithm not in _INNER_SCAN_TO_TOKEN:
+def _normalize_inner_scan(inner_scan_algorithm: object) -> str | None:
+    if inner_scan_algorithm is None:
+        return None
+    if (
+        not isinstance(inner_scan_algorithm, str)
+        or inner_scan_algorithm not in _INNER_SCAN_TO_TOKEN
+    ):
         raise TileTypeError(
             "coop.radix_sort inner_scan_algorithm must be one of: "
             "raking, raking_memoize, warp_scans"
@@ -65,7 +70,7 @@ def _normalize_inner_scan(inner_scan_algorithm: str | None) -> str | None:
 
 
 def _normalize_smem_config(
-    smem_config: str | int | None, *, primitive: str
+    smem_config: object, *, primitive: str
 ) -> str | int | None:
     if smem_config is not None and (
         not isinstance(smem_config, (str, int))
@@ -346,13 +351,13 @@ class BlockRadixSortKeysOptions:
     def from_kwargs(
         cls,
         *,
-        descending: bool | None,
-        begin_bit: int | None,
-        end_bit: int | None,
-        radix_bits: int | None,
-        memoize_outer_scan: bool | None,
-        inner_scan_algorithm: str | None,
-        smem_config: str | int | None,
+        descending: object,
+        begin_bit: object,
+        end_bit: object,
+        radix_bits: object,
+        memoize_outer_scan: object,
+        inner_scan_algorithm: object,
+        smem_config: object,
         methods: dict | tuple | None,
     ) -> BlockRadixSortKeysOptions:
         merged = _merge_methods(
@@ -450,13 +455,13 @@ class BlockRadixSortPairsOptions:
     def from_kwargs(
         cls,
         *,
-        descending: bool | None,
-        begin_bit: int | None,
-        end_bit: int | None,
-        radix_bits: int | None,
-        memoize_outer_scan: bool | None,
-        inner_scan_algorithm: str | None,
-        smem_config: str | int | None,
+        descending: object,
+        begin_bit: object,
+        end_bit: object,
+        radix_bits: object,
+        memoize_outer_scan: object,
+        inner_scan_algorithm: object,
+        smem_config: object,
         methods: dict | tuple | None,
     ) -> BlockRadixSortPairsOptions:
         merged = _merge_methods(

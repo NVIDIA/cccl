@@ -64,6 +64,16 @@ namespace
       return "";
   }
 }
+void append_trace_record(const char* path, const char* line)
+{
+  static std::mutex file_mutex;
+  const std::lock_guard<std::mutex> lock(file_mutex);
+  if (FILE* const fp = std::fopen(path, "a"))
+  {
+    std::fprintf(fp, "%s\n", line);
+    std::fclose(fp);
+  }
+}
 } // namespace
 
 bool trace_enabled()
@@ -142,13 +152,7 @@ void emit_trace_line(const std::string& line)
   if (const char* const trace_file = std::getenv("CUDA_COOP_TILE_PROVIDER_TRACE_FILE");
       trace_file && trace_file[0] != '\0')
   {
-    static std::mutex file_mutex;
-    const std::lock_guard<std::mutex> lock(file_mutex);
-    if (FILE* const fp = std::fopen(trace_file, "a"))
-    {
-      std::fprintf(fp, "%s\n", line.c_str());
-      std::fclose(fp);
-    }
+    append_trace_record(trace_file, line.c_str());
   }
   if (trace_enabled())
   {
@@ -223,10 +227,6 @@ void record_nvrtc_compile_counter()
   {
     return;
   }
-  if (FILE* const fp = std::fopen(counter_file, "a"))
-  {
-    std::fprintf(fp, "1\n");
-    std::fclose(fp);
-  }
+  append_trace_record(counter_file, "1");
 }
 } // namespace cuda::coop::tile::detail::provider
