@@ -107,6 +107,7 @@ projects:
       - "tile/"
       - "docs/tile/"
       - "python/cuda_coop_tile/"
+      - "pyproject\\.toml$"
       - "ci/(test|build)_cuda_coop_tile\\.sh$"
       - "ci/cuda_coop_tile_requirements\\.txt$"
 
@@ -273,7 +274,7 @@ projects:
 
 # Files matching any of these regexes will be ignored globally.
 ignore_regexes:
-  - '.+\.md$'
+  - '(?!python/cuda_coop_tile/README\.md$).+\.md$'
   - '^\.agent/'
   - '^\.claude/'
   - '\.coderabbit\.yaml'

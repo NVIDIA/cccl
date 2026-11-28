@@ -320,9 +320,6 @@ class block_topk_air
       _CCCL_ASSERT(valid_items > 0 && valid_items <= tile_items, "valid_items must be in [1, tile_items]");
     }
 
-    _CCCL_ASSERT(begin_bit >= 0 && begin_bit < max_bit, "begin_bit must be in [0, max_bit)");
-    _CCCL_ASSERT(end_bit > begin_bit && end_bit <= max_bit, "end_bit must be in (begin_bit, max_bit]");
-
     // We only consider candidates identified in the previous pass, i.e., ((sortkey & prefix_mask) == kth_prefix)
     // With each pass, we identify a wider prefix of the splitter key
     kth_key_prefix = 0;
@@ -398,14 +395,14 @@ class block_topk_air
       _CCCL_ASSERT(valid_items > 0 && valid_items <= tile_items, "valid_items must be in [1, tile_items]");
     }
 
+    _CCCL_ASSERT(begin_bit >= 0 && begin_bit < end_bit && end_bit <= int(sizeof(KeyT) * 8),
+                 "TopK requires a nonempty bit range within the key width");
+
     // TODO (elstehle): Elide this check when k is statically constrained to be positive
     if (k <= 0)
     {
       return;
     }
-
-    begin_bit = (::cuda::std::max) (begin_bit, 0);
-    end_bit   = (::cuda::std::min) (end_bit, int(sizeof(KeyT) * 8));
 
     // Every valid item is selected. The blocked arrangement already places the valid items in
     // the tile's leading slots, so keys and values can stay where they are.

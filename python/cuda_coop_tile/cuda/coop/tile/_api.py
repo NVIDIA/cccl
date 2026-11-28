@@ -15,15 +15,19 @@ from __future__ import annotations
 from cuda.tile._execution import stub
 from cuda.tile._stub import Tile
 
+_Methods = tuple[object, ...]
+_RuntimeInt = int | Tile
+_RuntimeNumber = float | int | Tile
+
 
 @stub(host=False, tile=True, simt=False)
 def exclusive_sum(
     value: Tile,
     /,
     *,
-    prefix_value=None,
-    algorithm=None,
-    methods=None,
+    prefix_value: _RuntimeNumber | None = None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Compute the sum of preceding elements at each Tile position.
 
@@ -70,9 +74,9 @@ def inclusive_sum(
     value: Tile,
     /,
     *,
-    prefix_value=None,
-    algorithm=None,
-    methods=None,
+    prefix_value: _RuntimeNumber | None = None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Compute the sum through each Tile position.
 
@@ -123,10 +127,10 @@ def scan(
     *,
     mode: str = "exclusive",
     scan_op: str | None = None,
-    initial_value=None,
-    prefix_value=None,
-    algorithm=None,
-    methods=None,
+    initial_value: _RuntimeNumber | None = None,
+    prefix_value: _RuntimeNumber | None = None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Compute exclusive or inclusive prefixes with a named operation.
 
@@ -186,10 +190,10 @@ def exclusive_scan(
     /,
     *,
     scan_op: str | None = None,
-    initial_value=None,
-    prefix_value=None,
-    algorithm=None,
-    methods=None,
+    initial_value: _RuntimeNumber | None = None,
+    prefix_value: _RuntimeNumber | None = None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Apply an operation to all elements before each Tile position.
 
@@ -246,10 +250,10 @@ def inclusive_scan(
     /,
     *,
     scan_op: str | None = None,
-    initial_value=None,
-    prefix_value=None,
-    algorithm=None,
-    methods=None,
+    initial_value: None = None,
+    prefix_value: _RuntimeNumber | None = None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Apply an operation through each Tile position.
 
@@ -308,8 +312,8 @@ def reduce(
     keepdims: bool = False,
     *,
     binary_op: str | None = None,
-    algorithm=None,
-    methods=None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> Tile:
     """Reduce Tile axes with a built-in CUB operation.
@@ -383,8 +387,8 @@ def sum(
     axis: int | tuple[int, ...] | None = None,
     keepdims: bool = False,
     *,
-    algorithm=None,
-    methods=None,
+    algorithm: str | None = None,
+    methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> Tile:
     """Sum Tile axes with native CUB reductions.
@@ -448,9 +452,9 @@ def merge_sort_keys(
     /,
     *,
     descending: bool | None = None,
-    valid_items=None,
-    oob_default=None,
-    methods=None,
+    valid_items: _RuntimeInt | None = None,
+    oob_default: _RuntimeNumber | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Sort a Tile's keys by numeric comparison.
 
@@ -514,9 +518,9 @@ def merge_sort_pairs(
     /,
     *,
     descending: bool | None = None,
-    valid_items=None,
-    oob_default=None,
-    methods=None,
+    valid_items: _RuntimeInt | None = None,
+    oob_default: _RuntimeNumber | None = None,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Sort keys while carrying their associated payloads.
 
@@ -576,14 +580,14 @@ def radix_sort_keys(
     keys: Tile,
     /,
     *,
-    begin_bit=None,
-    end_bit=None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
     descending: bool | None = None,
     radix_bits: int | None = None,
     memoize_outer_scan: bool | None = None,
     inner_scan_algorithm: str | None = None,
     smem_config: str | int | None = None,
-    methods=None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Stably sort keys by a selected interval of radix-ordering bits.
 
@@ -651,14 +655,14 @@ def radix_sort_pairs(
     values: Tile,
     /,
     *,
-    begin_bit=None,
-    end_bit=None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
     descending: bool | None = None,
     radix_bits: int | None = None,
     memoize_outer_scan: bool | None = None,
     inner_scan_algorithm: str | None = None,
     smem_config: str | int | None = None,
-    methods=None,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Stably sort key-value pairs by radix-ordering bits.
 
@@ -726,11 +730,11 @@ def topk_max_keys(
     keys: Tile,
     /,
     *,
-    k,
-    valid_items=None,
-    begin_bit=None,
-    end_bit=None,
-    methods=None,
+    k: _RuntimeInt,
+    valid_items: _RuntimeInt | None = None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Select the ``k`` largest keys from a Tile.
 
@@ -790,11 +794,11 @@ def topk_min_keys(
     keys: Tile,
     /,
     *,
-    k,
-    valid_items=None,
-    begin_bit=None,
-    end_bit=None,
-    methods=None,
+    k: _RuntimeInt,
+    valid_items: _RuntimeInt | None = None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Select the ``k`` smallest keys from a Tile.
 
@@ -855,11 +859,11 @@ def topk_max_pairs(
     values: Tile,
     /,
     *,
-    k,
-    valid_items=None,
-    begin_bit=None,
-    end_bit=None,
-    methods=None,
+    k: _RuntimeInt,
+    valid_items: _RuntimeInt | None = None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Select the ``k`` largest keys and their payloads from a Tile.
 
@@ -923,11 +927,11 @@ def topk_min_pairs(
     values: Tile,
     /,
     *,
-    k,
-    valid_items=None,
-    begin_bit=None,
-    end_bit=None,
-    methods=None,
+    k: _RuntimeInt,
+    valid_items: _RuntimeInt | None = None,
+    begin_bit: _RuntimeInt | None = None,
+    end_bit: _RuntimeInt | None = None,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Select the ``k`` smallest keys and their payloads from a Tile.
 
@@ -986,7 +990,12 @@ def topk_min_pairs(
 
 
 @stub(host=False, tile=True, simt=False)
-def histogram_256(samples: Tile, /, *, methods=None) -> Tile:
+def histogram_256(
+    samples: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Count byte values in one Tile into all 256 bins.
 
     Parameters
@@ -1022,7 +1031,13 @@ def histogram_256(samples: Tile, /, *, methods=None) -> Tile:
 
 
 @stub(host=False, tile=True, simt=False)
-def histogram(samples: Tile, /, *, bins: int = 256, methods=None) -> Tile:
+def histogram(
+    samples: Tile,
+    /,
+    *,
+    bins: int = 256,
+    methods: _Methods | None = None,
+) -> Tile:
     """Count byte values in one Tile into a fixed number of bins.
 
     Parameters
@@ -1070,7 +1085,7 @@ def run_length_decode(
     *,
     decoded_items: int,
     decoded_window_offset: int | Tile = 0,
-    methods=None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Expand runs into a fixed-capacity window of decoded values.
 
@@ -1128,7 +1143,7 @@ def run_length_decode_with_offsets(
     *,
     decoded_items: int,
     decoded_window_offset: int | Tile = 0,
-    methods=None,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Expand runs and return values followed by offsets within each run.
 
@@ -1181,7 +1196,12 @@ def run_length_decode_with_offsets(
 
 
 @stub(host=False, tile=True, simt=False)
-def discontinuity_flag_heads(value: Tile, /, *, methods=None) -> Tile:
+def discontinuity_flag_heads(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Mark the first element of each equal-value run in a Tile.
 
     Parameters
@@ -1222,7 +1242,12 @@ def discontinuity_flag_heads(value: Tile, /, *, methods=None) -> Tile:
 
 
 @stub(host=False, tile=True, simt=False)
-def discontinuity_flag_tails(value: Tile, /, *, methods=None) -> Tile:
+def discontinuity_flag_tails(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Mark the last element of each equal-value run in a Tile.
 
     Parameters
@@ -1263,7 +1288,10 @@ def discontinuity_flag_tails(value: Tile, /, *, methods=None) -> Tile:
 
 @stub(host=False, tile=True, simt=False)
 def discontinuity_flag_heads_and_tails(
-    value: Tile, /, *, methods=None
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
     """Mark both ends of each equal-value run in a Tile.
 
@@ -1305,7 +1333,12 @@ def discontinuity_flag_heads_and_tails(
 
 
 @stub(host=False, tile=True, simt=False)
-def adjacent_difference_subtract_left(value: Tile, /, *, methods=None) -> Tile:
+def adjacent_difference_subtract_left(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Subtract each element's left neighbor, preserving the first input.
 
     Parameters
@@ -1346,7 +1379,12 @@ def adjacent_difference_subtract_left(value: Tile, /, *, methods=None) -> Tile:
 
 
 @stub(host=False, tile=True, simt=False)
-def adjacent_difference_subtract_right(value: Tile, /, *, methods=None) -> Tile:
+def adjacent_difference_subtract_right(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Subtract each element's right neighbor, preserving the last input.
 
     Parameters
@@ -1388,7 +1426,11 @@ def adjacent_difference_subtract_right(value: Tile, /, *, methods=None) -> Tile:
 
 @stub(host=False, tile=True, simt=False)
 def exchange_striped_to_blocked(
-    value: Tile, /, *, block_threads: int, methods=None
+    value: Tile,
+    /,
+    *,
+    block_threads: int,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Gather striped items into contiguous logical-thread segments.
 
@@ -1430,7 +1472,11 @@ def exchange_striped_to_blocked(
 
 @stub(host=False, tile=True, simt=False)
 def exchange_blocked_to_striped(
-    value: Tile, /, *, block_threads: int, methods=None
+    value: Tile,
+    /,
+    *,
+    block_threads: int,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Interleave contiguous logical-thread segments into striped order.
 
@@ -1471,7 +1517,12 @@ def exchange_blocked_to_striped(
 
 
 @stub(host=False, tile=True, simt=False)
-def shuffle_up(value: Tile, /, *, methods=None) -> Tile:
+def shuffle_up(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Read each element's predecessor, preserving the first element.
 
     Parameters
@@ -1507,7 +1558,12 @@ def shuffle_up(value: Tile, /, *, methods=None) -> Tile:
 
 
 @stub(host=False, tile=True, simt=False)
-def shuffle_down(value: Tile, /, *, methods=None) -> Tile:
+def shuffle_down(
+    value: Tile,
+    /,
+    *,
+    methods: _Methods | None = None,
+) -> Tile:
     """Read each element's successor, preserving the last element.
 
     Parameters
@@ -1544,7 +1600,11 @@ def shuffle_down(value: Tile, /, *, methods=None) -> Tile:
 
 @stub(host=False, tile=True, simt=False)
 def shuffle_offset(
-    value: Tile, /, *, distance: int | Tile = 1, methods=None
+    value: Tile,
+    /,
+    *,
+    distance: _RuntimeInt = 1,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Read a relative position, preserving values outside the valid range.
 
@@ -1587,7 +1647,11 @@ def shuffle_offset(
 
 @stub(host=False, tile=True, simt=False)
 def shuffle_rotate(
-    value: Tile, /, *, distance: int | Tile = 1, methods=None
+    value: Tile,
+    /,
+    *,
+    distance: _RuntimeInt = 1,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Read a relative position with wraparound within the Tile.
 
@@ -1632,14 +1696,14 @@ def radix_rank_keys(
     keys: Tile,
     /,
     *,
-    begin_bit: int | Tile = 0,
-    end_bit: int | Tile | None = None,
+    begin_bit: _RuntimeInt = 0,
+    end_bit: _RuntimeInt | None = None,
     radix_bits: int | None = None,
     descending: bool = False,
     memoize_outer_scan: bool | None = None,
     inner_scan_algorithm: str | None = None,
     smem_config: str | int | None = None,
-    methods=None,
+    methods: _Methods | None = None,
 ) -> Tile:
     """Return stable destination ranks for one ordered integer-key digit.
 

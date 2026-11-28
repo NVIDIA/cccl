@@ -34,6 +34,10 @@ MetadataResult validate_logical_extents(FamilyId family, int64_t extent, int64_t
   {
     return malformed(family, rld ? "RunN and DecodedN must be positive" : "N must be positive");
   }
+  if (extent > INT32_MAX || (rld && decoded_extent > INT32_MAX))
+  {
+    return unsupported(family, "logical extent exceeds the 32-bit CUB indexing limit");
+  }
   return MetadataResult::success();
 }
 

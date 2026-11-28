@@ -56,9 +56,9 @@ extern "C" __device__ void %ENTRY_NAME%(
 {
     auto& scratch = *reinterpret_cast<ScratchStorage*>(scratch_smem);
 
-    ValueT thread_sum = %ZERO_EXPR%;
+    ValueT thread_sum = input_rmem[0];
 #pragma unroll
-    for (int i = 0; i < kItemsPerThread; ++i) {
+    for (int i = 1; i < kItemsPerThread; ++i) {
         thread_sum = thread_sum + input_rmem[i];
     }
     ValueT block_sum = BlockReduceT(scratch.temp_storage).Sum(thread_sum);
@@ -355,7 +355,6 @@ bool emit_reduce_source(
     result                        = replace_all(std::move(result), "%EXTRA_INCLUDE%", include_line);
     result                        = replace_all(std::move(result), "%VALUE_T%", cpp_type);
     result                        = replace_all(std::move(result), "%ALGORITHM%", algorithm);
-    result                        = replace_all(std::move(result), "%ZERO_EXPR%", zero_expression);
     result                        = replace_all(std::move(result), "%ENTRY_NAME%", entry_name);
     *source                       = std::move(result);
     return true;

@@ -464,7 +464,6 @@ def get_cpp_config() -> CppTileConfig:
 
     support_include_paths = resolve_include_paths(
         start=Path(__file__),
-        configured_roots=(os.environ.get("CUDA_COOP_CCCL_ROOT"),),
         required_headers=(
             "cuda/functional",
             "cuda/std/functional",

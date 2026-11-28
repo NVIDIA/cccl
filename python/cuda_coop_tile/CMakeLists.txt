@@ -7,9 +7,6 @@ project(cuda_coop_tile_python LANGUAGES NONE)
 
 # Source archives carry native library sources and CCCL headers, but never the
 # separately supplied preview SDK. Creating an archive needs no native tools.
-if (SKBUILD_STATE STREQUAL "sdist")
-  return()
-endif()
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_tile")
   set(_tile_source "${CMAKE_CURRENT_SOURCE_DIR}/_tile")
   set(CCCL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/_cccl")
@@ -20,6 +17,32 @@ else()
     "${CMAKE_CURRENT_SOURCE_DIR}/../.."
     ABSOLUTE
   )
+endif()
+include("${_tile_source}/cpp/cmake/check-package-inputs.cmake")
+if (EXISTS "${CCCL_SOURCE_DIR}/.git")
+  # Apply the same gitignore patterns as scikit-build-core to the vendored
+  # payload. Ordinary test/build caches are excluded from the archive.
+  find_package(Python 3.11 REQUIRED COMPONENTS Interpreter)
+  execute_process(
+    COMMAND
+      "${Python_EXECUTABLE}" -c
+      "import tomllib; print(';'.join('--exclude=' + p for p in tomllib.load(open('pyproject.toml','rb'))['tool']['scikit-build']['sdist']['exclude']))"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE _archive_excludes
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY
+  )
+  if (SKBUILD_STATE STREQUAL "sdist")
+    cuda_coop_tile_check_untracked_inputs(
+      ${_archive_excludes} -- python/cuda_coop_tile tile cub/cub thrust/thrust
+      libcudacxx/include/cuda libcudacxx/include/nv
+    )
+  else()
+    cuda_coop_tile_check_untracked_inputs(${_archive_excludes} -- python/cuda_coop_tile/cuda/coop/tile)
+  endif()
+endif()
+if (SKBUILD_STATE STREQUAL "sdist")
+  return()
 endif()
 set(
   CUDA_COOP_TILE_INSTALL_INCLUDE_DIR

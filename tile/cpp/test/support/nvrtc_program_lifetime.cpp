@@ -191,6 +191,7 @@ int main()
       }
       else if (!threw)
       {
+        assert(ltoir.empty() && sizes.empty());
         assert(error.find("[LP-PROVIDER-INTERNAL-001] NVRTC error:") == 0);
       }
     }

@@ -70,6 +70,16 @@ radix_rank_clamped_kernel(const signed char* keys_input, int* ascending_output, 
   descending_view.store(descending, 0);
 }
 
+bool check_cuda(cudaError_t status)
+{
+  if (status == cudaSuccess)
+  {
+    return true;
+  }
+  std::cerr << cudaGetErrorString(status) << '\n';
+  return false;
+}
+
 int main()
 {
   constexpr size_t key_bytes      = tile_size * sizeof(unsigned int);
@@ -110,8 +120,11 @@ int main()
     return EXIT_FAILURE;
   }
 
-  cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice);
-  cudaMemcpy(device_edge_keys, edge_keys.data(), edge_key_bytes, cudaMemcpyHostToDevice);
+  if (!check_cuda(cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice))
+      || !check_cuda(cudaMemcpy(device_edge_keys, edge_keys.data(), edge_key_bytes, cudaMemcpyHostToDevice)))
+  {
+    return EXIT_FAILURE;
+  }
 
   radix_rank_kernel<<<1, 1>>>(device_keys, device_ascending, device_descending, begin_bit, end_bit);
   if (const auto launch_status = cudaGetLastError(); launch_status != cudaSuccess)
@@ -137,10 +150,14 @@ int main()
     return EXIT_FAILURE;
   }
 
-  cudaMemcpy(ascending_output.data(), device_ascending, rank_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(descending_output.data(), device_descending, rank_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(edge_ascending_output.data(), device_edge_ascending, rank_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(edge_descending_output.data(), device_edge_descending, rank_bytes, cudaMemcpyDeviceToHost);
+  if (!check_cuda(cudaMemcpy(ascending_output.data(), device_ascending, rank_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(descending_output.data(), device_descending, rank_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(edge_ascending_output.data(), device_edge_ascending, rank_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(
+        cudaMemcpy(edge_descending_output.data(), device_edge_descending, rank_bytes, cudaMemcpyDeviceToHost)))
+  {
+    return EXIT_FAILURE;
+  }
 
   int counts[digits]{};
   for (const auto key : keys)
@@ -202,12 +219,17 @@ int main()
     }
   }
 
-  cudaFree(device_edge_descending);
-  cudaFree(device_edge_ascending);
-  cudaFree(device_descending);
-  cudaFree(device_ascending);
-  cudaFree(device_edge_keys);
-  cudaFree(device_keys);
+  bool released = true;
+  released &= check_cuda(cudaFree(device_edge_descending));
+  released &= check_cuda(cudaFree(device_edge_ascending));
+  released &= check_cuda(cudaFree(device_descending));
+  released &= check_cuda(cudaFree(device_ascending));
+  released &= check_cuda(cudaFree(device_edge_keys));
+  released &= check_cuda(cudaFree(device_keys));
+  if (!released)
+  {
+    return EXIT_FAILURE;
+  }
 
   std::cout << "PASS: C++ Tile API Radix Rank\n";
   return EXIT_SUCCESS;

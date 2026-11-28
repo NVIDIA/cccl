@@ -118,7 +118,7 @@ file or directory is an error. An unpackaged library also needs a nonempty
 its dependencies. Packaged artifacts use their manifest identity.
 See :doc:`/tile/interop` for cache and identity behavior.
 
-For provider headers, the Python frontend uses the first nonempty value of
+The provider and Python C++ configuration helpers use the first nonempty value of
 ``CUDA_COOP_CCCL_ROOT``, ``CCCL_ROOT``, or ``CCCL_DIR``. An invalid explicit root
 is an error; see the :doc:`C++ installation rules </tile/cpp/installation>` for
-accepted header roots and the distinction from CMake package directories.
+accepted header roots and installed CMake package directories.

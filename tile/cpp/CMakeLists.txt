@@ -4,11 +4,6 @@
 
 set(_tilelib_dir "${CMAKE_CURRENT_SOURCE_DIR}/tilelib")
 set(_sdk_include "${CUDA_COOP_TILE_SDK_ROOT}/include")
-file(
-  GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/cuda-coop-tile-cccl-root.txt"
-  CONTENT "${CCCL_SOURCE_DIR}\n"
-)
-
 add_library(
   cuda_coop_tile_bytecode
   OBJECT
@@ -29,7 +24,7 @@ target_include_directories(
 
 add_library(
   cuda_coop_tile_provider
-  SHARED
+  MODULE
   tilelib/coop_linkage_provider.cpp
   tilelib/provider/metadata_parser.cpp
   tilelib/provider/primitive_spec.cpp
@@ -57,6 +52,11 @@ add_library(
   tilelib/provider/runtime/tracing.cpp
   $<TARGET_OBJECTS:cuda_coop_tile_bytecode>
 )
+file(
+  GENERATE OUTPUT
+    "$<TARGET_FILE_DIR:cuda_coop_tile_provider>/cuda-coop-tile-cccl-root.txt"
+  CONTENT "${CCCL_SOURCE_DIR}\n"
+)
 target_compile_features(cuda_coop_tile_provider PRIVATE cxx_std_17)
 target_include_directories(
   cuda_coop_tile_provider
@@ -68,9 +68,19 @@ get_filename_component(
   ABSOLUTE
   BASE_DIR "${CMAKE_INSTALL_PREFIX}"
 )
+# A full CCCL installation already supplies these headers together.
+if (
+  libcudacxx_ENABLE_INSTALL_RULES
+  OR CUB_ENABLE_INSTALL_RULES
+  OR Thrust_ENABLE_INSTALL_RULES
+)
+  set(_cccl_include_dir "${CMAKE_INSTALL_INCLUDEDIR}")
+else()
+  set(_cccl_include_dir "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}/cccl")
+endif()
 get_filename_component(
   _installed_include_dir
-  "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}/cccl"
+  "${_cccl_include_dir}"
   ABSOLUTE
   BASE_DIR "${CMAKE_INSTALL_PREFIX}"
 )
@@ -112,7 +122,12 @@ add_custom_command(
   VERBATIM
 )
 add_custom_target(cuda_coop_tile_interface DEPENDS "${_interface}")
-set(_tilelib "${CMAKE_CURRENT_BINARY_DIR}/cuda_coop_tile.tilelib")
+get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if (_multi_config)
+  set(_tilelib "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/cuda_coop_tile.tilelib")
+else()
+  set(_tilelib "${CMAKE_CURRENT_BINARY_DIR}/cuda_coop_tile.tilelib")
+endif()
 add_custom_command(
   OUTPUT "${_tilelib}"
   COMMAND
@@ -156,30 +171,75 @@ if (WIN32)
 endif()
 include(cmake/cuda-coop-tile-link.cmake)
 
+# Recheck the install inputs at copy time, including files created since configure.
+install(
+  CODE
+    "
+  set(CCCL_SOURCE_DIR [[${CCCL_SOURCE_DIR}]])
+  include([[${CMAKE_CURRENT_LIST_DIR}/cmake/check-package-inputs.cmake]])
+  cuda_coop_tile_check_header_inputs()
+"
+)
 install(FILES "${_tilelib}" DESTINATION "${CUDA_COOP_TILE_INSTALL_LIBRARY_DIR}")
 install(
   TARGETS cuda_coop_tile_provider
   LIBRARY DESTINATION "${CUDA_COOP_TILE_INSTALL_LIBRARY_DIR}"
   RUNTIME DESTINATION "${CUDA_COOP_TILE_INSTALL_LIBRARY_DIR}"
 )
-install(DIRECTORY include/ DESTINATION "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}")
 install(
-  DIRECTORY "${CCCL_SOURCE_DIR}/libcudacxx/include/"
-  DESTINATION "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}/cccl"
-)
-install(
-  DIRECTORY "${CCCL_SOURCE_DIR}/cub/cub" "${CCCL_SOURCE_DIR}/thrust/thrust"
-  DESTINATION "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}/cccl"
+  DIRECTORY include/
+  DESTINATION "${CUDA_COOP_TILE_INSTALL_INCLUDE_DIR}"
   FILES_MATCHING
-  PATTERN "*.h"
   PATTERN "*.cuh"
-  PATTERN "*.inl"
 )
+if (NOT libcudacxx_ENABLE_INSTALL_RULES)
+  install(
+    DIRECTORY
+      "${CCCL_SOURCE_DIR}/libcudacxx/include/cuda"
+      "${CCCL_SOURCE_DIR}/libcudacxx/include/nv"
+    DESTINATION "${_cccl_include_dir}"
+    PATTERN "CMakeLists.txt" EXCLUDE
+  )
+endif()
+if (NOT CUB_ENABLE_INSTALL_RULES)
+  install(
+    DIRECTORY "${CCCL_SOURCE_DIR}/cub/cub"
+    DESTINATION "${_cccl_include_dir}"
+    FILES_MATCHING
+    PATTERN "*.cuh"
+  )
+endif()
+if (NOT Thrust_ENABLE_INSTALL_RULES)
+  install(
+    DIRECTORY "${CCCL_SOURCE_DIR}/thrust/thrust"
+    DESTINATION "${_cccl_include_dir}"
+    FILES_MATCHING
+    PATTERN "*.h"
+    PATTERN "*.inl"
+  )
+endif()
+if (NOT SKBUILD)
+  foreach (
+    _license
+    LICENSE
+    cub/LICENSE.TXT
+    libcudacxx/LICENSE.TXT
+    thrust/LICENSE
+  )
+    get_filename_component(_component "${_license}" DIRECTORY)
+    install(
+      FILES "${CCCL_SOURCE_DIR}/${_license}"
+      DESTINATION
+        "${CMAKE_INSTALL_DATADIR}/licenses/cuda-coop-tile/${_component}"
+    )
+  endforeach()
+endif()
 configure_package_config_file(
   cmake/cuda-coop-tile-config.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/cuda-coop-tile-config.cmake"
   INSTALL_DESTINATION "${CUDA_COOP_TILE_INSTALL_CMAKE_DIR}"
   PATH_VARS
+    _cccl_include_dir
     CUDA_COOP_TILE_INSTALL_INCLUDE_DIR
     CUDA_COOP_TILE_INSTALL_LIBRARY_DIR
 )

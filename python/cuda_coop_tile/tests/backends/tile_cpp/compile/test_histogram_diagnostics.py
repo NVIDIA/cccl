@@ -18,22 +18,22 @@ CASES = (
     ),
     pytest.param(
         "auto result = coop::histogram<0>(bytes); (void) result;",
-        "Histogram bins must be a multiple of 32 in [32, 256]",
+        "histogram_bin_count",
         id="histogram-01",
     ),
     pytest.param(
         "auto result = coop::histogram<16>(bytes); (void) result;",
-        "Histogram bins must be a multiple of 32 in [32, 256]",
+        "histogram_bin_count",
         id="histogram-02",
     ),
     pytest.param(
-        "auto result = coop::histogram<48>(bytes); (void) result;",
-        "Histogram bins must be a multiple of 32 in [32, 256]",
+        "auto result = coop::histogram<96>(bytes); (void) result;",
+        "histogram_bin_count",
         id="histogram-03",
     ),
     pytest.param(
         "auto result = coop::histogram<257>(bytes); (void) result;",
-        "Histogram bins must be a multiple of 32 in [32, 256]",
+        "histogram_bin_count",
         id="histogram-04",
     ),
     pytest.param(

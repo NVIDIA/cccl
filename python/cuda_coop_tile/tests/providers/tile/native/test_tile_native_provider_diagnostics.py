@@ -203,10 +203,16 @@ def test_native_provider_merge_sort_rejects_non_power_of_two_workers(
 
 
 @pytest.mark.parametrize(
-    "resolved_scope", [2, TILEIR_EXEC_SCOPE_CTA], ids=["warp", "cta"]
+    "resolved_scope,cta_warps,accepted",
+    [
+        (2, -1, True),
+        (2, 4, True),
+        (2, 33, False),
+        (TILEIR_EXEC_SCOPE_CTA, 1, False),
+    ],
 )
 def test_native_provider_merge_sort_requires_warp_scope(
-    monkeypatch, resolved_scope
+    monkeypatch, resolved_scope, cta_warps, accepted
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     instance = _create_provider(lib)
@@ -236,18 +242,21 @@ def test_native_provider_merge_sort_requires_warp_scope(
         call.impl.contents.execution_context_constraints.scope = resolved_scope
         call.impl.contents.execution_context_constraints.num_warps_per_cta = -1
         call.resolved_execution_context.scope = resolved_scope
-        call.resolved_execution_context.num_warps_per_cta = (
-            4 if resolved_scope == 2 else 1
-        )
+        call.resolved_execution_context.num_warps_per_cta = cta_warps
         result, rank, error = _filter_result(instance, call)
         assert result == TILEIR_LP_SUCCESS, error
         assert error is None
-        if resolved_scope == TILEIR_EXEC_SCOPE_CTA:
+        if not accepted:
             assert rank.disposition == TILEIR_LP_RANK_FILTERED
             result, error = _instantiate_result(instance, [call])
             assert result == TILEIR_LP_ERROR_UNRESOLVED_CALLS
             assert error is not None
-            assert "execution scope" in error.unresolved_calls[0].reason
+            diagnostic = (
+                "physical CTA warp count"
+                if cta_warps > 32
+                else "execution scope"
+            )
+            assert diagnostic in error.unresolved_calls[0].reason
             return
         assert rank.disposition == TILEIR_LP_RANK_SCORED
 
@@ -302,13 +311,41 @@ def test_native_provider_exchange_diagnoses_invalid_explicit_width(
         instance.vtable.destroy(instance.handle)
 
 
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("MAX_STATIC_SMEM_BYTES", "-1"),
+        ("MAX_STATIC_SMEM_BYTES", str(2**64)),
+        ("RESOURCE_CACHE_ENTRIES", "invalid"),
+        ("CACHE_EPOCH", str(2**63)),
+    ],
+)
+def test_native_provider_reports_invalid_numeric_configuration(
+    monkeypatch, name, value
+):
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    variable = "CUDA_COOP_TILE_PROVIDER_" + name
+    monkeypatch.setenv(variable, value)
+    instance = _create_provider(lib)
+    try:
+        callsite, keepalive = _scan_callsite(1, "f32")
+        request, request_keepalive = _provide_request(callsite)
+        error = _assert_malformed(instance, request, "[LP-CONFIG-001]")
+        assert variable in error.details
+        assert keepalive and request_keepalive
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+
 def test_native_provider_owned_declaration_reports_missing_headers(
     monkeypatch, tmp_path
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     bundle = tmp_path / "incomplete-headers"
-    (bundle / "cub").mkdir(parents=True)
-    (bundle / "cub/version.cuh").touch()
+    for marker in ("cub/version.cuh", "thrust/version.h", "cuda/__cccl_config"):
+        header = bundle / marker
+        header.parent.mkdir(parents=True)
+        header.touch()
     monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(bundle))
     instance = _create_provider(lib)
     try:

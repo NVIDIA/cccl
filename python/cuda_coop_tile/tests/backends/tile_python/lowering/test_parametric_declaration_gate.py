@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from ..support.e2e import configure_e2e_environment
+from ..support.e2e import checkout_frontend, configure_e2e_environment
 from .test_cudatile_ir import _FakeCudaArray, _get_compile_result
 
 
@@ -20,14 +20,17 @@ def _varint(value: int) -> bytes:
     return bytes(buffer)
 
 
+@pytest.fixture
+def _gate_frontend(monkeypatch):
+    with checkout_frontend(monkeypatch):
+        configure_e2e_environment(monkeypatch)
+        yield
+
+
 @pytest.mark.link
-def test_tilelib_call_only_stack_resolves_sum_across_dtypes_and_extents(
-    monkeypatch,
-):
+@pytest.mark.usefixtures("_gate_frontend")
+def test_tilelib_call_only_stack_resolves_sum_across_dtypes_and_extents():
     """Gate declaration-free calls against the CCCL-owned TileLib."""
-    include_path_env = "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"
-    monkeypatch.setenv(include_path_env, os.environ.get(include_path_env, ""))
-    configure_e2e_environment(monkeypatch)
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
     default_tile_context = importlib.import_module(

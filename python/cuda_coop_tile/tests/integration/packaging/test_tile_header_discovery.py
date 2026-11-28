@@ -15,14 +15,25 @@ import pytest
 from ...support.paths import PACKAGE_ROOT
 
 
+def _create_header_bundle(root):
+    for marker in ("cub/version.cuh", "thrust/version.h", "cuda/__cccl_config"):
+        path = root / marker
+        path.parent.mkdir(parents=True)
+        path.touch()
+
+
 @pytest.mark.parametrize("environment_parent", [".", "python/cuda_coop_tile"])
 def test_tile_provider_resolves_its_own_installed_header_bundle(
     tmp_path, environment_parent
 ):
     checkout = tmp_path / "checkout"
-    for directory in ("cub/cub", "thrust", "libcudacxx/include"):
-        (checkout / directory).mkdir(parents=True)
-    (checkout / "cub/cub/version.cuh").write_text("// ancestor CUB\n")
+    for marker in (
+        "cub/cub/version.cuh",
+        "thrust/thrust/version.h",
+        "libcudacxx/include/cuda/__cccl_config",
+    ):
+        (checkout / marker).parent.mkdir(parents=True)
+        (checkout / marker).touch()
     toolkit = tmp_path / "toolkit"
     cuda_include = toolkit / "include"
     cuda_include.mkdir(parents=True)
@@ -43,11 +54,7 @@ def test_tile_provider_resolves_its_own_installed_header_bundle(
         PACKAGE_ROOT / "cuda" / "coop" / "tile" / "_provider_runtime.py",
         installed_tile / "_provider_runtime.py",
     )
-    bundled_cub = installed_tile / "include" / "cccl" / "cub"
-    bundled_cub.mkdir(parents=True)
-    (bundled_cub / "version.cuh").write_text(
-        "// bundled CUB\n", encoding="utf-8"
-    )
+    _create_header_bundle(installed_tile / "include/cccl")
 
     script = r"""
 import json
@@ -141,3 +148,17 @@ def test_provider_runtime_rejects_conflicting_cuda_toolkits(
     monkeypatch.setenv("CUDA_TOOLKIT_PATH", str(tmp_path / "second"))
     with pytest.raises(RuntimeError, match="Conflicting CUDA toolkit roots"):
         _include_paths()
+
+
+def test_cccl_dir_selects_the_installed_config_prefix(monkeypatch, tmp_path):
+    from cuda.coop.tile._headers import resolve_include_paths
+
+    config = tmp_path / "lib/cmake/cccl"
+    config.mkdir(parents=True)
+    (config / "cccl-config.cmake").touch()
+    headers = tmp_path / "include/cccl"
+    _create_header_bundle(headers)
+    monkeypatch.delenv("CUDA_COOP_CCCL_ROOT", raising=False)
+    monkeypatch.delenv("CCCL_ROOT", raising=False)
+    monkeypatch.setenv("CCCL_DIR", str(config))
+    assert resolve_include_paths(start=tmp_path).cccl == (headers,)

@@ -2,9 +2,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+build
+scikit-build-core>=1.0
+setuptools_scm
 cuda-pathfinder>=1.3.4
 cuda-tile==1.8.0
 cuda-tile-preview==1.8.0
+mypy
 numpy
 pyright==1.1.414
 pytest
