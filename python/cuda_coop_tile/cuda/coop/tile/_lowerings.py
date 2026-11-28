@@ -22,7 +22,6 @@ import hashlib
 import json
 import numbers
 import os
-import sys
 from collections.abc import Mapping
 from itertools import pairwise
 from math import inf, prod
@@ -263,11 +262,13 @@ _INTEGER_DTYPES = {
     datatype.uint64,
 }
 
-_MAX_FINITE_FLOAT = {
-    datatype.float16: 65504.0,
-    datatype.bfloat16: float.fromhex("0x1.fep127"),
-    datatype.float32: float.fromhex("0x1.fffffep127"),
-    datatype.float64: sys.float_info.max,
+# cuTile rounds to nearest, ties to even. Values at these midpoints first
+# round to infinity. Python's float conversion handles the binary64 boundary.
+_FLOAT_OVERFLOW_THRESHOLD = {
+    datatype.float16: 65520.0,
+    datatype.bfloat16: float.fromhex("0x1.ffp127"),
+    datatype.float32: float.fromhex("0x1.ffffffp127"),
+    datatype.float64: inf,
 }
 
 _MISSING = object()
@@ -355,17 +356,21 @@ def _validate_numeric_constant(value, dtype, *, primitive: str, name: str):
                 f"[{info.min}, {info.max}]"
             )
         return int(value)
-    if dtype not in _MAX_FINITE_FLOAT:
+    if dtype not in _FLOAT_OVERFLOW_THRESHOLD:
         raise TileTypeError(f"coop.{primitive} does not support dtype {dtype}")
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise TileTypeError(f"coop.{primitive} {name} must be a numeric value")
-    # Preserve explicitly nonfinite constants. Compare before converting large
-    # Python integers to float, which can itself raise OverflowError.
-    if value not in (-inf, inf) and abs(value) > _MAX_FINITE_FLOAT[dtype]:
+    try:
+        converted = float(value)
+    except OverflowError:
+        # Converting a very large Python integer can overflow binary64.
+        converted = inf
+    threshold = _FLOAT_OVERFLOW_THRESHOLD[dtype]
+    if abs(converted) >= threshold and value not in (-inf, inf):
         raise TileTypeError(
             f"coop.{primitive} {name} exceeds the finite range of {dtype}"
         )
-    return float(value)
+    return converted
 
 
 def _constant_scalar_tile(value, dtype, *, shape=()):
