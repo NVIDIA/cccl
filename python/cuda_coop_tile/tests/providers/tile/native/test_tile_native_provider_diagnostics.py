@@ -346,6 +346,13 @@ def test_native_provider_owned_declaration_reports_missing_headers(
         header = bundle / marker
         header.parent.mkdir(parents=True)
         header.touch()
+    monkeypatch.setenv(
+        "CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS",
+        "\x1f".join(
+            str(CCCL_ROOT / component)
+            for component in ("cub", "thrust", "libcudacxx/include")
+        ),
+    )
     monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(bundle))
     instance = _create_provider(lib)
     try:

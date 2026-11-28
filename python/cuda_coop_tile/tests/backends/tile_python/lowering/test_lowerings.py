@@ -1980,3 +1980,18 @@ def test_large_extent_fails_before_emitting_a_call(monkeypatch, tmp_path):
             keys, _Const(None), _Const(None), _Const(None)
         )
     assert not records
+
+
+@pytest.mark.parametrize("pairs", [False, True])
+def test_merge_sort_rejects_unsupported_key_dtype(monkeypatch, tmp_path, pairs):
+    lowerings, datatype, _ = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    keys = _Var("keys", _TileType(datatype.bool_, (32,)))
+    controls = (_Const(False), _Const(None), _Const(None), _Const(None))
+    with pytest.raises(lowerings.TileTypeError, match="does not support dtype"):
+        if pairs:
+            values = _Var("values", _TileType(datatype.int32, (32,)))
+            lowerings.merge_sort_pairs_impl(keys, values, *controls)
+        else:
+            lowerings.merge_sort_keys_impl(keys, *controls)

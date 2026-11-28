@@ -52,7 +52,8 @@ if (NOT TARGET cuda-coop-tile::tile)
   endif()
   add_library(cuda-coop-tile::tile INTERFACE IMPORTED)
   set_property(TARGET cuda-coop-tile::tile PROPERTY CUDA_COOP_TILE_LIBRARY "${_tile_library}")
-  target_include_directories(cuda-coop-tile::tile INTERFACE "${_tile_include}" "${_tile_cccl_include}")
+  # An existing CCCL installation may already occupy the public include root.
+  target_include_directories(cuda-coop-tile::tile INTERFACE "${_tile_cccl_include}" "${_tile_include}")
   target_compile_features(cuda-coop-tile::tile INTERFACE cuda_std_20)
   target_compile_options(cuda-coop-tile::tile INTERFACE
     "$<$<COMPILE_LANGUAGE:CUDA>:--enable-tile>"

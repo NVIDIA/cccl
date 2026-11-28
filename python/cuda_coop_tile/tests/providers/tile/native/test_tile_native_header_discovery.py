@@ -91,11 +91,8 @@ def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):
     assert unrelated / "cub" not in paths
 
     outside_build = tmp_path / "outside-build/cpp"
-    (outside_build / "CMakeFiles/cuda_coop_tile_provider.dir").mkdir(
-        parents=True
-    )
     config_dir = outside_build / "Release"
-    config_dir.mkdir()
+    config_dir.mkdir(parents=True)
     (config_dir / "cuda-coop-tile-cccl-root.txt").write_bytes(
         f"{unrelated}\r\n".encode()
     )
@@ -123,12 +120,18 @@ def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):
     env["CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"] = str(explicit)
     assert Path(resolve().stdout.splitlines()[1]) == explicit
 
+    # A child can inherit the previous Python process's exported bundle and
+    # CUDA headers while selecting another checkout for this compilation.
+    env["CUDA_COOP_TILE_PROVIDER_INCLUDE_PATHS"] = "\x1f".join(
+        map(str, (bundle, explicit))
+    )
     env["CUDA_COOP_CCCL_ROOT"] = str(unrelated)
     result = resolve()
     assert result.returncode == 0, result.stderr
-    assert (
-        Path(result.stdout.splitlines()[0]) == unrelated / "libcudacxx/include"
-    )
+    paths = [Path(line) for line in result.stdout.splitlines()]
+    assert paths[0] == unrelated / "libcudacxx/include"
+    assert bundle not in paths
+    assert explicit in paths
 
     env["CUDA_COOP_CCCL_ROOT"] = str(bundle)
     result = resolve()
