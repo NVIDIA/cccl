@@ -219,11 +219,8 @@ std::string target_identity(const ImplementationSpec& request, TargetArchitectur
   // An old catalog row only carries the symbol and execution constraints back
   // to the provider. Distinguish the singleton-pointer signature from the old
   // by-value signature even when the logical request and its target agree.
-  const auto* scan       = std::get_if<ScanSpec>(&request.primitive());
-  const auto* merge_sort = std::get_if<MergeSortSpec>(&request.primitive());
-  const bool narrow_control =
-    (scan && is_narrow_integer_dtype(scan->dtype)) || (merge_sort && is_narrow_integer_dtype(merge_sort->key_dtype));
-  const std::string target = architecture.sm_name();
+  const bool narrow_control = !indirect_scalar_control_type(request).empty();
+  const std::string target  = architecture.sm_name();
   return std::string(narrow_control ? "|narrow_control=singleton_ptr" : "")
        + "|tile_interface_abi=2|target=" + (target.empty() ? "<invalid>" : target);
 }

@@ -167,7 +167,7 @@ bool emit_merge_sort_source(
     return fail("unsupported MergeSort key dtype=" + spec->key_dtype, error);
   }
 
-  const bool indirect_oob = is_narrow_integer_dtype(spec->key_dtype);
+  const bool indirect_oob = !indirect_scalar_control_type(request).empty();
   const std::string oob_param =
     indirect_oob ? "const " + key_cpp_type + "* oob_rmem" : key_cpp_type + " runtime_oob_default";
   const char* oob_value = indirect_oob ? "*oob_rmem" : "runtime_oob_default";

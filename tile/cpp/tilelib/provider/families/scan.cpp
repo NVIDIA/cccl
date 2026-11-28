@@ -227,7 +227,7 @@ bool emit_scan_source(
     return false;
   }
 
-  const bool indirect_controls = is_narrow_integer_dtype(spec->dtype);
+  const bool indirect_controls = !indirect_scalar_control_type(request).empty();
   const std::string runtime_control_parameters =
     indirect_controls
       ? "    const ValueT* initial_rmem,\n    const ValueT* prefix_rmem,\n"
