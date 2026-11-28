@@ -836,7 +836,9 @@ class ThreadData:
         Returns
         -------
         ThreadData
-            A new payload with every item assigned.
+            A new payload with every item assigned. A NumPy dtype produces
+            NumPy scalars for host numbers and the matching CUTLASS scalar
+            for CuTe expressions.
 
         Examples
         --------
@@ -1126,6 +1128,7 @@ class ThreadData:
 
         if items_per_thread is not None:
             items_per_thread = _validate_items_per_thread(items_per_thread)
+        _reject_scalar_dtype(dtype)
         source_type = type(source).__name__
         try:
             _inspect.getattr_static(source, _THREAD_DATA_LOAD_ATTR)
