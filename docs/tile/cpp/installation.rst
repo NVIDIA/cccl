@@ -23,6 +23,10 @@ the declaration build requires TileIR bytecode version 13.5.
 Keep these inputs outside this checkout.
 See :doc:`/tile/development` for the native source and declaration build.
 
+Relative SDK and translator paths are resolved against the CMake build
+directory first, then against the directory where CMake was invoked.
+CMake records the resolved absolute paths in its cache.
+
 From the repository root:
 
 .. code-block:: bash

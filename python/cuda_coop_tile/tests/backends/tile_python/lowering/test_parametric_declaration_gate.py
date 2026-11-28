@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from ..support.e2e import checkout_frontend, configure_e2e_environment
+from ..support.e2e import configure_e2e_environment
 from .test_cudatile_ir import _FakeCudaArray, _get_compile_result
 
 
@@ -22,9 +22,7 @@ def _varint(value: int) -> bytes:
 
 @pytest.fixture
 def _gate_frontend(monkeypatch):
-    with checkout_frontend(monkeypatch):
-        configure_e2e_environment(monkeypatch)
-        yield
+    configure_e2e_environment(monkeypatch)
 
 
 @pytest.mark.link

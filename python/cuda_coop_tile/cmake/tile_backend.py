@@ -1,0 +1,44 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Keep the source-distribution provenance check enabled for PEP 517 builds."""
+
+import os
+
+from scikit_build_core import build as _backend
+
+
+def __getattr__(name):
+    return getattr(_backend, name)
+
+
+def _sdist_settings(config_settings):
+    settings = dict(config_settings or {})
+    values = [
+        os.environ.get("SKBUILD_SDIST_CMAKE"),
+        settings.get("sdist.cmake"),
+        settings.get("skbuild.sdist.cmake"),
+    ]
+    for value in values:
+        if value is not None and str(value).lower() not in {
+            "1",
+            "true",
+            "on",
+            "yes",
+        }:
+            raise ValueError("Tile source validation requires sdist.cmake=true")
+    settings["skbuild.sdist.cmake"] = "true"
+    return settings
+
+
+def get_requires_for_build_sdist(config_settings=None):
+    return _backend.get_requires_for_build_sdist(
+        _sdist_settings(config_settings)
+    )
+
+
+def build_sdist(sdist_directory, config_settings=None):
+    return _backend.build_sdist(
+        sdist_directory, _sdist_settings(config_settings)
+    )

@@ -123,6 +123,11 @@ option(
 )
 set(CCCL_CUDA_SMOKE_TARGET cccl.test.cuda_runtime_smoke)
 
+# Validate Tile's distributed header inputs before any component copies them.
+if (CCCL_ENABLE_TILE_COOP)
+  include(tile/cpp/cmake/check-package-inputs.cmake)
+  cuda_coop_tile_install_input_check()
+endif()
 add_subdirectory(libcudacxx)
 add_subdirectory(cub)
 add_subdirectory(thrust)

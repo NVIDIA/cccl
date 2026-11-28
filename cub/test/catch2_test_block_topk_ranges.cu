@@ -14,7 +14,6 @@
 #include <cuda/std/type_traits>
 
 #include <algorithm>
-#include <functional>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -174,18 +173,55 @@ CUB_TEST("block_topk_air preserves bit ranges across implementation options",
 
 namespace
 {
-template <typename Key>
-__global__ void topk_wrapper_kernel(const Key* input, Key* output, unsigned* indices, int begin_bit, int end_bit)
+template <typename Key, int BlockThreads, int ItemsPerThread, bool Pairs>
+__global__ void topk_wrapper_kernel(
+  const Key* input, Key* output, unsigned* indices, bool select_max, int k, int valid, int begin_bit, int end_bit)
 {
-  using topk_t = cub::detail::block_topk<Key, 64, 1, unsigned>;
+  using value_t = cuda::std::conditional_t<Pairs, unsigned, cub::NullType>;
+  using topk_t  = cub::detail::block_topk<Key, BlockThreads, ItemsPerThread, value_t>;
   __shared__ typename topk_t::TempStorage storage;
-  Key key[1]        = {input[threadIdx.x]};
-  unsigned index[1] = {threadIdx.x};
-  topk_t(storage).template max_pairs<false>(key, index, 13, 59, begin_bit, end_bit);
-  if (threadIdx.x < 13)
+  Key keys[ItemsPerThread];
+  [[maybe_unused]] unsigned values[ItemsPerThread];
+  const unsigned offset = threadIdx.x * ItemsPerThread;
+  for (int i = 0; i < ItemsPerThread; ++i)
   {
-    output[threadIdx.x]  = key[0];
-    indices[threadIdx.x] = index[0];
+    keys[i] = input[offset + i];
+    if constexpr (Pairs)
+    {
+      values[i] = offset + i;
+    }
+  }
+  topk_t topk(storage);
+  if constexpr (Pairs)
+  {
+    if (select_max)
+    {
+      topk.template max_pairs<false>(keys, values, k, valid, begin_bit, end_bit);
+    }
+    else
+    {
+      topk.template min_pairs<false>(keys, values, k, valid, begin_bit, end_bit);
+    }
+  }
+  else if (select_max)
+  {
+    topk.template max_keys<false>(keys, k, valid, begin_bit, end_bit);
+  }
+  else
+  {
+    topk.template min_keys<false>(keys, k, valid, begin_bit, end_bit);
+  }
+
+  for (int i = 0; i < ItemsPerThread; ++i)
+  {
+    if (offset + i < static_cast<unsigned>(k))
+    {
+      output[offset + i] = keys[i];
+      if constexpr (Pairs)
+      {
+        indices[offset + i] = values[i];
+      }
+    }
   }
 }
 } // namespace
@@ -193,7 +229,9 @@ __global__ void topk_wrapper_kernel(const Key* input, Key* output, unsigned* ind
 CUB_TEST("block_topk selects transformed key bits and preserves payloads",
          "[block][topk][bit-ranges]",
          CUB_SMALL,
-         c2h::type_list<int, float, cuda::std::uint64_t>)
+         c2h::type_list<int, float, cuda::std::uint64_t>,
+         c2h::type_list<cuda::std::integral_constant<int, 64>, cuda::std::integral_constant<int, 128>>,
+         topk_option)
 {
   using key_t           = c2h::get<0, TestType>;
   using bits_t          = cuda::std::conditional_t<sizeof(key_t) == 4, cuda::std::uint32_t, cuda::std::uint64_t>;
@@ -202,8 +240,17 @@ CUB_TEST("block_topk selects transformed key bits and preserves payloads",
   const int begin_bit   = GENERATE(0, width - 9);
   const int end_bit     = begin_bit == 0 ? 8 : width;
 
-  c2h::host_vector<key_t> input(64);
-  for (unsigned i = 0; i < 64; ++i)
+  constexpr int threads = c2h::get<1, TestType>::value;
+  constexpr int items   = threads == 64 ? 1 : 2;
+  constexpr bool pairs  = c2h::get<2, TestType>::value;
+  constexpr int count   = threads * items;
+  constexpr int valid   = count - 5;
+  constexpr int k       = 13;
+  const bool select_max = GENERATE(false, true);
+  CAPTURE(threads, items, pairs, select_max, begin_bit, end_bit);
+
+  c2h::host_vector<key_t> input(count);
+  for (unsigned i = 0; i < count; ++i)
   {
     // Include both zeros, signed subnormals and NaNs in the floating-point case.
     const bits_t patterns[] = {0, sign, 1, sign | 1, ~bits_t{0}, (~bits_t{0}) >> 1};
@@ -223,33 +270,46 @@ CUB_TEST("block_topk selects transformed key bits and preserves payloads",
     }
     return (raw >> begin_bit) & ((bits_t{1} << (end_bit - begin_bit)) - 1);
   };
-  c2h::host_vector<bits_t> expected(59);
-  std::transform(input.begin(), input.begin() + 59, expected.begin(), rank);
-  std::sort(expected.begin(), expected.end(), std::greater<bits_t>{});
-  expected.resize(13);
+  c2h::host_vector<bits_t> expected(valid);
+  std::transform(input.begin(), input.begin() + valid, expected.begin(), rank);
+  std::sort(expected.begin(), expected.end());
+  if (select_max)
+  {
+    expected.erase(expected.begin(), expected.end() - k);
+  }
+  else
+  {
+    expected.resize(k);
+  }
 
   c2h::device_vector<key_t> device_input(input);
-  c2h::device_vector<key_t> device_output(13, thrust::no_init);
-  c2h::device_vector<unsigned> device_indices(13, thrust::no_init);
-  topk_wrapper_kernel<<<1, 64>>>(
+  c2h::device_vector<key_t> device_output(k, thrust::no_init);
+  c2h::device_vector<unsigned> device_indices(pairs ? k : 0, thrust::no_init);
+  topk_wrapper_kernel<key_t, threads, items, pairs><<<1, threads>>>(
     thrust::raw_pointer_cast(device_input.data()),
     thrust::raw_pointer_cast(device_output.data()),
     thrust::raw_pointer_cast(device_indices.data()),
+    select_max,
+    k,
+    valid,
     begin_bit,
     end_bit);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
   const c2h::host_vector<key_t> output(device_output);
-  c2h::host_vector<unsigned> indices(device_indices);
-  c2h::host_vector<bits_t> actual(13);
-  for (int i = 0; i < 13; ++i)
+  if constexpr (pairs)
   {
-    REQUIRE(indices[i] < 59);
-    REQUIRE(cuda::std::bit_cast<bits_t>(output[i]) == cuda::std::bit_cast<bits_t>(input[indices[i]]));
-    actual[i] = rank(output[i]);
+    c2h::host_vector<unsigned> indices(device_indices);
+    for (int i = 0; i < k; ++i)
+    {
+      REQUIRE(indices[i] < valid);
+      REQUIRE(cuda::std::bit_cast<bits_t>(output[i]) == cuda::std::bit_cast<bits_t>(input[indices[i]]));
+    }
+    std::sort(indices.begin(), indices.end());
+    REQUIRE(std::adjacent_find(indices.begin(), indices.end()) == indices.end());
   }
-  std::sort(indices.begin(), indices.end());
-  REQUIRE(std::adjacent_find(indices.begin(), indices.end()) == indices.end());
-  std::sort(actual.begin(), actual.end(), std::greater<bits_t>{});
+  c2h::host_vector<bits_t> actual(k);
+  std::transform(output.begin(), output.end(), actual.begin(), rank);
+  std::sort(actual.begin(), actual.end());
   REQUIRE(actual == expected);
 }

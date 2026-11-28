@@ -8,6 +8,10 @@
 
 namespace cuda::coop::tile::detail::provider
 {
+bool trace_output_enabled()
+{
+  return false;
+}
 void emit_trace_line(const std::string&) {}
 } // namespace cuda::coop::tile::detail::provider
 

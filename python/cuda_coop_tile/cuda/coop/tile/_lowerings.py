@@ -455,7 +455,7 @@ def _scalar_tile_operand(
     )
     if int_value and getattr(var_ty, "dtype", var_ty) not in _INTEGER_DTYPES:
         raise TileTypeError(f"coop.{primitive} {name} must be an int")
-    if hasattr(var_ty, "numel"):
+    if var_ty is not None and hasattr(var_ty, "numel"):
         if not allow_shape_one and getattr(var_ty, "shape", None) != ():
             raise TileTypeError(
                 f"coop.{primitive} {name} must be a scalar or rank-zero tile"
@@ -579,8 +579,12 @@ def _find_exchange_origin(var):
 
 
 def _exchange_has_topology(op, block_threads: int) -> bool:
-    constant_params = getattr(op, "constant_params", ())
-    return len(constant_params) >= 3 and constant_params[2] == block_threads
+    constant_params = getattr(op, "constant_params", None)
+    return (
+        constant_params is not None
+        and len(constant_params) >= 3
+        and constant_params[2] == block_threads
+    )
 
 
 def _foreign_call_first_input(op):
@@ -1021,7 +1025,7 @@ def _resolve_provider_decl_tile_type(
     schema or missing binding before a foreign operation is constructed.
     """
 
-    dtype = tile_type.dtype
+    dtype: object = tile_type.dtype
     if dtype in ("i8", "i32"):
         dtype = {"i8": datatype.int8, "i32": datatype.int32}[dtype]
     elif isinstance(dtype, str):
@@ -1039,8 +1043,9 @@ def _resolve_provider_decl_tile_type(
                 f"{decl_sym_name} references unbound dtype parameter {dtype!r}"
             ) from exc
 
-    shape = []
-    for extent in tile_type.shape:
+    shape: list[int] = []
+    for dimension in tile_type.shape:
+        extent: object = dimension
         if isinstance(extent, str):
             if parameter_kinds.get(extent) != "Dim":
                 raise TileTypeError(
@@ -1061,11 +1066,12 @@ def _resolve_provider_decl_tile_type(
                 "internal error: canonical provider schema for "
                 f"{decl_sym_name} resolved a non-integral extent {extent!r}"
             )
-        if extent > 2**31 - 1:
+        size = int(extent)
+        if size > 2**31 - 1:
             raise TileTypeError(
                 "cooperative tile extents must fit in a signed 32-bit integer"
             )
-        shape.append(int(extent))
+        shape.append(size)
     return dtype, tuple(shape)
 
 
@@ -1209,7 +1215,6 @@ def _emit_provider_foreign_call(
                         "operand and result types differ"
                     )
         call_operands.append(operand)
-    call_operands = tuple(call_operands)
 
     call_const_args = _provider_call_const_args(
         const_params=declaration.constants,
@@ -1240,7 +1245,7 @@ def _emit_provider_foreign_call(
         "tilelibs": ((tile_library_path, tile_library_version),),
         "symbol_name": decl_sym_name,
         "constant_params": tuple(static_prefix),
-        "inputs": call_operands,
+        "inputs": tuple(call_operands),
         "token": None,
     }
     outputs = add_operation_variadic(
@@ -1880,7 +1885,9 @@ def _run_length_decode_impl(
         name="decoded_window_offset",
         int_value=True,
     )
-    output_types = (make_tile_ty(value_ty.dtype, (extent,)),)
+    output_types: tuple[make_tile_ty, ...] = (
+        make_tile_ty(value_ty.dtype, (extent,)),
+    )
     if with_offsets:
         output_types += (make_tile_ty(length_ty.dtype, (extent,)),)
     return _emit_provider_foreign_call(

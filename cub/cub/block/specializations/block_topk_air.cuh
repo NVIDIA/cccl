@@ -62,7 +62,7 @@ struct compare_key_prefix_op
 //! the histogram in shared memory is updated. (2) Partitioning scatters the top-k items (key
 //! prefix <= k-th prefix) into shared memory via atomic counters, then each thread reads back
 //! its portion. Supports key-only and key-value selection.
-//! Selection ranks keys by their radix bits in `[begin_bit, end_bit)`, with ties resolved arbitrarily.
+//! Selection ranks keys by the nonempty radix bit range `[begin_bit, end_bit)`, with ties resolved arbitrarily.
 //!
 //! Keys and values are consumed and returned in a blocked arrangement, i.e., thread `t` holds the tile's items
 //! `[t * ItemsPerThread, (t + 1) * ItemsPerThread)`. On a partial tile, the valid items are the tile's first

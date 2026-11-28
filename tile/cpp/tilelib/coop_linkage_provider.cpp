@@ -82,7 +82,7 @@ using cuda::coop::tile::detail::provider::record_nvrtc_compile_counter;
 using cuda::coop::tile::detail::provider::ReduceSpec;
 using cuda::coop::tile::detail::provider::replace_all;
 using cuda::coop::tile::detail::provider::request_payload;
-using cuda::coop::tile::detail::provider::required_header;
+using cuda::coop::tile::detail::provider::required_cccl_headers;
 using cuda::coop::tile::detail::provider::resolve_provider_include_paths;
 using cuda::coop::tile::detail::provider::resolve_request_target;
 using cuda::coop::tile::detail::provider::RuntimeState;
@@ -267,16 +267,46 @@ const char* provider_family_name(FamilyId family)
   return family_name(family);
 }
 
-const char* provider_family_required_header(FamilyId family)
+// Check the selected implementation's CUB header before either probing or
+// using a cached bundle. The compiler can change roots between callbacks.
+std::string check_provider_headers(const std::vector<CallMetadata>& metas, const std::vector<std::string>& paths)
 {
-  return required_header(family);
-}
-
-bool provider_include_paths_have_required_headers(const std::vector<std::string>& include_paths, FamilyId family)
-{
-  const char* family_header = provider_family_required_header(family);
-  return family_header && include_paths_contain_cccl_file(include_paths, family_header)
-      && include_paths_contain_file(include_paths, "cuda_runtime.h");
+  if (metas.empty())
+  {
+    return {};
+  }
+  std::string missing_header;
+  std::unordered_set<std::string> checked;
+  for (const auto& meta : metas)
+  {
+    for (const auto& header : required_cccl_headers(*meta.request))
+    {
+      if (checked.insert(header).second && !include_paths_contain_cccl_file(paths, header))
+      {
+        missing_header = header;
+        break;
+      }
+    }
+    if (!missing_header.empty())
+    {
+      break;
+    }
+  }
+  if (missing_header.empty() && !include_paths_contain_file(paths, "cuda_runtime.h"))
+  {
+    missing_header = "cuda_runtime.h";
+  }
+  if (missing_header.empty())
+  {
+    return {};
+  }
+  std::ostringstream detail;
+  detail << "[LP-HEADERS-001] missing " << missing_header << "; searched include paths:";
+  for (const auto& path : paths)
+  {
+    detail << "\n  " << path;
+  }
+  return detail.str();
 }
 
 constexpr char kTileIRFloat16Type[]       = "f16";
@@ -397,7 +427,7 @@ compare_impl_execution_context(const TileIRExecutionContext& implementation, con
       "[LP-TOPOLOGY-001] implementation execution scope does not match resolved "
       "scope");
   }
-  if (implementation.num_warps_per_cta > 0 && implementation.num_warps_per_cta != resolved.num_warps_per_cta)
+  if (implementation.num_warps_per_cta != -1 && implementation.num_warps_per_cta != resolved.num_warps_per_cta)
   {
     return MetadataResult::unsupported(
       "[LP-TOPOLOGY-001] implementation warp count does not match resolved warp "
@@ -729,17 +759,6 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
                                "[LP-TARGET-001] loaded NVRTC does not support " + discovery_target.sm_name());
     }
     const auto include_paths = resolve_provider_include_paths();
-    if (!provider_include_paths_have_required_headers(include_paths, entry->family))
-    {
-      std::ostringstream detail;
-      detail << "[LP-HEADERS-001] declaration " << decl_symbol << " requires "
-             << provider_family_required_header(entry->family) << " and cuda_runtime.h; searched include paths:";
-      for (const auto& path : include_paths)
-      {
-        detail << "\n  " << path;
-      }
-      return lp::ProviderError("cuda.coop.tile header configuration is incomplete", detail.str());
-    }
     std::vector<CallMetadata> metas;
     if (request.compilationContext.num_warps_per_cta <= 0 && demand->automatic_topology())
     {
@@ -823,6 +842,10 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
       admitted_impl_symbols.push_back(impl_symbol);
     }
 
+    if (auto error = check_provider_headers(admitted_metas, include_paths); !error.empty())
+    {
+      return lp::ProviderError("cuda.coop.tile header configuration is incomplete for " + decl_symbol, std::move(error));
+    }
     std::vector<PrimitiveResourceEstimate> resource_estimates;
     std::string resource_error;
     const bool resources_proved =
@@ -1326,10 +1349,9 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
                              "[LP-TARGET-001] loaded NVRTC does not support " + target_arch->sm_name());
   }
   const auto include_paths = resolve_provider_include_paths();
-  if (include_paths.empty())
+  if (auto error = check_provider_headers(call_metas, include_paths); !error.empty())
   {
-    return lp::ProviderError("provider bundle has no include paths",
-                             "[LP-HEADERS-001] provider headers are unavailable");
+    return lp::ProviderError("cuda.coop.tile header configuration is incomplete", std::move(error));
   }
 
   std::vector<CallMetadata> unique_metas;
@@ -1451,6 +1473,7 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     std::unordered_set<std::string> include_lines_seen;
     std::string bundle_includes;
     std::string bundle_fragments;
+    constexpr char bundle_entry[] = "cuda_coop_tile_bundle_entry";
     for (size_t i = 0; i < unique_metas.size(); ++i)
     {
       const CallMetadata& meta = unique_metas[i];
@@ -1463,7 +1486,7 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
 
       std::string source;
       std::string emission_error;
-      if (!build_source_for_primitive_detailed(meta, unique_symbols[i], &source, &emission_error))
+      if (!build_source_for_primitive_detailed(meta, bundle_entry, &source, &emission_error))
       {
         return lp::ProviderError(
           "provider source emission failed after validation",
@@ -1483,6 +1506,8 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
       {
         // The selected symbol authenticated a generic discovery row. Its
         // allocation remains authoritative when NVCC later refines the target.
+        // Legacy symbols carry no budget or header identity. Reconstructing the
+        // allocation therefore requires the headers used by that discovery.
         const TargetArchitecture discovery_arch{request.target().sm_arch.code};
         std::optional<LogicalRequest> demand;
         CallMetadata discovery_meta;
@@ -1516,6 +1541,9 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
         return lp::ProviderError("failed to specialize generated provider source",
                                  "[LP-PROVIDER-INTERNAL-001] bundle specialization rejected admitted metadata");
       }
+      // The selected identifier can contain a topology macro's spelling.
+      // Insert it only after all fragment-local macro rewrites are complete.
+      source = replace_all(std::move(source), bundle_entry, unique_symbols[i]);
       std::vector<std::string> source_includes;
       std::string source_body;
       split_source_includes_and_body(source, &source_includes, &source_body);

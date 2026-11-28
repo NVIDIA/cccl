@@ -23,7 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char heads_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_discontinuity.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -74,7 +73,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char tails_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_discontinuity.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -125,7 +123,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char heads_tails_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_discontinuity.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

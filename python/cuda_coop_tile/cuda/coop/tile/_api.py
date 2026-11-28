@@ -12,12 +12,14 @@ sync with ``__init__.pyi`` so runtime inspection and IDE help agree.
 
 from __future__ import annotations
 
+from typing import TypeAlias
+
 from cuda.tile._execution import stub
 from cuda.tile._stub import Tile
 
-_Methods = tuple[object, ...]
-_RuntimeInt = int | Tile
-_RuntimeNumber = float | int | Tile
+_Methods: TypeAlias = tuple[object, ...]
+_RuntimeInt: TypeAlias = int | Tile
+_RuntimeNumber: TypeAlias = float | int | Tile
 
 
 @stub(host=False, tile=True, simt=False)

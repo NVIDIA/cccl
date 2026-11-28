@@ -417,7 +417,10 @@ bool validate_provider_configuration(std::string* out_error)
   }
   if (toolkit_contains_nvrtc(selected, loaded))
   {
-    emit_trace_line("[coop_linkage_provider][trace] toolkit=" + selected.string() + " nvrtc=" + loaded.string());
+    if (trace_output_enabled())
+    {
+      emit_trace_line("[coop_linkage_provider][trace] toolkit=" + selected.string() + " nvrtc=" + loaded.string());
+    }
     return true;
   }
   *out_error =
