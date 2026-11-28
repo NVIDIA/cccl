@@ -204,11 +204,6 @@ void append_selected_cccl_paths(
 {
   // The build-only sidecar supports binary directories outside the checkout.
   // It is never installed or embedded in the provider's distributable artifacts.
-  if (!is_directory_path(provider_dir / "CMakeFiles/cuda_coop_tile_provider.dir")
-      && !is_directory_path(provider_dir.parent_path() / "CMakeFiles/cuda_coop_tile_provider.dir"))
-  {
-    return {};
-  }
   std::ifstream source_file(provider_dir / "cuda-coop-tile-cccl-root.txt");
   std::string source_root;
   if (std::getline(source_file, source_root))
@@ -520,6 +515,7 @@ std::vector<std::string> resolve_provider_include_paths()
       }
     }
   }
+  const bool selected_cccl = !out.empty();
   std::vector<std::string> cuda_paths;
   fs::path selected;
   const bool selected_toolkit = configured_cuda_root(&selected).empty() && !selected.empty();
@@ -541,6 +537,14 @@ std::vector<std::string> resolve_provider_include_paths()
         {
           cuda_paths.push_back(part);
         }
+        continue;
+      }
+      // Python children can inherit a previous checkout's split header paths
+      // or wheel bundle. Never fill gaps in the selected CCCL tree from it.
+      if (selected_cccl
+          && (is_file_path(fs::path(part) / "cub/version.cuh") || is_file_path(fs::path(part) / "thrust/version.h")
+              || is_file_path(fs::path(part) / "cuda/__cccl_config")))
+      {
         continue;
       }
       push_unique_existing_path(part, &out, &seen);

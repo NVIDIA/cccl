@@ -10,9 +10,17 @@ function(cuda_coop_tile_check_untracked_inputs)
       COMMAND git -C "${CCCL_SOURCE_DIR}" ls-files --others ${ARGN}
       RESULT_VARIABLE _result
       OUTPUT_VARIABLE _untracked
+      ERROR_VARIABLE _error
+      ERROR_STRIP_TRAILING_WHITESPACE
       OUTPUT_STRIP_TRAILING_WHITESPACE
     )
-    if (NOT "${_result}" STREQUAL "0" OR _untracked)
+    if (NOT "${_result}" STREQUAL "0")
+      message(
+        FATAL_ERROR
+        "git ls-files failed in ${CCCL_SOURCE_DIR} (${_result}): ${_error}"
+      )
+    endif()
+    if (_untracked)
       message(
         FATAL_ERROR
         "Cannot package untracked Tile distribution inputs:\n${_untracked}"

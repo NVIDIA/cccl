@@ -109,3 +109,9 @@ For a conventional CMake installation, ``CCCL_DIR`` can also name
 ``<prefix>/lib/cmake/cccl`` (or its ``lib64`` or ``share`` equivalent).
 The provider finds the matching headers under that prefix. The CMake target
 supplies the C++ frontend's include paths separately.
+
+For a top-level CCCL installation, choose a prefix whose include directory
+is separate from the CUDA Toolkit headers. The provider looks for
+``cuda_runtime.h`` and NVRTC in the selected toolkit. If a system prefix
+already mixes toolkit and CCCL headers, set ``CUDA_COOP_CCCL_ROOT`` to a
+separate CCCL checkout or header bundle.
