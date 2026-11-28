@@ -13,7 +13,7 @@ import pytest
 from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 
 
-def test_sdist_contains_native_sources_and_licenses(tmp_path):
+def _build_sdist(source, output):
     subprocess.run(
         [
             sys.executable,
@@ -22,14 +22,19 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
             "--no-isolation",
             "--sdist",
             "-C",
-            f"build-dir={tmp_path / 'build'}",
+            f"build-dir={output / 'build'}",
             "--outdir",
-            str(tmp_path),
-            str(PACKAGE_ROOT),
+            str(output),
+            str(source),
         ],
         check=True,
     )
-    (archive_path,) = tmp_path.glob("*.tar.gz")
+    (archive_path,) = output.glob("*.tar.gz")
+    return archive_path
+
+
+def test_sdist_contains_native_sources_and_licenses(tmp_path):
+    archive_path = _build_sdist(PACKAGE_ROOT, tmp_path)
     with tarfile.open(archive_path) as archive:
         paths = {
             PurePosixPath(*PurePosixPath(member.name).parts[1:])
@@ -63,6 +68,25 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
         assert not {"CMakeFiles", "__pycache__", ".venv"} & set(path.parts)
 
 
+def test_repacking_uses_only_the_extracted_sources(tmp_path):
+    archive_path = _build_sdist(PACKAGE_ROOT, tmp_path / "original")
+    neighborhood = tmp_path / "neighbors"
+    unpacked = neighborhood / "archives"
+    with tarfile.open(archive_path) as archive:
+        archive.extractall(unpacked, filter="data")
+    (source,) = unpacked.iterdir()
+
+    adjacent = neighborhood / "tile"
+    adjacent.mkdir()
+    (adjacent / "neighbor.cuh").write_text("// external fixture")
+    repacked = _build_sdist(source, tmp_path / "repacked")
+    with tarfile.open(repacked) as archive:
+        names = [member.name for member in archive.getmembers()]
+    assert any(n.endswith("/_cccl/cub/cub/version.cuh") for n in names)
+    assert any(n.endswith("/_tile/CMakeLists.txt") for n in names)
+    assert not any(n.endswith("/neighbor.cuh") for n in names)
+
+
 @pytest.mark.parametrize("via_env", [False, True])
 def test_sdist_provenance_cannot_be_disabled(tmp_path, via_env):
     cmd = [sys.executable, "-m", "build", "--no-isolation", "--sdist"]
@@ -82,8 +106,18 @@ def test_sdist_provenance_cannot_be_disabled(tmp_path, via_env):
     assert "requires sdist.cmake=true" in result.stdout + result.stderr
 
 
-def test_package_checks_git_and_archive_inputs(tmp_path):
-    checkout = tmp_path / "checkout"
+@pytest.mark.parametrize("symlink_parent", [False, True])
+def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
+    parent = tmp_path / "physical"
+    parent.mkdir()
+    if symlink_parent:
+        alias = tmp_path / "alias"
+        try:
+            alias.symlink_to(parent, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlink creation unavailable: {exc}")
+        parent = alias
+    checkout = parent / "checkout"
     include = checkout / "vendor" / "include"
     include.mkdir(parents=True)
     header = include / "version.cuh"

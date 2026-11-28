@@ -61,14 +61,20 @@ endfunction()
 # Check the filesystem too: a source archive has no index, and a clean Git
 # symlink can still point outside the source tree that the packager will copy.
 function(cuda_coop_tile_check_payload allowed_root)
-  file(REAL_PATH "${allowed_root}" allowed_root)
+  file(REAL_PATH "${allowed_root}" real_root)
+  file(REAL_PATH "${CCCL_SOURCE_DIR}" git_root)
   cmake_parse_arguments(INPUT "" "" "EXCLUDES;PATHS" ${ARGN})
-  set(pending ${INPUT_PATHS})
+  # Resolve the checkout location while preserving links below that boundary.
+  set(pending)
+  foreach (path IN LISTS INPUT_PATHS)
+    file(RELATIVE_PATH relative "${allowed_root}" "${path}")
+    list(APPEND pending "${real_root}/${relative}")
+  endforeach()
   set(seen_link_dirs)
   while(pending)
     list(POP_BACK pending path)
     file(REAL_PATH "${path}" target)
-    cmake_path(IS_PREFIX allowed_root "${target}" NORMALIZE inside)
+    cmake_path(IS_PREFIX real_root "${target}" NORMALIZE inside)
     if (NOT inside OR (IS_SYMLINK "${path}" AND NOT EXISTS "${path}"))
       message(
         FATAL_ERROR
@@ -85,7 +91,7 @@ function(cuda_coop_tile_check_payload allowed_root)
         NOT SKBUILD_STATE STREQUAL "editable"
         AND EXISTS "${CCCL_SOURCE_DIR}/.git"
       )
-        file(RELATIVE_PATH target_path "${CCCL_SOURCE_DIR}" "${target}")
+        file(RELATIVE_PATH target_path "${git_root}" "${target}")
         _cuda_coop_tile_git(tracked ls-files --error-unmatch -- "${target_path}")
         cuda_coop_tile_check_git_inputs(PATHS "${target_path}")
       endif()
