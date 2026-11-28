@@ -111,6 +111,11 @@ exclude = [
 "../../libcudacxx/LICENSE.TXT" = "_cccl/libcudacxx/LICENSE.TXT"
 "../../thrust/LICENSE" = "_cccl/thrust/LICENSE"
 
+# An unpacked sdist already contains its _tile and _cccl sources.
+[[tool.scikit-build.overrides]]
+if.from-sdist = true
+sdist.force-include = {}
+
 [tool.scikit-build.wheel.force-include]
 "_cccl/LICENSE" = "${SKBUILD_METADATA_DIR}/licenses/LICENSE"
 "_cccl/cub/LICENSE.TXT" = "${SKBUILD_METADATA_DIR}/licenses/cub/LICENSE.TXT"
