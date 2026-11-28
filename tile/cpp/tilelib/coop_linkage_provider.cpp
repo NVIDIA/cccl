@@ -43,7 +43,6 @@ namespace
 {
 namespace lp = cutile::linkage_provider;
 
-using cuda::coop::tile::detail::provider::argument_is_scalar_by_value;
 using cuda::coop::tile::detail::provider::artifact_identity;
 using cuda::coop::tile::detail::provider::bind_call_request;
 using cuda::coop::tile::detail::provider::bundle_cache_limit;
@@ -607,15 +606,15 @@ std::optional<lp::ImplCatalogBuilder::Expression> make_concrete_catalog_argument
 }
 
 std::optional<lp::ImplCatalogBuilder::Type> make_implementation_fragment(
-  lp::ImplCatalogBuilder& builder, const TileIRForeignType& type, int64_t block_threads, bool scalar_by_value)
+  lp::ImplCatalogBuilder& builder, const TileIRForeignType& type, int64_t block_threads, bool scalar_input)
 {
   const int64_t numel = foreign_type_numel(type);
-  if (numel <= 0 || block_threads <= 0 || (!scalar_by_value && (numel % block_threads) != 0)
-      || (scalar_by_value && numel != 1))
+  if (numel <= 0 || block_threads <= 0 || (!scalar_input && (numel % block_threads) != 0)
+      || (scalar_input && numel != 1))
   {
     return std::nullopt;
   }
-  const int64_t footprint = scalar_by_value ? 1 : numel / block_threads;
+  const int64_t footprint = scalar_input ? 1 : numel / block_threads;
   const std::string dtype = to_string(type.dtype);
   if (dtype.empty())
   {
@@ -623,11 +622,15 @@ std::optional<lp::ImplCatalogBuilder::Type> make_implementation_fragment(
   }
 
   const int64_t stride = footprint == 1 ? 0 : 1;
+  // TileIR promotes a rank-zero local layout to a by-value argument without
+  // C++ signext/zeroext parameter attributes. A singleton local layout keeps
+  // the broadcast fragment but passes a pointer for the narrow integers.
+  const bool pass_by_value = scalar_input && !cuda::coop::tile::detail::provider::is_narrow_integer_dtype(dtype);
   const auto mem_layout =
-    scalar_by_value ? builder.layout(std::initializer_list<int64_t>{}, std::initializer_list<int64_t>{})
-                    : builder.layout({footprint}, {stride});
+    pass_by_value ? builder.layout(std::initializer_list<int64_t>{}, std::initializer_list<int64_t>{})
+                  : builder.layout({footprint}, {stride});
   const auto fragmap =
-    builder.layout({1, block_threads, footprint}, {0, scalar_by_value ? 0 : footprint, scalar_by_value ? 0 : stride});
+    builder.layout({1, block_threads, footprint}, {0, scalar_input ? 0 : footprint, scalar_input ? 0 : stride});
   return builder.fragment(
     builder.tile({footprint}, builder.type(dtype)), lp::ImplCatalogBuilder::MemorySpace::Local, mem_layout, fragmap, 1);
 }
@@ -921,14 +924,15 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
       }
       for (size_t j = 0; j < callsite.num_arguments; ++j)
       {
-        const bool scalar_by_value =
-          argument_is_scalar_by_value(*entry, j, callsite.arguments[j], callsite.decl->param_access[j]);
-        const auto* const reduce = std::get_if<ReduceSpec>(&meta.request->primitive());
+        const TileIRForeignType& argument = callsite.arguments[j];
+        const bool scalar_input           = callsite.decl->param_access[j] == TILEIR_LP_ACCESS_IN
+                                         && argument.kind == TILEIR_TYPE_TILE && argument.num_shape == 0;
+        const auto* const reduce          = std::get_if<ReduceSpec>(&meta.request->primitive());
         const auto fragment =
           reduce && reduce->batches > 0
             ? make_reduction_fragment(builder, callsite.arguments[j], *meta.request, j)
             : make_implementation_fragment(
-                builder, callsite.arguments[j], meta.request->topology().block_threads, scalar_by_value);
+                builder, callsite.arguments[j], meta.request->topology().block_threads, scalar_input);
         if (!fragment)
         {
           return lp::ProviderError("cuda.coop.tile provider catalog construction failed for " + decl_symbol,

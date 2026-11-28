@@ -546,7 +546,9 @@ def _merge_sort_impl_symbol(
         partial_tile,
     )
     prefix = f"{MERGE_SORT_DECLS[family]}_impl"
-    digest = _fnv1a(_artifact_identity(semantic_key, architecture))
+    digest = _fnv1a(
+        _artifact_identity(semantic_key, architecture, control_dtype=key_dtype)
+    )
     return f"{prefix}__lpv4_{digest:x}"
 
 

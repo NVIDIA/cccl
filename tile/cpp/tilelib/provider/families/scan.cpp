@@ -227,9 +227,16 @@ bool emit_scan_source(
     return false;
   }
 
-  const std::string runtime_control_parameters = "    ValueT runtime_initial,\n    ValueT runtime_prefix,\n";
-  const std::string runtime_control_setup      = "    (void)runtime_initial;\n    (void)runtime_prefix;\n";
-  const std::string include_line               = extra_include.empty() ? "" : "#include <" + extra_include + ">\n";
+  const bool indirect_controls = is_narrow_integer_dtype(spec->dtype);
+  const std::string runtime_control_parameters =
+    indirect_controls
+      ? "    const ValueT* initial_rmem,\n    const ValueT* prefix_rmem,\n"
+      : "    ValueT runtime_initial,\n    ValueT runtime_prefix,\n";
+  const std::string runtime_control_setup =
+    indirect_controls
+      ? "    const ValueT runtime_initial = *initial_rmem;\n    const ValueT runtime_prefix = *prefix_rmem;\n"
+      : "    (void)runtime_initial;\n    (void)runtime_prefix;\n";
+  const std::string include_line = extra_include.empty() ? "" : "#include <" + extra_include + ">\n";
   std::string scan_call;
   std::string binary_expression;
   const char* source_template = scan_sum_template;

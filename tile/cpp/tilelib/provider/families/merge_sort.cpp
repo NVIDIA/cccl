@@ -53,7 +53,7 @@ static_assert(alignof(ScratchStorage) <= %ADVERTISED_SCRATCH_ALIGNMENT%,
 extern "C" __device__ void %ENTRY_NAME%(
     ValueT* input_rmem,
     int runtime_valid_items,
-    ValueT runtime_oob_default,
+    %OOB_PARAM%,
     ValueT* output_rmem,
     void* scratch_smem)
 {
@@ -108,7 +108,7 @@ extern "C" __device__ void %ENTRY_NAME%(
     KeyT* input_keys_rmem,
     ValueT* input_vals_rmem,
     int runtime_valid_items,
-    KeyT runtime_oob_default,
+    %OOB_PARAM%,
     KeyT* output_keys_rmem,
     ValueT* output_vals_rmem,
     void* scratch_smem)
@@ -167,6 +167,10 @@ bool emit_merge_sort_source(
     return fail("unsupported MergeSort key dtype=" + spec->key_dtype, error);
   }
 
+  const bool indirect_oob = is_narrow_integer_dtype(spec->key_dtype);
+  const std::string oob_param =
+    indirect_oob ? "const " + key_cpp_type + "* oob_rmem" : key_cpp_type + " runtime_oob_default";
+  const char* oob_value = indirect_oob ? "*oob_rmem" : "runtime_oob_default";
   if (!spec->pairs)
   {
     std::string sort_call = "    merge_sort.Sort(thread_keys, CompareOp{});\n";
@@ -183,7 +187,7 @@ bool emit_merge_sort_source(
         "    for (int i = 0; i < kItemsPerThread; ++i) {\n"
         "        if (base + i >= runtime_valid_items)\n"
         "        {\n"
-        "            thread_keys[i] = runtime_oob_default;\n"
+        "            thread_keys[i] = %OOB_VALUE%;\n"
         "        }\n"
         "    }\n"
         "    merge_sort.Sort(thread_keys, CompareOp{});\n";
@@ -201,6 +205,8 @@ bool emit_merge_sort_source(
                  : "cub::BlockMergeSort<ValueT, kBlockThreads, kItemsPerThread>");
     result  = replace_all(std::move(result), "%COMPARE_EXPR%", spec->descending ? "lhs > rhs" : "lhs < rhs");
     result  = replace_all(std::move(result), "%SORT_CALL%", sort_call);
+    result  = replace_all(std::move(result), "%OOB_PARAM%", oob_param);
+    result  = replace_all(std::move(result), "%OOB_VALUE%", oob_value);
     result  = replace_all(std::move(result), "%PARTICIPANT_RANK%", participant_rank);
     result  = replace_all(std::move(result), "%FINAL_SYNC%", final_sync);
     result  = replace_all(std::move(result), "%ENTRY_NAME%", entry_name);
@@ -231,7 +237,7 @@ bool emit_merge_sort_source(
       "        const int idx = base + i;\n"
       "        if (idx >= runtime_valid_items)\n"
       "        {\n"
-      "            thread_keys[i] = runtime_oob_default;\n"
+      "            thread_keys[i] = %OOB_VALUE%;\n"
       "            thread_vals[i] = "
       + value_zero_expression
       + ";\n"
@@ -254,6 +260,8 @@ bool emit_merge_sort_source(
     warp_scope ? "cub::WarpMergeSort<KeyT, kItemsPerThread, kBlockThreads, ValueT>"
                : "cub::BlockMergeSort<KeyT, kBlockThreads, kItemsPerThread, ValueT>");
   result  = replace_all(std::move(result), "%OOB_FIXUP%", oob_fixup);
+  result  = replace_all(std::move(result), "%OOB_PARAM%", oob_param);
+  result  = replace_all(std::move(result), "%OOB_VALUE%", oob_value);
   result  = replace_all(std::move(result), "%PARTICIPANT_RANK%", participant_rank);
   result  = replace_all(std::move(result), "%COMPARE_EXPR%", spec->descending ? "lhs > rhs" : "lhs < rhs");
   result  = replace_all(std::move(result), "%FINAL_SYNC%", final_sync);

@@ -14,6 +14,8 @@ from .canonical_cases import CANONICAL_FAMILY_CASES
 from .harness import (
     DEFAULT_LATE_CALLBACK_SUFFIX,
     TILEIR_LP_CANDIDATE_PROVIDER,
+    TILEIR_LP_ERROR,
+    TILEIR_LP_ERROR_UNRESOLVED_CALLS,
     TILEIR_LP_RANK_SCORED,
     TILEIR_LP_REQUEST_FORMAT_VERSION,
     TILEIR_LP_SUCCESS,
@@ -39,6 +41,16 @@ from .reduce_scan import (
     _resolved_scan_call,
     _scan_callsite,
     _scan_impl_symbol,
+)
+from .test_tile_native_provider_diagnostics import (
+    _filter_result,
+    _instantiate_result,
+    _provide_request,
+)
+from .topk_sort import (
+    _merge_sort_callsite,
+    _merge_sort_impl_symbol,
+    _resolved_merge_sort_call,
 )
 
 
@@ -394,5 +406,77 @@ def test_batched_reduction_catalog_maps_rows_and_partial_inputs(
                 "(1, (0, 0), 0)>"
             ) in text
         assert keepalive
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+
+@pytest.mark.parametrize(
+    "kind,dtype,value_dtype,old_id",
+    [
+        ("scan", "i8", None, "e5b5862bf60960cf"),
+        ("scan", "u16", None, "33eb71ed8c5cd144"),
+        ("keys", "u8", None, "23d639761a522ca7"),
+        ("pairs", "i16", "i32", "c72a0028520c25a1"),
+        ("pairs", "i32", "i8", "e4f5125e83ffe62c"),
+    ],
+)
+def test_narrow_control_fragment_and_catalog_abi(
+    monkeypatch, tmp_path, kind, dtype, value_dtype, old_id
+):
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    instance = _create_provider(lib)
+    try:
+        # These IDs identify the scalar-by-value rows published before narrow
+        # integer controls used a per-lane pointer. Narrow pair values alone
+        # do not change either of the two i32 control operands.
+        if kind == "scan":
+            args = (1, dtype)
+            family = "scan"
+            site, kept_site = _scan_callsite(*args)
+            resolved = _resolved_scan_call
+            impl_symbol = _scan_impl_symbol(*args)
+        else:
+            args = (kind, 1, dtype, value_dtype, False, True)
+            family = f"merge_sort_{kind}"
+            site, kept_site = _merge_sort_callsite(*args)
+            resolved = _resolved_merge_sort_call
+            impl_symbol = _merge_sort_impl_symbol(*args)
+        request, kept_request = _provide_request(site)
+        catalog = _translate_catalog_or_skip(
+            _provide_impls(instance, request), tmp_path / "narrow.tileirbc"
+        )
+        # Only broadcast controls have zero participant and element strides.
+        layouts = re.findall(
+            r"mem_layout = <([^>]*)>, fragmap = <\(1, 128, 1\):\(0, 0, 0\)>",
+            catalog,
+        )
+        pointer = "(1):(0)"
+        scalar = "():()"
+        narrow = dtype != "i32"
+        if kind == "scan":
+            assert layouts == [pointer, pointer]
+        else:
+            assert layouts == [scalar, pointer if narrow else scalar]
+
+        prefix = f"cuda_coop_tile_{family}_impl__lpv4_"
+        (current,) = re.findall(
+            rf"@({prefix}[0-9a-f]+__scratch_\d+x\d+)", catalog
+        )
+        assert current.startswith(impl_symbol + "__scratch_")
+        legacy = prefix + old_id + current[current.index("__scratch_") :]
+        assert (legacy != current) == narrow
+        old_call, kept_call = resolved(*args, impl_symbol=legacy)
+        rank_result, rank, error = _filter_result(instance, old_call)
+        result, instantiate_error = _instantiate_result(instance, [old_call])
+        if narrow:
+            assert rank_result == TILEIR_LP_ERROR and error is not None
+            assert result == TILEIR_LP_ERROR_UNRESOLVED_CALLS
+            assert instantiate_error is not None
+            assert len(instantiate_error.unresolved_calls) == 1
+        else:
+            assert rank_result == TILEIR_LP_SUCCESS and error is None
+            assert rank.disposition == TILEIR_LP_RANK_SCORED
+            assert result == TILEIR_LP_SUCCESS and instantiate_error is None
+        assert kept_site and kept_request and kept_call
     finally:
         instance.vtable.destroy(instance.handle)
