@@ -109,7 +109,7 @@ class BlockMergeSortKeys(BlockPrimitive):
         block_threads: int = 128,
         descending: bool = False,
         valid_items: int | None = None,
-        oob_default: float | None = None,
+        oob_default: float | numbers.Real | None = None,
     ) -> None:
         super().__init__(
             name="block_merge_sort_keys", block_threads=block_threads
@@ -188,16 +188,16 @@ class BlockMergeSortKeys(BlockPrimitive):
 class BlockMergeSortKeysOptions:
     descending: bool = False
     valid_items: int | None = None
-    oob_default: float | int | None = None
+    oob_default: float | numbers.Real | None = None
     methods: dict | tuple | None = None
 
     @classmethod
     def from_kwargs(
         cls,
         *,
-        descending: bool | None,
-        valid_items: int | None,
-        oob_default: float | None,
+        descending: object,
+        valid_items: object,
+        oob_default: object,
         methods: dict | tuple | None,
     ) -> BlockMergeSortKeysOptions:
         merged = _merge_methods(
@@ -272,7 +272,7 @@ class BlockMergeSortPairs(BlockPrimitive):
         block_threads: int = 128,
         descending: bool = False,
         valid_items: int | None = None,
-        oob_default: float | None = None,
+        oob_default: float | numbers.Real | None = None,
     ) -> None:
         super().__init__(
             name="block_merge_sort_pairs", block_threads=block_threads
@@ -358,16 +358,16 @@ class BlockMergeSortPairs(BlockPrimitive):
 class BlockMergeSortPairsOptions:
     descending: bool = False
     valid_items: int | None = None
-    oob_default: float | int | None = None
+    oob_default: float | numbers.Real | None = None
     methods: dict | tuple | None = None
 
     @classmethod
     def from_kwargs(
         cls,
         *,
-        descending: bool | None,
-        valid_items: int | None,
-        oob_default: float | None,
+        descending: object,
+        valid_items: object,
+        oob_default: object,
         methods: dict | tuple | None,
     ) -> BlockMergeSortPairsOptions:
         merged = _merge_methods(

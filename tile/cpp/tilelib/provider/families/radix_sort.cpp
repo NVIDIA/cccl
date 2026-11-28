@@ -242,7 +242,6 @@ bool emit_radix_sort_source(
     key_extra_include,
     value_extra_include,
     "cuda_runtime.h",
-    "cub/block/block_radix_sort.cuh",
   };
   const std::string& entry_name = requested_entry_name;
   std::string result            = spec->pairs ? radix_sort_pairs_template : radix_sort_keys_template;

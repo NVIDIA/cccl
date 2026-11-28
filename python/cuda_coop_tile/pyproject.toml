@@ -4,7 +4,8 @@
 
 [build-system]
 requires = ["scikit-build-core>=1.0", "setuptools_scm"]
-build-backend = "scikit_build_core.build"
+build-backend = "tile_backend"
+backend-path = ["cmake"]
 
 [project]
 name = "cuda-coop-tile"
@@ -94,9 +95,9 @@ reproducible = true
 cmake = true
 exclude = [
   ".venv", "build", ".cache", ".pytest_cache", "__pycache__", "*.pyc", ".mypy_cache", ".ruff_cache",
-  "CMakeFiles", "CMakeCache.txt", "LinkageProviderAPI.h",
+  "CMakeFiles", "CMakeCache.txt", "LinkageProviderAPI.h", "cccl_tile_linkage_provider.h",
   "TileIRBytecodeBuilder.*", "ImplCatalogBuilder.h", "TileLinkageProvider.h",
-  "cuda-tile-translate", "cuda-tile-translate.exe",
+  "cuda-tile-translate*", "cutile*",
 ]
 
 [tool.scikit-build.sdist.force-include]
@@ -128,6 +129,7 @@ module = [
   "cuda.pathfinder.*",
   "cuda.tile",
   "cuda.tile.*",
+  "cuda.tile_preview",
   "numpy",
   "numpy.*",
 ]

@@ -23,7 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char shuffle_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_shuffle.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

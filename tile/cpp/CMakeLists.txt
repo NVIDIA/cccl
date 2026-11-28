@@ -172,15 +172,9 @@ endif()
 include(cmake/cuda-coop-tile-link.cmake)
 
 # Recheck the install inputs at copy time, including files created since configure.
-if (NOT SKBUILD_STATE STREQUAL "editable")
-  install(
-    CODE
-      "
-  set(CCCL_SOURCE_DIR [[${CCCL_SOURCE_DIR}]])
-  include([[${CMAKE_CURRENT_LIST_DIR}/cmake/check-package-inputs.cmake]])
-  cuda_coop_tile_check_header_inputs()
-"
-  )
+if (NOT cuda_coop_tile_install_check_registered)
+  include(cmake/check-package-inputs.cmake)
+  cuda_coop_tile_install_input_check()
 endif()
 install(FILES "${_tilelib}" DESTINATION "${CUDA_COOP_TILE_INSTALL_LIBRARY_DIR}")
 install(

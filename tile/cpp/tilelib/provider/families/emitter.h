@@ -20,9 +20,8 @@ enum class SourceEmissionStatus
 struct SourceEmissionRequest
 {
   const ImplementationSpec& provider;
-  // Discovery uses an internal probe identifier; instantiation passes the
-  // compiler-selected implementation symbol verbatim. The emitter does not
-  // derive or alias callable identity.
+  // The caller supplies a probe or bundle entry identifier. The bundle builder
+  // inserts the compiler-selected symbol after specializing topology macros.
   std::string callable_symbol;
 };
 

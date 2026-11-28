@@ -27,8 +27,18 @@ class BlockHistogram(BlockPrimitive):
         super().__init__(
             name=f"block_histogram_{bins}", block_threads=block_threads
         )
-        if items_per_thread <= 0:
-            raise TileTypeError("items_per_thread must be positive")
+        for name, count in (
+            ("block_threads", block_threads),
+            ("items_per_thread", items_per_thread),
+        ):
+            if (
+                isinstance(count, bool)
+                or not isinstance(count, int)
+                or count <= 0
+            ):
+                raise TileTypeError(f"{name} must be a positive integer")
+        if isinstance(bins, bool) or not isinstance(bins, int):
+            raise TileTypeError("bins must be an int")
         if bins <= 0:
             raise TileTypeError("bins must be > 0")
         if bins > 256:

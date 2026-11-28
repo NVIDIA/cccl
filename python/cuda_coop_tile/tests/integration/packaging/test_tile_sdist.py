@@ -2,12 +2,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+import os
 import subprocess
 import sys
 import tarfile
 from pathlib import PurePosixPath
 
-from ...support.paths import PACKAGE_ROOT
+import pytest
+
+from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 
 
 def test_sdist_contains_native_sources_and_licenses(tmp_path):
@@ -35,6 +38,7 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
     assert {
         PurePosixPath(name)
         for name in (
+            "cmake/tile_backend.py",
             "_tile/cpp/tilelib/coop_linkage_provider.cpp",
             "_tile/cpp/tilelib/interface/cuda_coop_tile.mlir",
             "_cccl/libcudacxx/include/cuda/__cccl_config",
@@ -49,9 +53,127 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
     for path in paths:
         assert path.name not in {
             "LinkageProviderAPI.h",
+            "cccl_tile_linkage_provider.h",
             "TileIRBytecodeBuilder.h",
             "TileIRBytecodeBuilder.c",
             "cuda-tile-translate",
             "cuda-tile-translate.exe",
         }
+        assert not path.name.startswith(("cutile", "cuda-tile-translate"))
         assert not {"CMakeFiles", "__pycache__", ".venv"} & set(path.parts)
+
+
+@pytest.mark.parametrize("via_env", [False, True])
+def test_sdist_provenance_cannot_be_disabled(tmp_path, via_env):
+    cmd = [sys.executable, "-m", "build", "--no-isolation", "--sdist"]
+    env = os.environ.copy()
+    if via_env:
+        env["SKBUILD_SDIST_CMAKE"] = "false"
+    else:
+        cmd.extend(["-C", "sdist.cmake=false"])
+    result = subprocess.run(
+        [*cmd, "--outdir", str(tmp_path), str(PACKAGE_ROOT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode
+    assert "requires sdist.cmake=true" in result.stdout + result.stderr
+
+
+def test_package_checks_git_and_archive_inputs(tmp_path):
+    checkout = tmp_path / "checkout"
+    include = checkout / "vendor" / "include"
+    include.mkdir(parents=True)
+    header = include / "version.cuh"
+    header.write_text("official")
+    (checkout / ".gitignore").write_text("*.ignored\n")
+
+    def git(*args):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=test@localhost",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                f"core.hooksPath={tmp_path / 'empty-hooks'}",
+                *args,
+            ],
+            cwd=checkout,
+            check=True,
+            capture_output=True,
+        )
+
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "Create clean package input")
+    script = tmp_path / "check.cmake"
+    helper = REPO_ROOT / "tile/cpp/cmake/check-package-inputs.cmake"
+    script.write_text(
+        "cmake_minimum_required(VERSION 3.21)\n"
+        f"set(CCCL_SOURCE_DIR [[{checkout.as_posix()}]])\n"
+        f"include([[{helper.as_posix()}]])\n"
+        "cuda_coop_tile_check_git_inputs(PATHS vendor/include)\n"
+        'cuda_coop_tile_check_payload("${CCCL_SOURCE_DIR}" PATHS '
+        f"[[{include.as_posix()}]])\n"
+    )
+
+    def check(expected=None):
+        r = subprocess.run(
+            ["cmake", "-P", str(script)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if expected:
+            assert r.returncode
+            assert expected in r.stderr
+        else:
+            assert r.returncode == 0, r.stderr
+
+    check()
+    header.write_text("changed")
+    check("modified Tile distribution inputs")
+    git("add", ".")
+    check("modified Tile distribution inputs")
+    git("commit", "-m", "Update package input")
+    ignored = include / "extra.ignored"
+    ignored.touch()
+    check("untracked Tile distribution inputs")
+    ignored.unlink()
+
+    # An unpacked distribution still enforces the SDK and symlink boundary.
+    (checkout / ".git").rename(tmp_path / "git-index")
+    for name in (
+        "LinkageProviderAPI.h",
+        "cccl_tile_linkage_provider.h",
+        "TileIRBytecodeBuilder.c",
+        "ImplCatalogBuilder.h",
+        "TileLinkageProvider.h",
+        "cuda-tile-translate.exe",
+        "cutile-test",
+    ):
+        extra = include / name
+        extra.touch()
+        check("preview SDK input")
+        extra.unlink()
+    external = tmp_path / "outside"
+    external.mkdir()
+    try:
+        (include / "innocent.cuh").symlink_to(
+            external, target_is_directory=True
+        )
+    except OSError as exc:
+        pytest.skip(f"symlink creation unavailable: {exc}")
+    check("outside the source tree")
+    (include / "innocent.cuh").unlink()
+    include.parent.rename(external / "vendor")
+    (checkout / "vendor").symlink_to(
+        external / "vendor", target_is_directory=True
+    )
+    check("outside the source tree")

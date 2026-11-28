@@ -137,7 +137,8 @@ extern "C" __device__ void %ENTRY_NAME%(
 } // namespace
 
 // Select warp or block Merge Sort and emit the matching participation rules.
-// The 32-item, one-item-per-thread case uses WarpMergeSort and warp barriers.
+// The 32-item fragment has one warp invocation per CTA, so WarpMergeSort uses
+// a single TempStorage even when the enclosing CTA contains several warps.
 // Guarded variants replace invalid keys with the runtime default before the
 // sort; paired variants also initialize the corresponding values. The complete
 // output extent is preserved, including the padded tail.
@@ -155,7 +156,6 @@ bool emit_merge_sort_source(
   }
 
   const bool warp_scope              = uses_warp_execution_scope(request);
-  const std::string include          = warp_scope ? "cub/warp/warp_merge_sort.cuh" : "cub/block/block_merge_sort.cuh";
   const std::string final_sync       = warp_scope ? "__syncwarp();" : "__syncthreads();";
   const std::string participant_rank = warp_scope ? "merge_sort.get_linear_tid()" : "static_cast<int>(threadIdx.x)";
 
@@ -189,7 +189,7 @@ bool emit_merge_sort_source(
         "    merge_sort.Sort(thread_keys, CompareOp{});\n";
     }
 
-    const std::vector<std::string> includes = {key_extra_include, include};
+    const std::vector<std::string> includes = {key_extra_include};
     const std::string& entry_name           = requested_entry_name;
     std::string result                      = merge_sort_keys_template;
     result = replace_all(std::move(result), "%INCLUDES%", build_include_block(includes));
@@ -242,7 +242,6 @@ bool emit_merge_sort_source(
   const std::vector<std::string> includes = {
     key_extra_include,
     value_extra_include,
-    include,
   };
   const std::string& entry_name = requested_entry_name;
   std::string result            = merge_sort_pairs_template;

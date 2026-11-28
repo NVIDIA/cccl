@@ -134,6 +134,10 @@ advertised size and alignment. Instantiation checks that the resolved
 wrapper fits that allocation, including when the compiler selects a more
 specific architecture after discovery.
 
+Legacy catalog symbols omit the scratch size and alignment. When consuming
+one of those catalogs, keep the same CCCL headers through instantiation.
+Regenerate the catalog before switching header roots or updating the headers.
+
 Instantiation validates the full batch before probing resources or invoking
 NVRTC. It checks the selected implementations against the resolved target
 and resource budget, combines the required wrappers, and compiles their

@@ -5,6 +5,7 @@
 #include "provider/families/emitter.h"
 
 #include "provider/registry.h"
+#include "provider/source_common.h"
 
 namespace cuda::coop::tile::detail::provider
 {
@@ -32,8 +33,11 @@ SourceEmissionStatus emit_family_source(const SourceEmissionRequest& request, st
   {
     return SourceEmissionStatus::unhandled;
   }
-  return emitter(request.provider, request.callable_symbol, source, error)
-         ? SourceEmissionStatus::emitted
-         : SourceEmissionStatus::invalid;
+  if (!emitter(request.provider, request.callable_symbol, source, error))
+  {
+    return SourceEmissionStatus::invalid;
+  }
+  source->insert(0, build_include_block(required_cccl_headers(request.provider)));
+  return SourceEmissionStatus::emitted;
 }
 } // namespace cuda::coop::tile::detail::provider

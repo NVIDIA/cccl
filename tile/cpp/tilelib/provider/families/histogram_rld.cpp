@@ -24,7 +24,6 @@ bool fail(std::string message, std::string* error)
 }
 
 constexpr char histogram_template[] = R"CUDA(
-#include <cub/block/block_histogram.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -253,7 +252,6 @@ bool emit_run_length_decode_source(
     value_extra_include,
     length_extra_include,
     "cuda_runtime.h",
-    "cub/block/block_run_length_decode.cuh",
   };
 
   std::string result = run_length_decode_template;
