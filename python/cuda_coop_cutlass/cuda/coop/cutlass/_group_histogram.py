@@ -122,6 +122,7 @@ def histogram(
         :meth:`~cuda.coop.cutlass.ThreadData.from_fn` converts a payload to
         one of the five. For one sample per thread, pass a payload of one
         item. A register tensor or ``TensorSSA`` is read as a payload.
+        A host integer must fit the sample type before conversion.
 
         A Python ``int`` in a payload without a declared dtype is inferred
         as ``Int32``. A value outside the ``Int32`` range, such as ``1 << 40``,

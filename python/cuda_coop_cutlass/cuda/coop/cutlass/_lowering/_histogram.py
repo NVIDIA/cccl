@@ -366,6 +366,14 @@ def _histogram_samples(samples):
     )
 
 
+def _counter_type(selector):
+    if selector is None:
+        return Int32
+    if not isinstance(selector, (type, np.dtype)):
+        raise TypeError("histogram counter_dtype must be a scalar type")
+    return _resolve_type(selector, allowed=_COUNTERS, feature="counter_dtype")
+
+
 def provider_histogram(
     *,
     group,
@@ -389,16 +397,8 @@ def provider_histogram(
     scratch uses. Emitted IR and the register tensor are not undone.
     """
 
-    if counter_dtype is not None and not isinstance(
-        counter_dtype, (type, np.dtype)
-    ):
-        raise TypeError("histogram counter_dtype must be a scalar type")
+    counter_type = _counter_type(counter_dtype)
     sample_type, values = _histogram_samples(samples)
-    counter_type = _resolve_type(
-        Int32 if counter_dtype is None else counter_dtype,
-        allowed=_COUNTERS,
-        feature="counter_dtype",
-    )
     request = _CubHistogramRequest(
         _make_histogram_plan(
             group=group,
