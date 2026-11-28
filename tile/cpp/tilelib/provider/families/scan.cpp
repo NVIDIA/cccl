@@ -23,8 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char scan_sum_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_scan.cuh>
-#include <cub/thread/thread_operators.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -74,8 +72,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char scan_generic_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_scan.cuh>
-#include <cub/thread/thread_operators.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

@@ -24,8 +24,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char reduce_sum_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_reduce.cuh>
-#include <cub/thread/thread_operators.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -76,8 +74,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char reduce_generic_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_reduce.cuh>
-#include <cub/thread/thread_operators.cuh>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -134,11 +130,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char reduce_batched_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_reduce.cuh>
-#include <cub/thread/thread_reduce.cuh>
-#include <cub/warp/warp_reduce.cuh>
-#include <cub/util_ptx.cuh>
-#include <cuda/std/span>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -184,10 +175,6 @@ extern "C" __device__ void %ENTRY_NAME%(
 
 constexpr char reduce_warp_batched_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/thread/thread_reduce.cuh>
-#include <cub/warp/warp_reduce_batched.cuh>
-#include <cub/util_ptx.cuh>
-#include <cuda/std/span>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

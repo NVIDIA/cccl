@@ -263,6 +263,34 @@ def test_shuffle_and_radix_rank_dispatch(monkeypatch):
     assert rank.block_threads == 128
 
 
+@pytest.mark.parametrize(
+    "family,control",
+    [
+        ("histogram", "block_threads"),
+        ("histogram", "items_per_thread"),
+        ("histogram", "bins"),
+        ("shuffle", "block_threads"),
+        ("shuffle", "items_per_thread"),
+        ("shuffle", "distance"),
+    ],
+)
+def test_block_adapters_reject_boolean_controls(monkeypatch, family, control):
+    module, datatype = _load_block_module_with_cuda_tile_stubs(
+        monkeypatch, family
+    )
+    controls = {control: True}
+    with pytest.raises(module.TileTypeError, match=control):
+        if family == "histogram":
+            module.BlockHistogram(**controls)
+        else:
+            options = {
+                "mode": "up",
+                "items_per_thread": 1,
+                "dtype": datatype.int32,
+            }
+            module.BlockShuffle(**(options | controls))
+
+
 def test_shuffle_rotate_rejects_distance_at_block_size(monkeypatch):
     shuffle, datatype = _load_block_module_with_cuda_tile_stubs(
         monkeypatch, "shuffle"

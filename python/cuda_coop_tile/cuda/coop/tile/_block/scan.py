@@ -131,12 +131,15 @@ def _merge_methods(
     return merged
 
 
-def _validate_algorithm(algorithm: str | None, *, primitive: str) -> None:
-    if algorithm not in _SUPPORTED_ALGORITHMS:
+def _normalize_algorithm(algorithm: object, *, primitive: str) -> str | None:
+    if algorithm is None:
+        return None
+    if not isinstance(algorithm, str) or algorithm not in _SUPPORTED_ALGORITHMS:
         raise TileTypeError(
             f"coop.{primitive} algorithm must be one of: "
             "raking, raking_memoize, warp_scans"
         )
+    return algorithm
 
 
 def _validate_numeric_value(
@@ -158,12 +161,14 @@ def _validate_numeric_value(
         )
 
 
-def _normalize_scan_op(scan_op: str | None, *, primitive: str) -> str:
-    if scan_op not in _SCAN_OP_TO_KIND:
+def _normalize_scan_op(scan_op: object, *, primitive: str) -> str:
+    if scan_op is None:
+        return "+"
+    if not isinstance(scan_op, str) or scan_op not in _SCAN_OP_TO_KIND:
         raise TileTypeError(
             f"coop.{primitive} scan_op must be one of: +, *, min, max, &, |, ^"
         )
-    if scan_op is None or scan_op == "sum":
+    if scan_op == "sum":
         return "+"
     return scan_op
 
@@ -207,7 +212,7 @@ class _BlockScanBase(BlockPrimitive):
         self.primitive = primitive
         self.items_per_thread = items_per_thread
         self.dtype = _normalize_dtype(dtype)
-        _validate_algorithm(algorithm, primitive=primitive)
+        algorithm = _normalize_algorithm(algorithm, primitive=primitive)
         if self.dtype not in _SUPPORTED_DTYPES:
             raise TileTypeError(
                 f"coop.{primitive} does not support dtype {self.dtype}"
@@ -223,7 +228,7 @@ class BlockScanExclusiveSum(_BlockScanBase):
         dtype,
         block_threads: int = 128,
         algorithm: str | None = None,
-        prefix_value: float | None = None,
+        prefix_value: float | numbers.Real | None = None,
     ) -> None:
         super().__init__(
             primitive="exclusive_sum",
@@ -250,7 +255,7 @@ class BlockScanInclusiveSum(_BlockScanBase):
         dtype,
         block_threads: int = 128,
         algorithm: str | None = None,
-        prefix_value: float | None = None,
+        prefix_value: float | numbers.Real | None = None,
     ) -> None:
         super().__init__(
             primitive="inclusive_sum",
@@ -277,8 +282,8 @@ class BlockScanExclusiveScan(_BlockScanBase):
         dtype,
         block_threads: int = 128,
         scan_op: str | None = "+",
-        initial_value: float | None = None,
-        prefix_value: float | None = None,
+        initial_value: float | numbers.Real | None = None,
+        prefix_value: float | numbers.Real | None = None,
         algorithm: str | None = None,
     ) -> None:
         super().__init__(
@@ -335,8 +340,8 @@ class BlockScanInclusiveScan(_BlockScanBase):
         dtype,
         block_threads: int = 128,
         scan_op: str | None = "+",
-        initial_value: float | None = None,
-        prefix_value: float | None = None,
+        initial_value: float | numbers.Real | None = None,
+        prefix_value: float | numbers.Real | None = None,
         algorithm: str | None = None,
     ) -> None:
         super().__init__(
@@ -374,7 +379,7 @@ class BlockScanInclusiveScan(_BlockScanBase):
 
 @dataclass(frozen=True)
 class BlockScanExclusiveSumOptions:
-    prefix_value: object | None = None
+    prefix_value: float | numbers.Real | None = None
     algorithm: str | None = None
     methods: dict | tuple | None = None
 
@@ -382,8 +387,8 @@ class BlockScanExclusiveSumOptions:
     def from_kwargs(
         cls,
         *,
-        prefix_value: object | None,
-        algorithm: str | None,
+        prefix_value: object,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockScanExclusiveSumOptions:
         merged = _merge_methods(
@@ -404,7 +409,7 @@ class BlockScanExclusiveSumOptions:
             raise TileTypeError(
                 "coop.exclusive_sum prefix_value must be a numeric constant"
             )
-        _validate_algorithm(algorithm, primitive="exclusive_sum")
+        algorithm = _normalize_algorithm(algorithm, primitive="exclusive_sum")
         return cls(
             prefix_value=prefix_value,
             algorithm=algorithm,
@@ -414,7 +419,7 @@ class BlockScanExclusiveSumOptions:
 
 @dataclass(frozen=True)
 class BlockScanInclusiveSumOptions:
-    prefix_value: object | None = None
+    prefix_value: float | numbers.Real | None = None
     algorithm: str | None = None
     methods: dict | tuple | None = None
 
@@ -422,8 +427,8 @@ class BlockScanInclusiveSumOptions:
     def from_kwargs(
         cls,
         *,
-        prefix_value: object | None,
-        algorithm: str | None,
+        prefix_value: object,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockScanInclusiveSumOptions:
         merged = _merge_methods(
@@ -444,7 +449,7 @@ class BlockScanInclusiveSumOptions:
             raise TileTypeError(
                 "coop.inclusive_sum prefix_value must be a numeric constant"
             )
-        _validate_algorithm(algorithm, primitive="inclusive_sum")
+        algorithm = _normalize_algorithm(algorithm, primitive="inclusive_sum")
         return cls(
             prefix_value=prefix_value,
             algorithm=algorithm,
@@ -462,8 +467,8 @@ class BlockScanExclusiveScanOptions:
     """
 
     scan_op: str = "+"
-    initial_value: object | None = None
-    prefix_value: object | None = None
+    initial_value: float | numbers.Real | None = None
+    prefix_value: float | numbers.Real | None = None
     algorithm: str | None = None
     methods: dict | tuple | None = None
 
@@ -471,10 +476,10 @@ class BlockScanExclusiveScanOptions:
     def from_kwargs(
         cls,
         *,
-        scan_op: str | None,
-        initial_value: object | None,
-        prefix_value: object | None,
-        algorithm: str | None,
+        scan_op: object,
+        initial_value: object,
+        prefix_value: object,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockScanExclusiveScanOptions:
         merged = _merge_methods(
@@ -523,7 +528,7 @@ class BlockScanExclusiveScanOptions:
                 "prefix_value for "
                 "a non-sum scan_op"
             )
-        _validate_algorithm(algorithm, primitive="exclusive_scan")
+        algorithm = _normalize_algorithm(algorithm, primitive="exclusive_scan")
         return cls(
             scan_op=scan_op,
             initial_value=initial_value,
@@ -543,8 +548,8 @@ class BlockScanInclusiveScanOptions:
     """
 
     scan_op: str = "+"
-    initial_value: object | None = None
-    prefix_value: object | None = None
+    initial_value: float | numbers.Real | None = None
+    prefix_value: float | numbers.Real | None = None
     algorithm: str | None = None
     methods: dict | tuple | None = None
 
@@ -552,10 +557,10 @@ class BlockScanInclusiveScanOptions:
     def from_kwargs(
         cls,
         *,
-        scan_op: str | None,
-        initial_value: object | None,
-        prefix_value: object | None,
-        algorithm: str | None,
+        scan_op: object,
+        initial_value: object,
+        prefix_value: object,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockScanInclusiveScanOptions:
         merged = _merge_methods(
@@ -595,7 +600,7 @@ class BlockScanInclusiveScanOptions:
             raise TileTypeError(
                 "coop.inclusive_scan prefix_value must be a numeric constant"
             )
-        _validate_algorithm(algorithm, primitive="inclusive_scan")
+        algorithm = _normalize_algorithm(algorithm, primitive="inclusive_scan")
         return cls(
             scan_op=scan_op,
             initial_value=initial_value,

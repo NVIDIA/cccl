@@ -37,8 +37,10 @@ cd "$repo_root/python/cuda_coop_tile"
 python "$repo_root/tile/tools/generate_tile_declarations.py" --check
 
 if [[ "$stage" == host ]]; then
-  python -m mypy --explicit-package-bases --follow-imports=skip --warn-unused-ignores \
-    cuda/coop/tile/__init__.pyi tests/support/fixtures/typing_tile_surfaces.py
+  mypy_flags=(--explicit-package-bases --check-untyped-defs --warn-unused-ignores)
+  python -m mypy "${mypy_flags[@]}" cuda/coop/tile tests/support/fixtures/typing_tile_surfaces.py
+  # Mypy prefers the public .pyi file when traversing the package.
+  python -m mypy "${mypy_flags[@]}" cuda/coop/tile/__init__.py
   python -m pytest -q -m "not link" \
     tests/backends/tile_python/unit \
     tests/backends/tile_cpp/api \

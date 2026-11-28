@@ -84,6 +84,10 @@ void record_nvrtc_failure(const char* expression, nvrtcResult result, nvrtcProgr
 
 void trace_nvrtc_target_option(const char* operation, const std::string& unit_name, TargetArchitecture target_arch)
 {
+  if (!trace_output_enabled())
+  {
+    return;
+  }
   std::ostringstream oss;
   oss << "[coop_linkage_provider][trace] " << operation << " unit=" << unit_name
       << " option=--gpu-architecture=" << target_arch.compute_name();
@@ -104,33 +108,41 @@ parse_ptx_resource_sizes(const std::string& ptx, size_t expected_count, std::vec
   }
   out_sizes->clear();
 
-  constexpr char symbol[] = "cuda_coop_tile_resource_sizes";
-  const size_t symbol_pos = ptx.find(symbol);
-  if (symbol_pos == std::string::npos)
+  constexpr std::string_view symbol = "cuda_coop_tile_resource_sizes";
+  std::string_view stmt;
+  for (size_t pos = ptx.find(symbol); pos != std::string::npos; pos = ptx.find(symbol, pos + symbol.size()))
   {
-    emit_trace_line("[coop_linkage_provider][trace] resource query PTX did not contain symbol " + std::string(symbol));
+    const size_t after = ptx.find_first_not_of(" \t", pos + symbol.size());
+    if (!pos || !std::isspace(static_cast<unsigned char>(ptx[pos - 1])) || after == std::string::npos
+        || ptx[after] != '[')
+    {
+      continue;
+    }
+    const size_t newline = ptx.rfind('\n', pos);
+    const size_t start   = newline == std::string::npos ? 0 : newline + 1;
+    const std::string_view prefix{ptx.data() + start, pos - start};
+    if (prefix.find("//") != std::string_view::npos
+        || (prefix.find(".global") == std::string_view::npos && prefix.find(".const") == std::string_view::npos))
+    {
+      continue;
+    }
+    const size_t end = ptx.find(';', after);
+    if (end != std::string::npos)
+    {
+      stmt = std::string_view{ptx}.substr(start, end - start);
+      if (stmt.find('=') != std::string_view::npos)
+      {
+        break;
+      }
+      stmt = {};
+    }
+  }
+  if (stmt.empty())
+  {
+    emit_trace_line("[coop_linkage_provider][trace] resource query PTX did not define the resource-size array");
     return false;
   }
-
-  size_t stmt_start     = ptx.rfind('\n', symbol_pos);
-  stmt_start            = (stmt_start == std::string::npos) ? 0 : stmt_start + 1;
-  const size_t stmt_end = ptx.find(';', symbol_pos);
-  if (stmt_end == std::string::npos)
-  {
-    emit_trace_line("[coop_linkage_provider][trace] resource query PTX did not contain a complete initializer for "
-                    + std::string(symbol));
-    return false;
-  }
-  const std::string stmt = ptx.substr(stmt_start, stmt_end - stmt_start);
-  const size_t eq        = stmt.find('=');
-  if (eq == std::string::npos)
-  {
-    emit_trace_line(
-      "[coop_linkage_provider][trace] resource query PTX initializer has no '=' for " + std::string(symbol));
-    return false;
-  }
-
-  const std::string init = stmt.substr(eq + 1);
+  const std::string init{stmt.substr(stmt.find('=') + 1)};
   std::vector<uint64_t> values;
   const char* cursor = init.c_str();
   while (*cursor != '\0')

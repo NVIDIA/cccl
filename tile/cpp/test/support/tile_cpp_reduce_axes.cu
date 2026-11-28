@@ -42,7 +42,7 @@ __tile__ void store_flat(ct::tile<T, Shape> value, T* output)
 }
 
 template <typename T>
-__tile__ void reduction_values(T* input, T* output)
+__tile__ void reduction_values(const T* input, T* output, T* preserved)
 {
   const auto values   = ct::partition_view{ct::tensor_span{input, ct::shape<count>{}}, ct::shape<count>{}}.load(0);
   const auto lanes    = ct::partition_view{ct::tensor_span{input, ct::shape<columns>{}}, ct::shape<columns>{}}.load(0);
@@ -67,20 +67,20 @@ __tile__ void reduction_values(T* input, T* output)
   store_flat(scalar, output + scalar_offset);
   store_flat(dependent, output + dependent_offset);
   store_flat(raking, output + raking_offset);
-  store_flat(values, input);
+  store_flat(values, preserved);
 }
 
 template <typename T, size_t Warps>
 [[cutile::hint(0, num_worker_warps_per_cta = Warps)]]
-__tile_global__ void reduce_explicit(T* input, T* output)
+__tile_global__ void reduce_explicit(const T* input, T* output, T* preserved)
 {
-  reduction_values(input, output);
+  reduction_values(input, output, preserved);
 }
 
 template <typename T>
-__tile_global__ void reduce_automatic(T* input, T* output)
+__tile_global__ void reduce_automatic(const T* input, T* output, T* preserved)
 {
-  reduction_values(input, output);
+  reduction_values(input, output, preserved);
 }
 
 bool check(cudaError_t status)
@@ -129,26 +129,28 @@ bool run_case()
   expected[dependent_offset] = total;
   expected[raking_offset]    = total;
 
-  T* device_input  = nullptr;
-  T* device_output = nullptr;
-  if (!check(cudaMalloc(&device_input, count * sizeof(T)))
+  T* device_preserved = nullptr;
+  T* device_input     = nullptr;
+  T* device_output    = nullptr;
+  if (!check(cudaMalloc(&device_input, count * sizeof(T))) || !check(cudaMalloc(&device_preserved, count * sizeof(T)))
       || !check(cudaMalloc(&device_output, output_count * sizeof(T)))
+      || !check(cudaMemset(device_preserved, 0xa5, count * sizeof(T)))
       || !check(cudaMemcpy(device_input, input.data(), count * sizeof(T), cudaMemcpyHostToDevice)))
   {
     return false;
   }
   if constexpr (Warps == 0)
   {
-    reduce_automatic<T><<<1, 1>>>(device_input, device_output);
+    reduce_automatic<T><<<1, 1>>>(device_input, device_output, device_preserved);
   }
   else
   {
-    reduce_explicit<T, Warps><<<1, 1>>>(device_input, device_output);
+    reduce_explicit<T, Warps><<<1, 1>>>(device_input, device_output, device_preserved);
   }
   if (!check(cudaGetLastError()) || !check(cudaDeviceSynchronize())
       || !check(cudaMemcpy(output.data(), device_output, output_count * sizeof(T), cudaMemcpyDeviceToHost))
-      || !check(cudaMemcpy(preserved.data(), device_input, count * sizeof(T), cudaMemcpyDeviceToHost))
-      || !check(cudaFree(device_output)) || !check(cudaFree(device_input)))
+      || !check(cudaMemcpy(preserved.data(), device_preserved, count * sizeof(T), cudaMemcpyDeviceToHost))
+      || !check(cudaFree(device_output)) || !check(cudaFree(device_input)) || !check(cudaFree(device_preserved)))
   {
     return false;
   }

@@ -344,8 +344,10 @@ def _get_tile_library_linker_input() -> tuple[str, str, Path]:
     manifest_path = tile_library_path.parent / _TILE_LIBRARY_MANIFEST_FILENAME
     manifest = _read_tile_library_manifest(tile_library_path)
     if manifest is None:
-        version = os.environ.get(_TILE_LIBRARY_VERSION_ENV, "").strip()
-        if not version:
+        configured_version = os.environ.get(
+            _TILE_LIBRARY_VERSION_ENV, ""
+        ).strip()
+        if not configured_version:
             raise RuntimeError(
                 "Python preview calls using a TileLib without an adjacent "
                 f"{_TILE_LIBRARY_MANIFEST_FILENAME} require "
@@ -353,7 +355,11 @@ def _get_tile_library_linker_input() -> tuple[str, str, Path]:
                 "and increment it whenever the library or one of its "
                 "dependencies changes."
             )
-        return _TILE_LIBRARY_LINKER_INPUT_NAME, version, tile_library_path
+        return (
+            _TILE_LIBRARY_LINKER_INPUT_NAME,
+            configured_version,
+            tile_library_path,
+        )
 
     try:
         tile_library_sha256 = _tile_library_sha256(tile_library_path)

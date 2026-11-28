@@ -13,21 +13,22 @@ from .radix_sort import _SUPPORTED_DTYPES, _merge_methods, _normalize_dtype
 
 
 def _validate_int_range(
-    value: int | None,
+    value: object,
     *,
     name: str,
     primitive: str,
     lower: int | None = None,
     upper: int | None = None,
-) -> None:
+) -> int | None:
     if value is None:
-        return
+        return None
     if not isinstance(value, int) or isinstance(value, bool):
         raise TileTypeError(f"coop.{primitive} {name} must be an int")
     if lower is not None and value < lower:
         raise TileTypeError(f"coop.{primitive} {name} must be >= {lower}")
     if upper is not None and value > upper:
         raise TileTypeError(f"coop.{primitive} {name} must be <= {upper}")
+    return value
 
 
 class _BlockTopKBase(BlockPrimitive):
@@ -83,10 +84,10 @@ class _BlockTopKBase(BlockPrimitive):
             lower=0,
             upper=block_threads * items_per_thread,
         )
-        _validate_int_range(
+        begin_bit = _validate_int_range(
             begin_bit, name="begin_bit", primitive=primitive, lower=0
         )
-        _validate_int_range(
+        end_bit = _validate_int_range(
             end_bit, name="end_bit", primitive=primitive, lower=0
         )
         self.begin_bit = 0 if begin_bit is None else begin_bit
@@ -190,8 +191,8 @@ class BlockTopKKeysOptions:
         descending: bool,
         k: int | None,
         num_valid: int | None,
-        begin_bit: int | None,
-        end_bit: int | None,
+        begin_bit: object,
+        end_bit: object,
         methods: dict | tuple | None,
     ) -> BlockTopKKeysOptions:
         primitive = "topk_max_keys" if descending else "topk_min_keys"
@@ -210,10 +211,10 @@ class BlockTopKKeysOptions:
         _validate_int_range(
             num_valid, name="valid_items", primitive=primitive, lower=0
         )
-        _validate_int_range(
+        begin_bit = _validate_int_range(
             begin_bit, name="begin_bit", primitive=primitive, lower=0
         )
-        _validate_int_range(
+        end_bit = _validate_int_range(
             end_bit, name="end_bit", primitive=primitive, lower=0
         )
         return cls(
@@ -248,8 +249,8 @@ class BlockTopKPairsOptions:
         descending: bool,
         k: int | None,
         num_valid: int | None,
-        begin_bit: int | None,
-        end_bit: int | None,
+        begin_bit: object,
+        end_bit: object,
         methods: dict | tuple | None,
     ) -> BlockTopKPairsOptions:
         primitive = "topk_max_pairs" if descending else "topk_min_pairs"
@@ -268,10 +269,10 @@ class BlockTopKPairsOptions:
         _validate_int_range(
             num_valid, name="valid_items", primitive=primitive, lower=0
         )
-        _validate_int_range(
+        begin_bit = _validate_int_range(
             begin_bit, name="begin_bit", primitive=primitive, lower=0
         )
-        _validate_int_range(
+        end_bit = _validate_int_range(
             end_bit, name="end_bit", primitive=primitive, lower=0
         )
         return cls(

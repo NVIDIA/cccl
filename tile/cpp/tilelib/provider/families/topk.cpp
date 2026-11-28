@@ -223,7 +223,6 @@ bool emit_topk_source(
   const std::vector<std::string> includes = {
     key_extra_include,
     value_extra_include,
-    "cub/block/block_topk.cuh",
   };
   const std::string& entry_name = requested_entry_name;
   std::string result            = spec->pairs ? topk_pairs_template : topk_keys_template;

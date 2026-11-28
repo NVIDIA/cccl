@@ -2,38 +2,159 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Directory installs and sdist.force-include read ignored files, too. Check the
-# exact vendored inputs when packaging a checkout. Archives have no Git index.
-function(cuda_coop_tile_check_untracked_inputs)
-  if (EXISTS "${CCCL_SOURCE_DIR}/.git")
-    execute_process(
-      COMMAND git -C "${CCCL_SOURCE_DIR}" ls-files --others ${ARGN}
-      RESULT_VARIABLE _result
-      OUTPUT_VARIABLE _untracked
-      ERROR_VARIABLE _error
-      ERROR_STRIP_TRAILING_WHITESPACE
-      OUTPUT_STRIP_TRAILING_WHITESPACE
+set(
+  _cuda_coop_tile_sdk_files
+  LinkageProviderAPI.h
+  cccl_tile_linkage_provider.h
+  TileIRBytecodeBuilder.*
+  ImplCatalogBuilder.h
+  TileLinkageProvider.h
+  cuda-tile-translate*
+  cutile*
+)
+string(REPLACE "." "[.]" _sdk_pattern "${_cuda_coop_tile_sdk_files}")
+string(REPLACE "*" ".*" _sdk_pattern "${_sdk_pattern}")
+string(REPLACE ";" "|" _sdk_pattern "${_sdk_pattern}")
+
+function(_cuda_coop_tile_git output)
+  execute_process(
+    COMMAND git --no-optional-locks -C "${CCCL_SOURCE_DIR}" ${ARGN}
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE value
+    ERROR_VARIABLE error
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_STRIP_TRAILING_WHITESPACE
+  )
+  if (NOT "${result}" STREQUAL "0")
+    message(
+      FATAL_ERROR
+      "git ${ARGN} failed in ${CCCL_SOURCE_DIR} (${result}): ${error}"
     )
-    if (NOT "${_result}" STREQUAL "0")
+  endif()
+  set("${output}" "${value}" PARENT_SCOPE)
+endfunction()
+
+function(cuda_coop_tile_check_git_inputs)
+  if (
+    NOT SKBUILD_STATE STREQUAL "editable"
+    AND EXISTS "${CCCL_SOURCE_DIR}/.git"
+  )
+    cmake_parse_arguments(INPUT "" "" "EXCLUDES;PATHS" ${ARGN})
+    _cuda_coop_tile_git(dirty status --porcelain=v1 --untracked-files=no -- ${INPUT_PATHS})
+    if (dirty)
       message(
         FATAL_ERROR
-        "git ls-files failed in ${CCCL_SOURCE_DIR} (${_result}): ${_error}"
+        "Cannot package modified Tile distribution inputs:\n${dirty}"
       )
     endif()
-    if (_untracked)
+    # Forced directory copies can include ignored files, unlike git status.
+    _cuda_coop_tile_git(untracked ls-files --others ${INPUT_EXCLUDES} -- ${INPUT_PATHS})
+    if (untracked)
       message(
         FATAL_ERROR
-        "Cannot package untracked Tile distribution inputs:\n${_untracked}"
+        "Cannot package untracked Tile distribution inputs:\n${untracked}"
       )
     endif()
   endif()
 endfunction()
 
+# Check the filesystem too: a source archive has no index, and a clean Git
+# symlink can still point outside the source tree that the packager will copy.
+function(cuda_coop_tile_check_payload allowed_root)
+  file(REAL_PATH "${allowed_root}" allowed_root)
+  cmake_parse_arguments(INPUT "" "" "EXCLUDES;PATHS" ${ARGN})
+  set(pending ${INPUT_PATHS})
+  set(seen_link_dirs)
+  while(pending)
+    list(POP_BACK pending path)
+    file(REAL_PATH "${path}" target)
+    cmake_path(IS_PREFIX allowed_root "${target}" NORMALIZE inside)
+    if (NOT inside OR (IS_SYMLINK "${path}" AND NOT EXISTS "${path}"))
+      message(
+        FATAL_ERROR
+        "Cannot package input outside the source tree or with missing symlink target: ${path} -> ${target}"
+      )
+    endif()
+    get_filename_component(name "${path}" NAME)
+    if (name MATCHES "^(${_sdk_pattern})$")
+      message(FATAL_ERROR "Cannot package preview SDK input: ${path}")
+    endif()
+    cmake_path(NORMAL_PATH path OUTPUT_VARIABLE lexical_path)
+    if (IS_SYMLINK "${path}" OR NOT target STREQUAL lexical_path)
+      if (
+        NOT SKBUILD_STATE STREQUAL "editable"
+        AND EXISTS "${CCCL_SOURCE_DIR}/.git"
+      )
+        file(RELATIVE_PATH target_path "${CCCL_SOURCE_DIR}" "${target}")
+        _cuda_coop_tile_git(tracked ls-files --error-unmatch -- "${target_path}")
+        cuda_coop_tile_check_git_inputs(PATHS "${target_path}")
+      endif()
+      if (target IN_LIST seen_link_dirs)
+        continue()
+      endif()
+      list(APPEND seen_link_dirs "${target}")
+      list(APPEND pending "${target}")
+    elseif (IS_DIRECTORY "${path}")
+      # CMake lists cannot represent a semicolon in an individual filename.
+      file(GLOB unrepresentable "${path}/*;*")
+      if (unrepresentable)
+        message(
+          FATAL_ERROR
+          "Cannot validate a distribution filename containing a semicolon in ${path}"
+        )
+      endif()
+      file(GLOB children "${path}/*")
+      if (INPUT_EXCLUDES)
+        set(patterns ${INPUT_EXCLUDES})
+        list(TRANSFORM patterns PREPEND "${path}/")
+        file(GLOB excluded ${patterns})
+        if (excluded)
+          list(REMOVE_ITEM children ${excluded})
+        endif()
+      endif()
+      list(APPEND pending ${children})
+    endif()
+  endwhile()
+endfunction()
+
 function(cuda_coop_tile_check_header_inputs)
-  cuda_coop_tile_check_untracked_inputs(
-    -- ":(glob)tile/cpp/include/**/*.cuh" ":(glob)cub/cub/**/*.cuh"
+  cuda_coop_tile_check_git_inputs(
+    PATHS LICENSE cub/LICENSE.TXT thrust/LICENSE libcudacxx/LICENSE.TXT ":(glob)tile/cpp/include/**/*.cuh" ":(glob)cub/cub/**/*.cuh"
     ":(glob)thrust/thrust/**/*.h" ":(glob)thrust/thrust/**/*.inl"
     "libcudacxx/include/cuda" "libcudacxx/include/nv"
     ":(exclude,glob)**/CMakeLists.txt"
   )
+  get_filename_component(
+    tile_root
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../.."
+    ABSOLUTE
+  )
+  get_filename_component(source_root "${tile_root}/.." ABSOLUTE)
+  cuda_coop_tile_check_payload("${source_root}" PATHS "${tile_root}/cpp/include")
+  # A Python source archive has sibling _tile and _cccl directories. Use the
+  # archive as the boundary even if a tampered _cccl is itself a symlink.
+  cmake_path(IS_PREFIX source_root "${CCCL_SOURCE_DIR}" NORMALIZE in_source)
+  if (NOT in_source)
+    set(source_root "${CCCL_SOURCE_DIR}")
+  endif()
+
+  cuda_coop_tile_check_payload(
+    "${source_root}" PATHS "${CCCL_SOURCE_DIR}/libcudacxx/include/cuda"
+    "${CCCL_SOURCE_DIR}/libcudacxx/include/nv" "${CCCL_SOURCE_DIR}/cub/cub"
+    "${CCCL_SOURCE_DIR}/thrust/thrust" "${CCCL_SOURCE_DIR}/LICENSE"
+    "${CCCL_SOURCE_DIR}/cub/LICENSE.TXT" "${CCCL_SOURCE_DIR}/libcudacxx/LICENSE.TXT" "${CCCL_SOURCE_DIR}/thrust/LICENSE"
+  )
+endfunction()
+
+function(cuda_coop_tile_install_input_check)
+  install(
+    CODE
+      "
+    set(CCCL_SOURCE_DIR [[${CCCL_SOURCE_DIR}]])
+    set(SKBUILD_STATE [[${SKBUILD_STATE}]])
+    include([[${CMAKE_CURRENT_FUNCTION_LIST_FILE}]])
+    cuda_coop_tile_check_header_inputs()
+  "
+  )
+  set(cuda_coop_tile_install_check_registered TRUE PARENT_SCOPE)
 endfunction()

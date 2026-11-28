@@ -125,20 +125,25 @@ def _merge_methods(
     return merged
 
 
-def _validate_algorithm(algorithm: str | None, *, primitive: str) -> None:
-    if algorithm not in _SUPPORTED_ALGORITHMS:
+def _normalize_algorithm(algorithm: object, *, primitive: str) -> str | None:
+    if algorithm is None:
+        return None
+    if not isinstance(algorithm, str) or algorithm not in _SUPPORTED_ALGORITHMS:
         raise TileTypeError(
             f"coop.{primitive} algorithm must be one of: "
             "raking_commutative_only, raking, warp_reductions"
         )
+    return algorithm
 
 
-def _normalize_binary_op(binary_op: str | None) -> str:
-    if binary_op not in _BINARY_OP_TO_KIND:
+def _normalize_binary_op(binary_op: object) -> str:
+    if binary_op is None:
+        return "+"
+    if not isinstance(binary_op, str) or binary_op not in _BINARY_OP_TO_KIND:
         raise TileTypeError(
             "coop.reduce binary_op must be one of: +, *, min, max, &, |, ^"
         )
-    if binary_op is None or binary_op == "sum":
+    if binary_op == "sum":
         return "+"
     return binary_op
 
@@ -177,7 +182,7 @@ class _BlockReduceBase(BlockPrimitive):
         super().__init__(name=name, block_threads=block_threads)
         if items_per_thread <= 0:
             raise TileTypeError("items_per_thread must be positive")
-        _validate_algorithm(algorithm, primitive=primitive)
+        algorithm = _normalize_algorithm(algorithm, primitive=primitive)
         self.primitive = primitive
         self.items_per_thread = items_per_thread
         self.dtype = _normalize_dtype(dtype)
@@ -244,7 +249,7 @@ class BlockReduceSumOptions:
     def from_kwargs(
         cls,
         *,
-        algorithm: str | None,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockReduceSumOptions:
         merged = _merge_methods(
@@ -254,7 +259,7 @@ class BlockReduceSumOptions:
             explicit_values={"algorithm": algorithm},
         )
         algorithm = merged.get("algorithm")
-        _validate_algorithm(algorithm, primitive="sum")
+        algorithm = _normalize_algorithm(algorithm, primitive="sum")
         return cls(algorithm=algorithm, methods=merged or None)
 
 
@@ -275,8 +280,8 @@ class BlockReduceOptions:
     def from_kwargs(
         cls,
         *,
-        binary_op: str | None,
-        algorithm: str | None,
+        binary_op: object,
+        algorithm: object,
         methods: dict | tuple | None,
     ) -> BlockReduceOptions:
         merged = _merge_methods(
@@ -291,7 +296,7 @@ class BlockReduceOptions:
         binary_op = merged.get("binary_op")
         algorithm = merged.get("algorithm")
         normalized_binary_op = _normalize_binary_op(binary_op)
-        _validate_algorithm(algorithm, primitive="reduce")
+        algorithm = _normalize_algorithm(algorithm, primitive="reduce")
         return cls(
             binary_op=normalized_binary_op,
             algorithm=algorithm,

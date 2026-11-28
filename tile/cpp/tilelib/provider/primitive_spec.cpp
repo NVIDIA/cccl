@@ -134,8 +134,34 @@ const char* request_payload(FamilyId family)
   return family_descriptor(family).payload;
 }
 
-const char* required_header(FamilyId family)
+// These are the direct CCCL includes emitted for this implementation.
+std::vector<std::string> required_cccl_headers(const ImplementationSpec& request)
 {
-  return family_descriptor(family).required_header;
+  const auto family   = family_id(request.primitive());
+  const char* primary = family_descriptor(family).required_header;
+  switch (family)
+  {
+    case FamilyId::merge_sort_keys:
+    case FamilyId::merge_sort_pairs:
+      return {uses_warp_execution_scope(request) ? "cub/warp/warp_merge_sort.cuh" : primary};
+    case FamilyId::adjacent_difference:
+      return {uses_warp_execution_scope(request) ? "cub/util_ptx.cuh" : primary};
+    case FamilyId::sum:
+    case FamilyId::reduce:
+    case FamilyId::scan:
+      return {primary, "cub/thread/thread_operators.cuh"};
+    case FamilyId::sum_batched:
+    case FamilyId::reduce_batched:
+      if (request.topology().reduction_batches_per_invocation > 1)
+      {
+        return {"cub/thread/thread_reduce.cuh", "cub/warp/warp_reduce_batched.cuh", "cub/util_ptx.cuh", "cuda/std/span"};
+      }
+      return {
+        "cub/block/block_reduce.cuh", "cub/thread/thread_reduce.cuh", primary, "cub/util_ptx.cuh", "cuda/std/span"};
+    case FamilyId::radix_rank:
+      return {primary, "cub/block/radix_rank_sort_operations.cuh", "cuda/std/type_traits"};
+    default:
+      return {primary};
+  }
 }
 } // namespace cuda::coop::tile::detail::provider

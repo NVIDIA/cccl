@@ -17,18 +17,6 @@ if (NOT CCCL_SOURCE_DIR)
 endif()
 
 set(
-  CUDA_COOP_TILE_SDK_ROOT
-  ""
-  CACHE PATH
-  "Separately supplied Tile linkage-provider SDK"
-)
-set(
-  CUDA_COOP_TILE_INTERFACE_TRANSLATOR
-  ""
-  CACHE FILEPATH
-  "CUDA Tile 13.5 declaration translator"
-)
-set(
   CUDA_COOP_TILE_INSTALL_INCLUDE_DIR
   "${CMAKE_INSTALL_INCLUDEDIR}"
   CACHE PATH
@@ -58,7 +46,46 @@ foreach (_input CUDA_COOP_TILE_SDK_ROOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
       "${_input} must identify the separately supplied CUDA 13.5 provider build input"
     )
   endif()
-  file(REAL_PATH "${${_input}}" ${_input} BASE_DIRECTORY "${CMAKE_BINARY_DIR}")
+  set(_value "${${_input}}")
+  if (
+    NOT IS_ABSOLUTE "${_value}"
+    AND NOT EXISTS "${CMAKE_BINARY_DIR}/${_value}"
+  )
+    # CMake's CLI also accepts paths relative to the invoking process. Its
+    # working directory can differ from both the source and binary directories.
+    if (CMAKE_HOST_WIN32)
+      set(_pwd cmd /d /c cd)
+    else()
+      set(_pwd pwd)
+    endif()
+    execute_process(
+      COMMAND ${_pwd}
+      OUTPUT_VARIABLE _caller_dir
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      COMMAND_ERROR_IS_FATAL ANY
+    )
+    file(REAL_PATH "${_value}" _value BASE_DIRECTORY "${_caller_dir}")
+  else()
+    file(REAL_PATH "${_value}" _value BASE_DIRECTORY "${CMAKE_BINARY_DIR}")
+  endif()
+  if (_input STREQUAL "CUDA_COOP_TILE_SDK_ROOT")
+    set(
+      ${_input}
+      "${_value}"
+      CACHE PATH
+      "Separately supplied Tile linkage-provider SDK"
+      FORCE
+    )
+  else()
+    set(
+      ${_input}
+      "${_value}"
+      CACHE FILEPATH
+      "CUDA Tile 13.5 declaration translator"
+      FORCE
+    )
+  endif()
+  set(${_input} "${_value}")
   foreach (_source "${CCCL_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
     file(REAL_PATH "${_source}" _source)
     cmake_path(IS_PREFIX _source "${${_input}}" NORMALIZE _inside_source)

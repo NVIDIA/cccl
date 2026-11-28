@@ -23,7 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char adjacent_difference_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <%PRIMITIVE_HEADER%>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS
@@ -134,10 +133,7 @@ bool emit_adjacent_difference_source(
   std::string result             = adjacent_difference_template;
   result                         = replace_all(std::move(result), "%EXTRA_INCLUDE%", include_line);
   result                         = replace_all(std::move(result), "%VALUE_T%", cpp_type);
-  result = replace_all(std::move(result),
-                       "%PRIMITIVE_HEADER%",
-                       warp_scope ? "cub/util_ptx.cuh" : "cub/block/block_adjacent_difference.cuh");
-  result = replace_all(
+  result                         = replace_all(
     std::move(result),
     "%PRIMITIVE_TYPE%",
     warp_scope ? "" : "using BlockAdjacentDifferenceT = cub::BlockAdjacentDifference<ValueT, kBlockThreads>;");

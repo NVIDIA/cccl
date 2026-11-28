@@ -19,36 +19,61 @@ else()
   )
 endif()
 include("${_tile_source}/cpp/cmake/check-package-inputs.cmake")
-if (
-  SKBUILD_STATE MATCHES "^(sdist|wheel)$"
-  AND EXISTS "${CCCL_SOURCE_DIR}/.git"
-)
-  # Apply the same gitignore patterns as scikit-build-core to the vendored
-  # payload. Ordinary test/build caches are excluded from the archive.
+if (SKBUILD_STATE MATCHES "^(sdist|wheel)$")
   find_package(Python 3.11 REQUIRED COMPONENTS Interpreter)
   execute_process(
     COMMAND
       "${Python_EXECUTABLE}" -c
-      "import tomllib; print(';'.join('--exclude=' + p for p in tomllib.load(open('pyproject.toml','rb'))['tool']['scikit-build']['sdist']['exclude']))"
+      "import tomllib; print(';'.join(tomllib.load(open('pyproject.toml','rb'))['tool']['scikit-build']['sdist']['exclude']))"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE _archive_excludes
     OUTPUT_STRIP_TRAILING_WHITESPACE
     COMMAND_ERROR_IS_FATAL ANY
   )
+  set(_git_excludes ${_archive_excludes})
+  list(TRANSFORM _git_excludes PREPEND "--exclude=")
+  # Reject SDK artifacts on sight, even if the archive would filter them.
+  list(REMOVE_ITEM _archive_excludes ${_cuda_coop_tile_sdk_files})
+  set(_source_root "${CCCL_SOURCE_DIR}")
+  if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_tile")
+    set(_source_root "${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
   if (SKBUILD_STATE STREQUAL "sdist")
-    cuda_coop_tile_check_untracked_inputs(
-      ${_archive_excludes} -- tile cub/cub thrust/thrust
-      libcudacxx/include/cuda libcudacxx/include/nv
+    set(
+      _vendor_inputs
+      cub/cub
+      thrust/thrust
+      libcudacxx/include/cuda
+      libcudacxx/include/nv
+      LICENSE
+      cub/LICENSE.TXT
+      libcudacxx/LICENSE.TXT
+      thrust/LICENSE
     )
-    set(_package_inputs python/cuda_coop_tile)
+    cuda_coop_tile_check_git_inputs(EXCLUDES ${_git_excludes} PATHS tile ${_vendor_inputs})
+    list(TRANSFORM _vendor_inputs PREPEND "${CCCL_SOURCE_DIR}/")
+    cuda_coop_tile_check_payload("${_source_root}"
+      EXCLUDES ${_archive_excludes} PATHS "${_tile_source}" ${_vendor_inputs}
+    )
+    set(_package_inputs ".")
   else()
-    set(_package_inputs python/cuda_coop_tile/cuda/coop/tile)
+    set(_package_inputs "cuda/coop/tile")
   endif()
   # scikit-build-core also reads the project's .gitignore for ordinary
   # package files. Its sdist.force-include directories use only sdist.exclude.
-  cuda_coop_tile_check_untracked_inputs(
-    ${_archive_excludes} "--exclude-from=${CMAKE_CURRENT_SOURCE_DIR}/.gitignore"
-    -- "${_package_inputs}"
+  file(
+    STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/.gitignore"
+    _local_excludes
+    REGEX "^[^#]"
+  )
+  list(TRANSFORM _local_excludes REPLACE "/$" "")
+  cuda_coop_tile_check_git_inputs(
+    EXCLUDES ${_git_excludes} "--exclude-from=${CMAKE_CURRENT_SOURCE_DIR}/.gitignore"
+    PATHS "python/cuda_coop_tile/${_package_inputs}"
+  )
+  cuda_coop_tile_check_payload("${_source_root}"
+    EXCLUDES ${_archive_excludes} ${_local_excludes}
+    PATHS "${CMAKE_CURRENT_SOURCE_DIR}/${_package_inputs}"
   )
 endif()
 if (SKBUILD_STATE STREQUAL "sdist")

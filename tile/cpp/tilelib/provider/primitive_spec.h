@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace cuda::coop::tile::detail::provider
 {
@@ -281,5 +282,5 @@ private:
 FamilyId family_id(const PrimitiveSpec& primitive);
 const char* family_name(FamilyId family);
 const char* request_payload(FamilyId family);
-const char* required_header(FamilyId family);
+[[nodiscard]] std::vector<std::string> required_cccl_headers(const ImplementationSpec& request);
 } // namespace cuda::coop::tile::detail::provider

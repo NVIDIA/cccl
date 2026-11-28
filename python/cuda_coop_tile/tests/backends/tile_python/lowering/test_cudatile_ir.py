@@ -10,14 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from ..support.e2e import checkout_frontend
-
-
-@pytest.fixture(autouse=True)
-def _remove_new_coop_modules(monkeypatch):
-    with checkout_frontend(monkeypatch):
-        yield
-
 
 def _configure_tile_library(monkeypatch) -> Path:
     from cuda.coop.tile._cpp import _get_tile_library_linker_input

@@ -23,9 +23,6 @@ bool fail(std::string message, std::string* error)
 
 constexpr char radix_rank_template[] = R"CUDA(
 %EXTRA_INCLUDE%
-#include <cub/block/block_radix_rank.cuh>
-#include <cub/block/radix_rank_sort_operations.cuh>
-#include <cuda/std/type_traits>
 
 namespace {
 #ifndef CUDA_COOP_TILE_BLOCK_THREADS

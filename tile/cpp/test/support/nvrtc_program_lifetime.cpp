@@ -34,7 +34,11 @@ bool fail_next_allocation = false;
 int program_storage       = 0;
 int create_count          = 0;
 int destroy_count         = 0;
-constexpr char output[]   = ".global .u64 cuda_coop_tile_resource_sizes[3] = {0x43554f5052455355, 2, 64};";
+constexpr char output[] =
+  ".global .u64 prefix_cuda_coop_tile_resource_sizes[3] = {0, 2, 4};\n"
+  ".global .u64 cuda_coop_tile_resource_sizes_extra[3] = {0, 2, 8};\n"
+  "// .const .u64 cuda_coop_tile_resource_sizes[3] = {0, 2, 16};\n"
+  ".visible .const .align 8 .u64 cuda_coop_tile_resource_sizes[3] = {0x43554f5052455355, 2, 64};";
 
 nvrtcResult get_size(size_t* size)
 {
@@ -138,6 +142,10 @@ extern "C" nvrtcResult nvrtcGetPTX(nvrtcProgram, char* data)
 
 namespace cuda::coop::tile::detail::provider
 {
+bool trace_output_enabled()
+{
+  return false;
+}
 void emit_trace_line(const std::string&) {}
 } // namespace cuda::coop::tile::detail::provider
 

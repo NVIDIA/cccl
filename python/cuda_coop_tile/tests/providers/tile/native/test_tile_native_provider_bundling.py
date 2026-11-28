@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import shutil
+import subprocess
 
 import pytest
 
@@ -16,6 +18,7 @@ from .harness import (
     _string_view_value,
 )
 from .reduce_scan import _resolved_scan_call
+from .test_tile_native_provider_architecture import _instantiate_result
 from .topk_sort import _resolved_topk_call
 
 
@@ -241,3 +244,78 @@ def test_native_provider_batches_deduplicates_and_caches_call_symbols(
         assert compile_counter.read_text().splitlines() == ["1", "1", "1"]
     finally:
         instance.vtable.destroy(instance.handle)
+
+
+def test_native_provider_links_symbols_containing_topology_macros(
+    monkeypatch, tmp_path
+):
+    nvjitlink = pytest.importorskip("cuda.bindings.nvjitlink")
+    nvcc = shutil.which("nvcc")
+    if not nvcc:
+        pytest.skip("compiling a CUDA LTO consumer requires nvcc")
+
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    instance = _create_provider(lib)
+    try:
+        resolved = [
+            _resolved_scan_call(1, "f32", concrete_suffix="__" + macro)
+            for macro in (
+                "CUDA_COOP_TILE_BLOCK_THREADS",
+                "CUDA_COOP_TILE_ITEMS_PER_THREAD",
+            )
+        ]
+        result, module, error = _instantiate_result(
+            instance, [call for call, _ in resolved]
+        )
+        assert result == TILEIR_LP_SUCCESS, error
+        try:
+            assert module.contents.num_code_buffers == 1
+            buffer = module.contents.code_buffers[0]
+            producer = ctypes.string_at(buffer.data, buffer.size)
+            symbols = [
+                _string_view_value(call.impl.contents.symbol)
+                for call, _ in resolved
+            ]
+        finally:
+            instance.vtable.free_module(module)
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+    signature = "(float*, float, float, float*, void*)"
+    consumer = tmp_path / "consumer.cu"
+    consumer.write_text(
+        "".join(
+            f'extern "C" __device__ void {name}{signature};\n'
+            for name in symbols
+        )
+        + 'extern "C" __global__ void caller(float* i, float* o, void* s) {\n'
+        + "".join(f"{name}(i,0,0,o,s);\n" for name in symbols)
+        + "}\n"
+    )
+    ir = consumer.with_suffix(".ltoir")
+    subprocess.run(
+        [
+            nvcc,
+            "-arch=sm_80",
+            "-dc",
+            "-dlto",
+            "--ltoir",
+            str(consumer),
+            "-o",
+            str(ir),
+        ],
+        check=True,
+    )
+    handle = nvjitlink.create(2, ["-arch=sm_80", "-lto"])
+    try:
+        nvjitlink.add_data(
+            handle,
+            nvjitlink.InputType.LTOIR,
+            producer,
+            len(producer),
+            "provider",
+        )
+        nvjitlink.add_file(handle, nvjitlink.InputType.LTOIR, str(ir))
+        nvjitlink.complete(handle)
+    finally:
+        nvjitlink.destroy(handle)

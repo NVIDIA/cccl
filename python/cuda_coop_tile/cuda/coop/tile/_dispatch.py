@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
+from typing import Generic, TypeVar
 
 from cuda.tile import _datatype as datatype
 from cuda.tile._exception import TileTypeError
@@ -28,8 +29,11 @@ _THREAD_CANDIDATES = (256, 128, 64, 32)
 _ONE_ITEM_THREAD_CANDIDATES = (128, 64, 32)
 
 
+_Algorithm_co = TypeVar("_Algorithm_co", bound=str | None, covariant=True)
+
+
 @dataclass(frozen=True)
-class CoopDispatchDecision:
+class CoopDispatchDecision(Generic[_Algorithm_co]):
     """Record a Python validation choice and its diagnostic explanation.
 
     ``block_threads`` gives the block adapter a concrete item count for its
@@ -43,7 +47,7 @@ class CoopDispatchDecision:
     primitive: str
     backend_family: str
     block_threads: int
-    algorithm: str | None
+    algorithm: _Algorithm_co
     rationale: str
     tile_numel: int
     dtype: datatype.DType
@@ -56,7 +60,7 @@ def _env_truthy(name: str) -> bool:
     return value.strip().lower() not in ("", "0", "false", "no", "off")
 
 
-def _trace_dispatch(decision: CoopDispatchDecision) -> None:
+def _trace_dispatch(decision: CoopDispatchDecision[str | None]) -> None:
     if not _env_truthy("CUDA_COOP_TILE_DISPATCH_TRACE"):
         return
     msg = (
@@ -217,7 +221,7 @@ def _dispatch_scan_like(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     """Normalize the Scan algorithm and record a validation topology.
 
     An explicit algorithm sets the initial heuristic family. The environment
@@ -266,7 +270,7 @@ def _dispatch_reduce_like(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     """Normalize the Reduce algorithm before block-adapter validation.
 
     Follow the same explicit-algorithm and environment precedence as Scan,
@@ -323,7 +327,7 @@ def dispatch_exclusive_sum(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_scan_like(
         primitive="exclusive_sum",
         numel=numel,
@@ -337,7 +341,7 @@ def dispatch_inclusive_sum(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_scan_like(
         primitive="inclusive_sum",
         numel=numel,
@@ -351,7 +355,7 @@ def dispatch_exclusive_scan(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_scan_like(
         primitive="exclusive_scan",
         numel=numel,
@@ -365,7 +369,7 @@ def dispatch_inclusive_scan(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_scan_like(
         primitive="inclusive_scan",
         numel=numel,
@@ -379,7 +383,7 @@ def dispatch_sum(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_reduce_like(
         primitive="sum",
         numel=numel,
@@ -393,7 +397,7 @@ def dispatch_reduce(
     numel: int,
     dtype: datatype.DType,
     requested_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str]:
     return _dispatch_reduce_like(
         primitive="reduce",
         numel=numel,
@@ -407,7 +411,7 @@ def dispatch_histogram_256(
     numel: int,
     dtype: datatype.DType,
     bins: int,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     return dispatch_histogram(
         numel=numel,
         dtype=dtype,
@@ -422,7 +426,7 @@ def dispatch_histogram(
     dtype: datatype.DType,
     bins: int,
     primitive: str = "histogram",
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     if isinstance(bins, bool) or not isinstance(bins, int):
         raise TileTypeError(f"coop.{primitive} bins must be an int")
     if bins <= 0:
@@ -461,7 +465,7 @@ def dispatch_merge_sort_keys(
     dtype: datatype.DType,
     descending: bool,
     valid_items: int | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     del descending
     del valid_items
     backend, rationale = _default_backend_for_numel(numel)
@@ -490,7 +494,7 @@ def dispatch_merge_sort_pairs(
     value_dtype: datatype.DType,
     descending: bool,
     valid_items: int | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     del value_dtype
     del descending
     del valid_items
@@ -518,7 +522,7 @@ def dispatch_radix_sort_keys(
     numel: int,
     dtype: datatype.DType,
     inner_scan_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     if inner_scan_algorithm == "warp_scans":
         backend = "warp_like"
         rationale = "inner_scan_algorithm requests warp scan backend"
@@ -551,7 +555,7 @@ def dispatch_radix_sort_pairs(
     key_dtype: datatype.DType,
     value_dtype: datatype.DType,
     inner_scan_algorithm: str | None,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     del value_dtype
     if inner_scan_algorithm == "warp_scans":
         backend = "warp_like"
@@ -584,7 +588,7 @@ def dispatch_topk_keys(
     primitive: str,
     numel: int,
     dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     block_threads = _select_one_item_block_threads(
@@ -610,7 +614,7 @@ def dispatch_topk_pairs(
     numel: int,
     key_dtype: datatype.DType,
     value_dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     del value_dtype
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
@@ -636,7 +640,7 @@ def dispatch_discontinuity(
     primitive: str,
     numel: int,
     dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     preferred_threads = _preferred_threads(backend, numel)
@@ -662,7 +666,7 @@ def dispatch_adjacent_difference_subtract_left(
     *,
     numel: int,
     dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     preferred_threads = _preferred_threads(backend, numel)
@@ -688,7 +692,7 @@ def dispatch_adjacent_difference_subtract_right(
     *,
     numel: int,
     dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     preferred_threads = _preferred_threads(backend, numel)
@@ -741,7 +745,7 @@ def dispatch_exchange_striped_to_blocked(
     numel: int,
     dtype: datatype.DType,
     block_threads: int,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     _validate_exchange_topology(
@@ -769,7 +773,7 @@ def dispatch_exchange_blocked_to_striped(
     numel: int,
     dtype: datatype.DType,
     block_threads: int,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     _validate_exchange_topology(
@@ -798,7 +802,7 @@ def dispatch_shuffle(
     numel: int,
     dtype: datatype.DType,
     mode: str,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     """Choose a validation width for the requested Shuffle overload.
 
     Offset and Rotate require one item per thread and therefore an extent
@@ -850,7 +854,7 @@ def dispatch_radix_rank(
     *,
     numel: int,
     dtype: datatype.DType,
-) -> CoopDispatchDecision:
+) -> CoopDispatchDecision[str | None]:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     preferred_threads = _preferred_threads(backend, numel)
