@@ -1175,3 +1175,49 @@ def test_scan_constant_must_fit_target_dtype(
     array = _FakeCudaArray((32,), typestr)
     with pytest.raises(TileTypeError, match="prefix_value"):
         _get_final_ir(kernel._pyfunc, (array, array), default_tile_context)
+
+
+@pytest.mark.link
+@pytest.mark.parametrize("sign", [-1, 1])
+@pytest.mark.parametrize(
+    "dtype,finite,overflow,max_bits",
+    [
+        ("float16", 65519, 65520, 0x7BFF),
+        (
+            "bfloat16",
+            float.fromhex("0x1.fefffffffffffp127"),
+            float.fromhex("0x1.ffp127"),
+            0x7F7F,
+        ),
+        (
+            "float32",
+            3.4028235e38,
+            float.fromhex("0x1.ffffffp127"),
+            0x7F7FFFFF,
+        ),
+        (
+            "float64",
+            2**1024 - 2**970 - 1,
+            2**1024 - 2**970,
+            0x7FEFFFFFFFFFFFFF,
+        ),
+    ],
+    ids=["float16", "bfloat16", "float32", "float64"],
+)
+def test_scan_seed_at_round_to_infinity_boundary(
+    dtype, finite, overflow, max_bits, sign
+):
+    from cuda.tile import _datatype
+    from cuda.tile._exception import TileTypeError
+    from cuda.tile._ir2bytecode import _constant_to_bytes
+
+    from cuda.coop.tile._lowerings import _validate_numeric_constant
+
+    target = getattr(_datatype, dtype)
+    control = {"primitive": "inclusive_sum", "name": "prefix_value"}
+    value = _validate_numeric_constant(sign * finite, target, **control)
+    encoded = _constant_to_bytes(value, target)
+    sign_bit = (1 << (target.bitwidth - 1)) if sign < 0 else 0
+    assert int.from_bytes(encoded, "little") == sign_bit | max_bits
+    with pytest.raises(TileTypeError, match="prefix_value"):
+        _validate_numeric_constant(sign * overflow, target, **control)

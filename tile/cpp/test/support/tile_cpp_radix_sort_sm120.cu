@@ -35,7 +35,7 @@ __tile_global__ void radix_sort_kernel(
 {
   auto keys_span        = ct::tensor_span{keys_input, ct::shape<tile_size>{}};
   auto values_span      = ct::tensor_span{values_input, ct::shape<tile_size>{}};
-  auto full_keys_span   = ct::tensor_span{full_keys_output, ct::shape<tile_size>{}};
+  auto full_keys_span   = ct::tensor_span{full_keys_output, ct::shape<2 * tile_size>{}};
   auto scalar_bits_span = ct::tensor_span{scalar_bits_output, ct::shape<tile_size>{}};
   auto tile_bits_span   = ct::tensor_span{tile_bits_output, ct::shape<tile_size>{}};
   auto pair_keys_span   = ct::tensor_span{pair_keys_output, ct::shape<tile_size>{}};
@@ -68,7 +68,12 @@ __tile_global__ void radix_sort_kernel(
                                           ::cuda::coop::tile::scan_algorithm::raking,
                                           ::cuda::coop::tile::radix_smem_config::eight_byte>{});
 
+  // A legacy spelling pins a different declaration argument for the same bank width.
+  auto alias_keys =
+    ::cuda::coop::tile::detail::radix_sort_keys_foreign<tile_size, unsigned int, 0, 4, 1, "warp_scans", "4", "u32">(
+      keys, 0, 32);
   full_keys_view.store(full_keys, 0);
+  full_keys_view.store(alias_keys, 1);
   scalar_bits_view.store(scalar_bits, 0);
   tile_bits_view.store(tile_bits, 0);
   pair_keys_view.store(pair_keys, 0);
@@ -117,7 +122,7 @@ int main()
     values[i] = static_cast<unsigned long long>(i);
   }
 
-  std::vector<unsigned int> full_keys_output(tile_size);
+  std::vector<unsigned int> full_keys_output(2 * tile_size);
   std::vector<unsigned int> scalar_bits_output(tile_size);
   std::vector<unsigned int> tile_bits_output(tile_size);
   std::vector<unsigned int> pair_keys_output(tile_size);
@@ -132,7 +137,7 @@ int main()
   unsigned long long* device_pair_values_output = nullptr;
 
   if (cudaMalloc(&device_keys, key_bytes) != cudaSuccess || cudaMalloc(&device_values, value_bytes) != cudaSuccess
-      || cudaMalloc(&device_full_keys_output, key_bytes) != cudaSuccess
+      || cudaMalloc(&device_full_keys_output, 2 * key_bytes) != cudaSuccess
       || cudaMalloc(&device_scalar_bits_output, key_bytes) != cudaSuccess
       || cudaMalloc(&device_tile_bits_output, key_bytes) != cudaSuccess
       || cudaMalloc(&device_pair_keys_output, key_bytes) != cudaSuccess
@@ -169,7 +174,7 @@ int main()
     return EXIT_FAILURE;
   }
 
-  if (!check_cuda(cudaMemcpy(full_keys_output.data(), device_full_keys_output, key_bytes, cudaMemcpyDeviceToHost))
+  if (!check_cuda(cudaMemcpy(full_keys_output.data(), device_full_keys_output, 2 * key_bytes, cudaMemcpyDeviceToHost))
       || !check_cuda(cudaMemcpy(scalar_bits_output.data(), device_scalar_bits_output, key_bytes, cudaMemcpyDeviceToHost))
       || !check_cuda(cudaMemcpy(tile_bits_output.data(), device_tile_bits_output, key_bytes, cudaMemcpyDeviceToHost))
       || !check_cuda(cudaMemcpy(pair_keys_output.data(), device_pair_keys_output, key_bytes, cudaMemcpyDeviceToHost))
@@ -194,10 +199,10 @@ int main()
   for (size_t i = 0; i < tile_size; ++i)
   {
     const auto source_index = pair_values_output[i];
-    if (full_keys_output[i] != expected_full[i] || scalar_bits_output[i] != expected_bits[i]
-        || tile_bits_output[i] != expected_bits[i] || scalar_bits_output[i] != tile_bits_output[i]
-        || source_index != expected_pair_order[i] || source_index >= tile_size
-        || pair_keys_output[i] != keys[source_index])
+    if (full_keys_output[i] != expected_full[i] || full_keys_output[tile_size + i] != expected_full[i]
+        || scalar_bits_output[i] != expected_bits[i] || tile_bits_output[i] != expected_bits[i]
+        || scalar_bits_output[i] != tile_bits_output[i] || source_index != expected_pair_order[i]
+        || source_index >= tile_size || pair_keys_output[i] != keys[source_index])
     {
       std::cerr
         << "Radix Sort mismatch at " << i << ": full=" << full_keys_output[i] << " expected_full=" << expected_full[i]

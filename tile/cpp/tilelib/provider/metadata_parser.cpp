@@ -1725,7 +1725,7 @@ PrimitiveSpec make_radix_sort_spec(
   spec.radix_bits           = static_cast<int>(radix_bits);
   spec.memoize_outer_scan   = memoize_outer_scan != 0;
   spec.inner_scan_algorithm = inner_scan_algorithm;
-  spec.smem_config          = smem_config == "8" || smem_config == "eight_byte" ? "eight_byte" : "four_byte";
+  spec.smem_config          = smem_config;
   return spec;
 }
 

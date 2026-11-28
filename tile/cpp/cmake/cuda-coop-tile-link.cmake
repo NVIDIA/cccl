@@ -43,6 +43,7 @@ function(cuda_coop_tile_link target)
     VERBATIM
   )
   add_custom_target("${_dependency_target}" DEPENDS "${_stamp}")
+  add_dependencies("${_dependency_target}" cuda-coop-tile::tile)
   add_dependencies("${target}" "${_dependency_target}")
   target_compile_options(
     "${target}"

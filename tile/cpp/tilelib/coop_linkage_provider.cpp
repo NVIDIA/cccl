@@ -48,6 +48,7 @@ using cuda::coop::tile::detail::provider::artifact_identity;
 using cuda::coop::tile::detail::provider::bind_call_request;
 using cuda::coop::tile::detail::provider::bundle_cache_limit;
 using cuda::coop::tile::detail::provider::CallMetadata;
+using cuda::coop::tile::detail::provider::catalog_identity;
 using cuda::coop::tile::detail::provider::clear_cache_if_at_limit;
 using cuda::coop::tile::detail::provider::compile_source_to_ltoir;
 using cuda::coop::tile::detail::provider::declaration_symbol_matches_family;
@@ -416,7 +417,8 @@ std::string make_impl_symbol(const FamilyDescriptor& entry, const CallMetadata& 
   {
     return {};
   }
-  return std::string(entry.impl_symbol) + "__lpv4_" + hex_u64(fnv1a_hash(artifact_identity(*meta.request)));
+  return std::string(entry.impl_symbol) + "__lpv4_"
+       + hex_u64(fnv1a_hash(catalog_identity(*meta.request, meta.request->target().sm_arch)));
 }
 
 inline constexpr std::string_view scratch_suffix = "__scratch_";
@@ -472,7 +474,7 @@ bool impl_symbol_matches_admitted_metadata(
   {
     const TargetArchitecture discovery_target{meta.request->target().sm_arch.code, TargetArchitectureFamily::none};
     const std::string discovery = std::string(entry.impl_symbol) + "__lpv4_"
-                                + hex_u64(fnv1a_hash(artifact_identity(*meta.request, discovery_target)));
+                                + hex_u64(fnv1a_hash(catalog_identity(*meta.request, discovery_target)));
     if (impl_symbol_is_specialization_of(value, discovery))
     {
       if (expected)
