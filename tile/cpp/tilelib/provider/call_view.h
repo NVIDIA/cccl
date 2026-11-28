@@ -31,7 +31,7 @@ inline bool valid_string(TileIRStringView value)
 // The compiler owns both records and all arrays they reference. Keep this view
 // inside the callback; copy strings and validated values into LogicalRequest
 // before retaining anything. A missing discovery worker count is represented
-// by zero, so it cannot be treated as a final kernel execution width.
+// by -1 in the SDK and has no concrete execution width yet.
 class DiscoveryCallView
 {
 public:
@@ -106,9 +106,15 @@ public:
     return true;
   }
 
+  bool valid_warp_count() const
+  {
+    const auto warps = context_.num_warps_per_cta;
+    return warps == -1 || (warps >= 1 && warps <= 32);
+  }
+
   int64_t execution_threads() const
   {
-    return context_.num_warps_per_cta > 0 ? context_.num_warps_per_cta * 32 : 0;
+    return valid_warp_count() && context_.num_warps_per_cta > 0 ? context_.num_warps_per_cta * 32 : 0;
   }
 
   TileIRStringView architecture() const
@@ -218,17 +224,26 @@ public:
     return true;
   }
 
+  bool valid_warp_count() const
+  {
+    const auto warps = call_.resolved_execution_context.num_warps_per_cta;
+    // The SDK may leave the enclosing CTA width unspecified for a warp call.
+    return (warps == -1 && has_resolved_warp_scope()) || (warps >= 1 && warps <= 32);
+  }
+
   int64_t execution_threads() const
   {
+    if (!valid_warp_count())
+    {
+      return 0;
+    }
     // A warp-scoped implementation can be selected inside a physically wider
     // CTA, so its execution width is the participant warp rather than the CTA.
     if (call_.resolved_execution_context.scope == TILEIR_EXEC_SCOPE_WARP)
     {
       return 32;
     }
-    return call_.resolved_execution_context.num_warps_per_cta > 0
-           ? call_.resolved_execution_context.num_warps_per_cta * 32
-           : 0;
+    return call_.resolved_execution_context.num_warps_per_cta * 32;
   }
 
   TileIRStringView architecture() const

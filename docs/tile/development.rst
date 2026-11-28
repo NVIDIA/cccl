@@ -129,7 +129,10 @@ queries use the concrete generated wrapper to determine its scratch
 requirements. During discovery, the provider uses NVRTC to compile size
 and alignment probes for candidates whose requirements are absent from
 its cache. The compiler allocates the advertised temporary memory and
-passes it to the selected implementation.
+passes it to the selected implementation. The catalog symbol records the
+advertised size and alignment. Instantiation checks that the resolved
+wrapper fits that allocation, including when the compiler selects a more
+specific architecture after discovery.
 
 Instantiation validates the full batch before probing resources or invoking
 NVRTC. It checks the selected implementations against the resolved target

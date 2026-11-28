@@ -23,6 +23,12 @@ inline constexpr uint64_t resource_query_sentinel   = 0x43554f5052455355ULL;
 inline constexpr uint64_t resource_query_version    = 2;
 inline constexpr size_t resource_query_header_words = 2;
 
+struct ScratchLayout
+{
+  uint64_t bytes;
+  uint64_t alignment;
+};
+
 // Own a validated implementation and the include paths used to compile it.
 // An empty request denotes an unbound or failed call. No compiler-owned string
 // views or operand pointers survive in this record.
@@ -30,6 +36,7 @@ struct CallMetadata
 {
   std::optional<ImplementationSpec> request;
   std::vector<std::string> include_paths;
+  std::optional<ScratchLayout> advertised_scratch;
 };
 
 // Describe the generated wrapper's complete shared-memory allocation.
@@ -72,10 +79,13 @@ using ResourceSourceBuilder = bool (*)(const CallMetadata&, std::string*, std::s
 void append_unique_existing_include_path(
   const std::string& path, std::vector<std::string>* out, std::unordered_set<std::string>* seen);
 [[nodiscard]] bool
+include_paths_contain_cccl_file(const std::vector<std::string>& include_paths, const std::string& relative_path);
+[[nodiscard]] bool
 include_paths_contain_file(const std::vector<std::string>& include_paths, const std::string& relative_path);
 
 [[nodiscard]] size_t seen_artifact_cache_limit();
 [[nodiscard]] size_t bundle_cache_limit();
+[[nodiscard]] uint64_t static_smem_limit_from_env();
 [[nodiscard]] size_t resource_cache_limit();
 [[nodiscard]] TargetArchitecture parse_sm_arch(TileIRStringView architecture);
 [[nodiscard]] int64_t parse_cache_epoch_from_env();
@@ -87,7 +97,7 @@ include_paths_contain_file(const std::vector<std::string>& include_paths, const 
   const std::vector<std::string>& artifact_keys,
   const std::vector<std::string>& include_paths);
 
-[[nodiscard]] bool trace_enabled();
+[[nodiscard]] bool trace_output_enabled();
 void trace_const_params(const TileIRResolvedCall& call, size_t call_index);
 void emit_trace_line(const std::string& line);
 void trace_artifact_event(const char* event, const CallMetadata& meta, const std::string& cache_key);
@@ -97,6 +107,7 @@ void trace_resource_event(
 void trace_resource_query_batch_event(const char* event, TargetArchitecture target_arch, size_t primitive_count);
 void record_nvrtc_compile_counter();
 
+[[nodiscard]] bool nvrtc_supports_architecture(TargetArchitecture arch);
 [[nodiscard]] bool compile_source_to_ltoir(
   const std::string& source,
   const std::string& entry_name,
@@ -117,7 +128,6 @@ void record_nvrtc_compile_counter();
 [[nodiscard]] bool specialize_source_for_bundle(std::string* source, const CallMetadata& meta, size_t fragment_index);
 void split_source_includes_and_body(
   const std::string& source, std::vector<std::string>* out_includes, std::string* out_body);
-[[nodiscard]] std::vector<std::string> collect_bundle_include_paths(const std::vector<CallMetadata>& metas);
 
 [[nodiscard]] bool estimate_primitive_resources(
   RuntimeState* state,

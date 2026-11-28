@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <unordered_set>
 #include <vector>
@@ -103,8 +104,8 @@ template <typename Address>
 
 [[nodiscard]] bool is_cccl_root(const fs::path& path)
 {
-  return is_file_path(path / "cub" / "cub" / "version.cuh") && is_directory_path(path / "libcudacxx" / "include")
-      && is_directory_path(path / "thrust");
+  return is_file_path(path / "cub" / "cub" / "version.cuh")
+      && is_file_path(path / "libcudacxx/include/cuda/__cccl_config") && is_file_path(path / "thrust/thrust/version.h");
 }
 
 void push_unique_existing_path(
@@ -114,8 +115,9 @@ void push_unique_existing_path(
   {
     return;
   }
-  const fs::path normalized = path.lexically_normal();
-  if (!is_directory_path(normalized))
+  std::error_code ec;
+  const fs::path normalized = fs::canonical(path, ec);
+  if (ec || !is_directory_path(normalized))
   {
     return;
   }
@@ -142,7 +144,8 @@ void append_cccl_include_paths(
 {
   for (const fs::path& candidate : {root, root / "include"})
   {
-    if (is_file_path(candidate / "cub" / "version.cuh") && !is_file_path(candidate / "cuda_runtime.h"))
+    if (is_file_path(candidate / "cub/version.cuh") && is_file_path(candidate / "thrust/version.h")
+        && is_file_path(candidate / "cuda/__cccl_config") && !is_file_path(candidate / "cuda_runtime.h"))
     {
       return candidate;
     }
@@ -161,7 +164,18 @@ void append_cccl_include_paths(
       continue;
     }
     std::error_code ec;
-    const fs::path candidate = fs::canonical(value, ec);
+    fs::path candidate = fs::canonical(value, ec);
+    if (!ec && std::string_view(variable) == "CCCL_DIR" && is_file_path(candidate / "cccl-config.cmake")
+        && candidate.filename() == "cccl" && candidate.parent_path().filename() == "cmake")
+    {
+      const fs::path lib = candidate.parent_path().parent_path();
+      if (lib.filename() == "lib" || lib.filename() == "lib64" || lib.filename() == "share")
+      {
+        const fs::path prefix  = lib.parent_path();
+        const fs::path bundled = header_bundle(prefix / "include/cccl");
+        candidate              = bundled.empty() ? prefix : bundled;
+      }
+    }
     if (ec || (!is_cccl_root(candidate) && header_bundle(candidate).empty()))
     {
       return std::string("[LP-HEADERS-001] ") + variable
@@ -190,15 +204,23 @@ void append_selected_cccl_paths(
 {
   // The build-only sidecar supports binary directories outside the checkout.
   // It is never installed or embedded in the provider's distributable artifacts.
-  if (!is_directory_path(provider_dir / "CMakeFiles" / "cuda_coop_tile_provider.dir"))
+  if (!is_directory_path(provider_dir / "CMakeFiles/cuda_coop_tile_provider.dir")
+      && !is_directory_path(provider_dir.parent_path() / "CMakeFiles/cuda_coop_tile_provider.dir"))
   {
     return {};
   }
   std::ifstream source_file(provider_dir / "cuda-coop-tile-cccl-root.txt");
   std::string source_root;
-  if (std::getline(source_file, source_root) && is_cccl_root(source_root))
+  if (std::getline(source_file, source_root))
   {
-    return fs::path(source_root);
+    if (!source_root.empty() && source_root.back() == '\r')
+    {
+      source_root.pop_back();
+    }
+    if (is_cccl_root(source_root))
+    {
+      return fs::path(source_root);
+    }
   }
   return {};
 }
@@ -330,13 +352,12 @@ void append_cuda_include_path(std::vector<std::string>* out, std::unordered_set<
   if (!nvrtc_path.empty())
   {
     const fs::path nvrtc_lib_dir = nvrtc_path.lexically_normal().parent_path();
-    for (fs::path current = nvrtc_lib_dir; !current.empty(); current = current.parent_path())
+    fs::path current             = nvrtc_lib_dir;
+    for (int depth = 0; depth <= 3 && current.has_relative_path(); ++depth, current = current.parent_path())
     {
-      append_cuda_root_include_paths(current, out, seen);
-      const fs::path parent = current.parent_path();
-      if (parent == current)
+      if (toolkit_contains_nvrtc(current, nvrtc_path))
       {
-        break;
+        append_cuda_root_include_paths(current, out, seen);
       }
     }
   }
@@ -359,6 +380,18 @@ void append_cuda_include_path(std::vector<std::string>* out, std::unordered_set<
 // Compare file identity so a toolkit assembled from component symlinks works.
 bool validate_provider_configuration(std::string* out_error)
 {
+  std::string unused_error;
+  if (!out_error)
+  {
+    out_error = &unused_error;
+  }
+  int major = 0;
+  int minor = 0;
+  if (nvrtcVersion(&major, &minor) != NVRTC_SUCCESS || major != 13 || minor != 5)
+  {
+    *out_error = "[LP-TOOLKIT-001] the CUDA 13.5 Tile preview requires NVRTC 13.5";
+    return false;
+  }
   fs::path selected;
   *out_error = configured_cccl_root(&selected);
   if (!out_error->empty())
@@ -487,8 +520,7 @@ std::vector<std::string> resolve_provider_include_paths()
       }
     }
   }
-  append_cuda_include_path(&out, &seen);
-
+  std::vector<std::string> cuda_paths;
   fs::path selected;
   const bool selected_toolkit = configured_cuda_root(&selected).empty() && !selected.empty();
   // Explicit include path env vars are kept as an escape hatch.
@@ -502,16 +534,29 @@ std::vector<std::string> resolve_provider_include_paths()
     for (const std::string& part : split_encoded_path_list(env_val))
     {
       // Python serializes fallback CUDA headers along with the CCCL roots.
-      // The selected toolkit already supplied its CUDA headers above.
-      if (selected_toolkit
-          && (is_file_path(fs::path(part) / "cuda_runtime.h") || is_file_path(fs::path(part) / "nvrtc.h")))
+      // An explicit toolkit owns those headers; guesses run last.
+      if (is_file_path(fs::path(part) / "cuda_runtime.h") || is_file_path(fs::path(part) / "nvrtc.h"))
       {
+        if (!selected_toolkit)
+        {
+          cuda_paths.push_back(part);
+        }
         continue;
       }
       push_unique_existing_path(part, &out, &seen);
     }
   }
 
+  if (!include_paths_contain_file(out, "cub/version.cuh") || !include_paths_contain_file(out, "thrust/version.h")
+      || !include_paths_contain_file(out, "cuda/__cccl_config"))
+  {
+    return {};
+  }
+  for (const auto& path : cuda_paths)
+  {
+    push_unique_existing_path(path, &out, &seen);
+  }
+  append_cuda_include_path(&out, &seen);
   return out;
 }
 
@@ -519,6 +564,18 @@ void append_unique_existing_include_path(
   const std::string& path, std::vector<std::string>* out, std::unordered_set<std::string>* seen)
 {
   push_unique_existing_path(path, out, seen);
+}
+
+bool include_paths_contain_cccl_file(const std::vector<std::string>& include_paths, const std::string& relative_path)
+{
+  for (const fs::path path : include_paths)
+  {
+    if (!is_file_path(path / "cuda_runtime.h") && !is_file_path(path / "nvrtc.h") && is_file_path(path / relative_path))
+    {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool include_paths_contain_file(const std::vector<std::string>& include_paths, const std::string& relative_path)

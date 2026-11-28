@@ -105,8 +105,7 @@ must name a CCCL source checkout or a header bundle containing ``cub``,
 ``thrust``, and ``cuda`` directories, directly or under ``include``. An invalid
 explicit root produces an error.
 
-These aliases apply to the provider's header resolution. In particular, an
-exported ``CCCL_DIR`` naming a CMake package configuration directory is not a
-header root. Unset such generic overrides to use the installed bundle, or set
-``CUDA_COOP_CCCL_ROOT`` to the intended headers. The CMake target supplies the
-C++ frontend's include paths separately.
+For a conventional CMake installation, ``CCCL_DIR`` can also name
+``<prefix>/lib/cmake/cccl`` (or its ``lib64`` or ``share`` equivalent).
+The provider finds the matching headers under that prefix. The CMake target
+supplies the C++ frontend's include paths separately.

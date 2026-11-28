@@ -183,6 +183,14 @@ def _load_lowerings_with_cuda_tile_stubs(monkeypatch, tile_library_path=None):
     for name, bitwidth in dtype_bits.items():
         setattr(datatype, name, _DType(name, bitwidth))
 
+    def integer_info(dtype):
+        signed = dtype.name.startswith("int")
+        return types.SimpleNamespace(
+            min=-(1 << (dtype.bitwidth - 1)) if signed else 0,
+            max=(1 << (dtype.bitwidth - int(signed))) - 1,
+        )
+
+    datatype.IntegerInfo = integer_info
     exception = types.ModuleType("cuda.tile._exception")
 
     class TileTypeError(TypeError):
@@ -831,10 +839,14 @@ def test_provider_include_paths_prefer_explicit_cccl_root(
     monkeypatch, tmp_path
 ):
     cccl_root = tmp_path / "cccl"
-    for relative in ("thrust", "cub", "libcudacxx/include"):
-        (cccl_root / relative).mkdir(parents=True)
-    (cccl_root / "cub/cub").mkdir()
-    (cccl_root / "cub/cub/version.cuh").write_text("", encoding="utf-8")
+    for marker in (
+        "cub/cub/version.cuh",
+        "thrust/thrust/version.h",
+        "libcudacxx/include/cuda/__cccl_config",
+    ):
+        path = cccl_root / marker
+        path.parent.mkdir(parents=True)
+        path.touch()
     for header in (
         "block/block_adjacent_difference.cuh",
         "block/block_discontinuity.cuh",
@@ -888,6 +900,13 @@ def test_provider_lowering_exports_encoded_include_paths_once(
     )
 
     assert records
+    assert os.environ[lowerings._PROVIDER_INCLUDE_PATH_ENV] == (
+        lowerings._PROVIDER_INCLUDE_PATH_SEPARATOR.join(includes)
+    )
+
+    monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(tmp_path / "changed-root"))
+    includes[0] = str(tmp_path / "changed-root")
+    lowerings._ensure_provider_include_paths()
     assert os.environ[lowerings._PROVIDER_INCLUDE_PATH_ENV] == (
         lowerings._PROVIDER_INCLUDE_PATH_SEPARATOR.join(includes)
     )
@@ -1783,6 +1802,7 @@ def test_unary_and_histogram_lowerings_emit_provider_requests(
         (1, None, None, "memoize_outer_scan must be a bool"),
         (None, "invalid", None, "inner_scan_algorithm must be one of"),
         (None, None, 16, "smem_config must be one of"),
+        (None, None, 4.0, "smem_config must be one of"),
     ],
 )
 def test_radix_rank_keys_policy_controls(
@@ -1906,3 +1926,57 @@ def test_histogram_rejects_unsupported_bin_controls(
     samples = _Var("samples", _TileType(dtype.uint8, (128,)))
     with pytest.raises(TypeError, match="bins must be"):
         lowerings.histogram_impl(samples, _Const(bins), _Const(None))
+
+
+@pytest.mark.parametrize("methods", [False, True])
+@pytest.mark.parametrize(
+    "dtype_name,value",
+    [
+        ("int8", 128),
+        ("uint16", -1),
+        ("int64", -(2**63) - 1),
+        ("uint64", 2**64),
+        ("float16", -65505),
+        ("bfloat16", 3.4e38),
+        ("float32", 1e40),
+        ("float64", 10**400),
+    ],
+)
+def test_scan_rejects_unrepresentable_seed(
+    monkeypatch, tmp_path, methods, dtype_name, value
+):
+    lowerings, datatype, _ = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    x = _Var("x", _TileType(getattr(datatype, dtype_name), (32,)))
+    with pytest.raises(lowerings.TileTypeError, match="prefix_value"):
+        lowerings.inclusive_sum_impl(
+            x,
+            _Const(None if methods else value),
+            _Const(None),
+            _Const(("prefix_value", value) if methods else None),
+        )
+
+
+@pytest.mark.parametrize("value", [-(2**31) - 1, 2**31])
+def test_i32_scalar_operands_reject_overflow(monkeypatch, tmp_path, value):
+    lowerings, datatype, _ = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    keys = _Var("keys", _TileType(datatype.int8, (64,)))
+    with pytest.raises(lowerings.TileTypeError, match="valid_items"):
+        lowerings.merge_sort_keys_impl(
+            keys, _Const(False), _Const(value), _Const(127), _Const(None)
+        )
+
+
+def test_large_extent_fails_before_emitting_a_call(monkeypatch, tmp_path):
+    lowerings, datatype, records = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    keys = _Var("keys", _TileType(datatype.int8, (2**31,)))
+    with pytest.raises(lowerings.TileTypeError, match="32-bit"):
+        lowerings.inclusive_sum_impl(
+            keys, _Const(None), _Const(None), _Const(None)
+        )
+    assert not records

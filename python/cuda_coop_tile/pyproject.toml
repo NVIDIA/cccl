@@ -92,7 +92,12 @@ reproducible = true
 
 [tool.scikit-build.sdist]
 cmake = true
-exclude = [".venv", "build", ".cache", ".pytest_cache", "**/__pycache__"]
+exclude = [
+  ".venv", "build", ".cache", ".pytest_cache", "__pycache__", "*.pyc", ".mypy_cache", ".ruff_cache",
+  "CMakeFiles", "CMakeCache.txt", "LinkageProviderAPI.h",
+  "TileIRBytecodeBuilder.*", "ImplCatalogBuilder.h", "TileLinkageProvider.h",
+  "cuda-tile-translate", "cuda-tile-translate.exe",
+]
 
 [tool.scikit-build.sdist.force-include]
 "../../tile" = "_tile"
@@ -100,12 +105,6 @@ exclude = [".venv", "build", ".cache", ".pytest_cache", "**/__pycache__"]
 "../../thrust/thrust" = "_cccl/thrust/thrust"
 "../../libcudacxx/include/cuda" = "_cccl/libcudacxx/include/cuda"
 "../../libcudacxx/include/nv" = "_cccl/libcudacxx/include/nv"
-"../../lib/cmake/cccl" = "_cccl/lib/cmake/cccl"
-"../../lib/cmake/cub" = "_cccl/lib/cmake/cub"
-"../../lib/cmake/libcudacxx" = "_cccl/lib/cmake/libcudacxx"
-"../../lib/cmake/thrust" = "_cccl/lib/cmake/thrust"
-"../../cmake/CCCLInstallRules.cmake" = "_cccl/cmake/CCCLInstallRules.cmake"
-"../../cmake/install" = "_cccl/cmake/install"
 "../../LICENSE" = "_cccl/LICENSE"
 "../../cub/LICENSE.TXT" = "_cccl/cub/LICENSE.TXT"
 "../../libcudacxx/LICENSE.TXT" = "_cccl/libcudacxx/LICENSE.TXT"
@@ -127,6 +126,8 @@ python_version = "3.11"
 [[tool.mypy.overrides]]
 module = [
   "cuda.pathfinder.*",
+  "cuda.tile",
+  "cuda.tile.*",
   "numpy",
   "numpy.*",
 ]

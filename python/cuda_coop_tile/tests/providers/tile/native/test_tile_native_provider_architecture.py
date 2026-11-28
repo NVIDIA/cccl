@@ -3,10 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import re
+import shutil
 
 import pytest
 
 from .harness import (
+    CCCL_ROOT,
     SCAN_DECL,
     TILEIR_LP_CANDIDATE_PROVIDER,
     TILEIR_LP_ERROR,
@@ -161,6 +164,20 @@ def test_native_provider_rejects_missing_and_malformed_target_spellings(
         assert result == TILEIR_LP_ERROR_INVALID_ARGUMENT
         assert catalog == b""
         assert error is None
+        assert keepalive
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+
+@pytest.mark.parametrize("arch", ["sm_10", "sm_999", "sm_80f"])
+def test_native_provider_reports_unsupported_nvrtc_target(monkeypatch, arch):
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    instance = _create_provider(lib)
+    try:
+        request, keepalive = _scan_discovery_request(arch)
+        result, catalog, error = _provide_impls_result(instance, request)
+        assert result == TILEIR_LP_ERROR and not catalog
+        assert "[LP-TARGET-001]" in error.details
         assert keepalive
     finally:
         instance.vtable.destroy(instance.handle)
@@ -340,7 +357,10 @@ def test_native_provider_mixed_architecture_batch_fails_before_nvrtc(
 
 def test_provider_accepts_generic_discovery_hash_for_late_family_refinement(
     monkeypatch,
+    tmp_path,
 ):
+    trace_file = tmp_path / "scratch-trace.txt"
+    monkeypatch.setenv("CUDA_COOP_TILE_PROVIDER_TRACE_FILE", str(trace_file))
     lib, _ = _load_provider_or_skip(monkeypatch)
     instance = _create_provider(lib)
     try:
@@ -387,7 +407,64 @@ def test_provider_accepts_generic_discovery_hash_for_late_family_refinement(
         assert captured is None
         assert module
         instance.vtable.free_module(module)
+        assert (
+            "resource_query_cache_hit sm=sm_90 primitives=1"
+            in trace_file.read_text()
+        )
         assert discovery_keepalive and call_keepalive
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+
+def test_discovery_scratch_survives_a_header_root_change(monkeypatch, tmp_path):
+    # Model an updated CUB policy with a larger TempStorage allocation.
+    grown = tmp_path / "cccl"
+    shutil.copytree(CCCL_ROOT / "cub/cub", grown / "cub/cub")
+    for component in ("libcudacxx", "thrust"):
+        (grown / component).symlink_to(
+            CCCL_ROOT / component, target_is_directory=True
+        )
+    header = grown / "cub/cub/block/block_scan.cuh"
+    original = header.read_text()
+    alias = "using TempStorage = Uninitialized<_TempStorage>;"
+    assert original.count(alias) == 1
+    header.write_text(
+        original.replace(
+            alias,
+            "struct TempStorage : Uninitialized<_TempStorage> "
+            "{ char extra[128]; };",
+        )
+    )
+
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    instance = _create_provider(lib)
+    try:
+        discovery, keepalive = _scan_discovery_request("sm_90")
+        pattern = (
+            _scan_impl_symbol(1, "f32", architecture="sm_90").encode()
+            + rb"__scratch_[0-9]+x[0-9]+"
+        )
+        symbols = []
+        for root in (CCCL_ROOT, grown):
+            monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(root))
+            (symbol,) = re.findall(pattern, _provide_impls(instance, discovery))
+            symbols.append(symbol.decode())
+        assert symbols[0] != symbols[1]
+
+        # Warm the refined bundle using the larger allocation, then try the
+        # original catalog row against the same headers and refined target.
+        for symbol in reversed(symbols):
+            call, kept = _resolved_scan_call(
+                1, "f32", impl_symbol=symbol, architecture="sm_90a"
+            )
+            result, module, error = _instantiate_result(instance, [call])
+            if symbol == symbols[1]:
+                assert result == TILEIR_LP_SUCCESS and module
+                instance.vtable.free_module(module)
+            else:
+                assert result == TILEIR_LP_ERROR and not module
+                assert "[LP-SCRATCH-001]" in error.details
+            assert kept and keepalive
     finally:
         instance.vtable.destroy(instance.handle)
 

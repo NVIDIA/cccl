@@ -5,7 +5,8 @@
 @PACKAGE_INIT@
 
 if (NOT TARGET cuda-coop-tile::tile)
-  set_and_check(_tile_include "@PACKAGE_CUDA_COOP_TILE_INSTALL_INCLUDE_DIR@")
+  set(_tile_include "@PACKAGE_CUDA_COOP_TILE_INSTALL_INCLUDE_DIR@")
+  set(_tile_cccl_include "@PACKAGE__cccl_include_dir@")
   set(_tile_library "@PACKAGE_CUDA_COOP_TILE_INSTALL_LIBRARY_DIR@/cuda_coop_tile.tilelib")
   set(_tile_library_override FALSE)
   if (DEFINED ENV{CUDA_COOP_TILE_LIBRARY_PATH} AND NOT "$ENV{CUDA_COOP_TILE_LIBRARY_PATH}" STREQUAL "")
@@ -17,10 +18,12 @@ if (NOT TARGET cuda-coop-tile::tile)
     set(cuda-coop-tile_NOT_FOUND_MESSAGE "Missing cuda-coop-tile library: ${_tile_library}")
     return()
   endif()
-  foreach(_header cuda/coop/tile.cuh cccl/cuda/functional cccl/cuda/std/functional cccl/cub/version.cuh)
-    if (NOT EXISTS "${_tile_include}/${_header}")
+  foreach(_header "${_tile_include}/cuda/coop/tile.cuh" "${_tile_cccl_include}/cuda/functional"
+                  "${_tile_cccl_include}/cuda/std/functional" "${_tile_cccl_include}/cub/version.cuh"
+                  "${_tile_cccl_include}/thrust/version.h")
+    if (NOT EXISTS "${_header}" OR IS_DIRECTORY "${_header}")
       set(cuda-coop-tile_FOUND FALSE)
-      set(cuda-coop-tile_NOT_FOUND_MESSAGE "Missing cuda-coop-tile header: ${_tile_include}/${_header}")
+      set(cuda-coop-tile_NOT_FOUND_MESSAGE "Missing cuda-coop-tile header: ${_header}")
       return()
     endif()
   endforeach()
@@ -49,7 +52,7 @@ if (NOT TARGET cuda-coop-tile::tile)
   endif()
   add_library(cuda-coop-tile::tile INTERFACE IMPORTED)
   set_property(TARGET cuda-coop-tile::tile PROPERTY CUDA_COOP_TILE_LIBRARY "${_tile_library}")
-  target_include_directories(cuda-coop-tile::tile INTERFACE "${_tile_include}/cccl" "${_tile_include}")
+  target_include_directories(cuda-coop-tile::tile INTERFACE "${_tile_include}" "${_tile_cccl_include}")
   target_compile_features(cuda-coop-tile::tile INTERFACE cuda_std_20)
   target_compile_options(cuda-coop-tile::tile INTERFACE
     "$<$<COMPILE_LANGUAGE:CUDA>:--enable-tile>"

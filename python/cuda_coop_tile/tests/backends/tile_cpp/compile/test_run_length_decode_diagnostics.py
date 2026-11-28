@@ -21,8 +21,7 @@ CASES = (
         "auto result = coop::run_length_decode_with_offsets<16>("
         "ints, run_lengths); "
         "(void) result;",
-        "Run-Length Decode expects a positive decoded tile size "
-        "divisible by 32",
+        "decoded_tile_extent",
         id="rld-decoded-subwarp",
     ),
     pytest.param(
@@ -78,7 +77,7 @@ CASES = (
             "auto result = coop::run_length_decode<0>(ints, "
             "run_lengths); (void) result;"
         ),
-        "expects a positive decoded tile size divisible by 32",
+        "decoded_tile_extent",
         id="run_length_decode-06",
     ),
     pytest.param(

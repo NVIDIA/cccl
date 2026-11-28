@@ -16,6 +16,18 @@ concept can_sum = requires(ct::tile<T, ct::shape<64>> input) { coop::sum(input);
 template <typename T, typename Op>
 concept can_reduce = requires(ct::tile<T, ct::shape<64>> input, Op op) { coop::reduce(input, op); };
 
+template <size_t N>
+concept can_histogram = requires(ct::tile<unsigned char, ct::shape<64>> input) { coop::histogram<N>(input); };
+
+template <size_t N>
+concept can_decode = requires(ct::tile<int, ct::shape<64>> values, ct::tile<unsigned, ct::shape<64>> lengths) {
+  coop::run_length_decode<N>(values, lengths);
+  coop::run_length_decode_with_offsets<N>(values, lengths);
+};
+
+static_assert(can_histogram<64> && !can_histogram<96>);
+static_assert(can_decode<64> && !can_decode<96> && !can_decode<16>);
+static_assert(can_sum<char>);
 static_assert(can_sum<int> && can_sum<long> && can_sum<unsigned long>);
 static_assert(can_sum<__half> && can_sum<__nv_bfloat16>);
 static_assert(!can_sum<bool>);

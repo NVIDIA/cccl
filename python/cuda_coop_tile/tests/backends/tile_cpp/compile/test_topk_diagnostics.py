@@ -10,6 +10,12 @@ from ..support.frontend import assert_cpp_api_rejects
 
 CASES = (
     pytest.param(
+        "auto result = coop::topk_min_pairs(ints, short_run_lengths, 8); "
+        "(void) result;",
+        "TopK key and value tiles must have matching extents",
+        id="topk-mixed-extents",
+    ),
+    pytest.param(
         "ct::tile<int, ct::shape<16>> values{}; "
         "auto result = coop::topk_max_pairs(values, values, 8); "
         "(void) result;",

@@ -32,7 +32,9 @@ cannot also appear in ``methods``. Unknown method keys are errors. Numeric
 runtime controls convert to the required dtype; integer controls use signed
 32-bit values, except Run Length Decode offsets, which use the unsigned length
 dtype. For integer data, constant seeds and padding keys must be integers, not
-floating-point values or booleans. Invalid constant controls fail during
+floating-point values or booleans. Constants must fit the destination integer
+range, and finite floating-point seeds and padding keys must fit the finite
+range of the destination dtype. Invalid constant controls fail during
 compilation; runtime controls must satisfy each family's documented bounds.
 
 Importing this package also exposes the C++ configuration helpers without

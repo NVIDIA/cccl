@@ -249,6 +249,11 @@ def make_cpp_frontend_stubs(include: Path) -> None:
         ),
         encoding="utf-8",
     )
+    (include / "cuda" / "std" / "cstddef").write_text(
+        "#pragma once\n#include <cstddef>\n"
+        "namespace cuda::std { using ::std::size_t; }\n",
+        encoding="utf-8",
+    )
     (include / "cuda" / "std" / "functional").write_text(
         "#pragma once\n#include <cuda/functional>\n",
         encoding="utf-8",
@@ -261,6 +266,7 @@ def make_cpp_frontend_stubs(include: Path) -> None:
             namespace cuda::std {
             using ::std::is_convertible_v;
             using ::std::is_integral_v;
+            using ::std::is_signed_v;
             using ::std::is_same_v;
             using ::std::is_void_v;
             using ::std::type_identity_t;

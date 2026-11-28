@@ -24,8 +24,10 @@ namespace coop = cuda::coop::tile;
 template <size_t N, size_t Threads>
 [[cutile::hint(0, num_worker_warps_per_cta = Threads / 32)]]
 __tile_global__ void merge_sort_kernel(
-  unsigned* input_keys,
-  unsigned long long* input_values,
+  const unsigned* input_keys,
+  const unsigned long long* input_values,
+  unsigned* preserved_keys,
+  unsigned long long* preserved_values,
   unsigned* full_keys,
   unsigned* pair_keys,
   unsigned long long* pair_values,
@@ -50,8 +52,8 @@ __tile_global__ void merge_sort_kernel(
   ct::partition_view{ct::tensor_span{partial_pair_keys, ct::shape<N>{}}, ct::shape<N>{}}.store(partial_sorted_keys, 0);
   ct::partition_view{ct::tensor_span{partial_pair_values, ct::shape<N>{}}, ct::shape<N>{}}.store(
     partial_sorted_values, 0);
-  ct::partition_view{ct::tensor_span{input_keys, ct::shape<N>{}}, ct::shape<N>{}}.store(keys, 0);
-  ct::partition_view{ct::tensor_span{input_values, ct::shape<N>{}}, ct::shape<N>{}}.store(values, 0);
+  ct::partition_view{ct::tensor_span{preserved_keys, ct::shape<N>{}}, ct::shape<N>{}}.store(keys, 0);
+  ct::partition_view{ct::tensor_span{preserved_values, ct::shape<N>{}}, ct::shape<N>{}}.store(values, 0);
 }
 
 bool check_cuda(cudaError_t status)
@@ -89,7 +91,11 @@ bool run_case()
   unsigned *device_keys = nullptr, *device_full = nullptr, *device_pair_keys = nullptr;
   unsigned *device_partial = nullptr, *device_partial_pair_keys = nullptr;
   unsigned long long *device_values = nullptr, *device_pair_values = nullptr, *device_partial_pair_values = nullptr;
-  if (!check_cuda(cudaMalloc(&device_keys, key_bytes)) || !check_cuda(cudaMalloc(&device_full, key_bytes))
+  unsigned* device_preserved_keys             = nullptr;
+  unsigned long long* device_preserved_values = nullptr;
+  if (!check_cuda(cudaMalloc(&device_preserved_keys, key_bytes))
+      || !check_cuda(cudaMalloc(&device_preserved_values, value_bytes))
+      || !check_cuda(cudaMalloc(&device_keys, key_bytes)) || !check_cuda(cudaMalloc(&device_full, key_bytes))
       || !check_cuda(cudaMalloc(&device_pair_keys, key_bytes)) || !check_cuda(cudaMalloc(&device_partial, key_bytes))
       || !check_cuda(cudaMalloc(&device_partial_pair_keys, key_bytes))
       || !check_cuda(cudaMalloc(&device_values, value_bytes))
@@ -103,6 +109,8 @@ bool run_case()
   merge_sort_kernel<N, Threads><<<1, 1>>>(
     device_keys,
     device_values,
+    device_preserved_keys,
+    device_preserved_values,
     device_full,
     device_pair_keys,
     device_pair_values,
@@ -118,8 +126,8 @@ bool run_case()
       || !check_cuda(cudaMemcpy(partial_pair_keys.data(), device_partial_pair_keys, key_bytes, cudaMemcpyDeviceToHost))
       || !check_cuda(
         cudaMemcpy(partial_pair_values.data(), device_partial_pair_values, value_bytes, cudaMemcpyDeviceToHost))
-      || !check_cuda(cudaMemcpy(preserved_keys.data(), device_keys, key_bytes, cudaMemcpyDeviceToHost))
-      || !check_cuda(cudaMemcpy(preserved_values.data(), device_values, value_bytes, cudaMemcpyDeviceToHost)))
+      || !check_cuda(cudaMemcpy(preserved_keys.data(), device_preserved_keys, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(preserved_values.data(), device_preserved_values, value_bytes, cudaMemcpyDeviceToHost)))
   {
     return false;
   }
@@ -154,10 +162,11 @@ bool run_case()
       return false;
     }
   }
-  if (!check_cuda(cudaFree(device_keys)) || !check_cuda(cudaFree(device_values)) || !check_cuda(cudaFree(device_full))
-      || !check_cuda(cudaFree(device_pair_keys)) || !check_cuda(cudaFree(device_pair_values))
-      || !check_cuda(cudaFree(device_partial)) || !check_cuda(cudaFree(device_partial_pair_keys))
-      || !check_cuda(cudaFree(device_partial_pair_values)))
+  if (!check_cuda(cudaFree(device_preserved_keys)) || !check_cuda(cudaFree(device_preserved_values))
+      || !check_cuda(cudaFree(device_keys)) || !check_cuda(cudaFree(device_values))
+      || !check_cuda(cudaFree(device_full)) || !check_cuda(cudaFree(device_pair_keys))
+      || !check_cuda(cudaFree(device_pair_values)) || !check_cuda(cudaFree(device_partial))
+      || !check_cuda(cudaFree(device_partial_pair_keys)) || !check_cuda(cudaFree(device_partial_pair_values)))
   {
     return false;
   }
@@ -166,7 +175,7 @@ bool run_case()
 
 int main()
 {
-  if (!run_case<256, 128>() || !run_case<32, 32>())
+  if (!run_case<256, 128>() || !run_case<32, 32>() || !run_case<32, 128>())
   {
     return EXIT_FAILURE;
   }

@@ -1,8 +1,10 @@
 # Bring in CMAKE_INSTALL_* vars
 include(GNUInstallDirs)
 
-# CCCL has no installable binaries, no need to build before installing:
-set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
+# The Tile install includes a compiled provider and a generated TileLib.
+if (NOT CCCL_ENABLE_TILE_COOP)
+  set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
+endif()
 
 # Usage:
 # cccl_generate_install_rules(PROJECT_NAME DEFAULT_ENABLE

@@ -92,6 +92,16 @@ __tile_global__ void floating_radix_sort_kernel(
   payload_view.store(values, 0);
 }
 
+bool check_cuda(cudaError_t status)
+{
+  if (status == cudaSuccess)
+  {
+    return true;
+  }
+  std::cerr << cudaGetErrorString(status) << '\n';
+  return false;
+}
+
 int main()
 {
   constexpr size_t key_bytes   = tile_size * sizeof(unsigned int);
@@ -132,8 +142,11 @@ int main()
     return EXIT_FAILURE;
   }
 
-  cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice);
-  cudaMemcpy(device_values, values.data(), value_bytes, cudaMemcpyHostToDevice);
+  if (!check_cuda(cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice))
+      || !check_cuda(cudaMemcpy(device_values, values.data(), value_bytes, cudaMemcpyHostToDevice)))
+  {
+    return EXIT_FAILURE;
+  }
 
   radix_sort_kernel<<<1, 1>>>(
     device_keys,
@@ -156,11 +169,15 @@ int main()
     return EXIT_FAILURE;
   }
 
-  cudaMemcpy(full_keys_output.data(), device_full_keys_output, key_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(scalar_bits_output.data(), device_scalar_bits_output, key_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(tile_bits_output.data(), device_tile_bits_output, key_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(pair_keys_output.data(), device_pair_keys_output, key_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(pair_values_output.data(), device_pair_values_output, value_bytes, cudaMemcpyDeviceToHost);
+  if (!check_cuda(cudaMemcpy(full_keys_output.data(), device_full_keys_output, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(scalar_bits_output.data(), device_scalar_bits_output, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(tile_bits_output.data(), device_tile_bits_output, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(cudaMemcpy(pair_keys_output.data(), device_pair_keys_output, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(
+        cudaMemcpy(pair_values_output.data(), device_pair_values_output, value_bytes, cudaMemcpyDeviceToHost)))
+  {
+    return EXIT_FAILURE;
+  }
 
   auto expected_full = keys;
   std::stable_sort(expected_full.begin(), expected_full.end());
@@ -203,7 +220,10 @@ int main()
     keys[i]            = patterns[pattern];
     ranks[i]           = order[pattern];
   }
-  cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice);
+  if (!check_cuda(cudaMemcpy(device_keys, keys.data(), key_bytes, cudaMemcpyHostToDevice)))
+  {
+    return EXIT_FAILURE;
+  }
   floating_radix_sort_kernel<<<1, 1>>>(
     reinterpret_cast<const float*>(device_keys),
     device_values,
@@ -219,8 +239,12 @@ int main()
     std::cerr << "floating_radix_sort_kernel execution failed: " << cudaGetErrorString(sync_status) << '\n';
     return EXIT_FAILURE;
   }
-  cudaMemcpy(pair_keys_output.data(), device_pair_keys_output, key_bytes, cudaMemcpyDeviceToHost);
-  cudaMemcpy(pair_values_output.data(), device_pair_values_output, value_bytes, cudaMemcpyDeviceToHost);
+  if (!check_cuda(cudaMemcpy(pair_keys_output.data(), device_pair_keys_output, key_bytes, cudaMemcpyDeviceToHost))
+      || !check_cuda(
+        cudaMemcpy(pair_values_output.data(), device_pair_values_output, value_bytes, cudaMemcpyDeviceToHost)))
+  {
+    return EXIT_FAILURE;
+  }
   expected_pair_order = values;
   std::stable_sort(
     expected_pair_order.begin(), expected_pair_order.end(), [&](unsigned long long lhs, unsigned long long rhs) {
@@ -236,13 +260,18 @@ int main()
     }
   }
 
-  cudaFree(device_pair_values_output);
-  cudaFree(device_pair_keys_output);
-  cudaFree(device_tile_bits_output);
-  cudaFree(device_scalar_bits_output);
-  cudaFree(device_full_keys_output);
-  cudaFree(device_values);
-  cudaFree(device_keys);
+  bool released = true;
+  released &= check_cuda(cudaFree(device_pair_values_output));
+  released &= check_cuda(cudaFree(device_pair_keys_output));
+  released &= check_cuda(cudaFree(device_tile_bits_output));
+  released &= check_cuda(cudaFree(device_scalar_bits_output));
+  released &= check_cuda(cudaFree(device_full_keys_output));
+  released &= check_cuda(cudaFree(device_values));
+  released &= check_cuda(cudaFree(device_keys));
+  if (!released)
+  {
+    return EXIT_FAILURE;
+  }
 
   std::cout << "PASS: C++ Tile API Radix Sort keys/pairs\n";
   return EXIT_SUCCESS;

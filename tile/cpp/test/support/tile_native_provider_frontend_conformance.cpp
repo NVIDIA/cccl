@@ -39,23 +39,6 @@ static_assert(
 static_assert(
   std::is_same_v<decltype(std::declval<provider::ImplementationSpec&>().primitive()), const provider::PrimitiveSpec&>);
 
-namespace cuda::coop::tile::detail::provider
-{
-// This host-only test does not resolve or compile against CUB include paths.
-// Keep metadata construction linkable without pulling in the filesystem-facing
-// include-path discovery translation unit.
-std::vector<std::string> resolve_provider_include_paths()
-{
-  return {"canonical-headers"};
-}
-
-bool validate_provider_toolkit(std::string* out_error)
-{
-  out_error->clear();
-  return true;
-}
-} // namespace cuda::coop::tile::detail::provider
-
 namespace
 {
 inline constexpr char canonical_declaration[] = "cuda_coop_tile_sum";

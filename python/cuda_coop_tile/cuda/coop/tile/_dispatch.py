@@ -423,7 +423,7 @@ def dispatch_histogram(
     bins: int,
     primitive: str = "histogram",
 ) -> CoopDispatchDecision:
-    if not isinstance(bins, int):
+    if isinstance(bins, bool) or not isinstance(bins, int):
         raise TileTypeError(f"coop.{primitive} bins must be an int")
     if bins <= 0:
         raise TileTypeError(f"coop.{primitive} bins must be > 0")
@@ -581,17 +581,18 @@ def dispatch_radix_sort_pairs(
 
 def dispatch_topk_keys(
     *,
+    primitive: str,
     numel: int,
     dtype: datatype.DType,
 ) -> CoopDispatchDecision:
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     block_threads = _select_one_item_block_threads(
-        primitive="topk_keys",
+        primitive=primitive,
         numel=numel,
     )
     decision = CoopDispatchDecision(
-        primitive="topk_keys",
+        primitive=primitive,
         backend_family=backend,
         block_threads=block_threads,
         algorithm=None,
@@ -605,6 +606,7 @@ def dispatch_topk_keys(
 
 def dispatch_topk_pairs(
     *,
+    primitive: str,
     numel: int,
     key_dtype: datatype.DType,
     value_dtype: datatype.DType,
@@ -613,11 +615,11 @@ def dispatch_topk_pairs(
     backend, rationale = _default_backend_for_numel(numel)
     backend, rationale = _apply_forced_backend(backend, rationale)
     block_threads = _select_one_item_block_threads(
-        primitive="topk_pairs",
+        primitive=primitive,
         numel=numel,
     )
     decision = CoopDispatchDecision(
-        primitive="topk_pairs",
+        primitive=primitive,
         backend_family=backend,
         block_threads=block_threads,
         algorithm=None,

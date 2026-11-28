@@ -1188,7 +1188,7 @@ bool radix_rank_tuning_is_supported(
   const std::string& inner_scan_algorithm,
   const std::string& smem_config)
 {
-  return extent > 0 && extent <= std::numeric_limits<unsigned short>::max() && radix_bits >= 1 && radix_bits <= 16
+  return extent > 0 && extent <= (std::numeric_limits<unsigned short>::max)() && radix_bits >= 1 && radix_bits <= 16
       && (descending == 0 || descending == 1) && (memoize_outer_scan == 0 || memoize_outer_scan == 1)
       && !resolve_scan_algorithm_token(inner_scan_algorithm).empty()
       && (smem_config == "four_byte" || smem_config == "eight_byte");
@@ -1725,7 +1725,7 @@ PrimitiveSpec make_radix_sort_spec(
   spec.radix_bits           = static_cast<int>(radix_bits);
   spec.memoize_outer_scan   = memoize_outer_scan != 0;
   spec.inner_scan_algorithm = inner_scan_algorithm;
-  spec.smem_config          = smem_config;
+  spec.smem_config          = smem_config == "8" || smem_config == "eight_byte" ? "eight_byte" : "four_byte";
   return spec;
 }
 
@@ -2109,7 +2109,7 @@ MetadataResult bind_call_request_impl(
 // Select one concrete topology after logical binding has succeeded.
 // Discovery can use a candidate override when no worker count is known. A
 // resolved call must instead agree with the selected scope and width. Only a
-// fully selected request with usable include paths is returned to codegen.
+// fully selected request is returned to the caller.
 template <class CallView>
 MetadataResult materialize_call_request(
   const CallView& call,
@@ -2122,7 +2122,11 @@ MetadataResult materialize_call_request(
   {
     return internal_error(entry, "null metadata output");
   }
-  *out            = CallMetadata{};
+  *out = CallMetadata{};
+  if (!call.valid_warp_count())
+  {
+    return unsupported_error(entry, "physical CTA warp count is outside the supported range [1, 32]");
+  }
   int64_t threads = call.execution_threads() > 0 ? call.execution_threads() : auto_block_threads_override;
   if constexpr (!CallView::is_resolved)
   {
@@ -2184,12 +2188,6 @@ MetadataResult materialize_call_request(
       entry,
       "exchange BlockThreads=" + std::to_string(width)
         + " contradicts the compiler's execution width=" + std::to_string(call.execution_threads()));
-  }
-  out->include_paths = resolve_provider_include_paths();
-  if (out->include_paths.empty())
-  {
-    *out = CallMetadata{};
-    return unsupported_error(entry, "provider include paths are unavailable");
   }
   return MetadataResult::success();
 }
