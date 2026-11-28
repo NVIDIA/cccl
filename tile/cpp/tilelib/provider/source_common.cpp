@@ -6,6 +6,8 @@
 
 #include <unordered_set>
 
+#include "provider/primitive_spec.h"
+
 namespace cuda::coop::tile::detail::provider
 {
 std::string replace_all(std::string source, const std::string& from, const std::string& to)
@@ -64,6 +66,27 @@ bool is_source_symbol_identifier(const std::string& symbol) noexcept
 bool is_narrow_integer_dtype(const std::string& dtype_suffix)
 {
   return dtype_suffix == "i8" || dtype_suffix == "u8" || dtype_suffix == "i16" || dtype_suffix == "u16";
+}
+
+// Other scalar arguments in the same implementation, such as valid_items,
+// retain their by-value ABI. Tile represents signed and unsigned integers
+// of a given width with the same element type.
+std::string_view indirect_scalar_control_type(const ImplementationSpec& request)
+{
+  const std::string* dtype = nullptr;
+  if (const auto* scan = std::get_if<ScanSpec>(&request.primitive()))
+  {
+    dtype = &scan->dtype;
+  }
+  else if (const auto* merge_sort = std::get_if<MergeSortSpec>(&request.primitive()))
+  {
+    dtype = &merge_sort->key_dtype;
+  }
+  if (!dtype || !is_narrow_integer_dtype(*dtype))
+  {
+    return {};
+  }
+  return bitwidth_for_dtype_suffix(*dtype) == 8 ? "i8" : "i16";
 }
 
 bool is_integer_dtype_suffix(const std::string& dtype_suffix)
