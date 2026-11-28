@@ -19,7 +19,10 @@ else()
   )
 endif()
 include("${_tile_source}/cpp/cmake/check-package-inputs.cmake")
-if (EXISTS "${CCCL_SOURCE_DIR}/.git")
+if (
+  SKBUILD_STATE MATCHES "^(sdist|wheel)$"
+  AND EXISTS "${CCCL_SOURCE_DIR}/.git"
+)
   # Apply the same gitignore patterns as scikit-build-core to the vendored
   # payload. Ordinary test/build caches are excluded from the archive.
   find_package(Python 3.11 REQUIRED COMPONENTS Interpreter)
