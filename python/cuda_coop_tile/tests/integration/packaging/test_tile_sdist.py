@@ -43,6 +43,7 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
     assert {
         PurePosixPath(name)
         for name in (
+            ".gitignore",
             "cmake/tile_backend.py",
             "_tile/cpp/tilelib/coop_linkage_provider.cpp",
             "_tile/cpp/tilelib/interface/cuda_coop_tile.mlir",
@@ -123,6 +124,20 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
     header = include / "version.cuh"
     header.write_text("official")
     (checkout / ".gitignore").write_text("*.ignored\n")
+    helper_path = "tile/cpp/cmake/check-package-inputs.cmake"
+    helper = checkout / helper_path
+    helper.parent.mkdir(parents=True)
+    helper.write_bytes((REPO_ROOT / helper_path).read_bytes())
+    native_inputs = [
+        checkout / "tile/CMakeLists.txt",
+        checkout / "tile/cpp/CMakeLists.txt",
+        checkout / "tile/cpp/cmake/install.cmake.in",
+        checkout / "tile/cpp/tilelib/provider.cpp",
+        checkout / "tile/cpp/tilelib/interface/declarations.mlir",
+    ]
+    for source in native_inputs:
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("official")
 
     def git(*args):
         subprocess.run(
@@ -151,11 +166,11 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
         directory.mkdir(parents=True)
         (directory / "temporary").touch()
     script = tmp_path / "check.cmake"
-    helper = REPO_ROOT / "tile/cpp/cmake/check-package-inputs.cmake"
     script.write_text(
         "cmake_minimum_required(VERSION 3.21)\n"
         f"set(CCCL_SOURCE_DIR [[{checkout.as_posix()}]])\n"
         f"include([[{helper.as_posix()}]])\n"
+        "cuda_coop_tile_check_native_inputs()\n"
         'cuda_coop_tile_check_git_inputs(EXCLUDES "--exclude=.cache" '
         '"--exclude=__pycache__" PATHS vendor/include)\n'
         'cuda_coop_tile_check_payload("${CCCL_SOURCE_DIR}" '
@@ -176,6 +191,10 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
             assert r.returncode == 0, r.stderr
 
     check()
+    for source in native_inputs:
+        source.write_text("changed")
+        check("modified Tile distribution inputs")
+        source.write_text("official")
     header.write_text("changed")
     check("modified Tile distribution inputs")
     git("add", ".")
@@ -211,6 +230,13 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
         pytest.skip(f"symlink creation unavailable: {exc}")
     check("outside the source tree")
     (include / "innocent.cuh").unlink()
+    provider = checkout / "tile/cpp/tilelib/provider.cpp"
+    provider.unlink()
+    provider.symlink_to(external / "provider.cpp")
+    (external / "provider.cpp").write_text("external")
+    check("outside the source tree")
+    provider.unlink()
+    provider.write_text("official")
     include.parent.rename(external / "vendor")
     (checkout / "vendor").symlink_to(
         external / "vendor", target_is_directory=True
