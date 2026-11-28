@@ -26,6 +26,7 @@ project(CCCL LANGUAGES CXX)
 # Enable CCCL specific platform files
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
+option(CCCL_ENABLE_TILE_COOP "Enable CUDA Tile cooperative primitives." OFF)
 include(cmake/CCCLInstallRules.cmake)
 
 # Support adding CCCL to a parent project via add_subdirectory.
@@ -53,7 +54,6 @@ option(CCCL_ENABLE_THRUST "Enable the Thrust developer build." OFF)
 option(CCCL_ENABLE_TESTING "Enable CUDA C++ Core Library tests." OFF)
 option(CCCL_ENABLE_EXAMPLES "Enable CUDA C++ Core Library examples." OFF)
 option(CCCL_ENABLE_C_PARALLEL "Enable CUDA C Parallel Library." OFF)
-option(CCCL_ENABLE_TILE_COOP "Enable CUDA Tile cooperative primitives." OFF)
 option(
   CCCL_ENABLE_C_PARALLEL_V2
   "Enable CUDA C Parallel Library v2 (HostJIT-based)."
@@ -123,11 +123,6 @@ option(
 )
 set(CCCL_CUDA_SMOKE_TARGET cccl.test.cuda_runtime_smoke)
 
-# Validate Tile's distributed header inputs before any component copies them.
-if (CCCL_ENABLE_TILE_COOP)
-  include(tile/cpp/cmake/check-package-inputs.cmake)
-  cuda_coop_tile_install_input_check()
-endif()
 add_subdirectory(libcudacxx)
 add_subdirectory(cub)
 add_subdirectory(thrust)
