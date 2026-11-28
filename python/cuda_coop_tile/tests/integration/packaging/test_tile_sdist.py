@@ -69,7 +69,7 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
         assert not {"CMakeFiles", "__pycache__", ".venv"} & set(path.parts)
 
 
-def test_repacking_uses_only_the_extracted_sources(tmp_path):
+def test_repacking_uses_only_the_extracted_sources(tmp_path, capfd):
     archive_path = _build_sdist(PACKAGE_ROOT, tmp_path / "original")
     neighborhood = tmp_path / "neighbors"
     unpacked = neighborhood / "archives"
@@ -86,6 +86,12 @@ def test_repacking_uses_only_the_extracted_sources(tmp_path):
     assert any(n.endswith("/_cccl/cub/cub/version.cuh") for n in names)
     assert any(n.endswith("/_tile/CMakeLists.txt") for n in names)
     assert not any(n.endswith("/neighbor.cuh") for n in names)
+
+    (source / "PKG-INFO").unlink()
+    with pytest.raises(subprocess.CalledProcessError):
+        _build_sdist(source, tmp_path / "incomplete")
+    captured = capfd.readouterr()
+    assert "requires PKG-INFO" in captured.out + captured.err
 
 
 @pytest.mark.parametrize("via_env", [False, True])
@@ -123,6 +129,10 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
     include.mkdir(parents=True)
     header = include / "version.cuh"
     header.write_text("official")
+    if symlink_parent:
+        target = checkout / "shared.cuh"
+        target.write_text("official")
+        (include / "linked.cuh").symlink_to("../../shared.cuh")
     (checkout / ".gitignore").write_text("*.ignored\n")
     helper_path = "tile/cpp/cmake/check-package-inputs.cmake"
     helper = checkout / helper_path
@@ -191,6 +201,11 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
             assert r.returncode == 0, r.stderr
 
     check()
+    if symlink_parent:
+        # Only the tracked link brings this target into the checked inputs.
+        target.write_text("changed")
+        check("modified Tile distribution inputs")
+        target.write_text("official")
     for source in native_inputs:
         source.write_text("changed")
         check("modified Tile distribution inputs")

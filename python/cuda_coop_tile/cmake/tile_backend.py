@@ -5,6 +5,7 @@
 """Keep the source-distribution provenance check enabled for PEP 517 builds."""
 
 import os
+from pathlib import Path
 
 from scikit_build_core import build as _backend
 
@@ -14,6 +15,9 @@ def __getattr__(name):
 
 
 def _sdist_settings(config_settings):
+    # scikit-build-core uses PKG-INFO to disable checkout-relative inputs.
+    if Path("_tile").exists() and not Path("PKG-INFO").is_file():
+        raise ValueError("Repacking vendored Tile sources requires PKG-INFO")
     settings = dict(config_settings or {})
     values = [
         os.environ.get("SKBUILD_SDIST_CMAKE"),
