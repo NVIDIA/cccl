@@ -79,7 +79,7 @@ function(cuda_coop_tile_check_payload allowed_root)
     if (name MATCHES "^(${_sdk_pattern})$")
       message(FATAL_ERROR "Cannot package preview SDK input: ${path}")
     endif()
-    cmake_path(NORMAL_PATH path OUTPUT_VARIABLE lexical_path)
+    get_filename_component(lexical_path "${path}" ABSOLUTE)
     if (IS_SYMLINK "${path}" OR NOT target STREQUAL lexical_path)
       if (
         NOT SKBUILD_STATE STREQUAL "editable"

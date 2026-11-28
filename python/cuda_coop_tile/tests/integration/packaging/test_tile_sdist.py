@@ -112,15 +112,20 @@ def test_package_checks_git_and_archive_inputs(tmp_path):
     git("init")
     git("add", ".")
     git("commit", "-m", "Create clean package input")
+    # A package root spelled with a trailing /. is still an ordinary directory.
+    for directory in (include / ".cache/mypy", include / "__pycache__"):
+        directory.mkdir(parents=True)
+        (directory / "temporary").touch()
     script = tmp_path / "check.cmake"
     helper = REPO_ROOT / "tile/cpp/cmake/check-package-inputs.cmake"
     script.write_text(
         "cmake_minimum_required(VERSION 3.21)\n"
         f"set(CCCL_SOURCE_DIR [[{checkout.as_posix()}]])\n"
         f"include([[{helper.as_posix()}]])\n"
-        "cuda_coop_tile_check_git_inputs(PATHS vendor/include)\n"
-        'cuda_coop_tile_check_payload("${CCCL_SOURCE_DIR}" PATHS '
-        f"[[{include.as_posix()}]])\n"
+        'cuda_coop_tile_check_git_inputs(EXCLUDES "--exclude=.cache" '
+        '"--exclude=__pycache__" PATHS vendor/include)\n'
+        'cuda_coop_tile_check_payload("${CCCL_SOURCE_DIR}" '
+        f"EXCLUDES .cache __pycache__ PATHS [[{include.as_posix()}/.]])\n"
     )
 
     def check(expected=None):
