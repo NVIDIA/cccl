@@ -606,9 +606,10 @@ std::optional<lp::ImplCatalogBuilder::Expression> make_concrete_catalog_argument
 }
 
 std::optional<lp::ImplCatalogBuilder::Type> make_implementation_fragment(
-  lp::ImplCatalogBuilder& builder, const TileIRForeignType& type, int64_t block_threads, bool scalar_input)
+  lp::ImplCatalogBuilder& builder, const TileIRForeignType& type, const ImplementationSpec& request, bool scalar_input)
 {
-  const int64_t numel = foreign_type_numel(type);
+  const int64_t block_threads = request.topology().block_threads;
+  const int64_t numel         = foreign_type_numel(type);
   if (numel <= 0 || block_threads <= 0 || (!scalar_input && (numel % block_threads) != 0)
       || (scalar_input && numel != 1))
   {
@@ -625,7 +626,7 @@ std::optional<lp::ImplCatalogBuilder::Type> make_implementation_fragment(
   // TileIR promotes a rank-zero local layout to a by-value argument without
   // C++ signext/zeroext parameter attributes. A singleton local layout keeps
   // the broadcast fragment but passes a pointer for the narrow integers.
-  const bool pass_by_value = scalar_input && !cuda::coop::tile::detail::provider::is_narrow_integer_dtype(dtype);
+  const bool pass_by_value = scalar_input && dtype != indirect_scalar_control_type(request);
   const auto mem_layout =
     pass_by_value ? builder.layout(std::initializer_list<int64_t>{}, std::initializer_list<int64_t>{})
                   : builder.layout({footprint}, {stride});
@@ -931,8 +932,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
         const auto fragment =
           reduce && reduce->batches > 0
             ? make_reduction_fragment(builder, callsite.arguments[j], *meta.request, j)
-            : make_implementation_fragment(
-                builder, callsite.arguments[j], meta.request->topology().block_threads, scalar_input);
+            : make_implementation_fragment(builder, callsite.arguments[j], *meta.request, scalar_input);
         if (!fragment)
         {
           return lp::ProviderError("cuda.coop.tile provider catalog construction failed for " + decl_symbol,
