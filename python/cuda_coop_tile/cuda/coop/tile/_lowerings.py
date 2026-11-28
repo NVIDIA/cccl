@@ -355,6 +355,8 @@ def _validate_numeric_constant(value, dtype, *, primitive: str, name: str):
                 f"[{info.min}, {info.max}]"
             )
         return int(value)
+    if dtype not in _MAX_FINITE_FLOAT:
+        raise TileTypeError(f"coop.{primitive} does not support dtype {dtype}")
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise TileTypeError(f"coop.{primitive} {name} must be a numeric value")
     # Preserve explicitly nonfinite constants. Compare before converting large
