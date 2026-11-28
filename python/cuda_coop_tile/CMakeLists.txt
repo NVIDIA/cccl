@@ -37,12 +37,19 @@ if (
   )
   if (SKBUILD_STATE STREQUAL "sdist")
     cuda_coop_tile_check_untracked_inputs(
-      ${_archive_excludes} -- python/cuda_coop_tile tile cub/cub thrust/thrust
+      ${_archive_excludes} -- tile cub/cub thrust/thrust
       libcudacxx/include/cuda libcudacxx/include/nv
     )
+    set(_package_inputs python/cuda_coop_tile)
   else()
-    cuda_coop_tile_check_untracked_inputs(${_archive_excludes} -- python/cuda_coop_tile/cuda/coop/tile)
+    set(_package_inputs python/cuda_coop_tile/cuda/coop/tile)
   endif()
+  # scikit-build-core also reads the project's .gitignore for ordinary
+  # package files. Its sdist.force-include directories use only sdist.exclude.
+  cuda_coop_tile_check_untracked_inputs(
+    ${_archive_excludes} "--exclude-from=${CMAKE_CURRENT_SOURCE_DIR}/.gitignore"
+    -- "${_package_inputs}"
+  )
 endif()
 if (SKBUILD_STATE STREQUAL "sdist")
   return()

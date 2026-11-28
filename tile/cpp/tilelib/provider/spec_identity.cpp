@@ -5,6 +5,7 @@
 #include "provider/spec_identity.h"
 
 #include <sstream>
+#include <string_view>
 #include <type_traits>
 
 #include "provider/registry.h"
@@ -51,7 +52,7 @@ void append_items_per_thread(std::ostringstream& out, const Topology& topology)
 // Runtime operands are intentionally absent from ImplementationSpec, so this
 // metadata contains exactly the values that select primitive semantics or
 // change generated source.
-std::string metadata_impl(const ImplementationSpec& request)
+std::string metadata_impl(const ImplementationSpec& request, bool pin_constant_spelling = false)
 {
   return std::visit(
     overloaded{
@@ -159,6 +160,13 @@ std::string metadata_impl(const ImplementationSpec& request)
         return out.str();
       },
       [&](const RadixSortSpec& spec) {
+        // Catalog rows pin the original spelling. Equivalent spellings select
+        // the same CUB bank width and share its resource probe.
+        std::string_view smem_config = spec.smem_config;
+        if (!pin_constant_spelling)
+        {
+          smem_config = smem_config == "8" || smem_config == "eight_byte" ? "eight_byte" : "four_byte";
+        }
         std::ostringstream out;
         append_topology_prefix(out, request.topology());
         out << ";descending=" << bool_value(spec.descending);
@@ -167,7 +175,7 @@ std::string metadata_impl(const ImplementationSpec& request)
           out << ";inner_scan_algorithm=" << spec.inner_scan_algorithm;
           append_items_per_thread(out, request.topology());
           out << ";key_dtype=" << spec.key_dtype << ";memoize_outer_scan=" << bool_value(spec.memoize_outer_scan)
-              << ";radix_bits=" << spec.radix_bits << ";smem_config=" << spec.smem_config
+              << ";radix_bits=" << spec.radix_bits << ";smem_config=" << smem_config
               << ";value_dtype=" << spec.value_dtype;
         }
         else
@@ -175,7 +183,7 @@ std::string metadata_impl(const ImplementationSpec& request)
           out << ";dtype=" << spec.key_dtype << ";inner_scan_algorithm=" << spec.inner_scan_algorithm;
           append_items_per_thread(out, request.topology());
           out << ";memoize_outer_scan=" << bool_value(spec.memoize_outer_scan) << ";radix_bits=" << spec.radix_bits
-              << ";smem_config=" << spec.smem_config;
+              << ";smem_config=" << smem_config;
         }
         return out.str();
       },
@@ -197,6 +205,18 @@ std::string metadata_impl(const ImplementationSpec& request)
         return out.str();
       }},
     request.primitive());
+}
+
+std::string primitive_identity(const ImplementationSpec& request, bool pin_constant_spelling)
+{
+  const FamilyDescriptor& descriptor = family_descriptor(family_id(request.primitive()));
+  return "coop::" + std::string(descriptor.decl_symbol) + "|" + metadata_impl(request, pin_constant_spelling);
+}
+
+std::string target_identity(TargetArchitecture architecture)
+{
+  const std::string target = architecture.sm_name();
+  return "|tile_interface_abi=2|target=" + (target.empty() ? "<invalid>" : target);
 }
 } // namespace
 
@@ -222,8 +242,7 @@ std::string semantic_metadata(const ImplementationSpec& request)
 // compatibility dimension.
 std::string semantic_identity(const ImplementationSpec& request)
 {
-  const FamilyDescriptor& descriptor = family_descriptor(family_id(request.primitive()));
-  return "coop::" + std::string(descriptor.decl_symbol) + "|" + semantic_metadata(request);
+  return primitive_identity(request, false);
 }
 
 // Implementation/artifact identity extends semantic identity with the exact
@@ -232,13 +251,12 @@ std::string semantic_identity(const ImplementationSpec& request)
 // Runtime cache layers add the explicit cache epoch and include-path identity.
 std::string artifact_identity(const ImplementationSpec& request)
 {
-  return artifact_identity(request, request.target().sm_arch);
+  return semantic_identity(request) + target_identity(request.target().sm_arch);
 }
 
-std::string artifact_identity(const ImplementationSpec& request, TargetArchitecture architecture)
+std::string catalog_identity(const ImplementationSpec& request, TargetArchitecture architecture)
 {
-  const std::string target = architecture.sm_name();
-  return semantic_identity(request) + "|tile_interface_abi=2|target=" + (target.empty() ? "<invalid>" : target);
+  return primitive_identity(request, true) + target_identity(architecture);
 }
 
 // Payload selects the family source/resource template. Scan is the only family

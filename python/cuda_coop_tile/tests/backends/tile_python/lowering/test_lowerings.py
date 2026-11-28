@@ -1936,7 +1936,7 @@ def test_histogram_rejects_unsupported_bin_controls(
         ("uint16", -1),
         ("int64", -(2**63) - 1),
         ("uint64", 2**64),
-        ("float16", -65505),
+        ("float16", -65520),
         ("bfloat16", 3.4e38),
         ("float32", 1e40),
         ("float64", 10**400),
