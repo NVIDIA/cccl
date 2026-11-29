@@ -54,15 +54,23 @@ class block_topk
 
   using internal_block_topk_t = block_topk_air<KeyT, BlockDimX, ItemsPerThread, ValueT>;
 
-public:
-  struct TempStorage
+  using warp_select_t = block_topk_warp_select<Algorithm == block_topk_algorithm::warp_select_with_zero_check>;
+
+  struct air_storage
   {
-    union
-    {
-      typename internal_block_topk_t::TempStorage topk_storage;
-      ::cuda::std::conditional_t<use_warp_select, block_topk_warp_select::TempStorage, NullType> warp_storage;
-    };
+    typename internal_block_topk_t::TempStorage topk_storage;
   };
+
+  // Runtime k and num_valid can select either backend on successive calls using the same storage.
+  struct warp_select_storage
+  {
+    typename warp_select_t::TempStorage warp_storage;
+    typename internal_block_topk_t::TempStorage topk_storage;
+  };
+
+public:
+  struct TempStorage : ::cuda::std::conditional_t<use_warp_select, warp_select_storage, air_storage>
+  {};
 
 private:
   TempStorage& storage;
@@ -78,10 +86,9 @@ public:
   {
     if constexpr (use_warp_select && !IsFullTile)
     {
-      if (block_topk_warp_select::supports(k, num_valid))
+      if (warp_select_t::supports(k, num_valid))
       {
-        constexpr bool check_zero = Algorithm == block_topk_algorithm::warp_select_with_zero_check;
-        block_topk_warp_select::select_pairs<check_zero>(storage.warp_storage, keys, values, k, num_valid);
+        warp_select_t::select_pairs(storage.warp_storage, keys, values, k, num_valid);
         return;
       }
     }

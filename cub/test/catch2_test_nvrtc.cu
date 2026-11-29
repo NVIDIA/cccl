@@ -289,17 +289,25 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       using topk_t =
         cub::detail::block_topk<float, 64, 2, int, cub::detail::block_topk_algorithm::warp_select_with_zero_check>;
       __shared__ topk_t::TempStorage storage;
+      topk_t selector(storage);
       const int first = static_cast<int>(threadIdx.x) * 2;
-      // The second tile has exactly k nonnegative keys. Both tiles select input positions 62 through 92.
-      const int shift = blockIdx.x == 0 ? 0 : 62;
-      int values[2] = {first, first + 1};
-      float keys[2] = {static_cast<float>(first - shift), static_cast<float>(first + 1 - shift)};
-      topk_t(storage).max_pairs<false>(keys, values, 31, 93);
-      for (int i = 0; i < 2 && first + i < 31; ++i)
+      for (int phase = 0; phase < 3; ++phase)
       {
-        const int out = 2 * (blockIdx.x * 31 + first + i);
-        output[out] = __float_as_int(keys[i]);
-        output[out + 1] = values[i];
+        // Reuse the same scratch for warp selection, AIR, then warp selection with the opposite guard result.
+        const int valid = phase == 1 ? 97 : 93;
+        const bool sign_split = (blockIdx.x == 1) != (phase == 2);
+        const int shift = sign_split ? valid - 31 : 0;
+        int values[2] = {first, first + 1};
+        float keys[2] = {static_cast<float>(first - shift), static_cast<float>(first + 1 - shift)};
+        selector.max_pairs<false>(keys, values, 31, valid);
+        const int slice = (phase * 2) + static_cast<int>(blockIdx.x);
+        for (int i = 0; i < 2 && first + i < 31; ++i)
+        {
+          const int out = 2 * ((slice * 31) + first + i);
+          output[out] = __float_as_int(keys[i]);
+          output[out + 1] = values[i];
+        }
+        __syncthreads();
       }
     }
 )asdf";
@@ -387,19 +395,24 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
   void* topk_args[] = {&d_ptr};
   REQUIRE(CUDA_SUCCESS == cuLaunchKernel(topk_kernel, 2, 1, 1, 64, 1, 1, 0, nullptr, topk_args, nullptr));
   REQUIRE(CUDA_SUCCESS == cuCtxSynchronize());
-  REQUIRE(CUDA_SUCCESS == cuMemcpyDtoH(h_ptr, d_ptr, 2 * 31 * 2 * sizeof(int)));
-  for (int tile = 0; tile < 2; ++tile)
+  constexpr int output_ints = 3 * 2 * 31 * 2;
+  static_assert(output_ints <= tile_size);
+  REQUIRE(CUDA_SUCCESS == cuMemcpyDtoH(h_ptr, d_ptr, output_ints * sizeof(int)));
+  for (int slice = 0; slice < 6; ++slice)
   {
+    const int phase        = slice / 2;
+    const int first_winner = phase == 1 ? 66 : 62;
+    const bool sign_split  = (slice % 2 == 1) != (phase == 2);
     bool seen[31]{};
     for (int i = 0; i < 31; ++i)
     {
-      const int out   = 2 * (31 * tile + i);
+      const int out   = 2 * ((31 * slice) + i);
       const int index = h_ptr[out + 1];
-      REQUIRE(index >= 62);
-      REQUIRE(index < 93);
-      REQUIRE_FALSE(seen[index - 62]);
-      seen[index - 62] = true;
-      REQUIRE(cuda::std::bit_cast<float>(h_ptr[out]) == static_cast<float>(index - 62 * tile));
+      REQUIRE(index >= first_winner);
+      REQUIRE(index < first_winner + 31);
+      REQUIRE_FALSE(seen[index - first_winner]);
+      seen[index - first_winner] = true;
+      REQUIRE(cuda::std::bit_cast<float>(h_ptr[out]) == static_cast<float>(sign_split ? index - first_winner : index));
     }
   }
 
