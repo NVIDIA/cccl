@@ -5,6 +5,8 @@
 #include <thrust/set_operations.h>
 #include <thrust/sort.h>
 
+#include <cuda/std/functional>
+#include <cuda/std/iterator>
 #include <cuda/std/utility>
 
 #include <cstddef>
@@ -84,8 +86,10 @@ TEST_CASE("TestSetDifferenceByKeyDispatchImplicit", "[set_difference_by_key]")
 template <typename InputIterator1,
           typename InputIterator2,
           typename InputIterator3,
+          typename InputIterator4,
           typename OutputIterator1,
-          typename OutputIterator2>
+          typename OutputIterator2,
+          typename StrictWeakOrdering>
 cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
   my_system& system,
   InputIterator1,
@@ -93,8 +97,10 @@ cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
   InputIterator2,
   InputIterator2,
   InputIterator3,
+  InputIterator4,
   OutputIterator1 keys_result,
-  OutputIterator2 values_result)
+  OutputIterator2 values_result,
+  StrictWeakOrdering)
 {
   system.validate_dispatch();
   return cuda::std::make_pair(keys_result, values_result);
@@ -107,27 +113,20 @@ TEST_CASE("TestSetDifferenceByKeyNoValues2DispatchExplicit", "[set_difference_by
   my_system sys(0); // NOLINT(misc-const-correctness)
   thrust::set_difference_by_key(
     sys, vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin());
-
   REQUIRE(sys.is_valid());
-}
 
-template <typename InputIterator1,
-          typename InputIterator2,
-          typename InputIterator3,
-          typename OutputIterator1,
-          typename OutputIterator2>
-cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
-  my_tag,
-  InputIterator1,
-  InputIterator1,
-  InputIterator2,
-  InputIterator2,
-  InputIterator3,
-  OutputIterator1 keys_result,
-  OutputIterator2 values_result)
-{
-  *keys_result = 13;
-  return cuda::std::make_pair(keys_result, values_result);
+  my_system sys_comp(0); // NOLINT(misc-const-correctness)
+  thrust::set_difference_by_key(
+    sys_comp,
+    vec.begin(),
+    vec.begin(),
+    vec.begin(),
+    vec.begin(),
+    vec.begin(),
+    vec.begin(),
+    vec.begin(),
+    cuda::std::greater<int>());
+  REQUIRE(sys_comp.is_valid());
 }
 
 TEST_CASE("TestSetDifferenceByKeyNoValues2DispatchImplicit", "[set_difference_by_key]")
@@ -144,6 +143,82 @@ TEST_CASE("TestSetDifferenceByKeyNoValues2DispatchImplicit", "[set_difference_by
     thrust::retag<my_tag>(vec.begin()));
 
   REQUIRE(13 == vec.front());
+}
+
+namespace
+{
+struct non_default_constructible_val
+{
+  int v;
+  non_default_constructible_val() = delete;
+  constexpr explicit non_default_constructible_val(int x) noexcept
+      : v(x)
+  {}
+  friend constexpr bool operator==(non_default_constructible_val a, non_default_constructible_val b) noexcept
+  {
+    return a.v == b.v;
+  }
+};
+
+struct comparator_with_iterator_category
+{
+  using iterator_category = cuda::std::random_access_iterator_tag;
+
+  _CCCL_HOST_DEVICE constexpr bool operator()(int a, int b) const noexcept
+  {
+    return a > b;
+  }
+};
+} // namespace
+
+TEST_CASE("TestSetDifferenceByKeyNoValues2NonDefaultConstructibleValue", "[set_difference_by_key]")
+{
+  const int a_keys[4]                           = {0, 2, 4, 5};
+  const int b_keys[5]                           = {0, 3, 3, 4, 6};
+  const non_default_constructible_val a_vals[4] = {
+    non_default_constructible_val{10},
+    non_default_constructible_val{20},
+    non_default_constructible_val{30},
+    non_default_constructible_val{40},
+  };
+
+  int result_keys[2]                           = {-1, -1};
+  non_default_constructible_val result_vals[2] = {non_default_constructible_val{-1}, non_default_constructible_val{-1}};
+
+  const auto end = thrust::set_difference_by_key(
+    thrust::host, a_keys, a_keys + 4, b_keys, b_keys + 5, a_vals, result_keys, result_vals);
+
+  REQUIRE(end.first == result_keys + 2);
+  REQUIRE(end.second == result_vals + 2);
+  REQUIRE(result_keys[0] == 2);
+  REQUIRE(result_keys[1] == 5);
+  REQUIRE(result_vals[0] == non_default_constructible_val{20});
+  REQUIRE(result_vals[1] == non_default_constructible_val{40});
+}
+
+TEST_CASE("TestSetDifferenceByKeyNoValues2ComparatorWithIteratorCategory", "[set_difference_by_key]")
+{
+  thrust::host_vector<int> a_key{5, 4, 2, 0};
+  thrust::host_vector<int> a_val{10, 20, 30, 40};
+  thrust::host_vector<int> b_key{6, 4, 3, 3, 0};
+  thrust::host_vector<int> result_key(2, -1);
+  thrust::host_vector<int> result_val(2, -1);
+
+  const auto end = thrust::set_difference_by_key(
+    thrust::host,
+    a_key.begin(),
+    a_key.end(),
+    b_key.begin(),
+    b_key.end(),
+    a_val.begin(),
+    result_key.begin(),
+    result_val.begin(),
+    comparator_with_iterator_category{});
+
+  REQUIRE(result_key.end() == end.first);
+  REQUIRE(result_val.end() == end.second);
+  REQUIRE((thrust::host_vector<int>{5, 2}) == result_key);
+  REQUIRE((thrust::host_vector<int>{10, 30}) == result_val);
 }
 
 template <typename Vector>

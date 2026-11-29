@@ -17,6 +17,7 @@
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/system/detail/generic/select_system.h>
 
+#include <cuda/__iterator/constant_iterator.h>
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__utility/pair.h>
@@ -164,14 +165,14 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_di
   OutputIterator2 values_result)
 {
   _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
-  using thrust::system::detail::generic::set_difference_by_key;
-  return set_difference_by_key(
-    thrust::detail::derived_cast(thrust::detail::strip_const(exec)),
+  return thrust::set_difference_by_key(
+    exec,
     keys_first1,
     keys_last1,
     keys_first2,
     keys_last2,
     values_first1,
+    ::cuda::make_constant_iterator(0),
     keys_result,
     values_result);
 } // end set_difference_by_key()
@@ -197,14 +198,14 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_di
   StrictWeakCompare comp)
 {
   _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
-  using thrust::system::detail::generic::set_difference_by_key;
-  return set_difference_by_key(
-    thrust::detail::derived_cast(thrust::detail::strip_const(exec)),
+  return thrust::set_difference_by_key(
+    exec,
     keys_first1,
     keys_last1,
     keys_first2,
     keys_last2,
     values_first1,
+    ::cuda::make_constant_iterator(0),
     keys_result,
     values_result,
     comp);

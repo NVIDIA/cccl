@@ -1,4 +1,5 @@
 #include <thrust/device_vector.h>
+#include <thrust/fill.h>
 #include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/set_operations.h>
@@ -166,6 +167,9 @@ TEST_CASE("TestSetDifferenceByKeyNoValues2FunctionPointerComp", "[set_difference
   REQUIRE(result_val.end() == end.second);
   REQUIRE((thrust::host_vector<int>{5, 2}) == result_key);
   REQUIRE((thrust::host_vector<int>{10, 30}) == result_val);
+
+  thrust::fill(result_key.begin(), result_key.end(), -1);
+  thrust::fill(result_val.begin(), result_val.end(), -1);
 
   const auto end_exec = thrust::set_difference_by_key(
     thrust::host,
