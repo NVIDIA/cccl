@@ -521,7 +521,8 @@ TEST_FUNC void test_remquo(T val)
 }
 
 #if _CCCL_HAS_FLOAT128()
-// The results need all 113 bits of the significand, so a computation in double would not match
+// Checks for the __float128 overloads that the shared tests above don't cover: full-precision results, halfway cases,
+// the sign of zero results and subnormals
 TEST_FUNC void test_float128_exact()
 {
   const __float128 eps = cuda::std::numeric_limits<__float128>::epsilon();
