@@ -42,6 +42,19 @@ def test_context_allocate(cached):
         ctx.deallocate(p, NBYTES, cached=cached)
 
 
+def test_context_allocate_on_explicit_place():
+    with stf.context() as ctx:
+        dev = stf.data_place.device(0)
+        p = ctx.allocate(NBYTES, where=dev)
+        _round_trip(ctx, p)
+        ctx.deallocate(p, NBYTES, where=dev)
+
+        host = stf.data_place.host()
+        h = ctx.allocate(NBYTES, where=host)
+        assert h != 0
+        ctx.deallocate(h, NBYTES, where=host)
+
+
 def test_context_cached_block_is_recycled():
     with stf.context() as ctx:
         a = ctx.allocate(NBYTES, cached=True)

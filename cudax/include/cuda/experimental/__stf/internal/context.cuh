@@ -932,6 +932,26 @@ public:
     };
   }
 
+  //! Allocate `size` bytes on `where` through one of the context's allocators
+  //! (see `backend_ctx_untyped::allocate`)
+  _CCCL_HOST_API void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[&](auto& self) {
+      return self.allocate(size, cached, where);
+    };
+  }
+
+  //! Return a block obtained from `allocate()` (see `backend_ctx_untyped::deallocate`)
+  _CCCL_HOST_API void
+  deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[&](auto& self) {
+      self.deallocate(ptr, size, cached, where);
+    };
+  }
+
   _CCCL_HOST_API void attach_allocator(block_allocator_untyped custom_allocator)
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");

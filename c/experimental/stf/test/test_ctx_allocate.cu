@@ -43,6 +43,20 @@ __global__ void add_kernel(int n, const float* in, double* inout)
 
 constexpr int N = 128;
 
+// The current device, as the data place of the allocations below
+struct current_device_place
+{
+  stf_data_place_handle h = stf_data_place_current_device();
+  ~current_device_place()
+  {
+    stf_data_place_destroy(h);
+  }
+  stf_data_place_handle get() const
+  {
+    return h;
+  }
+};
+
 // Round trip through memory the context handed out. The allocation is
 // asynchronous with respect to the context: complete on its fence stream.
 void check_round_trip(void* p, cudaStream_t fence)
@@ -67,23 +81,24 @@ void check_round_trip(void* p, cudaStream_t fence)
 
 C2H_TEST("ctx_allocate: stream context, cached and uncached", "[ctx][allocate]")
 {
+  const current_device_place here;
   stf_ctx_handle ctx = stf_ctx_create();
   REQUIRE(ctx != nullptr);
 
   for (int cached = 0; cached < 2; cached++)
   {
-    void* p = stf_ctx_allocate(ctx, N * sizeof(float), cached);
+    void* p = stf_ctx_allocate(ctx, N * sizeof(float), here.get(), cached);
     check_round_trip(p, stf_fence(ctx));
-    REQUIRE(stf_ctx_deallocate(ctx, p, N * sizeof(float), cached) == STF_SUCCESS);
+    REQUIRE(stf_ctx_deallocate(ctx, p, N * sizeof(float), here.get(), cached) == STF_SUCCESS);
   }
 
   // a cached block comes back on the next request of the same size
-  void* a = stf_ctx_allocate(ctx, N * sizeof(float), 1);
+  void* a = stf_ctx_allocate(ctx, N * sizeof(float), here.get(), 1);
   REQUIRE(a != nullptr);
-  REQUIRE(stf_ctx_deallocate(ctx, a, N * sizeof(float), 1) == STF_SUCCESS);
-  void* b = stf_ctx_allocate(ctx, N * sizeof(float), 1);
+  REQUIRE(stf_ctx_deallocate(ctx, a, N * sizeof(float), here.get(), 1) == STF_SUCCESS);
+  void* b = stf_ctx_allocate(ctx, N * sizeof(float), here.get(), 1);
   REQUIRE(b == a);
-  REQUIRE(stf_ctx_deallocate(ctx, b, N * sizeof(float), 1) == STF_SUCCESS);
+  REQUIRE(stf_ctx_deallocate(ctx, b, N * sizeof(float), here.get(), 1) == STF_SUCCESS);
 
   REQUIRE(stf_ctx_finalize(ctx) == STF_SUCCESS);
 }
@@ -92,30 +107,59 @@ C2H_TEST("ctx_allocate: stream context, cached and uncached", "[ctx][allocate]")
 // that it is not stream-ordered, so a raw allocation is refused. (A graph
 // context with a stream_adapter installed as its allocator is served; a nested
 // stackable scope is exactly that, see below.)
+C2H_TEST("ctx_allocate: explicit data place", "[ctx][allocate]")
+{
+  stf_ctx_handle ctx = stf_ctx_create();
+  REQUIRE(ctx != nullptr);
+
+  // a device place named by its ordinal
+  stf_data_place_handle dev = stf_data_place_device(0);
+  REQUIRE(dev != nullptr);
+  void* p = stf_ctx_allocate(ctx, N * sizeof(float), dev, 0);
+  check_round_trip(p, stf_fence(ctx));
+  REQUIRE(stf_ctx_deallocate(ctx, p, N * sizeof(float), dev, 0) == STF_SUCCESS);
+  REQUIRE(stf_data_place_destroy(dev) == STF_SUCCESS);
+
+  // the host: memory the calling thread can write once the fence stream caught up
+  stf_data_place_handle host = stf_data_place_host();
+  REQUIRE(host != nullptr);
+  void* h = stf_ctx_allocate(ctx, N * sizeof(float), host, 0);
+  REQUIRE(h != nullptr);
+  REQUIRE(cudaStreamSynchronize(stf_fence(ctx)) == cudaSuccess);
+  static_cast<float*>(h)[N - 1] = 1.0f;
+  REQUIRE(stf_ctx_deallocate(ctx, h, N * sizeof(float), host, 0) == STF_SUCCESS);
+  REQUIRE(stf_data_place_destroy(host) == STF_SUCCESS);
+
+  REQUIRE(stf_ctx_finalize(ctx) == STF_SUCCESS);
+}
+
 C2H_TEST("ctx_allocate: graph context with the node allocator is refused", "[ctx][allocate]")
 {
+  const current_device_place here;
   stf_ctx_handle ctx = stf_ctx_create_graph();
   REQUIRE(ctx != nullptr);
-  REQUIRE(stf_ctx_allocate(ctx, 64, 0) == nullptr);
+  REQUIRE(stf_ctx_allocate(ctx, 64, here.get(), 0) == nullptr);
   REQUIRE(stf_get_last_error() == STF_ERROR_INVALID_ARGUMENT);
   REQUIRE(stf_ctx_finalize(ctx) == STF_SUCCESS);
 }
 
 C2H_TEST("stackable_allocate: root behaves like the stream context", "[stackable][allocate]")
 {
+  const current_device_place here;
   stf_ctx_handle ctx = stf_stackable_ctx_create();
   REQUIRE(ctx != nullptr);
   for (int cached = 0; cached < 2; cached++)
   {
-    void* p = stf_stackable_allocate(ctx, N * sizeof(float), cached);
+    void* p = stf_stackable_allocate(ctx, N * sizeof(float), here.get(), cached);
     check_round_trip(p, stf_stackable_ctx_fence(ctx));
-    REQUIRE(stf_stackable_deallocate(ctx, p, N * sizeof(float), cached) == STF_SUCCESS);
+    REQUIRE(stf_stackable_deallocate(ctx, p, N * sizeof(float), here.get(), cached) == STF_SUCCESS);
   }
   REQUIRE(stf_stackable_ctx_finalize(ctx) == STF_SUCCESS);
 }
 
 C2H_TEST("stackable_allocate: scope-owned scratch used by the scope's tasks", "[stackable][allocate]")
 {
+  const current_device_place here;
   stf_ctx_handle ctx = stf_stackable_ctx_create();
   REQUIRE(ctx != nullptr);
 
@@ -131,11 +175,11 @@ C2H_TEST("stackable_allocate: scope-owned scratch used by the scope's tasks", "[
   {
     // a library's temporary: allocated while the scope records, freed before the
     // scope ends; the scope keeps it alive until its graph has run
-    void* scratch = stf_stackable_allocate(ctx, N * sizeof(float), 0);
+    void* scratch = stf_stackable_allocate(ctx, N * sizeof(float), here.get(), 0);
     REQUIRE(scratch != nullptr);
     // the scope's cached allocator serves too (it draws from the same
     // stream_adapter); a single user, freed after the scope's tasks
-    void* scratch_cached = stf_stackable_allocate(ctx, N * sizeof(float), 1);
+    void* scratch_cached = stf_stackable_allocate(ctx, N * sizeof(float), here.get(), 1);
     REQUIRE(scratch_cached != nullptr);
     REQUIRE(scratch_cached != scratch);
 
@@ -160,8 +204,8 @@ C2H_TEST("stackable_allocate: scope-owned scratch used by the scope's tasks", "[
     stf_task_end(t2);
     stf_task_destroy(t2);
 
-    REQUIRE(stf_stackable_deallocate(ctx, scratch, N * sizeof(float), 0) == STF_SUCCESS);
-    REQUIRE(stf_stackable_deallocate(ctx, scratch_cached, N * sizeof(float), 1) == STF_SUCCESS);
+    REQUIRE(stf_stackable_deallocate(ctx, scratch, N * sizeof(float), here.get(), 0) == STF_SUCCESS);
+    REQUIRE(stf_stackable_deallocate(ctx, scratch_cached, N * sizeof(float), here.get(), 1) == STF_SUCCESS);
   }
   REQUIRE(stf_stackable_pop(ctx) == STF_SUCCESS);
 
