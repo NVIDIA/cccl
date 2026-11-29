@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -517,6 +520,47 @@ TEST_FUNC void test_remquo(T val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
+#if _CCCL_HAS_FLOAT128()
+// The results need all 113 bits of the significand, so a computation in double would not match
+TEST_FUNC void test_float128_exact()
+{
+  const __float128 eps = cuda::std::numeric_limits<__float128>::epsilon();
+  int quotient         = -1;
+
+  assert(eq(cuda::std::remainder(__float128(1) + eps, __float128(1)), eps));
+  assert(eq(cuda::std::remquo(__float128(1) + eps, __float128(1), &quotient), eps));
+  assert(quotient == 1);
+
+  // x is close to a multiple of y, but not equal to it
+  assert(eq(cuda::std::remainder(__float128(3) - 2 * eps, __float128(1)), -2 * eps));
+  assert(eq(cuda::std::remquo(__float128(3) - 2 * eps, __float128(1), &quotient), -2 * eps));
+  assert(quotient == 3);
+
+  // halfway cases round the quotient to even
+  assert(eq(cuda::std::remquo(__float128(2.5), __float128(1), &quotient), __float128(0.5)));
+  assert(quotient == 2);
+  assert(eq(cuda::std::remquo(__float128(3.5), __float128(1), &quotient), __float128(-0.5)));
+  assert(quotient == 4);
+  assert(eq(cuda::std::remquo(__float128(-3.5), __float128(1), &quotient), __float128(0.5)));
+  assert(quotient == -4);
+
+  // a zero result has the sign of x
+  assert(cuda::std::signbit(cuda::std::remainder(__float128(-3), __float128(1))));
+  assert(!cuda::std::signbit(cuda::std::remainder(__float128(3), __float128(-1))));
+
+  // subnormal inputs and results
+  const __float128 denorm_min = cuda::std::numeric_limits<__float128>::denorm_min();
+  assert(eq(cuda::std::remainder(7 * denorm_min, 3 * denorm_min), denorm_min));
+  assert(eq(cuda::std::remquo(8 * denorm_min, 3 * denorm_min, &quotient), -denorm_min));
+  assert(quotient == 3);
+
+  // a large exponent difference
+  const __float128 max = cuda::std::numeric_limits<__float128>::max();
+  assert(eq(cuda::std::remainder(max, __float128(1)), __float128(0)));
+  assert(eq(cuda::std::remainder(max, denorm_min), __float128(0)));
+}
+#endif // _CCCL_HAS_FLOAT128()
+
 template <typename T>
 TEST_FUNC void test(const T val)
 {
@@ -531,6 +575,10 @@ TEST_FUNC void test(const float val)
 #if _CCCL_HAS_LONG_DOUBLE()
   test<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  test<__float128>(val);
+  test_float128_exact();
+#endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()
   test<__half>(val);
