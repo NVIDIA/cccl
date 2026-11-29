@@ -253,6 +253,45 @@ void test_scope_resource_released_after_graph()
   EXPECT(released_after_work);
 }
 
+// The allocator of a scope defers its frees. Host memory is not stream-ordered: a scope that used
+// some hands it to its parent as a blocking resource instead of synchronizing at the pop, and the
+// root frees it when it finalizes. Device memory is freed behind the launch of the scope.
+void test_scope_allocator_host_memory()
+{
+  constexpr int nscopes = 8;
+  double sums[nscopes];
+
+  {
+    stackable_ctx sctx;
+    for (int iter = 0; iter < nscopes; iter++)
+    {
+      auto lsum = sctx.logical_data(make_slice(&sums[iter], 1));
+      sctx.push();
+      {
+        // scope-local data: its device and host instances come from the allocator of the scope
+        auto ltmp = sctx.logical_data_no_export(shape_of<slice<double>>(N));
+        sctx.parallel_for(ltmp.shape(), ltmp.write())->*[] __device__(size_t i, auto tmp) {
+          tmp(i) = 1.0;
+        };
+        sctx.host_launch(ltmp.read(), lsum.write())->*[](auto tmp, auto sum) {
+          sum(0) = 0.0;
+          for (size_t i = 0; i < tmp.size(); i++)
+          {
+            sum(0) += tmp(i);
+          }
+        };
+      }
+      sctx.pop();
+    }
+    sctx.finalize();
+  }
+
+  for (const double sum : sums)
+  {
+    EXPECT(sum == static_cast<double>(N));
+  }
+}
+
 // an asynchronous context refuses a blocking resource
 void test_async_ctx_refuses_blocking_resource()
 {
@@ -336,6 +375,7 @@ int main()
   test_stackable_scope();
   test_nested_stackable_scopes();
   test_scope_resource_released_after_graph();
+  test_scope_allocator_host_memory();
   test_async_ctx_refuses_blocking_resource();
   test_concurrent_add_resource();
 }

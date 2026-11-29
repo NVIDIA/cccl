@@ -32,6 +32,7 @@
 
 #include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/ctx_resource.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
@@ -131,6 +132,46 @@ class stream_adapter
     ::std::shared_ptr<adapter_allocator_state> state;
   };
 
+  /**
+   * @brief Buffers of the adapter that a context frees when it releases its resources
+   *
+   * Stream-ordered buffers are freed on the stream of the adapter. The others form a blocking
+   * resource: the context has drained its work before release() runs.
+   */
+  class deferred_free_resource : public ctx_resource
+  {
+  public:
+    deferred_free_resource(::std::vector<raw_buffer> buffers, cudaStream_t stream, bool blocking)
+        : buffers_(mv(buffers))
+        , stream_(stream)
+        , blocking_(blocking)
+    {}
+
+    bool release_is_blocking() const noexcept override
+    {
+      return blocking_;
+    }
+
+    void release(cudaStream_t) noexcept override
+    {
+      // Every buffer is freed even if an earlier one failed. This cannot report: a buffer whose
+      // release failed is leaked, as in clear().
+      ::std::exception_ptr err;
+      for (const auto& b : buffers_)
+      {
+        err |= [&] {
+          b.memory_node.deallocate(b.ptr, b.sz, stream_);
+        };
+      }
+      buffers_.clear();
+    }
+
+  private:
+    ::std::vector<raw_buffer> buffers_;
+    cudaStream_t stream_;
+    bool blocking_;
+  };
+
 public:
   template <typename context_t>
   stream_adapter(context_t& ctx, cudaStream_t stream /*, block_allocator_untyped root_allocator_*/)
@@ -225,6 +266,50 @@ public:
     {
       ::std::rethrow_exception(err);
     }
+  }
+
+  /**
+   * @brief Hand the buffers waiting to be freed to a context, as resources of that context
+   *
+   * This replaces clear() when the adapter serves a context that must not block. The buffers that
+   * are stream-ordered become an ordinary resource: they are freed on the stream of the adapter
+   * when the context releases its resources. The others (e.g. host memory) may only be freed once
+   * the work that uses them has completed: they become a blocking resource (see
+   * ctx_resource::release_is_blocking), which the context releases itself if it may block, or
+   * hands to the context it depends on.
+   */
+  template <typename context_t>
+  void release_as_resources(context_t& ctx)
+  {
+    _CCCL_ASSERT(adapter_state, "Invalid state");
+    _CCCL_ASSERT(!cleared_or_moved, "clear() was already called, or the object was moved.");
+
+    ::std::vector<raw_buffer> stream_ordered;
+    ::std::vector<raw_buffer> blocking;
+    for (auto& b : adapter_state->to_free)
+    {
+      (b.memory_node.allocation_is_stream_ordered() ? stream_ordered : blocking).push_back(mv(b));
+    }
+    adapter_state->to_free.clear();
+    // From here on the context owns the buffers, or they are leaked if it refuses them: either
+    // way there is nothing left for clear() to free.
+    cleared_or_moved = true;
+
+    const cudaStream_t stream = adapter_state->stream;
+    if (!stream_ordered.empty())
+    {
+      ctx.add_resource(::std::make_shared<deferred_free_resource>(mv(stream_ordered), stream, false));
+    }
+    if (!blocking.empty())
+    {
+      ctx.add_resource(::std::make_shared<deferred_free_resource>(mv(blocking), stream, true));
+    }
+  }
+
+  /// @brief True once clear() or release_as_resources() ran, or the object was moved from
+  bool released() const
+  {
+    return cleared_or_moved;
   }
 
   /**
