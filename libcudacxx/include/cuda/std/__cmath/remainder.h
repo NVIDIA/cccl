@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cmath/signbit.h>
 #include <cuda/std/__floating_point/cuda_fp_types.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__host_stdlib/math.h>
@@ -49,8 +50,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
   const auto __y_bits            = ::cuda::std::__fp_get_storage(__y);
   const auto __x_abs             = static_cast<__storage_t>(__x_bits & __fp_exp_mant_mask_of_v<__float128>);
   const auto __y_abs             = static_cast<__storage_t>(__y_bits & __fp_exp_mant_mask_of_v<__float128>);
-  const bool __x_neg             = __x_bits != __x_abs;
-  const bool __quotient_negative = __x_neg != (__y_bits != __y_abs);
+  const bool __x_neg             = ::cuda::std::signbit(__x);
+  const bool __quotient_negative = __x_neg != ::cuda::std::signbit(__y);
 
   *__quotient = 0;
   if (__y_abs == 0 || __y_abs > __exp_mask || (__x_abs & __exp_mask) == __exp_mask)
