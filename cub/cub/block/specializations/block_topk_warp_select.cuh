@@ -35,6 +35,7 @@ namespace detail
 //!
 //! Each thread holds two consecutive input pairs in blocked order. The network finds the cutoff
 //! using keys alone, then compacts the winning pairs into the first k blocked slots in unspecified order.
+template <bool CheckZero>
 class block_topk_warp_select
 {
   using bits_t = ::cuda::std::uint32_t;
@@ -117,7 +118,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < 2; ++i)
     {
-      const int slot = static_cast<int>(threadIdx.x) * 2 + i;
+      const int slot = (static_cast<int>(threadIdx.x) * 2) + i;
       if (slot < k)
       {
         const pair result = storage.output[slot];
@@ -131,7 +132,6 @@ public:
   //! @pre All 64 threads in the one-dimensional block must participate with the same k and num_valid.
   //!      The valid input is the first num_valid blocked slots, with ``1 <= k <= 32`` and ``k < num_valid <= 96``.
   //! @smemreuse
-  template <bool CheckZero>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
   select_pairs(TempStorage& storage, float (&keys)[2], int (&values)[2], int k, int num_valid)
   {
@@ -142,7 +142,7 @@ public:
     // The lowest NaN encoding may also be valid. Padding only participates in cutoff discovery.
     constexpr pair padding{~bits_t{0}, 0};
     const pair first  = 2 * tid < num_valid ? pair{::cuda::std::bit_cast<bits_t>(keys[0]), values[0]} : padding;
-    const pair second = 2 * tid + 1 < num_valid ? pair{::cuda::std::bit_cast<bits_t>(keys[1]), values[1]} : padding;
+    const pair second = (2 * tid) + 1 < num_valid ? pair{::cuda::std::bit_cast<bits_t>(keys[1]), values[1]} : padding;
     if constexpr (CheckZero)
     {
       if (k < warp_threads && select_at_zero(storage, first, second, k, lane, prior))
@@ -190,8 +190,9 @@ public:
       const bits_t cutoff = warp_min(lane < k ? winner : ~bits_t{0});
       const pair inputs[] = {first, second, storage.original[lane]};
       const bits_t ranks[] = {first_rank, second_rank, _CUB::detail::topk::twiddle_in_bits<float, true>(inputs[2].bits)};
-      const bool valid[] = {2 * lane < num_valid, 2 * lane + 1 < num_valid, 2 * warp_threads + lane < num_valid};
-      bits_t greater[3], equal[3];
+      const bool valid[] = {2 * lane < num_valid, (2 * lane) + 1 < num_valid, (2 * warp_threads) + lane < num_valid};
+      bits_t greater[3];
+      bits_t equal[3];
       int num_greater = 0;
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < 3; ++i)

@@ -51,11 +51,12 @@ __global__ void select_pairs(const float* input, float* scores, int* indices, un
   using block_topk = cub::detail::block_topk<float, block_threads, thread_items, int, Algorithm>;
   __shared__ typename block_topk::TempStorage storage;
 
-  const auto tile = static_cast<cuda::std::int64_t>(blockIdx.x);
+  const auto tile      = static_cast<cuda::std::int64_t>(blockIdx.x);
+  const int first_slot = static_cast<int>(threadIdx.x) * thread_items;
   float original[thread_items];
   for (int i = 0; i < thread_items; ++i)
   {
-    original[i] = input[tile * tile_items + threadIdx.x * thread_items + i];
+    original[i] = input[(tile * tile_items) + first_slot + i];
   }
 
 #pragma unroll 1
@@ -66,7 +67,7 @@ __global__ void select_pairs(const float* input, float* scores, int* indices, un
     for (int i = 0; i < thread_items; ++i)
     {
       keys[i]   = original[i];
-      values[i] = threadIdx.x * thread_items + i;
+      values[i] = first_slot + i;
       if constexpr (Iterations > 1)
       {
         // The caller passes zero. Keeping the mask opaque to device compilation forces key normalization
@@ -80,13 +81,13 @@ __global__ void select_pairs(const float* input, float* scores, int* indices, un
     block_topk{storage}.template max_pairs<false>(keys, values, K, ValidItems);
     for (int i = 0; i < thread_items; ++i)
     {
-      const int slot = threadIdx.x * thread_items + i;
+      const int slot = first_slot + i;
       if (slot < K)
       {
         if constexpr (Iterations == 1)
         {
-          scores[tile * K + slot]  = keys[i];
-          indices[tile * K + slot] = values[i];
+          scores[(tile * K) + slot]  = keys[i];
+          indices[(tile * K) + slot] = values[i];
         }
         else
         {
