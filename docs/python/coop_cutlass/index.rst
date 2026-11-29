@@ -26,8 +26,8 @@ explains each line.
 Installation
 ------------
 
-On Linux with a CUDA 13-capable NVIDIA driver, install the published package
-with its CUDA Toolkit 13.4 headers, NVRTC and nvJitLink:
+Version 0.1.0 supports Linux only. With a CUDA 13-capable NVIDIA driver,
+install the package and its CUDA Toolkit 13.4 headers, NVRTC and nvJitLink:
 
 .. code-block:: bash
 
