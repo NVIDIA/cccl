@@ -58,6 +58,16 @@ public:
   {
     return false;
   }
+  //! Returns true if release(cudaStream_t) may only run once the work submitted on the stream has
+  //! completed, e.g. because it gives back memory that this work uses and that no stream orders
+  //! (unregistering host memory). Such a resource is "blocking": the set drains the stream once
+  //! before releasing the blocking resources it holds. A context whose finalize() is asynchronous
+  //! refuses them (see backend_ctx_untyped::allows_blocking_resources).
+  virtual bool release_is_blocking() const noexcept
+  {
+    return false;
+  }
+
   //! Release synchronously on the host (only called if can_release_in_callback() returns true)
   //! This will be called from within a batched host callback to minimize callback overhead
   virtual void release_in_callback() noexcept
@@ -96,12 +106,33 @@ public:
     // processed -- release() can be retried with nothing lost or double-released.
     for (size_t i = 0; i < resources.size();)
     {
-      if (resources[i]->can_release_in_callback())
+      if (resources[i]->can_release_in_callback() || resources[i]->release_is_blocking())
       {
         ++i;
         continue;
       }
       resources[i]->release(stream); // may throw -> resources[i] stays in place
+      resources[i] = mv(resources.back());
+      resources.pop_back();
+    }
+
+    // Blocking resources need the work submitted on the stream to be complete: drain it once,
+    // then release them. If the synchronize throws, they stay in `resources` like any resource
+    // whose release failed.
+    bool drained = false;
+    for (size_t i = 0; i < resources.size();)
+    {
+      if (!resources[i]->release_is_blocking())
+      {
+        ++i;
+        continue;
+      }
+      if (!drained)
+      {
+        cuda_try<cudaStreamSynchronize>(stream);
+        drained = true;
+      }
+      resources[i]->release(stream);
       resources[i] = mv(resources.back());
       resources.pop_back();
     }
@@ -151,6 +182,26 @@ public:
     resources.clear();
     resources_released = false;
 
+    return exported;
+  }
+
+  //! Export the blocking resources only (see ctx_resource::release_is_blocking), leaving the
+  //! others in place. A context that must not block hands them to the context it depends on.
+  ctx_resource_set export_blocking_resources()
+  {
+    _CCCL_ASSERT(!resources_released, "Cannot export resources that have already been released");
+    ctx_resource_set exported;
+    for (size_t i = 0; i < resources.size();)
+    {
+      if (!resources[i]->release_is_blocking())
+      {
+        ++i;
+        continue;
+      }
+      exported.resources.push_back(mv(resources[i]));
+      resources[i] = mv(resources.back());
+      resources.pop_back();
+    }
     return exported;
   }
 

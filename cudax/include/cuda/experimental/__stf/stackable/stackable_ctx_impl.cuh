@@ -640,6 +640,9 @@ public:
 
         // Set up context properties
         gctx.set_parent_ctx(parent_ctx);
+        // A scope does not block: resources whose release must wait for the graph to complete are
+        // handed to the parent (at the pop), which accepts them or not.
+        gctx.forward_blocking_resources(parent_ctx.allows_blocking_resources());
         gctx.get_dot()->set_ctx_symbol("graph[" + ::std::string(loc.file_name()) + ":" + ::std::to_string(loc.line())
                                        + "(" + loc.function_name() + ")]");
 
@@ -797,6 +800,10 @@ public:
         // the unfreeze / finalize work on it. Otherwise the unfreeze would
         // race with the frozen-get events from the parent.
         ensure_prereqs_synced();
+
+        // Resources that can only be released once the graph has completed go to the parent,
+        // whose completion depends on this graph; the others are released behind the launch.
+        parent_ctx_node->ctx.import_blocking_resources_from(ctx);
 
         // Release context resources after graph execution
         ctx.release_resources(support_stream);
