@@ -81,6 +81,71 @@ TEST_CASE("TestSetDifferenceByKeyDispatchImplicit", "[set_difference_by_key]")
   REQUIRE(13 == vec.front());
 }
 
+template <typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2>
+cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  my_system& system,
+  InputIterator1,
+  InputIterator1,
+  InputIterator2,
+  InputIterator2,
+  InputIterator3,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result)
+{
+  system.validate_dispatch();
+  return cuda::std::make_pair(keys_result, values_result);
+}
+
+TEST_CASE("TestSetDifferenceByKeyNoValues2DispatchExplicit", "[set_difference_by_key]")
+{
+  thrust::device_vector<int> vec(1);
+
+  my_system sys(0); // NOLINT(misc-const-correctness)
+  thrust::set_difference_by_key(
+    sys, vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin(), vec.begin());
+
+  REQUIRE(sys.is_valid());
+}
+
+template <typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2>
+cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  my_tag,
+  InputIterator1,
+  InputIterator1,
+  InputIterator2,
+  InputIterator2,
+  InputIterator3,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result)
+{
+  *keys_result = 13;
+  return cuda::std::make_pair(keys_result, values_result);
+}
+
+TEST_CASE("TestSetDifferenceByKeyNoValues2DispatchImplicit", "[set_difference_by_key]")
+{
+  thrust::device_vector<int> vec(1);
+
+  thrust::set_difference_by_key(
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()),
+    thrust::retag<my_tag>(vec.begin()));
+
+  REQUIRE(13 == vec.front());
+}
+
 template <typename Vector>
 void test_set_difference_by_key_simple()
 {
@@ -306,3 +371,85 @@ void test_set_difference_by_key_multiset(const size_t n)
   REQUIRE(h_result_val == d_result_val);
 }
 DECLARE_VARIABLE_UNITTEST(test_set_difference_by_key_multiset);
+
+template <typename Vector>
+void test_set_difference_by_key_no_values2_simple()
+{
+  using Iterator = typename Vector::iterator;
+
+  Vector a_key{0, 2, 4, 5};
+  Vector b_key{0, 3, 3, 4, 6};
+  Vector a_val{10, 20, 30, 40};
+
+  Vector ref_key{2, 5};
+  Vector ref_val{20, 40};
+
+  Vector result_key(2);
+  Vector result_val(2);
+
+  const cuda::std::pair<Iterator, Iterator> end = thrust::set_difference_by_key(
+    a_key.begin(), a_key.end(), b_key.begin(), b_key.end(), a_val.begin(), result_key.begin(), result_val.begin());
+
+  REQUIRE(result_key.end() == end.first);
+  REQUIRE(result_val.end() == end.second);
+  REQUIRE(ref_key == result_key);
+  REQUIRE(ref_val == result_val);
+}
+DECLARE_VECTOR_UNITTEST(test_set_difference_by_key_no_values2_simple);
+
+template <typename T>
+void test_set_difference_by_key_no_values2(const size_t n)
+{
+  thrust::host_vector<T> random_keys = unittest::random_integers<unittest::int8_t>(n);
+  thrust::host_vector<T> random_vals = unittest::random_integers<unittest::int8_t>(n);
+
+  const size_t denominators[] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+
+  for (const size_t denominator : denominators)
+  {
+    const size_t size_a = n / denominator;
+
+    thrust::host_vector<T> h_a_keys(random_keys.begin(), random_keys.begin() + size_a);
+    thrust::host_vector<T> h_b_keys(random_keys.begin() + size_a, random_keys.end());
+    thrust::host_vector<T> h_a_vals(random_vals.begin(), random_vals.begin() + size_a);
+
+    thrust::stable_sort(h_a_keys.begin(), h_a_keys.end());
+    thrust::stable_sort(h_b_keys.begin(), h_b_keys.end());
+
+    thrust::device_vector<T> d_a_keys = h_a_keys;
+    thrust::device_vector<T> d_b_keys = h_b_keys;
+    thrust::device_vector<T> d_a_vals = h_a_vals;
+
+    thrust::host_vector<T> h_result_keys(n, thrust::default_init);
+    thrust::host_vector<T> h_result_vals(n, thrust::default_init);
+
+    thrust::device_vector<T> d_result_keys(n, thrust::default_init);
+    thrust::device_vector<T> d_result_vals(n, thrust::default_init);
+
+    const auto h_end = thrust::set_difference_by_key(
+      h_a_keys.begin(),
+      h_a_keys.end(),
+      h_b_keys.begin(),
+      h_b_keys.end(),
+      h_a_vals.begin(),
+      h_result_keys.begin(),
+      h_result_vals.begin());
+    h_result_keys.erase(h_end.first, h_result_keys.end());
+    h_result_vals.erase(h_end.second, h_result_vals.end());
+
+    const auto d_end = thrust::set_difference_by_key(
+      d_a_keys.begin(),
+      d_a_keys.end(),
+      d_b_keys.begin(),
+      d_b_keys.end(),
+      d_a_vals.begin(),
+      d_result_keys.begin(),
+      d_result_vals.begin());
+    d_result_keys.erase(d_end.first, d_result_keys.end());
+    d_result_vals.erase(d_end.second, d_result_vals.end());
+
+    REQUIRE(h_result_keys == d_result_keys);
+    REQUIRE(h_result_vals == d_result_vals);
+  }
+}
+DECLARE_VARIABLE_UNITTEST(test_set_difference_by_key_no_values2);

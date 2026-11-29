@@ -14,6 +14,7 @@
 #endif // no system header
 #include <thrust/detail/execution_policy.h>
 #include <thrust/detail/internal_functional.h>
+#include <thrust/detail/set_operations.h>
 #include <thrust/detail/static_assert.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/zip_iterator.h>
@@ -23,6 +24,7 @@
 #include <cuda/__iterator/constant_iterator.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__tuple_dir/tuple.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__utility/pair.h>
 
 THRUST_NAMESPACE_BEGIN
@@ -47,7 +49,8 @@ template <typename DerivedPolicy,
           typename InputIterator3,
           typename InputIterator4,
           typename OutputIterator1,
-          typename OutputIterator2>
+          typename OutputIterator2,
+          ::cuda::std::enable_if_t<thrust::detail::is_set_op_iterator_v<OutputIterator2>, int>>
 _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
   thrust::execution_policy<DerivedPolicy>& exec,
   InputIterator1 keys_first1,
@@ -100,6 +103,86 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_di
   using zip_iterator1 = thrust::zip_iterator<iterator_tuple1>;
   using zip_iterator2 = thrust::zip_iterator<iterator_tuple2>;
   using zip_iterator3 = thrust::zip_iterator<iterator_tuple3>;
+
+  const zip_iterator1 zipped_first1 = thrust::make_zip_iterator(keys_first1, values_first1);
+  const zip_iterator1 zipped_last1  = thrust::make_zip_iterator(keys_last1, values_first1);
+
+  const zip_iterator2 zipped_first2 = thrust::make_zip_iterator(keys_first2, values_first2);
+  const zip_iterator2 zipped_last2  = thrust::make_zip_iterator(keys_last2, values_first2);
+
+  const zip_iterator3 zipped_result = thrust::make_zip_iterator(keys_result, values_result);
+
+  const thrust::detail::compare_first<StrictWeakOrdering> comp_first{comp};
+
+  iterator_tuple3 result =
+    thrust::set_difference(exec, zipped_first1, zipped_last1, zipped_first2, zipped_last2, zipped_result, comp_first)
+      .get_iterator_tuple();
+
+  return ::cuda::std::make_pair(::cuda::std::get<0>(result), ::cuda::std::get<1>(result));
+} // end set_difference_by_key()
+
+template <typename DerivedPolicy,
+          typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2>
+_CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  thrust::execution_policy<DerivedPolicy>& exec,
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result)
+{
+  using value_type = thrust::detail::it_value_t<InputIterator1>;
+  return thrust::set_difference_by_key(
+    exec,
+    keys_first1,
+    keys_last1,
+    keys_first2,
+    keys_last2,
+    values_first1,
+    keys_result,
+    values_result,
+    ::cuda::std::less<value_type>());
+} // end set_difference_by_key()
+
+template <typename DerivedPolicy,
+          typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2,
+          typename StrictWeakOrdering,
+          ::cuda::std::enable_if_t<!thrust::detail::is_set_op_iterator_v<StrictWeakOrdering>, int>>
+_CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  thrust::execution_policy<DerivedPolicy>& exec,
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result,
+  StrictWeakOrdering comp)
+{
+  using value_type1       = thrust::detail::it_value_t<InputIterator3>;
+  using constant_iterator = ::cuda::constant_iterator<value_type1>;
+
+  using iterator_tuple1 = ::cuda::std::tuple<InputIterator1, InputIterator3>;
+  using iterator_tuple2 = ::cuda::std::tuple<InputIterator2, constant_iterator>;
+  using iterator_tuple3 = ::cuda::std::tuple<OutputIterator1, OutputIterator2>;
+
+  using zip_iterator1 = thrust::zip_iterator<iterator_tuple1>;
+  using zip_iterator2 = thrust::zip_iterator<iterator_tuple2>;
+  using zip_iterator3 = thrust::zip_iterator<iterator_tuple3>;
+
+  // fabricate a values_first2 by repeating a default-constructed value_type1
+  // XXX assumes value_type1 is default-constructible
+  const constant_iterator values_first2 = ::cuda::make_constant_iterator(value_type1());
 
   const zip_iterator1 zipped_first1 = thrust::make_zip_iterator(keys_first1, values_first1);
   const zip_iterator1 zipped_last1  = thrust::make_zip_iterator(keys_last1, values_first1);

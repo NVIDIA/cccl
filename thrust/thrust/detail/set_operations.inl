@@ -13,10 +13,12 @@
 #  pragma system_header
 #endif // no system header
 #include <thrust/detail/execution_policy.h>
+#include <thrust/detail/set_operations.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/system/detail/generic/select_system.h>
 
 #include <cuda/__nvtx/nvtx.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__utility/pair.h>
 
 // Include all active backend system implementations (generic, sequential, host and device)
@@ -81,7 +83,8 @@ template <typename DerivedPolicy,
           typename InputIterator3,
           typename InputIterator4,
           typename OutputIterator1,
-          typename OutputIterator2>
+          typename OutputIterator2,
+          ::cuda::std::enable_if_t<detail::is_set_op_iterator_v<OutputIterator2>, int>>
 _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
   const thrust::detail::execution_policy_base<DerivedPolicy>& exec,
   InputIterator1 keys_first1,
@@ -138,6 +141,70 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_di
     keys_last2,
     values_first1,
     values_first2,
+    keys_result,
+    values_result,
+    comp);
+} // end set_difference_by_key()
+
+_CCCL_EXEC_CHECK_DISABLE
+template <typename DerivedPolicy,
+          typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2>
+_CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  const thrust::detail::execution_policy_base<DerivedPolicy>& exec,
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result)
+{
+  _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
+  using thrust::system::detail::generic::set_difference_by_key;
+  return set_difference_by_key(
+    thrust::detail::derived_cast(thrust::detail::strip_const(exec)),
+    keys_first1,
+    keys_last1,
+    keys_first2,
+    keys_last2,
+    values_first1,
+    keys_result,
+    values_result);
+} // end set_difference_by_key()
+
+_CCCL_EXEC_CHECK_DISABLE
+template <typename DerivedPolicy,
+          typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2,
+          typename StrictWeakCompare,
+          ::cuda::std::enable_if_t<!detail::is_set_op_iterator_v<StrictWeakCompare>, int>>
+_CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  const thrust::detail::execution_policy_base<DerivedPolicy>& exec,
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result,
+  StrictWeakCompare comp)
+{
+  _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
+  using thrust::system::detail::generic::set_difference_by_key;
+  return set_difference_by_key(
+    thrust::detail::derived_cast(thrust::detail::strip_const(exec)),
+    keys_first1,
+    keys_last1,
+    keys_first2,
+    keys_last2,
+    values_first1,
     keys_result,
     values_result,
     comp);
@@ -549,7 +616,8 @@ template <typename InputIterator1,
           typename InputIterator3,
           typename InputIterator4,
           typename OutputIterator1,
-          typename OutputIterator2>
+          typename OutputIterator2,
+          ::cuda::std::enable_if_t<detail::is_set_op_iterator_v<OutputIterator2>, int>>
 _CCCL_HOST_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
   InputIterator1 keys_first1,
   InputIterator1 keys_last1,
@@ -585,6 +653,90 @@ _CCCL_HOST_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_differenc
     keys_last2,
     values_first1,
     values_first2,
+    keys_result,
+    values_result);
+} // end set_difference_by_key()
+
+template <typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2,
+          typename StrictWeakOrdering,
+          ::cuda::std::enable_if_t<!detail::is_set_op_iterator_v<StrictWeakOrdering>, int>>
+_CCCL_HOST_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result,
+  StrictWeakOrdering comp)
+{
+  _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
+  using thrust::system::detail::generic::select_system;
+
+  using System1 = typename thrust::iterator_system<InputIterator1>::type;
+  using System2 = typename thrust::iterator_system<InputIterator2>::type;
+  using System3 = typename thrust::iterator_system<InputIterator3>::type;
+  using System4 = typename thrust::iterator_system<OutputIterator1>::type;
+  using System5 = typename thrust::iterator_system<OutputIterator2>::type;
+
+  System1 system1;
+  System2 system2;
+  System3 system3;
+  System4 system4;
+  System5 system5;
+
+  return thrust::set_difference_by_key(
+    select_system(system1, system2, system3, system4, system5),
+    keys_first1,
+    keys_last1,
+    keys_first2,
+    keys_last2,
+    values_first1,
+    keys_result,
+    values_result,
+    comp);
+} // end set_difference_by_key()
+
+template <typename InputIterator1,
+          typename InputIterator2,
+          typename InputIterator3,
+          typename OutputIterator1,
+          typename OutputIterator2>
+_CCCL_HOST_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_difference_by_key(
+  InputIterator1 keys_first1,
+  InputIterator1 keys_last1,
+  InputIterator2 keys_first2,
+  InputIterator2 keys_last2,
+  InputIterator3 values_first1,
+  OutputIterator1 keys_result,
+  OutputIterator2 values_result)
+{
+  _CCCL_NVTX_RANGE_SCOPE("thrust::set_difference_by_key");
+  using thrust::system::detail::generic::select_system;
+
+  using System1 = typename thrust::iterator_system<InputIterator1>::type;
+  using System2 = typename thrust::iterator_system<InputIterator2>::type;
+  using System3 = typename thrust::iterator_system<InputIterator3>::type;
+  using System4 = typename thrust::iterator_system<OutputIterator1>::type;
+  using System5 = typename thrust::iterator_system<OutputIterator2>::type;
+
+  System1 system1;
+  System2 system2;
+  System3 system3;
+  System4 system4;
+  System5 system5;
+
+  return thrust::set_difference_by_key(
+    select_system(system1, system2, system3, system4, system5),
+    keys_first1,
+    keys_last1,
+    keys_first2,
+    keys_last2,
+    values_first1,
     keys_result,
     values_result);
 } // end set_difference_by_key()

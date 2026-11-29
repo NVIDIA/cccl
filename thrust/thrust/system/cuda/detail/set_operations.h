@@ -18,6 +18,7 @@
 #  include <cub/device/device_set_operations.cuh>
 
 #  include <thrust/detail/alignment.h>
+#  include <thrust/detail/set_operations.h>
 #  include <thrust/detail/temporary_array.h>
 #  include <thrust/iterator/iterator_traits.h>
 #  include <thrust/set_operations.h>
@@ -31,6 +32,7 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__functional/operations.h>
 #  include <cuda/std/__iterator/distance.h>
+#  include <cuda/std/__type_traits/enable_if.h>
 #  include <cuda/std/__utility/pair.h>
 #  include <cuda/std/cstdint>
 
@@ -400,7 +402,14 @@ template <class Derived,
   return ret;
 }
 
-template <class Derived, class KeysIt1, class KeysIt2, class ItemsIt1, class ItemsIt2, class KeysOutputIt, class ItemsOutputIt>
+template <class Derived,
+          class KeysIt1,
+          class KeysIt2,
+          class ItemsIt1,
+          class ItemsIt2,
+          class KeysOutputIt,
+          class ItemsOutputIt,
+          ::cuda::std::enable_if_t<thrust::detail::is_set_op_iterator_v<ItemsOutputIt>, int> = 0>
 ::cuda::std::pair<KeysOutputIt, ItemsOutputIt> _CCCL_HOST_DEVICE_API set_difference_by_key(
   execution_policy<Derived>& policy,
   KeysIt1 keys1_first,
@@ -421,6 +430,92 @@ template <class Derived, class KeysIt1, class KeysIt2, class ItemsIt1, class Ite
     keys2_last,
     items1_first,
     items2_first,
+    keys_result,
+    items_result,
+    ::cuda::std::less<value_type>());
+}
+
+_CCCL_EXEC_CHECK_DISABLE
+template <class Derived,
+          class KeysIt1,
+          class KeysIt2,
+          class ItemsIt1,
+          class KeysOutputIt,
+          class ItemsOutputIt,
+          class CompareOp,
+          ::cuda::std::enable_if_t<!thrust::detail::is_set_op_iterator_v<CompareOp>, int> = 0>
+::cuda::std::pair<KeysOutputIt, ItemsOutputIt> _CCCL_HOST_DEVICE_API set_difference_by_key(
+  execution_policy<Derived>& policy,
+  KeysIt1 keys1_first,
+  KeysIt1 keys1_last,
+  KeysIt2 keys2_first,
+  KeysIt2 keys2_last,
+  ItemsIt1 items1_first,
+  KeysOutputIt keys_result,
+  ItemsOutputIt items_result,
+  CompareOp compare_op)
+{
+  auto ret = ::cuda::std::make_pair(keys_result, items_result);
+  THRUST_CDP_DISPATCH(({
+                        ret = detail::set_operations(
+                          policy,
+                          keys1_first,
+                          keys1_last,
+                          keys2_first,
+                          keys2_last,
+                          keys_result,
+                          items_result,
+                          [&](void* d_temp, size_t& temp_bytes, auto n1, auto n2, cudaStream_t stream, auto* d_count) {
+                            return detail::cub_set_difference_pairs(
+                              d_temp,
+                              temp_bytes,
+                              keys1_first,
+                              items1_first,
+                              n1,
+                              keys2_first,
+                              items1_first,
+                              n2,
+                              keys_result,
+                              items_result,
+                              d_count,
+                              compare_op,
+                              stream);
+                          });
+                      }),
+                      ({
+                        ret = thrust::set_difference_by_key(
+                          cvt_to_seq(derived_cast(policy)),
+                          keys1_first,
+                          keys1_last,
+                          keys2_first,
+                          keys2_last,
+                          items1_first,
+                          keys_result,
+                          items_result,
+                          compare_op);
+                      }));
+  return ret;
+}
+
+template <class Derived, class KeysIt1, class KeysIt2, class ItemsIt1, class KeysOutputIt, class ItemsOutputIt>
+::cuda::std::pair<KeysOutputIt, ItemsOutputIt> _CCCL_HOST_DEVICE_API set_difference_by_key(
+  execution_policy<Derived>& policy,
+  KeysIt1 keys1_first,
+  KeysIt1 keys1_last,
+  KeysIt2 keys2_first,
+  KeysIt2 keys2_last,
+  ItemsIt1 items1_first,
+  KeysOutputIt keys_result,
+  ItemsOutputIt items_result)
+{
+  using value_type = thrust::detail::it_value_t<KeysIt1>;
+  return cuda_cub::set_difference_by_key(
+    policy,
+    keys1_first,
+    keys1_last,
+    keys2_first,
+    keys2_last,
+    items1_first,
     keys_result,
     items_result,
     ::cuda::std::less<value_type>());
