@@ -290,7 +290,7 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs", "[block][topk][wa
   c2h::host_vector<topk_pair> input(128);
   for (int i = 0; i < 128; ++i)
   {
-    input[i].value = 17 - 31 * i;
+    input[i].value = 17 - (31 * i);
   }
 
   SECTION("distinct permuted scores across the three input columns")
@@ -302,7 +302,7 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs", "[block][topk][wa
     auto keys    = distinct_keys<float>(num_valid, rng);
     auto highest = *std::max_element(keys.begin(), keys.end());
     // Positions 0 and 1 occupy the first warp's two columns. Position 64 starts the third column, when present.
-    for (int pos : {0, 1, 64})
+    for (const int pos : {0, 1, 64})
     {
       if (pos < num_valid)
       {
