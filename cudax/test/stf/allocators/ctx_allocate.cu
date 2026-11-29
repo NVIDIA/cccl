@@ -48,7 +48,7 @@ template <typename Ctx>
 void test_stream_context()
 {
   Ctx ctx;
-  for (bool cached : {false, true})
+  for (const bool cached : {false, true})
   {
     void* p = ctx.allocate(N, cached);
     EXPECT(p != nullptr);
@@ -98,9 +98,9 @@ void test_graph_context_refuses()
 void test_stackable()
 {
   char X[N];
-  for (size_t i = 0; i < N; i++)
+  for (char& x : X)
   {
-    X[i] = 0;
+    x = 0;
   }
 
   {
@@ -135,9 +135,9 @@ void test_stackable()
     sctx.finalize();
   }
 
-  for (size_t i = 0; i < N; i++)
+  for (const char x : X)
   {
-    EXPECT(X[i] == 7);
+    EXPECT(x == 7);
   }
 }
 } // namespace

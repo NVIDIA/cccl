@@ -835,20 +835,16 @@ public:
     void* p = alloc.allocate(*this, where, s, prereqs);
     if (p == nullptr)
     {
-      throw ::std::runtime_error("allocation of " + ::std::to_string(size) + " bytes failed");
+      _CCCL_THROW(::std::runtime_error, "allocation of " + ::std::to_string(size) + " bytes failed");
     }
-    try
+    // If the events cannot be registered, the caller never sees the pointer: give the block back.
+    // Its allocation events are not registered, so it is released without them.
+    SCOPE(fail)
     {
-      register_raw_allocation_events(prereqs);
-    }
-    catch (...)
-    {
-      // The caller never sees the pointer: give the block back before reporting.
-      // Its allocation events are not registered, so it is released without them.
       event_list none;
       alloc.deallocate(*this, where, none, p, size);
-      throw;
-    }
+    };
+    register_raw_allocation_events(prereqs);
     return p;
   }
 
@@ -950,10 +946,10 @@ private:
     auto& alloc = cached ? get_allocator() : get_uncached_allocator();
     if (!alloc.allocation_is_stream_ordered(*this))
     {
-      throw ::std::invalid_argument(
-        "the context's allocator (" + alloc.to_string()
-        + ") is not stream-ordered and cannot serve a raw allocation; install a stream-ordered allocator (e.g. "
-          "stream_adapter) or allocate from a stackable scope");
+      _CCCL_THROW(::std::invalid_argument,
+                  "the context's allocator (" + alloc.to_string()
+                    + ") is not stream-ordered and cannot serve a raw allocation; install a stream-ordered allocator "
+                      "(e.g. stream_adapter) or allocate from a stackable scope");
     }
     return alloc;
   }
