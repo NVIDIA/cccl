@@ -20,6 +20,7 @@
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 
+#include <algorithm>
 #include <iterator>
 #include <memory>
 #include <vector>
@@ -99,42 +100,18 @@ public:
   {
     _CCCL_ASSERT(!resources_released, "Resources have already been released on this context");
 
-    // Release stream-dependent resources and compact them out of `resources` by
-    // pulling the last element into each vacated slot. A resource leaves
-    // `resources` only after it has been released, so if release(stream) throws,
-    // `resources` still holds the failing resource plus everything not yet
-    // processed -- release() can be retried with nothing lost or double-released.
-    for (size_t i = 0; i < resources.size();)
-    {
-      if (resources[i]->can_release_in_callback() || resources[i]->release_is_blocking())
-      {
-        ++i;
-        continue;
-      }
-      resources[i]->release(stream); // may throw -> resources[i] stays in place
-      resources[i] = mv(resources.back());
-      resources.pop_back();
-    }
+    // Resources released on the stream
+    release_if(stream, [](const auto& r) {
+      return !r->can_release_in_callback() && !r->release_is_blocking();
+    });
 
     // Blocking resources need the work submitted on the stream to be complete: drain it once,
     // then release them. If the synchronize throws, they stay in `resources` like any resource
     // whose release failed.
-    bool drained = false;
-    for (size_t i = 0; i < resources.size();)
+    if (::std::any_of(resources.begin(), resources.end(), is_blocking))
     {
-      if (!resources[i]->release_is_blocking())
-      {
-        ++i;
-        continue;
-      }
-      if (!drained)
-      {
-        cuda_try<cudaStreamSynchronize>(stream);
-        drained = true;
-      }
-      resources[i]->release(stream);
-      resources[i] = mv(resources.back());
-      resources.pop_back();
+      cuda_try<cudaStreamSynchronize>(stream);
+      release_if(stream, is_blocking);
     }
 
     if (!resources.empty())
@@ -191,17 +168,11 @@ public:
   {
     _CCCL_ASSERT(!resources_released, "Cannot export resources that have already been released");
     ctx_resource_set exported;
-    for (size_t i = 0; i < resources.size();)
-    {
-      if (!resources[i]->release_is_blocking())
-      {
-        ++i;
-        continue;
-      }
-      exported.resources.push_back(mv(resources[i]));
-      resources[i] = mv(resources.back());
-      resources.pop_back();
-    }
+    const auto first_blocking = ::std::partition(resources.begin(), resources.end(), [](const auto& r) {
+      return !is_blocking(r);
+    });
+    exported.resources.assign(::std::make_move_iterator(first_blocking), ::std::make_move_iterator(resources.end()));
+    resources.erase(first_blocking, resources.end());
     return exported;
   }
 
@@ -222,6 +193,32 @@ public:
   }
 
 private:
+  static bool is_blocking(const ::std::shared_ptr<ctx_resource>& r)
+  {
+    return r->release_is_blocking();
+  }
+
+  //! Release on \p stream the resources that satisfy \p pred, and remove them from the set.
+  //!
+  //! A resource leaves `resources` only after it has been released (the last element is pulled
+  //! into its slot), so if a release throws, `resources` still holds the failing resource and
+  //! everything not yet processed: release() can be retried with nothing lost or released twice.
+  template <typename Pred>
+  void release_if(cudaStream_t stream, Pred&& pred)
+  {
+    for (size_t i = 0; i < resources.size();)
+    {
+      if (!pred(resources[i]))
+      {
+        ++i;
+        continue;
+      }
+      resources[i]->release(stream); // may throw -> resources[i] stays in place
+      resources[i] = mv(resources.back());
+      resources.pop_back();
+    }
+  }
+
   ::std::vector<::std::shared_ptr<ctx_resource>> resources;
   bool resources_released = false; // Safety flag to prevent double release
 };
