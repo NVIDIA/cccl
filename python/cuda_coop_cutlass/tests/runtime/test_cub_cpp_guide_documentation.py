@@ -30,6 +30,7 @@ def chunked_scan_kernel(
     source: cute.Pointer,
     scale: cute.Pointer,
     destination: cute.Pointer,
+    num_rows: cutlass.Int32,
     seq_len: cutlass.Int32,
     num_chunks: cutlass.Int32,
     block_threads: cutlass.Constexpr,
@@ -39,15 +40,15 @@ def chunked_scan_kernel(
     scratch = coop.TempStorage(auto_sync=True)
     row = cute.arch.block_idx()[0]
     chunk_items = block_threads * items_per_thread
-    row_base = row * seq_len
+    row_base = cutlass.Int64(row) * cutlass.Int64(seq_len)
 
-    scales = cute.make_tensor(scale, cute.make_layout(1024))
+    scales = cute.make_tensor(scale, cute.make_layout(num_rows))
     row_scale = scales[row]
-    zero = row_scale - row_scale
+    zero = type(row_scale)(0)
     running_prefix = zero
 
     for chunk in range(num_chunks):
-        tile_offset = row_base + chunk * chunk_items
+        tile_offset = row_base + cutlass.Int64(chunk * chunk_items)
         remaining = seq_len - chunk * chunk_items
         valid = remaining if remaining < chunk_items else chunk_items
 
@@ -107,6 +108,7 @@ def launch_chunked_scan(
         source,
         scale,
         destination,
+        num_rows,
         seq_len,
         num_chunks,
         block_threads,
@@ -296,9 +298,9 @@ def fp16_rms_sum_of_squares(
     ("dtype", "block_threads", "items_per_thread", "seq_len"),
     (
         (np.float32, 64, 4, 256),
-        (np.float32, 128, 4, 700),
-        (np.float64, 64, 2, 300),
-        (np.int32, 64, 4, 500),
+        (np.float32, 128, 4, 701),
+        (np.float64, 64, 2, 303),
+        (np.int32, 64, 4, 503),
     ),
 )
 def test_chunked_scan_on_demand_jit(
@@ -334,6 +336,23 @@ def test_chunked_scan_on_demand_jit(
         axis=1, dtype=dtype
     )
     np.testing.assert_allclose(observed.reshape(num_rows, seq_len), expected)
+
+
+def test_chunked_scan_infinite_scale():
+    """Verify typed zero initialization preserves +inf scale without NaN."""
+
+    raw = np.ones((1, 130), dtype=np.float32)
+    scales = np.array([np.inf], dtype=np.float32)
+    observed = np.zeros_like(raw)
+
+    with (
+        device_array(raw) as d_src,
+        device_array(scales) as d_scale,
+        device_array(observed) as d_dst,
+    ):
+        launch_chunked_scan(d_src, d_scale, d_dst, 1, 130, 1, 64, 4)
+
+    assert np.all(np.isposinf(observed))
 
 
 def test_reduce_3d_block():
