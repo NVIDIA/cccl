@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from cutlass import cute
@@ -61,10 +62,17 @@ def _layout_leaf_pairs(
 
 
 def contiguous_layout_extent(value: Any) -> tuple[int | None, str | None]:
-    """Prove compactness and return element capacity or a diagnostic.
+    """Prove a compact column-major layout and return its element capacity.
+
+    CUB indexes the base pointer linearly, while CuTe maps logical index
+    ``k`` colexicographically over the flattened modes. The two agree only
+    when each non-unit mode's stride, in mode order, equals the product of
+    the extents before it. A compact but permuted layout, such as row-major
+    ``(4, 8):(8, 1)``, is rejected because CUB would access its elements in
+    address order. Unit extents do not constrain stride.
 
     Missing shape and stride leave the extent unknown. The caller must then
-    require a direct raw pointer. Unit extents do not constrain stride.
+    require a direct raw pointer.
     """
 
     if isinstance(_optional_attr(value, "layout"), cute.ComposedLayout):
@@ -97,14 +105,28 @@ def contiguous_layout_extent(value: Any) -> tuple[int | None, str | None]:
     ):
         return None, "has a non-positive static stride"
 
+    modes = [
+        (stride, extent)
+        for extent, stride in zip(normalized_shape, normalized_strides)
+        if extent != 1
+    ]
+    if not _is_column_major(sorted(modes)):
+        return None, "is not a compact layout"
+    if not _is_column_major(modes):
+        return None, (
+            "is a compact layout in an order other than column-major; "
+            "view the memory in address order with cute.make_tensor("
+            "tensor.iterator, cute.make_layout(cute.size(tensor)))"
+        )
+    return math.prod(extent for _, extent in modes), None
+
+
+def _is_column_major(modes: list[tuple[int, int]]) -> bool:
+    """Check that each (stride, extent) mode starts where the previous ends."""
+
     expected_stride = 1
-    for stride, extent in sorted(
-        zip(normalized_strides, normalized_shape),
-        key=lambda entry: entry[0],
-    ):
-        if extent == 1:
-            continue
+    for stride, extent in modes:
         if stride != expected_stride:
-            return None, "is not a compact contiguous layout"
+            return False
         expected_stride *= extent
-    return expected_stride, None
+    return True
