@@ -48,13 +48,13 @@ inlining them at link time into the final cubin.
 Why C++ CUB looks the way it does
 ---------------------------------
 
-Duane Merrill uploaded the first release of CUB (*CUDA Unbound*) in February
-2013 out of NVIDIA Research, evolving his earlier Back40Computing radix-sort
-and scan work. CUDA 5 and C++03 set the rules of the language at the time:
-``nvcc`` had no C++14 generic lambdas, no C++17 class template argument
-deduction (CTAD) or ``if constexpr``, and CUDA Cooperative Groups did not
-arrive until CUDA 9 in 2017. CUB later shipped inside the CUDA Toolkit starting
-in CUDA 11.0 (2020) and joined Thrust and libcu++ to form CCCL in 2023.
+Duane Merrill uploaded CUB (*CUDA Unbound*) in February 2013 out of NVIDIA
+Research, evolving his earlier Back40Computing radix-sort and scan work. CUDA 5
+and C++03 set the rules of the language at the time: ``nvcc`` had no C++14
+generic lambdas, no C++17 class template argument deduction (CTAD) or ``if
+constexpr``, and CUDA Cooperative Groups did not arrive until CUDA 9 in 2017.
+CUB later shipped inside the CUDA Toolkit starting in CUDA 11.0 (2020) and
+joined Thrust and libcu++ to form CCCL in 2023.
 
 In 2013 C++, partial specialization existed only on class templates, and a
 collective algorithm had to expose a concrete shared-memory scratch type whose
@@ -80,12 +80,13 @@ Small textbook examples keep ``cub::BlockLoad`` and ``cub::BlockScan`` inside a
 stay that small. Three recurring C++ constraints force CUB kernels to grow
 traits structs, dispatch macros, and multi-file instantiation matrices:
 
-Up-front template instantiation
-   ``BlockThreads``, ``ItemsPerThread``, ``input_t``, ``weight_t``, and boolean
-   fast paths (such as even tile lengths) are C++ template parameters. Supporting
-   ``half``, ``__nv_bfloat16``, and ``float`` across five ``(BlockThreads,
-   ItemsPerThread)`` tile sizes and three boolean flags produces dozens or
-   hundreds of template instantiations. Projects routinely split those
+Up-front template instantiation in ahead-of-time extensions
+   ``BlockDimX``, ``ItemsPerThread`` (on ``BlockLoad``, ``BlockStore``, and
+   ``BlockRadixSort``), ``input_t``, ``weight_t``, and boolean fast paths (such
+   as even tile lengths) are C++ template parameters. Supporting ``half``,
+   ``__nv_bfloat16``, and ``float`` in an ahead-of-time extension across five
+   ``(BlockDimX, ItemsPerThread)`` tile sizes and three boolean flags produces
+   dozens or hundreds of instantiations. Projects routinely split those
    instantiations across separate ``.cu`` files (``kernel_fp16.cu``,
    ``kernel_bf16.cu``, ``kernel_fp32.cu``) just to keep ``nvcc`` compile memory
    and build times bounded.
@@ -94,22 +95,24 @@ Duplicated block dimensions
    The host launch specifies ``kThreads`` in ``kernel<<<grid, kThreads, ...>>>``,
    and the kernel repeats ``kThreads`` in ``__launch_bounds__``,
    ``cub::BlockLoad``, ``cub::BlockScan``, and ``cub::BlockStore``. For 2D and
-   3D blocks, ``BLOCK_DIM_Y`` and ``BLOCK_DIM_Z`` sit *after* the algorithm enum
+   3D blocks, ``BlockDimY`` and ``BlockDimZ`` sit *after* the algorithm enum
    parameter in ``cub::BlockReduce`` and ``cub::BlockScan``, forcing you to name
    the default algorithm just to pass Y and Z dimensions. If launch ``blockDim``
    ever disagrees with the template arguments, the code compiles without warning
    and silently corrupts results at runtime.
 
-Host-visible ``TempStorage`` sizing for dynamic shared memory
-   Once shared memory can exceed the default 48 KB static limit—or combines CUB
-   scratch with runtime-sized workspace—static ``__shared__ union { ... }``
-   inside the kernel body is no longer enough. You must hoist every CUB
-   specialization into a ``KernelTraits`` struct so host launch code can compute
-   ``sizeof(TempStorage)`` totals, call ``cudaFuncSetAttribute`` with
-   ``cudaFuncAttributeMaxDynamicSharedMemorySize``, pass the byte count to
-   ``<<<grid, block, smem_bytes, stream>>>``, and ``reinterpret_cast`` raw byte
-   offsets out of ``extern __shared__ char smem[]`` inside the kernel while
-   policing alignment and ``__syncthreads()`` reuse barriers by hand.
+Host-visible ``TempStorage`` sizing for large or multiplexed dynamic shared memory
+   Static ``__shared__`` CUB scratch works cleanly inside small kernels (even
+   alongside a separate ``extern __shared__`` array when the combined footprint
+   fits inside the default 48 KB static limit). Once total shared memory can
+   exceed 48 KB—or when you multiplex CUB scratch with dynamically sized kernel
+   buffers—you end up hoisting CUB specializations into a ``KernelTraits``
+   struct so host launch code can compute ``sizeof(TempStorage)`` totals, call
+   ``cudaFuncSetAttribute`` with ``cudaFuncAttributeMaxDynamicSharedMemorySize``,
+   pass the byte count to ``<<<grid, block, smem_bytes, stream>>>``, and
+   ``reinterpret_cast`` byte offsets out of ``extern __shared__ char smem[]``
+   inside the kernel while policing alignment and ``__syncthreads()`` reuse
+   barriers by hand.
 
 Here is that full C++ pattern distilled into a standalone chunked sequence-scan
 kernel:
@@ -174,6 +177,7 @@ kernel:
      __shared__ scalar_t smem_running_prefix;
 
      const int row = blockIdx.x;
+     const size_t row_base = static_cast<size_t>(row) * seq_len;
      const scalar_t scale = row_scales[row];
      if (threadIdx.x == 0) { smem_running_prefix = scalar_t(0); }
      __syncthreads();
@@ -184,18 +188,18 @@ kernel:
        scalar_t vals[Traits::kItems];
 
        if constexpr (Traits::kEvenLen) {
-         typename Traits::BlockLoadT(smem_load).Load(src + row * seq_len + offset, vals);
+         typename Traits::BlockLoadT(smem_load).Load(src + row_base + offset, vals);
        } else {
          typename Traits::BlockLoadT(smem_load).Load(
-           src + row * seq_len + offset, vals, valid, scalar_t(0));
+           src + row_base + offset, vals, valid, scalar_t(0));
        }
        __syncthreads();
 
        #pragma unroll
        for (int i = 0; i < Traits::kItems; ++i) { vals[i] *= scale; }
 
-       // With WARP_SCANS, lane 0 of each warp reads the seed on chunk > 0.
-       scalar_t seed = (chunk > 0 && threadIdx.x % 32 == 0)
+       // CUB invokes prefix_op in warp 0 and broadcasts lane 0's return.
+       scalar_t seed = (chunk > 0 && threadIdx.x == 0)
                          ? smem_running_prefix : scalar_t(0);
        RunningScanPrefixOp<scalar_t> prefix_op(seed);
        typename Traits::BlockScanT(smem_scan).InclusiveScan(
@@ -205,10 +209,10 @@ kernel:
        if (threadIdx.x == 0) { smem_running_prefix = prefix_op.running; }
 
        if constexpr (Traits::kEvenLen) {
-         typename Traits::BlockStoreT(smem_store).Store(dst + row * seq_len + offset, vals);
+         typename Traits::BlockStoreT(smem_store).Store(dst + row_base + offset, vals);
        } else {
          typename Traits::BlockStoreT(smem_store).Store(
-           dst + row * seq_len + offset, vals, valid);
+           dst + row_base + offset, vals, valid);
        }
        __syncthreads();
      }
@@ -221,7 +225,7 @@ kernel:
                            scalar_t* dst, int rows, int seq_len, cudaStream_t stream)
    {
      const int chunk_items = kThreads * kItems;
-     const int num_chunks  = (seq_len + chunk_items - 1) / chunk_items;
+     const int num_chunks  = seq_len > 0 ? 1 + (seq_len - 1) / chunk_items : 0;
      auto launch_impl = [&](auto even_tag) {
        using Traits = ChunkedScanTraits<kThreads, kItems, decltype(even_tag)::value, scalar_t>;
        auto kernel  = &chunked_scan_kernel<Traits>;
@@ -467,10 +471,10 @@ inside the kernel:
          struct SumKernel {
            template <class Config>
            __device__ void operator()(
-             Config cfg, const int* in, int* out)
+             Config cfg, const int* in, int* out) const
            {
              cudax::coop::this_block block{cfg};
-             int v = in[cuda::gpu_thread.rank(block)];
+             int v[1] = {in[cuda::gpu_thread.rank(block)]};
              auto s = cudax::coop::reduce(
                block, v, cuda::std::plus<>{});
              if (s) { *out = *s; }
