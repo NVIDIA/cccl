@@ -194,6 +194,8 @@ def test_invalid_movement_inputs(case, message):
         ("swizzled-pointer", "swizzled pointer"),
         ("swizzled-tensor", "swizzled pointer"),
         ("composed", "composed layout"),
+        ("row-major", "other than column-major"),
+        ("nested-permuted", "other than column-major"),
         ("missing-layout", "does not expose a raw iterator/pointer"),
         ("alignment", "element alignment"),
         ("cmem", "unsupported address space"),
@@ -221,6 +223,16 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
             )
             coop.load(
                 block, cute.make_tensor(memory, layout), items_per_thread=1
+            )
+        elif cutlass.const_expr(case == "row-major"):
+            layout = cute.make_layout((4, 8), stride=(8, 1))
+            coop.load(
+                block, cute.make_tensor(memory, layout), items_per_thread=1
+            )
+        elif cutlass.const_expr(case == "nested-permuted"):
+            layout = cute.make_layout(((2, 2), 8), stride=((2, 1), 4))
+            coop.store(
+                block, cute.make_tensor(memory, layout), cutlass.Int32(1)
             )
         elif cutlass.const_expr(case == "alignment"):
             coop.load(block, memory, items_per_thread=1)
