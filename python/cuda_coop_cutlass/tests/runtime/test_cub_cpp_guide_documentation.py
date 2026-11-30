@@ -181,49 +181,35 @@ def launch_sum_block(src: cute.Pointer, dst: cute.Pointer):
 
 # cutlass-cub-guide-smem-union-begin
 @cute.kernel
-def scan_and_reverse_in_union(
-    src: cute.Pointer,
-    dst: cute.Pointer,
-    items: cutlass.Constexpr,
-):
+def scan_and_reverse(src: cute.Pointer, dst: cute.Pointer):
     block = coop.this_block()
     tid = block.rank()
-
-    # Overlay Load, Scan, Store, and workspace at offset 0:
-    scratch = coop.TempStorage()
-    workspace = scratch.reserve(128, cutlass.Int32)
+    smem = coop.TempStorage()
+    workspace = smem.reserve(128, cutlass.Int32)
 
     vals = coop.load(
         block,
         src,
-        items_per_thread=items,
+        items_per_thread=4,
         algorithm="transpose",
-        temp_storage=scratch,
+        temp_storage=smem,
     )
-    scratch.sync()
+    smem.sync()
+    sums = coop.inclusive_sum(block, vals, temp_storage=smem)
+    smem.sync()
 
-    sums = coop.inclusive_sum(
-        block,
-        vals,
-        temp_storage=scratch,
-    )
-    scratch.sync()
-
-    workspace[tid] = sums[items - 1]
-    scratch.sync()
+    workspace[tid] = sums[3]
+    smem.sync()
     tail = workspace[127 - tid]
-    scratch.sync()
+    smem.sync()
 
-    shifted = coop.ThreadData.from_fn(
-        items,
-        lambda i: sums[i] + tail,
-    )
+    out = coop.ThreadData.from_fn(4, lambda i: sums[i] + tail)
     coop.store(
         block,
         dst,
-        shifted,
+        out,
         algorithm="transpose",
-        temp_storage=scratch,
+        temp_storage=smem,
     )
     # cutlass-cub-guide-smem-union-end
 
@@ -422,19 +408,13 @@ def test_scan_and_reverse_in_union():
     """Verify shared TempStorage union between I/O, scan, and reserve."""
 
     @cute.jit
-    def launch_union(
-        source: cute.Pointer,
-        destination: cute.Pointer,
-        items_per_thread: cutlass.Constexpr,
-    ):
-        scan_and_reverse_in_union(source, destination, items_per_thread).launch(
-            grid=1, block=128
-        )
+    def launch_union(source: cute.Pointer, destination: cute.Pointer):
+        scan_and_reverse(source, destination).launch(grid=1, block=128)
 
     values = (np.arange(128 * 4, dtype=np.int32) * 5) % 23 - 11
     observed = np.full_like(values, -999)
     with device_array(values) as src, device_array(observed) as dst:
-        launch_union(src, dst, 4)
+        launch_union(src, dst)
 
     sums = values.cumsum(dtype=np.int32).reshape(128, 4)
     mirror_tails = sums[::-1, -1:]
