@@ -19,7 +19,8 @@ This kernel computes a running sum across a block of 128 threads:
    :end-before: docs: end cutlass-prefix-sum
 
 The :doc:`Programming Guide <programming_guide>` shows the whole program and
-explains each line.
+explains each line. If you already write CUDA C++ kernels with CUB, see the
+:doc:`Guide for CUB C++ developers <cub_cpp_developers>`.
 
 .. _coop-cutlass-installation:
 
@@ -76,6 +77,7 @@ Documentation
    programming_guide
    examples
    concepts
+   cub_cpp_developers
    api
    advanced
    configuration
