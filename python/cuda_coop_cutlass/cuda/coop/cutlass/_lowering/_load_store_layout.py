@@ -116,7 +116,9 @@ def contiguous_layout_extent(value: Any) -> tuple[int | None, str | None]:
         return None, (
             "is a compact layout in an order other than column-major; "
             "view the memory in address order with cute.make_tensor("
-            "tensor.iterator, cute.make_layout(cute.size(tensor)))"
+            "tensor.iterator, cute.make_layout(cute.size(tensor))). "
+            "Keep any explicit dtype on load or store. Otherwise pass "
+            "dtype=tensor.element_type"
         )
     return math.prod(extent for _, extent in modes), None
 

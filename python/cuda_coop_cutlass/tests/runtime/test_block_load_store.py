@@ -305,6 +305,44 @@ def test_multimode_column_major_tensor_keeps_element_order(
     np.testing.assert_array_equal(logical, source)
 
 
+def test_unsigned_row_major_tensor_in_address_order():
+    """Load and store a flat view using the original tensor's unsigned type."""
+
+    @cute.kernel
+    def kernel(memory: cute.Pointer, widened: cute.Pointer):
+        block = coop.this_block()
+        thread = cute.arch.thread_idx()[0]
+        row_major = cute.recast_tensor(
+            cute.make_tensor(memory, cute.make_layout((4, 8), stride=(8, 1))),
+            cutlass.Uint32,
+        )
+        flat = cute.make_tensor(
+            row_major.iterator, cute.make_layout(cute.size(row_major))
+        )
+        payload = coop.load(
+            block, flat, items_per_thread=1, dtype=row_major.element_type
+        )
+        output = cute.make_tensor(widened, cute.make_layout(_THREADS))
+        output[thread] = cutlass.Int64(payload[0])
+        block.sync()
+        value = cutlass.Uint32(0xFFFF_FFFF) - cutlass.Uint32(thread)
+        coop.store(block, flat, value, dtype=row_major.element_type)
+
+    @cute.jit
+    def launch(memory: cute.Pointer, widened: cute.Pointer):
+        kernel(memory, widened).launch(grid=1, block=_THREADS)
+
+    memory = values_for(np.uint32, _THREADS)
+    expected_load = memory.astype(np.int64)
+    widened = np.zeros_like(expected_load)
+    with device_array(memory) as buf, device_array(widened) as out:
+        launch(buf, out)
+    np.testing.assert_array_equal(widened, expected_load)
+    np.testing.assert_array_equal(
+        memory, np.iinfo(np.uint32).max - np.arange(_THREADS, dtype=np.uint32)
+    )
+
+
 @pytest.mark.parametrize("dtype", (np.uint8, np.uint16, np.uint32, np.uint64))
 @pytest.mark.parametrize(
     "spelling", ("declared", "typed-parameter", "kernel-pointer")

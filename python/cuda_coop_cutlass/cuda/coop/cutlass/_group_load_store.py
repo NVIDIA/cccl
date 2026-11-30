@@ -238,14 +238,17 @@ def load(
         :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>`.
         The pointer must be aligned to the element size in bytes. Use a
         plain layout and an unswizzled pointer for linear memory access.
-        To access a compact row-major tensor in address order, pass
-        ``cute.make_tensor(tensor.iterator, cute.make_layout(n))``, where
-        ``n`` is ``cute.size(tensor)``.
         Its element type is one of the ten listed under
         :ref:`ThreadData <coop-thread-data>`. A register tensor, a tensor
         with a runtime shape, a tensor in any other layout and any other
         element type are rejected when the kernel is compiled. For unsigned
         integers behind a ``cute.Pointer`` argument, pass ``dtype``.
+
+        To access a compact row-major tensor in address order, pass
+        ``cute.make_tensor(tensor.iterator, cute.make_layout(n))``, where
+        ``n`` is ``cute.size(tensor)``. Keep any explicit ``dtype`` on ``load``
+        or ``store``. Otherwise, pass ``dtype=tensor.element_type`` because
+        the flat view reports unsigned integers as signed.
 
         ``source`` must hold every element the call reads. A tensor that
         is too small is rejected when the kernel is compiled, as long as

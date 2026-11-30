@@ -52,6 +52,7 @@ def test_rejects_permuted_compact_layouts(shape, stride):
     assert extent is None
     assert "order other than column-major" in reason
     assert "cute.size(tensor)" in reason
+    assert "dtype=tensor.element_type" in reason
 
 
 @pytest.mark.parametrize(
