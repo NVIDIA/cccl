@@ -1692,6 +1692,34 @@ public:
     pimpl->set_head_offset(offset);
   }
 
+  /**
+   * @brief Allocate `size` bytes on `where` through an allocator of the current (innermost) scope
+   *
+   * At the root this is `context::allocate` on the root context. Inside a
+   * pushed scope the memory belongs to the scope: it is allocated on the
+   * scope's support stream, outside the capture, so no allocation node enters
+   * the scope's graph; it is usable by every task recorded in the scope and it
+   * is released when the scope is popped. This is what a library uses for the
+   * temporaries it creates while recording into a scope.
+   *
+   * `cached` selects the scope's current or uncached allocator as in
+   * `context::allocate`. While a scope records, nothing has executed yet, so a
+   * freed block is still in use: the scope's uncached allocator defers every
+   * release to the pop, whereas a recycling allocator hands the block to the
+   * next request at once, with no ordering between the two users. Use
+   * `cached = false` for temporaries freed while the scope records.
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    return get_ctx(get_head_offset()).allocate(size, cached, where);
+  }
+
+  //! Return a block obtained from `allocate()` to the current scope's allocator (same `cached` and `where`)
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    get_ctx(get_head_offset()).deallocate(ptr, size, cached, where);
+  }
+
   void push(const ::cuda::std::source_location loc = ::cuda::std::source_location::current())
   {
     pimpl->push(loc);

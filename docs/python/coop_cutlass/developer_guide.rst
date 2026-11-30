@@ -147,7 +147,7 @@ record carries information between steps.
 
       .. figure:: visualizations/cutlass-compiler-phases.svg
          :alt: CUTLASS compilation phases, from tracing cooperative calls
-               through provider collection, bundle compilation, scratch
+               through provider collection, bundle lookup or compilation, scratch
                materialization, convergent provider calls, and final linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
@@ -157,7 +157,7 @@ record carries information between steps.
 
       .. figure:: visualizations/cutlass-compiler-phases-mobile.svg
          :alt: CUTLASS compilation phases arranged vertically, from tracing
-               through provider compilation, scratch materialization,
+               through bundle lookup or compilation, scratch materialization,
                convergent provider calls, linking, and execution.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
@@ -177,17 +177,17 @@ record carries information between steps.
          :figclass: coop-cutlass-diagram-desktop
 
          Classes and records describe ownership and data. Module functions
-         render, compile, and finalize the provider bundle.
+         render the bundle and obtain its LTO-IR and scratch layouts.
 
       .. figure:: visualizations/cutlass-compiler-phases-classes-mobile.svg
          :alt: Detailed CUTLASS phases in a vertical layout, including
-               BundleSession, provider request records, bundle compilation,
+               BundleSession, provider requests, bundle lookup or compilation,
                deferred scratch plans, and convergent provider calls.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
          Classes and records describe ownership and data. Module functions
-         render, compile, and finalize the provider bundle.
+         render the bundle and obtain its LTO-IR and scratch layouts.
 
 Each cooperative call is planned as CuTe traces it. The lowering already
 has the operand types and exact launch facts needed to select its provider.
@@ -210,8 +210,8 @@ kernel LTO-IR and provider LTO-IR to nvJitLink.
       .. figure:: visualizations/cutlass-compiler-swimlane.svg
          :alt: Actor swimlanes show CuTe tracing, cuda.coop.cutlass
                collecting providers, NVRTC returning LTO-IR and scratch
-               layouts, and CuTe arranging the final device link before
-               launch.
+               layouts, and nvJitLink linking and inlining device LTO-IR
+               before CuTe launches the kernel.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
