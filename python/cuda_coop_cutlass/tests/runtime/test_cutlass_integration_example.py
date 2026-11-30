@@ -30,6 +30,8 @@ def test_cutlass_integration_example():
         [
             sys.executable,
             "-I",
+            "-X",
+            "utf8",
             "-c",
             (
                 f"import sys; sys.path[:] = {sys.path!r}; "
@@ -41,6 +43,8 @@ def test_cutlass_integration_example():
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=180,
     )

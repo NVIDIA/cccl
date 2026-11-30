@@ -63,12 +63,15 @@ def test_block_collective_between_reused_divergent_predicates(
         + f"tests.__path__ = {[str(TESTS_ROOT)]!r}\n"
         + "sys.modules['tests'] = tests\n"
         + "from tests.runtime.test_convergence import _exercise_convergence\n"
-        + f"_exercise_convergence({threads})\n"
+        + f"_exercise_convergence({threads})\n",
+        encoding="utf-8",
     )
     result = subprocess.run(
-        [sys.executable, "-I", "-B", str(script)],
+        [sys.executable, "-I", "-X", "utf8", "-B", str(script)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=60,
     )

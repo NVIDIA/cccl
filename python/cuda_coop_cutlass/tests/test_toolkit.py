@@ -250,7 +250,7 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
         ("missing", "missing nvJitLink DLL"),
         ("no-path", "no absolute path for nvJitLink"),
         ("relative", "no absolute path for nvJitLink"),
-        ("load-error", "test nvJitLink load failed"),
+        ("load-error", "test nvJitLink load failed: René λ"),
     ],
 )
 def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
@@ -265,7 +265,7 @@ def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
         SimpleNamespace(name="nt", path=os.path, environ=os.environ),
     )
     paths = _write_complete_toolkit(
-        tmp_path / "toolkit", 13020, library_dir_name="native/compiler"
+        tmp_path / "toolkit René λ", 13020, library_dir_name="native/compiler"
     )
     imports = tmp_path / "imports"
     package = imports / "cuda"
@@ -283,11 +283,11 @@ def load_nvidia_dynamic_lib(name):
     assert 'CUDA_HOME' not in os.environ and 'CONDA_PREFIX' not in os.environ
     assert not os.environ.get('PATH')
     root = Path(os.environ["CUDA_PATH"])
-    with (root / "calls.txt").open("a") as calls:
+    with (root / "calls.txt").open("a", encoding="utf-8") as calls:
         print(os.getpid(), name, file=calls)
-    path = json.loads((root / "paths.json").read_text())[name]
+    path = json.loads((root / "paths.json").read_text(encoding="utf-8"))[name]
     if path == "load-error":
-        raise OSError("test nvJitLink load failed")
+        raise OSError("test nvJitLink load failed: René λ")
     return SimpleNamespace(abs_path=path)
 """,
         encoding="utf-8",
@@ -313,20 +313,22 @@ def load_nvidia_dynamic_lib(name):
     }
     state = paths["root"] / "paths.json"
     discovered = {"nvrtc": str(paths["nvrtc"]), "nvJitLink": bad[failure]}
-    state.write_text(json.dumps(discovered))
+    state.write_text(json.dumps(discovered), encoding="utf-8")
     with pytest.raises(RuntimeError, match=diagnostic):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert not attempts and not pathfinder_calls
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
     discovered["nvJitLink"] = str(paths["nvjitlink"])
-    state.write_text(json.dumps(discovered))
+    state.write_text(json.dumps(discovered), encoding="utf-8")
     first = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert first == _toolkit.preload_toolkit_compiler_libraries(
         (paths["include"],)
     )
     assert attempts == [paths["builtins"], paths["nvrtc"], paths["nvjitlink"]]
-    calls = (paths["root"] / "calls.txt").read_text().splitlines()
+    calls = (
+        (paths["root"] / "calls.txt").read_text(encoding="utf-8").splitlines()
+    )
     assert [line.split()[1] for line in calls] == ["nvrtc", "nvJitLink"] * 2
     assert all(int(line.split()[0]) != os.getpid() for line in calls)
     assert os.environ["CUDA_PATH"] == str(tmp_path / "other toolkit")

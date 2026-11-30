@@ -214,12 +214,14 @@ def _windows_compiler_paths(
     env.pop("CUDA_HOME", None)
     env.update(CUDA_PATH=str(toolkit_root), PATH="")
     probe = subprocess.run(
-        [sys.executable, "-I", "-c", _WINDOWS_PATHFINDER_PROBE],
+        [sys.executable, "-I", "-X", "utf8", "-c", _WINDOWS_PATHFINDER_PROBE],
         input=json.dumps(
             (sys.path, names, str(wheel_site) if wheel_site else None)
         ),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
     )
     if probe.returncode:
