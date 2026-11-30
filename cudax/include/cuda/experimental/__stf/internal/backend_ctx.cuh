@@ -22,7 +22,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,26 +30,46 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/machine.cuh>
 #include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
 #include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/dot.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
 #include <cuda/experimental/__stf/internal/execution_policy.cuh> // backend_ctx<T>::launch() uses execution_policy
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
+#include <cuda/experimental/__stf/internal/reduction_base.cuh>
 #include <cuda/experimental/__stf/internal/reorderer.cuh> // backend_ctx_untyped::impl uses reorderer
 #include <cuda/experimental/__stf/internal/repeat.cuh>
 #include <cuda/experimental/__stf/internal/scheduler.cuh> // backend_ctx_untyped::impl uses scheduler
 #include <cuda/experimental/__stf/internal/slice.cuh> // backend_ctx<T> uses shape_of
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/thread_hierarchy.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
-#include <fstream>
+#include <cstdlib>
+#include <functional>
 #include <mutex>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -786,6 +806,65 @@ public:
     pimpl->update_uncached_allocator(mv(uncached_allocator));
   }
 
+  /**
+   * @brief Allocate `size` bytes on `where` through one of the context's allocators
+   *
+   * This is a raw allocation: the context does not track who uses the memory.
+   * `cached` selects the allocator: true uses the context's current allocator
+   * (`get_allocator()`, by default one that recycles freed blocks), false its
+   * uncached allocator (`get_uncached_allocator()`).
+   *
+   * The allocator decides whether it can serve a raw allocation
+   * (`block_allocator_interface::allocation_is_stream_ordered`): an allocator
+   * that records allocation nodes in a CUDA graph cannot, since only work
+   * ordered after the node may use the memory, and `std::invalid_argument` is
+   * thrown.
+   *
+   * Like every STF operation the allocation is asynchronous with respect to the
+   * context: the events reported by the allocator, if any, have no consumer the
+   * context knows of, so they are registered as dangling events and joined by
+   * `fence()` and when the context is finalized.
+   *
+   * @return The allocated block (never null; throws `std::runtime_error` if the allocator fails)
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc        = raw_allocator(cached);
+    ::std::ptrdiff_t s = static_cast<::std::ptrdiff_t>(size);
+    event_list prereqs;
+    void* p = alloc.allocate(*this, where, s, prereqs);
+    if (p == nullptr)
+    {
+      _CCCL_THROW(::std::runtime_error, "allocation of " + ::std::to_string(size) + " bytes failed");
+    }
+    // If the events cannot be registered, the caller never sees the pointer: give the block back.
+    // Its allocation events are not registered, so it is released without them.
+    SCOPE(fail)
+    {
+      event_list none;
+      alloc.deallocate(*this, where, none, p, size);
+    };
+    register_raw_allocation_events(prereqs);
+    return p;
+  }
+
+  /**
+   * @brief Return a block obtained from `allocate()` to the same allocator
+   *
+   * `size`, `cached` and `where` must be those of the allocation. The memory
+   * must no longer be in use by work the context does not track, unless the
+   * allocator defers releases (the uncached allocator of a stackable scope
+   * does, until the scope is popped). The release is asynchronous with respect
+   * to the context, as the allocation is.
+   */
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc = raw_allocator(cached);
+    event_list prereqs;
+    alloc.deallocate(*this, where, prereqs, ptr, size);
+    register_raw_allocation_events(prereqs);
+  }
+
   void attach_allocator(block_allocator_untyped a)
   {
     pimpl->attach_allocator(mv(a));
@@ -860,6 +939,31 @@ public:
     return pimpl->track_dangling_events();
   }
 
+private:
+  // The allocator serving allocate() / deallocate(), checked to be able to do so
+  block_allocator_untyped& raw_allocator(bool cached)
+  {
+    auto& alloc = cached ? get_allocator() : get_uncached_allocator();
+    if (!alloc.allocation_is_stream_ordered(*this))
+    {
+      _CCCL_THROW(::std::invalid_argument,
+                  "the context's allocator (" + alloc.to_string()
+                    + ") is not stream-ordered and cannot serve a raw allocation; install a stream-ordered allocator "
+                      "(e.g. stream_adapter) or allocate from a stackable scope");
+    }
+    return alloc;
+  }
+
+  // Events of a raw allocation or release have no consumer the context knows of
+  void register_raw_allocation_events(event_list& prereqs)
+  {
+    if (!prereqs.empty() && track_dangling_events())
+    {
+      get_state().add_dangling_events(*this, prereqs);
+    }
+  }
+
+public:
   // protected:
   impl& get_state()
   {
