@@ -128,7 +128,7 @@ Debug(cudaError_t error, [[maybe_unused]] const char* filename, [[maybe_unused]]
 
   NV_IF_ELSE_TARGET(
     NV_IS_HOST,
-    (last_error = cudaGetLastError();),
+    (last_error = ::cudaGetLastError();),
     (CUB_TEMP_DEVICE_CODE;)
   );
 

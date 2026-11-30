@@ -242,7 +242,7 @@ struct agent_batched_topk_worker_per_segment
       if (threadIdx.x == 0u)
       {
         // Add to large segment queue
-        const auto large_segment_queue_idx            = atomicAdd(&d_counters->large_segments_count, 1ull);
+        const auto large_segment_queue_idx            = ::atomicAdd(&d_counters->large_segments_count, 1ull);
         d_large_segments_ids[large_segment_queue_idx] = static_cast<num_segments_val_t>(segment_id);
         d_large_segments_tile_offsets[large_segment_queue_idx] =
           static_cast<LargeSegmentTileOffsetT>(::cuda::ceil_div(segment_size, multi_worker_per_segment_tile_size));
@@ -373,12 +373,12 @@ struct agent_batched_topk_worker_per_segment
       bool is_last_block = false;
       if (threadIdx.x == 0u)
       {
-        __threadfence();
-        const auto retirement_count = atomicAdd(&d_counters->retirement_count, 1u);
+        ::__threadfence();
+        const auto retirement_count = ::atomicAdd(&d_counters->retirement_count, 1u);
         is_last_block               = retirement_count == (gridDim.x - 1u);
       }
       // This sync also makes sure that the shared memory can be reused.
-      is_last_block = static_cast<bool>(__syncthreads_or(static_cast<int>(is_last_block)));
+      is_last_block = static_cast<bool>(::__syncthreads_or(static_cast<int>(is_last_block)));
       if (!is_last_block)
       {
         return;

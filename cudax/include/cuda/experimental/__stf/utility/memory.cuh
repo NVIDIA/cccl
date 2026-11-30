@@ -82,7 +82,7 @@ inline constexpr size_t maxPoolEntries = 16 * 1024;
  */
 _CCCL_HOST_API inline void* allocateHostMemory(size_t sz)
 {
-  auto& pool = reserved::host_pool();
+  auto& pool = ::cuda::experimental::stf::reserved::host_pool();
   if (auto i = pool.find(sz); i != pool.end())
   {
     void* const result = i->second;
@@ -102,7 +102,7 @@ _CCCL_HOST_API inline void* allocateHostMemory(size_t sz)
       // NOLINTNEXTLINE(misc-const-correctness) -- the free call takes void*
       void* const entry = it->second;
       pool.erase(it);
-      cuda_try<cudaFreeHost>(entry);
+      ::cuda::experimental::stf::cuda_try<cudaFreeHost>(entry);
     }
   }
   // Note: cannot use the templated ``cuda_try<cudaMallocHost>(sz)`` form
@@ -110,7 +110,7 @@ _CCCL_HOST_API inline void* allocateHostMemory(size_t sz)
   // (templated wrapper around the C API), so ``decltype(fun)`` cannot
   // resolve it. Use the runtime-status form instead.
   void* p = nullptr;
-  cuda_try(cudaMallocHost(&p, sz));
+  ::cuda::experimental::stf::cuda_try(::cudaMallocHost(&p, sz));
   return p;
 }
 
@@ -122,7 +122,7 @@ _CCCL_HOST_API inline void* allocateHostMemory(size_t sz)
  */
 _CCCL_HOST_API inline void* allocateManagedMemory(size_t sz)
 {
-  auto& pool = reserved::managed_pool();
+  auto& pool = ::cuda::experimental::stf::reserved::managed_pool();
 
   if (auto i = pool.find(sz); i != pool.end())
   {
@@ -141,14 +141,14 @@ _CCCL_HOST_API inline void* allocateManagedMemory(size_t sz)
       // NOLINTNEXTLINE(misc-const-correctness) -- the free call takes void*
       void* const entry = it->second;
       pool.erase(it);
-      cuda_try(cudaFree(entry));
+      ::cuda::experimental::stf::cuda_try(::cudaFree(entry));
     }
   }
   // Same overload-set limitation as in allocateHostMemory above:
   // ``cudaMallocManaged`` is a C++ overload set, so ``cuda_try<F>(...)``
   // cannot deduce it. Use the runtime-status form.
   void* p = nullptr;
-  cuda_try(cudaMallocManaged(&p, sz, cudaMemAttachGlobal));
+  ::cuda::experimental::stf::cuda_try(::cudaMallocManaged(&p, sz, cudaMemAttachGlobal));
   return p;
 }
 
@@ -165,7 +165,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(
   ::std::ignore = loc;
   // NOLINTNEXTLINE(bugprone-assert-side-effect) -- the lambda only reports; it changes no state
   assert([&] {
-    auto r = reserved::host_pool().equal_range(sz);
+    auto r = ::cuda::experimental::stf::reserved::host_pool().equal_range(sz);
     for (auto i = r.first; i != r.second; ++i)
     {
       if (i->second == p)
@@ -181,7 +181,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(
   // Either way the buffer is reclaimed and the pool stays consistent.
   try
   {
-    reserved::host_pool().insert(::std::make_pair(sz, p));
+    ::cuda::experimental::stf::reserved::host_pool().insert(::std::make_pair(sz, p));
   }
   catch (...)
   {
@@ -207,7 +207,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(
   ::std::ignore = loc;
   // NOLINTNEXTLINE(bugprone-assert-side-effect) -- the lambda only reports; it changes no state
   assert([&] {
-    auto r = reserved::managed_pool().equal_range(sz);
+    auto r = ::cuda::experimental::stf::reserved::managed_pool().equal_range(sz);
     for (auto i = r.first; i != r.second; ++i)
     {
       if (i->second == p)
@@ -223,7 +223,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(
   // Either way the buffer is reclaimed and the pool stays consistent.
   try
   {
-    reserved::managed_pool().insert(::std::make_pair(sz, p));
+    ::cuda::experimental::stf::reserved::managed_pool().insert(::std::make_pair(sz, p));
   }
   catch (...)
   {
@@ -257,13 +257,13 @@ _CCCL_HOST_API inline void deallocateHostMemory(void* p, size_t sz, cudaStream_t
   // callback only after cuda_try returns without throwing, so a failed
   // launch does not leak.
   auto args = ::std::make_unique<::std::pair<size_t, void*>>(sz, p);
-  cuda_try(cudaLaunchHostFunc(
+  ::cuda::experimental::stf::cuda_try(::cudaLaunchHostFunc(
     stream,
     [](void* vp) {
       // The CUDA runtime calls this back, so an exception must not leave it.
       sump::abort->*[&] {
         auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-        deallocateHostMemory(args->second, args->first);
+        ::cuda::experimental::stf::deallocateHostMemory(args->second, args->first);
         delete args;
       };
     },
@@ -290,12 +290,12 @@ _CCCL_HOST_API inline void deallocateManagedMemory(void* p, size_t sz, cudaStrea
     };
   };
   auto args = ::std::make_unique<::std::pair<size_t, void*>>(sz, p);
-  cuda_try(cudaLaunchHostFunc(
+  ::cuda::experimental::stf::cuda_try(::cudaLaunchHostFunc(
     stream,
     [](void* vp) {
       sump::abort->*[&] {
         auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-        deallocateManagedMemory(args->second, args->first);
+        ::cuda::experimental::stf::deallocateManagedMemory(args->second, args->first);
         delete args;
       };
     },
@@ -326,12 +326,13 @@ _CCCL_HOST_API inline cudaGraphNode_t deallocateHostMemory(
       [](void* vp) {
         sump::abort->*[&] {
           auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-          deallocateHostMemory(args->second, args->first);
+          ::cuda::experimental::stf::deallocateHostMemory(args->second, args->first);
           delete args;
         };
       },
     .userData = args.get()};
-  const auto result = cuda_try<cudaGraphAddHostNode>(graph, pDependencies, numDependencies, &params);
+  const auto result =
+    ::cuda::experimental::stf::cuda_try<cudaGraphAddHostNode>(graph, pDependencies, numDependencies, &params);
   // NOLINTNEXTLINE(bugprone-unused-return-value) -- ownership went to the host callback registered above
   args.release();
   return result;
@@ -350,7 +351,7 @@ _CCCL_HOST_API inline cudaGraphNode_t deallocateHostMemory(
 template <typename T>
 _CCCL_HOST_API bool address_is_pinned(T* p)
 {
-  const auto attr = cuda_try<cudaPointerGetAttributes>(p);
+  const auto attr = ::cuda::experimental::stf::cuda_try<cudaPointerGetAttributes>(p);
   EXPECT(attr.type != cudaMemoryTypeDevice);
   return attr.type != cudaMemoryTypeUnregistered;
 }
@@ -366,7 +367,7 @@ template <typename T>
 _CCCL_HOST_API cudaError_t pin_memory(T* p, size_t n)
 {
   assert(p);
-  if (address_is_pinned(p))
+  if (::cuda::experimental::stf::address_is_pinned(p))
   {
     return cudaSuccess;
   }
@@ -377,11 +378,11 @@ _CCCL_HOST_API cudaError_t pin_memory(T* p, size_t n)
   // sticky error of any earlier failed CUDA call on this thread (e.g. an
   // expected probe failure or a caught allocation error), misattributing it
   // to this registration.
-  const cudaError_t res = cudaHostRegister(const_cast<NonConstT*>(p), n * sizeof(T), cudaHostRegisterPortable);
+  const cudaError_t res = ::cudaHostRegister(const_cast<NonConstT*>(p), n * sizeof(T), cudaHostRegisterPortable);
   if (res != cudaSuccess)
   {
     // Consume the sticky error state so it is not re-reported elsewhere.
-    static_cast<void>(cudaGetLastError());
+    static_cast<void>(::cudaGetLastError());
   }
   return res;
 }
@@ -400,13 +401,13 @@ _CCCL_HOST_API void unpin_memory(T* p)
   // We cast to non const T * because T may be a const type : we are not going
   // to modify the content, so this is legit ...
   using NonConstT = std::remove_const_t<T>;
-  if (cudaHostUnregister(const_cast<NonConstT*>(p)) != cudaSuccess)
+  if (::cudaHostUnregister(const_cast<NonConstT*>(p)) != cudaSuccess)
   {
     // Tolerate unregister failures (e.g. the matching registration was
     // skipped or failed) and consume the sticky error state so it is not
     // misattributed to a later, unrelated call. This runs on cleanup paths
     // (including destructors), so it must not throw.
-    static_cast<void>(cudaGetLastError());
+    static_cast<void>(::cudaGetLastError());
   }
 }
 
@@ -416,7 +417,7 @@ _CCCL_HOST_API void unpin_memory(T* p)
 template <typename T, size_t N>
 _CCCL_HOST_API cudaError_t pin_memory(T (&array)[N])
 {
-  return pin_memory(array, N);
+  return ::cuda::experimental::stf::pin_memory(array, N);
 }
 
 /**
@@ -425,7 +426,7 @@ _CCCL_HOST_API cudaError_t pin_memory(T (&array)[N])
 template <typename T>
 _CCCL_HOST_API cudaError_t pin_memory(::std::vector<T>& v)
 {
-  return pin_memory(v.data(), v.size());
+  return ::cuda::experimental::stf::pin_memory(v.data(), v.size());
 }
 
 /**
@@ -434,7 +435,7 @@ _CCCL_HOST_API cudaError_t pin_memory(::std::vector<T>& v)
 template <typename T>
 _CCCL_HOST_API void unpin_memory(::std::vector<T>& v)
 {
-  unpin_memory(v.data());
+  ::cuda::experimental::stf::unpin_memory(v.data());
 }
 
 #ifdef UNITTESTED_FILE
@@ -442,16 +443,16 @@ UNITTEST("pin_memory")
 {
   ::std::vector<double> a(1024);
 
-  EXPECT(!address_is_pinned(a.data()));
-  EXPECT(!address_is_pinned(&a[1023]));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(a.data()));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(&a[1023]));
 
-  cuda_safe_call(pin_memory(a.data(), 1024));
-  EXPECT(address_is_pinned(a.data()));
-  EXPECT(address_is_pinned(&a[1023]));
-  unpin_memory(a.data());
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(a.data(), 1024));
+  EXPECT(::cuda::experimental::stf::address_is_pinned(a.data()));
+  EXPECT(::cuda::experimental::stf::address_is_pinned(&a[1023]));
+  ::cuda::experimental::stf::unpin_memory(a.data());
 
-  EXPECT(!address_is_pinned(a.data()));
-  EXPECT(!address_is_pinned(&a[1023]));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(a.data()));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(&a[1023]));
 };
 
 UNITTEST("pin_memory const")
@@ -460,13 +461,13 @@ UNITTEST("pin_memory const")
 
   const double* ca = a.data();
 
-  EXPECT(!address_is_pinned(ca));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(ca));
 
-  cuda_safe_call(pin_memory(ca, 1024));
-  EXPECT(address_is_pinned(ca));
-  unpin_memory(ca);
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(ca, 1024));
+  EXPECT(::cuda::experimental::stf::address_is_pinned(ca));
+  ::cuda::experimental::stf::unpin_memory(ca);
 
-  EXPECT(!address_is_pinned(ca));
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(ca));
 };
 
 UNITTEST("pin_memory ignores stale sticky errors")
@@ -476,16 +477,16 @@ UNITTEST("pin_memory ignores stale sticky errors")
   // sticky last-error. pin/unpin of an unrelated buffer must not report it
   // as their own failure.
   void* p = nullptr;
-  EXPECT(cudaMalloc(&p, size_t(1) << 46) != cudaSuccess);
+  EXPECT(::cudaMalloc(&p, size_t(1) << 46) != cudaSuccess);
 
   ::std::vector<double> a(1024);
-  EXPECT(pin_memory(a.data(), 1024) == cudaSuccess);
-  EXPECT(address_is_pinned(a.data()));
-  unpin_memory(a.data());
-  EXPECT(!address_is_pinned(a.data()));
+  EXPECT(::cuda::experimental::stf::pin_memory(a.data(), 1024) == cudaSuccess);
+  EXPECT(::cuda::experimental::stf::address_is_pinned(a.data()));
+  ::cuda::experimental::stf::unpin_memory(a.data());
+  EXPECT(!::cuda::experimental::stf::address_is_pinned(a.data()));
 
   // Consume whatever is left so this test does not poison the next one.
-  static_cast<void>(cudaGetLastError());
+  static_cast<void>(::cudaGetLastError());
 };
 
 #endif // UNITTESTED_FILE
@@ -545,14 +546,14 @@ public:
         {
           return false;
         }
-        new (small_begin() + i) T(mv(*b++));
+        new (small_begin() + i) T(::cuda::experimental::stf::mv(*b++));
         ++small_length;
         return true;
       });
     }
     else
     {
-      new (&big())::std::vector<T>(mv(rhs.big()));
+      new (&big())::std::vector<T>(::cuda::experimental::stf::mv(rhs.big()));
       small_length = small_size_t(-1);
     }
   }
@@ -625,14 +626,14 @@ public:
           {
             return false;
           }
-          new (small_begin() + i) T(mv(rhs.small_begin()[i]));
+          new (small_begin() + i) T(::cuda::experimental::stf::mv(rhs.small_begin()[i]));
           ++small_length;
           return true;
         });
       }
       else
       {
-        new (&big())::std::vector<T>(mv(rhs.big()));
+        new (&big())::std::vector<T>(::cuda::experimental::stf::mv(rhs.big()));
         small_length = small_size_t(-1);
       }
     }
@@ -644,7 +645,7 @@ public:
       }
       else
       {
-        big() = mv(rhs.big());
+        big() = ::cuda::experimental::stf::mv(rhs.big());
       }
     }
 
@@ -785,7 +786,7 @@ public:
           copy.push_back(::std::move_if_noexcept(small_begin()[i]));
         }
         clear();
-        adopt_big_vector(mv(copy));
+        adopt_big_vector(::cuda::experimental::stf::mv(copy));
         return;
       }
       new (&big())::std::vector<T>();
@@ -869,7 +870,7 @@ public:
       auto result = copy.insert(copy.end(), first, last);
       copy.insert(copy.end(), ::std::move_iterator(pos), ::std::move_iterator(small_begin() + small_length));
       clear();
-      adopt_big_vector(mv(copy));
+      adopt_big_vector(::cuda::experimental::stf::mv(copy));
       assert(size() == new_size);
       return big().data() + (result - big().begin());
     }
@@ -994,7 +995,7 @@ public:
             copy.end(), ::std::move_iterator(small_begin()), ::std::move_iterator(small_begin() + small_length));
           copy.resize(new_size, value);
           clear(); // call destructors for the moved-from elements
-          adopt_big_vector(mv(copy));
+          adopt_big_vector(::cuda::experimental::stf::mv(copy));
         }
       }
     }
@@ -1026,14 +1027,14 @@ public:
       }
       else
       {
-        auto tmp    = mv(other.big());
+        auto tmp    = ::cuda::experimental::stf::mv(other.big());
         using goner = ::std::vector<T>;
         other.big().~goner();
         other.small_length = 0; // for exception safety
-        new (&other) small_vector(mv(*this)); // this could theoretically throw
+        new (&other) small_vector(::cuda::experimental::stf::mv(*this)); // this could theoretically throw
         // nothrow code from here down
         this->~small_vector();
-        new (&big())::std::vector<T>(mv(tmp));
+        new (&big())::std::vector<T>(::cuda::experimental::stf::mv(tmp));
         small_length = small_size_t(-1);
       }
     }
@@ -1135,11 +1136,11 @@ private:
   {
     if constexpr (small_cap < 16)
     {
-      unroll<small_cap>(::cuda::std::forward<F>(f));
+      ::cuda::experimental::stf::unroll<small_cap>(::cuda::std::forward<F>(f));
     }
     else
     {
-      for (auto i : each(0, small_cap))
+      for (auto i : ::cuda::experimental::stf::each(0, small_cap))
       {
         using result_t = decltype(f(::std::integral_constant<size_t, 0>()));
         if constexpr (::cuda::std::is_void_v<result_t>)

@@ -126,7 +126,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, Offs
 #if _CCCL_HAS_NVFP16()
     if constexpr (::cuda::std::is_same_v<T, __half>)
     {
-      lt = __hlt(val, input[retval + half]);
+      lt = ::__hlt(val, input[retval + half]);
     }
     else
 #endif // _CCCL_HAS_NVFP16()
@@ -135,7 +135,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, Offs
     {
       NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
                         (lt = __hlt(val, input[retval + half]);),
-                        (lt = __bfloat162float(val) < __bfloat162float(input[retval + half]);));
+                        (lt = ::__bfloat162float(val) < ::__bfloat162float(input[retval + half]);));
     }
     else
 #endif // _CCCL_HAS_NVBF16()

@@ -325,7 +325,7 @@ CUB_RUNTIME_FUNCTION cudaError_t PtxVersionUncached(int& ptx_version)
   NV_IF_ELSE_TARGET(NV_IS_HOST,
                     ({
                       cudaFuncAttributes empty_kernel_attrs{};
-                      result      = CubDebug(cudaFuncGetAttributes(&empty_kernel_attrs, (const void*) empty_kernel));
+                      result      = CubDebug(::cudaFuncGetAttributes(&empty_kernel_attrs, (const void*) empty_kernel));
                       ptx_version = empty_kernel_attrs.ptxVersion * 10;
                     }),
                     ({ ptx_version = ::cuda::device::current_compute_capability().get() * 10; }));
@@ -505,7 +505,7 @@ CUB_RUNTIME_FUNCTION inline cudaError_t SmVersion(int& sm_version, int device = 
 //! Synchronize the specified \p stream when called in host code. Otherwise, does nothing.
 CUB_RUNTIME_FUNCTION inline cudaError_t SyncStream([[maybe_unused]] cudaStream_t stream)
 {
-  NV_IF_ELSE_TARGET(NV_IS_HOST, (return CubDebug(cudaStreamSynchronize(stream));), (return cudaErrorNotSupported;))
+  NV_IF_ELSE_TARGET(NV_IS_HOST, (return CubDebug(::cudaStreamSynchronize(stream));), (return cudaErrorNotSupported;))
 }
 
 //! @brief Computes the maximum potential dynamic shared memory size per block for kernel @p kernel_ptr taking into

@@ -426,7 +426,7 @@ struct notify_t : basic_sink<notify_t>
   {
     _CCCL_TRY
     {
-      const ::std::string __name = status_traits<_Status>::name(__status);
+      const ::std::string __name = ::cuda::experimental::stf::status_traits<_Status>::name(__status);
       __report(__name.c_str(), __loc);
     }
     _CCCL_CATCH_ALL
@@ -686,7 +686,7 @@ struct unwind_t : basic_sink<unwind_t>
   [[noreturn]] _CCCL_HOST_API nullval
   on_returned(const _Status __status, const ::cuda::std::source_location __loc, _Fn&) const
   {
-    using _Exception = decltype(status_traits<_Status>::to_exception(__status, __loc));
+    using _Exception = decltype(::cuda::experimental::stf::status_traits<_Status>::to_exception(__status, __loc));
     _CCCL_THROW(_Exception, status_traits<_Status>::to_exception(__status, __loc));
     _CCCL_UNREACHABLE();
   }
@@ -1520,7 +1520,10 @@ struct store_t : basic_sink<store_t<_Target>>
       {
         _CCCL_TRY
         {
-          ::std::snprintf(__target_.data(), __target_.size(), "%s", status_traits<_Status>::name(__status).c_str());
+          ::std::snprintf(__target_.data(),
+                          __target_.size(),
+                          "%s",
+                          ::cuda::experimental::stf::status_traits<_Status>::name(__status).c_str());
         }
         _CCCL_CATCH_ALL
         {
@@ -1536,7 +1539,8 @@ struct store_t : basic_sink<store_t<_Target>>
       {
         _CCCL_TRY
         {
-          __t = ::std::make_exception_ptr(status_traits<_Status>::to_exception(__status, __loc));
+          __t =
+            ::std::make_exception_ptr(::cuda::experimental::stf::status_traits<_Status>::to_exception(__status, __loc));
         }
         _CCCL_CATCH_ALL
         {
@@ -1547,7 +1551,7 @@ struct store_t : basic_sink<store_t<_Target>>
       {
         _CCCL_TRY
         {
-          __t = status_traits<_Status>::name(__status);
+          __t = ::cuda::experimental::stf::status_traits<_Status>::name(__status);
         }
         _CCCL_CATCH_ALL
         {
@@ -1703,7 +1707,7 @@ _CCCL_HOST_API constexpr bool __nothrow_claim_impl()
 }
 
 template <class _P>
-inline constexpr bool __nothrow_claim = __nothrow_claim_impl<_P>();
+inline constexpr bool __nothrow_claim = ::cuda::experimental::stf::sump::detail::__nothrow_claim_impl<_P>();
 
 template <class _P>
 _CCCL_HOST_API _CCCL_FORCEINLINE __claim
@@ -1851,7 +1855,7 @@ inline constexpr bool __exception_path_nothrow_v = __never_passes_through_v<_P, 
 // exception hook is reached through the exception bridge below.
 
 template <class _Status>
-using __status_success_of _CCCL_NODEBUG = decltype(status_traits<_Status>::success());
+using __status_success_of _CCCL_NODEBUG = decltype(::cuda::experimental::stf::status_traits<_Status>::success());
 
 // Whether `_Status` is a status: `status_traits<_Status>::success` is well-formed.
 template <class _Status>
@@ -1902,7 +1906,7 @@ inline constexpr bool __status_path_nothrow_v<_P, _Status, _Fn, true, _HasHook> 
 template <class _P, class _Status, class _Fn>
 inline constexpr bool __status_path_nothrow_v<_P, _Status, _Fn, false, true> =
   __never_passes_through_v<_P, _Fn>
-  && noexcept(status_traits<_Status>::to_exception(
+  && noexcept(::cuda::experimental::stf::status_traits<_Status>::to_exception(
     ::cuda::std::declval<_Status>(), ::cuda::std::declval<::cuda::std::source_location>()));
 
 // Offer a failing status to a policy (defined with the answer interpretation below).
@@ -2174,7 +2178,8 @@ _CCCL_HOST_API auto __normalize(_R&& __r)
 // The type `__normalize` would produce for `_R`. After `__as_policy`, every normal form is
 // sink-tagged, so identity elimination fires for every operand (ADDENDUM-1 §A.5 superseded).
 template <class _R>
-using __normalized_t _CCCL_NODEBUG = decltype(__normalize(::cuda::std::declval<_R>()));
+using __normalized_t _CCCL_NODEBUG =
+  decltype(::cuda::experimental::stf::sump::detail::__normalize(::cuda::std::declval<_R>()));
 
 template <class _R>
 inline constexpr bool __normalizes_to_exception_sink_v = __is_exception_sink_v<__normalized_t<_R>>;
@@ -2269,11 +2274,13 @@ struct __policy_and
   {
     if constexpr (__has_exception_hook<_L>)
     {
-      static_cast<void>(__call_hook(this->__l_, __exception, __loc, __fn)); // an effect; the right decides
+      static_cast<void>(
+        ::cuda::experimental::stf::sump::detail::__call_hook(this->__l_, __exception, __loc, __fn)); // an effect; the
+                                                                                                     // right decides
     }
     if constexpr (__has_exception_hook<_R>)
     {
-      return __call_hook(this->__r_, __exception, __loc, __fn);
+      return ::cuda::experimental::stf::sump::detail::__call_hook(this->__r_, __exception, __loc, __fn);
     }
   }
 
@@ -2313,7 +2320,8 @@ struct __policy_and
   {
     if constexpr (__has_status_path<_L, _Status, _Fn>)
     {
-      const __status_answer<_Status> __left = __offer_status<_Status, false>(this->__l_, __status, __loc, __fn);
+      const __status_answer<_Status> __left =
+        ::cuda::experimental::stf::sump::detail::__offer_status<_Status, false>(this->__l_, __status, __loc, __fn);
       if (__left.__passed_)
       {
         return __left;
@@ -2321,11 +2329,11 @@ struct __policy_and
     }
     if constexpr (__has_status_path<_R, _Status, _Fn>)
     {
-      return __offer_status<_Status>(this->__r_, __status, __loc, __fn);
+      return ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(this->__r_, __status, __loc, __fn);
     }
     else
     {
-      return {status_traits<_Status>::success(), false};
+      return {::cuda::experimental::stf::status_traits<_Status>::success(), false};
     }
   }
 };
@@ -2480,13 +2488,14 @@ struct __policy_or
     const ::cuda::std::source_location __loc,
     _Fn& __fn) noexcept(__status_path_nothrow_v<_L, _Status, _Fn> && __status_path_nothrow_v<_R, _Status, _Fn>)
   {
-    const __status_answer<_Status> __left = __offer_status<_Status>(this->__l_, __status, __loc, __fn);
+    const __status_answer<_Status> __left =
+      ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(this->__l_, __status, __loc, __fn);
     if (!__left.__passed_)
     {
       return __left;
     }
     // The status as the left passed it, which a re-running policy may have replaced.
-    return __offer_status<_Status>(this->__r_, __left.__value_, __loc, __fn);
+    return ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(this->__r_, __left.__value_, __loc, __fn);
   }
 
   // The alternation's own claim, so it can head a larger `|` or `*`: yes if either arm claims,
@@ -2732,7 +2741,8 @@ struct __policy_pow
     _Status __latest = __status;
     for (int __i = 0; __i < __n_; ++__i)
     {
-      const __status_answer<_Status> __answer = __offer_status<_Status>(this->__p_, __latest, __loc, __fn);
+      const __status_answer<_Status> __answer =
+        ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(this->__p_, __latest, __loc, __fn);
       if (!__answer.__passed_)
       {
         return __answer;
@@ -2807,7 +2817,8 @@ _CCCL_HOST_API constexpr bool __value_preserving_impl()
 
 template <class _From, class _To>
 inline constexpr bool __value_preserving_v =
-  ::cuda::std::is_convertible_v<_From, _To> && __value_preserving_impl<_From, _To>();
+  ::cuda::std::is_convertible_v<_From, _To>
+  && ::cuda::experimental::stf::sump::detail::__value_preserving_impl<_From, _To>();
 
 // Interpret a code-channel answer, produced by `__call()`, as what the `->*` expression yields.
 // `_Final` is false where `&` discards the answer: only "passed through" matters there.
@@ -2841,7 +2852,7 @@ _CCCL_HOST_API __status_answer<_Status> __interpret_status([[maybe_unused]] cons
   else if constexpr (!_Final)
   {
     static_cast<void>(__call()); // a non-final value answer is discarded
-    return {status_traits<_Status>::success(), false};
+    return {::cuda::experimental::stf::status_traits<_Status>::success(), false};
   }
   else
   {
@@ -2863,14 +2874,14 @@ template <bool _Final, class _Status, class _P, class _Fn>
 _CCCL_HOST_API __status_answer<_Status>
 __handle_via_exception(_P& __policy, const _Status __status, const ::cuda::std::source_location __loc, _Fn& __fn)
 {
-  using _Exception = decltype(status_traits<_Status>::to_exception(__status, __loc));
+  using _Exception = decltype(::cuda::experimental::stf::status_traits<_Status>::to_exception(__status, __loc));
   static_assert(::cuda::std::is_base_of_v<::std::exception, ::cuda::std::remove_cvref_t<_Exception>>,
                 "status_traits<S>::to_exception must return a std::exception derivative");
   if constexpr (__never_passes_through_v<_P, _Fn>)
   {
-    const auto __exception = status_traits<_Status>::to_exception(__status, __loc);
-    return __interpret_status<_Final>(__status, [&]() -> decltype(auto) {
-      return __call_hook(__policy, &__exception, __loc, __fn);
+    const auto __exception = ::cuda::experimental::stf::status_traits<_Status>::to_exception(__status, __loc);
+    return ::cuda::experimental::stf::sump::detail::__interpret_status<_Final>(__status, [&]() -> decltype(auto) {
+      return ::cuda::experimental::stf::sump::detail::__call_hook(__policy, &__exception, __loc, __fn);
     });
   }
   else
@@ -2883,8 +2894,8 @@ __handle_via_exception(_P& __policy, const _Status __status, const ::cuda::std::
     {
       _CCCL_TRY
       {
-        return __interpret_status<_Final>(__status, [&]() -> decltype(auto) {
-          return __call_hook(__policy, &__current, __loc, __fn);
+        return ::cuda::experimental::stf::sump::detail::__interpret_status<_Final>(__status, [&]() -> decltype(auto) {
+          return ::cuda::experimental::stf::sump::detail::__call_hook(__policy, &__current, __loc, __fn);
         });
       }
       _CCCL_CATCH (const ::std::exception& __again)
@@ -2920,13 +2931,13 @@ _CCCL_HOST_API __status_answer<_Status> __offer_status(
                 "status's exception");
   if constexpr (__has_status_hook<_P, _Status, _Fn>)
   {
-    return __interpret_status<_Final>(__status, [&]() -> decltype(auto) {
+    return ::cuda::experimental::stf::sump::detail::__interpret_status<_Final>(__status, [&]() -> decltype(auto) {
       return __policy.on_returned(__status, __loc, __fn);
     });
   }
   else if constexpr (__has_exception_hook<_P, _Fn>)
   {
-    return __handle_via_exception<_Final>(__policy, __status, __loc, __fn);
+    return ::cuda::experimental::stf::sump::detail::__handle_via_exception<_Final>(__policy, __status, __loc, __fn);
   }
   else
   {
@@ -2944,7 +2955,7 @@ _CCCL_HOST_API _CCCL_FORCEINLINE _Expr __interpret_answer(
   if constexpr (::cuda::std::is_same_v<::cuda::std::remove_cvref_t<_Answer>, nullval>)
   {
     // Never returns: no backstop beyond the unreachable marker.
-    __call_hook(__policy, __exception, __loc, __fn);
+    ::cuda::experimental::stf::sump::detail::__call_hook(__policy, __exception, __loc, __fn);
     _CCCL_UNREACHABLE();
   }
   else if constexpr (::cuda::std::is_void_v<_Answer>)
@@ -2953,11 +2964,11 @@ _CCCL_HOST_API _CCCL_FORCEINLINE _Expr __interpret_answer(
     // expression takes its default value.
     if constexpr (::cuda::std::is_void_v<_Answer>)
     {
-      __call_hook(__policy, __exception, __loc, __fn);
+      ::cuda::experimental::stf::sump::detail::__call_hook(__policy, __exception, __loc, __fn);
     }
     else
     {
-      static_cast<void>(__call_hook(__policy, __exception, __loc, __fn));
+      static_cast<void>(::cuda::experimental::stf::sump::detail::__call_hook(__policy, __exception, __loc, __fn));
     }
     if constexpr (!::cuda::std::is_void_v<_Expr>)
     {
@@ -2987,7 +2998,7 @@ _CCCL_HOST_API _CCCL_FORCEINLINE _Expr __interpret_answer(
                   "the policy's answer does not preserve the callable's value range (for example "
                   "an int answer under an unsigned result); write the conversion in the policy -- "
                   "subst(0xffffffffu), not subst(-1) -- if the narrowing is intended");
-    return static_cast<_Expr>(__call_hook(__policy, __exception, __loc, __fn));
+    return static_cast<_Expr>(::cuda::experimental::stf::sump::detail::__call_hook(__policy, __exception, __loc, __fn));
   }
 }
 
@@ -3007,7 +3018,7 @@ _CCCL_HOST_API _CCCL_FORCEINLINE _Expr __on_exception(
   }
   else
   {
-    return __interpret_answer<_Expr>(__policy, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::detail::__interpret_answer<_Expr>(__policy, __exception, __loc, __fn);
   }
 }
 
@@ -3044,7 +3055,7 @@ public:
   _CCCL_HOST_API void __record(const __status_answer<_Status> __answer) noexcept
   {
     __forwarded_ |= __answer.__passed_;
-    if (!__recorded_ && __answer.__value_ != status_traits<_Status>::success())
+    if (!__recorded_ && __answer.__value_ != ::cuda::experimental::stf::status_traits<_Status>::success())
     {
       ::std::memcpy(__bytes_, &__answer.__value_, sizeof(_Status));
       __recorded_ = true;
@@ -3056,7 +3067,7 @@ public:
   {
     _CCCL_VERIFY(__type_ == nullptr || *__type_ == _CCCL_TYPEID(_Status),
                  "status<S>(): S is not the chain's status type");
-    _Status __status = status_traits<_Status>::success();
+    _Status __status = ::cuda::experimental::stf::status_traits<_Status>::success();
     if (__recorded_)
     {
       ::std::memcpy(&__status, __bytes_, sizeof(_Status));
@@ -3127,11 +3138,13 @@ struct __guarded_action
     }
     _CCCL_CATCH (const ::std::exception& __exception)
     {
-      return __on_exception<_Expr>(__policy_.__reaction_, &__exception, __policy_.__loc_, __fn_);
+      return ::cuda::experimental::stf::sump::detail::__on_exception<_Expr>(
+        __policy_.__reaction_, &__exception, __policy_.__loc_, __fn_);
     }
     _CCCL_CATCH_ALL
     {
-      return __on_exception<_Expr>(__policy_.__reaction_, nullptr, __policy_.__loc_, __fn_);
+      return ::cuda::experimental::stf::sump::detail::__on_exception<_Expr>(
+        __policy_.__reaction_, nullptr, __policy_.__loc_, __fn_);
     }
   }
 };
@@ -3164,9 +3177,9 @@ template <class _P, class _Status, class _Fn>
 _CCCL_HOST_API __status_answer<_Status>
 __on_returned_status(_P& __policy, const _Status __status, const ::cuda::std::source_location __loc, _Fn& __fn)
 {
-  if (__status_failed(__status))
+  if (::cuda::experimental::stf::sump::detail::__status_failed(__status))
   {
-    return __offer_status<_Status>(__policy, __status, __loc, __fn);
+    return ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(__policy, __status, __loc, __fn);
   }
   if constexpr (__has_on_success_with<_P, _Status>)
   {
@@ -3268,7 +3281,7 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
     // matter instead of reaching the policy's exception path.
     if constexpr (__may_throw)
     {
-      _Expr __status = status_traits<_Expr>::success();
+      _Expr __status = ::cuda::experimental::stf::status_traits<_Expr>::success();
       // Set when the exception path answered the status: it is fed like a returned one, but it
       // is no success of the action's, so the success hook does not see it.
       // Set only in the catch clauses, which the device pass discards.
@@ -3291,7 +3304,7 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
       __guarded_action<_Reaction, ::cuda::std::remove_reference_t<_Fn>> __rerun{__policy, __f};
       if (__answered)
       {
-        if (!__status_failed(__status))
+        if (!::cuda::experimental::stf::sump::detail::__status_failed(__status))
         {
           return __status_answer<_Expr>{__status, false};
         }
@@ -3350,12 +3363,13 @@ __offer_past(__on_throw_policy<_Reaction>& __policy,
   static_assert((_Reaction::__domain & __on_returned) != 0,
                 "a status operand needs a policy with a treatment for a failing status; thrown(...) and defer "
                 "apply to exceptions only (store(&eptr) keeps a status's exception)");
-  if (!__status_failed(__status))
+  if (!::cuda::experimental::stf::sump::detail::__status_failed(__status))
   {
     return {__status, false};
   }
   __past_result<_Status> __fn{__status};
-  return __offer_status<_Status>(__policy.__reaction_, __status, __policy.__loc_, __fn);
+  return ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(
+    __policy.__reaction_, __status, __policy.__loc_, __fn);
 }
 
 // The status operand's yield: `status_traits<_Status>::success()` for a handled status, the status
@@ -3365,7 +3379,7 @@ template <class _Reaction, class _Status, ::cuda::std::enable_if_t<__is_status_v
 _CCCL_HOST_API _Status __run_under(__on_throw_policy<_Reaction>& __policy, const _Status __status) noexcept(
   __status_path_nothrow_v<_Reaction, _Status, __past_result<_Status>>)
 {
-  return __offer_past(__policy, __status).__value_;
+  return ::cuda::experimental::stf::sump::detail::__offer_past(__policy, __status).__value_;
 }
 
 // Neither a callable nor a status: rejected with a message rather than a failed call.
@@ -3385,9 +3399,9 @@ _CCCL_HOST_API void __run_under(__on_throw_policy<_Reaction>&, _X&&)
 template <class _Reaction, class _Fn, ::cuda::std::enable_if_t<!__is_status_v<::cuda::std::remove_cvref_t<_Fn>>, int> = 0>
 // NOLINTNEXTLINE(bugprone-exception-escape)
 _CCCL_HOST_API decltype(auto) operator->*(__on_throw_policy<_Reaction> __policy, _Fn&& __fn) noexcept(
-  noexcept(__run_under(__policy, ::cuda::std::forward<_Fn>(__fn))))
+  noexcept(::cuda::experimental::stf::sump::detail::__run_under(__policy, ::cuda::std::forward<_Fn>(__fn))))
 {
-  return __run_under(__policy, ::cuda::std::forward<_Fn>(__fn));
+  return ::cuda::experimental::stf::sump::detail::__run_under(__policy, ::cuda::std::forward<_Fn>(__fn));
 }
 
 // `p ->* status` is ill-formed: `->*` yields the value of a callable; a status (whose
@@ -3449,13 +3463,14 @@ _CCCL_HOST_API constexpr bool __feed_nothrow()
 
 template <class _Reaction, class _X>
 // NOLINTNEXTLINE(bugprone-exception-escape)
-_CCCL_HOST_API void __feed(__on_throw_policy<_Reaction>& __sink, _X&& __x) noexcept(__feed_nothrow<_Reaction, _X>())
+_CCCL_HOST_API void __feed(__on_throw_policy<_Reaction>& __sink,
+                           _X&& __x) noexcept(::cuda::experimental::stf::sump::detail::__feed_nothrow<_Reaction, _X>())
 {
   if constexpr (__is_status_v<::cuda::std::remove_cvref_t<_X>>)
   {
     using _Status = ::cuda::std::remove_cvref_t<_X>;
     __sink.__chain_.template __fix_type<_Status>();
-    __sink.__chain_.__record(__offer_past(__sink, static_cast<_Status>(__x)));
+    __sink.__chain_.__record(::cuda::experimental::stf::sump::detail::__offer_past(__sink, static_cast<_Status>(__x)));
   }
   else
   {
@@ -3463,13 +3478,14 @@ _CCCL_HOST_API void __feed(__on_throw_policy<_Reaction>& __sink, _X&& __x) noexc
     using _Returned = ::cuda::std::remove_cvref_t<_Expr>;
     if constexpr (::cuda::std::is_void_v<_Expr>)
     {
-      __run_under(__sink, ::cuda::std::forward<_X>(__x));
+      ::cuda::experimental::stf::sump::detail::__run_under(__sink, ::cuda::std::forward<_X>(__x));
     }
     else if constexpr (__is_status_v<_Returned>)
     {
       // The runner offers a failing status to the policy's code channel, its re-runs included.
       __sink.__chain_.template __fix_type<_Returned>();
-      __sink.__chain_.__record(__run_under<true>(__sink, ::cuda::std::forward<_X>(__x)));
+      __sink.__chain_.__record(
+        ::cuda::experimental::stf::sump::detail::__run_under<true>(__sink, ::cuda::std::forward<_X>(__x)));
     }
     else
     {
@@ -3479,19 +3495,19 @@ _CCCL_HOST_API void __feed(__on_throw_policy<_Reaction>& __sink, _X&& __x) noexc
 }
 
 template <class _Reaction, class _X>
-_CCCL_HOST_API __on_throw_policy<_Reaction>&
-operator<<(__on_throw_policy<_Reaction>& __sink, _X&& __x) noexcept(__feed_nothrow<_Reaction, _X>())
+_CCCL_HOST_API __on_throw_policy<_Reaction>& operator<<(__on_throw_policy<_Reaction>& __sink, _X&& __x) noexcept(
+  ::cuda::experimental::stf::sump::detail::__feed_nothrow<_Reaction, _X>())
 {
-  __feed(__sink, ::cuda::std::forward<_X>(__x));
+  ::cuda::experimental::stf::sump::detail::__feed(__sink, ::cuda::std::forward<_X>(__x));
   return __sink;
 }
 
 // A temporary carrier is handed back by value, so that `auto&& c = p << a;` does not dangle.
 template <class _Reaction, class _X>
-_CCCL_HOST_API __on_throw_policy<_Reaction>
-operator<<(__on_throw_policy<_Reaction>&& __sink, _X&& __x) noexcept(__feed_nothrow<_Reaction, _X>())
+_CCCL_HOST_API __on_throw_policy<_Reaction> operator<<(__on_throw_policy<_Reaction>&& __sink, _X&& __x) noexcept(
+  ::cuda::experimental::stf::sump::detail::__feed_nothrow<_Reaction, _X>())
 {
-  __feed(__sink, ::cuda::std::forward<_X>(__x));
+  ::cuda::experimental::stf::sump::detail::__feed(__sink, ::cuda::std::forward<_X>(__x));
   return ::cuda::std::move(__sink);
 }
 
@@ -3542,7 +3558,7 @@ struct __if_equal_t
                   "type");
     if (__set_.__contains(__status))
     {
-      return __offer_status<_Operand>(this->__p_, __status, __loc, __fn);
+      return ::cuda::experimental::stf::sump::detail::__offer_status<_Operand>(this->__p_, __status, __loc, __fn);
     }
     return {__status, true};
   }
@@ -3612,7 +3628,7 @@ struct __returned_t
               const ::cuda::std::source_location __loc,
               _Fn& __fn) noexcept(__status_path_nothrow_v<_P, _Status, _Fn>)
   {
-    return __offer_status<_Status>(this->__p_, __status, __loc, __fn);
+    return ::cuda::experimental::stf::sump::detail::__offer_status<_Status>(this->__p_, __status, __loc, __fn);
   }
 };
 
@@ -3692,7 +3708,7 @@ struct __returned_fn_t : basic_sink<__returned_fn_t<_F, _S>>
   {
     if constexpr (::cuda::std::is_same_v<_Status, _S>)
     {
-      return __interpret_status<true>(__status, [&]() -> decltype(auto) {
+      return ::cuda::experimental::stf::sump::detail::__interpret_status<true>(__status, [&]() -> decltype(auto) {
         return __f_(__status);
       });
     }
@@ -4115,8 +4131,9 @@ _CCCL_HOST_API auto always(_A&& __a, _B&& __b, _Cs&&... __cs)
   }
   else
   {
-    return always(always(::cuda::std::forward<_A>(__a), ::cuda::std::forward<_B>(__b)),
-                  ::cuda::std::forward<_Cs>(__cs)...);
+    return ::cuda::experimental::stf::sump::always(
+      ::cuda::experimental::stf::sump::always(::cuda::std::forward<_A>(__a), ::cuda::std::forward<_B>(__b)),
+      ::cuda::std::forward<_Cs>(__cs)...);
   }
 }
 /**
@@ -5116,7 +5133,7 @@ UNITTEST("error sinks")
   };
   terminate->*[] {};
   notify->*[] {}; // would report the exception on stderr and carry on
-  const int answer = subst(-1)->*[] {
+  const int answer = ::cuda::experimental::stf::sump::subst(-1)->*[] {
     return 42; // would yield -1 instead if this code threw
   };
   EXPECT(value == 42);
@@ -5245,7 +5262,7 @@ UNITTEST("error sinks")
       throw ::std::runtime_error("here");
     };
     const unsigned composite_line = __LINE__ + 1;
-    (notify(here_log) & subst(1))->*[]() -> int {
+    (notify(here_log) & ::cuda::experimental::stf::sump::subst(1))->*[]() -> int {
       throw ::std::runtime_error("here");
     };
     // Compilers differ in which line of a multi-line expression they report, so any line of the
@@ -5298,7 +5315,7 @@ UNITTEST("error sinks")
     throw ::std::runtime_error("replaced");
   };
   EXPECT(replaced == 42);
-  const double widened = subst(42)->*[]() -> double {
+  const double widened = ::cuda::experimental::stf::sump::subst(42)->*[]() -> double {
     throw 42;
   };
   EXPECT(widened == 42.0);
@@ -5313,7 +5330,7 @@ UNITTEST("error sinks")
     movable(const movable&) = delete;
     movable(movable&&)      = default;
   };
-  const movable moved = subst(movable{7})->*[]() -> movable {
+  const movable moved = ::cuda::experimental::stf::sump::subst(movable{7})->*[]() -> movable {
     throw 42;
   };
   EXPECT(moved.v == 7);
@@ -5335,7 +5352,7 @@ UNITTEST("policy algebra")
 
   // & sequences left to right; the last element answers.
   trace.clear();
-  const int r1 = (noop & mark('a') & mark('b') & subst(3))->*[]() -> int {
+  const int r1 = (noop & mark('a') & mark('b') & ::cuda::experimental::stf::sump::subst(3))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   EXPECT(r1 == 3);
@@ -5343,11 +5360,11 @@ UNITTEST("policy algebra")
 
   // & is associative (behaviorally).
   trace.clear();
-  const int r2 = ((noop & mark('a') & mark('b')) & subst(3))->*[]() -> int {
+  const int r2 = ((noop & mark('a') & mark('b')) & ::cuda::experimental::stf::sump::subst(3))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   trace += '|';
-  const int r3 = (noop & (mark('a') & (mark('b') & subst(3))))->*[]() -> int {
+  const int r3 = (noop & (mark('a') & (mark('b') & ::cuda::experimental::stf::sump::subst(3))))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   EXPECT(r2 == 3);
@@ -5356,10 +5373,10 @@ UNITTEST("policy algebra")
 
   // noop is the identity of &.
   trace.clear();
-  const int r4 = (noop & mark('a') & subst(1))->*[]() -> int {
+  const int r4 = (noop & mark('a') & ::cuda::experimental::stf::sump::subst(1))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
-  const int r5 = (mark('a') & subst(1))->*[]() -> int {
+  const int r5 = (mark('a') & ::cuda::experimental::stf::sump::subst(1))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   EXPECT(r4 == 1);
@@ -5368,51 +5385,73 @@ UNITTEST("policy algebra")
 
   // | alternation: the left side gets first claim; declining (throwing) passes to the right.
   // fwd is |'s identity.
-  const int r6 = (fwd | subst(7))->*[]() -> int {
+  const int r6 = (fwd | ::cuda::experimental::stf::sump::subst(7))->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   EXPECT(r6 == 7);
-  const int r7 = (if_isa<::std::runtime_error>(subst(8)) | fwd)->*[]() -> int {
+  const int r7 =
+    (::cuda::experimental::stf::sump::if_isa<::std::runtime_error>(::cuda::experimental::stf::sump::subst(8)) | fwd)
+      ->*[]() -> int {
     throw ::std::runtime_error("x");
   };
   EXPECT(r7 == 8);
 
   // if_isa reconstructs the catch ladder: matching type handles, mismatch falls through,
   // non-std exceptions always decline.
-  const int r8 = (if_isa<::std::logic_error>(subst(1)) | subst(2))->*[]() -> int {
+  const int r8 = (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+                  | ::cuda::experimental::stf::sump::subst(2))
+                   ->*[]() -> int {
     throw ::std::logic_error("l");
   };
   EXPECT(r8 == 1);
-  const int r9 = (if_isa<::std::logic_error>(subst(1)) | subst(2))->*[]() -> int {
+  const int r9 = (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+                  | ::cuda::experimental::stf::sump::subst(2))
+                   ->*[]() -> int {
     throw ::std::runtime_error("r");
   };
   EXPECT(r9 == 2);
-  const int r10 = (if_isa<::std::exception>(subst(1)) | subst(2))->*[]() -> int {
+  const int r10 = (::cuda::experimental::stf::sump::if_isa<::std::exception>(::cuda::experimental::stf::sump::subst(1))
+                   | ::cuda::experimental::stf::sump::subst(2))
+                    ->*[]() -> int {
     throw 42; // reaches the handler as nullptr: if_isa must decline
   };
   EXPECT(r10 == 2);
 
   // if_monomorphic is monomorphic: the exact dynamic type handles, everything else declines.
-  const int rx1 = (if_monomorphic<::std::logic_error>(subst(1)) | subst(2))->*[]() -> int {
+  const int rx1 =
+    (::cuda::experimental::stf::sump::if_monomorphic<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+     | ::cuda::experimental::stf::sump::subst(2))
+      ->*[]() -> int {
     throw ::std::logic_error{"exact"};
   };
   EXPECT(rx1 == 1);
-  const int rx2 = (if_monomorphic<::std::logic_error>(subst(1)) | subst(2))->*[]() -> int {
+  const int rx2 =
+    (::cuda::experimental::stf::sump::if_monomorphic<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+     | ::cuda::experimental::stf::sump::subst(2))
+      ->*[]() -> int {
     throw ::std::domain_error{"derived, so no exact match"};
   };
   EXPECT(rx2 == 2);
-  const int rx3 = (if_monomorphic<::std::logic_error>(subst(1)) | subst(2))->*[]() -> int {
+  const int rx3 =
+    (::cuda::experimental::stf::sump::if_monomorphic<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+     | ::cuda::experimental::stf::sump::subst(2))
+      ->*[]() -> int {
     throw 42; // non-std: the funnel is null, if_monomorphic must decline
   };
   EXPECT(rx3 == 2);
   // Layered severity: the exact type recovers, the rest of its cone takes the next arm.
-  const int rx4 = (if_monomorphic<::std::logic_error>(subst(1)) | if_isa<::std::logic_error>(subst(2)))->*[]() -> int {
+  const int rx4 =
+    (::cuda::experimental::stf::sump::if_monomorphic<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+     | ::cuda::experimental::stf::sump::if_isa<::std::logic_error>(::cuda::experimental::stf::sump::subst(2)))
+      ->*[]() -> int {
     throw ::std::domain_error{"cone remainder"};
   };
   EXPECT(rx4 == 2);
 
   // Derived-to-base matching, like a real catch clause.
-  const int r11 = (if_isa<::std::exception>(subst(1)) | subst(2))->*[]() -> int {
+  const int r11 = (::cuda::experimental::stf::sump::if_isa<::std::exception>(::cuda::experimental::stf::sump::subst(1))
+                   | ::cuda::experimental::stf::sump::subst(2))
+                    ->*[]() -> int {
     throw ::std::runtime_error("derived");
   };
   EXPECT(r11 == 1);
@@ -5431,11 +5470,17 @@ UNITTEST("policy algebra")
 
   // The correct cascade order -- derived before base -- is legal and behaves.
   {
-    const int a = (if_isa<::std::runtime_error>(subst(1)) | if_isa<::std::exception>(subst(2)))->*[]() -> int {
+    const int a =
+      (::cuda::experimental::stf::sump::if_isa<::std::runtime_error>(::cuda::experimental::stf::sump::subst(1))
+       | ::cuda::experimental::stf::sump::if_isa<::std::exception>(::cuda::experimental::stf::sump::subst(2)))
+        ->*[]() -> int {
       throw ::std::runtime_error("r");
     };
     EXPECT(a == 1);
-    const int b = (if_isa<::std::runtime_error>(subst(1)) | if_isa<::std::exception>(subst(2)))->*[]() -> int {
+    const int b =
+      (::cuda::experimental::stf::sump::if_isa<::std::runtime_error>(::cuda::experimental::stf::sump::subst(1))
+       | ::cuda::experimental::stf::sump::if_isa<::std::exception>(::cuda::experimental::stf::sump::subst(2)))
+        ->*[]() -> int {
       throw ::std::logic_error("l");
     };
     EXPECT(b == 2);
@@ -5444,7 +5489,11 @@ UNITTEST("policy algebra")
   // A declining inner policy keeps the right arm live even under a broader left guard: the
   // starved-arm theorem requires a never-declining inner, and this inner declines non-matches.
   {
-    const int v = (if_isa<::std::exception>(if_isa<::std::runtime_error>(subst(1))) | subst(2))->*[]() -> int {
+    const int v =
+      (::cuda::experimental::stf::sump::if_isa<::std::exception>(
+         ::cuda::experimental::stf::sump::if_isa<::std::runtime_error>(::cuda::experimental::stf::sump::subst(1)))
+       | ::cuda::experimental::stf::sump::subst(2))
+        ->*[]() -> int {
       throw ::std::logic_error("l");
     };
     EXPECT(v == 2);
@@ -5452,11 +5501,15 @@ UNITTEST("policy algebra")
 
   // Nonstandard exception types work as guards: matching is by catch-clause rules.
   {
-    const int a = (if_isa<int>(subst(-7)) | subst(0))->*[]() -> int {
+    const int a = (::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(-7))
+                   | ::cuda::experimental::stf::sump::subst(0))
+                    ->*[]() -> int {
       throw 42;
     };
     EXPECT(a == -7);
-    const int b = (if_isa<int>(subst(-7)) | subst(0))->*[]() -> int {
+    const int b = (::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(-7))
+                   | ::cuda::experimental::stf::sump::subst(0))
+                    ->*[]() -> int {
       throw 3.14;
     };
     EXPECT(b == 0);
@@ -5470,7 +5523,10 @@ UNITTEST("policy algebra")
 
   // & binds tighter than |, so the ladder below parses as intended without parentheses.
   trace.clear();
-  const int r12 = (if_isa<::std::logic_error>(subst(1)) | mark('n') & subst(2))->*[]() -> int {
+  const int r12 =
+    (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(::cuda::experimental::stf::sump::subst(1))
+     | mark('n') & ::cuda::experimental::stf::sump::subst(2))
+      ->*[]() -> int {
     throw ::std::runtime_error("r");
   };
   EXPECT(r12 == 2);
@@ -5495,7 +5551,7 @@ UNITTEST("policy algebra")
 
   // retry | terminal: the terminal handles the exhausted failure. Success stops the loop.
   attempts      = 0;
-  const int r13 = (retry * 5 | subst(-1))->*[&]() -> int {
+  const int r13 = (retry * 5 | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
     if (++attempts < 3)
     {
       throw ::std::runtime_error("transient");
@@ -5506,7 +5562,7 @@ UNITTEST("policy algebra")
   EXPECT(attempts == 3);
 
   attempts      = 0;
-  const int r14 = (retry * 1 | subst(-1))->*[&]() -> int {
+  const int r14 = (retry * 1 | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
     ++attempts;
     throw ::std::runtime_error("always");
   };
@@ -5528,10 +5584,13 @@ UNITTEST("policy algebra")
                 "<< surfaces a throwing policy");
 
   // Identity elimination is type-level: composing with a neutral element adds no wrapper.
-  static_assert(::cuda::std::is_same_v<decltype(noop & subst(1)), decltype(subst(1))>,
+  static_assert(::cuda::std::is_same_v<decltype(noop & ::cuda::experimental::stf::sump::subst(1)),
+                                       decltype(::cuda::experimental::stf::sump::subst(1))>,
                 "noop is eliminated on the left");
   static_assert(::cuda::std::is_same_v<decltype(notify & noop), notify_t>, "noop is eliminated on the right");
-  static_assert(::cuda::std::is_same_v<decltype(fwd | subst(1)), decltype(subst(1))>, "fwd is eliminated on the left");
+  static_assert(::cuda::std::is_same_v<decltype(fwd | ::cuda::experimental::stf::sump::subst(1)),
+                                       decltype(::cuda::experimental::stf::sump::subst(1))>,
+                "fwd is eliminated on the left");
   static_assert(::cuda::std::is_same_v<decltype(retry | fwd), retry_t>,
                 "fwd is eliminated on the right (the left must be able to forward)");
 
@@ -5614,14 +5673,38 @@ UNITTEST("alternation and repetition nested under & and |")
   ::std::ostringstream quiet;
 
   // `|` with a value answer as the right operand of `&` (the paper's figure shape).
-  EXPECT(((notify(quiet) & (if_isa<key>(subst(1)) | subst(2)))->*throw_boom) == 2);
-  EXPECT(((notify(quiet) & (if_isa<key>(subst(1)) | subst(2)))->*throw_key) == 1);
+  EXPECT(((notify(quiet)
+           & (::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+              | ::cuda::experimental::stf::sump::subst(2)))
+            ->*throw_boom)
+         == 2);
+  EXPECT(((notify(quiet)
+           & (::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+              | ::cuda::experimental::stf::sump::subst(2)))
+            ->*throw_key)
+         == 1);
 
   // Three arms, both associations.
-  EXPECT(((if_isa<key>(subst(1)) | if_isa<boom>(subst(2)) | subst(3))->*throw_boom) == 2);
-  EXPECT(((if_isa<key>(subst(1)) | if_isa<boom>(subst(2)) | subst(3))->*throw_other) == 3);
-  EXPECT(((if_isa<key>(subst(1)) | (if_isa<boom>(subst(2)) | subst(3)))->*throw_key) == 1);
-  EXPECT(((if_isa<key>(subst(1)) | (if_isa<boom>(subst(2)) | subst(3)))->*throw_other) == 3);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(3))
+            ->*throw_boom)
+         == 2);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(3))
+            ->*throw_other)
+         == 3);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | (::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2))
+              | ::cuda::experimental::stf::sump::subst(3)))
+            ->*throw_key)
+         == 1);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | (::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2))
+              | ::cuda::experimental::stf::sump::subst(3)))
+            ->*throw_other)
+         == 3);
 
   // `*` with a value-answering fallback, nested under `&`.
   int n                = 0;
@@ -5633,9 +5716,9 @@ UNITTEST("alternation and repetition nested under & and |")
     }
     return n;
   };
-  EXPECT(((notify(quiet) & (retry * 2 | subst(-1)))->*third_try) == 3);
+  EXPECT(((notify(quiet) & (retry * 2 | ::cuda::experimental::stf::sump::subst(-1)))->*third_try) == 3);
   n = 0;
-  EXPECT(((notify(quiet) & (retry * 1 | subst(-1)))->*[&]() -> int {
+  EXPECT(((notify(quiet) & (retry * 1 | ::cuda::experimental::stf::sump::subst(-1)))->*[&]() -> int {
            ++n;
            throw boom();
          })
@@ -5647,7 +5730,10 @@ UNITTEST("alternation and repetition nested under & and |")
     ++effects;
     return true;
   })(noop);
-  EXPECT((((tick & if_isa<key>(subst(1))) | (tick & subst(2)))->*throw_boom) == 2);
+  EXPECT((((tick & ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1)))
+           | (tick & ::cuda::experimental::stf::sump::subst(2)))
+            ->*throw_boom)
+         == 2);
   EXPECT(effects == 2);
 
   // A named selector applies to several sinks; each application copies the predicate.
@@ -5655,16 +5741,22 @@ UNITTEST("alternation and repetition nested under & and |")
   const auto gated = when([&](const ::std::exception*) {
     return ++asked > 1;
   });
-  EXPECT(((gated(subst(1)) | gated(subst(2)) | subst(3))->*throw_boom) == 2);
+  EXPECT(((gated(::cuda::experimental::stf::sump::subst(1)) | gated(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(3))
+            ->*throw_boom)
+         == 2);
   EXPECT(asked == 2);
 
   // The outermost forms that always worked still do.
-  EXPECT(((notify(quiet) & if_isa<key>(subst(1)) | subst(2))->*throw_boom) == 2);
-  EXPECT(((retry * 2 | subst(-1))->*throw_boom) == -1);
+  EXPECT(((notify(quiet) & ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::subst(2))
+            ->*throw_boom)
+         == 2);
+  EXPECT(((retry * 2 | ::cuda::experimental::stf::sump::subst(-1))->*throw_boom) == -1);
 
   // Reference results keep their reference answer through a nested alternation.
   static int cell = 7;
-  int& r          = (notify(quiet) & (if_isa<key>(cell) | cell))->*[]() -> int& {
+  int& r          = (notify(quiet) & (::cuda::experimental::stf::sump::if_isa<key>(cell) | cell))->*[]() -> int& {
     throw boom();
   };
   EXPECT(&r == &cell);
@@ -5717,13 +5809,13 @@ UNITTEST("selecting arms decline by return")
   const boom b;
 
   // The claims of the selecting policies.
-  auto only = if_isa<key>(subst(1));
+  auto only = ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(only.__claims(&k) == __claim::__yes);
   EXPECT(only.__claims(&b) == __claim::__no);
   EXPECT(only.__claims(nullptr) == __claim::__unknown); // a non-std exception: re-observe
-  auto only_int = if_isa<int>(subst(1));
+  auto only_int = ::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(only_int.__claims(&k) == __claim::__unknown); // a non-class listed type: re-observe
-  auto exact = if_monomorphic<key>(subst(1));
+  auto exact = ::cuda::experimental::stf::sump::if_monomorphic<key>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(exact.__claims(&k) == __claim::__yes);
   EXPECT(exact.__claims(&b) == __claim::__no);
   EXPECT(exact.__claims(nullptr) == __claim::__no); // exact matching declines what it cannot name
@@ -5734,7 +5826,8 @@ UNITTEST("selecting arms decline by return")
 
   // Composites: an alternation of pure claims has one; a sequence has its head's; a predicate's
   // is not pure, so a composite does not ask it ahead of its position.
-  auto two = if_isa<key>(subst(1)) | if_isa<boom>(subst(2));
+  auto two = ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2));
   static_assert(__has_pure_claim<decltype(two)>);
   EXPECT(two.__claims(&k) == __claim::__yes);
   EXPECT(two.__claims(&b) == __claim::__yes);
@@ -5742,48 +5835,99 @@ UNITTEST("selecting arms decline by return")
   EXPECT(two.__claims(&other) == __claim::__no);
   auto guarded = when([](const ::std::exception*) {
     return true;
-  })(subst(1));
+  })(::cuda::experimental::stf::sump::subst(1));
   static_assert(__has_claim<decltype(guarded)>);
   static_assert(!__has_pure_claim<decltype(guarded)>);
-  static_assert(!__has_claim<decltype(notify & subst(1))>);
-  static_assert(!__has_claim<decltype(subst(1))>);
-  static_assert(__has_pure_claim<decltype(if_isa<key>(subst(1)) * 2)>);
+  static_assert(!__has_claim<decltype(notify & ::cuda::experimental::stf::sump::subst(1))>);
+  static_assert(!__has_claim<decltype(::cuda::experimental::stf::sump::subst(1))>);
+  static_assert(__has_pure_claim<
+                decltype(::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1)) * 2)>);
   // A guard claims only when its policy has an exception hook. Here noop has one (it answers
   // Nothing), so the guard claims as any other and a decline reaches the next arm.
-  static_assert(__has_claim<decltype(if_isa<key>(noop))>);
-  static_assert(__has_claim<decltype(if_monomorphic<key>(noop))>);
-  EXPECT(((if_isa<key>(noop) & subst(1) | subst(2))->*throw_key) == 1);
-  EXPECT(((if_monomorphic<key>(noop) & subst(1) | subst(2))->*throw_boom) == 2);
+  static_assert(__has_claim<decltype(::cuda::experimental::stf::sump::if_isa<key>(noop))>);
+  static_assert(__has_claim<decltype(::cuda::experimental::stf::sump::if_monomorphic<key>(noop))>);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(noop) & ::cuda::experimental::stf::sump::subst(1)
+           | ::cuda::experimental::stf::sump::subst(2))
+            ->*throw_key)
+         == 1);
+  EXPECT(((::cuda::experimental::stf::sump::if_monomorphic<key>(noop) & ::cuda::experimental::stf::sump::subst(1)
+           | ::cuda::experimental::stf::sump::subst(2))
+            ->*throw_boom)
+         == 2);
 
   // Behaviour on every path of a ladder, the non-std exception included.
   const auto ladder =
-    if_isa<key>(subst(1)) | if_isa<boom>(subst(2)) | if_monomorphic<::std::overflow_error>(subst(3)) | subst(0);
+    ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+    | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(2))
+    | ::cuda::experimental::stf::sump::if_monomorphic<::std::overflow_error>(::cuda::experimental::stf::sump::subst(3))
+    | ::cuda::experimental::stf::sump::subst(0);
   EXPECT(((ladder)->*throw_key) == 1);
   EXPECT(((ladder)->*throw_boom) == 2);
   EXPECT(((ladder)->*throw_other) == 3);
   EXPECT(((ladder)->*throw_int) == 0);
-  EXPECT(((if_isa<int>(subst(1)) | if_isa<key>(subst(2)) | subst(0))->*throw_int) == 1);
-  EXPECT(((if_isa<int>(subst(1)) | if_isa<key>(subst(2)) | subst(0))->*throw_key) == 2);
-  EXPECT(((if_isa<int>(subst(1)) | if_isa<key>(subst(2)) | subst(0))->*throw_boom) == 0);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_int)
+         == 1);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_key)
+         == 2);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(2))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_boom)
+         == 0);
 
   // A translator on the left: a claimed exception is translated and the next arm sees the
   // translation; anything else passes untouched.
-  EXPECT(((translate<key, boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_key) == 5);
-  EXPECT(((translate<key, boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_boom) == 5);
-  EXPECT(((translate<key, boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_other) == 0);
+  EXPECT(
+    ((translate<key, boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+      | ::cuda::experimental::stf::sump::subst(0))
+       ->*throw_key)
+    == 5);
+  EXPECT(
+    ((translate<key, boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+      | ::cuda::experimental::stf::sump::subst(0))
+       ->*throw_boom)
+    == 5);
+  EXPECT(
+    ((translate<key, boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+      | ::cuda::experimental::stf::sump::subst(0))
+       ->*throw_other)
+    == 0);
 
   // The one-type form replaces every exception, a non-standard one included; a selector
   // restricts the source.
   static_assert(::cuda::std::is_same_v<decltype(translate<boom>), const translate_t<boom>>);
   static_assert(__has_pure_claim<decltype(translate<boom>)>);
-  EXPECT(((translate<boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_key) == 5);
-  EXPECT(((translate<boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_other) == 5);
-  EXPECT(((translate<boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_int) == 5);
-  EXPECT(((if_isa<key>(translate<boom>) | if_isa<boom>(subst(5)) | subst(0))->*throw_key) == 5);
-  EXPECT(((if_isa<key>(translate<boom>) | if_isa<boom>(subst(5)) | subst(0))->*throw_other) == 0);
+  EXPECT(((translate<boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_key)
+         == 5);
+  EXPECT(((translate<boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_other)
+         == 5);
+  EXPECT(((translate<boom> | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_int)
+         == 5);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(translate<boom>)
+           | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_key)
+         == 5);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(translate<boom>)
+           | ::cuda::experimental::stf::sump::if_isa<boom>(::cuda::experimental::stf::sump::subst(5))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_other)
+         == 0);
   // The message crosses the translation when To takes a const char*; boom above does not, so
   // it is default-constructed.
-  const auto first_char = thrown([](const ::std::exception& e) {
+  const auto first_char = ::cuda::experimental::stf::sump::thrown([](const ::std::exception& e) {
     return int(e.what()[0]);
   });
   EXPECT(((translate<__ut_tagged_error> | first_char)->*throw_key) == int('k'));
@@ -5797,8 +5941,8 @@ UNITTEST("selecting arms decline by return")
   EXPECT(((when([&](const ::std::exception*) {
              ++evals;
              return false;
-           })(subst(1))
-           | subst(2))
+           })(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::subst(2))
             ->*throw_boom)
          == 2);
   EXPECT(evals == 1);
@@ -5806,8 +5950,8 @@ UNITTEST("selecting arms decline by return")
   EXPECT(((when([&](const ::std::exception*) {
              ++evals;
              return true;
-           })(subst(1))
-           | subst(2))
+           })(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::subst(2))
             ->*throw_boom)
          == 1);
   EXPECT(evals == 1);
@@ -5824,38 +5968,51 @@ UNITTEST("selecting arms decline by return")
   EXPECT(((when(bad_pred)(subst(1)) | if_isa<::std::invalid_argument>(subst(3)) | subst(0))->*throw_boom) == 3);
   EXPECT(thrown == 1);
   thrown = 0;
-  EXPECT(((when(bad_pred)(subst(1)) * 2 | if_isa<::std::invalid_argument>(subst(4)) | subst(0))->*throw_boom) == 4);
+  EXPECT(((when(bad_pred)(::cuda::experimental::stf::sump::subst(1)) * 2
+           | ::cuda::experimental::stf::sump::if_isa<::std::invalid_argument>(::cuda::experimental::stf::sump::subst(4))
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_boom)
+         == 4);
   EXPECT(thrown == 2);
 
   // An effect ahead of a selecting arm still runs when that arm declines: the sequence's claim
   // is its head's, and `notify` has none.
   ::std::ostringstream out;
-  EXPECT(((notify(out) & if_isa<key>(subst(1)) | subst(2))->*throw_boom) == 2);
+  EXPECT(((notify(out) & ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1))
+           | ::cuda::experimental::stf::sump::subst(2))
+            ->*throw_boom)
+         == 2);
   EXPECT(!out.str().empty());
 
   // Repetition: a type claim declines every repetition at once; a predicate is asked per
   // repetition and may claim on a later one.
-  EXPECT(((if_isa<key>(subst(1)) * 3 | subst(0))->*throw_boom) == 0);
+  EXPECT(((::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1)) * 3
+           | ::cuda::experimental::stf::sump::subst(0))
+            ->*throw_boom)
+         == 0);
   int asked = 0;
   EXPECT(((when([&](const ::std::exception*) {
              return ++asked >= 3;
-           })(subst(7))
+           })(::cuda::experimental::stf::sump::subst(7))
              * 5
-           | subst(0))
+           | ::cuda::experimental::stf::sump::subst(0))
             ->*throw_boom)
          == 7);
   EXPECT(asked == 3);
 
   // The inner policy of a claimed guard may still decline, by throwing, and the next arm sees it.
-  EXPECT(((if_isa<boom>(retry * 1) | subst(9))->*throw_boom) == 9);
+  EXPECT(
+    ((::cuda::experimental::stf::sump::if_isa<boom>(retry * 1) | ::cuda::experimental::stf::sump::subst(9))->*throw_boom)
+    == 9);
 
   // Void callables through the same paths.
   ::std::ostringstream quiet;
   int ran = 0;
-  (if_isa<key>(notify(quiet)) | if_isa<boom>(when([&](const ::std::exception*) {
-     ++ran;
-     return true;
-   })(notify(quiet))))
+  (::cuda::experimental::stf::sump::if_isa<key>(notify(quiet))
+   | ::cuda::experimental::stf::sump::if_isa<boom>(when([&](const ::std::exception*) {
+       ++ran;
+       return true;
+     })(notify(quiet))))
       ->*[] {
             throw boom();
           };
@@ -5870,7 +6027,7 @@ UNITTEST("policy inventory")
 #  if _CCCL_HAS_EXCEPTIONS()
   // subst: eager value and lazy callable; a raw hook reacts to the exception.
   int lazy_calls = 0;
-  const int s1   = subst([&lazy_calls] {
+  const int s1   = ::cuda::experimental::stf::sump::subst([&lazy_calls] {
                    ++lazy_calls;
                    return 5;
                    })
@@ -5879,7 +6036,7 @@ UNITTEST("policy inventory")
   };
   EXPECT(s1 == 1);
   EXPECT(lazy_calls == 0);
-  const int s2 = subst([&lazy_calls] {
+  const int s2 = ::cuda::experimental::stf::sump::subst([&lazy_calls] {
                    ++lazy_calls;
                    return 5;
                  })
@@ -6027,7 +6184,7 @@ UNITTEST("re-running policies")
   // Exhausted retry answered by a | fallback.
   {
     int calls   = 0;
-    const int v = (retry * 2 | subst(-1))->*[&]() -> int {
+    const int v = (retry * 2 | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("always");
     };
@@ -6049,7 +6206,9 @@ UNITTEST("re-running policies")
   // if_isa restricts what gets re-run: wrong type declines without re-running.
   {
     int calls   = 0;
-    const int v = (if_isa<::std::logic_error>(retry * 5) | subst(-1))->*[&]() -> int {
+    const int v = (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(retry * 5)
+                   | ::cuda::experimental::stf::sump::subst(-1))
+                    ->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("not a logic_error");
     };
@@ -6058,7 +6217,9 @@ UNITTEST("re-running policies")
   }
   {
     int calls   = 0;
-    const int v = (if_isa<::std::logic_error>(retry * 2) | subst(-1))->*[&]() -> int {
+    const int v = (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(retry * 2)
+                   | ::cuda::experimental::stf::sump::subst(-1))
+                    ->*[&]() -> int {
       ++calls;
       throw ::std::logic_error("is one");
     };
@@ -6267,10 +6428,14 @@ UNITTEST("guard translate delay backoff remember")
     const auto is_low = [](const ::std::exception* __exception) {
       return __exception && dynamic_cast<const __ut_low_error*>(__exception);
     };
-    const int claimed = (when(is_low)(subst(1)) | subst(2))->*[]() -> int {
+    const int claimed =
+      (when(is_low)(::cuda::experimental::stf::sump::subst(1)) | ::cuda::experimental::stf::sump::subst(2))->*[]()
+      -> int {
       throw __ut_low_error("low");
     };
-    const int declined = (when(is_low)(subst(1)) | subst(2))->*[]() -> int {
+    const int declined =
+      (when(is_low)(::cuda::experimental::stf::sump::subst(1)) | ::cuda::experimental::stf::sump::subst(2))->*[]()
+      -> int {
       throw __ut_high_error("high");
     };
     EXPECT(claimed == 1);
@@ -6280,8 +6445,8 @@ UNITTEST("guard translate delay backoff remember")
     const int claimed =
       (when([](const ::std::exception* __exception) {
          return !__exception;
-       })(subst(5))
-       | subst(6))
+       })(::cuda::experimental::stf::sump::subst(5))
+       | ::cuda::experimental::stf::sump::subst(6))
         ->*[]() -> int {
       throw 42;
     };
@@ -6291,15 +6456,15 @@ UNITTEST("guard translate delay backoff remember")
     const int accepted =
       when([] {
         return true;
-      })(subst(3))
+      })(::cuda::experimental::stf::sump::subst(3))
         ->*[]() -> int {
       throw __ut_low_error("low");
     };
     const int declined =
       (when([] {
          return false;
-       })(subst(3))
-       | subst(4))
+       })(::cuda::experimental::stf::sump::subst(3))
+       | ::cuda::experimental::stf::sump::subst(4))
         ->*[]() -> int {
       throw __ut_low_error("low");
     };
@@ -6325,7 +6490,7 @@ UNITTEST("guard translate delay backoff remember")
     bool saw_low  = false;
     try
     {
-      nest(__ut_high_error{"context"})->*[] {
+      ::cuda::experimental::stf::sump::nest(__ut_high_error{"context"})->*[] {
         throw __ut_low_error("cause");
       };
     }
@@ -6348,7 +6513,9 @@ UNITTEST("guard translate delay backoff remember")
   // Delay composes before each retry; test attempts rather than elapsed wall time.
   {
     int calls   = 0;
-    const int v = ((delay(::std::chrono::milliseconds{1}) & retry) * 2 | subst(-1))->*[&]() -> int {
+    const int v = ((::cuda::experimental::stf::sump::delay(::std::chrono::milliseconds{1}) & retry) * 2
+                   | ::cuda::experimental::stf::sump::subst(-1))
+                    ->*[&]() -> int {
       ++calls;
       throw __ut_low_error("always");
     };
@@ -6359,7 +6526,9 @@ UNITTEST("guard translate delay backoff remember")
   // Backoff owns its retry loop: exhaustion declines, while an early success answers.
   {
     int calls   = 0;
-    const int v = (backoff(2, ::std::chrono::milliseconds{1}) | subst(-1))->*[&]() -> int {
+    const int v = (::cuda::experimental::stf::sump::backoff(2, ::std::chrono::milliseconds{1})
+                   | ::cuda::experimental::stf::sump::subst(-1))
+                    ->*[&]() -> int {
       ++calls;
       throw __ut_low_error("always");
     };
@@ -6368,7 +6537,7 @@ UNITTEST("guard translate delay backoff remember")
   }
   {
     int calls   = 0;
-    const int v = backoff(2, ::std::chrono::milliseconds{1})->*[&]() -> int {
+    const int v = ::cuda::experimental::stf::sump::backoff(2, ::std::chrono::milliseconds{1})->*[&]() -> int {
       if (++calls == 1)
       {
         throw __ut_low_error("once");
@@ -6380,7 +6549,7 @@ UNITTEST("guard translate delay backoff remember")
   }
   {
     int calls = 0;
-    backoff(2, ::std::chrono::milliseconds{1})->*[&] {
+    ::cuda::experimental::stf::sump::backoff(2, ::std::chrono::milliseconds{1})->*[&] {
       if (++calls == 1)
       {
         throw __ut_low_error("once");
@@ -6392,13 +6561,13 @@ UNITTEST("guard translate delay backoff remember")
   // Remember observes successes and substitutes the latest one after a failure.
   {
     int last      = 1;
-    const int got = remember(&last)->*[] {
+    const int got = ::cuda::experimental::stf::sump::remember(&last)->*[] {
       return 7;
     };
     EXPECT(got == 7);
     EXPECT(last == 7);
 
-    const int stale = remember(&last)->*[]() -> int {
+    const int stale = ::cuda::experimental::stf::sump::remember(&last)->*[]() -> int {
       throw __ut_low_error("offline");
     };
     EXPECT(stale == 7);
@@ -6419,10 +6588,10 @@ UNITTEST("guard translate delay backoff remember")
     // "returning reference to local variable" (#836, promoted); the capture
     // is valid, the old analysis just cannot see through it.
     static int source = 11;
-    int& fresh        = remember(&last)->*[&]() -> int& {
+    int& fresh        = ::cuda::experimental::stf::sump::remember(&last)->*[&]() -> int& {
       return source;
     };
-    int& stale = remember(&last)->*[]() -> int& {
+    int& stale = ::cuda::experimental::stf::sump::remember(&last)->*[]() -> int& {
       throw __ut_low_error("offline");
     };
     EXPECT(&fresh == &source);
@@ -6433,12 +6602,12 @@ UNITTEST("guard translate delay backoff remember")
   // remember over a shared cell: the policy co-owns it.
   {
     auto cell     = ::std::make_shared<int>(0);
-    const int got = remember(cell)->*[] {
+    const int got = ::cuda::experimental::stf::sump::remember(cell)->*[] {
       return 21;
     };
     EXPECT(got == 21);
     EXPECT(*cell == 21);
-    const int stale = remember(cell)->*[]() -> int {
+    const int stale = ::cuda::experimental::stf::sump::remember(cell)->*[]() -> int {
       throw ::std::runtime_error("offline");
     };
     EXPECT(stale == 21);
@@ -6450,7 +6619,9 @@ UNITTEST("guard translate delay backoff remember")
     auto note = [&](const ::std::exception*, const ::cuda::std::source_location, auto&) {
       ++notes;
     };
-    const int ok = (always(subst(1), note) | subst(2))->*[]() -> int {
+    const int ok = (::cuda::experimental::stf::sump::always(::cuda::experimental::stf::sump::subst(1), note)
+                    | ::cuda::experimental::stf::sump::subst(2))
+                     ->*[]() -> int {
       throw ::std::runtime_error("x");
     };
     EXPECT(ok == 1); // subst accepted; note also ran
@@ -6464,7 +6635,7 @@ UNITTEST("guard translate delay backoff remember")
     bool escaped = false;
     try
     {
-      always(fwd, note)->*[]() -> int {
+      ::cuda::experimental::stf::sump::always(fwd, note)->*[]() -> int {
         throw ::std::runtime_error("orig");
       };
     }
@@ -6487,7 +6658,7 @@ UNITTEST("guard translate delay backoff remember")
     bool escaped = false;
     try
     {
-      always(fwd, f, g)->*[]() -> int {
+      ::cuda::experimental::stf::sump::always(fwd, f, g)->*[]() -> int {
         throw ::std::runtime_error("x");
       };
     }
@@ -6578,7 +6749,7 @@ UNITTEST("repetition")
     auto note = [&](const ::std::exception*, const ::cuda::std::source_location, auto&) {
       ++notes;
     };
-    const int v = ((note & retry) * 3 | subst(-1))->*[&]() -> int {
+    const int v = ((note & retry) * 3 | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("always");
     };
@@ -6594,7 +6765,7 @@ UNITTEST("repetition")
     auto note = [&](const ::std::exception*, const ::cuda::std::source_location, auto&) {
       ++notes;
     };
-    const int v = (note & retry * 3 | subst(-1))->*[&]() -> int {
+    const int v = (note & retry * 3 | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("always");
     };
@@ -6641,7 +6812,7 @@ UNITTEST("repetition")
   // Commuted form.
   {
     int calls   = 0;
-    const int v = (2 * retry | subst(-1))->*[&]() -> int {
+    const int v = (2 * retry | ::cuda::experimental::stf::sump::subst(-1))->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("always");
     };
@@ -6652,7 +6823,9 @@ UNITTEST("repetition")
   // A plain declining arm repeats too: if_isa guards every iteration.
   {
     int calls   = 0;
-    const int v = (if_isa<::std::logic_error>(retry) * 5 | subst(-1))->*[&]() -> int {
+    const int v = (::cuda::experimental::stf::sump::if_isa<::std::logic_error>(retry) * 5
+                   | ::cuda::experimental::stf::sump::subst(-1))
+                    ->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("not a logic_error");
     };
@@ -6689,7 +6862,7 @@ UNITTEST("effect")
   // nullary: runs, decides nothing; alone the expression takes its default
   {
     int hits    = 0;
-    const int v = effect([&] {
+    const int v = ::cuda::experimental::stf::sump::effect([&] {
                     ++hits;
                   })
                     ->*[]() -> int {
@@ -6702,10 +6875,10 @@ UNITTEST("effect")
   {
     ::std::string what;
     const int v =
-      (effect([&](const ::std::exception* e) {
+      (::cuda::experimental::stf::sump::effect([&](const ::std::exception* e) {
          what = e ? e->what() : "?";
        })
-       & subst(7))
+       & ::cuda::experimental::stf::sump::subst(7))
         ->*[]() -> int {
       throw ::std::runtime_error("seen");
     };
@@ -6750,10 +6923,10 @@ UNITTEST("effect")
   {
     int hits = 0;
     const int v =
-      (effect([&] {
+      (::cuda::experimental::stf::sump::effect([&] {
          ++hits;
        })
-       & subst(3))
+       & ::cuda::experimental::stf::sump::subst(3))
         ->*[]() -> int {
       throw ::std::runtime_error("x");
     };
@@ -6772,13 +6945,13 @@ UNITTEST("store")
   // yielding form yields T{}).
   {
     ::std::exception_ptr kept;
-    const int v = store(&kept)->*[]() -> int {
+    const int v = ::cuda::experimental::stf::sump::store(&kept)->*[]() -> int {
       throw ::std::runtime_error("kept");
     };
     EXPECT(v == 0);
     EXPECT(!!kept);
     kept = nullptr;
-    store(&kept) << [] {
+    ::cuda::experimental::stf::sump::store(&kept) << [] {
       throw ::std::runtime_error("kept again");
     };
     EXPECT(!!kept);
@@ -6786,7 +6959,8 @@ UNITTEST("store")
   // exception_ptr target: the deferred-rethrow pattern, full fidelity.
   {
     ::std::exception_ptr last;
-    const int v = (store(&last) & subst(-1))->*[]() -> int {
+    const int v =
+      (::cuda::experimental::stf::sump::store(&last) & ::cuda::experimental::stf::sump::subst(-1))->*[]() -> int {
       throw ::std::runtime_error("boom");
     };
     EXPECT(v == -1);
@@ -6809,7 +6983,9 @@ UNITTEST("store")
   // span target: allocation-free message transport, the C-boundary shape.
   {
     char msg[64] = {};
-    const int v  = (store(::cuda::std::span<char>{msg}) & subst(0))->*[]() -> int {
+    const int v =
+      (::cuda::experimental::stf::sump::store(::cuda::std::span<char>{msg}) & ::cuda::experimental::stf::sump::subst(0))
+        ->*[]() -> int {
       throw ::std::runtime_error("registered twice");
     };
     EXPECT(v == 0);
@@ -6818,7 +6994,9 @@ UNITTEST("store")
   // string target, allocating; and the always spelling from the callback pattern.
   {
     ::std::string text;
-    const int v = always(subst(7), store(&text))->*[]() -> int {
+    const int v = ::cuda::experimental::stf::sump::always(
+                    ::cuda::experimental::stf::sump::subst(7), ::cuda::experimental::stf::sump::store(&text))
+                    ->*[]() -> int {
       throw ::std::logic_error("mapper failed");
     };
     EXPECT(v == 7);
@@ -6827,7 +7005,8 @@ UNITTEST("store")
   // Typed target: exact dynamic type stores and continues...
   {
     ::std::runtime_error err{"unset"};
-    const int v = (store(&err) & subst(-2))->*[]() -> int {
+    const int v =
+      (::cuda::experimental::stf::sump::store(&err) & ::cuda::experimental::stf::sump::subst(-2))->*[]() -> int {
       throw ::std::runtime_error("typed");
     };
     EXPECT(v == -2);
@@ -6837,7 +7016,9 @@ UNITTEST("store")
   {
     ::std::runtime_error err{"unset"};
     ::std::exception_ptr last;
-    const int v = (store(&err) & subst(-2) | store(&last) & subst(-3))->*[]() -> int {
+    const int v = (::cuda::experimental::stf::sump::store(&err) & ::cuda::experimental::stf::sump::subst(-2)
+                   | ::cuda::experimental::stf::sump::store(&last) & ::cuda::experimental::stf::sump::subst(-3))
+                    ->*[]() -> int {
       throw ::std::range_error("derived");
     };
     EXPECT(v == -3);
@@ -6855,7 +7036,8 @@ UNITTEST("store")
       int code;
     };
     virt_error err{0};
-    const int v = (store(&err) & subst(-4))->*[]() -> int {
+    const int v =
+      (::cuda::experimental::stf::sump::store(&err) & ::cuda::experimental::stf::sump::subst(-4))->*[]() -> int {
       throw virt_error{42};
     };
     EXPECT(v == -4);
@@ -6864,9 +7046,11 @@ UNITTEST("store")
   // shared_ptr form shares one target across policy copies.
   {
     auto text = ::std::make_shared<::std::string>();
-    static_cast<void>(((store(text) & retry) * 2 | subst(0))->*[]() -> int {
-      throw ::std::runtime_error("each attempt");
-    });
+    static_cast<void>(
+      ((::cuda::experimental::stf::sump::store(text) & retry) * 2 | ::cuda::experimental::stf::sump::subst(0))->*[]()
+        -> int {
+        throw ::std::runtime_error("each attempt");
+      });
     EXPECT(*text == "each attempt");
   }
   // noexcept bookkeeping: untyped stores never decline, typed ones may.
@@ -6929,7 +7113,7 @@ UNITTEST("type erasure")
   // Exhaustion rethrows into the next arm; the callable owns the result type.
   {
     int calls   = 0;
-    const int x = (dynamic(retry * 3) | subst(-7))->*[&]() -> int {
+    const int x = (dynamic(retry * 3) | ::cuda::experimental::stf::sump::subst(-7))->*[&]() -> int {
       ++calls;
       throw ::std::runtime_error("always");
     };
@@ -6964,7 +7148,7 @@ UNITTEST("type erasure")
   }
   // int stored under long body: the body's range contains the answer.
   {
-    const long x = dynamic(subst(9))->*[]() -> long {
+    const long x = dynamic(::cuda::experimental::stf::sump::subst(9))->*[]() -> long {
       throw ::std::runtime_error("x");
     };
     EXPECT(x == 9L);
@@ -6974,7 +7158,7 @@ UNITTEST("type erasure")
     bool failed = false;
     try
     {
-      dynamic(subst(9LL))->*[]() -> int {
+      dynamic(::cuda::experimental::stf::sump::subst(9LL))->*[]() -> int {
         throw ::std::runtime_error("x");
       };
     }
@@ -6986,14 +7170,14 @@ UNITTEST("type erasure")
   }
   // int under double: integral answers pass under a floating body.
   {
-    const double x = dynamic(subst(9))->*[]() -> double {
+    const double x = dynamic(::cuda::experimental::stf::sump::subst(9))->*[]() -> double {
       throw ::std::runtime_error("x");
     };
     EXPECT(x == 9.0);
   }
   // double under float: precision loss is tolerated.
   {
-    const float x = dynamic(subst(1.5))->*[]() -> float {
+    const float x = dynamic(::cuda::experimental::stf::sump::subst(1.5))->*[]() -> float {
       throw ::std::runtime_error("x");
     };
     EXPECT(x == static_cast<float>(1.5));
@@ -7003,7 +7187,7 @@ UNITTEST("type erasure")
     bool failed = false;
     try
     {
-      dynamic(subst(1.5))->*[]() -> int {
+      dynamic(::cuda::experimental::stf::sump::subst(1.5))->*[]() -> int {
         throw ::std::runtime_error("x");
       };
     }
@@ -7045,8 +7229,8 @@ UNITTEST("type erasure")
   }
   // Metadata: const fields, derived at erasure time.
   EXPECT(dynamic(retry * 3).kind() == dynamic::answer_kind::own_result);
-  EXPECT(dynamic(subst(9)).kind() == dynamic::answer_kind::integral);
-  EXPECT(dynamic(subst(1.5)).kind() == dynamic::answer_kind::floating);
+  EXPECT(dynamic(::cuda::experimental::stf::sump::subst(9)).kind() == dynamic::answer_kind::integral);
+  EXPECT(dynamic(::cuda::experimental::stf::sump::subst(1.5)).kind() == dynamic::answer_kind::floating);
   EXPECT(dynamic(noop).kind() == dynamic::answer_kind::effects);
   EXPECT((dynamic(translate<::std::runtime_error, ::std::logic_error>).kind() == dynamic::answer_kind::dies));
   EXPECT(dynamic(retry * 3).may_passthrough());
@@ -7055,83 +7239,92 @@ UNITTEST("type erasure")
   EXPECT(!dynamic(retry * 3).diverges());
   EXPECT(dynamic(retry * 3).produces_value());
   EXPECT(dynamic(retry * 3).needs_future());
-  EXPECT(dynamic(if_isa<::std::logic_error>(notify) | notify).selects_thrown());
-  EXPECT(!dynamic(if_isa<::std::logic_error>(notify) | notify).selects_returned());
-  EXPECT(dynamic(returned(notify)).selects_returned());
+  EXPECT(dynamic(::cuda::experimental::stf::sump::if_isa<::std::logic_error>(notify) | notify).selects_thrown());
+  EXPECT(!dynamic(::cuda::experimental::stf::sump::if_isa<::std::logic_error>(notify) | notify).selects_returned());
+  EXPECT(dynamic(::cuda::experimental::stf::sump::returned(notify)).selects_returned());
   // The checks `|`, `&`, and `*` perform statically run against this metadata when an operand
   // is erased, and reject a dead arm with std::logic_error when the composite is built.
   {
-    const bool __r1 = __erasure_rejects([] {
-      static_cast<void>(dynamic(subst(1)) | subst(2)); // never passes through
+    const bool __r1 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(
+        dynamic(::cuda::experimental::stf::sump::subst(1)) | ::cuda::experimental::stf::sump::subst(2)); // never passes
+                                                                                                         // through
     });
     EXPECT(__r1);
-    const bool __r2 = __erasure_rejects([] {
-      static_cast<void>(dynamic(subst(1)) | fwd);
+    const bool __r2 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(::cuda::experimental::stf::sump::subst(1)) | fwd);
     });
     EXPECT(__r2);
-    const bool __r3 = __erasure_rejects([] {
-      static_cast<void>(dynamic(unwind) | subst(2)); // always diverges
+    const bool __r3 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(unwind) | ::cuda::experimental::stf::sump::subst(2)); // always diverges
     });
     EXPECT(__r3);
-    const bool __r4 = __erasure_rejects([] {
-      static_cast<void>(dynamic(subst(1)) & noop); // chooses a value
+    const bool __r4 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(::cuda::experimental::stf::sump::subst(1)) & noop); // chooses a value
     });
     EXPECT(__r4);
-    const bool __r5 = __erasure_rejects([] {
-      static_cast<void>(dynamic(retry) & subst(2));
+    const bool __r5 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(retry) & ::cuda::experimental::stf::sump::subst(2));
     });
     EXPECT(__r5);
-    const bool __r6 = __erasure_rejects([] {
-      static_cast<void>(dynamic(unwind) & subst(2)); // never returns
+    const bool __r6 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(unwind) & ::cuda::experimental::stf::sump::subst(2)); // never returns
     });
     EXPECT(__r6);
-    const bool __r7 = __erasure_rejects([] {
-      static_cast<void>(dynamic(subst(1)) * 2);
+    const bool __r7 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(::cuda::experimental::stf::sump::subst(1)) * 2);
     });
     EXPECT(__r7);
-    const bool __r8 = __erasure_rejects([] {
-      static_cast<void>(dynamic(if_isa<::std::logic_error>(subst(1))) | subst(2)); // may decline
+    const bool __r8 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(
+        dynamic(::cuda::experimental::stf::sump::if_isa<::std::logic_error>(::cuda::experimental::stf::sump::subst(1)))
+        | ::cuda::experimental::stf::sump::subst(2)); // may decline
     });
     EXPECT(!__r8);
-    const bool __r9 = __erasure_rejects([] {
-      static_cast<void>(dynamic(noop) & subst(2)); // effect only
+    const bool __r9 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(noop) & ::cuda::experimental::stf::sump::subst(2)); // effect only
     });
     EXPECT(!__r9);
-    const bool __r10 = __erasure_rejects([] {
+    const bool __r10 = ::cuda::experimental::stf::__erasure_rejects([] {
       static_cast<void>(dynamic(retry) * 2);
     });
     EXPECT(!__r10);
     // An erased `|` of effects answers `std::any` yet chooses no value, and a code-channel
     // selector reaches the right of `&` on the code channel: both pass, as statically.
-    const bool __r11 = __erasure_rejects([] {
-      static_cast<void>(dynamic(if_isa<::std::logic_error>(notify) | notify) & subst(2));
+    const bool __r11 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(::cuda::experimental::stf::sump::if_isa<::std::logic_error>(notify) | notify)
+                        & ::cuda::experimental::stf::sump::subst(2));
     });
     EXPECT(!__r11);
-    const bool __r12 = __erasure_rejects([] {
-      static_cast<void>(dynamic(returned(notify)) & subst(2));
+    const bool __r12 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(
+        dynamic(::cuda::experimental::stf::sump::returned(notify)) & ::cuda::experimental::stf::sump::subst(2));
     });
     EXPECT(!__r12);
-    const bool __r13 = __erasure_rejects([] {
-      static_cast<void>(dynamic(retry * 3 | subst(1)) & noop); // an erased | that chooses a value
+    const bool __r13 = ::cuda::experimental::stf::__erasure_rejects([] {
+      static_cast<void>(dynamic(retry * 3 | ::cuda::experimental::stf::sump::subst(1)) & noop); // an erased | that
+                                                                                                // chooses a value
     });
     EXPECT(__r13);
   }
   {
     ::std::ostringstream log;
-    const int x = (dynamic(if_isa<::std::logic_error>(notify(log)) | notify(log)) & subst(1))->*[]() -> int {
+    const int x = (dynamic(::cuda::experimental::stf::sump::if_isa<::std::logic_error>(notify(log)) | notify(log))
+                   & ::cuda::experimental::stf::sump::subst(1))
+                    ->*[]() -> int {
       throw ::std::logic_error("x");
     };
     EXPECT(x == 1);
   }
   {
-    const int x = (dynamic(noop) & subst(2))->*[]() -> int {
+    const int x = (dynamic(noop) & ::cuda::experimental::stf::sump::subst(2))->*[]() -> int {
       throw ::std::runtime_error("x");
     };
     EXPECT(x == 2);
   }
   // Re-erasure: fwd composite; first-throw unbox is the backstop.
   {
-    const int x = dynamic(dynamic(subst(5)))->*[]() -> int {
+    const int x = dynamic(dynamic(::cuda::experimental::stf::sump::subst(5)))->*[]() -> int {
       throw ::std::runtime_error("x");
     };
     EXPECT(x == 5);
@@ -7140,7 +7333,7 @@ UNITTEST("type erasure")
   {
     const int x = when([] {
                     return true;
-                  })(dynamic(subst(11)))
+                  })(dynamic(::cuda::experimental::stf::sump::subst(11)))
                     ->*[]() -> int {
       throw ::std::runtime_error("x");
     };
@@ -7148,7 +7341,7 @@ UNITTEST("type erasure")
   }
   // The success path delivers the callable's result, unboxed to the same type.
   {
-    const int x = dynamic(subst(1))->*[]() -> int {
+    const int x = dynamic(::cuda::experimental::stf::sump::subst(1))->*[]() -> int {
       return 30; // no throw
     };
     EXPECT(x == 30);
@@ -7174,7 +7367,7 @@ UNITTEST("type erasure")
     EXPECT(!custom.may_passthrough());
     EXPECT(custom.kind() == dynamic::answer_kind::own_result);
     EXPECT(!custom.produces_value()); // permissive: unchecked on the left of &
-    const bool __custom_rejected = __erasure_rejects([&] {
+    const bool __custom_rejected = ::cuda::experimental::stf::__erasure_rejects([&] {
       static_cast<void>(custom & noop);
     });
     EXPECT(!__custom_rejected);
@@ -7188,8 +7381,8 @@ UNITTEST("type erasure")
     const unsigned x =
       dynamic(when([] {
                 return true;
-              })(subst(7))
-              | subst(0u))
+              })(::cuda::experimental::stf::sump::subst(7))
+              | ::cuda::experimental::stf::sump::subst(0u))
         ->*[]() -> unsigned {
       throw ::std::runtime_error("x");
     };
@@ -7202,8 +7395,8 @@ UNITTEST("type erasure")
     {
       dynamic(when([] {
                 return true;
-              })(subst(-1))
-              | subst(0))
+              })(::cuda::experimental::stf::sump::subst(-1))
+              | ::cuda::experimental::stf::sump::subst(0))
           ->*[]() -> unsigned {
         throw ::std::runtime_error("x");
       };
@@ -7221,8 +7414,8 @@ UNITTEST("type erasure")
     {
       dynamic(when([] {
                 return true;
-              })(subst(1.5))
-              | subst(0))
+              })(::cuda::experimental::stf::sump::subst(1.5))
+              | ::cuda::experimental::stf::sump::subst(0))
           ->*[]() -> int {
         throw ::std::runtime_error("x");
       };
@@ -7474,7 +7667,7 @@ _CCCL_HOST_API auto operator->*(with_location<exit> where, F&& f)
     {}
     result(result&) = delete;
     _CCCL_HOST result(result&& rhs) noexcept(::cuda::std::is_nothrow_move_constructible_v<F>)
-        : f(mv(rhs.f))
+        : f(::cuda::experimental::stf::mv(rhs.f))
         , loc(rhs.loc)
         , exceptions(::cuda::std::exchange(rhs.exceptions, -1))
     {}
@@ -7493,13 +7686,13 @@ _CCCL_HOST_API auto operator->*(with_location<exit> where, F&& f)
       {
         // Already unwinding. A second exception here is the case the language itself gives
         // up on, so report and abort rather than let it escape.
-        invoke_nothrow(f, loc, true);
+        ::cuda::experimental::stf::detail::scope_guard_handler::invoke_nothrow(f, loc, true);
       }
       else
       {
         // Leaving normally: a failed cleanup is an ordinary error, and the caller is in a
         // position to handle it. Let it propagate.
-        invoke_body(f, false);
+        ::cuda::experimental::stf::detail::scope_guard_handler::invoke_body(f, false);
       }
     }
   };
@@ -7532,7 +7725,7 @@ _CCCL_HOST_API auto operator->*(with_location<fail> where, F&& f)
     {}
     result(result&) = delete;
     _CCCL_HOST result(result&& rhs) noexcept(::cuda::std::is_nothrow_move_constructible_v<F>)
-        : f(mv(rhs.f))
+        : f(::cuda::experimental::stf::mv(rhs.f))
         , loc(rhs.loc)
         , exceptions(::cuda::std::exchange(rhs.exceptions, -1))
     {}
@@ -7541,7 +7734,7 @@ _CCCL_HOST_API auto operator->*(with_location<fail> where, F&& f)
     {
       if (::std::uncaught_exceptions() == exceptions)
       {
-        invoke_nothrow(f, loc);
+        ::cuda::experimental::stf::detail::scope_guard_handler::invoke_nothrow(f, loc);
       }
     }
   };
@@ -7575,7 +7768,7 @@ _CCCL_HOST_API auto operator->*(success, F&& f)
     {}
     result(result&) = delete;
     _CCCL_HOST result(result&& rhs) noexcept(::cuda::std::is_nothrow_move_constructible_v<F>)
-        : f(mv(rhs.f))
+        : f(::cuda::experimental::stf::mv(rhs.f))
         , exceptions(::cuda::std::exchange(rhs.exceptions, -1))
     {}
 

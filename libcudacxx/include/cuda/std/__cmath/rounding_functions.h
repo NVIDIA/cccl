@@ -199,7 +199,8 @@ template <class _Integer>
 #if _LIBCUDACXX_HAS_NVFP16()
 [[nodiscard]] _CCCL_API inline __half ceil(__half __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hceil(__x);), (return __float2half(::cuda::std::ceil(__half2float(__x)));))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::hceil(__x);), (return ::__float2half(::cuda::std::ceil(::__half2float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -207,7 +208,7 @@ template <class _Integer>
 [[nodiscard]] _CCCL_API inline __nv_bfloat16 ceil(__nv_bfloat16 __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hceil(__x);), (return __float2bfloat16(::cuda::std::ceil(__bfloat162float(__x)));))
+    NV_IS_DEVICE, (return ::hceil(__x);), (return ::__float2bfloat16(::cuda::std::ceil(::__bfloat162float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -299,7 +300,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #if _LIBCUDACXX_HAS_NVFP16()
 [[nodiscard]] _CCCL_API inline __half floor(__half __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hfloor(__x);), (return __float2half(::cuda::std::floor(__half2float(__x)));))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::hfloor(__x);), (return ::__float2half(::cuda::std::floor(::__half2float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -307,7 +309,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_API inline __nv_bfloat16 floor(__nv_bfloat16 __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hfloor(__x);), (return __float2bfloat16(::cuda::std::floor(__bfloat162float(__x)));))
+    NV_IS_DEVICE, (return ::hfloor(__x);), (return ::__float2bfloat16(::cuda::std::floor(::__bfloat162float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -943,14 +945,14 @@ _CCCL_API inline long double nexttowardl(long double __x, long double __y) noexc
 #  if _LIBCUDACXX_HAS_NVFP16()
 [[nodiscard]] _CCCL_API inline __half nexttoward(__half __x, long double __y) noexcept
 {
-  return __float2half(::cuda::std::nexttowardf(__half2float(__x), __y));
+  return ::__float2half(::cuda::std::nexttowardf(::__half2float(__x), __y));
 }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 
 #  if _LIBCUDACXX_HAS_NVBF16()
 [[nodiscard]] _CCCL_API inline __nv_bfloat16 nexttoward(__nv_bfloat16 __x, long double __y) noexcept
 {
-  return __float2bfloat16(::cuda::std::nexttowardf(__bfloat162float(__x), __y));
+  return ::__float2bfloat16(::cuda::std::nexttowardf(::__bfloat162float(__x), __y));
 }
 #  endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -1019,7 +1021,8 @@ _CCCL_API inline double nexttoward(_Integer __x, long double __y) noexcept
 #if _LIBCUDACXX_HAS_NVFP16()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __half rint(__half __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hrint(__x);), (return __float2half(::cuda::std::rint(__half2float(__x)));))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::hrint(__x);), (return ::__float2half(::cuda::std::rint(::__half2float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -1027,7 +1030,7 @@ _CCCL_API inline double nexttoward(_Integer __x, long double __y) noexcept
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 rint(__nv_bfloat16 __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hrint(__x);), (return __float2bfloat16(::cuda::std::rint(__bfloat162float(__x)));))
+    NV_IS_DEVICE, (return ::hrint(__x);), (return ::__float2bfloat16(::cuda::std::rint(::__bfloat162float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -1218,7 +1221,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #if _LIBCUDACXX_HAS_NVFP16()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __half trunc(__half __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::htrunc(__x);), (return __float2half(::cuda::std::trunc(__half2float(__x)));))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::htrunc(__x);), (return ::__float2half(::cuda::std::trunc(::__half2float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -1226,7 +1230,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 trunc(__nv_bfloat16 __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::htrunc(__x);), (return __float2bfloat16(::cuda::std::trunc(__bfloat162float(__x)));))
+    NV_IS_DEVICE, (return ::htrunc(__x);), (return ::__float2bfloat16(::cuda::std::trunc(::__bfloat162float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 

@@ -610,7 +610,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     }
   }
 
-  const auto num_segments_per_invocation     = segments_per_invocation_limit(segments_per_block);
+  const auto num_segments_per_invocation =
+    _CUB::detail::segmented_reduce::segments_per_invocation_limit(segments_per_block);
   const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation);
 
   for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
@@ -804,7 +805,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       return cudaSuccess;
     }
 
-    const auto num_segments_per_invocation     = segments_per_invocation_limit(segments_per_block);
+    const auto num_segments_per_invocation =
+      _CUB::detail::segmented_reduce::segments_per_invocation_limit(segments_per_block);
     const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation);
 
     for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)

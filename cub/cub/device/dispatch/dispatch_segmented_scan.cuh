@@ -236,7 +236,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
         _CCCL_UNREACHABLE();
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()); cudaSuccess != error)
+    if (const auto error = CubDebug(::cudaPeekAtLastError()); cudaSuccess != error)
     {
       return error;
     }
