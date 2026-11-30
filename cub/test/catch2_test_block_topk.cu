@@ -16,6 +16,7 @@
 #include <cuda/std/iterator>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
+#include <cuda/type_traits>
 
 #include <algorithm>
 #include <cmath>
@@ -259,18 +260,34 @@ struct topk_pair
   cuda::std::uint64_t value;
 };
 
+struct rvalue_assignable_payload
+{
+  cuda::std::uint64_t value;
+
+  rvalue_assignable_payload()                                            = default;
+  rvalue_assignable_payload(const rvalue_assignable_payload&)            = default;
+  rvalue_assignable_payload& operator=(const rvalue_assignable_payload&) = delete;
+  rvalue_assignable_payload& operator=(rvalue_assignable_payload&&)      = default;
+};
+
+static_assert(cuda::is_trivially_copyable_v<rvalue_assignable_payload>);
+static_assert(cuda::std::is_move_assignable_v<rvalue_assignable_payload>);
+static_assert(!cuda::std::is_copy_assignable_v<rvalue_assignable_payload>);
+
 template <int BlockDim, int ItemsPerThread, topk_algorithm Algorithm>
 __global__ void topk_pairs_kernel(cuda::std::span<topk_pair> pairs, int k, int num_valid, bool select_max)
 {
-  using topk_t = cub::detail::block_topk<float, BlockDim, ItemsPerThread, cuda::std::uint64_t, Algorithm>;
+  using payload_t =
+    cuda::std::conditional_t<Algorithm == topk_algorithm::warp_select, rvalue_assignable_payload, cuda::std::uint64_t>;
+  using topk_t = cub::detail::block_topk<float, BlockDim, ItemsPerThread, payload_t, Algorithm>;
   __shared__ typename topk_t::TempStorage smem;
   const int base = static_cast<int>(threadIdx.x) * ItemsPerThread;
   float keys[ItemsPerThread];
-  cuda::std::uint64_t values[ItemsPerThread];
+  payload_t values[ItemsPerThread];
   for (int i = 0; i < ItemsPerThread; ++i)
   {
     keys[i]   = cuda::std::bit_cast<float>(pairs[base + i].bits);
-    values[i] = pairs[base + i].value;
+    values[i] = cuda::std::bit_cast<payload_t>(pairs[base + i].value);
   }
 
   if (num_valid == BlockDim * ItemsPerThread)
@@ -294,7 +311,8 @@ __global__ void topk_pairs_kernel(cuda::std::span<topk_pair> pairs, int k, int n
   }
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    pairs[base + i] = {cuda::std::bit_cast<cuda::std::uint32_t>(keys[i]), values[i]};
+    pairs[base + i] = {cuda::std::bit_cast<cuda::std::uint32_t>(keys[i]),
+                       cuda::std::bit_cast<cuda::std::uint64_t>(values[i])};
   }
 }
 } // namespace
@@ -310,7 +328,7 @@ CUB_TEST("warp selection handles keys in an incomplete hardware warp",
   constexpr int threads     = 48;
   constexpr int items       = 3;
   constexpr auto algorithm  = topk_algorithm::warp_select;
-  const int num_valid       = GENERATE(52, 97, 143, threads * items);
+  const int num_valid       = GENERATE_COPY(52, 97, 143, threads * items);
   const int k               = GENERATE_COPY(values<int>({1, 17, 33, num_valid - 1}));
   rng_t rng(static_cast<cuda::std::uint32_t>(C2H_SEED(1).get()));
   const auto input    = distinct_keys<key_t>(num_valid, rng);
