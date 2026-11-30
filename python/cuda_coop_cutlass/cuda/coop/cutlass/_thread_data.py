@@ -815,9 +815,12 @@ class ThreadData:
             that index and may build it from CuTe values.
         dtype : type, optional
             Element type. Each item is cast to it, which makes ``from_fn``
-            the way to change a payload's element type. Python and NumPy
-            numbers returned by ``fn`` must fit this type after any truncation
-            to integer, even when read from a payload with a different dtype.
+            the way to change a payload's element type. For signed and
+            unsigned 8-, 16-, 32-, and 64-bit integers, ``Float32``, and
+            ``Float64``, Python and NumPy numbers returned by ``fn`` must fit
+            the selected type after any truncation to integer, even when
+            read from a payload with a different dtype. Other numeric
+            types use their constructor's conversion rules.
             Typed CuTe scalars use CuTe casts even when built from a
             Python constant. For example, casting
             ``cutlass.Int32(300)`` to ``cutlass.Uint8`` gives 44.
@@ -1186,7 +1189,10 @@ class ThreadData:
         Parameters
         ----------
         dtype : type, optional
-            Element type of the result, a CUTLASS or NumPy numeric type.
+            Element type of the result, given as a CUTLASS or NumPy type.
+            Supported types are signed and unsigned 8-, 16-, 32-, and
+            64-bit integers, ``Float32``, and ``Float64``. Other output
+            types raise ``TypeError``.
             Left out, it is ``like.dtype`` when ``like`` is given and this
             payload's ``dtype`` otherwise. Items stored as Python or NumPy
             numbers must fit the output type even when the payload declares
