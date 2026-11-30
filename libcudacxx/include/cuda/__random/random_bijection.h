@@ -71,16 +71,17 @@ public:
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _IndexType operator()(_IndexType __n) const noexcept
   {
-    // The initial index must be be in the range [0, __num_elemments]
-    // If __n < __num_elements_ Iterating a __bijection_ like this will always terminate.
-    // If __n >= __num_elements_, then this may loop forever.
+    // Starting in [0, __num_elements_) guarantees that the cycle returns to the range.
     _CCCL_ASSERT(__n < __num_elements_, "random_bijection::operator(): index out of range");
-    auto __index       = static_cast<typename _Bijection::index_type>(__n);
-    const auto __limit = static_cast<typename _Bijection::index_type>(__num_elements_);
+    auto __index = static_cast<typename _Bijection::index_type>(__n);
+    // The count can be one past the largest index representable by the bijection.
+    // Compare the nonnegative values in their common arithmetic type.
+    using __compare_type = decltype(__index + __num_elements_);
+    const auto __count   = static_cast<__compare_type>(__num_elements_);
     do
     {
       __index = __bijection_(__index);
-    } while (__index >= __limit);
+    } while (static_cast<__compare_type>(__index) >= __count);
 
     return static_cast<_IndexType>(__index);
   }

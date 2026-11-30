@@ -17,6 +17,7 @@
 #include <cuda/iterator>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/random>
 
 #include "test_macros.h"
@@ -51,6 +52,36 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_wide_bijection()
   {
     assert(bijection(static_cast<Index>(i)) == expected[i]);
     assert(iter[i] == expected[i]);
+  }
+  return true;
+}
+
+template <class Index>
+struct byte_bijection
+{
+  using index_type                 = Index;
+  static constexpr int half_domain = (cuda::std::numeric_limits<Index>::max() + 1) / 2;
+
+  template <class RNG>
+  TEST_HOST_DEVICE_FUNC constexpr byte_bijection(cuda::std::uint16_t, RNG&&)
+  {}
+
+  TEST_HOST_DEVICE_FUNC constexpr index_type operator()(index_type n) const
+  {
+    return static_cast<index_type>(n ^ half_domain);
+  }
+};
+
+template <class Index>
+TEST_HOST_DEVICE_FUNC constexpr bool test_full_byte_bijection()
+{
+  // All indices fit in Index, but the size of the full domain does not.
+  constexpr auto count = cuda::std::uint16_t{2 * byte_bijection<Index>::half_domain};
+  cuda::random_bijection<cuda::std::uint16_t, byte_bijection<Index>> bijection{count, fake_rng{}};
+  cuda::shuffle_iterator iter{bijection};
+  for (int i = 0; i < count; ++i)
+  {
+    assert(iter[i] == (i ^ byte_bijection<Index>::half_domain));
   }
   return true;
 }
@@ -135,6 +166,10 @@ int main(int, char**)
   static_assert(test_wide_bijection<signed char>());
   static_assert(test_wide_bijection<unsigned char>());
   static_assert(test_wide_bijection<int>());
+  test_full_byte_bijection<signed char>();
+  test_full_byte_bijection<unsigned char>();
+  static_assert(test_full_byte_bijection<signed char>());
+  static_assert(test_full_byte_bijection<unsigned char>());
   test_feistel();
 
   return 0;
