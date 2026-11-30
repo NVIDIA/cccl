@@ -26,7 +26,11 @@ def _checked(result):
     return result[1] if len(result) == 2 else result[1:]
 
 
-def _make_launcher(workload, value_type, block_size, rounds):
+def _make_launcher(workload, value_type, block_size, rounds, bound_threads):
+    # With a static block size CuTe emits .reqntid; max_number_threads emits
+    # .maxntid instead, as nvcc does for CUB's __launch_bounds__ kernels.
+    bound = {"max_number_threads": [block_size, 1, 1]} if bound_threads else {}
+
     @cute.kernel
     def kernel(sink: cute.Pointer):
         data = workload(value_type, rounds)
@@ -38,7 +42,7 @@ def _make_launcher(workload, value_type, block_size, rounds):
         sink: cute.Pointer, grid: cutlass.Int32, stream: driver.CUstream
     ):
         kernel(sink).launch(
-            grid=(grid, 1, 1), block=(block_size, 1, 1), stream=stream
+            grid=(grid, 1, 1), block=(block_size, 1, 1), stream=stream, **bound
         )
 
     return launcher
@@ -79,11 +83,14 @@ def run_device_side_benchmark(
     block_size,
     rounds,
     grid_size=None,
+    bound_threads=False,
 ):
     """Compile, size the grid, and time one device-side kernel per state.
 
     ``workload(value_type, rounds)`` supplies the device code for each thread.
-    ``grid_size=None`` uses the occupancy-sized grid.
+    ``grid_size=None`` uses the occupancy-sized grid. ``bound_threads=True``
+    declares the block size as a maximum (``.maxntid``) rather than an exact
+    size (``.reqntid``).
     """
     stream = driver.CUstream(state.get_stream().addressof())
     sink = _checked(driver.cuMemAlloc(_SINK_BYTES))
@@ -91,7 +98,9 @@ def run_device_side_benchmark(
         sink_ptr = make_ptr(
             value_type, int(sink), cute.AddressSpace.gmem, assumed_align=16
         )
-        launcher = _make_launcher(workload, value_type, block_size, rounds)
+        launcher = _make_launcher(
+            workload, value_type, block_size, rounds, bound_threads
+        )
         compiled = cute.compile(launcher, sink_ptr, cutlass.Int32(1), stream)
 
         # Module loading must finish before the capture below.
