@@ -343,9 +343,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       {
         return error;
       }
-      const bool may_have_overflow = num_segments && num_items > capacities_t::bounds.back();
-      const size_t sizes[]         = {
-        partition_bytes, may_have_overflow && !is_overwrite_okay ? static_cast<size_t>(num_items) * sizeof(Key) : 0};
+      // Like the existing segmented sort, reserve the alternate key buffer whenever the caller's buffers must survive.
+      const size_t sizes[] = {partition_bytes, is_overwrite_okay ? 0 : static_cast<size_t>(num_items) * sizeof(Key)};
       void* allocations[2]{};
       if (const auto error = CubDebug(alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
       {
@@ -367,7 +366,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       const int passes         = ::cuda::ceil_div(int{sizeof(Key) * 8}, policy.radix_bits);
       const int final_selector = (keys.selector + (is_overwrite_okay ? passes : 1)) % 2;
       Key* out                 = keys.d_buffers[final_selector];
-      if (may_have_overflow)
+      // Only an input larger than the last bounded capacity can hold an overflow segment.
+      if (num_items > capacities_t::bounds.back())
       {
         // The radix outputs alternate. Arrange them so the last pass and GroupMerge write the same buffer.
         Key* other = is_overwrite_okay ? keys.d_buffers[1 - final_selector] : static_cast<Key*>(allocations[1]);
