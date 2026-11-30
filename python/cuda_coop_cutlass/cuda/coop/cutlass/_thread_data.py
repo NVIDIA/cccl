@@ -504,7 +504,12 @@ def _reject_scalar_dtype(dtype: Any) -> None:
 
 
 def _check_host_cast(
-    value: Any, dtype: type, *, source: str, index: int
+    value: Any,
+    dtype: type,
+    *,
+    source: str,
+    index: int,
+    declared_dtype: Any = None,
 ) -> None:
     """Check representability before a host constructor narrows the value."""
     import numpy as np
@@ -524,10 +529,14 @@ def _check_host_cast(
         limit = float(np.finfo(dtype.numpy_dtype).max)
         fits = -limit <= real <= limit
     if not fits:
-        raise ValueError(
+        message = (
             f"{source} payload item {index} is not representable "
             f"in {dtype.__name__}"
         )
+        if declared_dtype is not None:
+            name = getattr(declared_dtype, "__name__", declared_dtype)
+            message += f" (payload declares {name})"
+        raise ValueError(message)
 
 
 def _coerce_payload_values_to_dtype(
@@ -807,9 +816,10 @@ class ThreadData:
         dtype : type, optional
             Element type. Each item is cast to it, which makes ``from_fn``
             the way to change a payload's element type. Python and NumPy
-            numbers must fit the selected type after any truncation to
-            integer. Typed CuTe scalars use CuTe casts, even when built
-            from a Python constant. For example, casting
+            numbers returned by ``fn`` must fit this type after any truncation
+            to integer, even when read from a payload with a different dtype.
+            Typed CuTe scalars use CuTe casts even when built from a
+            Python constant. For example, casting
             ``cutlass.Int32(300)`` to ``cutlass.Uint8`` gives 44.
 
         Returns
@@ -1178,10 +1188,11 @@ class ThreadData:
         dtype : type, optional
             Element type of the result, a CUTLASS or NumPy numeric type.
             Left out, it is ``like.dtype`` when ``like`` is given and this
-            payload's ``dtype`` otherwise. Python and NumPy numbers must
-            fit the output type. Typed CuTe scalars use CuTe casts even
-            when built from a Python constant. A payload with no ``dtype``
-            needs ``dtype`` or ``like``.
+            payload's ``dtype`` otherwise. Items stored as Python or NumPy
+            numbers must fit the output type even when the payload declares
+            a different dtype. Typed CuTe scalars use CuTe casts even when
+            built from a Python constant. A payload with no ``dtype`` needs
+            ``dtype`` or ``like``.
         shape : int or tuple, optional
             Shape of the result. It is made of positive Python integers,
             may be nested, and holds exactly ``items_per_thread`` items.
@@ -1225,7 +1236,13 @@ class ThreadData:
             # Check host literals before the declared dtype turns them into
             # CuTe scalars. Device casts still use the declared source type.
             for index, value in enumerate(values):
-                _check_host_cast(value, dtype, source=source, index=index)
+                _check_host_cast(
+                    value,
+                    dtype,
+                    source=source,
+                    index=index,
+                    declared_dtype=self.dtype,
+                )
             _, values = self._dynamic_values(feature=source)
         values = _coerce_payload_values_to_dtype(values, dtype, source=source)
 

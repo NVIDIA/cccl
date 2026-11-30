@@ -362,11 +362,20 @@ def test_constructors_narrow_typed_cute_constants():
 
 
 @pytest.mark.parametrize("export", ["to_tensor_ssa", "to_register_tensor"])
-@pytest.mark.parametrize("value", [-1, np.int32(-1)])
-def test_declared_host_item_must_fit_explicit_export_dtype(export, value):
-    data = ThreadData.from_values(value, dtype=Int32)
-    with pytest.raises(ValueError, match="not representable in Uint8"):
-        getattr(data, export)(dtype=np.uint8)
+@pytest.mark.parametrize(
+    "value,declared,output,diagnostic",
+    [
+        (-1, Int32, np.uint8, r"Uint8 \(payload declares Int32\)"),
+        (np.int32(-1), Int32, np.uint8, r"Uint8 \(payload declares Int32\)"),
+        (200, np.dtype("uint8"), np.int8, r"Int8 \(payload declares uint8\)"),
+    ],
+)
+def test_declared_host_item_must_fit_explicit_export_dtype(
+    export, value, declared, output, diagnostic
+):
+    data = ThreadData.from_values(value, dtype=declared)
+    with pytest.raises(ValueError, match=f"not representable in {diagnostic}"):
+        getattr(data, export)(dtype=output)
 
 
 @pytest.mark.parametrize("selector", [123, 1.5, np.uint32(7), Int32(0)])
