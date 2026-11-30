@@ -5,25 +5,30 @@
 
 #include <cub/device/device_partition.cuh>
 
-#include <thrust/distance.h>
-#include <thrust/partition.h>
-#include <thrust/reverse.h>
-
-#include <cuda/__execution/tune.h>
-#include <cuda/cmath>
+#include <cuda/algorithm>
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
-#include <cuda/std/execution>
 #include <cuda/std/iterator>
+#include <cuda/stream>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
+#include <cuda_runtime_api.h>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DevicePartition::If, partition_if);
 
@@ -68,16 +73,15 @@ CUB_TEST("DevicePartition::If can run with empty input", "[device][partition_if]
   using type = typename c2h::get<0, TestType>;
 
   constexpr int num_items = 0;
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
+  const auto stream       = c2h::make_current_device_stream();
+  auto in                 = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto out                = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 42);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 42);
 
-  partition_if(in.begin(), out.begin(), d_num_selected_out, num_items, cuda::always_true{});
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, cuda::always_true{}, stream);
 
-  REQUIRE(num_selected_out[0] == 0);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == 0);
 }
 
 CUB_TEST("DevicePartition::If handles all matched", "[device][partition_if]", CUB_SMALL, types)
@@ -85,18 +89,18 @@ CUB_TEST("DevicePartition::If handles all matched", "[device][partition_if]", CU
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, cuda::always_true{});
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, cuda::always_true{}, stream);
 
-  REQUIRE(num_selected_out[0] == num_items);
-  REQUIRE(out == in);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == num_items);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, input.h_items));
 }
 
 CUB_TEST("DevicePartition::If handles no matched", "[device][partition_if]", CUB_SMALL, types)
@@ -104,21 +108,21 @@ CUB_TEST("DevicePartition::If handles no matched", "[device][partition_if]", CUB
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, cuda::always_false{});
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, cuda::always_false{}, stream);
 
   // The false partition is in reverse order
-  thrust::reverse(c2h::device_policy, out.begin(), out.end());
+  std::reverse(input.h_items.begin(), input.h_items.end());
 
-  REQUIRE(num_selected_out[0] == 0);
-  REQUIRE(out == in);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == 0);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, input.h_items));
 }
 
 CUB_TEST("DevicePartition::If does not change input", "[device][partition_if]", CUB_SMALL, types)
@@ -126,23 +130,22 @@ CUB_TEST("DevicePartition::If does not change input", "[device][partition_if]", 
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
   // just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
-  // copy input first
-  const c2h::device_vector<type> reference = in;
+  const auto& reference = input.h_items;
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, le);
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, le, stream);
 
-  REQUIRE(reference == in);
+  REQUIRE_THAT_QUIET(in, c2h::Equals(stream, reference));
 }
 
 CUB_TEST("DevicePartition::If is stable", "[device][partition_if]", CUB_SMALL)
@@ -150,28 +153,28 @@ CUB_TEST("DevicePartition::If is stable", "[device][partition_if]", CUB_SMALL)
   using type = c2h::custom_type_t<c2h::less_comparable_t, c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
   // just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
+  auto& reference = input.h_items;
   // The main difference between stable_partition and DevicePartition::If is that the false partition is in reverse
   // order
   const auto boundary = std::stable_partition(reference.begin(), reference.end(), le);
   std::reverse(boundary, reference.end());
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, le);
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, le, stream);
 
-  REQUIRE(num_selected_out[0] == cuda::std::distance(reference.begin(), boundary));
-  REQUIRE(reference == out);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == cuda::std::distance(reference.begin(), boundary));
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 #if TEST_LAUNCH == 0
@@ -181,19 +184,18 @@ CUB_TEST(
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items, thrust::default_init);
-  c2h::device_vector<type> out(num_items, thrust::default_init);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   // just pick one of the input elements as boundary
-  less_than_t<type> le{in[num_items / 2]};
+  less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
+  auto& reference = input.h_items;
   // The main difference between stable_partition and DevicePartition::If is that the false partition is in reverse
   // order
   const auto boundary = std::stable_partition(reference.begin(), reference.end(), le);
@@ -205,33 +207,31 @@ CUB_TEST(
     expected_allocation_size,
     in.begin(),
     out.begin(),
-    d_first_num_selected_out,
+    num_selected_out.data(),
     num_items,
     le);
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
   auto test_partition_if = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DevicePartition::If(
-      static_cast<void*>(nullptr), num_bytes, in.begin(), out.begin(), d_first_num_selected_out, num_items, le, env);
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DevicePartition::If(
+      static_cast<void*>(nullptr), num_bytes, in.begin(), out.begin(), num_selected_out.data(), num_items, le, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
     REQUIRE(expected_allocation_size == num_bytes);
 
+    cuda::fill_bytes(launch_stream, out, 0x5a);
     error = cub::DevicePartition::If(
-      temp_storage, num_bytes, in.begin(), out.begin(), d_first_num_selected_out, num_items, le, env);
+      temp_storage.data(), num_bytes, in.begin(), out.begin(), num_selected_out.data(), num_items, le, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-    REQUIRE(num_selected_out[0] == cuda::std::distance(reference.begin(), boundary));
-    REQUIRE(reference == out);
+    REQUIRE(c2h::read_single(launch_stream, num_selected_out) == cuda::std::distance(reference.begin(), boundary));
+    REQUIRE_THAT_QUIET(out, c2h::Equals(launch_stream, reference));
   };
 
   test_with_custom_streams(test_partition_if);
@@ -243,28 +243,28 @@ CUB_TEST("DevicePartition::If works with iterators", "[device][partition_if]", C
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
   // just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
+  auto& reference = input.h_items;
   // The main difference between stable_partition and DevicePartition::If is that the false partition is in reverse
   // order
   const auto boundary = std::stable_partition(reference.begin(), reference.end(), le);
   std::reverse(boundary, reference.end());
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, le);
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, le, stream);
 
-  REQUIRE(num_selected_out[0] == cuda::std::distance(reference.begin(), boundary));
-  REQUIRE(reference == out);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == cuda::std::distance(reference.begin(), boundary));
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 CUB_TEST("DevicePartition::If works with pointers", "[device][partition_if]", CUB_SMALL, types)
@@ -272,29 +272,28 @@ CUB_TEST("DevicePartition::If works with pointers", "[device][partition_if]", CU
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
   // just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
+  auto& reference = input.h_items;
   // The main difference between stable_partition and DevicePartition::If is that the false partition is in reverse
   // order
   const auto boundary = std::stable_partition(reference.begin(), reference.end(), le);
   std::reverse(boundary, reference.end());
 
-  partition_if(
-    thrust::raw_pointer_cast(in.data()), thrust::raw_pointer_cast(out.data()), d_first_num_selected_out, num_items, le);
+  partition_if(in.data(), out.data(), num_selected_out.data(), num_items, le, stream);
 
-  REQUIRE(num_selected_out[0] == cuda::std::distance(reference.begin(), boundary));
-  REQUIRE(reference == out);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == cuda::std::distance(reference.begin(), boundary));
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 template <class T>
@@ -309,6 +308,7 @@ struct convertible_from_T
   __host__ __device__ convertible_from_T& operator=(const T& val) noexcept
   {
     val_ = val;
+    return *this;
   }
   // Converting back to T helps satisfy all the machinery that T supports
   __host__ __device__ operator T() const noexcept
@@ -322,28 +322,32 @@ CUB_TEST("DevicePartition::If works with a different output type", "[device][par
   using type = c2h::custom_type_t<c2h::less_comparable_t, c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<convertible_from_T<type>> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto stream   = c2h::make_current_device_stream();
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<convertible_from_T<type>>(stream, num_items, cuda::no_init);
+  cuda::fill_bytes(stream, out, 0x5a);
 
   // just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
-  // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
+  auto& reference = input.h_items;
   // The main difference between stable_partition and DevicePartition::If is that the false partition is in reverse
   // order
   const auto boundary = std::stable_partition(reference.begin(), reference.end(), le);
   std::reverse(boundary, reference.end());
 
-  partition_if(in.begin(), out.begin(), d_first_num_selected_out, num_items, le);
+  partition_if(in.begin(), out.begin(), num_selected_out.data(), num_items, le, stream);
 
-  REQUIRE(num_selected_out[0] == cuda::std::distance(reference.begin(), boundary));
-  REQUIRE(reference == out);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == cuda::std::distance(reference.begin(), boundary));
+  auto actual = c2h::make_host_buffer<convertible_from_T<type>>(stream, num_items, cuda::no_init);
+  c2h::copy_to_host(stream, out, actual);
+  REQUIRE(std::equal(reference.begin(), reference.end(), actual.begin(), [](const type& expected, const auto& value) {
+    return expected == static_cast<type>(value);
+  }));
 }
 
 CUB_TEST("DevicePartition::If works for very large number of items",
@@ -374,20 +378,25 @@ try
     make_index_to_expected_partition_op(expected_selected_it, expected_rejected_it, cut_off_index);
   auto expected_result_it = cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), expected_result_op);
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_items);
+  auto check_result_helper = detail::large_problem_test_helper(stream, num_items);
   auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
-  // Needs to be device accessible
-  c2h::device_vector<offset_t> num_selected_out(1, 0);
-  offset_t* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<offset_t>(stream, 1, cuda::no_init);
 
   // Run test
   partition_if(
-    in, check_result_it, d_first_num_selected_out, num_items, less_than_t<type>{static_cast<type>(cut_off_index)});
+    in,
+    check_result_it,
+    num_selected_out.data(),
+    num_items,
+    less_than_t<type>{static_cast<type>(cut_off_index)},
+    stream);
 
   // Ensure that we created the correct output
-  REQUIRE(num_selected_out[0] == cut_off_index);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == cut_off_index);
   check_result_helper.check_all_results_correct();
 }
 catch (...)
