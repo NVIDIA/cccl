@@ -31,8 +31,9 @@ enum class block_topk_algorithm
   //! Select the cutoff by radix histogramming.
   air,
   //! Sort runs within warps and merge candidates to find the cutoff. Supports minimum and maximum selection
-  //! on full or partial tiles of radix keys, with optional trivially copyable payloads. The selected items
-  //! occupy the leading blocked slots in unspecified order. Equivalent keys may be chosen in any order.
+  //! on full or partial tiles of radix keys. Optional payloads must be trivially copyable and assignable from an
+  //! rvalue. The selected items occupy the leading blocked slots in unspecified order. Equivalent keys may be chosen in
+  //! any order.
   warp_select
 };
 

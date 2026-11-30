@@ -37,6 +37,7 @@
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__numeric/gcd_lcm.h>
 #include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_move_assignable.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
@@ -85,7 +86,7 @@ class block_topk_warp_select
         rank_t sorted[logical_warp_threads];
         pairs<(BlockThreads > logical_warp_threads ? run_items : 1)> other;
         pairs<logical_warp_threads> output;
-      } small;
+      } one_column;
     };
     rank_t cutoff;
   };
@@ -186,10 +187,10 @@ class block_topk_warp_select
       const int pos = (tid * ItemsPerThread) + i;
       if (warp == 1 && (IsFullTile || pos < valid_items))
       {
-        storage.small.other.keys[pos - run_items] = ::cuda::std::bit_cast<rank_t>(keys[i]);
+        storage.one_column.other.keys[pos - run_items] = ::cuda::std::bit_cast<rank_t>(keys[i]);
         if constexpr (!KeysOnly)
         {
-          storage.small.other.values[pos - run_items] = ::cuda::std::bit_cast<value_bits_t>(values[i]);
+          storage.one_column.other.values[pos - run_items] = ::cuda::std::bit_cast<value_bits_t>(values[i]);
         }
       }
     }
@@ -199,7 +200,7 @@ class block_topk_warp_select
     {
       if (warp == 1)
       {
-        storage.small.sorted[lane] = kept;
+        storage.one_column.sorted[lane] = kept;
       }
       __syncthreads();
     }
@@ -209,7 +210,7 @@ class block_topk_warp_select
       {
         // For two ascending runs A and B, min(A[i], B[k-1-i]) for 0 <= i < k yields the k winners.
         const int other = (k - 1 - lane + logical_warp_threads) % logical_warp_threads;
-        kept            = (::cuda::std::min) (kept, storage.small.sorted[other]);
+        kept            = (::cuda::std::min) (kept, storage.one_column.sorted[other]);
       }
       rank_t cutoff = lane < k ? kept : rank_t{};
       if (const auto reduced = _CUB::detail::warp_redux(cutoff, mask, ::cuda::maximum<>{}))
@@ -238,7 +239,7 @@ class block_topk_warp_select
         const bool valid = IsFullTile || pos < valid_items;
         const rank_t rank =
           col < ItemsPerThread ? ranks[col]
-          : valid ? rank_of<Direction>(::cuda::std::bit_cast<KeyT>(storage.small.other.keys[pos - run_items]))
+          : valid ? rank_of<Direction>(::cuda::std::bit_cast<KeyT>(storage.one_column.other.keys[pos - run_items]))
                   : last;
         better[col] = __ballot_sync(mask, valid && rank < cutoff);
         equal[col]  = __ballot_sync(mask, valid && rank == cutoff);
@@ -256,14 +257,16 @@ class block_topk_warp_select
         if (strict || ((equal[col] & lane_bit) != 0 && slot < k))
         {
           const int pos = (col * logical_warp_threads) + lane;
-          storage.small.output.keys[slot] =
-            col < ItemsPerThread ? ::cuda::std::bit_cast<rank_t>(keys[col]) : storage.small.other.keys[pos - run_items];
+          storage.one_column.output.keys[slot] =
+            col < ItemsPerThread
+              ? ::cuda::std::bit_cast<rank_t>(keys[col])
+              : storage.one_column.other.keys[pos - run_items];
           if constexpr (!KeysOnly)
           {
-            storage.small.output.values[slot] =
+            storage.one_column.output.values[slot] =
               col < ItemsPerThread
                 ? ::cuda::std::bit_cast<value_bits_t>(values[col])
-                : storage.small.other.values[pos - run_items];
+                : storage.one_column.other.values[pos - run_items];
           }
         }
         better_base += ::cuda::std::popcount(better[col]);
@@ -276,10 +279,10 @@ class block_topk_warp_select
         const int pos = (lane * ItemsPerThread) + i;
         if (pos < k)
         {
-          keys[i] = ::cuda::std::bit_cast<KeyT>(storage.small.output.keys[pos]);
+          keys[i] = ::cuda::std::bit_cast<KeyT>(storage.one_column.output.keys[pos]);
           if constexpr (!KeysOnly)
           {
-            values[i] = ::cuda::std::bit_cast<PayloadT>(storage.small.output.values[pos]);
+            values[i] = ::cuda::std::bit_cast<PayloadT>(storage.one_column.output.values[pos]);
           }
         }
       }
@@ -486,6 +489,8 @@ public:
   select_pairs(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int k, int valid_items)
   {
     static_assert(::cuda::is_trivially_copyable_v<ValueT>, "warp selection requires trivially copyable payloads");
+    static_assert(::cuda::std::is_move_assignable_v<ValueT>,
+                  "warp selection requires payloads assignable from an rvalue");
     select<::cuda::std::is_same_v<ValueT, NullType>, Direction, IsFullTile>(keys, values, k, valid_items);
   }
 };
