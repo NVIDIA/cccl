@@ -80,7 +80,7 @@
         const decoded_index = base + index;
         const run = find_run(decoded_index);
         const valid = run >= 0;
-        const explanation = `T${Math.floor(index / decoded_items)}, slot ${index % decoded_items}: decoded index ${decoded_index}. ${valid ? `Run ${run}, value ${values[run]}.` : "Outside the stream: the wrapper writes value zero."}`;
+        const explanation = `T${Math.floor(index / decoded_items)}, slot ${index % decoded_items}: decoded index ${decoded_index}. ${valid ? `Run ${run}, value ${values[run]}.` : "Outside the stream: run_length_decode writes value zero."}`;
         const output = {
           id: `decoded${index}`, row: "output", index,
           label: valid ? String(values[run]) : "0", value: valid ? values[run] : 0,
@@ -121,7 +121,7 @@
     if (bulk) {
       phases.push({
         label: "Check capacity",
-        description: capacity_error ? `Need ${needed} destination slots but have ${capacity}. The provider traps before the destination is written.` : `Capacity ${capacity} covers offset ${destination_offset} plus ${total} decoded items. The destination is checked before any write.`,
+        description: capacity_error ? `Need ${needed} destination slots but have ${capacity}. The call traps before the destination is written.` : `Capacity ${capacity} covers offset ${destination_offset} plus ${total} decoded items. The destination is checked before any write.`,
         tokens: initial.concat(table(false), original_destination),
       });
       // The real provider validates capacity before preparing the CUB table.
@@ -154,9 +154,9 @@
       phases,
       notes: [
         "The input run tile and output window can have different per-thread extents. All block members participate, including those holding only zero-length padding.",
-        bulk ? "Bulk decoding prepares CUB once inside this call. The table remains live while the provider loops over windows, then scratch can be reused with the normal TempStorage synchronization." : "Each separate window call prepares its own table. decoded_window_offset is an explicit stream index; a previous call does not advance a hidden cursor.",
-        "The bulk operation returns a Uint32 total to every block member; the window operation returns decoded values.",
-        bulk ? "destination_offset shifts where the full stream is written. A partial final window writes only valid items; other destination cells keep their original contents." : "An empty stream or a window starting at or beyond the total returns zero values. These tail values are defined by the wrapper.",
+        bulk ? "Bulk decoding prepares CUB once inside this call. The table remains live while the call loops over windows, then scratch can be reused with the normal TempStorage synchronization." : "Each separate window call prepares its own table. decoded_window_offset is an explicit stream index, and each call reads the offset you pass.",
+        "The bulk operation returns a Uint32 total to every block member. The window operation returns decoded values.",
+        bulk ? "destination_offset shifts where the full stream is written. A partial final window writes only valid items, and other destination cells keep their original contents." : "An empty stream or a window starting at or beyond the total returns zero values in every slot.",
         "Negative lengths, interior zero lengths followed by positive runs, and total-size overflow are rejected before CUB decoding. Uniform group controls are a caller precondition.",
       ],
       summary: capacity_error ? "Insufficient capacity: trap before writes; the destination stays untouched."
