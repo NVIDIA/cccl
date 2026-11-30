@@ -577,18 +577,23 @@ In ``cuda.coop.cutlass``, primitives return new values and leave input payloads
 unchanged (the one exception is ``store`` with a transpose algorithm, which
 consumes its input payload):
 
-* Key-only sorts and scans return a ``ThreadData`` (or scalar when given a
-  scalar); key-value sorts and ``topk_*_pairs`` return a ``(keys, values)``
-  tuple of two ``ThreadData`` payloads.
-* Scan aggregates (``aggregate_output``) and radix-rank prefixes
-  (``exclusive_digit_prefix``) write into a single-item ``coop.ThreadData(1)``
-  container.
+* ``scan`` variants and ``radix_sort_*`` return a ``ThreadData`` when given a
+  payload or a scalar when given a scalar (``radix_sort_pairs`` returns two
+  scalars when given two scalars); ``merge_sort_*`` and ``topk_*`` operate on
+  payloads and return ``ThreadData`` (or ``(keys, values)`` tuples of two
+  ``ThreadData`` payloads for ``*_pairs``).
+* Two optional output payloads are written in place: ``aggregate_output`` on
+  scans takes a single-item ``coop.ThreadData(1)``, while
+  ``exclusive_digit_prefix`` on ``radix_rank_keys`` takes
+  ``coop.ThreadData(max(1, ceil(2**radix_bits / block_threads)))`` of ``Int32``
+  items.
 * Stateful ``BlockPrefixCallbackOp`` functors are replaced by passing
-  ``initial_value=running_prefix`` and ``aggregate_output=chunk_total`` inside a
-  loop, as shown in ``chunked_scan_kernel`` above. When carrying an aggregate
-  across loop iterations or inside a runtime ``if``, construct the
-  ``coop.ThreadData(1)`` inside the loop body and accumulate ``chunk_total[0]``
-  into your scalar state variable.
+  ``initial_value=running_prefix`` to an exclusive scan and capturing
+  ``aggregate_output=chunk_total`` inside a loop, as shown in
+  ``chunked_scan_kernel`` above. When carrying an aggregate across loop
+  iterations or inside a runtime ``if``, construct the output ``ThreadData``
+  inside the loop body and accumulate ``chunk_total[0]`` into your scalar state
+  variable.
 
 Custom operators compile to LTO-IR via ``compile_operator``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -679,8 +684,9 @@ Unsigned ``cute.Pointer`` arguments
    CuTe DSL, raw ``cute.Pointer`` kernel parameters report integer memory as
    signed (``Int32`` / ``Int64``) even when created on the host with
    ``cutlass.Uint32``. Whenever unsigned key order or unsigned arithmetic
-   matters—such as ``radix_sort_keys``, ``topk_*``, or unsigned ``min``/``max``—
-   pass ``dtype=cutlass.Uint32`` (or ``Uint8``, ``Uint16``, ``Uint64``) to
+   matters, pass ``dtype=cutlass.Uint32`` or ``Uint64`` (and ``Uint8`` or
+   ``Uint16`` for primitives that accept narrow integers; ``radix_sort_*`` and
+   ``radix_rank_keys`` require 32- or 64-bit keys) to
    :func:`~cuda.coop.cutlass.load` and :func:`~cuda.coop.cutlass.store`:
 
    .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
@@ -689,10 +695,10 @@ Unsigned ``cute.Pointer`` arguments
       :end-before: # cutlass-cub-guide-unsigned-end
 
 Half-precision I/O with FP32 cooperative math
-   ``ThreadData`` and the cooperative primitives support the ten 8-, 16-, 32-,
-   and 64-bit signed and unsigned integers plus ``Float32`` and ``Float64``.
-   ``load`` and ``store`` reject ``Float16`` and ``BFloat16`` tensors at compile
-   time, whereas native CuTe tensors and
+   ``ThreadData`` and the cooperative primitives support ten scalar types: the
+   eight 8-, 16-, 32-, and 64-bit signed and unsigned integers plus ``Float32``
+   and ``Float64``. ``load`` and ``store`` reject ``Float16`` and ``BFloat16``
+   tensors at compile time, whereas native CuTe tensors and
    :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>` support
    both ``Float16`` and ``BFloat16``. For mixed-precision kernels (such as
    FP16/BF16 RMSNorm, softmax, or selective scans), load or stage half precision
@@ -725,21 +731,23 @@ hardware boundary:
      - Launch ``block`` dimensions; ``group_by(width)``; ``items_per_thread``;
        ``dtype`` and ``counter_dtype``; ``algorithm``, ``mode``, ``direction``,
        ``output_layout``; ``binary_op`` and ``scan_op``; ``descending`` and
-       ``blocked_to_striped``; ``bins``, ``bins_per_thread``, ``radix_bits``,
+       ``blocked_to_striped``; ``bins`` and ``bins_per_thread``; ``begin_bit``,
+       ``end_bit``, and ``radix_bits`` on ``radix_rank_keys``;
        ``decoded_items_per_thread``; ``TempStorage`` ``size_in_bytes``,
        ``alignment``, ``sharing``, and ``auto_sync``.
    * - **Compile-time Python values or dynamic runtime CuTe scalars**
      - ``offset``, ``destination_offset``, ``decoded_window_offset``;
        ``valid_items``; ``oob_default`` and ``initial_value``; ``k`` on
-       ``topk_*``; ``begin_bit`` and ``end_bit`` on ``radix_sort_*`` and
-       ``radix_rank_keys``; ``distance`` on scalar ``shuffle``;
+       ``topk_*``; ``begin_bit`` and ``end_bit`` on ``radix_sort_keys`` and
+       ``radix_sort_pairs``; ``distance`` on scalar ``shuffle``;
        ``tile_predecessor_item`` and ``tile_successor_item`` on neighbor
        primitives.
 
-Out-of-range constants are rejected when the kernel is compiled; out-of-range
-runtime counts (such as ``valid_items`` exceeding the tile size or invalid
-``begin_bit``/``end_bit`` bounds) trap on the device rather than reading out of
-bounds silently.
+Out-of-range compile-time counts are rejected when the kernel is compiled.
+Runtime range checks (such as ``valid_items`` exceeding the tile size, invalid
+``radix_sort_*`` ``begin_bit``/``end_bit`` bounds, or ``run_length_decode_into``
+exceeding a destination tensor's capacity) trap on the device; raw
+``cute.Pointer`` arguments carry no allocation extent to check.
 
 .. _coop-cub-cpp-mapping:
 
@@ -755,21 +763,22 @@ Groups, queries, synchronization, and shared scratch
 
    * - CUDA C++ / CUB idiom
      - ``cuda.coop.cutlass`` counterpart
-   * - Implicit CTA in ``cub::Block*<T, BX, ALGO, BY, BZ>``
+   * - Implicit CTA in ``cub::BlockReduce<T, BlockDimX, Algo, BlockDimY, BlockDimZ>``
      - :func:`coop.this_block() <cuda.coop.cutlass.this_block>` (dimensions
        inferred from ``.launch(...)``)
-   * - Full 32-lane warp in ``cub::Warp*<T, 32>``
+   * - Full 32-lane warp in ``cub::WarpScan<T, 32>`` / ``cub::WarpLoad<T, K, Algo, 32>``
      - :func:`coop.this_warp() <cuda.coop.cutlass.this_warp>`
-   * - Sub-warp ``cub::Warp*<T, LOGICAL_WARP_THREADS>``
+   * - Sub-warp ``cub::WarpScan<T, LogicalWarpThreads>`` / ``cub::WarpLoad<T, K, Algo, LogicalWarpThreads>``
      - ``coop.this_warp().group_by(width)`` (``1, 2, 4, 8, 16, 32``; or
        ``17..31`` with ``exhaustive=False`` on ``reduce`` / ``sum``)
-   * - ``cub::RowMajorTid(BX, BY, BZ)`` / ``threadIdx.x``, ``blockDim.x``
-     - ``block.rank()``, ``block.count()`` (also ``rank("warp")``,
+   * - ``cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ)`` and total CTA size
+     - ``block.rank()`` (linear row-major thread rank) and ``block.count()``
+       (``BlockDimX * BlockDimY * BlockDimZ``; also ``rank("warp")``,
        ``count("warp")``, ``rank("grid")``)
-   * - ``__syncthreads()`` / ``__syncwarp(mask)``
+   * - ``__syncthreads()`` / ``__syncwarp()``
      - ``block.sync_aligned()`` or ``block.sync()`` / ``warp.sync()``,
-       ``lanes.sync()``
-   * - ``T items[ITEMS_PER_THREAD]``
+       ``lanes.sync()`` (synchronizes the contiguous ``group_by`` partition)
+   * - ``T items[ItemsPerThread]``
      - :class:`coop.ThreadData(items_per_thread) <cuda.coop.cutlass.ThreadData>`
    * - ``__shared__ union { A::TempStorage a; B::TempStorage b; }``
      - ``coop.TempStorage(sharing="shared")`` (add ``auto_sync=True`` or call
@@ -796,22 +805,23 @@ Every entry below links to the full signature and participation contract in the
    * - :cpp:struct:`cub::BlockLoad`, :cpp:struct:`cub::WarpLoad`
        (``Load``)
      - :func:`~cuda.coop.cutlass.load`
-     - Block or warp; ``items_per_thread``, ``algorithm="direct"`` |
-       ``"striped"`` | ``"vectorize"`` | ``"transpose"`` |
-       ``"warp_transpose"`` | ``"warp_transpose_timesliced"``, ``offset``,
+     - Block or warp for ``"direct"`` | ``"striped"`` | ``"vectorize"`` |
+       ``"transpose"``; block (multiple of 32 threads) for ``"warp_transpose"``
+       | ``"warp_transpose_timesliced"``; ``items_per_thread``, ``offset``,
        ``valid_items``, ``oob_default``, ``dtype``
    * - :cpp:struct:`cub::BlockStore`, :cpp:struct:`cub::WarpStore`
        (``Store``)
      - :func:`~cuda.coop.cutlass.store`
-     - Block or warp; same ``algorithm`` choices as ``load``, ``offset``,
+     - Same group and ``algorithm`` rules as ``load``; ``offset``,
        ``valid_items``, ``dtype``
    * - :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
        (``Sum``, ``Reduce``)
      - :func:`~cuda.coop.cutlass.sum`,
        :func:`~cuda.coop.cutlass.reduce`
      - Block or warp; ``binary_op`` (7 built-ins or ``DeviceOperator``),
-       ``valid_items``, ``algorithm="warp_reductions"`` | ``"raking"`` |
-       ``"raking_commutative_only"``; result defined at ``group.rank() == 0``
+       scalar-only ``valid_items``, block ``algorithm="warp_reductions"`` |
+       ``"raking"`` | ``"raking_commutative_only"`` (built-in ops only); result
+       defined at ``group.rank() == 0``
    * - :cpp:struct:`cub::WarpReduceBatched`
      - :func:`~cuda.coop.cutlass.reduce_batched`
      - Warp or lane group; ``binary_op`` (7 built-ins),
@@ -824,7 +834,7 @@ Every entry below links to the full signature and participation contract in the
        :func:`~cuda.coop.cutlass.inclusive_sum`,
        :func:`~cuda.coop.cutlass.exclusive_scan`,
        :func:`~cuda.coop.cutlass.inclusive_scan`
-     - Block (payload or scalar) or warp (scalar); ``scan_op``,
+     - Block (payload or scalar) or warp (scalar); ``scan_op``, exclusive
        ``initial_value``, ``aggregate_output``, warp ``valid_items``, block
        ``algorithm="raking"`` | ``"raking_memoize"`` | ``"warp_scans"``
    * - :cpp:struct:`cub::BlockExchange`, :cpp:struct:`cub::WarpExchange`
@@ -832,37 +842,40 @@ Every entry below links to the full signature and participation contract in the
        ``BlockedToWarpStriped``, ``ScatterToBlocked``, ``ScatterToStriped*``)
      - :func:`~cuda.coop.cutlass.exchange`
      - Block or warp for ``"striped_to_blocked"`` and
-       ``"blocked_to_striped"``; block for ``"warp_striped_*"`` and
-       ``"scatter_to_*"`` (with ``ranks`` / ``valid_flags``)
+       ``"blocked_to_striped"``; block for ``"warp_striped_to_blocked"``,
+       ``"blocked_to_warp_striped"``, and ``"scatter_to_*"`` (with ``ranks`` /
+       ``valid_flags``)
    * - :cpp:struct:`cub::BlockShuffle`
        (``Up``, ``Down``, ``Offset``, ``Rotate``)
      - :func:`~cuda.coop.cutlass.shuffle`
      - Block; ``mode="down"`` | ``"up"`` on payloads, ``mode="offset"`` |
        ``"rotate"`` with ``distance`` on scalars
    * - :cpp:struct:`cub::BlockMergeSort`, :cpp:struct:`cub::WarpMergeSort`
-       (``Sort``, ``SortKeys``)
+       (``Sort``, ``StableSort``)
      - :func:`~cuda.coop.cutlass.merge_sort_keys`,
        :func:`~cuda.coop.cutlass.merge_sort_pairs`
-     - Block or warp (power-of-two thread count); ``descending``,
+     - Block or warp (power-of-two thread count; payloads); ``descending``,
        ``valid_items`` with ``oob_default``
    * - :cpp:struct:`cub::BlockRadixSort`
        (``Sort``, ``SortDescending``, ``SortBlockedToStriped``,
        ``SortDescendingBlockedToStriped``)
      - :func:`~cuda.coop.cutlass.radix_sort_keys`,
        :func:`~cuda.coop.cutlass.radix_sort_pairs`
-     - Block; ``begin_bit``, ``end_bit``, ``descending``,
-       ``blocked_to_striped``
+     - Block (payloads or scalars); runtime-capable ``begin_bit`` and
+       ``end_bit``, ``descending``, ``blocked_to_striped``
    * - :cpp:struct:`cub::BlockRadixRank` (``RankKeys``)
      - :func:`~cuda.coop.cutlass.radix_rank_keys`
-     - Block; ``radix_bits`` (1..8), ``begin_bit``, ``descending``,
-       ``exclusive_digit_prefix``
+     - Block; compile-time ``radix_bits`` (1..8), ``begin_bit``, and
+       ``end_bit``, ``descending``, ``exclusive_digit_prefix``
    * - ``cub::detail::block_topk`` (internal CUB AIR block top-k)
      - :func:`~cuda.coop.cutlass.topk_min_keys`,
        :func:`~cuda.coop.cutlass.topk_max_keys`,
        :func:`~cuda.coop.cutlass.topk_min_pairs`,
        :func:`~cuda.coop.cutlass.topk_max_pairs`
-     - 1D block; ``k``, ``valid_items``; returns unsorted top-k prefix (chain
-       with ``merge_sort_*`` when sorted order is needed)
+     - 1D block; ``k``, ``valid_items``; fills the first ``min(k,
+       valid_items)`` (or ``k``) slots unsorted (to sort them, pass that count
+       as ``valid_items`` with a trailing ``oob_default`` to ``merge_sort_*``
+       on a power-of-two block)
    * - :cpp:struct:`cub::BlockAdjacentDifference`
        (``SubtractLeft``, ``SubtractLeftPartialTile``, ``SubtractRight``,
        ``SubtractRightPartialTile``)
@@ -906,6 +919,11 @@ instead of dedicated wrapper parameters:
    item by item in registers (see :ref:`this FAQ
    <coop-faq-histogram-accumulation>`).
 
-Boundary broadcast out-parameters on ``BlockShuffle::Up`` / ``Down`` and ``WarpScan::Broadcast``
-   Assign boundary slots explicitly on the returned ``ThreadData`` payload or
-   use CuTe warp shuffle intrinsics.
+Whole-block ``block_suffix`` / ``block_prefix`` broadcasts on ``BlockShuffle`` and ``WarpScan::Broadcast``
+   CUB's ``BlockShuffle::Up`` and ``Down`` overloads with a ``block_suffix`` or
+   ``block_prefix`` out-parameter broadcast the block's last or first item to
+   every thread in the block; those overloads have no wrapper counterpart, so
+   share that scalar through a 1-element ``SmemAllocator`` tensor + ``block.sync()``
+   when all warps need it (and assign any undefined edge slot of the shifted
+   ``ThreadData`` payload before reading it). Likewise, ``WarpScan::Broadcast``
+   is handled directly with CuTe warp shuffle intrinsics.
