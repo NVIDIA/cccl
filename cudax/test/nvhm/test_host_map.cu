@@ -90,7 +90,7 @@ C2H_TEST("host_map constructors and sentinels", "[container]")
   {
     REQUIRE_THROWS_AS(
       map_type(stream, 1000, load_factor, cudax::empty_key{cuda::std::int64_t{-1}}, cudax::empty_value{-2}),
-      std::logic_error);
+      std::invalid_argument);
   }
 }
 
@@ -114,7 +114,7 @@ C2H_TEST("host_map insert, contains and find", "[container]", key_types, mapped_
   // Keys that are already present are neither re-inserted nor overwritten.
   const auto shifted = cuda::transform_iterator(cuda::counting_iterator<int>{num_keys / 2}, iota_pair<value_type>{});
   REQUIRE(map.insert(stream, shifted, shifted + num_keys) == num_keys / 2);
-  REQUIRE(map.size(stream) == num_keys + num_keys / 2);
+  REQUIRE(map.size(stream) == num_keys + (num_keys / 2));
 
   constexpr int num_probes = 2 * num_keys;
   const auto probes        = cuda::counting_iterator<key_type>{0};
@@ -123,7 +123,7 @@ C2H_TEST("host_map insert, contains and find", "[container]", key_types, mapped_
   map.contains(stream, probes, probes + num_probes, contained.begin());
   map.find(stream, probes, probes + num_probes, found.begin());
 
-  const int num_present = num_keys + num_keys / 2;
+  const int num_present = num_keys + (num_keys / 2);
   for (int i = 0; i < num_probes; ++i)
   {
     const bool present = i < num_present;
@@ -304,6 +304,7 @@ C2H_TEST("host_map for_each and retrieve_all", "[container]", key_types)
   REQUIRE(values_end == values.end());
 
   std::vector<value_type> retrieved;
+  retrieved.reserve(num_keys);
   for (int i = 0; i < num_keys; ++i)
   {
     retrieved.emplace_back(keys[i], values[i]);
@@ -325,7 +326,7 @@ C2H_TEST("host_map for_each and retrieve_all", "[container]", key_types)
 C2H_TEST("host_map capacity grows on demand", "[container]")
 {
   using map_type   = cudax::host_map<cuda::std::int64_t, cuda::std::int64_t>;
-  using value_type = typename map_type::value_type;
+  using value_type = map_type::value_type;
 
   const cuda::stream stream{cuda::device_ref{0}};
 
@@ -353,7 +354,7 @@ C2H_TEST("host_map capacity grows on demand", "[container]")
 C2H_TEST("host_map does not reserve sentinel keys", "[container]")
 {
   using map_type   = cudax::host_map<cuda::std::int32_t, cuda::std::int32_t>;
-  using value_type = typename map_type::value_type;
+  using value_type = map_type::value_type;
 
   const cuda::stream stream{cuda::device_ref{0}};
 

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -35,7 +35,7 @@ struct __nvhm_sentinel
   //!
   //! @param[in] __value Sentinel value
   _CCCL_HOST_API explicit constexpr __nvhm_sentinel(_Tp __value)
-      : __value{__value}
+      : __value_{__value}
   {}
 
   //! @brief Returns the wrapped sentinel value.
@@ -43,10 +43,10 @@ struct __nvhm_sentinel
   //! @return The sentinel value
   _CCCL_HOST_API constexpr operator _Tp() const
   {
-    return __value;
+    return __value_;
   }
 
-  _Tp __value; //!< Sentinel value
+  _Tp __value_; //!< Sentinel value
 };
 
 //! @brief Sentinel for empty key slots, mirroring `cuco::empty_key`.

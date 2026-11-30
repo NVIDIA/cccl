@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -39,8 +39,7 @@
 #  include <cuda/__type_traits/is_bitwise_comparable.h>
 #  include <cuda/std/__cmath/rounding_functions.h>
 #  include <cuda/std/__cstddef/types.h>
-#  include <cuda/std/__exception/exception_macros.h>
-#  include <cuda/std/__host_stdlib/stdexcept>
+#  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/__limits/numeric_limits.h>
 #  include <cuda/std/__utility/cmp.h>
 #  include <cuda/std/__utility/move.h>
@@ -99,10 +98,10 @@ private:
   using __impl_type = ::nvhm::map<_Key, _Tp>;
   static_assert(::cuda::is_bitwise_comparable_v<_Key>, "host_map: key type must be bitwise comparable");
 
-  __impl_type __impl;
-  _Key __empty_key_sentinel;
-  _Tp __empty_value_sentinel;
-  _Key __erased_key_sentinel;
+  __impl_type __impl_;
+  _Key __empty_key_sentinel_;
+  _Tp __empty_value_sentinel_;
+  _Key __erased_key_sentinel_;
 
   //! @brief Converts a slot count to nvHashMap's signed index type.
   //! @throws std::length_error if `__capacity` is not representable
@@ -110,34 +109,35 @@ private:
   {
     if (!::cuda::std::in_range<::nvhm::int_t>(__capacity))
     {
-      _CCCL_THROW(::std::length_error, "host_map: capacity exceeds the supported index range");
+      _CCCL_THROW_STD(length_error, "host_map: capacity exceeds the supported index range");
     }
     return static_cast<::nvhm::int_t>(__capacity);
   }
 
   //! @brief Returns the slot count that holds `__n` elements at `__desired_load_factor`.
-  //! @throws std::logic_error if `__desired_load_factor` is not in (0, 1]
+  //! @throws std::invalid_argument if `__desired_load_factor` is not in (0, 1]
   //! @throws std::length_error if the slot count is not representable
   [[nodiscard]] _CCCL_HOST_API static ::nvhm::int_t __to_capacity(::cuda::std::size_t __n, double __desired_load_factor)
   {
     if (!(__desired_load_factor > 0. && __desired_load_factor <= 1.))
     {
-      _CCCL_THROW(::std::logic_error, "Desired load factor must be in the range (0, 1]");
+      _CCCL_THROW_STD(invalid_argument, "Desired load factor must be in the range (0, 1]");
     }
     const double __scaled{::cuda::std::ceil(static_cast<double>(__n) / __desired_load_factor)};
     if (!(__scaled < static_cast<double>(::cuda::std::numeric_limits<::nvhm::int_t>::max())))
     {
-      _CCCL_THROW(::std::length_error, "host_map: capacity exceeds the supported index range");
+      _CCCL_THROW_STD(length_error, "host_map: capacity exceeds the supported index range");
     }
     return static_cast<::nvhm::int_t>(__scaled);
   }
 
   //! @brief Constructs the map from an nvHashMap slot count and the sentinels.
-  _CCCL_HOST_API host_map(::nvhm::int_t __capacity, _Key __empty_key, _Tp __empty_value, _Key __erased_key)
-      : __impl{typename __impl_type::conf_type{}.set_capacity(__capacity)}
-      , __empty_key_sentinel{__empty_key}
-      , __empty_value_sentinel{__empty_value}
-      , __erased_key_sentinel{__erased_key}
+  _CCCL_HOST_API
+  host_map(::nvhm::int_t __capacity, _Key __empty_key_sentinel, _Tp __empty_value_sentinel, _Key __erased_key_sentinel)
+      : __impl_{typename __impl_type::conf_type{}.set_capacity(__capacity)}
+      , __empty_key_sentinel_{__empty_key_sentinel}
+      , __empty_value_sentinel_{__empty_value_sentinel}
+      , __erased_key_sentinel_{__erased_key_sentinel}
   {}
 
 public:
@@ -170,7 +170,7 @@ public:
   //! @param[in] __empty_key_sentinel Value returned by `empty_key_sentinel()` and
   //! `erased_key_sentinel()`; the key itself can still be inserted
   //! @param[in] __empty_value_sentinel Value written by `find` and `find_if` for missing keys
-  //! @throws std::logic_error if `__desired_load_factor` is not in (0, 1]
+  //! @throws std::invalid_argument if `__desired_load_factor` is not in (0, 1]
   //! @throws std::length_error if the resulting capacity exceeds nvHashMap's index range
   _CCCL_HOST_API host_map(
     [[maybe_unused]] ::cuda::stream_ref __stream,
@@ -214,7 +214,7 @@ public:
   //! @brief Erases all elements from the container. After this call, `size()` returns zero.
   _CCCL_HOST_API void clear()
   {
-    __impl.clear();
+    __impl_.clear();
   }
 
   //! @brief Erases all elements from the container. After this call, `size()` returns zero.
@@ -253,10 +253,10 @@ public:
     {
       const auto& [__key, __value]{*__first};
 
-      auto [__pos, __op]{__impl.insert(static_cast<_Key>(__key))};
+      auto [__pos, __op]{__impl_.insert(static_cast<_Key>(__key))};
       if (__op != ::nvhm::insert_op_t::found)
       {
-        __impl.mapped_at(__pos) = __value;
+        __impl_.mapped_at(__pos) = __value;
         ++__num_ins;
       }
     }
@@ -312,13 +312,13 @@ public:
     {
       const auto& [__key, __value]{*__first};
 
-      auto [__pos, __op]{__impl.insert(static_cast<_Key>(__key))};
+      auto [__pos, __op]{__impl_.insert(static_cast<_Key>(__key))};
       if (__op != ::nvhm::insert_op_t::found)
       {
-        __impl.mapped_at(__pos) = __value;
+        __impl_.mapped_at(__pos) = __value;
       }
 
-      *__found_begin++    = __impl.mapped_at(__pos);
+      *__found_begin++    = __impl_.mapped_at(__pos);
       *__inserted_begin++ = __op != ::nvhm::insert_op_t::found;
     }
   }
@@ -384,10 +384,10 @@ public:
 
       const auto& [__key, __value]{*__first};
 
-      auto [__pos, __op]{__impl.insert(static_cast<_Key>(__key))};
+      auto [__pos, __op]{__impl_.insert(static_cast<_Key>(__key))};
       if (__op != ::nvhm::insert_op_t::found)
       {
-        __impl.mapped_at(__pos) = __value;
+        __impl_.mapped_at(__pos) = __value;
         ++__num_ins;
       }
     }
@@ -443,8 +443,8 @@ public:
     {
       const auto& [__key, __value]{*__first};
 
-      auto [__pos, __op]{__impl.insert(static_cast<_Key>(__key))};
-      __impl.mapped_at(__pos) = __value;
+      auto [__pos, __op]{__impl_.insert(static_cast<_Key>(__key))};
+      __impl_.mapped_at(__pos) = __value;
     }
   }
 
@@ -494,7 +494,7 @@ public:
     size_type __num_erased{};
     for (; __first != __last; ++__first)
     {
-      __num_erased += __impl.erase(static_cast<_Key>(*__first)) ? 1 : 0;
+      __num_erased += __impl_.erase(static_cast<_Key>(*__first)) ? 1 : 0;
     }
     return __num_erased;
   }
@@ -542,7 +542,7 @@ public:
   {
     for (; __first != __last; ++__first)
     {
-      *__output_begin++ = __impl.contains(static_cast<_Key>(*__first));
+      *__output_begin++ = __impl_.contains(static_cast<_Key>(*__first));
     }
   }
 
@@ -593,7 +593,7 @@ public:
   {
     for (; __first != __last; ++__first)
     {
-      *__output_begin++ = __pred(*__stencil++) && __impl.contains(static_cast<_Key>(*__first));
+      *__output_begin++ = __pred(*__stencil++) && __impl_.contains(static_cast<_Key>(*__first));
     }
   }
 
@@ -659,8 +659,8 @@ public:
   {
     for (; __first != __last; ++__first)
     {
-      const auto __pos{__impl.find(static_cast<_Key>(*__first))};
-      *__output_begin++ = __pos == ::nvhm::npos ? __empty_value_sentinel : __impl.mapped_at(__pos);
+      const auto __pos{__impl_.find(static_cast<_Key>(*__first))};
+      *__output_begin++ = __pos == ::nvhm::npos ? __empty_value_sentinel_ : __impl_.mapped_at(__pos);
     }
   }
 
@@ -711,13 +711,13 @@ public:
   {
     for (; __first != __last; ++__first)
     {
-      auto __value{__empty_value_sentinel};
+      auto __value{__empty_value_sentinel_};
       if (__pred(*__stencil++))
       {
-        const auto __pos{__impl.find(static_cast<_Key>(*__first))};
+        const auto __pos{__impl_.find(static_cast<_Key>(*__first))};
         if (__pos != ::nvhm::npos)
         {
-          __value = __impl.mapped_at(__pos);
+          __value = __impl_.mapped_at(__pos);
         }
       }
       *__output_begin++ = ::cuda::std::move(__value);
@@ -788,10 +788,10 @@ public:
     for (; __first != __last; ++__first)
     {
       const auto __key{static_cast<_Key>(*__first)};
-      const auto __pos{__impl.find(__key)};
+      const auto __pos{__impl_.find(__key)};
       if (__pos != ::nvhm::npos)
       {
-        __callback_op(value_type{__key, __impl.mapped_at(__pos)});
+        __callback_op(value_type{__key, __impl_.mapped_at(__pos)});
       }
     }
   }
@@ -847,11 +847,11 @@ public:
   [[nodiscard]] _CCCL_HOST_API ::cuda::std::pair<_KeyOutputIt, _ValueOutputIt>
   retrieve_all(_KeyOutputIt __keys_out, _ValueOutputIt __values_out) const
   {
-    const auto __end{__impl.end()};
+    const auto __end{__impl_.end()};
 
     // Iterate instead of passing a lambda to `for_each_entry`: lambdas inside hidden-visibility
     // members cannot be captured by nvHashMap's default-visibility internals without -Wattributes.
-    for (auto __it{__impl.begin()}; __it != __end; ++__it)
+    for (auto __it{__impl_.begin()}; __it != __end; ++__it)
     {
       *__keys_out++   = __it.key();
       *__values_out++ = __it.mapped();
@@ -881,7 +881,7 @@ public:
   //! @brief Rebuilds the map without changing its capacity, reclaiming the slots of erased keys.
   _CCCL_HOST_API void rehash()
   {
-    __impl.scrub();
+    __impl_.scrub();
   }
 
   //! @brief Rebuilds the map without changing its capacity, reclaiming the slots of erased keys.
@@ -915,8 +915,8 @@ public:
   //! @throws std::length_error if `__capacity` exceeds nvHashMap's index range
   _CCCL_HOST_API void rehash(size_type __capacity)
   {
-    __impl.resize(__to_capacity(__capacity));
-    __impl.scrub();
+    __impl_.resize(__to_capacity(__capacity));
+    __impl_.scrub();
   }
 
   //! @brief Changes the map's capacity and rebuilds it, reclaiming the slots of erased keys.
@@ -953,9 +953,9 @@ public:
   //! @brief Gets the number of elements in the map.
   //!
   //! @return The number of elements in the map
-  [[nodiscard]] _CCCL_HOST_API size_type size() const
+  [[nodiscard]] _CCCL_HOST_API size_type size() const noexcept
   {
-    return static_cast<size_type>(__impl.size());
+    return static_cast<size_type>(__impl_.size());
   }
 
   //! @brief Gets the number of elements in the map.
@@ -974,7 +974,7 @@ public:
   //! @return Number of slots
   [[nodiscard]] _CCCL_HOST_API size_type capacity() const noexcept
   {
-    return static_cast<size_type>(__impl.capacity());
+    return static_cast<size_type>(__impl_.capacity());
   }
 
   // ===== Sentinels =====
@@ -983,21 +983,21 @@ public:
   //! @return The empty-key sentinel
   [[nodiscard]] _CCCL_HOST_API constexpr key_type empty_key_sentinel() const noexcept
   {
-    return __empty_key_sentinel;
+    return __empty_key_sentinel_;
   }
 
   //! @brief Gets the sentinel value written for missing keys.
   //! @return The empty-value sentinel
   [[nodiscard]] _CCCL_HOST_API constexpr mapped_type empty_value_sentinel() const noexcept
   {
-    return __empty_value_sentinel;
+    return __empty_value_sentinel_;
   }
 
   //! @brief Gets the sentinel value passed as the erased key, or the empty key if none was passed.
   //! @return The erased-key sentinel
   [[nodiscard]] _CCCL_HOST_API constexpr key_type erased_key_sentinel() const noexcept
   {
-    return __erased_key_sentinel;
+    return __erased_key_sentinel_;
   }
 };
 } // namespace cuda::experimental
