@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
-from numbers import Integral
+from numbers import Integral, Number
 from typing import Any
 
 import numpy as np
@@ -300,11 +300,23 @@ def coerce_plain_scalar(
 
 
 def as_provider_scalar(value: Any, value_type: type, *, name: str) -> Any:
-    """Check host literals before narrowing them to a wrapper argument."""
+    """Validate host scalars and wrap device values in their resolved type.
+
+    Accept Python literals and matching NumPy scalars through
+    ``coerce_plain_scalar``. CuTe values and raw IR operands use the
+    caller's resolved provider type, which supplies signedness for raw IR.
+    """
     plain = coerce_plain_scalar(
         value, value_type, name=name, scope=ROOT_SCOPE, allow_nonfinite=True
     )
-    return value_type(value) if plain is _NOT_PLAIN_SCALAR else plain
+    if plain is not _NOT_PLAIN_SCALAR:
+        return plain
+    if isinstance(value, (Number, np.generic)):
+        raise TypeError(
+            f"{ROOT_SCOPE}.{name} host scalar of type {type(value).__name__} "
+            f"does not match {value_type.__name__}"
+        )
+    return value_type(value)
 
 
 def as_valid_items_arg(value: Any, *, scope: str) -> Any:
