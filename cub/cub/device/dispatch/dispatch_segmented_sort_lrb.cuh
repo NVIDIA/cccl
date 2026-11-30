@@ -332,8 +332,8 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
 
 // Host-launched keys-only backend. GroupMerge handles bounded bins and radix handles overflow.
 // num_items is the size of both key buffers and must cover every exclusive end offset because radix passes use the same
-// offsets in scratch. When overflow is possible, dispatch reads the overflow range back to the host and synchronizes
-// the stream, which prevents graph capture.
+// offsets in scratch. Dispatch reads the overflow range back to the host and synchronizes the stream, which prevents
+// graph capture.
 template <SortOrder Order,
           typename Key,
           typename BeginIterator,
@@ -443,23 +443,20 @@ _CCCL_HOST_API cudaError_t dispatch(
         {
           return error;
         }
-        // Only an input larger than the last bounded capacity can hold an overflow segment.
-        if (num_items > capacities_t::bounds.back())
+        // The overflow range is known only on the device, so read it back instead of predicting it from num_items.
+        if (const auto error = launch_radix_overflow<Order>(
+              result.segment_ids,
+              result.bin_offsets + capacities_t::size,
+              current_begins,
+              current_ends,
+              keys.Current(),
+              out,
+              radix_buffers,
+              policy.threads_per_block,
+              stream,
+              launcher_factory))
         {
-          if (const auto error = launch_radix_overflow<Order>(
-                result.segment_ids,
-                result.bin_offsets + capacities_t::size,
-                current_begins,
-                current_ends,
-                keys.Current(),
-                out,
-                radix_buffers,
-                policy.threads_per_block,
-                stream,
-                launcher_factory))
-          {
-            return error;
-          }
+          return error;
         }
         if (const auto error = launch_sort_kernel_list<kernels_t, Order>(
               result,
