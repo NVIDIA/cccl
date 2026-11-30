@@ -174,158 +174,193 @@ Host-visible ``TempStorage`` sizing for large or multiplexed dynamic shared memo
    inside the kernel while policing alignment and ``__syncthreads()`` reuse
    barriers by hand.
 
-Here is that full C++ pattern distilled into a standalone chunked sequence-scan
-kernel:
+Compare that full C++ pattern in a standalone chunked sequence-scan kernel with
+the equivalent ``cuda.coop.cutlass`` kernel and launcher (`full example and test
+on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__),
+which the GPU test suite launches across ``float32``, ``float64``, and ``int32``
+inputs, multiple ``(block_threads, items_per_thread)`` tile shapes, and both
+even and odd sequence lengths:
 
-.. code-block:: cpp
+.. grid:: 1 1 2 2
+   :gutter: 3
+   :class-container: coop-compare-pair
 
-   #include <algorithm>
-   #include <cub/block/block_load.cuh>
-   #include <cub/block/block_scan.cuh>
-   #include <cub/block/block_store.cuh>
+   .. grid-item::
 
-   template <typename T>
-   struct RunningScanPrefixOp {
-     T running;
-     __device__ explicit RunningScanPrefixOp(T init) : running(init) {}
-     __device__ T operator()(T block_aggregate) {
-       T old = running;
-       running += block_aggregate;
-       return old;
-     }
-   };
+      .. code-block:: cpp
+         :caption: C++ CUB
 
-   // 1. Hoist CUB specializations into a traits struct so host launch code
-   //    can compute TempStorage byte sizes before launching the kernel.
-   template <int kThreads_, int kItems_, bool kEvenLen_, typename scalar_t_>
-   struct ChunkedScanTraits {
-     using scalar_t = scalar_t_;
-     static constexpr int kThreads = kThreads_;
-     static constexpr int kItems   = kItems_;
-     static constexpr bool kEvenLen = kEvenLen_;
+         #include <algorithm>
+         #include <cub/block/block_load.cuh>
+         #include <cub/block/block_scan.cuh>
+         #include <cub/block/block_store.cuh>
 
-     using BlockLoadT =
-       cub::BlockLoad<scalar_t, kThreads, kItems, cub::BLOCK_LOAD_WARP_TRANSPOSE>;
-     using BlockStoreT =
-       cub::BlockStore<scalar_t, kThreads, kItems, cub::BLOCK_STORE_WARP_TRANSPOSE>;
-     using BlockScanT =
-       cub::BlockScan<scalar_t, kThreads, cub::BLOCK_SCAN_WARP_SCANS>;
+         template <typename T>
+         struct RunningScanPrefixOp {
+           T running;
+           __device__ explicit RunningScanPrefixOp(T init)
+             : running(init) {}
+           __device__ T operator()(T block_agg) {
+             T old = running;
+             running += block_agg;
+             return old;
+           }
+         };
 
-     static constexpr size_t kSmemIOSize = std::max(
-       sizeof(typename BlockLoadT::TempStorage),
-       sizeof(typename BlockStoreT::TempStorage));
-     static constexpr size_t kSmemSize =
-       std::max(kSmemIOSize, sizeof(typename BlockScanT::TempStorage));
-   };
+         // 1. Hoist CUB types into a traits struct so host
+         //    launch code can query TempStorage byte sizes.
+         template <int kThreads_,
+                   int kItems_,
+                   bool kEven_,
+                   typename scalar_t_>
+         struct ChunkedScanTraits {
+           using scalar_t = scalar_t_;
+           static constexpr int kThreads = kThreads_;
+           static constexpr int kItems   = kItems_;
+           static constexpr bool kEven   = kEven_;
 
-   template <typename Traits>
-   __global__ __launch_bounds__(Traits::kThreads)
-   void chunked_scan_kernel(const typename Traits::scalar_t* src,
-                            const typename Traits::scalar_t* row_scales,
-                            typename Traits::scalar_t* dst,
-                            int seq_len,
-                            int num_chunks)
-   {
-     using scalar_t = typename Traits::scalar_t;
-     constexpr int kChunkItems = Traits::kThreads * Traits::kItems;
+           using LoadT = cub::BlockLoad<
+             scalar_t, kThreads, kItems,
+             cub::BLOCK_LOAD_WARP_TRANSPOSE>;
+           using StoreT = cub::BlockStore<
+             scalar_t, kThreads, kItems,
+             cub::BLOCK_STORE_WARP_TRANSPOSE>;
+           using ScanT = cub::BlockScan<
+             scalar_t, kThreads,
+             cub::BLOCK_SCAN_WARP_SCANS>;
 
-     // 2. Carve typed TempStorage references out of raw dynamic smem.
-     extern __shared__ __align__(16) char smem_[];
-     auto& smem_load  = reinterpret_cast<typename Traits::BlockLoadT::TempStorage&>(smem_);
-     auto& smem_scan  = reinterpret_cast<typename Traits::BlockScanT::TempStorage&>(smem_);
-     auto& smem_store = reinterpret_cast<typename Traits::BlockStoreT::TempStorage&>(smem_);
-     __shared__ scalar_t smem_running_prefix;
+           static constexpr size_t kSmemIO = std::max(
+             sizeof(typename LoadT::TempStorage),
+             sizeof(typename StoreT::TempStorage));
+           static constexpr size_t kSmemBytes = std::max(
+             kSmemIO, sizeof(typename ScanT::TempStorage));
+         };
 
-     const int row = blockIdx.x;
-     const size_t row_base = static_cast<size_t>(row) * seq_len;
-     const scalar_t scale = row_scales[row];
-     if (threadIdx.x == 0) { smem_running_prefix = scalar_t(0); }
-     __syncthreads();
+         template <typename Traits>
+         __global__ __launch_bounds__(Traits::kThreads)
+         void chunked_scan_kernel(
+           const typename Traits::scalar_t* src,
+           const typename Traits::scalar_t* row_scales,
+           typename Traits::scalar_t* dst,
+           int seq_len,
+           int num_chunks)
+         {
+           using scalar_t  = typename Traits::scalar_t;
+           using LoadSmem  = typename Traits::LoadT::TempStorage;
+           using ScanSmem  = typename Traits::ScanT::TempStorage;
+           using StoreSmem = typename Traits::StoreT::TempStorage;
+           constexpr int kTile = Traits::kThreads * Traits::kItems;
 
-     for (int chunk = 0; chunk < num_chunks; ++chunk) {
-       const int offset = chunk * kChunkItems;
-       const int valid  = seq_len - offset;
-       scalar_t vals[Traits::kItems];
+           // 2. Carve typed TempStorage out of dynamic smem.
+           extern __shared__ __align__(16) char smem_[];
+           auto& load_s  = reinterpret_cast<LoadSmem&>(smem_);
+           auto& scan_s  = reinterpret_cast<ScanSmem&>(smem_);
+           auto& store_s = reinterpret_cast<StoreSmem&>(smem_);
+           __shared__ scalar_t running_prefix;
 
-       if constexpr (Traits::kEvenLen) {
-         typename Traits::BlockLoadT(smem_load).Load(src + row_base + offset, vals);
-       } else {
-         typename Traits::BlockLoadT(smem_load).Load(
-           src + row_base + offset, vals, valid, scalar_t(0));
-       }
-       __syncthreads();
+           const int row = blockIdx.x;
+           const size_t row_base = size_t(row) * seq_len;
+           const scalar_t scale  = row_scales[row];
+           if (threadIdx.x == 0) { running_prefix = scalar_t(0); }
+           __syncthreads();
 
-       #pragma unroll
-       for (int i = 0; i < Traits::kItems; ++i) { vals[i] *= scale; }
+           for (int chunk = 0; chunk < num_chunks; ++chunk) {
+             const int offset = chunk * kTile;
+             const int valid  = seq_len - offset;
+             const auto* in   = src + row_base + offset;
+             auto* out        = dst + row_base + offset;
+             scalar_t vals[Traits::kItems];
 
-       // CUB invokes prefix_op in warp 0 and broadcasts lane 0's return.
-       scalar_t seed = (chunk > 0 && threadIdx.x == 0)
-                         ? smem_running_prefix : scalar_t(0);
-       RunningScanPrefixOp<scalar_t> prefix_op(seed);
-       typename Traits::BlockScanT(smem_scan).InclusiveScan(
-         vals, vals, cuda::std::plus<>{}, prefix_op);
-       __syncthreads();
+             if constexpr (Traits::kEven) {
+               typename Traits::LoadT(load_s).Load(in, vals);
+             } else {
+               typename Traits::LoadT(load_s).Load(
+                 in, vals, valid, scalar_t(0));
+             }
+             __syncthreads();
 
-       if (threadIdx.x == 0) { smem_running_prefix = prefix_op.running; }
+             #pragma unroll
+             for (int i = 0; i < Traits::kItems; ++i) {
+               vals[i] *= scale;
+             }
 
-       if constexpr (Traits::kEvenLen) {
-         typename Traits::BlockStoreT(smem_store).Store(dst + row_base + offset, vals);
-       } else {
-         typename Traits::BlockStoreT(smem_store).Store(
-           dst + row_base + offset, vals, valid);
-       }
-       __syncthreads();
-     }
-   }
+             // CUB calls prefix_op in warp 0 (lane 0 value).
+             scalar_t seed = (chunk > 0 && threadIdx.x == 0)
+                               ? running_prefix : scalar_t(0);
+             RunningScanPrefixOp<scalar_t> prefix_op(seed);
+             typename Traits::ScanT(scan_s).InclusiveScan(
+               vals, vals, cuda::std::plus<>{}, prefix_op);
+             __syncthreads();
 
-   // 3. Dispatch runtime shapes and flags into ahead-of-time instantiations,
-   //    configuring >48 KB dynamic shared memory before launch.
-   template <int kThreads, int kItems, typename scalar_t>
-   void launch_with_traits(const scalar_t* src, const scalar_t* scales,
-                           scalar_t* dst, int rows, int seq_len, cudaStream_t stream)
-   {
-     const int chunk_items = kThreads * kItems;
-     const int num_chunks  = seq_len > 0 ? 1 + (seq_len - 1) / chunk_items : 0;
-     auto launch_impl = [&](auto even_tag) {
-       using Traits = ChunkedScanTraits<kThreads, kItems, decltype(even_tag)::value, scalar_t>;
-       auto kernel  = &chunked_scan_kernel<Traits>;
-       if (Traits::kSmemSize >= 48 * 1024) {
-         cudaFuncSetAttribute(
-           kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, Traits::kSmemSize);
-       }
-       kernel<<<rows, Traits::kThreads, Traits::kSmemSize, stream>>>(
-         src, scales, dst, seq_len, num_chunks);
-     };
-     if (seq_len % chunk_items == 0) { launch_impl(std::true_type{}); }
-     else                            { launch_impl(std::false_type{}); }
-   }
+             if (threadIdx.x == 0) {
+               running_prefix = prefix_op.running;
+             }
 
-   template <typename scalar_t>
-   void chunked_scan_cuda(const scalar_t* src, const scalar_t* scales,
-                          scalar_t* dst, int rows, int seq_len, cudaStream_t stream)
-   {
-     if (seq_len <= 256)      { launch_with_traits<64, 4, scalar_t>(src, scales, dst, rows, seq_len, stream); }
-     else if (seq_len <= 512) { launch_with_traits<64, 8, scalar_t>(src, scales, dst, rows, seq_len, stream); }
-     else                     { launch_with_traits<128, 8, scalar_t>(src, scales, dst, rows, seq_len, stream); }
-   }
+             if constexpr (Traits::kEven) {
+               typename Traits::StoreT(store_s).Store(out, vals);
+             } else {
+               typename Traits::StoreT(store_s).Store(
+                 out, vals, valid);
+             }
+             __syncthreads();
+           }
+         }
 
-Here is the same chunked sequence scan in ``cuda.coop.cutlass``, taken from a
-tested GPU suite that launches this single definition across ``float32``,
-``float64``, and ``int32`` inputs, multiple ``(block_threads,
-items_per_thread)`` tile shapes, and both even and odd sequence lengths:
+         // 3. Dispatch runtime shapes into AOT instantiations
+         //    and configure >48 KB dynamic smem before launch.
+         template <int kThreads, int kItems, typename scalar_t>
+         void launch_with_traits(
+           const scalar_t* src, const scalar_t* scales,
+           scalar_t* dst, int rows, int seq_len,
+           cudaStream_t stream)
+         {
+           const int tile = kThreads * kItems;
+           const int chunks =
+             seq_len > 0 ? 1 + (seq_len - 1) / tile : 0;
+           auto go = [&](auto even_tag) {
+             using Traits = ChunkedScanTraits<
+               kThreads, kItems,
+               decltype(even_tag)::value, scalar_t>;
+             auto kernel = &chunked_scan_kernel<Traits>;
+             if (Traits::kSmemBytes >= 48 * 1024) {
+               cudaFuncSetAttribute(
+                 kernel,
+                 cudaFuncAttributeMaxDynamicSharedMemorySize,
+                 Traits::kSmemBytes);
+             }
+             kernel<<<rows, kThreads, Traits::kSmemBytes, stream>>>(
+               src, scales, dst, seq_len, chunks);
+           };
+           if (seq_len % tile == 0) { go(std::true_type{}); }
+           else                     { go(std::false_type{}); }
+         }
 
-`Full example and test on GitHub
-<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__
+         template <typename scalar_t>
+         void chunked_scan_cuda(
+           const scalar_t* src, const scalar_t* scales,
+           scalar_t* dst, int rows, int seq_len,
+           cudaStream_t stream)
+         {
+           if (seq_len <= 256) {
+             launch_with_traits<64, 4>(
+               src, scales, dst, rows, seq_len, stream);
+           } else if (seq_len <= 512) {
+             launch_with_traits<64, 8>(
+               src, scales, dst, rows, seq_len, stream);
+           } else {
+             launch_with_traits<128, 8>(
+               src, scales, dst, rows, seq_len, stream);
+           }
+         }
 
-.. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
-   :language: python
-   :start-after: # cutlass-cub-guide-chunked-scan-begin
-   :end-before: # cutlass-cub-guide-chunked-scan-end
+   .. grid-item::
 
-.. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
-   :language: python
-   :start-after: # cutlass-cub-guide-jit-dispatch-begin
-   :end-before: # cutlass-cub-guide-jit-dispatch-end
+      .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
+         :language: python
+         :caption: ``cuda.coop.cutlass``
+         :start-after: # cutlass-cub-guide-chunked-scan-begin
+         :end-before: # cutlass-cub-guide-chunked-scan-end
 
 Every piece of CUB specialization metadata still reaches NVRTC at compile time,
 and ``nvJitLink`` inlines the compiled CUB templates directly into the caller
