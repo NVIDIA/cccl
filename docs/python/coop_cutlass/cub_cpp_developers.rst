@@ -267,9 +267,9 @@ items_per_thread)`` tile shapes, and both even and odd sequence lengths:
    :start-after: # cutlass-cub-guide-jit-dispatch-begin
    :end-before: # cutlass-cub-guide-jit-dispatch-end
 
-Every piece of CUB specialization metadata still reaches the C++ compiler at
-compile time, so the generated machine code pays zero abstraction penalty. The
-difference is where that metadata comes from.
+Every piece of CUB specialization metadata still reaches NVRTC at compile time,
+and ``nvJitLink`` inlines the compiled CUB templates directly into the caller
+kernel. The difference is where that metadata comes from.
 
 .. _coop-cub-cpp-ergonomics:
 
@@ -296,8 +296,8 @@ blocks:
 
       .. code-block:: cpp
 
-         // Must spell ALGORITHM to reach
-         // BLOCK_DIM_Y and BLOCK_DIM_Z:
+         // Must spell Algorithm to reach
+         // BlockDimY and BlockDimZ:
          using BlockReduce = cub::BlockReduce<
            float,
            32,
@@ -324,9 +324,11 @@ time; a dynamic runtime ``block`` size is rejected when the kernel is compiled.
 ``ThreadData`` infers and propagates ``dtype`` and ``items_per_thread``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In C++ CUB, ``T items[ITEMS_PER_THREAD]`` is a raw C array, and each collective
-class repeats ``<T, BLOCK_THREADS, ITEMS_PER_THREAD>`` in its template list.
-In ``cuda.coop.cutlass``, :class:`~cuda.coop.cutlass.ThreadData` is a
+In C++ CUB, ``T items[ItemsPerThread]`` is a raw C array: ``BlockLoad``,
+``BlockStore``, and ``BlockRadixSort`` repeat ``<T, BlockDimX,
+ItemsPerThread>`` in their class template lists, while ``BlockScan`` and
+``BlockReduce`` deduce the array extent on each member call. In
+``cuda.coop.cutlass``, :class:`~cuda.coop.cutlass.ThreadData` is a
 compile-time-sized per-thread register container that carries both its element
 type and its ``items_per_thread`` extent:
 
@@ -355,26 +357,33 @@ when needed, with zero host-side ``KernelTraits`` structs.
 You choose how much control you want over scratch layout and barriers:
 
 Omitted ``temp_storage``
-   The compiler allocates dedicated scratch for that call and inserts a barrier
-   after it.
+   When a primitive uses scratch, the compiler allocates dedicated scratch for
+   that call and appends a block barrier after it. Calls that use no scratch
+   (``"direct"``, ``"striped"``, and ``"vectorize"`` on ``load`` and ``store``)
+   emit no barrier, so still synchronize explicitly when threads exchange data
+   through a shared tensor.
 
 ``coop.TempStorage()`` (``sharing="shared"``, the default)
    The direct counterpart to a C++ ``union`` of ``TempStorage`` structs. Every
    primitive and reservation bound to this object starts at byte offset 0 of a
    single region sized to the maximum byte size and strictest alignment among
    its users. Like CUB, ``auto_sync`` defaults to ``False`` so you place
-   ``scratch.sync()`` barriers only where reuse occurs; pass ``auto_sync=True``
-   if you prefer automatic post-call barriers.
+   ``scratch.sync()`` barriers only where reuse occurs; ``auto_sync=True``
+   appends a block barrier after each call that uses the region.
 
 ``coop.TempStorage(sharing="exclusive")``
    Equivalent to a C++ ``struct`` that packs non-overlapping ``TempStorage``
-   members end to end, so back-to-back call sites need no ``__syncthreads()``
-   between them.
+   members end to end, so distinct call sites need no ``__syncthreads()``
+   between them. A single call site executed repeatedly inside a runtime loop
+   still reuses its own slice on the next trip and requires a barrier between
+   iterations.
 
 ``scratch.reserve(num_elems, dtype)`` and ``scratch.release(dtype)``
    Multiplex typed 1D CuTe shared-memory tensors over the same bytes used by CUB
    collectives, without ``extern __shared__ char[]`` pointer arithmetic or
-   ``reinterpret_cast`` aliasing hazards.
+   ``reinterpret_cast`` aliasing hazards. ``reserve()`` requires
+   ``auto_sync=False``; ``release()`` ends the ``TempStorage`` object's
+   lifetime and returns the region as a shared tensor without adding a barrier.
 
 Compare the C++ ``union`` overlay idiom with ``coop.TempStorage()`` and
 ``reserve()``:
@@ -421,9 +430,10 @@ Programming concepts for byte-scale layout diagrams of all three modes.
 On-demand JIT specialization and disk caching
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In C++ CUB, every combination of ``(dtype, BlockThreads, ItemsPerThread,
-Algorithm)`` you might dispatch at runtime must be compiled ahead of time into
-your extension library. In ``cuda.coop.cutlass``, you write one Python kernel:
+In an ahead-of-time C++ extension, every combination of ``(dtype, BlockDimX,
+ItemsPerThread, Algorithm)`` you might dispatch at runtime must be compiled up
+front into your shared library. In ``cuda.coop.cutlass``, you write one Python
+kernel:
 
 * When your program encounters a new ``(dtype, block, items_per_thread)``
   combination at runtime, CuTe traces the kernel for those exact constants and
@@ -502,13 +512,11 @@ behind the scenes.
 
 .. _coop-cub-cpp-sass:
 
-Identical SASS through LTO-IR and ``nvJitLink`` inlining
---------------------------------------------------------
+Link-time inlining and register codegen with LTO-IR and ``nvJitLink``
+---------------------------------------------------------------------
 
-Calling CUB from Python does not introduce device function-call overhead,
-register spills to local memory, or a slower PTX fallback. Every cooperative
-call compiles down to the same SASS instruction sequences produced by ``nvcc``
-for handwritten C++ CUB:
+Calling CUB from Python avoids device wrapper-call overhead and slower PTX
+fallbacks through whole-program link-time optimization:
 
 #. Each ``coop.*`` call emits a convergent LLVM call to an ``extern "C"
    __device__`` C++ wrapper specialized on the exact ``cub::Block*`` or
@@ -521,12 +529,17 @@ for handwritten C++ CUB:
    LTO-IR from :func:`~cuda.coop.cutlass.compile_operator`) to ``nvJitLink``,
    which inlines the CUB templates straight into the caller kernel at link time.
 
-After link-time inlining, wrapper symbols and ``CALL`` instructions disappear,
-``ThreadData`` items stay in hardware registers (``STACK: 0``, ``LOCAL: 0``)
+After link-time inlining, the generated wrapper symbols and wrapper ``CALL``
+instructions are eliminated, ``ThreadData`` items stay in hardware registers
+(``STACK: 0``, ``LOCAL: 0`` unless overall kernel register pressure spills)
 just like ``T (&items)[N]`` in C++, shared-memory scratch compiles to direct
-``LDS`` and ``STS`` instructions, and hardware-accelerated CUB paths—such as
-``REDUX.SUM`` or NVIDIA Blackwell WarpSpeed scan instructions—appear directly in
-the kernel body.
+``LDS`` and ``STS`` instructions, and architecture-specialized CUB paths such as
+``REDUX.SUM`` warp reductions inline directly into the kernel body. Compared to
+minimal handwritten C++ CUB, a ``cuobjdump --dump-sass`` listing differs only
+where the wrapper adds requested safety or synchronization: a trailing
+``BAR.SYNC`` when scratch uses default or ``auto_sync=True`` barriers, and
+lightweight predicate + ``BPT.TRAP`` checks on scratch capacity/alignment and
+dynamic runtime bounds (such as ``valid_items`` or ``k``).
 
 You can inspect both stages yourself on any kernel:
 
@@ -609,8 +622,8 @@ Warp and sub-warp collectives manage per-warp scratch and sub-tiles for you
 
 In C++ CUB, using a warp-scope primitive that touches shared memory—such as
 ``cub::WarpLoad``, ``cub::WarpStore``, ``cub::WarpExchange``,
-``cub::WarpMergeSort``, or sub-warp ``cub::WarpReduce`` on older architectures—
-requires allocating an array of ``TempStorage`` instances sized to the number of
+``cub::WarpMergeSort``, or ``cub::WarpScan`` at non-power-of-two widths—requires
+allocating an array of ``TempStorage`` instances sized to the number of logical
 warps in the block and indexing it by ``warp_id``:
 
 .. code-block:: cpp
@@ -623,7 +636,9 @@ warps in the block and indexing it by ``warp_id``:
      src + logical_warp_id * 8, item);
 
 ``cuda.coop.cutlass`` handles both hazards automatically when you pass
-``coop.this_warp()`` or ``coop.this_warp().group_by(width)``:
+``coop.this_warp()`` or ``coop.this_warp().group_by(width)`` (both require an
+enclosing block whose thread count is a multiple of 32 so every hardware warp
+is complete):
 
 Per-warp scratch
    Warp primitives take no ``temp_storage`` parameter; the compiler allocates
@@ -635,13 +650,14 @@ Sub-block versus grid tile offsets
    ``this_warp().group_by(8)`` automatically advances each warp or lane group to
    its consecutive sub-tile within the block. Across a multi-block grid,
    ``load`` and ``store`` never multiply by ``blockIdx``; pass
-   ``offset=cute.arch.block_idx()[0] * tile_elements`` explicitly.
+   ``offset=cute.arch.block_idx()[0] * block_threads * items_per_thread`` so
+   each block starts past all sub-tiles of earlier blocks.
 
 Non-power-of-two sub-warps
    Power-of-two widths (``1, 2, 4, 8, 16, 32``) work across all warp-capable
    primitives. For ``reduce`` and ``sum``, widths ``17`` through ``31`` are also
    supported via ``this_warp().group_by(width, exhaustive=False)`` guarded by
-   ``if group.is_member():``, matching ``cub::WarpReduce<T, LOGICAL_WARP_THREADS>``.
+   ``if group.is_member():``, matching ``cub::WarpReduce<T, LogicalWarpThreads>``.
 
 Scalar warp scans
    ``coop.scan`` and its helpers take either a ``ThreadData`` payload or a
