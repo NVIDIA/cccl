@@ -25,11 +25,13 @@
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__concepts/same_as.h>
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__type_traits/is_callable.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/remove_reference.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/span>
@@ -66,19 +68,23 @@ _CCCL_HOST_API void __dispatch(
   static_assert(::cuda::std::same_as<_Policy, ::cuda::experimental::distributed_t>,
                 "Only distributed shuffle results are supported");
   static_assert(::cuda::std::ranges::sized_range<_Comms>);
-  using _Env      = ::cuda::std::ranges::range_value_t<_Envs>;
-  using _Comm     = ::cuda::std::ranges::range_value_t<_Comms>;
-  using _InputIt  = ::cuda::std::ranges::range_value_t<_Inputs>;
-  using _OutputIt = ::cuda::std::ranges::range_value_t<_Outputs>;
+
+  using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
+  using _Comm _CCCL_NODEBUG     = ::cuda::std::ranges::range_value_t<_Comms>;
+  using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
+  using _OutputIt _CCCL_NODEBUG = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Outputs>>;
+  using _Tp _CCCL_NODEBUG       = ::cuda::std::iter_value_t<_InputIt>;
+
   static_assert(::cuda::std::__is_callable_v<::cuda::get_stream_t, _Env>, "Environment must contain a stream");
-  static_assert(::cuda::std::same_as<::cuda::std::iter_value_t<_InputIt>, ::cuda::std::iter_value_t<_OutputIt>>,
+  static_assert(::cuda::std::same_as<_Tp, ::cuda::std::iter_value_t<_OutputIt>>,
                 "Shuffle input and output value types must match");
-  static_assert(__has_all_gather<_Comm, __detail::__hashgraph_shuffle::__index*>);
-  static_assert(__has_all_reduce<_Comm, __detail::__hashgraph_shuffle::__index*>);
-  static_assert(__has_all_to_all<_Comm, __detail::__hashgraph_shuffle::__index*>);
-  static_assert(
-    __has_all_to_all_v<_Comm, __detail::__hashgraph_shuffle::__record<::cuda::std::iter_value_t<_InputIt>>*>);
+  static_assert(__has_all_gather<_Comm, _IndexT*>);
+  static_assert(__has_all_reduce<_Comm, _IndexT*>);
+  static_assert(__has_all_to_all<_Comm, _IndexT*>);
+  static_assert(__has_all_to_all_v<_Comm, __record<_Tp>*>);
+
   const auto __n = ::cuda::std::ranges::size(__comms);
+
   _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n
                  && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n
                  && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n
@@ -90,8 +96,9 @@ _CCCL_HOST_API void __dispatch(
   }
   _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
   // Host engines must work without requiring --expt-relaxed-constexpr.
-  ::std::uniform_int_distribution<__detail::__hashgraph_shuffle::__index> __distribution;
+  ::std::uniform_int_distribution<_IndexT> __distribution{};
   const auto __seed = __distribution(__generator);
+
   ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__execute(
     __comms, __envs, __inputs, __sizes, __outputs, __seed);
 }

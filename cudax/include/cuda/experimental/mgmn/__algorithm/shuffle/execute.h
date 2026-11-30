@@ -17,10 +17,12 @@
 #include <cub/device/device_scan.cuh>
 
 #include <cuda/__algorithm/copy.h>
+#include <cuda/__algorithm/fill.h>
 #include <cuda/__container/resizable_buffer.h>
 #include <cuda/__container/simple_vector.h>
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
+#include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__functional/operations.h>
@@ -56,11 +58,12 @@ template <class _Tp>
 }
 
 template <class _Buffer>
-[[nodiscard]] _CCCL_HOST_API auto __read_metadata(const _Buffer& __buffer)
+[[nodiscard]] _CCCL_HOST_API ::cuda::__simple_vector<typename _Buffer::value_type>
+__read_metadata(const _Buffer& __buffer)
 {
-  // Buffer element and allocator types depend on the caller's execution environment.
-  using _Tp   = typename _Buffer::value_type;
+  using _Tp _CCCL_NODEBUG = typename _Buffer::value_type;
   auto __host = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_Tp>(__buffer.size());
+
   ::cuda::copy_bytes(
     __buffer.stream(),
     __buffer,
@@ -74,22 +77,17 @@ template <class _Buffer>
 template <class _Buffer>
 _CCCL_HOST_API void __clear(_Buffer& __buffer)
 {
-  __CUDAX_MULTI_GPU_DISPATCH(
-    __buffer.stream(),
-    cudaMemsetAsync,
-    __buffer.data(),
-    0,
-    __buffer.size() * sizeof(typename _Buffer::value_type),
-    __buffer.stream().get());
+  ::cuda::fill_bytes(__buffer.stream(), ::cuda::std::span{__buffer.data(), __buffer.size()}, 0);
 }
 
 template <class _Kernel, class... _Args>
-_CCCL_HOST_API void __launch(::cuda::stream_ref __stream, __index __count, _Kernel __kernel, _Args... __args)
+_CCCL_HOST_API void __launch(::cuda::stream_ref __stream, _IndexT __count, _Kernel __kernel, _Args... __args)
 {
   if (__count != 0)
   {
-    const auto __blocks = static_cast<unsigned>(::cuda::std::min(__index{4096}, (__count - 1) / 256 + 1));
+    const auto __blocks = static_cast<unsigned>(::cuda::std::min(_IndexT{4096}, (__count - 1) / 256 + 1));
     const auto __config = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<256>());
+
     ::cuda::launch(__stream, __config, __kernel, __args...);
   }
 }
@@ -97,15 +95,16 @@ _CCCL_HOST_API void __launch(::cuda::stream_ref __stream, __index __count, _Kern
 template <class _Tp, class _Env>
 struct __rank_state
 {
-  using __resource = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
+  using _Resource _CCCL_NODEBUG = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
   template <class _Up>
-  using __buffer = typename __resource::default_queries::template rebind<::cuda::__resizable_buffer, _Up>;
+  using _Buffer _CCCL_NODEBUG = typename _Resource::default_queries::template rebind<::cuda::__resizable_buffer, _Up>;
 
   template <class _Up>
-  [[nodiscard]] _CCCL_HOST_API static __buffer<_Up> __make(__index __size, const _Env& __env)
+  [[nodiscard]] _CCCL_HOST_API static _Buffer<_Up> __make(_IndexT __size, const _Env& __env)
   {
     const auto __stream = ::cuda::get_stream(__env);
-    return __buffer<_Up>{
+
+    return _Buffer<_Up>{
       __stream,
       ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device()),
       __size,
@@ -113,63 +112,64 @@ struct __rank_state
       ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env)};
   }
 
-  __buffer<__index> __sizes_;
-  __buffer<__index> __coarse_;
-  __buffer<__index> __global_coarse_;
-  __buffer<__index> __splits_;
-  __buffer<__index> __counts_;
-  __buffer<__index> __offsets_;
-  __buffer<__index> __cursors_;
-  __buffer<__index> __destinations_;
-  __buffer<__index> __recv_counts_;
-  __buffer<__record<_Tp>> __input_;
-  __buffer<__record<_Tp>> __packed_;
-  __buffer<__record<_Tp>> __received_;
-  __buffer<__record<_Tp>> __lrb_;
-  __buffer<__record<_Tp>> __ordered_;
+  _Buffer<_IndexT> __sizes_;
+  _Buffer<_IndexT> __coarse_;
+  _Buffer<_IndexT> __global_coarse_;
+  _Buffer<_IndexT> __splits_;
+  _Buffer<_IndexT> __counts_;
+  _Buffer<_IndexT> __offsets_;
+  _Buffer<_IndexT> __cursors_;
+  _Buffer<_IndexT> __destinations_;
+  _Buffer<_IndexT> __recv_counts_;
+  _Buffer<__record<_Tp>> __input_;
+  _Buffer<__record<_Tp>> __packed_;
+  _Buffer<__record<_Tp>> __received_;
+  _Buffer<__record<_Tp>> __lrb_;
+  _Buffer<__record<_Tp>> __ordered_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_counts_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_offsets_;
   ::cuda::__simple_vector<::cuda::std::size_t> __receive_counts_;
   ::cuda::__simple_vector<::cuda::std::size_t> __receive_offsets_;
-  ::cuda::__simple_vector<__index> __host_splits_;
-  __index __start_ = 0;
-  __index __end_   = 0;
+  ::cuda::__simple_vector<_IndexT> __host_splits_;
+  _IndexT __start_ = 0;
+  _IndexT __end_   = 0;
 
-  _CCCL_HOST_API __rank_state(__index __count, __index __ranks, __index __coarse_bins, const _Env& __env)
-      : __sizes_(__make<__index>(__ranks, __env))
-      , __coarse_(__make<__index>(__coarse_bins, __env))
-      , __global_coarse_(__make<__index>(__coarse_bins, __env))
-      , __splits_(__make<__index>(__ranks + 1, __env))
-      , __counts_(__make<__index>(__ranks + 1, __env))
-      , __offsets_(__make<__index>(__ranks + 1, __env))
-      , __cursors_(__make<__index>(__ranks + 1, __env))
-      , __destinations_(__make<__index>(__count, __env))
-      , __recv_counts_(__make<__index>(__ranks, __env))
-      , __input_(__make<__record<_Tp>>(__count, __env))
-      , __packed_(__make<__record<_Tp>>(__count, __env))
-      , __received_(__make<__record<_Tp>>(0, __env))
-      , __lrb_(__make<__record<_Tp>>(0, __env))
-      , __ordered_(__make<__record<_Tp>>(0, __env))
-      , __send_counts_(
-          ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(__ranks))
-      , __send_offsets_(
-          ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(__ranks))
-      , __receive_counts_(
-          ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(__ranks))
-      , __receive_offsets_(
-          ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(__ranks))
-      , __host_splits_(::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<__index>(__ranks + 1))
+  _CCCL_HOST_API __rank_state(_IndexT __count, _IndexT __ranks, _IndexT __coarse_bins, const _Env& __env)
+      : __sizes_{__make<_IndexT>(__ranks, __env)}
+      , __coarse_{__make<_IndexT>(__coarse_bins, __env)}
+      , __global_coarse_{__make<_IndexT>(__coarse_bins, __env)}
+      , __splits_{__make<_IndexT>(__ranks + 1, __env)}
+      , __counts_{__make<_IndexT>(__ranks + 1, __env)}
+      , __offsets_{__make<_IndexT>(__ranks + 1, __env)}
+      , __cursors_{__make<_IndexT>(__ranks + 1, __env)}
+      , __destinations_{__make<_IndexT>(__count, __env)}
+      , __recv_counts_{__make<_IndexT>(__ranks, __env)}
+      , __input_{__make<__record<_Tp>>(__count, __env)}
+      , __packed_{__make<__record<_Tp>>(__count, __env)}
+      , __received_{__make<__record<_Tp>>(0, __env)}
+      , __lrb_{__make<__record<_Tp>>(0, __env)}
+      , __ordered_{__make<__record<_Tp>>(0, __env)}
+      , __send_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
+          __ranks)}
+      , __send_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
+          __ranks)}
+      , __receive_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
+          __ranks)}
+      , __receive_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
+          __ranks)}
+      , __host_splits_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1)}
   {}
 
   template <class _Bin>
   _CCCL_HOST_API void
-  __build(const __buffer<__record<_Tp>>& __source,
-          __buffer<__record<_Tp>>& __destination,
-          __index __bins,
+  __build(const _Buffer<__record<_Tp>>& __source,
+          _Buffer<__record<_Tp>>& __destination,
+          _IndexT __bins,
           _Bin __bin,
           const _Env& __env)
   {
     const auto __stream = __input_.stream();
+
     __counts_.resize_discard(__stream, __bins + 1, ::cuda::no_init);
     __offsets_.resize_discard(__stream, __bins + 1, ::cuda::no_init);
     __cursors_.resize_discard(__stream, __bins + 1, ::cuda::no_init);
@@ -211,22 +211,32 @@ _CCCL_HOST_API void __execute(
   _InputRange&& __inputs,
   _SizeRange&& __sizes,
   _OutputRange&& __outputs,
-  __index __seed)
+  _IndexT __seed)
 {
-  using _Tp    = ::cuda::std::iter_value_t<::cuda::std::ranges::range_value_t<_InputRange>>;
-  using _Env   = ::cuda::std::ranges::range_value_t<_EnvRange>;
-  using _State = __rank_state<_Tp, _Env>;
+  using _Tp _CCCL_NODEBUG =
+    ::cuda::std::iter_value_t<::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_InputRange>>>;
+  using _Env _CCCL_NODEBUG   = ::cuda::std::ranges::range_value_t<_EnvRange>;
+  using _State _CCCL_NODEBUG = __rank_state<_Tp, _Env>;
+
   static_assert(::cuda::std::is_trivially_copyable_v<_Tp>, "Shuffle payloads must be trivially copyable");
   static_assert(::cuda::std::is_integral_v<::cuda::std::ranges::range_value_t<_SizeRange>>,
                 "Shuffle sizes must be integers");
-  const auto __num_local = ::cuda::std::ranges::size(__comms);
+
+  constexpr _IndexT __coarse_bins_per_rank    = 1024;
+  constexpr _IndexT __target_items_per_bucket = 8;
+  constexpr _IndexT __min_buckets             = 1;
+  constexpr _IndexT __max_buckets             = ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max();
+  constexpr _IndexT __max_local_reorder_bins  = 16384;
+  const auto __num_local                      = ::cuda::std::ranges::size(__comms);
+
   if (__num_local == 0)
   {
     return;
   }
-  const __index __ranks       = ::cuda::std::ranges::begin(__comms)->size();
-  const __index __coarse_bins = __ranks * 1024;
+  const _IndexT __ranks       = ::cuda::std::ranges::begin(__comms)->size();
+  const _IndexT __coarse_bins = __ranks * __coarse_bins_per_rank;
   ::cuda::__simple_vector<_State> __states{__num_local, ::cuda::no_init};
+
   for (auto&& [__env, __n] : ::cuda::std::ranges::views::zip(__envs, __sizes))
   {
     if constexpr (::cuda::std::is_signed_v<::cuda::std::remove_cvref_t<decltype(__n)>>)
@@ -234,15 +244,16 @@ _CCCL_HOST_API void __execute(
       _CCCL_VERIFY(__n >= 0, "Shuffle sizes must be nonnegative");
     }
     _CCCL_VERIFY(
-      static_cast<__index>(__n) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
+      static_cast<_IndexT>(__n) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
       "Shuffle allocation size overflow");
-    auto& __state = __states.emplace_back(static_cast<__index>(__n), __ranks, __coarse_bins, __env);
+    auto& __state = __states.emplace_back(static_cast<_IndexT>(__n), __ranks, __coarse_bins, __env);
+
     // Initializing every slot avoids a host-to-device copy from a temporary scalar.
-    __state.__sizes_ = typename _State::template __buffer<__index>{::cuda::make_buffer<__index>(
+    __state.__sizes_ = typename _State::template _Buffer<_IndexT>{::cuda::make_buffer<_IndexT>(
       __state.__sizes_.stream(),
       __state.__sizes_.memory_resource(),
       __ranks,
-      static_cast<__index>(__n),
+      static_cast<_IndexT>(__n),
       ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env))};
   }
   {
@@ -255,20 +266,23 @@ _CCCL_HOST_API void __execute(
   }
   const auto __original_sizes =
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
-  auto __desired = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<__index>(__ranks + 1);
-  for (__index __r = 0; __r < __ranks; ++__r)
+  auto __desired = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
+
+  for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
-    _CCCL_VERIFY(__original_sizes[__r] <= ::cuda::std::numeric_limits<__index>::max() - __desired[__r],
+    _CCCL_VERIFY(__original_sizes[__r] <= ::cuda::std::numeric_limits<_IndexT>::max() - __desired[__r],
                  "Shuffle global size overflow");
     __desired[__r + 1] = __desired[__r] + __original_sizes[__r];
   }
   const auto __total = __desired[__ranks];
+
   if (__total == 0)
   {
     return;
   }
-  const auto __buckets      = ::cuda::std::max(__index{1}, ::cuda::std::min(__total / 8, __index{0xffffffffULL}));
+  const auto __buckets      = ::cuda::std::clamp(__total / __target_items_per_bucket, __min_buckets, __max_buckets);
   const auto __coarse_width = (__buckets - 1) / __coarse_bins + 1;
+
   for (auto&& [__comm, __state, __input] : ::cuda::std::ranges::views::zip(__comms, __states, __inputs))
   {
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__clear(__state.__coarse_);
@@ -302,16 +316,19 @@ _CCCL_HOST_API void __execute(
   {
     const auto __histogram =
       ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__global_coarse_);
-    auto __prefix = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<__index>(__coarse_bins + 1);
-    for (__index __i = 0; __i < __coarse_bins; ++__i)
+    auto __prefix = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__coarse_bins + 1);
+
+    for (_IndexT __i = 0; __i < __coarse_bins; ++__i)
     {
       __prefix[__i + 1] = __prefix[__i] + __histogram[__i];
     }
     auto& __splits = __state.__host_splits_;
-    __index __bin  = 0;
-    for (__index __r = 1; __r < __ranks; ++__r)
+    _IndexT __bin  = 0;
+
+    for (_IndexT __r = 1; __r < __ranks; ++__r)
     {
       const auto __target = (__total / __ranks) * __r + ::cuda::std::min(__r, __total % __ranks);
+
       while (__bin < __coarse_bins && __prefix[__bin] < __target)
       {
         ++__bin;
@@ -339,9 +356,10 @@ _CCCL_HOST_API void __execute(
     const auto __send = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__counts_);
     const auto __recv =
       ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__recv_counts_);
-    __index __received = 0;
-    __index __sent     = 0;
-    for (__index __r = 0; __r < __ranks; ++__r)
+    _IndexT __received = 0;
+    _IndexT __sent     = 0;
+
+    for (_IndexT __r = 0; __r < __ranks; ++__r)
     {
       __state.__send_offsets_[__r]    = __sent;
       __state.__receive_offsets_[__r] = __received;
@@ -353,6 +371,7 @@ _CCCL_HOST_API void __execute(
     _CCCL_VERIFY(__received <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
                  "Shuffle receive allocation size overflow");
     const auto __stream = __state.__input_.stream();
+
     __state.__received_.resize_discard(__stream, __received, ::cuda::no_init);
     __state.__lrb_.resize_discard(__stream, __received, ::cuda::no_init);
     __state.__ordered_.resize_discard(__stream, __received, ::cuda::no_init);
@@ -377,18 +396,20 @@ _CCCL_HOST_API void __execute(
     if (__state.__received_.size() != 0)
     {
       const auto __local_buckets = __state.__end_ - __state.__start_;
+
       _CCCL_VERIFY(__local_buckets != 0, "Received records for an empty hash range");
-      const auto __lrb_bins = ::cuda::std::min(__index{16384}, __local_buckets);
+      const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
       const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
+
       __state.__build(__state.__received_, __state.__lrb_, __lrb_bins, __local_bin{__state.__start_, __width}, __env);
       __state.__build(__state.__lrb_, __state.__ordered_, __local_buckets, __local_bin{__state.__start_, 1}, __env);
     }
     // Announce the actual CSR lengths before restoring the requested output layout.
-    __state.__sizes_ = typename _State::template __buffer<__index>{::cuda::make_buffer<__index>(
+    __state.__sizes_ = typename _State::template _Buffer<_IndexT>{::cuda::make_buffer<_IndexT>(
       __state.__sizes_.stream(),
       __state.__sizes_.memory_resource(),
       __ranks,
-      static_cast<__index>(__state.__received_.size()),
+      static_cast<_IndexT>(__state.__received_.size()),
       ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env))};
   }
   {
@@ -401,8 +422,9 @@ _CCCL_HOST_API void __execute(
   }
   const auto __current_sizes =
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
-  auto __current = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<__index>(__ranks + 1);
-  for (__index __r = 0; __r < __ranks; ++__r)
+  auto __current = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
+
+  for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
     __current[__r + 1] = __current[__r] + __current_sizes[__r];
   }
@@ -410,12 +432,14 @@ _CCCL_HOST_API void __execute(
   for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
   {
     const auto __rank = __comm.rank();
-    for (__index __peer = 0; __peer < __ranks; ++__peer)
+
+    for (_IndexT __peer = 0; __peer < __ranks; ++__peer)
     {
-      const auto __send_begin            = ::cuda::std::max(__current[__rank], __desired[__peer]);
-      const auto __send_end              = ::cuda::std::min(__current[__rank + 1], __desired[__peer + 1]);
-      const auto __recv_begin            = ::cuda::std::max(__current[__peer], __desired[__rank]);
-      const auto __recv_end              = ::cuda::std::min(__current[__peer + 1], __desired[__rank + 1]);
+      const auto __send_begin = ::cuda::std::max(__current[__rank], __desired[__peer]);
+      const auto __send_end   = ::cuda::std::min(__current[__rank + 1], __desired[__peer + 1]);
+      const auto __recv_begin = ::cuda::std::max(__current[__peer], __desired[__rank]);
+      const auto __recv_end   = ::cuda::std::min(__current[__peer + 1], __desired[__rank + 1]);
+
       __state.__send_counts_[__peer]     = __send_end > __send_begin ? __send_end - __send_begin : 0;
       __state.__receive_counts_[__peer]  = __recv_end > __recv_begin ? __recv_end - __recv_begin : 0;
       __state.__send_offsets_[__peer]    = __send_end > __send_begin ? __send_begin - __current[__rank] : 0;
