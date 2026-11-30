@@ -1184,11 +1184,12 @@ public:
       // graph is part of the parent graph, which has not run yet: its buffers go to the parent
       // context, as they do when the finalization succeeds. Otherwise free them: clear()
       // completes and then reports, like this function.
+      const auto* gnode              = dynamic_cast<const graph_ctx_node*>(current_node.get());
+      const bool is_nested_graph_ctx = gnode && gnode->is_nested();
       if (current_node->alloc_adapters && !current_node->alloc_adapters->released())
       {
-        const auto* gnode = dynamic_cast<const graph_ctx_node*>(current_node.get());
         err |= [&] {
-          if (gnode && gnode->is_nested())
+          if (is_nested_graph_ctx)
           {
             current_node->alloc_adapters->release_as_resources(parent_ctx);
           }
@@ -1196,6 +1197,17 @@ public:
           {
             current_node->alloc_adapters->clear();
           }
+        };
+      }
+
+      // Likewise for the other resources of a nested graph (the unpinning of host buffers for
+      // instance): if its finalization failed before they went to the parent, they go there now,
+      // or the destruction of the node below would drop them unreleased. The set is empty once
+      // they have been imported, so this does nothing when the finalization succeeded.
+      if (is_nested_graph_ctx)
+      {
+        err |= [&] {
+          parent_ctx.import_resources_from(current_ctx);
         };
       }
 
