@@ -75,12 +75,14 @@ public:
     // If __n < __num_elements_ Iterating a __bijection_ like this will always terminate.
     // If __n >= __num_elements_, then this may loop forever.
     _CCCL_ASSERT(__n < __num_elements_, "random_bijection::operator(): index out of range");
+    auto __index       = static_cast<typename _Bijection::index_type>(__n);
+    const auto __limit = static_cast<typename _Bijection::index_type>(__num_elements_);
     do
     {
-      __n = static_cast<_IndexType>(__bijection_(__n));
-    } while (__n >= __num_elements_);
+      __index = __bijection_(__index);
+    } while (__index >= __limit);
 
-    return __n;
+    return static_cast<_IndexType>(__index);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _IndexType size() const noexcept
