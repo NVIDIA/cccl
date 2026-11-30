@@ -6,6 +6,7 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_topk.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 
 #include <thrust/count.h>
@@ -30,10 +31,16 @@
 
 namespace
 {
-template <typename KeyT, int BlockDim, int ItemsPerThread, bool IsFullTile, bool BlockedInput, bool SelectMax>
+template <typename KeyT,
+          int BlockDim,
+          int ItemsPerThread,
+          bool IsFullTile,
+          bool BlockedInput,
+          bool SelectMax,
+          cub::detail::block_topk_algorithm Algorithm = cub::detail::block_topk_algorithm::air>
 __global__ void topk_kernel(cuda::std::span<const KeyT> g_in, cuda::std::span<KeyT> g_top, int k, int num_valid)
 {
-  using topk_t = cub::detail::block_topk<KeyT, BlockDim, ItemsPerThread>;
+  using topk_t = cub::detail::block_topk<KeyT, BlockDim, ItemsPerThread, cub::NullType, Algorithm>;
 
   __shared__ typename topk_t::TempStorage smem;
 
@@ -72,7 +79,13 @@ __global__ void topk_kernel(cuda::std::span<const KeyT> g_in, cuda::std::span<Ke
   }
 }
 
-template <typename KeyT, int BlockDim, int ItemsPerThread, bool IsFullTile, bool BlockedInput, bool SelectMax>
+template <typename KeyT,
+          int BlockDim,
+          int ItemsPerThread,
+          bool IsFullTile,
+          bool BlockedInput,
+          bool SelectMax,
+          cub::detail::block_topk_algorithm Algorithm = cub::detail::block_topk_algorithm::air>
 void check_topk(const c2h::host_vector<KeyT>& h_in, cuda::std::span<const KeyT> h_ref, int k)
 {
   constexpr int tile  = BlockDim * ItemsPerThread;
@@ -87,7 +100,7 @@ void check_topk(const c2h::host_vector<KeyT>& h_in, cuda::std::span<const KeyT> 
   c2h::device_vector<KeyT> d_in(h_in);
   c2h::device_vector<KeyT> d_top(k, KeyT{});
 
-  topk_kernel<KeyT, BlockDim, ItemsPerThread, IsFullTile, BlockedInput, SelectMax>
+  topk_kernel<KeyT, BlockDim, ItemsPerThread, IsFullTile, BlockedInput, SelectMax, Algorithm>
     <<<1, BlockDim>>>(to_span(d_in), to_span(d_top), k, num_valid);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -238,11 +251,9 @@ CUB_TEST("block_topk::{Min,Max}Keys preserve -0.0 in output", "[block][topk][flo
 namespace
 {
 using topk_algorithm = cub::detail::block_topk_algorithm;
-using pair_policies =
-  c2h::enum_type_list<topk_algorithm,
-                      topk_algorithm::air,
-                      topk_algorithm::warp_select,
-                      topk_algorithm::warp_select_with_zero_check>;
+using pair_policies  = c2h::enum_type_list<topk_algorithm, topk_algorithm::air, topk_algorithm::warp_select>;
+using pair_shapes    = c2h::type_list<block_shape<64, 2>, block_shape<96, 3>>;
+using warp_key_types = c2h::type_list<short, double>;
 
 static_assert(cuda::std::is_same_v<cub::detail::block_topk<float, 64, 2, int>,
                                    cub::detail::block_topk<float, 64, 2, int, topk_algorithm::air>>);
@@ -250,102 +261,126 @@ static_assert(cuda::std::is_same_v<cub::detail::block_topk<float, 64, 2, int>,
 struct topk_pair
 {
   cuda::std::uint32_t bits;
-  int value;
+  cuda::std::uint64_t value;
 };
 
-template <topk_algorithm Algorithm>
+template <int BlockDim, int ItemsPerThread, topk_algorithm Algorithm>
 __global__ void topk_pairs_kernel(cuda::std::span<topk_pair> pairs, int k, int num_valid, bool select_max)
 {
-  using topk_t = cub::detail::block_topk<float, 64, 2, int, Algorithm>;
+  using topk_t = cub::detail::block_topk<float, BlockDim, ItemsPerThread, cuda::std::uint64_t, Algorithm>;
   __shared__ typename topk_t::TempStorage smem;
-  const int base = static_cast<int>(threadIdx.x) * 2;
-  float keys[2]  = {cuda::std::bit_cast<float>(pairs[base].bits), cuda::std::bit_cast<float>(pairs[base + 1].bits)};
-  int values[2]  = {pairs[base].value, pairs[base + 1].value};
+  const int base = static_cast<int>(threadIdx.x) * ItemsPerThread;
+  float keys[ItemsPerThread];
+  cuda::std::uint64_t values[ItemsPerThread];
+  for (int i = 0; i < ItemsPerThread; ++i)
+  {
+    keys[i]   = cuda::std::bit_cast<float>(pairs[base + i].bits);
+    values[i] = pairs[base + i].value;
+  }
 
-  if (!select_max)
+  if (num_valid == BlockDim * ItemsPerThread)
   {
-    topk_t(smem).template min_pairs<false>(keys, values, k, num_valid);
+    if (select_max)
+    {
+      topk_t(smem).template max_pairs<true>(keys, values, k, num_valid);
+    }
+    else
+    {
+      topk_t(smem).template min_pairs<true>(keys, values, k, num_valid);
+    }
   }
-  else if (num_valid == 128)
-  {
-    topk_t(smem).template max_pairs<true>(keys, values, k, num_valid);
-  }
-  else
+  else if (select_max)
   {
     topk_t(smem).template max_pairs<false>(keys, values, k, num_valid);
   }
-  for (int i = 0; i < 2; ++i)
+  else
+  {
+    topk_t(smem).template min_pairs<false>(keys, values, k, num_valid);
+  }
+  for (int i = 0; i < ItemsPerThread; ++i)
   {
     pairs[base + i] = {cuda::std::bit_cast<cuda::std::uint32_t>(keys[i]), values[i]};
   }
 }
 } // namespace
 
-CUB_TEST("block_topk policies select and preserve FP32 pairs", "[block][topk][warp_select]", CUB_SMALL, pair_policies)
+CUB_TEST("warp selection handles keys in an incomplete hardware warp",
+         "[block][topk][warp_select]",
+         CUB_SMALL,
+         warp_key_types,
+         select_direction_max)
+{
+  using key_t               = c2h::get<0, TestType>;
+  constexpr bool select_max = c2h::get<1, TestType>::value;
+  constexpr int threads     = 48;
+  constexpr int items       = 3;
+  constexpr auto algorithm  = topk_algorithm::warp_select;
+  const int num_valid       = GENERATE(52, 97, 143, threads * items);
+  const int k               = GENERATE_COPY(values<int>({1, 17, 33, num_valid - 1}));
+  rng_t rng(static_cast<cuda::std::uint32_t>(C2H_SEED(1).get()));
+  const auto input    = distinct_keys<key_t>(num_valid, rng);
+  const auto expected = sorted_top_k<select_max>(input, k);
+  CAPTURE(num_valid, k, select_max);
+  if (num_valid == threads * items)
+  {
+    check_topk<key_t, threads, items, true, true, select_max, algorithm>(input, to_span(expected), k);
+  }
+  else
+  {
+    check_topk<key_t, threads, items, false, true, select_max, algorithm>(input, to_span(expected), k);
+  }
+}
+
+CUB_TEST("block_topk policies select and preserve FP32 pairs",
+         "[block][topk][warp_select]",
+         CUB_SMALL,
+         pair_policies,
+         pair_shapes)
 {
   constexpr auto algorithm = c2h::get<0, TestType>::value;
+  using shape_t            = c2h::get<1, TestType>;
+  constexpr int threads    = shape_t::threads_per_block;
+  constexpr int items      = shape_t::items_per_thread;
+  constexpr int tile_size  = threads * items;
+  const bool select_max    = GENERATE(false, true);
   int k                    = 31;
-  int num_valid            = 93;
-  bool select_max          = true;
-  c2h::host_vector<topk_pair> input(128);
-  for (int i = 0; i < 128; ++i)
+  int num_valid            = tile_size - 1;
+  c2h::host_vector<topk_pair> input(tile_size);
+  for (int i = 0; i < tile_size; ++i)
   {
-    input[i].value = 17 - (31 * i);
+    input[i].value = (cuda::std::uint64_t{1} << 40) + static_cast<unsigned>(17 * i);
   }
 
-  SECTION("distinct permuted scores across the three input columns")
+  SECTION("the last warp contributes every winner")
   {
-    const auto shape = GENERATE(table<int, int>({{30, 64}, {31, 65}, {32, 93}}));
-    k                = std::get<0>(shape);
-    num_valid        = std::get<1>(shape);
-    rng_t rng(static_cast<cuda::std::uint32_t>(C2H_SEED(1).get()));
-    auto keys    = distinct_keys<float>(num_valid, rng);
-    auto highest = *std::max_element(keys.begin(), keys.end());
-    // Positions 0 and 1 occupy the first warp's two columns. Position 64 starts the third column, when present.
-    for (const int pos : {0, 1, 64})
-    {
-      if (pos < num_valid)
-      {
-        std::iter_swap(keys.begin() + pos, std::find(keys.begin(), keys.end(), highest));
-        --highest;
-      }
-    }
+    num_valid = tile_size - 1;
+    k         = 33;
     for (int i = 0; i < num_valid; ++i)
     {
-      input[i].bits = cuda::std::bit_cast<cuda::std::uint32_t>(keys[i]);
+      const float key = static_cast<float>(select_max ? i : -i);
+      input[i].bits   = cuda::std::bit_cast<cuda::std::uint32_t>(key);
     }
   }
-  SECTION("nonnegative count below, at, or above k across two warps")
-  {
-    const int nonnegative = GENERATE(30, 31, 32);
-    for (int i = 0; i < num_valid; ++i)
-    {
-      input[i].bits = i < num_valid - nonnegative ? 0xbf800000u : 0x3f800000u + i;
-    }
-    // Both zero encodings count as nonnegative and retain their original bits.
-    input[num_valid - 2].bits = 0x80000000u;
-    input[num_valid - 1].bits = 0;
-  }
-  SECTION("more than 32 nonnegative items in the first warp")
-  {
-    k         = 32;
-    num_valid = 96;
-    for (int i = 0; i < num_valid; ++i)
-    {
-      input[i].bits = i < 64 ? 0x3f800000u + i : 0xbf800000u;
-    }
-  }
-  SECTION("minimum possible radix rank ties padding")
+  SECTION("valid extreme ranks can equal the padding rank")
   {
     for (int i = 0; i < num_valid; ++i)
     {
-      input[i].bits = 0xffffffffu;
+      input[i].bits = select_max ? 0xffffffffu : 0x7fffffffu;
     }
   }
-  SECTION("radix order and ties across policy boundaries")
+  SECTION("radix ordering and ties across warp and tile boundaries")
   {
-    const auto shape = GENERATE(table<int, int>(
-      {{0, 2}, {1, 2}, {8, 15}, {30, 92}, {31, 94}, {32, 96}, {33, 96}, {31, 97}, {31, 128}, {7, 7}, {8, 7}}));
+    const auto shape = GENERATE_COPY(table<int, int>(
+      {{0, 2},
+       {1, 2},
+       {17, 52},
+       {31, 93},
+       {32, 96},
+       {33, 97},
+       {65, tile_size},
+       {tile_size - 1, tile_size},
+       {7, 7},
+       {8, 7}}));
     k                = std::get<0>(shape);
     num_valid        = std::get<1>(shape);
     // NaN sign and payload, infinities, and both zero encodings participate in the raw radix order.
@@ -367,21 +402,13 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs", "[block][topk][wa
       input[i].bits = pattern[i % cuda::std::size(pattern)];
     }
   }
-  SECTION("minimum selection uses the existing pair path")
-  {
-    select_max = false;
-    for (int i = 0; i < num_valid; ++i)
-    {
-      input[i].bits = 0xbf800000u + i;
-    }
-  }
-  for (int i = num_valid; i < 128; ++i)
+  for (int i = num_valid; i < tile_size; ++i)
   {
     input[i].bits = select_max ? 0x7fffffffu : 0xffffffffu;
   }
 
   c2h::device_vector<topk_pair> device(input);
-  topk_pairs_kernel<algorithm><<<1, 64>>>(to_span(device), k, num_valid, select_max);
+  topk_pairs_kernel<threads, items, algorithm><<<1, threads>>>(to_span(device), k, num_valid, select_max);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
@@ -408,7 +435,7 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs", "[block][topk][wa
   std::sort(expected.begin(), expected.end());
   auto expected_begin = select_max ? expected.end() - count : expected.begin();
 
-  bool seen[128]{};
+  bool seen[tile_size]{};
   CAPTURE(k, num_valid, select_max);
   for (int i = 0; i < count; ++i)
   {
