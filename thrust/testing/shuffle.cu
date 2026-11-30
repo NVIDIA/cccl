@@ -259,7 +259,7 @@ TEST_CASE("TestFeistelBijectionFullWidth", "[shuffle]")
   zero_shuffle_rng g;
   constexpr std::uint64_t half_domain = std::uint64_t{1} << 63;
   REQUIRE(thrust::detail::feistel_bijection(half_domain, g).size() == half_domain);
-  thrust::detail::feistel_bijection f(half_domain + 1, g);
+  const thrust::detail::feistel_bijection f(half_domain + 1, g);
   // Zero denotes the cardinality 2^64, which does not fit in uint64_t.
   REQUIRE(f.size() == 0);
   REQUIRE(thrust::detail::feistel_bijection((std::numeric_limits<std::uint64_t>::max)(), g).size() == 0);
@@ -281,11 +281,11 @@ TEST_CASE("TestFeistelBijectionFullWidth", "[shuffle]")
 TEST_CASE("TestShuffleIteratorSignedByte", "[shuffle]")
 {
   thrust::default_random_engine g;
-  thrust::shuffle_iterator<signed char> it(10, g);
+  const thrust::shuffle_iterator<signed char> it(10, g);
   bool seen[10] = {};
   for (int i = 0; i < 10; ++i)
   {
-    int value = it[i];
+    const int value = it[i];
     REQUIRE(value >= 0);
     REQUIRE(value < 10);
     REQUIRE(!seen[value]);
