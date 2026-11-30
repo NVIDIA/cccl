@@ -82,8 +82,11 @@ def test_windows_device_link_targets(tmp_path, arch):
     pointer = make_ptr(
         cutlass.Int32, 0, cute.AddressSpace.gmem, assumed_align=16
     )
-    options = (GPUArch(arch), KeepCUBIN, DumpDir(str(tmp_path)))
-    cute.compile[options](_launcher(callback), pointer)
+    options = (
+        f"--gpu-arch {arch} --keep-cubin --dump-dir '{tmp_path}' "
+        "--ptxas-options '--maxrregcount=32 --warn-on-spills'"
+    )
+    cute.compile(_launcher(callback), pointer, options=options)
     (cubin,) = tmp_path.glob("*.cubin")
     assert arch in cubin.name
     assert cubin.read_bytes().startswith(b"\x7fELF")

@@ -35,6 +35,13 @@ def link_lto(
     # the legacy NVVM implementation (for example, sm_80).
     options = [f"-arch={arch}", "-lto", "-nvvm-version=nvvm-latest"]
     if ptxas_options:
+        # CuTe's string options parser wraps --ptxas-options in outer single
+        # quotes so argparse does not treat flags as outer options.
+        if (
+            len(ptxas_options) >= 2
+            and ptxas_options[0] == "'" == ptxas_options[-1]
+        ):
+            ptxas_options = ptxas_options[1:-1]
         flags = shlex.shlex(ptxas_options, posix=True)
         flags.whitespace_split = True
         flags.commenters = ""

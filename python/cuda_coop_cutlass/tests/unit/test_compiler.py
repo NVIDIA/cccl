@@ -270,6 +270,64 @@ def test_windows_linker_rejects_an_older_caller_ir_reader(monkeypatch):
         _nvjitlink.link_lto(b"", (), "sm_80")
 
 
+@pytest.mark.parametrize(
+    ("ptxas_options", "expected"),
+    (
+        (
+            "--maxrregcount=32 --warn-on-spills",
+            ("-Xptxas=--maxrregcount=32", "-Xptxas=--warn-on-spills"),
+        ),
+        (
+            "'--maxrregcount=32 --warn-on-spills'",
+            ("-Xptxas=--maxrregcount=32", "-Xptxas=--warn-on-spills"),
+        ),
+        (
+            "'--opt=\"C:\\dir with space\\file\" -v'",
+            (r"-Xptxas=--opt=C:\dir with space\file", "-Xptxas=-v"),
+        ),
+        (
+            "--opt='C:\\dir with space\\file' -v",
+            (r"-Xptxas=--opt=C:\dir with space\file", "-Xptxas=-v"),
+        ),
+    ),
+)
+def test_windows_linker_splits_ptxas_options(
+    monkeypatch, ptxas_options, expected
+):
+    from cuda import pathfinder
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass._compiler import _nvjitlink
+
+    recorded = []
+
+    def create(count, options):
+        assert count == len(options)
+        recorded.extend(options)
+        return 1
+
+    monkeypatch.setattr(
+        pathfinder, "load_nvidia_dynamic_lib", lambda name: None
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "create", create)
+    monkeypatch.setattr(nvjitlink, "add_data", lambda *args: None)
+    monkeypatch.setattr(nvjitlink, "complete", lambda handle: None)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin_size", lambda handle: 4)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin", lambda handle, buf: None)
+    monkeypatch.setattr(nvjitlink, "destroy", lambda handle: None)
+
+    assert (
+        _nvjitlink.link_lto(b"", (), "sm_80", ptxas_options=ptxas_options)
+        == b"\x00\x00\x00\x00"
+    )
+    assert tuple(recorded) == (
+        "-arch=sm_80",
+        "-lto",
+        "-nvvm-version=nvvm-latest",
+        *expected,
+    )
+
+
 def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
     from cutlass._mlir import ir, passmanager
 
