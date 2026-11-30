@@ -65,7 +65,9 @@ Guide for CUB C++ developers
 ``cuda.coop.cutlass`` wraps the same C++ CUB block and warp algorithms you
 already use in ``__global__`` kernels, exposing them as single-phase function
 calls inside CUTLASS CuTe DSL kernels (``@cute.kernel`` and ``@cute.jit``) and
-inlining them at link time into the final cubin.
+inlining them at link time into the final cubin. Every Python kernel on this
+page runs in `test_cub_cpp_guide_documentation.py on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__.
 
 .. grid:: 1 1 2 2
    :gutter: 3
@@ -312,8 +314,8 @@ tested GPU suite that launches this single definition across ``float32``,
 ``float64``, and ``int32`` inputs, multiple ``(block_threads,
 items_per_thread)`` tile shapes, and both even and odd sequence lengths:
 
-:download:`Download the full example and test
-<../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`
+`Full example and test on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
    :language: python
@@ -524,11 +526,12 @@ How ``cudax::coop`` relates on the C++ side
 
 If the thread-group style of ``cuda.coop.cutlass`` looks familiar from recent
 CCCL C++ work, that is intentional. CCCL's experimental C++ library
-``cuda::experimental::coop`` (``cudax::coop``) modernizes cooperative C++
-programming along the same lines: a unified thread-group object
-(``cudax::coop::this_block``, ``cudax::coop::this_warp``, and partitioned groups
-via ``cudax::coop::group_by``) is passed as the first argument to function-style
-algorithms such as ``cudax::coop::reduce``.
+``cuda::experimental::coop`` (`cudax::coop on GitHub
+<https://github.com/NVIDIA/cccl/tree/main/cudax/include/cuda/experimental/coop>`__)
+modernizes cooperative C++ programming along the same lines: a unified
+thread-group object (``cudax::coop::this_block``, ``cudax::coop::this_warp``,
+and partitioned groups via ``cudax::coop::group_by``) is passed as the first
+argument to function-style algorithms such as ``cudax::coop::reduce``.
 
 Even with ``cudax::coop``, however, C++ separate compilation still imposes an
 ergonomic tax that ``cuda.coop.cutlass`` avoids. Because a C++ compiler
@@ -612,7 +615,9 @@ where the wrapper adds requested safety or synchronization: a trailing
 lightweight predicate + ``BPT.TRAP`` checks on scratch capacity/alignment and
 dynamic runtime bounds (such as ``valid_items`` or ``k``).
 
-You can inspect both stages yourself on any kernel:
+You can inspect both stages yourself on any kernel, such as `prefix_sum.py on
+GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/prefix_sum.py>`__:
 
 .. code-block:: bash
 
@@ -938,7 +943,8 @@ Every entry below links to the full signature and participation contract in the
      - :func:`~cuda.coop.cutlass.radix_rank_keys`
      - Block; compile-time ``radix_bits`` (1..8), ``begin_bit``, and
        ``end_bit``, ``descending``, ``exclusive_digit_prefix``
-   * - ``cub::detail::block_topk`` (internal CUB AIR block top-k)
+   * - ``cub::detail::block_topk`` (`block_topk.cuh on GitHub
+       <https://github.com/NVIDIA/cccl/blob/main/cub/cub/block/block_topk.cuh>`__)
      - :func:`~cuda.coop.cutlass.topk_min_keys`,
        :func:`~cuda.coop.cutlass.topk_max_keys`,
        :func:`~cuda.coop.cutlass.topk_min_pairs`,
