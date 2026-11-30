@@ -135,6 +135,9 @@ static void check_kernel_retry(
     }
   }
   d_out = retry;
+  REQUIRE(capacity::configure_sort_kernel<kernel_t, Order, Key, long long*, long long*>(
+            cub::detail::TripleChevronFactory{}, policy_getter_t{})
+          == cudaSuccess);
   REQUIRE(
     capacity::launch_sort_kernel<kernel_t, Order>(
       {bins.bin_offsets + first_bin, bins.segment_ids},

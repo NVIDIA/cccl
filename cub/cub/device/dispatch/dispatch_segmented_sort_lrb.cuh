@@ -139,7 +139,38 @@ _CCCL_HOST_API cudaError_t dispatch_partition(
   return CubDebug(DebugSyncStream(stream));
 }
 
-// Configure shared scratch, validate occupancy, and launch one sorting kernel with a policy-sized grid.
+// Configure shared scratch and validate occupancy for one sorting kernel. Neither depends on the input, so one call
+// covers every later launch of this kernel in the current context.
+template <typename Kernel,
+          SortOrder Order,
+          typename Key,
+          typename BeginIterator,
+          typename EndIterator,
+          typename PolicyGetter,
+          typename KernelLauncherFactory>
+_CCCL_HOST_API cudaError_t configure_sort_kernel(KernelLauncherFactory launcher_factory, PolicyGetter)
+{
+  constexpr auto kernel               = sort_kernel<Kernel, Order, Key, BeginIterator, EndIterator>;
+  using implementation_t              = typename Kernel::template implementation_t<PolicyGetter>;
+  constexpr auto tuning               = implementation_t::policy;
+  constexpr size_t dynamic_smem_bytes = implementation_t::template scratch_bytes<Key>();
+  // Explicit opt-in is required by the larger merge kernels. Infeasible tunings fail.
+  if (const auto error =
+        CubDebug(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
+  {
+    return error;
+  }
+  int occupancy = 0;
+  if (const auto error =
+        CubDebug(launcher_factory.MaxSmOccupancy(occupancy, kernel, tuning.threads_per_block, dynamic_smem_bytes)))
+  {
+    return error;
+  }
+  // Zero resident blocks means this kernel cannot execute with the requested resources.
+  return occupancy ? cudaSuccess : cudaErrorInvalidConfiguration;
+}
+
+// Launch one configured sorting kernel with a policy-sized grid.
 template <typename Kernel,
           SortOrder Order,
           typename PolicyGetter,
@@ -162,24 +193,7 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel(
   using implementation_t              = typename Kernel::template implementation_t<PolicyGetter>;
   constexpr auto tuning               = implementation_t::policy;
   constexpr size_t dynamic_smem_bytes = implementation_t::template scratch_bytes<Key>();
-  // Explicit opt-in is required by the larger merge kernels. Infeasible tunings fail.
-  if (const auto error =
-        CubDebug(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
-  {
-    return error;
-  }
-  int occupancy = 0;
-  if (const auto error =
-        CubDebug(launcher_factory.MaxSmOccupancy(occupancy, kernel, tuning.threads_per_block, dynamic_smem_bytes)))
-  {
-    return error;
-  }
-  // Zero resident blocks means this kernel cannot execute with the requested resources.
-  if (!occupancy)
-  {
-    return cudaErrorInvalidConfiguration;
-  }
-  const unsigned long long grid_size = static_cast<unsigned long long>(sm_count) * tuning.grid_size_multiplier;
+  const unsigned long long grid_size  = static_cast<unsigned long long>(sm_count) * tuning.grid_size_multiplier;
   if (const auto error = CubDebug(
         launcher_factory(static_cast<unsigned>(grid_size), tuning.threads_per_block, dynamic_smem_bytes, stream)
           .doit(kernel, bins, begins, ends, in, out)))
@@ -193,7 +207,35 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel(
   return CubDebug(DebugSyncStream(stream));
 }
 
-// Launch each kernel in order, shifting its offset view while retaining the shared ID queue.
+// Configure every kernel in the list and read the SM count that sizes their grids. Dispatch calls this once, before
+// the first window, so that no window repeats these host calls and a failure occurs before any output write.
+template <typename Kernels,
+          SortOrder Order,
+          typename Key,
+          typename BeginIterator,
+          typename EndIterator,
+          typename PolicyGetter,
+          typename KernelLauncherFactory,
+          ::cuda::std::size_t... KernelIndices>
+_CCCL_HOST_API cudaError_t configure_sort_kernel_list(
+  int& sm_count, KernelLauncherFactory launcher_factory, ::cuda::std::index_sequence<KernelIndices...>, PolicyGetter)
+{
+  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(sm_count)))
+  {
+    return error;
+  }
+  cudaError_t error = cudaSuccess;
+  ((error =
+      error == cudaSuccess
+        ? configure_sort_kernel<typename Kernels::template kernel_t<KernelIndices>, Order, Key, BeginIterator, EndIterator>(
+            launcher_factory,
+            typename Kernels::template kernel_t<KernelIndices>::template selected_policy_getter<PolicyGetter>{})
+        : error),
+   ...);
+  return error;
+}
+
+// Launch each configured kernel in order, shifting its offset view while retaining the shared ID queue.
 // The index sequence enumerates kernel types at compile time.
 template <typename Kernels,
           SortOrder Order,
@@ -209,16 +251,12 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel_list(
   EndIterator ends,
   const Key* in,
   Key* out,
+  int sm_count,
   cudaStream_t stream,
   KernelLauncherFactory launcher_factory,
   ::cuda::std::index_sequence<KernelIndices...>,
   PolicyGetter)
 {
-  int sm_count = 0;
-  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(sm_count)))
-  {
-    return error;
-  }
   cudaError_t error = cudaSuccess;
   ((error =
       error == cudaSuccess
@@ -387,6 +425,13 @@ _CCCL_HOST_API cudaError_t dispatch(
       Key* other = is_overwrite_okay ? keys.d_buffers[1 - final_selector] : static_cast<Key*>(allocations[1]);
       const device_double_buffer<Key> radix_buffers(passes % 2 ? out : other, passes % 2 ? other : out);
 
+      int sm_count = 0;
+      if (const auto error = configure_sort_kernel_list<kernels_t, Order, Key, BeginIterator, EndIterator>(
+            sm_count, launcher_factory, ::cuda::std::make_index_sequence<kernels_t::size>{}, policy_getter))
+      {
+        return error;
+      }
+
       // IDs index the current offset iterators. The offsets themselves still index the full key buffers.
       for (segmented_sort::global_segment_offset_t current_seg_offset = 0; current_seg_offset < num_segments;)
       {
@@ -422,6 +467,7 @@ _CCCL_HOST_API cudaError_t dispatch(
               current_ends,
               keys.Current(),
               out,
+              sm_count,
               stream,
               launcher_factory,
               ::cuda::std::make_index_sequence<kernels_t::size>{},
