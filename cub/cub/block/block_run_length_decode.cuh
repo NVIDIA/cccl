@@ -277,8 +277,6 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i <= log2_max_num_items; i++)
     {
-      // Help the compiler eliminate the descending case in midpoint
-      _CCCL_ASSUME(lower_bound <= upper_bound);
       OffsetT mid = ::cuda::std::midpoint(lower_bound, upper_bound);
       mid         = (::cuda::std::min) (mid, num_items - 1);
 
