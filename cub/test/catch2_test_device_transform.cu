@@ -291,7 +291,7 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
   {
     // The checked CUDA resource guarantees 256-byte alignment. Use extra storage to align the views for this case.
     const auto count        = static_cast<std::size_t>(num_items);
-    const auto storage_size = count == 0 ? 0 : count * sizeof(type) + alignof(type) - 1;
+    const auto storage_size = count == 0 ? 0 : (count * sizeof(type)) + alignof(type) - 1;
     auto b_storage          = c2h::make_device_buffer<cuda::std::byte>(stream, storage_size, cuda::no_init);
     auto result_storage     = c2h::make_device_buffer<cuda::std::byte>(stream, storage_size, cuda::no_init);
     const auto b            = aligned_items<type>(b_storage, count);
@@ -898,7 +898,8 @@ CUB_TEST("DeviceTransform::Transform buffer start alignment",
   auto reference     = c2h::make_host_buffer<type>(stream, num_items + offset_r, type{});
   const auto indices = cuda::counting_iterator(0);
   std::transform(indices, indices + num_items, reference.begin() + offset_r, [=](int i) {
-    return static_cast<type>((i + offset_a) * 2 + offset_b + num_items);
+    const auto ref_value = ((i + offset_a) * 2) + offset_b + num_items;
+    return static_cast<type>(ref_value);
   });
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference));
 }
