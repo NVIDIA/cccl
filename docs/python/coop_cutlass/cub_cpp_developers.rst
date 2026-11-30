@@ -498,28 +498,37 @@ Compare the C++ ``union`` overlay idiom with ``coop.TempStorage()`` and
       .. code-block:: cpp
          :caption: C++ CUB ``union`` overlay
 
-         union SharedStorage {
-           typename LoadT::TempStorage  load;
-           typename ScanT::TempStorage  scan;
-           typename StoreT::TempStorage store;
-           int workspace[128];
-         };
-         __shared__ SharedStorage smem;
+         __global__ void scan_and_reverse(const int* src, int* dst)
+         {
+           using LoadT = cub::BlockLoad<
+             int, 128, 4, cub::BLOCK_LOAD_TRANSPOSE>;
+           using ScanT = cub::BlockScan<int, 128>;
+           using StoreT = cub::BlockStore<
+             int, 128, 4, cub::BLOCK_STORE_TRANSPOSE>;
 
-         int vals[4], sums[4];
-         LoadT(smem.load).Load(src, vals);
-         __syncthreads();
+           union SharedStorage {
+             typename LoadT::TempStorage  load;
+             typename ScanT::TempStorage  scan;
+             typename StoreT::TempStorage store;
+             int workspace[128];
+           };
+           __shared__ SharedStorage smem;
 
-         ScanT(smem.scan).InclusiveSum(vals, sums);
-         __syncthreads();
+           int tid = threadIdx.x;
+           int vals[4], sums[4];
+           LoadT(smem.load).Load(src, vals);
+           __syncthreads();
+           ScanT(smem.scan).InclusiveSum(vals, sums);
+           __syncthreads();
 
-         smem.workspace[tid] = sums[3];
-         __syncthreads();
-         int tail = smem.workspace[127 - tid];
-         __syncthreads();
+           smem.workspace[tid] = sums[3];
+           __syncthreads();
+           int tail = smem.workspace[127 - tid];
+           __syncthreads();
 
-         for (int i = 0; i < 4; ++i) { sums[i] += tail; }
-         StoreT(smem.store).Store(dst, sums);
+           for (int i = 0; i < 4; ++i) { sums[i] += tail; }
+           StoreT(smem.store).Store(dst, sums);
+         }
 
    .. grid-item::
 
