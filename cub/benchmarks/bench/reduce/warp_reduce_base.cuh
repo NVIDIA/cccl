@@ -5,6 +5,9 @@
 
 #include <cub/config.cuh>
 
+#include <cuda/ptx>
+#include <cuda/std/type_traits>
+
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
 #include <nvbench_helper.cuh>
@@ -22,10 +25,63 @@ struct benchmark_op_t
   }
 };
 
-template <int BlockSize, int Rounds, typename Action, typename T, typename Op>
-_CCCL_HOST_API constexpr auto& get_warp_reduce_kernel(Op)
+template <typename T>
+_CCCL_DEVICE_API __forceinline__ T warp_reduce_seed()
 {
-  return benchmark_kernel<BlockSize, Rounds, Action, T, false>;
+  const auto lane = threadIdx.x % 32;
+  const auto bit  = [lane]() {
+    return static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u);
+  };
+  if constexpr (::cuda::std::is_same_v<T, bool>)
+  {
+    return bit() != 0;
+  }
+  else if constexpr (::cuda::std::is_same_v<T, complex32> || ::cuda::std::is_same_v<T, complex64>)
+  {
+    using component = typename T::value_type;
+    return T{static_cast<component>((2 * bit()) - 1), static_cast<component>((2 * bit()) - 1)};
+  }
+  else
+  {
+    return static_cast<T>((2 * bit()) - 1);
+  }
+}
+
+template <typename T>
+_CCCL_DEVICE_API __forceinline__ T warp_reduce_flip(T value)
+{
+  if constexpr (::cuda::std::is_same_v<T, bool>)
+  {
+    return !value;
+  }
+  else
+  {
+    return static_cast<T>(-value);
+  }
+}
+
+template <int Rounds, typename T, typename Action>
+_CCCL_DEVICE_API __forceinline__ T warp_reduce_rounds(T seed, Action action)
+{
+  const auto lane = threadIdx.x % 32;
+  T data          = seed;
+  T contribution  = seed;
+  for (int i = 0; i < Rounds; ++i)
+  {
+    const T aggregate = action(data);
+    // Only lane zero owns the aggregate. Other lanes reuse their seed for round two, then flip it, so every round
+    // reduces inputs that differ between lanes.
+    data         = lane == 0 ? aggregate : contribution;
+    contribution = warp_reduce_flip(contribution);
+  }
+  return data;
+}
+
+template <int BlockSize, int Rounds, typename Action, typename T>
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
+{
+  // Unit-magnitude seeds keep every partial sum within [-63, 63], even for int8_t.
+  sink(warp_reduce_rounds<Rounds>(warp_reduce_seed<T>(), action));
 }
 
 template <typename T>
@@ -33,7 +89,7 @@ _CCCL_HOST_API void warp_reduce(nvbench::state& state, nvbench::type_list<T>)
 {
   constexpr int block_size    = 256;
   constexpr int unroll_factor = 128; // compromise between compile time and noise
-  const auto& kernel          = get_warp_reduce_kernel<block_size, unroll_factor, benchmark_op_t, T>(op_t{});
+  const auto& kernel          = warp_reduce_kernel<block_size, unroll_factor, benchmark_op_t, T>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   const int device      = state.get_device().value().get_id(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
