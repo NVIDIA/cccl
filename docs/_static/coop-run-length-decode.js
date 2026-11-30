@@ -24,7 +24,7 @@
   const thread_groups = extent => Array.from({ length: threads }, (_, thread) => ({ start: thread * extent, count: extent, label: `T${thread}` }));
 
   // Keep the input run extent separate from the decoded window extent.
-  // Bulk phases retain one prepared table while window calls prepare anew.
+  // When decoding is needed, bulk windows share a table within the call.
   // Each window starts from an explicit decoded index, so neither view keeps
   // a hidden cursor between calls.
   function build(state) {
@@ -154,7 +154,7 @@
       phases,
       notes: [
         "The input run tile and output window can have different per-thread extents. All block members participate, including those holding only zero-length padding.",
-        bulk ? "Bulk decoding prepares CUB once inside this call. The table remains live while the call loops over windows, then scratch can be reused with the normal TempStorage synchronization." : "Each separate window call prepares its own table. decoded_window_offset is an explicit stream index, and each call reads the offset you pass.",
+        bulk ? "With a nonempty stream and enough destination capacity, the call prepares one table and reuses it across all windows. Afterward, scratch can be reused with the normal TempStorage synchronization." : "A window call prepares its own table only when decoded_window_offset is inside the stream. Each call starts at the offset you pass.",
         "The bulk operation returns a Uint32 total to every block member. The window operation returns decoded values.",
         bulk ? "destination_offset shifts where the full stream is written. A partial final window writes only valid items, and other destination cells keep their original contents." : "An empty stream or a window starting at or beyond the total returns zero values in every slot.",
         "Negative lengths, interior zero lengths followed by positive runs, and total-size overflow are rejected before CUB decoding. Uniform group controls are a caller precondition.",
