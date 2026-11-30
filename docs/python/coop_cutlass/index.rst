@@ -55,7 +55,7 @@ Requirements
   CUDA 13 series. The ``[cu13]`` extra installs a compatible linker.
 * A GPU architecture supported by your CuTe compiler. The earliest target
   in CuTe DSL 4.9.0.dev1 is compute capability 8.0 (SM80).
-* CUTLASS CuTe DSL 4.9.0.dev1 or later in the 4.x series. The package depends
+* CUTLASS CuTe DSL 4.9.x, starting with 4.9.0.dev1. The package depends
   on ``nvidia-cutlass-dsl[cu13]``, which brings CuTe's CUDA 13 libraries.
 
 One tested Linux configuration pairs an NVIDIA L4 with CUDA Toolkit 13.4

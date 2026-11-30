@@ -97,8 +97,11 @@ def _metadata(content: bytes, version: str | None) -> None:
         "cu13" not in base["nvidia-cutlass-dsl"].extras
         or "4.9.0.dev1" not in compiler
         or "4.9" not in compiler
+        or "4.9.1" not in compiler
         or "4.9.0.dev0" in compiler
         or "4.8.1" in compiler
+        or "4.10.0.dev1" in compiler
+        or "4.10" in compiler
         or "5.0" in compiler
     ):
         raise SystemExit("CUTLASS dependency must select the CUDA 13 4.9 integration")

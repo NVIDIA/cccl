@@ -15,8 +15,8 @@ python -m pip install 'cuda-coop-cutlass[cu13]'
 import cuda.coop.cutlass as coop
 ```
 
-The compiler integration requires CUTLASS DSL 4.9.0.dev1 or later in the 4.x
-series, with its CUDA 13 libraries. The package selects these dependencies
+The compiler integration requires CUTLASS DSL 4.9.x, starting with
+4.9.0.dev1, and its CUDA 13 libraries. The package selects these dependencies
 for external LTO-IR linking, exact launch facts and scoped trace finalization.
 
 See the [documentation](https://nvidia.github.io/cccl/unstable/python/coop_cutlass/)
