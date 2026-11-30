@@ -18,6 +18,7 @@ import pytest
 from cutlass import cute
 from cutlass.base_dsl.compiler import GPUArch
 from cutlass.cute.runtime import make_ptr
+from cutlass.memory import SmemAllocator
 
 import cuda.coop.cutlass as coop
 
@@ -193,6 +194,9 @@ def test_invalid_movement_inputs(case, message):
     (
         ("swizzled-pointer", "swizzled pointer"),
         ("swizzled-tensor", "swizzled pointer"),
+        ("swizzled-row-major", "swizzled pointer"),
+        ("rmem-row-major", "register/local memory"),
+        ("tmem-row-major", "unsupported address space"),
         ("composed", "composed layout"),
         ("row-major", "other than column-major"),
         ("nested-permuted", "other than column-major"),
@@ -213,6 +217,24 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
         elif cutlass.const_expr(case == "swizzled-tensor"):
             pointer = cute.recast_ptr(memory, cute.make_swizzle(1, 4, 3))
             view = cute.make_tensor(pointer, cute.make_layout(64))
+            coop.store(block, view, cutlass.Int32(1))
+        elif cutlass.const_expr(case == "swizzled-row-major"):
+            shared = SmemAllocator().allocate_tensor(
+                cutlass.Int32,
+                cute.make_ordered_layout((4, 8), order=(1, 0)),
+                swizzle=cute.make_swizzle(1, 4, 3),
+            )
+            coop.load(block, shared, items_per_thread=1)
+        elif cutlass.const_expr(case == "rmem-row-major"):
+            registers = cute.make_rmem_tensor(
+                cute.make_layout((4, 8), stride=(8, 1)), cutlass.Int32
+            )
+            coop.load(block, registers, items_per_thread=1)
+        elif cutlass.const_expr(case == "tmem-row-major"):
+            pointer = cute.make_ptr(cutlass.Int32, 0, cute.AddressSpace.tmem)
+            view = cute.make_tensor(
+                pointer, cute.make_layout((4, 8), stride=(8, 1))
+            )
             coop.store(block, view, cutlass.Int32(1))
         elif cutlass.const_expr(case == "missing-layout"):
             view = SimpleNamespace(dtype=memory.dtype, iterator=memory)
@@ -252,8 +274,10 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
         cute.AddressSpace.gmem,
         assumed_align=2 if case == "alignment" else 16,
     )
-    with pytest.raises(Exception, match=diagnostic):
+    with pytest.raises(Exception, match=diagnostic) as exc_info:
         cute.compile[(GPUArch("sm_80"),)](launch, pointer)
+    if diagnostic != "other than column-major":
+        assert "column-major" not in str(exc_info.value)
 
 
 @pytest.mark.parametrize(
