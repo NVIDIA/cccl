@@ -898,7 +898,12 @@ def _pointer_metadata_reason(
 def _try_raw_memory_pointer(
     value: Any, value_type: type, *, direct_only: bool = False
 ) -> tuple[Any | None, str]:
-    """Extract a raw generic, global, or CTA shared pointer."""
+    """Extract a raw generic, global, or CTA shared pointer.
+
+    Return ``(pointer, "")`` on success, with the pointer in the generic
+    address space. Return ``(None, reason)`` if the operand is ineligible,
+    where ``reason`` explains why.
+    """
 
     candidates = [value]
     data_ptr = getattr(value, "data_ptr", None)
