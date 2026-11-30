@@ -5,15 +5,17 @@
 
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
-
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/stream>
 
 #include "catch2_large_problem_helper.cuh"
 #include "cub_test_macros.h"
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 // A policy with 96 threads per block, so that the number of segments per block (96 for small, 3 for medium segments) is
 // not a power of two. With INT32_MAX segments in a single kernel invocation, the last thread block would then compute
@@ -42,9 +44,11 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
 
   const auto num_segments = static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<offset_t>::max());
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Segment i consists of the single element i, so the expected result of segment i is i
   const auto in_it = cuda::counting_iterator{value_t{0}};
-  detail::large_problem_test_helper helper(static_cast<std::size_t>(num_segments));
+  detail::large_problem_test_helper helper(stream, static_cast<std::size_t>(num_segments));
   auto out_it = helper.get_flagging_output_iterator(cuda::counting_iterator{value_t{0}});
 
   SECTION("fixed size segments")
@@ -63,13 +67,13 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         segment_size,
         op_t{},
         value_t{0},
-        nullptr,
+        stream.get(),
         non_power_of_two_policy_selector{}));
-    c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
+    auto temp = c2h::make_device_buffer<cuda::std::uint8_t>(stream, temp_size, cuda::no_init);
     REQUIRE(
       cudaSuccess
       == cub::detail::segmented_reduce::dispatch_fixed_size<value_t>(
-        thrust::raw_pointer_cast(temp.data()),
+        temp.data(),
         temp_size,
         in_it,
         out_it,
@@ -77,9 +81,8 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         segment_size,
         op_t{},
         value_t{0},
-        nullptr,
+        stream.get(),
         non_power_of_two_policy_selector{}));
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
     helper.check_all_results_correct();
   }
 
@@ -103,13 +106,13 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         op_t{},
         value_t{0},
         max_segment_size,
-        nullptr,
+        stream.get(),
         non_power_of_two_policy_selector{}));
-    c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
+    auto temp = c2h::make_device_buffer<cuda::std::uint8_t>(stream, temp_size, cuda::no_init);
     REQUIRE(
       cudaSuccess
       == cub::detail::segmented_reduce::dispatch<value_t>(
-        thrust::raw_pointer_cast(temp.data()),
+        temp.data(),
         temp_size,
         in_it,
         out_it,
@@ -119,9 +122,8 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         op_t{},
         value_t{0},
         max_segment_size,
-        nullptr,
+        stream.get(),
         non_power_of_two_policy_selector{}));
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
     helper.check_all_results_correct();
   }
 }

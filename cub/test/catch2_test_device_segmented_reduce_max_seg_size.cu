@@ -5,11 +5,16 @@
 
 #include <cub/device/device_segmented_reduce.cuh>
 
-#include <thrust/device_vector.h>
+#include <cuda/buffer>
+#include <cuda/stream>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 // only lid 0 is enabled, as this test only tests max_segment_size functionality through dispatch directly
 
@@ -67,61 +72,65 @@ CUB_TEST("Device segmented reduce works with dynamic max segment sizes",
 
   CAPTURE(num_items, seg_size_min, seg_size_max);
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Generate input segments
-  c2h::device_vector<offset_t> segment_offsets =
-    c2h::gen_uniform_offsets<offset_t>(C2H_SEED(1), num_items, seg_size_min, seg_size_max);
+  auto segment_offsets =
+    c2h::gen_uniform_offsets_buffers<offset_t>(stream, C2H_SEED(1), num_items, seg_size_min, seg_size_max);
   const offset_t num_segments = static_cast<offset_t>(segment_offsets.size() - 1);
-  auto d_offsets_it           = thrust::raw_pointer_cast(segment_offsets.data());
+  auto d_offsets_it           = segment_offsets.d_items.data();
 
   // Generate input data
-  c2h::device_vector<input_t> in_items(num_items);
-  c2h::gen(C2H_SEED(2), in_items);
-  auto d_in_it = thrust::raw_pointer_cast(in_items.data());
+  auto input             = c2h::gen_buffers<input_t>(stream, C2H_SEED(2), num_items);
+  const auto& host_items = input.h_items;
+  auto d_in_it           = input.d_items.data();
 
   // Prepare verification data
-  c2h::host_vector<output_t> expected_result(num_segments);
-  compute_segmented_problem_reference(in_items, segment_offsets, op_t{}, accum_t{}, expected_result.begin());
+  auto expected_result = c2h::make_host_buffer<output_t>(stream, num_segments, cuda::no_init);
+  compute_segmented_problem_reference(
+    host_items.cbegin(), segment_offsets.h_items, op_t{}, accum_t{}, expected_result.begin());
 
   // Run test
-  c2h::device_vector<output_t> out_result(num_segments);
-  auto d_out_it = unwrap_it(thrust::raw_pointer_cast(out_result.data()));
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
+  auto d_out_it   = unwrap_it(out_result.data());
 
   // Allocate temporary storage
   std::size_t temp_size{};
 
-  cub::detail::segmented_reduce::dispatch<accum_t>(
-    nullptr,
-    temp_size,
-    d_in_it,
-    d_out_it,
-    static_cast<::cuda::std::int64_t>(num_segments),
-    d_offsets_it,
-    d_offsets_it + 1,
-    op_t{},
-    init_value_t{},
-    guaranteed_max_seg_size,
-    nullptr,
-    cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<accum_t>(
+      nullptr,
+      temp_size,
+      d_in_it,
+      d_out_it,
+      static_cast<::cuda::std::int64_t>(num_segments),
+      d_offsets_it,
+      d_offsets_it + 1,
+      op_t{},
+      init_value_t{},
+      guaranteed_max_seg_size,
+      stream.get(),
+      cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}));
 
-  c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
-  auto* temp_storage = thrust::raw_pointer_cast(temp.data());
+  auto temp_storage = c2h::make_device_buffer<cuda::std::uint8_t>(stream, temp_size, cuda::no_init);
 
-  cub::detail::segmented_reduce::dispatch<accum_t>(
-    temp_storage,
-    temp_size,
-    d_in_it,
-    d_out_it,
-    static_cast<::cuda::std::int64_t>(num_segments),
-    d_offsets_it,
-    d_offsets_it + 1,
-    op_t{},
-    init_value_t{},
-    guaranteed_max_seg_size,
-    nullptr,
-    cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{});
-
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<accum_t>(
+      temp_storage.data(),
+      temp_size,
+      d_in_it,
+      d_out_it,
+      static_cast<::cuda::std::int64_t>(num_segments),
+      d_offsets_it,
+      d_offsets_it + 1,
+      op_t{},
+      init_value_t{},
+      guaranteed_max_seg_size,
+      stream.get(),
+      cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}));
 
   // Verify result
-  REQUIRE(expected_result == out_result);
+  REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
 }

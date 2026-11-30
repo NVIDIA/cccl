@@ -5,14 +5,21 @@
 
 #include <cub/device/device_segmented_reduce.cuh>
 
+#include <cuda/algorithm>
+#include <cuda/buffer>
 #include <cuda/iterator>
+#include <cuda/stream>
 
 #include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Sum, device_segmented_sum);
@@ -52,11 +59,13 @@ CUB_TEST("Device segmented reduce works with fancy input iterators",
     GENERATE_COPY(table<offset_t, offset_t>({{1, 1}, {1, num_items}, {num_items, num_items}}));
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Generate input segments
-  c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
-    C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
+  auto segment_offsets = c2h::gen_uniform_offsets_buffers<offset_t>(
+    stream, C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
   const offset_t num_segments = static_cast<offset_t>(segment_offsets.size() - 1);
-  auto d_offsets_it           = thrust::raw_pointer_cast(segment_offsets.data());
+  auto d_offsets_it           = segment_offsets.d_items.data();
 
   // Prepare input data
   item_t default_constant{};
@@ -70,15 +79,17 @@ CUB_TEST("Device segmented reduce works with fancy input iterators",
   auto reduction_op = op_t{};
 
   // Prepare verification data
-  using accum_t = cuda::std::__accumulator_t<op_t, item_t, init_value_t>;
-  c2h::host_vector<output_t> expected_result(num_segments);
-  compute_segmented_problem_reference(in_it, segment_offsets, reduction_op, accum_t{}, expected_result.begin());
+  using accum_t        = cuda::std::__accumulator_t<op_t, item_t, init_value_t>;
+  auto expected_result = c2h::make_host_buffer<output_t>(stream, num_segments, cuda::no_init);
+  compute_segmented_problem_reference(in_it, segment_offsets.h_items, reduction_op, accum_t{}, expected_result.begin());
 
   // Run test
-  c2h::device_vector<output_t> out_result(num_segments);
-  auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-  device_segmented_reduce(in_it, d_out_it, num_segments, d_offsets_it, d_offsets_it + 1, reduction_op, init_value_t{});
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
+  cuda::fill_bytes(stream, out_result, 0x5a);
+  auto d_out_it = out_result.data();
+  device_segmented_reduce(
+    in_it, d_out_it, num_segments, d_offsets_it, d_offsets_it + 1, reduction_op, init_value_t{}, stream);
 
   // Verify result
-  REQUIRE(expected_result == out_result);
+  REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
 }

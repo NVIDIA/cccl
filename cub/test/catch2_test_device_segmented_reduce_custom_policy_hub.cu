@@ -10,12 +10,15 @@
 
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
+#include <cuda/stream>
 
 #include "catch2_test_device_reduce.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -39,16 +42,21 @@ CUB_TEST("DispatchSegmentedReduce::Dispatch: custom policy hub", "[segmented][re
   using reduction_t = cuda::std::plus<>;
   using accum_t     = cuda::std::__accumulator_t<reduction_t, input_t, output_t>;
 
-  c2h::device_vector<offset_t> offsets{0, 3, 3, 7, 9, 15};
-  c2h::device_vector<input_t> in_items{
-    8, 6, 7, 5, 3, 0, 9, 25, 24, 6, 7, 2, 46, 8, 123, 2, 5, 3, 76, 48,
-  };
+  const auto stream    = c2h::make_current_device_stream();
+  const auto h_offsets = c2h::make_host_buffer<offset_t>(stream, {0, 3, 3, 7, 9, 15});
+  auto offsets         = c2h::make_device_buffer<offset_t>(stream, h_offsets);
+  const auto h_items   = c2h::make_host_buffer<input_t>(
+    stream,
+    {
+      8, 6, 7, 5, 3, 0, 9, 25, 24, 6, 7, 2, 46, 8, 123, 2, 5, 3, 76, 48,
+    });
+  auto in_items           = c2h::make_device_buffer<input_t>(stream, h_items);
   const auto num_segments = static_cast<::cuda::std::int64_t>(offsets.size() - 1);
 
-  c2h::device_vector<output_t> out_result(num_segments, thrust::no_init);
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
 
-  c2h::host_vector<output_t> expected_result(num_segments, thrust::no_init);
-  compute_segmented_problem_reference(in_items, offsets, reduction_t{}, accum_t{}, expected_result.begin());
+  auto expected_result = c2h::make_host_buffer<output_t>(stream, num_segments, cuda::no_init);
+  compute_segmented_problem_reference(h_items.cbegin(), h_offsets, reduction_t{}, accum_t{}, expected_result.begin());
 
   using policy_hub_t = my_policy_hub<accum_t, offset_t, reduction_t>;
   using dispatch_t   = DispatchSegmentedReduce<
@@ -68,28 +76,28 @@ CUB_TEST("DispatchSegmentedReduce::Dispatch: custom policy hub", "[segmented][re
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(in_items.data()),
-      thrust::raw_pointer_cast(out_result.data()),
+      in_items.data(),
+      out_result.data(),
       num_segments,
-      thrust::raw_pointer_cast(offsets.data()),
-      thrust::raw_pointer_cast(offsets.data()) + 1,
+      offsets.data(),
+      offsets.data() + 1,
       reduction_t{},
       output_t{},
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(in_items.data()),
-      thrust::raw_pointer_cast(out_result.data()),
+      in_items.data(),
+      out_result.data(),
       num_segments,
-      thrust::raw_pointer_cast(offsets.data()),
-      thrust::raw_pointer_cast(offsets.data()) + 1,
+      offsets.data(),
+      offsets.data() + 1,
       reduction_t{},
       output_t{},
-      /* stream */ nullptr));
+      stream.get()));
 
-  REQUIRE(out_result == expected_result);
+  REQUIRE_THAT(out_result, c2h::Equals(stream, expected_result));
 }
