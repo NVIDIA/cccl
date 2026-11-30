@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
 _PACKAGE = "cuda/coop/cutlass/"
@@ -76,11 +77,6 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
-    base = {
-        canonicalize_name(r.name): r
-        for r in requirements
-        if r.marker is None or r.marker.evaluate({"extra": ""})
-    }
     required = {
         "nvidia-cutlass-dsl",
         "cuda-bindings",
@@ -90,11 +86,43 @@ def _metadata(content: bytes, version: str | None) -> None:
         "packaging",
         "typing-extensions",
     }
-    if not required <= base.keys():
-        raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
-    compiler = base["nvidia-cutlass-dsl"].specifier
+    for platform, floor, below_floor in (
+        ("linux", "1.2.3", "1.2.2"),
+        ("win32", "1.6.1", "1.6.0"),
+    ):
+        active = [
+            r
+            for r in requirements
+            if r.marker is None
+            or r.marker.evaluate({"extra": "", "sys_platform": platform})
+        ]
+        present = {canonicalize_name(r.name) for r in active}
+        if not required <= present:
+            raise SystemExit(
+                f"Missing standalone dependencies on {platform}: {required - present}"
+            )
+        pathfinder = SpecifierSet()
+        for req in active:
+            if canonicalize_name(req.name) == "cuda-pathfinder":
+                pathfinder &= req.specifier
+        if floor not in pathfinder or below_floor in pathfinder:
+            raise SystemExit(
+                f"cuda-pathfinder dependency on {platform} must require >={floor}"
+            )
+    cutlass_reqs = [
+        r
+        for r in requirements
+        if canonicalize_name(r.name) == "nvidia-cutlass-dsl"
+        and (
+            r.marker is None
+            or r.marker.evaluate({"extra": "", "sys_platform": "linux"})
+        )
+    ]
+    if len(cutlass_reqs) != 1:
+        raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
+    compiler = cutlass_reqs[0].specifier
     if (
-        "cu13" not in base["nvidia-cutlass-dsl"].extras
+        "cu13" not in cutlass_reqs[0].extras
         or "4.9.0.dev1" not in compiler
         or "4.9" not in compiler
         or "4.9.1" not in compiler
