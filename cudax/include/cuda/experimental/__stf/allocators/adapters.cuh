@@ -36,6 +36,7 @@
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <string>
@@ -154,12 +155,12 @@ class stream_adapter
 
     void release(cudaStream_t) noexcept override
     {
-      // Every buffer is freed even if an earlier one failed. This cannot report: a buffer whose
-      // release failed is leaked, as in clear().
-      ::std::exception_ptr err;
+      // Every buffer is freed even if an earlier one failed. release() cannot throw, so each
+      // failure is notified; the buffer whose release failed is leaked, as in clear().
       for (const auto& b : buffers_)
       {
-        err |= [&] {
+        ON_THROW(notify)
+        {
           b.memory_node.deallocate(b.ptr, b.sz, stream_);
         };
       }
