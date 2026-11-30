@@ -14,20 +14,26 @@
 #endif // no system header
 
 #include <cub/block/block_load.cuh>
+#include <cub/block/block_reduce.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/block/block_topk.cuh>
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/segmented_params.cuh>
+#include <cub/detail/topk_helpers.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
+#include <cub/thread/thread_operators.cuh>
 
 #include <cuda/__argument/argument.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
@@ -135,10 +141,14 @@ struct agent_batched_topk_worker_per_segment
   // -------------------------------------------------------------------------
   // Shared Memory Storage
   // -------------------------------------------------------------------------
+  using rank_t       = typename Traits<key_t>::UnsignedBits;
+  using arg_reduce_t = BlockReduce<KeyValuePair<int, rank_t>, threads_per_block>;
+
   struct TempStorage_
   {
     union
     {
+      typename arg_reduce_t::TempStorage arg_reduce;
       typename block_load_keys_t::TempStorage load_keys;
       typename block_load_vals_t::TempStorage load_vals;
       typename block_topk_t::TempStorage topk;
@@ -197,6 +207,36 @@ struct agent_batched_topk_worker_per_segment
       , d_large_segments_tile_offsets(d_large_segments_tile_offsets)
   {}
 
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  SelectOne(int segment_id, segment_size_val_t size, detail::topk::select direction)
+  {
+    auto keys = d_key_segments_it[segment_id];
+    // The maximal index keeps an inactive lane behind any real item with the same rank.
+    KeyValuePair<int, rank_t> best{
+      (::cuda::std::numeric_limits<int>::max)(), (::cuda::std::numeric_limits<rank_t>::max)()};
+    for (int idx = static_cast<int>(threadIdx.x); idx < size; idx += threads_per_block)
+    {
+      const key_t key = keys[idx];
+      rank_t rank     = detail::topk::twiddle_in_bits<key_t, true>(::cuda::std::bit_cast<rank_t>(key));
+      if (direction == detail::topk::select::max)
+      {
+        rank = static_cast<rank_t>(~rank);
+      }
+      best = ArgMin{}(best, KeyValuePair<int, rank_t>{idx, rank});
+    }
+
+    const auto winner = arg_reduce_t(temp_storage.arg_reduce).Reduce(best, ArgMin{});
+    if (threadIdx.x == 0)
+    {
+      // Load the original bits, including the sign of a zero selected by its normalized rank.
+      d_key_segments_out_it[segment_id][0] = keys[winner.key];
+      if constexpr (!is_keys_only)
+      {
+        d_value_segments_out_it[segment_id][0] = d_value_segments_it[segment_id][winner.key];
+      }
+    }
+  }
+
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Process()
   {
     // Identify Segment
@@ -240,7 +280,11 @@ struct agent_batched_topk_worker_per_segment
       // zero k: skip the block work, leaving its output untouched (also keeps the block primitive's `valid_items in
       // [1, tile_items]` precondition). We must not `return` here -- the large-segment epilogue below is unconditional
       // participation, so bailing out would drop this block from the retirement count and stall the epilogue scan.
-      if (k != 0)
+      if (k == 1)
+      {
+        SelectOne(segment_id, segment_size, select_directions.get_param(segment_id));
+      }
+      else if (k != 0)
       {
         const auto direction = select_directions.get_param(segment_id);
 

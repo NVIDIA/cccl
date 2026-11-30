@@ -271,7 +271,7 @@ using segment_size_        = nvbench::type_list<uint32_t>;
 using out_offset_type_list = nvbench::type_list<uint32_t>;
 
 using small_segment_size_list = nvbench::enum_type_list<64, 128, 256, 512, 1024>;
-using small_k_list            = nvbench::enum_type_list<8, 16, 32, 128, 512, 1024>;
+using small_k_list            = nvbench::enum_type_list<1, 8, 16, 32, 128, 512, 1024>;
 
 NVBENCH_BENCH_TYPES(fixed_seg_size_topk_keys, NVBENCH_TYPE_AXES(key_type_list, small_segment_size_list, small_k_list))
   .set_name("small")
