@@ -65,6 +65,7 @@
 #include <cstdlib>
 #include <functional>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -805,6 +806,65 @@ public:
     pimpl->update_uncached_allocator(mv(uncached_allocator));
   }
 
+  /**
+   * @brief Allocate `size` bytes on `where` through one of the context's allocators
+   *
+   * This is a raw allocation: the context does not track who uses the memory.
+   * `cached` selects the allocator: true uses the context's current allocator
+   * (`get_allocator()`, by default one that recycles freed blocks), false its
+   * uncached allocator (`get_uncached_allocator()`).
+   *
+   * The allocator decides whether it can serve a raw allocation
+   * (`block_allocator_interface::allocation_is_stream_ordered`): an allocator
+   * that records allocation nodes in a CUDA graph cannot, since only work
+   * ordered after the node may use the memory, and `std::invalid_argument` is
+   * thrown.
+   *
+   * Like every STF operation the allocation is asynchronous with respect to the
+   * context: the events reported by the allocator, if any, have no consumer the
+   * context knows of, so they are registered as dangling events and joined by
+   * `fence()` and when the context is finalized.
+   *
+   * @return The allocated block (never null; throws `std::runtime_error` if the allocator fails)
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc        = raw_allocator(cached);
+    ::std::ptrdiff_t s = static_cast<::std::ptrdiff_t>(size);
+    event_list prereqs;
+    void* p = alloc.allocate(*this, where, s, prereqs);
+    if (p == nullptr)
+    {
+      _CCCL_THROW(::std::runtime_error, "allocation of " + ::std::to_string(size) + " bytes failed");
+    }
+    // If the events cannot be registered, the caller never sees the pointer: give the block back.
+    // Its allocation events are not registered, so it is released without them.
+    SCOPE(fail)
+    {
+      event_list none;
+      alloc.deallocate(*this, where, none, p, size);
+    };
+    register_raw_allocation_events(prereqs);
+    return p;
+  }
+
+  /**
+   * @brief Return a block obtained from `allocate()` to the same allocator
+   *
+   * `size`, `cached` and `where` must be those of the allocation. The memory
+   * must no longer be in use by work the context does not track, unless the
+   * allocator defers releases (the uncached allocator of a stackable scope
+   * does, until the scope is popped). The release is asynchronous with respect
+   * to the context, as the allocation is.
+   */
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc = raw_allocator(cached);
+    event_list prereqs;
+    alloc.deallocate(*this, where, prereqs, ptr, size);
+    register_raw_allocation_events(prereqs);
+  }
+
   void attach_allocator(block_allocator_untyped a)
   {
     pimpl->attach_allocator(mv(a));
@@ -879,6 +939,31 @@ public:
     return pimpl->track_dangling_events();
   }
 
+private:
+  // The allocator serving allocate() / deallocate(), checked to be able to do so
+  block_allocator_untyped& raw_allocator(bool cached)
+  {
+    auto& alloc = cached ? get_allocator() : get_uncached_allocator();
+    if (!alloc.allocation_is_stream_ordered(*this))
+    {
+      _CCCL_THROW(::std::invalid_argument,
+                  "the context's allocator (" + alloc.to_string()
+                    + ") is not stream-ordered and cannot serve a raw allocation; install a stream-ordered allocator "
+                      "(e.g. stream_adapter) or allocate from a stackable scope");
+    }
+    return alloc;
+  }
+
+  // Events of a raw allocation or release have no consumer the context knows of
+  void register_raw_allocation_events(event_list& prereqs)
+  {
+    if (!prereqs.empty() && track_dangling_events())
+    {
+      get_state().add_dangling_events(*this, prereqs);
+    }
+  }
+
+public:
   // protected:
   impl& get_state()
   {
