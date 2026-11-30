@@ -51,7 +51,7 @@ template <typename T>
 _CCCL_DEVICE_API __forceinline__ T warp_reduce_min_seed()
 {
   const auto lane = threadIdx.x % 32;
-  return static_cast<T>(2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u) - 1);
+  return static_cast<T>((2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u)) - 1);
 }
 
 template <int BlockSize, int Rounds, typename Action, typename T>

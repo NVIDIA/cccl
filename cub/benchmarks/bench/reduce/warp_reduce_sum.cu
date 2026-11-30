@@ -51,7 +51,7 @@ _CCCL_DEVICE_API __forceinline__ T warp_reduce_sum_seed()
 {
   const auto lane   = threadIdx.x % 32;
   const auto sample = [lane]() {
-    return 2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u) - 1;
+    return (2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u)) - 1;
   };
   if constexpr (::cuda::std::is_same_v<T, complex32> || ::cuda::std::is_same_v<T, complex64>)
   {
