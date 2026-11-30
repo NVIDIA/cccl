@@ -240,15 +240,18 @@ def load(
         plain layout and an unswizzled pointer for linear memory access.
         Its element type is one of the ten listed under
         :ref:`ThreadData <coop-thread-data>`. A register tensor, a tensor
-        with a runtime shape, a tensor in any other layout and any other
-        element type are rejected when the kernel is compiled. For unsigned
-        integers behind a ``cute.Pointer`` argument, pass ``dtype``.
+        with a runtime shape or stride, a tensor in any other layout and
+        any other element type are rejected when the kernel is compiled.
+        For unsigned integers behind a ``cute.Pointer`` argument or a
+        ``cute.make_tensor`` view, pass ``dtype``.
 
-        To access a compact row-major tensor in address order, pass
+        To access another compact tensor, such as a row-major one, in
+        address order, pass
         ``cute.make_tensor(tensor.iterator, cute.make_layout(n))``, where
-        ``n`` is ``cute.size(tensor)``. Keep any explicit ``dtype`` on ``load``
-        or ``store``. Otherwise, pass ``dtype=tensor.element_type`` because
-        the flat view reports unsigned integers as signed.
+        ``n`` is ``cute.size(tensor)``. Keep any explicit ``dtype`` on
+        ``load`` or ``store``. Otherwise, pass
+        ``dtype=tensor.element_type`` because the flat view reports
+        unsigned integers as signed.
 
         ``source`` must hold every element the call reads. A tensor that
         is too small is rejected when the kernel is compiled, as long as
