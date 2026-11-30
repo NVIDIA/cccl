@@ -5,31 +5,34 @@
 
 #include <cub/device/device_transform.cuh>
 
+#include <thrust/equal.h>
+
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/stream>
 
+#include <array>
 #include <sstream>
 
 #include "catch2_test_custom_streams.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 using namespace thrust::placeholders;
 
 template <typename F>
-void check_graph_nodes_with_different_streams(F call_cub_api)
+void check_graph_nodes_with_different_streams(const cuda::stream& stream, F call_cub_api)
 {
-  // create stream and begin capture
-  const cuda::stream stream = c2h::make_current_device_stream();
-  // REQUIRE(cudaStreamCreate(&stream) == cudaSuccess);
   REQUIRE(cudaStreamBeginCapture(stream.get(), cudaStreamCaptureModeGlobal) == cudaSuccess);
 
   // test various streams
   test_with_custom_streams(call_cub_api, stream);
 
   // end capture and check that we captured 1 node
-  cudaGraph_t graph;
-  REQUIRE(cudaGraphCreate(&graph, 0) == cudaSuccess);
+  cudaGraph_t graph{};
   REQUIRE(cudaStreamEndCapture(stream.get(), &graph) == cudaSuccess);
   size_t num_nodes = 0;
   REQUIRE(cudaGraphGetNodes(graph, nullptr, &num_nodes) == cudaSuccess);
@@ -42,7 +45,15 @@ void check_graph_nodes_with_different_streams(F call_cub_api)
   REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
   // tear down
+  REQUIRE(cudaGraphExecDestroy(exec) == cudaSuccess);
   REQUIRE(cudaGraphDestroy(graph) == cudaSuccess);
+}
+
+template <typename F>
+void check_graph_nodes_with_different_streams(F call_cub_api)
+{
+  const auto stream = c2h::make_current_device_stream();
+  check_graph_nodes_with_different_streams(stream, call_cub_api);
 }
 
 CUB_TEST("DeviceTransform::Transform custom stream", "[device][transform]", CUB_SMALL)
@@ -51,13 +62,19 @@ CUB_TEST("DeviceTransform::Transform custom stream", "[device][transform]", CUB_
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
   const cuda::constant_iterator<type> a{13};
   const cuda::counting_iterator<type> b{42};
-  c2h::device_vector<type> result(num_items, thrust::no_init);
+  const auto stream = c2h::make_current_device_stream();
+  auto result       = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  check_graph_nodes_with_different_streams([&](const auto& streamish) {
-    cub::DeviceTransform::Transform(cuda::std::make_tuple(a, b), result.begin(), num_items, _1 + _2, streamish);
+  check_graph_nodes_with_different_streams(stream, [&](const auto& streamish) {
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceTransform::Transform(cuda::std::make_tuple(a, b), result.data(), num_items, _1 + _2, streamish));
   });
 
-  CHECK(thrust::equal(result.begin(), result.end(), cuda::counting_iterator<type>{42 + 13}));
+  CHECK(thrust::equal(c2h::device_policy.on(stream.get()),
+                      result.data(),
+                      result.data() + num_items,
+                      cuda::counting_iterator<type>{42 + 13}));
 }
 
 CUB_TEST("DeviceTransform::Transform (single argument) custom stream", "[device][transform]", CUB_SMALL)
@@ -65,13 +82,17 @@ CUB_TEST("DeviceTransform::Transform (single argument) custom stream", "[device]
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
   cuda::counting_iterator<type> a{42};
-  c2h::device_vector<type> result(num_items, thrust::no_init);
+  const auto stream = c2h::make_current_device_stream();
+  auto result       = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  check_graph_nodes_with_different_streams([&](const auto& streamish) {
-    cub::DeviceTransform::Transform(a, result.begin(), num_items, _1 + 13, streamish);
+  check_graph_nodes_with_different_streams(stream, [&](const auto& streamish) {
+    REQUIRE(cudaSuccess == cub::DeviceTransform::Transform(a, result.data(), num_items, _1 + 13, streamish));
   });
 
-  CHECK(thrust::equal(result.begin(), result.end(), cuda::counting_iterator<type>{42 + 13}));
+  CHECK(thrust::equal(c2h::device_policy.on(stream.get()),
+                      result.data(),
+                      result.data() + num_items,
+                      cuda::counting_iterator<type>{42 + 13}));
 }
 
 CUB_TEST("DeviceTransform::Generate custom stream", "[device][transform]", CUB_SMALL)
@@ -183,15 +204,16 @@ struct get_thread_id
 
 CUB_TEST("DeviceTransform::Transform can be tuned", "[reduce][device]", CUB_SMALL)
 {
-  c2h::device_vector<unsigned> result(3 * 8, thrust::no_init);
+  const auto stream = c2h::default_stream_ref();
+  const auto device = c2h::current_device();
+  auto result       = c2h::make_device_buffer<unsigned>(stream, device, 3 * 8, cuda::no_init);
 
   auto env = cuda::execution::tune(my_policy_selector{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  const c2h::device_vector<unsigned> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
-  REQUIRE(result == expected);
+  const std::array<unsigned, 24> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
+  REQUIRE_THAT(result, c2h::Equals(stream, expected));
 }
 
 // only change the block size and keep all other defaults
@@ -208,40 +230,40 @@ struct my_policy_transformer
 
 CUB_TEST("DeviceTransform::Transform tuning can be modified", "[transform][device]", CUB_SMALL)
 {
-  const c2h::device_vector<unsigned> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
+  const auto stream = c2h::default_stream_ref();
+  const auto device = c2h::current_device();
+  const std::array<unsigned, 24> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
 
   // the default tuning must not already produce the thread id pattern of the transformed policy (blocks of 8 threads),
   // otherwise the test passes vacuously
   {
-    c2h::device_vector<unsigned> default_result(expected.size(), thrust::no_init);
+    auto default_result = c2h::make_device_buffer<unsigned>(stream, device, expected.size(), cuda::no_init);
     REQUIRE(cudaSuccess
             == cub::DeviceTransform::Transform(
               cuda::std::tuple{}, default_result.data(), default_result.size(), get_thread_id{}));
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
-    REQUIRE(default_result != expected);
+    std::array<unsigned, 24> actual{};
+    c2h::copy_to_host(stream, default_result, actual);
+    REQUIRE(actual != expected);
   }
 
-  c2h::device_vector<unsigned> result(expected.size(), thrust::no_init);
-  auto env = cuda::execution::tune(my_policy_transformer{});
+  auto result = c2h::make_device_buffer<unsigned>(stream, device, expected.size(), cuda::no_init);
+  auto env    = cuda::execution::tune(my_policy_transformer{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  REQUIRE(result == expected);
+  REQUIRE_THAT(result, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceTransform::Transform can be tuned with custom stream", "[reduce][device]", CUB_SMALL)
 {
-  c2h::device_vector<unsigned> result(3 * 8, thrust::no_init);
-
   const cuda::stream stream = c2h::make_current_device_stream();
+  auto result               = c2h::make_device_buffer<unsigned>(stream, 3 * 8, cuda::no_init);
   auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(my_policy_selector{})};
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
-  stream.sync();
 
-  const c2h::device_vector<unsigned> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
-  REQUIRE(result == expected);
+  const std::array<unsigned, 24> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
+  REQUIRE_THAT(result, c2h::Equals(stream, expected));
 }
 
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
