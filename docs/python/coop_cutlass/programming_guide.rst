@@ -24,6 +24,9 @@ This program computes the running sum of 512 integers with one block of 128
 threads. Each thread loads four items, the block computes the running sum
 across all of them, and each thread stores its four results:
 
+`Full example on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/prefix_sum.py>`__
+
 .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/prefix_sum.py
    :language: python
 
@@ -74,8 +77,8 @@ More than one block
 This kernel runs the scan of the first program on a grid of blocks, where
 each block computes the running sum of its own :term:`tile`:
 
-:download:`Download the full example and test
-<../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`
+`Full example and test on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`__
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py
    :language: python
