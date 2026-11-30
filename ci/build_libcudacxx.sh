@@ -27,4 +27,7 @@ if $upload_test_artifacts; then
   run_command "📦  Packaging test artifacts" "${ci_dir}/upload_libcudacxx_test_artifacts.sh"
 fi
 
+# TEMPORARY: size of the sccache server log. Remove before merge.
+echo "SCCACHELOG $(stat -c '%s %n' /tmp/sccache.*.log 2>/dev/null | tr '\n' ' ')"
+
 print_time_summary
