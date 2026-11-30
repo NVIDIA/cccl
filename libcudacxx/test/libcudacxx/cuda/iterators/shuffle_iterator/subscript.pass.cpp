@@ -51,7 +51,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_wide_bijection()
   for (int i = 0; i < 5; ++i)
   {
     assert(bijection(static_cast<Index>(i)) == expected[i]);
-    assert(iter[i] == expected[i]);
+    assert(iter[static_cast<typename decltype(iter)::difference_type>(i)] == expected[i]);
   }
   return true;
 }
@@ -81,7 +81,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_full_byte_bijection()
   cuda::shuffle_iterator iter{bijection};
   for (int i = 0; i < count; ++i)
   {
-    assert(iter[i] == (i ^ byte_bijection<Index>::half_domain));
+    assert(iter[static_cast<typename decltype(iter)::difference_type>(i)] == (i ^ byte_bijection<Index>::half_domain));
   }
   return true;
 }
@@ -98,7 +98,7 @@ TEST_HOST_DEVICE_FUNC void test_feistel()
       bool seen[127] = {};
       for (int i = 0; i < n; ++i)
       {
-        int value = iter[i];
+        int value = iter[static_cast<decltype(iter)::difference_type>(i)];
         assert(value >= 0 && value < n);
         assert(!seen[value]);
         seen[value] = true;
