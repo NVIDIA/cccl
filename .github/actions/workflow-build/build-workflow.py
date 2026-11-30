@@ -537,7 +537,7 @@ def generate_dispatch_job_runner(matrix_job, job_type):
         return runner_config["cpu"].format(
             os=runner_os,
             cpu=cpu,
-            cpu_runner=matrix_job.get("cpu_runner") or job_info["cpu_runner"],
+            cpu_runner=job_info["cpu_runner"],
         )
 
     gpu = get_gpu(matrix_job["gpu"])
@@ -679,8 +679,6 @@ def generate_dispatch_job_origin(matrix_job, job_type):
 
     if not job_info["gpu"]:
         del origin_job["gpu"]
-    else:
-        origin_job.pop("cpu_runner", None)
 
     # Replace some of the clunkier tags with a summary-friendly version:
     if "cxx" in origin_job:
@@ -1232,20 +1230,6 @@ def validate_tags(matrix_job, ignore_required=False):
                 raise Exception(
                     error_message_with_matrix_job(
                         matrix_job, f"Unknown gpu '{matrix_job['gpu']}'"
-                    )
-                )
-
-    if "cpu_runner" in matrix_job:
-        cpu_runners = (
-            matrix_job["cpu_runner"]
-            if isinstance(matrix_job["cpu_runner"], list)
-            else [matrix_job["cpu_runner"]]
-        )
-        for cpu_runner in cpu_runners:
-            if cpu_runner not in matrix_yaml["cpu_runners"]:
-                raise Exception(
-                    error_message_with_matrix_job(
-                        matrix_job, f"Unknown cpu_runner '{cpu_runner}'"
                     )
                 )
 
