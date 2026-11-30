@@ -38,6 +38,8 @@ Top-level keys
      - Project definitions: supported standards, display name, and ``job_map`` expansions.
    * - ``gpus``
      - GPU runner pools and their ``sm`` value.
+   * - ``cpu_runners``
+     - CPU runner sizes (e.g. ``cpu16``, ``cpu32m``).
    * - ``tags``
      - The fields a job entry accepts, with ``required`` flags and defaults.
 
@@ -98,6 +100,9 @@ Current defaults for all tags are defined in the ``tags`` section of ``ci/matrix
      - C++ standard. Accepts an integer or the ``all`` / ``min`` / ``max`` / ``minmax`` shortcuts.
    * - ``cpu``
      - CPU architecture (``amd64``, ``arm64``).
+   * - ``cpu_runner``
+     - CPU runner size from ``cpu_runners`` for the entry's CPU-only jobs. Defaults to the job
+       type's ``cpu_runner``.
    * - ``gpu``
      - GPU runner type from ``gpus``.
    * - ``sm``
@@ -116,7 +121,7 @@ Current defaults for all tags are defined in the ``tags`` section of ``ci/matrix
 Computed internally, not user-specified:
 
 - ``needs`` — defined in the ``jobs`` section. A ``test`` entry auto-generates its ``build`` producer.
-- ``gpu`` requirement, CPU runner ``cores``, ``cuda_ext``, ``name``, and ``invoke`` script details - also taken from the ``jobs`` section.
+- ``gpu`` requirement, default ``cpu_runner``, ``cuda_ext``, ``name``, and ``invoke`` script details - also taken from the ``jobs`` section.
 - ``force_producer_ctk`` — set in the ``jobs`` section to pin a producer build's CTK independent
   of the consumer's ``ctk`` tag. Used mainly for python packaging special cases.
 

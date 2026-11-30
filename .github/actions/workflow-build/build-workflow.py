@@ -293,7 +293,7 @@ def get_runner_label_config():
     """Return the runner label templates from matrix.yaml, with defaults."""
     runner_labels = matrix_yaml.get("runner_labels", {})
     return {
-        "cpu": runner_labels.get("cpu", "{os}-{cpu}-cpu{cores}"),
+        "cpu": runner_labels.get("cpu", "{os}-{cpu}-{cpu_runner}"),
         "gpu": runner_labels.get(
             "gpu", "{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}"
         ),
@@ -344,8 +344,13 @@ def get_job_type_info(job):
         result["name"] = job.capitalize()
     if "gpu" not in result:
         result["gpu"] = False
-    if "cores" not in result:
-        result["cores"] = 16
+    if "cpu_runner" not in result:
+        result["cpu_runner"] = "cpu16"
+    if result["cpu_runner"] not in matrix_yaml["cpu_runners"]:
+        raise Exception(
+            f"Unknown cpu_runner '{result['cpu_runner']}' for job '{job}'. "
+            f"Valid options are: {', '.join(matrix_yaml['cpu_runners'])}"
+        )
     if "force_producer_ctk" in result:
         result["force_producer_ctk"] = canonicalize_ctk_version(
             result["force_producer_ctk"]
@@ -530,7 +535,9 @@ def generate_dispatch_job_runner(matrix_job, job_type):
     job_info = get_job_type_info(job_type)
     if not job_info["gpu"]:
         return runner_config["cpu"].format(
-            os=runner_os, cpu=cpu, cores=job_info["cores"]
+            os=runner_os,
+            cpu=cpu,
+            cpu_runner=matrix_job.get("cpu_runner") or job_info["cpu_runner"],
         )
 
     gpu = get_gpu(matrix_job["gpu"])
@@ -672,6 +679,8 @@ def generate_dispatch_job_origin(matrix_job, job_type):
 
     if not job_info["gpu"]:
         del origin_job["gpu"]
+    else:
+        origin_job.pop("cpu_runner", None)
 
     # Replace some of the clunkier tags with a summary-friendly version:
     if "cxx" in origin_job:
@@ -1223,6 +1232,20 @@ def validate_tags(matrix_job, ignore_required=False):
                 raise Exception(
                     error_message_with_matrix_job(
                         matrix_job, f"Unknown gpu '{matrix_job['gpu']}'"
+                    )
+                )
+
+    if "cpu_runner" in matrix_job:
+        cpu_runners = (
+            matrix_job["cpu_runner"]
+            if isinstance(matrix_job["cpu_runner"], list)
+            else [matrix_job["cpu_runner"]]
+        )
+        for cpu_runner in cpu_runners:
+            if cpu_runner not in matrix_yaml["cpu_runners"]:
+                raise Exception(
+                    error_message_with_matrix_job(
+                        matrix_job, f"Unknown cpu_runner '{cpu_runner}'"
                     )
                 )
 
