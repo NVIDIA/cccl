@@ -293,7 +293,7 @@ def get_runner_label_config():
     """Return the runner label templates from matrix.yaml, with defaults."""
     runner_labels = matrix_yaml.get("runner_labels", {})
     return {
-        "cpu": runner_labels.get("cpu", "{os}-{cpu}-{cpu_runner}"),
+        "cpu": runner_labels.get("cpu", "{os}-{cpu}-{runner_size}"),
         "gpu": runner_labels.get(
             "gpu", "{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}"
         ),
@@ -344,12 +344,12 @@ def get_job_type_info(job):
         result["name"] = job.capitalize()
     if "gpu" not in result:
         result["gpu"] = False
-    if "cpu_runner" not in result:
-        result["cpu_runner"] = "cpu16"
-    if result["cpu_runner"] not in matrix_yaml["cpu_runners"]:
+    if "runner_size" not in result:
+        result["runner_size"] = "cpu16"
+    if result["runner_size"] not in matrix_yaml["runner_sizes"]:
         raise Exception(
-            f"Unknown cpu_runner '{result['cpu_runner']}' for job '{job}'. "
-            f"Valid options are: {', '.join(matrix_yaml['cpu_runners'])}"
+            f"Unknown runner_size '{result['runner_size']}' for job '{job}'. "
+            f"Valid options are: {', '.join(matrix_yaml['runner_sizes'])}"
         )
     if "force_producer_ctk" in result:
         result["force_producer_ctk"] = canonicalize_ctk_version(
@@ -537,7 +537,7 @@ def generate_dispatch_job_runner(matrix_job, job_type):
         return runner_config["cpu"].format(
             os=runner_os,
             cpu=cpu,
-            cpu_runner=job_info["cpu_runner"],
+            runner_size=job_info["runner_size"],
         )
 
     gpu = get_gpu(matrix_job["gpu"])
