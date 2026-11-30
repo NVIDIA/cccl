@@ -6403,7 +6403,7 @@ UNITTEST("guard translate delay backoff remember")
     };
     EXPECT(stale == 7);
 
-    const int fresh = remember(&last)->*[&]() {
+    const int fresh = remember(&last)->*[&] {
       return 9;
     };
     const int served = remember(&last)->*[&]() -> int {

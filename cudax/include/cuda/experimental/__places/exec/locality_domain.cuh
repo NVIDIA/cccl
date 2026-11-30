@@ -480,7 +480,7 @@ public:
         // carry on rather than abort a stack that is already unwinding.
         SCOPE(exit)
         {
-          sump::notify->*[&]() {
+          sump::notify->*[&] {
             cuda_try(cuDevicePrimaryCtxRelease(device));
           };
         };

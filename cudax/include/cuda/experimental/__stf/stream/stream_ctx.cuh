@@ -570,19 +570,19 @@ public:
     {
       if (startEvent)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(startEvent);
         };
       }
       if (stopEvent)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(stopEvent);
         };
       }
       if (prev_device != 0)
       {
-        sump::abort->*[&]() {
+        sump::abort->*[&] {
           cuda_try<cudaSetDevice>(prev_device);
         };
       }
@@ -870,7 +870,7 @@ UNITTEST("logical_data_untyped moveable")
       // Unregister memory before owner deletes it on failure.
       SCOPE(fail)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaHostUnregister>(h_addr);
         };
       };

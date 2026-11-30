@@ -511,7 +511,7 @@ public:
             {
               if (dummy_graph != nullptr)
               {
-                sump::notify->*[&]() {
+                sump::notify->*[&] {
                   cuda_try<cudaGraphDestroy>(dummy_graph);
                 };
               }
@@ -555,7 +555,7 @@ public:
         {
           if (graph_owned_by_us)
           {
-            sump::notify->*[&]() {
+            sump::notify->*[&] {
               cuda_try<cudaGraphDestroy>(graph);
             };
           }

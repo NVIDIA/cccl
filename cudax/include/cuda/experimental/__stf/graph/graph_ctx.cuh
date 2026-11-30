@@ -106,7 +106,7 @@ public:
       // free leaks it and is reported, it cannot become a second exception.
       SCOPE(fail)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaFreeHost>(result);
         };
       };
@@ -121,7 +121,7 @@ public:
         cuda_try(cudaMalloc(&result, s));
         SCOPE(fail)
         {
-          sump::notify->*[&]() {
+          sump::notify->*[&] {
             cuda_try<cudaFree>(result);
           };
         };
@@ -617,7 +617,7 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[]() {};
+      host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
@@ -678,7 +678,7 @@ private:
     auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
       if (*pGraphExec)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaGraphExecDestroy>(*pGraphExec);
         };
       }
@@ -705,7 +705,7 @@ private:
     auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
       if (*pGraph)
       {
-        sump::notify->*[&]() {
+        sump::notify->*[&] {
           cuda_try<cudaGraphDestroy>(*pGraph);
         };
       }

@@ -50,7 +50,7 @@ int main()
   _CCCL_ASSERT(order == 2, "SCOPE guards must run despite C headers");
 
   // The qualified policy: `sump::abort` is the sink even with the C library's abort in scope.
-  const int v = sump::abort->*[&]() {
+  const int v = sump::abort->*[&] {
     return 42;
   };
   _CCCL_ASSERT(v == 42, "sump::abort must compile and pass the value through");

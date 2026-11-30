@@ -1132,7 +1132,7 @@ public:
   {
     if (place_.get_impl())
     {
-      sump::abort->*[&]() {
+      sump::abort->*[&] {
         place_.get_impl()->deactivate(prev_, idx_);
       };
     }
@@ -1159,7 +1159,7 @@ public:
       if (place_.get_impl())
       {
         // This operator is noexcept, so a throwing deactivate() would terminate without a report.
-        sump::abort->*[&]() {
+        sump::abort->*[&] {
           place_.get_impl()->deactivate(prev_, idx_);
         };
       }
@@ -1206,7 +1206,7 @@ public:
   {
     if (place_.get_impl())
     {
-      sump::abort->*[&]() {
+      sump::abort->*[&] {
         place_.get_impl()->deactivate(prev_, idx_);
       };
       place_ = exec_place(); // Mark as inactive
@@ -1519,14 +1519,14 @@ _CCCL_HOST_API inline exec_place exec_place::device(int devid)
 UNITTEST("exec_place ->* operator")
 {
   const exec_place e = exec_place::device(0);
-  e->*[]() {
+  e->*[] {
     const int current_dev = cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
 
   // Ensure the ->* operator works with a const exec place
   const exec_place ce = exec_place::device(0);
-  ce->*[]() {
+  ce->*[] {
     const int current_dev = cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
