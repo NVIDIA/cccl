@@ -59,11 +59,11 @@ void check_three_way_partition_output(
 
   const std::array<int, 5> expected_small{0, 2, 3, 5, 2};
   const std::array<int, 2> expected_unselected{9, 8};
-  std::array<int, 5> small{};
+  std::array<int, 5> h_small_out{};
   std::array<int, 2> unselected{};
-  c2h::copy_to_host(stream, d_small_out.first(small.size()), small);
+  c2h::copy_to_host(stream, d_small_out.first(h_small_out.size()), h_small_out);
   c2h::copy_to_host(stream, d_unselected_out.first(unselected.size()), unselected);
-  REQUIRE(small == expected_small);
+  REQUIRE(h_small_out == expected_small);
   REQUIRE(c2h::read_single(stream, d_large_out.first(1)) == 81);
   REQUIRE(unselected == expected_unselected);
 }
