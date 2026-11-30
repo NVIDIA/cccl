@@ -38,7 +38,12 @@ runs:
         retries: 2
         script: |
           const collect = require(process.env.COLLECTOR_PATH);
-          await collect({ github, context, core });
+          await collect({
+            github, context, core,
+            runId: process.env.RUN_ID,
+            pullNumber: process.env.PR_NUMBER,
+            outputDir: '/tmp/ci-logs',
+          });
 
     - name: Prepare analysis environment
       shell: bash --noprofile --norc -euo pipefail {0}

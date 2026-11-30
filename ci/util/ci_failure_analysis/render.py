@@ -167,14 +167,6 @@ def load_analysis_context(analysis_file):
         )
     # None means the collector could not read GitHub's list of failed jobs at all.
     unlisted_failed_job_count = context["unlisted_failed_job_count"]
-    if unlisted_failed_job_count is not None and (
-        not isinstance(unlisted_failed_job_count, int)
-        or isinstance(unlisted_failed_job_count, bool)
-        or unlisted_failed_job_count < 0
-    ):
-        raise ValidationError(
-            "unlisted_failed_job_count must be null or a non-negative integer"
-        )
     analysis_skipped = context["analysis_skipped"]
     if not isinstance(analysis_skipped, bool):
         raise ValidationError("analysis_skipped must be a boolean")
@@ -221,11 +213,11 @@ def select_evidence_lines(group, limit=3):
 
 
 def missing_logs_notice(
-    missing_log_job_count,
-    failed_job_count,
-    analysis_skipped=False,
-    unlisted_failed_job_count=0,
-):
+    missing_log_job_count: int,
+    failed_job_count: int,
+    analysis_skipped: bool = False,
+    unlisted_failed_job_count: int | None = 0,
+) -> str | None:
     notices = []
     if analysis_skipped:
         notices.append(

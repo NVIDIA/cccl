@@ -3,17 +3,21 @@
 
 // Collects the evidence that the AI triage reads about a workflow run's failed jobs.
 //
-// Inputs (environment variables):
-//   RUN_ID      the workflow run to examine
-//   PR_NUMBER   the pull request whose diff to collect; may be empty
+// Arguments:
+//   github, context, core   as actions/github-script provides them
+//   runId                   the workflow run to examine
+//   pullNumber              the pull request whose diff to collect; may be empty
+//   outputDir               the directory to write to; emptied first
 //
-// Outputs:
-//   /tmp/ci-logs/run.json       GitHub's record of the run
-//   /tmp/ci-logs/jobs.json      the failed jobs, with their annotations and log paths
-//   /tmp/ci-logs/job-<ID>.log   each failed job's log
-//   /tmp/ci-logs/pr.diff        the pull request's diff
-//   has_evidence                step output: whether any log or annotation was collected
-//   unlisted_failed_job_count   step output: failed jobs that jobs.json does not list
+// Files written to outputDir:
+//   run.json       GitHub's record of the run
+//   jobs.json      the failed jobs, with their annotations and log paths
+//   job-<ID>.log   each failed job's log
+//   pr.diff        the pull request's diff
+//
+// Step outputs:
+//   has_evidence                whether any log or annotation was collected
+//   unlisted_failed_job_count   failed jobs that jobs.json does not list
 
 'use strict';
 
@@ -43,14 +47,13 @@ const JOBS = `
     } } }
   }`;
 
-module.exports = async ({ github, context, core }, dir = '/tmp/ci-logs') => {
-  const { RUN_ID: runId, PR_NUMBER: pullNumber } = process.env;
-  if (!/^[1-9][0-9]*$/.test(runId)) throw new Error('RUN_ID must be a positive integer');
+module.exports = async ({ github, context, core, runId, pullNumber, outputDir }) => {
+  if (!/^[1-9][0-9]*$/.test(runId)) throw new Error('runId must be a positive integer');
   const { owner, repo } = context.repo;
-  const save = (name, text) => fs.writeFileSync(`${dir}/${name}`, text);
+  const save = (name, text) => fs.writeFileSync(`${outputDir}/${name}`, text);
   // Empty the directory first, so that it holds only this run's evidence.
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
+  fs.rmSync(outputDir, { recursive: true, force: true });
+  fs.mkdirSync(outputDir, { recursive: true });
 
   // The triage runs next in the same job, under the same time limit, so stop sending
   // requests after ten minutes.
@@ -147,7 +150,7 @@ module.exports = async ({ github, context, core }, dir = '/tmp/ci-logs') => {
     try {
       const log = await rest(github.rest.actions.downloadJobLogsForWorkflowRun, { job_id: job.id });
       save(`job-${job.id}.log`, log);
-      job.log_path = `${dir}/job-${job.id}.log`;
+      job.log_path = `${outputDir}/job-${job.id}.log`;
     } catch (error) {
       core.warning(`Unable to collect logs for job ${job.id}; continuing with job metadata. (${error.message})`);
     }
