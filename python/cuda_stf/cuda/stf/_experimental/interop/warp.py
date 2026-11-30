@@ -376,6 +376,10 @@ class _ScopeAllocator:
     after the graph has launched); a later free from Warp, e.g. a temporary
     dropped after the scope or at graph destruction, is ignored."""
 
+    # Warp: this allocator also serves the allocations of Warp's native code while a stream is
+    # capturing (sort, BVH and hash-grid temporaries)
+    serves_capture_allocations = True
+
     _ctxs = []  # (ctx, scope id) of the open scopes, innermost last
     _owner = {}  # ptr -> (ctx, scope id, size) for live STF allocations
     _builtin = {}  # ptr -> Warp's own allocator, for allocations made outside a capture
