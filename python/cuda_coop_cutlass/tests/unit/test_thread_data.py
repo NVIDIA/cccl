@@ -351,6 +351,16 @@ def test_checked_host_casts(factory, value):
             ThreadData.from_values(value).to_tensor_ssa(dtype=dtype)
 
 
+def test_constructors_narrow_typed_cute_constants():
+    value = Int32(300)
+    data = ThreadData.from_fn(1, lambda _: value, dtype=np.uint8)
+    adapted = ThreadData.from_payload(
+        ThreadData.from_values(value), dtype=np.uint8
+    )
+    assert int(data[0]) == 44
+    assert int(adapted[0]) == 44
+
+
 @pytest.mark.parametrize("export", ["to_tensor_ssa", "to_register_tensor"])
 @pytest.mark.parametrize("value", [-1, np.int32(-1)])
 def test_declared_host_item_must_fit_explicit_export_dtype(export, value):

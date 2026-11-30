@@ -806,8 +806,11 @@ class ThreadData:
             that index and may build it from CuTe values.
         dtype : type, optional
             Element type. Each item is cast to it, which makes ``from_fn``
-            the way to change a payload's element type. Host numbers must
-            fit the selected numeric type after any truncation to integer.
+            the way to change a payload's element type. Python and NumPy
+            numbers must fit the selected type after any truncation to
+            integer. Typed CuTe scalars use CuTe casts, even when built
+            from a Python constant. For example, casting
+            ``cutlass.Int32(300)`` to ``cutlass.Uint8`` gives 44.
 
         Returns
         -------
@@ -1006,7 +1009,8 @@ class ThreadData:
         dtype : type, optional
             Dtype for conversion. For an existing ``ThreadData`` with dtype
             metadata, this must match that dtype; this method does not recast
-            an already typed payload.
+            an already typed payload. Items in a ``ThreadData`` without
+            dtype metadata follow the cast rules of :meth:`from_fn`.
 
         Returns
         -------
@@ -1174,9 +1178,10 @@ class ThreadData:
         dtype : type, optional
             Element type of the result, a CUTLASS or NumPy numeric type.
             Left out, it is ``like.dtype`` when ``like`` is given and this
-            payload's ``dtype`` otherwise. Host numbers must fit the output
-            type. CuTe scalar expressions use device casts. A payload
-            with no ``dtype`` needs ``dtype`` or ``like``.
+            payload's ``dtype`` otherwise. Python and NumPy numbers must
+            fit the output type. Typed CuTe scalars use CuTe casts even
+            when built from a Python constant. A payload with no ``dtype``
+            needs ``dtype`` or ``like``.
         shape : int or tuple, optional
             Shape of the result. It is made of positive Python integers,
             may be nested, and holds exactly ``items_per_thread`` items.
