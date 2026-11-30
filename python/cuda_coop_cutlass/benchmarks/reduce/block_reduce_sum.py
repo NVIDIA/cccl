@@ -85,6 +85,10 @@ def bench_block_reduce_sum(state: bench.State):
         block_size=state.get_int64("BlockSize"),
         rounds=128,
         grid_size=1 if latency else None,
+        # Emit .maxntid, as nvcc does for CUB's __launch_bounds__ kernels.
+        # Under CuTe's default .reqntid, ptxas 13.4 if-converts the raking
+        # warp's region into predicated loads in every warp.
+        bound_threads=True,
     )
 
 
