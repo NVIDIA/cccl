@@ -3,6 +3,7 @@
 
 #include <cub/block/block_reduce.cuh>
 
+#include <cuda/ptx>
 #include <cuda/std/type_traits>
 
 #include <cuda_runtime_api.h>
@@ -71,12 +72,41 @@ struct benchmark_op_t
   }
 };
 
+template <int Rounds, typename T, typename Action>
+_CCCL_DEVICE_API __forceinline__ T block_reduce_sum_rounds(T seed, Action action)
+{
+  T data         = seed;
+  T contribution = seed;
+  for (int i = 0; i < Rounds; ++i)
+  {
+    const T sum = action(data);
+    // Only thread zero owns the sum. Other threads reuse their seed for round two, then alternate its sign.
+    data         = threadIdx.x == 0 ? sum : contribution;
+    contribution = static_cast<T>(-contribution);
+  }
+  return data;
+}
+
+template <typename T>
+_CCCL_DEVICE_API __forceinline__ T block_reduce_sum_seed()
+{
+  const auto lane = threadIdx.x % 32;
+  return static_cast<T>((2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u)) - 1);
+}
+
+template <int BlockSize, int Rounds, typename Action, typename T>
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void block_reduce_sum_kernel(const Action action)
+{
+  // The carried sum stays within [-2 * BlockSize + 1, 2 * BlockSize - 1]; int8_t wraps for blocks of 128 or more.
+  sink(block_reduce_sum_rounds<Rounds>(block_reduce_sum_seed<T>(), action));
+}
+
 template <typename T, int BlockSize, cub::BlockReduceAlgorithm Algorithm>
 void run_block_reduce(nvbench::state& state)
 {
   using action_t              = benchmark_op_t<BlockSize, Algorithm>;
   constexpr int unroll_factor = 128; // compromise between compile time and noise
-  const auto& kernel          = benchmark_kernel<BlockSize, unroll_factor, action_t, T, false>;
+  const auto& kernel          = block_reduce_sum_kernel<BlockSize, unroll_factor, action_t, T>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, BlockSize, 0));
