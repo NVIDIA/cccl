@@ -336,12 +336,14 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
     REQUIRE(c2h::host_vector<key_type>(keys.selector ? d_in : d_out) == expected);
   }
 
+  // An empty sort launches nothing, keeps the keys, and resets the partition views.
   num_segments = 0;
+  thrust::fill(d_out.begin(), d_out.end(), key_type{-99});
   REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
   REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
-  REQUIRE(cudaMemcpy(offsets.data(), result.bin_offsets, offsets.size() * sizeof(unsigned), cudaMemcpyDeviceToHost)
-          == cudaSuccess);
-  REQUIRE(offsets == c2h::host_vector<unsigned>(capacities::size + 2, 0));
+  REQUIRE(result.bin_offsets == nullptr);
+  REQUIRE(result.segment_ids == nullptr);
+  REQUIRE(c2h::host_vector<key_type>(d_out) == c2h::host_vector<key_type>(input.size(), key_type{-99}));
 }
 
 CUB_TEST("LRB partition storage is capped at one window", "[segmented][sort][device]", CUB_SMALL)

@@ -158,7 +158,7 @@ struct sort_kernel_list_t
 };
 
 // All bins share one queue of window-local segment IDs. Dispatch reuses this storage for each window.
-// After the sort completes, these views describe the final window.
+// After the sort completes, these views describe the final window. An empty sort launches nothing and resets them.
 struct partition_result
 {
   unsigned* bin_offsets{}; // Bounded bin count + 2 offsets, including overflow's end.

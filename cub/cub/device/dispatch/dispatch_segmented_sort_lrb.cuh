@@ -377,8 +377,9 @@ _CCCL_HOST_API cudaError_t dispatch(
       }
       if (!num_segments || !num_items)
       {
-        // Publish empty bin offsets even when there are no keys to sort.
-        return partition(allocations[0], partition_bytes, begins, ends, 0);
+        // Nothing to sort. Launch nothing, like the other CUB dispatches, and leave no views into the workspace.
+        result = {};
+        return cudaSuccess;
       }
       const auto policy        = segmented_sort::policy_selector_from_types<Key, NullType>{}(cc).large_segment;
       const int passes         = ::cuda::ceil_div(int{sizeof(Key) * 8}, policy.radix_bits);
