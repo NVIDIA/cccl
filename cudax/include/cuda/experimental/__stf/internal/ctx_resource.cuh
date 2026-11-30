@@ -95,6 +95,12 @@ public:
     resources.push_back(mv(r));
   }
 
+  //! Whether the set holds no resource
+  bool empty() const noexcept
+  {
+    return resources.empty();
+  }
+
   //! Release all resources asynchronously
   void release(cudaStream_t stream)
   {

@@ -366,6 +366,49 @@ void test_concurrent_add_resource()
   ctx.finalize();
   EXPECT(released.load() == nthreads * per_thread);
 }
+
+// A blocking resource that adds another one to its context when it is released
+class chained_probe : public ctx_resource
+{
+public:
+  chained_probe(graph_ctx* ctx, ::std::atomic<int>* released, int remaining)
+      : ctx_(ctx)
+      , released_(released)
+      , remaining_(remaining)
+  {}
+
+  bool release_is_blocking() const noexcept override
+  {
+    return true;
+  }
+
+  void release(cudaStream_t) noexcept override
+  {
+    ++*released_;
+    if (remaining_ > 0)
+    {
+      ctx_->add_resource(::std::make_shared<chained_probe>(ctx_, released_, remaining_ - 1));
+    }
+  }
+
+private:
+  graph_ctx* ctx_;
+  ::std::atomic<int>* released_;
+  int remaining_;
+};
+
+// Resources added while the context releases its resources are released too, and no release
+// runs with the lock of the resources held (adding a resource from a release would deadlock)
+void test_add_resource_during_release()
+{
+  constexpr int chain = 4;
+  ::std::atomic<int> released{0};
+
+  graph_ctx ctx;
+  ctx.add_resource(::std::make_shared<chained_probe>(&ctx, &released, chain - 1));
+  ctx.finalize();
+  EXPECT(released.load() == chain);
+}
 } // namespace
 
 int main()
@@ -379,4 +422,5 @@ int main()
   test_scope_allocator_host_memory();
   test_async_ctx_refuses_blocking_resource();
   test_concurrent_add_resource();
+  test_add_resource_during_release();
 }

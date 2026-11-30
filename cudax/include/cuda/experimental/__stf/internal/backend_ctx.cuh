@@ -648,25 +648,31 @@ protected:
     // Release context resources using the provided stream
     void release_ctx_resources(cudaStream_t stream)
     {
-      // The lock is not held while the resources are released: a blocking release waits for the
-      // work of the context, and that work (a host task) must not wait for the lock in turn.
-      ctx_resource_set pending;
+      // A blocking release waits for the work of the context, and that work (a host task) must
+      // not wait for the lock in turn: resources are only released outside the lock. Resources
+      // may be added in the meantime, so this repeats until none is left.
+      for (;;)
       {
-        auto guard = ::std::scoped_lock(ctx_resources_mutex);
-        pending    = ctx_resources.export_resources();
+        ctx_resource_set pending;
+        {
+          auto guard = ::std::scoped_lock(ctx_resources_mutex);
+          if (ctx_resources.empty())
+          {
+            // Nothing to release: this only marks the set of the context as released
+            ctx_resources.release(stream);
+            return;
+          }
+          pending = ctx_resources.export_resources();
+        }
+
+        SCOPE(fail)
+        {
+          // What could not be released stays with the context, so the release can be retried
+          auto guard = ::std::scoped_lock(ctx_resources_mutex);
+          ctx_resources.import_resources(mv(pending));
+        };
+        pending.release(stream);
       }
-
-      SCOPE(fail)
-      {
-        // What could not be released stays with the context, so the release can be retried
-        auto guard = ::std::scoped_lock(ctx_resources_mutex);
-        ctx_resources.import_resources(mv(pending));
-      };
-      pending.release(stream);
-
-      // Nothing is left: this only marks the set of the context as released
-      auto guard = ::std::scoped_lock(ctx_resources_mutex);
-      ctx_resources.release(stream);
     }
 
     // Add a resource to be managed by the context

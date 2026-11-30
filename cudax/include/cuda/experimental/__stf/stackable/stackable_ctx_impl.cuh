@@ -1180,12 +1180,22 @@ public:
       }
 
       // The buffers of the scope allocator became resources of the context when it was
-      // finalized. If that step did not run (an earlier failure), free them here: clear()
+      // finalized. If that step did not run (an earlier failure), deal with them here. A nested
+      // graph is part of the parent graph, which has not run yet: its buffers go to the parent
+      // context, as they do when the finalization succeeds. Otherwise free them: clear()
       // completes and then reports, like this function.
       if (current_node->alloc_adapters && !current_node->alloc_adapters->released())
       {
+        const auto* gnode = dynamic_cast<const graph_ctx_node*>(current_node.get());
         err |= [&] {
-          current_node->alloc_adapters->clear();
+          if (gnode && gnode->is_nested())
+          {
+            current_node->alloc_adapters->release_as_resources(parent_ctx);
+          }
+          else
+          {
+            current_node->alloc_adapters->clear();
+          }
         };
       }
 
