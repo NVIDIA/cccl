@@ -16,9 +16,65 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+#include <cuda/std/random>
 
 #include "test_macros.h"
 #include "types.h"
+
+struct wide_bijection
+{
+  using index_type = cuda::std::uint64_t;
+
+  template <class RNG>
+  TEST_HOST_DEVICE_FUNC constexpr wide_bijection(index_type, RNG&&)
+  {}
+
+  TEST_HOST_DEVICE_FUNC constexpr index_type operator()(index_type n) const
+  {
+    return (n + 257) & 511;
+  }
+
+  TEST_HOST_DEVICE_FUNC constexpr index_type size() const
+  {
+    return 512;
+  }
+};
+
+template <class Index>
+TEST_HOST_DEVICE_FUNC constexpr bool test_wide_bijection()
+{
+  cuda::random_bijection<Index, wide_bijection> bijection{Index{5}, fake_rng{}};
+  cuda::shuffle_iterator iter{bijection};
+  constexpr int expected[] = {2, 3, 4, 0, 1};
+  for (int i = 0; i < 5; ++i)
+  {
+    assert(bijection(static_cast<Index>(i)) == expected[i]);
+    assert(iter[i] == expected[i]);
+  }
+  return true;
+}
+
+TEST_HOST_DEVICE_FUNC void test_feistel()
+{
+  for (unsigned seed = 0; seed < 4; ++seed)
+  {
+    for (int n = 1; n <= 127; ++n)
+    {
+      cuda::std::minstd_rand rng{seed};
+      cuda::random_bijection<signed char> bijection{static_cast<signed char>(n), rng};
+      cuda::shuffle_iterator iter{bijection};
+      bool seen[127] = {};
+      for (int i = 0; i < n; ++i)
+      {
+        int value = iter[i];
+        assert(value >= 0 && value < n);
+        assert(!seen[value]);
+        seen[value] = true;
+      }
+    }
+  }
+}
 
 TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
@@ -73,6 +129,13 @@ int main(int, char**)
 {
   test();
   static_assert(test());
+  test_wide_bijection<signed char>();
+  test_wide_bijection<unsigned char>();
+  test_wide_bijection<int>();
+  static_assert(test_wide_bijection<signed char>());
+  static_assert(test_wide_bijection<unsigned char>());
+  static_assert(test_wide_bijection<int>());
+  test_feistel();
 
   return 0;
 }
