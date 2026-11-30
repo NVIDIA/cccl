@@ -24,6 +24,25 @@ from tests.runtime_support import check_cuda, device_array
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 
+# cutlass-cub-guide-opening-prefix-sum-begin
+@cute.kernel
+def prefix_sum(
+    src: cute.Pointer,
+    dst: cute.Pointer,
+    items: cutlass.Constexpr,
+):
+    block = coop.this_block()
+    vals = coop.load(block, src, items_per_thread=items)
+    sums = coop.inclusive_sum(block, vals)
+    coop.store(block, dst, sums)
+
+
+@cute.jit
+def launch(src: cute.Pointer, dst: cute.Pointer):
+    prefix_sum(src, dst, 4).launch(grid=1, block=128)
+    # cutlass-cub-guide-opening-prefix-sum-end
+
+
 # cutlass-cub-guide-chunked-scan-begin
 @cute.kernel
 def chunked_scan_kernel(
@@ -119,75 +138,86 @@ def launch_chunked_scan(
 
 # cutlass-cub-guide-3d-block-begin
 @cute.kernel
-def reduce_3d_block(source: cute.Pointer, destination: cute.Pointer):
+def reduce_3d_block(src: cute.Pointer, dst: cute.Pointer):
     block = coop.this_block()
-    rank = block.rank()
-    inputs = cute.make_tensor(source, cute.make_layout(256))
-    outputs = cute.make_tensor(destination, cute.make_layout(1))
+    tid = block.rank()
+    ins = cute.make_tensor(src, cute.make_layout(256))
+    outs = cute.make_tensor(dst, cute.make_layout(1))
 
-    total = coop.sum(block, inputs[rank])
-    if rank == 0:
-        outputs[0] = total
+    total = coop.sum(block, ins[tid])
+    if tid == 0:
+        outs[0] = total
 
 
 @cute.jit
-def launch_reduce_3d(source: cute.Pointer, destination: cute.Pointer):
-    reduce_3d_block(source, destination).launch(grid=1, block=(32, 4, 2))
+def launch_reduce_3d(src: cute.Pointer, dst: cute.Pointer):
+    reduce_3d_block(src, dst).launch(
+        grid=1,
+        block=(32, 4, 2),
+    )
     # cutlass-cub-guide-3d-block-end
 
 
 # cutlass-cub-guide-cudax-compare-begin
 @cute.kernel
 def sum_block_kernel(src: cute.Pointer, dst: cute.Pointer):
-    # Zero arguments: block dims come from .launch(...)
+    # Zero args: block dims come from .launch(...)
     block = coop.this_block()
     ins = cute.make_tensor(src, cute.make_layout(128))
     outs = cute.make_tensor(dst, cute.make_layout(1))
     s = coop.sum(block, ins[block.rank()])
     if block.rank() == 0:
         outs[0] = s
+
+
+@cute.jit
+def launch_sum_block(src: cute.Pointer, dst: cute.Pointer):
+    sum_block_kernel(src, dst).launch(grid=1, block=128)
     # cutlass-cub-guide-cudax-compare-end
 
 
 # cutlass-cub-guide-smem-union-begin
 @cute.kernel
 def scan_and_reverse_in_union(
-    source: cute.Pointer,
-    destination: cute.Pointer,
-    items_per_thread: cutlass.Constexpr,
+    src: cute.Pointer,
+    dst: cute.Pointer,
+    items: cutlass.Constexpr,
 ):
     block = coop.this_block()
-    rank = block.rank()
+    tid = block.rank()
 
-    # sharing="shared" overlays Load scratch, Scan scratch, and workspace
-    # at byte offset 0, just like a C++ union of TempStorage structs.
+    # Overlay Load, Scan, Store, and workspace at offset 0:
     scratch = coop.TempStorage()
     workspace = scratch.reserve(128, cutlass.Int32)
 
     vals = coop.load(
         block,
-        source,
-        items_per_thread=items_per_thread,
+        src,
+        items_per_thread=items,
         algorithm="transpose",
         temp_storage=scratch,
     )
     scratch.sync()
 
-    sums = coop.inclusive_sum(block, vals, temp_storage=scratch)
+    sums = coop.inclusive_sum(
+        block,
+        vals,
+        temp_storage=scratch,
+    )
     scratch.sync()
 
-    # Reuse the same shared-memory region for custom cross-thread staging.
-    workspace[rank] = sums[items_per_thread - 1]
+    workspace[tid] = sums[items - 1]
     scratch.sync()
-    mirror_tail = workspace[127 - rank]
+    tail = workspace[127 - tid]
     scratch.sync()
 
     shifted = coop.ThreadData.from_fn(
-        items_per_thread, lambda i: sums[i] + mirror_tail
+        items,
+        lambda i: sums[i] + tail,
     )
     coop.store(
         block,
-        destination,
+        dst,
         shifted,
         algorithm="transpose",
         temp_storage=scratch,
@@ -294,6 +324,16 @@ def fp16_rms_sum_of_squares(
     # cutlass-cub-guide-fp16-promote-end
 
 
+def test_opening_prefix_sum():
+    """Verify the opening side-by-side prefix_sum kernel and launcher."""
+
+    values = (np.arange(128 * 4, dtype=np.int32) * 3) % 17 - 8
+    observed = np.full_like(values, -999)
+    with device_array(values) as src, device_array(observed) as dst:
+        launch(src, dst)
+    np.testing.assert_array_equal(observed, values.cumsum(dtype=np.int32))
+
+
 @pytest.mark.parametrize(
     ("dtype", "block_threads", "items_per_thread", "seq_len"),
     (
@@ -368,14 +408,10 @@ def test_reduce_3d_block():
 def test_cudax_compare_sum_block():
     """Verify 1D block sum kernel shown alongside cudax::coop."""
 
-    @cute.jit
-    def launch(src: cute.Pointer, dst: cute.Pointer):
-        sum_block_kernel(src, dst).launch(grid=1, block=128)
-
     values = (np.arange(128, dtype=np.int32) * 3) - 50
     observed = np.full(1, -999, dtype=np.int32)
     with device_array(values) as src, device_array(observed) as dst:
-        launch(src, dst)
+        launch_sum_block(src, dst)
     assert observed[0] == values.sum()
 
 
@@ -383,7 +419,7 @@ def test_scan_and_reverse_in_union():
     """Verify shared TempStorage union between I/O, scan, and reserve."""
 
     @cute.jit
-    def launch(
+    def launch_union(
         source: cute.Pointer,
         destination: cute.Pointer,
         items_per_thread: cutlass.Constexpr,
@@ -395,7 +431,7 @@ def test_scan_and_reverse_in_union():
     values = (np.arange(128 * 4, dtype=np.int32) * 5) % 23 - 11
     observed = np.full_like(values, -999)
     with device_array(values) as src, device_array(observed) as dst:
-        launch(src, dst, 4)
+        launch_union(src, dst, 4)
 
     sums = values.cumsum(dtype=np.int32).reshape(128, 4)
     mirror_tails = sums[::-1, -1:]

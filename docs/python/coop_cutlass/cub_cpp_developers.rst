@@ -8,18 +8,73 @@
 Guide for CUB C++ developers
 ============================
 
+.. raw:: html
+
+   <style>
+   body { overflow-x: clip; }
+   .bd-page-width { max-width: 120rem; }
+   .bd-header .logo__title {
+     max-width: calc(100vw - 9rem);
+     overflow: hidden;
+     text-overflow: ellipsis;
+     white-space: nowrap;
+   }
+   .bd-sidebar-primary,
+   .bd-sidebar-secondary { flex-basis: var(--pst-sidebar-secondary); }
+   .bd-main .bd-content .bd-article-container {
+     max-width: none;
+     min-width: 0;
+   }
+   .coop-compare-pair {
+     padding-inline: 0;
+   }
+   .coop-compare-pair > .sd-row {
+     display: grid;
+     grid-template-columns: repeat(auto-fit, minmax(min(100%, 31rem), 1fr));
+     gap: 1.25rem;
+     margin: 0;
+   }
+   .coop-compare-pair > .sd-row > .sd-col {
+     width: auto;
+     max-width: none;
+     flex: none;
+     padding: 0;
+     min-width: 0;
+     display: flex;
+   }
+   .coop-compare-pair div.literal-block-wrapper {
+     flex: 1;
+     min-width: 0;
+     margin: 0;
+     border-radius: 0.5rem;
+     overflow: hidden;
+   }
+   .coop-compare-pair div.literal-block-wrapper div.code-block-caption {
+     padding: 0.5rem 0.9rem;
+     font-size: 0.9rem;
+   }
+   .coop-compare-pair div.literal-block-wrapper div[class*="highlight-"],
+   .coop-compare-pair div.literal-block-wrapper div.highlight,
+   .coop-compare-pair div.literal-block-wrapper pre {
+     flex: 1;
+     min-width: 0;
+     margin: 0;
+   }
+   </style>
+
 ``cuda.coop.cutlass`` wraps the same C++ CUB block and warp algorithms you
 already use in ``__global__`` kernels, exposing them as single-phase function
 calls inside CUTLASS CuTe DSL kernels (``@cute.kernel`` and ``@cute.jit``) and
 inlining them at link time into the final cubin.
 
-.. grid:: 1 1 1 2
+.. grid:: 1 1 2 2
    :gutter: 3
+   :class-container: coop-compare-pair
 
-   .. grid-item-card:: C++ CUB
-      :shadow: none
+   .. grid-item::
 
       .. code-block:: cpp
+         :caption: C++ CUB
 
          __global__ void prefix_sum(
            const int* src, int* dst)
@@ -35,13 +90,16 @@ inlining them at link time into the final cubin.
            Store().Store(dst, vals);
          }
 
-   .. grid-item-card:: ``cuda.coop.cutlass``
-      :shadow: none
+         // Host launch repeats 128 a fourth time:
+         prefix_sum<<<1, 128>>>(src, dst);
 
-      .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/prefix_sum.py
+   .. grid-item::
+
+      .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
          :language: python
-         :start-after: docs: start cutlass-prefix-sum
-         :end-before: docs: end cutlass-prefix-sum
+         :caption: ``cuda.coop.cutlass``
+         :start-after: # cutlass-cub-guide-opening-prefix-sum-begin
+         :end-before: # cutlass-cub-guide-opening-prefix-sum-end
 
 .. _coop-cub-cpp-history:
 
@@ -288,32 +346,38 @@ specializes the underlying CUB class for that exact block shape.
 That also removes CUB's positional template friction on multidimensional
 blocks:
 
-.. grid:: 1 1 1 2
+.. grid:: 1 1 2 2
    :gutter: 3
+   :class-container: coop-compare-pair
 
-   .. grid-item-card:: C++ CUB (3D block)
-      :shadow: none
+   .. grid-item::
 
       .. code-block:: cpp
+         :caption: C++ CUB (3D block)
 
-         // Must spell Algorithm to reach
-         // BlockDimY and BlockDimZ:
-         using BlockReduce = cub::BlockReduce<
-           float,
-           32,
-           cub::BLOCK_REDUCE_WARP_REDUCTIONS,
-           4,
-           2>;
-         __shared__ typename
-           BlockReduce::TempStorage smem;
-         float total =
-           BlockReduce(smem).Sum(val);
+         __global__ void reduce_3d_block(
+           const float* src, float* dst)
+         {
+           // Must spell Algorithm to reach Y and Z:
+           using BlockReduce = cub::BlockReduce<
+             float,
+             32,
+             cub::BLOCK_REDUCE_WARP_REDUCTIONS,
+             4,
+             2>;
+           __shared__ typename BlockReduce::TempStorage smem;
+           int tid = cub::RowMajorTid(32, 4, 2);
+           float total = BlockReduce(smem).Sum(src[tid]);
+           if (tid == 0) { dst[0] = total; }
+         }
 
-   .. grid-item-card:: ``cuda.coop.cutlass`` (3D block)
-      :shadow: none
+         reduce_3d_block<<<1, dim3(32, 4, 2)>>>(src, dst);
+
+   .. grid-item::
 
       .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
          :language: python
+         :caption: ``cuda.coop.cutlass`` (3D block)
          :start-after: # cutlass-cub-guide-3d-block-begin
          :end-before: # cutlass-cub-guide-3d-block-end
 
@@ -388,37 +452,43 @@ Omitted ``temp_storage``
 Compare the C++ ``union`` overlay idiom with ``coop.TempStorage()`` and
 ``reserve()``:
 
-.. grid:: 1 1 1 2
+.. grid:: 1 1 2 2
    :gutter: 3
+   :class-container: coop-compare-pair
 
-   .. grid-item-card:: C++ CUB ``union`` overlay
-      :shadow: none
+   .. grid-item::
 
       .. code-block:: cpp
+         :caption: C++ CUB ``union`` overlay
 
          union SharedStorage {
-           typename LoadT::TempStorage load;
-           typename ScanT::TempStorage scan;
+           typename LoadT::TempStorage  load;
+           typename ScanT::TempStorage  scan;
            typename StoreT::TempStorage store;
            int workspace[128];
          };
          __shared__ SharedStorage smem;
 
+         int vals[4], sums[4];
          LoadT(smem.load).Load(src, vals);
          __syncthreads();
+
          ScanT(smem.scan).InclusiveSum(vals, sums);
          __syncthreads();
+
          smem.workspace[tid] = sums[3];
          __syncthreads();
-         int m = smem.workspace[127 - tid];
+         int tail = smem.workspace[127 - tid];
          __syncthreads();
-         // add m, then StoreT(smem.store)...
 
-   .. grid-item-card:: ``cuda.coop.cutlass`` ``TempStorage``
-      :shadow: none
+         for (int i = 0; i < 4; ++i) { sums[i] += tail; }
+         StoreT(smem.store).Store(dst, sums);
+
+   .. grid-item::
 
       .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
          :language: python
+         :caption: ``cuda.coop.cutlass`` ``TempStorage``
          :start-after: # cutlass-cub-guide-smem-union-begin
          :end-before: # cutlass-cub-guide-smem-union-end
 
@@ -469,13 +539,14 @@ explicit ``cuda::make_config(..., cuda::block_dims<128>())`` argument threaded
 into ``operator()(Config config)``, or construct a static hierarchy explicitly
 inside the kernel:
 
-.. grid:: 1 1 1 2
+.. grid:: 1 1 2 2
    :gutter: 3
+   :class-container: coop-compare-pair
 
-   .. grid-item-card:: C++ ``cudax::coop``
-      :shadow: none
+   .. grid-item::
 
       .. code-block:: cpp
+         :caption: C++ ``cudax::coop``
 
          // Option A: thread Config from cuda::launch
          struct SumKernel {
@@ -498,11 +569,11 @@ inside the kernel:
            cuda::block_dims<128>());
          cudax::coop::this_block block{hier};
 
-   .. grid-item-card:: ``cuda.coop.cutlass``
-      :shadow: none
+   .. grid-item::
 
       .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
          :language: python
+         :caption: ``cuda.coop.cutlass``
          :start-after: # cutlass-cub-guide-cudax-compare-begin
          :end-before: # cutlass-cub-guide-cudax-compare-end
 
