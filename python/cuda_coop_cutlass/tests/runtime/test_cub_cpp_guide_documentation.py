@@ -58,31 +58,35 @@ def chunked_scan_kernel(
     block = coop.this_block()
     scratch = coop.TempStorage(auto_sync=True)
     row = cute.arch.block_idx()[0]
-    chunk_items = block_threads * items_per_thread
+    tile = block_threads * items_per_thread
     row_base = cutlass.Int64(row) * cutlass.Int64(seq_len)
 
-    scales = cute.make_tensor(scale, cute.make_layout(num_rows))
+    scales = cute.make_tensor(
+        scale,
+        cute.make_layout(num_rows),
+    )
     row_scale = scales[row]
     zero = type(row_scale)(0)
     running_prefix = zero
 
     for chunk in range(num_chunks):
-        tile_offset = row_base + cutlass.Int64(chunk * chunk_items)
-        remaining = seq_len - chunk * chunk_items
-        valid = remaining if remaining < chunk_items else chunk_items
+        offset = row_base + cutlass.Int64(chunk * tile)
+        rem = seq_len - chunk * tile
+        valid = rem if rem < tile else tile
 
         vals = coop.load(
             block,
             source,
             items_per_thread=items_per_thread,
             algorithm="warp_transpose",
-            offset=tile_offset,
+            offset=offset,
             valid_items=valid,
             oob_default=zero,
             temp_storage=scratch,
         )
         scaled = coop.ThreadData.from_fn(
-            items_per_thread, lambda i: vals[i] * row_scale
+            items_per_thread,
+            lambda i: vals[i] * row_scale,
         )
 
         chunk_total = coop.ThreadData(1)
@@ -95,7 +99,8 @@ def chunked_scan_kernel(
             temp_storage=scratch,
         )
         inclusive = coop.ThreadData.from_fn(
-            items_per_thread, lambda i: prefixes[i] + scaled[i]
+            items_per_thread,
+            lambda i: prefixes[i] + scaled[i],
         )
         running_prefix = running_prefix + chunk_total[0]
 
@@ -104,14 +109,12 @@ def chunked_scan_kernel(
             destination,
             inclusive,
             algorithm="warp_transpose",
-            offset=tile_offset,
+            offset=offset,
             valid_items=valid,
             temp_storage=scratch,
         )
-    # cutlass-cub-guide-chunked-scan-end
 
 
-# cutlass-cub-guide-jit-dispatch-begin
 @cute.jit
 def launch_chunked_scan(
     source: cute.Pointer,
@@ -133,7 +136,7 @@ def launch_chunked_scan(
         block_threads,
         items_per_thread,
     ).launch(grid=num_rows, block=block_threads)
-    # cutlass-cub-guide-jit-dispatch-end
+    # cutlass-cub-guide-chunked-scan-end
 
 
 # cutlass-cub-guide-3d-block-begin
