@@ -45,6 +45,7 @@
 #include <cuda/__execution/tune.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/invoke.h>
@@ -2514,7 +2515,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2616,7 +2617,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
