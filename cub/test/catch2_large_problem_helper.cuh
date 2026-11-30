@@ -123,7 +123,7 @@ struct large_problem_test_helper
       , out_of_range_writes(c2h::make_device_buffer<std::uint32_t>(stream, c2h::current_device(), 1, cuda::no_init))
       , num_elements(num_elements)
   {
-    if (correctness_flags.size() != 0)
+    if (!correctness_flags.empty())
     {
       cuda::fill_bytes(stream, correctness_flags, 0);
     }
