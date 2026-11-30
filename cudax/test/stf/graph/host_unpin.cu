@@ -263,9 +263,9 @@ void test_scope_allocator_host_memory()
 
   {
     stackable_ctx sctx;
-    for (int iter = 0; iter < nscopes; iter++)
+    for (double& sum_of_scope : sums)
     {
-      auto lsum = sctx.logical_data(make_slice(&sums[iter], 1));
+      auto lsum = sctx.logical_data(make_slice(&sum_of_scope, 1));
       sctx.push();
       {
         // scope-local data: its device and host instances come from the allocator of the scope
@@ -349,6 +349,7 @@ void test_concurrent_add_resource()
 
   graph_ctx ctx;
   ::std::vector<::std::thread> threads;
+  threads.reserve(nthreads);
   for (int t = 0; t < nthreads; t++)
   {
     threads.emplace_back([&ctx, &released] {

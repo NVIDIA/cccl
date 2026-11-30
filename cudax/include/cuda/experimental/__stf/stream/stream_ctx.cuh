@@ -748,7 +748,7 @@ private:
      * a stream when creating the context */
     bool blocking_finalize = true;
 
-    bool finalize_is_blocking() const override
+    _CCCL_HOST_API bool finalize_is_blocking() const override
     {
       return blocking_finalize;
     }
