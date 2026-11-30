@@ -142,6 +142,7 @@ set(
   # algorithm/nested.cu
   allocators/adapter.cu
   allocators/cap_tmp_buffers.cu
+  allocators/ctx_allocate.cu
   cpp/read_const.cu
   cpp/reuse_computation.cu
   cpp/reuse_computation_2.cu
