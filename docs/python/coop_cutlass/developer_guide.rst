@@ -965,16 +965,17 @@ The statement before this one,
 ``_convergence.lower_convergent_provider_calls(module, requests)``, has
 already run. ``print(module)`` now shows the Load and Store calls as
 ``llvm.call`` operations with the ``convergent`` attribute, where the
-rendering stop showed ``func.call``. On Linux, step over
-``append_link_library_attr`` and evaluate:
+rendering stop showed ``func.call``. Step over the assignment, then step
+over ``_attach_link_inputs``. On Linux, ``append_link_library_attr`` updates
+each GPU module, and you can evaluate:
 
 .. code-block:: python
 
    [(op.name, str(op.attributes["link-libraries"]))
     for op in module.body.operations if op.name == "gpu.module"]
 
-On Windows, step over ``configure_device_link`` and inspect the link plan
-in ``module.operation.attributes``. Both routes record the LTO-IR that
+On Windows, ``configure_device_link`` writes the link plan into
+``module.operation.attributes``. Both routes record the LTO-IR that
 nvJitLink uses to resolve the device calls. The example keeps
 its temporary cache alive through compilation and both launches.
 This handoff is a useful boundary when diagnosing a failure. When you reach

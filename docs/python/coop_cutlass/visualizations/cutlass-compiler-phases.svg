@@ -76,7 +76,7 @@
       <rect x="728.4" y="644.0" width="106.4" height="20.0" rx="10" fill="#e6f1fc" stroke="#6d98c4" stroke-width="0.9"/>
       <text x="781.6" y="657.8" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
       <text x="44.0" y="660.0" font-size="15px" font-weight="bold" fill="#172b3a">6. Lower kernel IR and link device LTO-IR</text>
-      <text x="44.0" y="682.0" font-size="13.2px" font-weight="normal" fill="#33475b">CuTe hashes and lowers the finalized kernel. On Linux it merges the GPU module’s link libraries.</text>
+      <text x="44.0" y="682.0" font-size="13.2px" font-weight="normal" fill="#33475b">CuTe hashes and lowers the finalized kernel. On Linux it merges the GPU module's link libraries.</text>
       <text x="44.0" y="701.5" font-size="13.2px" font-weight="normal" fill="#33475b">On Windows, CCCL calls nvJitLink to link kernel and provider LTO-IR, inline CUB wrappers, and emit a cubin.</text>
     </g>
     <line x1="480.0" y1="724.0" x2="480.0" y2="742.5" stroke="#44556b" stroke-width="1.5"/>

@@ -4,11 +4,11 @@ Cooperative CUDA group primitives for kernels written with the CUTLASS CuTe DSL.
 The `cuda-coop-cutlass` distribution supplies the `cuda.coop.cutlass` namespace
 and its matching CCCL headers.
 
-On Linux with a CUDA 13-capable NVIDIA driver, install a published release
-with its CUDA Toolkit libraries:
+On Linux or Windows with a CUDA 13-capable NVIDIA driver, install a published
+release with its CUDA Toolkit libraries:
 
 ```sh
-python -m pip install 'cuda-coop-cutlass[cu13]'
+python -m pip install "cuda-coop-cutlass[cu13]"
 ```
 
 ```python
