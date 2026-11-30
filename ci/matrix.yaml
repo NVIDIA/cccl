@@ -3,7 +3,7 @@ compile_time:
     - id: public-headers-gcc13
       name: Public headers compile-time bench
       gpu: t4
-      launch_args: "--cuda 13.4 --host gcc13"
+      launch_args: "--cuda 13.5 --host gcc13"
       baseline_ref: origin/main
       preset: all-dev
       targets:
@@ -162,6 +162,10 @@ workflows:
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: 'gcc14', sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: 'gcc15', sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: 'gcc', sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'], project: 'cccl_c_parallel', ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'], project: 'cccl_c_parallel', ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4', 'l4', 'h100']}
@@ -381,6 +385,10 @@ workflows:
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: ['gcc', 'clang'], sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['rtx2080', 'l4', 'h100']}
@@ -528,6 +536,10 @@ workflows:
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: ['gcc', 'clang21'], sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['rtx2080', 'l4', 'h100']}
@@ -640,7 +652,7 @@ workflows:
 
 
 # The version of the devcontainer images to use from https://hub.docker.com/r/rapidsai/devcontainers
-devcontainer_version: '26.12'
+devcontainer_version: '27.02'
 
 # Devcontainer image configuration.
 #
@@ -702,7 +714,7 @@ ctk_versions:
   '13.0': { stds: [17, 20] }
   '13.2': { stds: [17, 20], alias: ['nvhpc-prev']}
   '13.3': { stds: [17, 20, 23], alias: ['nvhpc']}
-  '13.4': { stds: [17, 20, 23], alias: ['13.X'] }
+  '13.5': { stds: [17, 20, 23], alias: ['13.X'] }
 
 device_compilers:
   nvcc: # Version / stds are taken from CTK
@@ -756,7 +768,7 @@ host_compilers:
       '14.29': { stds: [17,   ], alias: '2019' }
       '14.39': { stds: [17, 20] } # CTK 12.0 doesn't recognize >14.39 as MSVC 2022.
       '14.44': { stds: [17, 20], alias: '2022' }
-      '14.50': { stds: [17, 20], alias: '2026' }
+      '14.52': { stds: [17, 20], alias: '2026' }
 
   nvhpc:
     name: 'NVHPC'
@@ -805,6 +817,9 @@ jobs:
   nvrtc: { gpu: true, name: 'NVRTC' }
   verify_codegen: { gpu: false, name: 'VerifyCodegen' }
   codegen_filecheck: { gpu: false, name: 'libcu++ Codegen FileCheck' }
+
+  # cudax:
+  random_sass: { gpu: false, name: 'Random SASS FileCheck', invoke: { prefix: 'build', args: '-cmake-options "-Dcudax_RANDOM_CODEGEN_ONLY=ON -DCCCL_ENABLE_CUDA_SMOKE_TESTS=OFF"' } }
 
   # CUB:
   build_nolid: { name: 'BuildNoLaunch',     gpu: false, runner_size: 'cpu32', invoke: { prefix: 'build', args: '-no-lid'} }
