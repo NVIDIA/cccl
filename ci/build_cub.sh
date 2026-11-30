@@ -57,6 +57,9 @@ source "${ci_dir}/build_common.sh"
 
 print_environment_details
 
+# TEMPORARY: memory sampling. Remove before merge.
+"${ci_dir}/util/mem_sampler.sh" $$ &
+
 ENABLE_CCCL_BENCHMARKS="false"
 ENABLE_CUB_RDC="false"
 
