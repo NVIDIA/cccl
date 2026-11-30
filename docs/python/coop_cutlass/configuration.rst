@@ -25,10 +25,11 @@ Runtime environment variables
    real directory owned by the current user where ownership checks are
    available. The package sets its permissions to ``0700``, including for a
    configured directory.
-   The setting is read on each CUB compilation, including cache hits. Changing
-   it selects a separate cache, while existing compiled kernels keep their
-   files. Set it before ``cute.compile``. A CuTe cache hit skips CUB
-   compilation and leaves a newly selected directory empty.
+   Set the directory before compiling. When a direct ``@cute.jit`` call needs
+   CUB code, it looks in the selected directory. On a miss, it compiles the
+   code and stores it there. CuTe then checks its own kernel cache. Calling
+   the function returned by ``cute.compile`` reuses the compiled kernel even
+   if the directory has changed.
    The compiled CUB code is reused only for the same generated code, header
    contents, compiler options, target, and toolkit, so the directory needs
    no clearing after an upgrade. Processes can share it. Each file is
