@@ -119,7 +119,8 @@ Where a tensor keeps its values decides how a primitive reaches them:
 
 ``load`` takes its source, and ``store`` its destination, as a CuTe pointer
 or as a tensor whose shape and strides are Python values and form a compact
-layout. ``cute.make_tensor(pointer, cute.make_layout(n))`` is such a tensor.
+column-major layout. ``cute.make_tensor(pointer, cute.make_layout(n))`` is
+such a tensor.
 So are a shared tensor from CuTe's ``SmemAllocator`` and a tensor from
 :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>`. A
 register tensor is rejected there when the kernel is compiled. The entry
