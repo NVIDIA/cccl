@@ -13,213 +13,480 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/block/block_merge_sort.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/topk_helpers.cuh>
+#include <cub/detail/uninitialized.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
 #include <cub/warp/warp_shuffle_sort.cuh>
+#include <cub/warp/warp_utils.cuh>
 
-#include <cuda/__functional/minimum.h>
+#include <cuda/__functional/maximum.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__bit/bit_cast.h>
+#include <cuda/std/__bit/integral.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__numeric/gcd_lcm.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
 {
-//! @brief Select the largest k float keys and their int values from a partial 64-thread tile.
-//!
-//! Each thread holds two consecutive input pairs in blocked order. The network finds the cutoff
-//! using keys alone, then compacts the winning pairs into the first k blocked slots in unspecified order.
-template <bool CheckZero>
+//! Sort ranks within each logical warp, then merge the warp runs while retaining at most k candidates per run.
+//! Only ranks go through the network. Compact the original keys and payloads using the selected cutoff.
+template <typename KeyT, int BlockThreads, int ItemsPerThread, typename ValueT>
 class block_topk_warp_select
 {
-  using bits_t = ::cuda::std::uint32_t;
+  // Partition the block into complete logical warps. All shuffle masks cover exactly their participating lanes.
+  static constexpr int logical_warp_threads = ::cuda::std::gcd(warp_threads, BlockThreads);
+  static constexpr int run_items            = logical_warp_threads * ItemsPerThread;
+  static constexpr int tile_items           = BlockThreads * ItemsPerThread;
+  using rank_t                              = typename Traits<KeyT>::UnsignedBits;
 
-  struct pair
+  // Trivial storage lets the union switch phases even for payloads with a deleted default constructor.
+  struct alignas(ValueT) value_bits_t
   {
-    bits_t bits;
-    int value;
+    unsigned char bytes[sizeof(ValueT)];
   };
 
-public:
-  struct TempStorage
+  static constexpr int count_bits = ::cuda::std::bit_width(static_cast<unsigned>(tile_items));
+  using count_t =
+    ::cuda::std::conditional_t<2 * count_bits <= ::cuda::std::numeric_limits<::cuda::std::uint32_t>::digits,
+                               ::cuda::std::uint32_t,
+                               ::cuda::std::uint64_t>;
+  using scan_t = BlockScan<count_t, BlockThreads>;
+  template <int Size>
+  struct pairs
   {
-    bits_t sorted[warp_threads];
-    pair original[warp_threads];
-    pair output[warp_threads];
+    rank_t keys[Size];
+    value_bits_t values[::cuda::std::is_same_v<ValueT, NullType> ? 1 : Size];
   };
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr bool supports(int k, int num_valid) noexcept
+  struct storage_t
   {
-    return 0 < k && k <= warp_threads && k < num_valid && num_valid <= 3 * warp_threads;
-  }
-
-private:
-  template <typename Compare>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bits_t sort_column(bits_t rank, Compare compare)
-  {
-    bits_t keys[1] = {rank};
-    WarpShuffleSort<bits_t, 1>{}.Sort(keys, compare);
-    return keys[0];
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bits_t warp_min(bits_t value)
-  {
-    if (const auto result = _CUB::detail::warp_redux(value, ~0u, ::cuda::minimum<>{}))
+    union
     {
-      return *result;
-    }
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int stride = warp_threads / 2; stride > 0; stride /= 2)
-    {
-      const bits_t peer = ::cuda::device::warp_shuffle_xor(value, stride);
-      value             = (::cuda::std::min) (value, peer);
-    }
-    return value;
-  }
-
-  // Try the normalized zero rank as a cutoff. Both signed zeros and positive NaN encodings qualify.
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool
-  select_at_zero(TempStorage& storage, pair first, pair second, int k, int lane, bits_t prior)
-  {
-    constexpr bits_t sign_bit = bits_t{1} << 31;
-    const bool take_first     = first.bits <= sign_bit;
-    const bool take_second    = second.bits <= sign_bit;
-    const auto first_mask     = __ballot_sync(~0u, take_first);
-    const auto second_mask    = __ballot_sync(~0u, take_second);
-    const int first_count     = ::cuda::std::popcount(first_mask);
-    const int warp_count      = first_count + ::cuda::std::popcount(second_mask);
-    // Each warp contributes min(warp_count, 32) votes. For k < 32 equality is exact.
-    if (__syncthreads_count(lane < warp_count) != k)
-    {
-      return false;
-    }
-    const int base = threadIdx.x < warp_threads ? 0 : k - warp_count;
-    if (take_first)
-    {
-      storage.output[base + ::cuda::std::popcount(first_mask & prior)] = first;
-    }
-    if (take_second)
-    {
-      storage.output[base + first_count + ::cuda::std::popcount(second_mask & prior)] = second;
-    }
-    __syncthreads();
-    return true;
-  }
-
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
-  read_output(const TempStorage& storage, float (&keys)[2], int (&values)[2], int k)
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < 2; ++i)
-    {
-      const int slot = (static_cast<int>(threadIdx.x) * 2) + i;
-      if (slot < k)
+      rank_t runs[tile_items];
+      typename scan_t::TempStorage scan;
+      pairs<tile_items> output;
+      struct
       {
-        const pair result = storage.output[slot];
-        keys[i]           = ::cuda::std::bit_cast<float>(result.bits);
-        values[i]         = result.value;
-      }
-    }
-  }
+        rank_t sorted[logical_warp_threads];
+        pairs<(BlockThreads > logical_warp_threads ? run_items : 1)> other;
+        pairs<logical_warp_threads> output;
+      } small;
+    };
+    rank_t cutoff;
+  };
 
-public:
-  //! @pre All 64 threads in the one-dimensional block must participate with the same k and num_valid.
-  //!      The valid input is the first num_valid blocked slots, with ``1 <= k <= 32`` and ``k < num_valid <= 96``.
-  //! @smemreuse
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
-  select_pairs(TempStorage& storage, float (&keys)[2], int (&values)[2], int k, int num_valid)
+  storage_t& storage;
+
+  template <topk::select Direction>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static rank_t rank_of(KeyT key)
   {
-    _CCCL_ASSERT(supports(k, num_valid), "warp selection requires 1 <= k <= 32 and k < num_valid <= 96");
-    const int tid      = static_cast<int>(threadIdx.x);
-    const int lane     = tid % warp_threads;
-    const bits_t prior = ::cuda::ptx::get_sreg_lanemask_lt();
-    // The lowest NaN encoding may also be valid. Padding only participates in cutoff discovery.
-    constexpr pair padding{~bits_t{0}, 0};
-    const pair first  = 2 * tid < num_valid ? pair{::cuda::std::bit_cast<bits_t>(keys[0]), values[0]} : padding;
-    const pair second = (2 * tid) + 1 < num_valid ? pair{::cuda::std::bit_cast<bits_t>(keys[1]), values[1]} : padding;
-    if constexpr (CheckZero)
+    const auto rank = topk::twiddle_in_bits<KeyT, true>(::cuda::std::bit_cast<rank_t>(key));
+    if constexpr (Direction == topk::select::max)
     {
-      if (k < warp_threads && select_at_zero(storage, first, second, k, lane, prior))
-      {
-        read_output(storage, keys, values, k);
-        return;
-      }
-    }
-
-    const bits_t first_rank  = _CUB::detail::topk::twiddle_in_bits<float, true>(first.bits);
-    const bits_t second_rank = _CUB::detail::topk::twiddle_in_bits<float, true>(second.bits);
-    bits_t kept{};
-    if (tid < warp_threads)
-    {
-      // Match two oppositely sorted runs. Their pairwise maxima are the largest 32
-      // inputs of the first warp in bitonic order. Merge them into descending order.
-      const bits_t descending = sort_column(first_rank, ::cuda::std::greater<>{});
-      const bits_t ascending  = sort_column(second_rank, ::cuda::std::less<>{});
-      kept                    = (::cuda::std::max) (descending, ascending);
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (int stride = warp_threads / 2; stride > 0; stride /= 2)
-      {
-        const bits_t peer = ::cuda::device::warp_shuffle_xor(kept, stride);
-        kept              = (lane & stride) == 0 ? (::cuda::std::max) (kept, peer) : (::cuda::std::min) (kept, peer);
-      }
+      return static_cast<rank_t>(~rank);
     }
     else
     {
-      // Gather the remaining blocked inputs into a third column, one pair per lane.
-      const pair even        = ::cuda::device::warp_shuffle_idx(first, lane / 2);
-      const pair odd         = ::cuda::device::warp_shuffle_idx(second, lane / 2);
-      const pair item        = (lane & 1) == 0 ? even : odd;
-      storage.original[lane] = item;
-      storage.sorted[lane] =
-        sort_column(_CUB::detail::topk::twiddle_in_bits<float, true>(item.bits), ::cuda::std::less<>{});
+      return rank;
+    }
+  }
+
+  // Match an ascending column against a descending column. The lane minima form a bitonic sequence
+  // containing the best logical warp's worth of ranks; merge it back into ascending order.
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static rank_t
+  merge_best(rank_t ascending, rank_t descending, int lane, unsigned mask)
+  {
+    rank_t kept = (::cuda::std::min) (ascending, descending);
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int stride = logical_warp_threads / 2; stride > 0; stride /= 2)
+    {
+      const rank_t peer = ::cuda::device::warp_shuffle_xor<logical_warp_threads>(kept, stride, mask);
+      kept              = (lane & stride) == 0 ? (::cuda::std::min) (kept, peer) : (::cuda::std::max) (kept, peer);
+    }
+    return kept;
+  }
+
+  template <typename Compare>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static rank_t sort_column(rank_t rank, Compare compare)
+  {
+    rank_t column[1] = {rank};
+    WarpShuffleSort<rank_t, 1, logical_warp_threads, BlockThreads % warp_threads == 0>{}.Sort(column, compare);
+    return column[0];
+  }
+
+  template <bool IsFullTile>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static rank_t
+  best_column(const rank_t (&ranks)[ItemsPerThread], int valid_in_run, int lane, unsigned mask)
+  {
+    constexpr rank_t last = ::cuda::std::numeric_limits<rank_t>::max();
+    if (!IsFullTile && valid_in_run <= 0)
+    {
+      return last;
+    }
+    if (!IsFullTile && ItemsPerThread > 1 && valid_in_run <= logical_warp_threads)
+    {
+      // Gather the final partial run into one column when one lane per valid item suffices.
+      rank_t kept = last;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        const rank_t rank =
+          ::cuda::device::warp_shuffle_idx<logical_warp_threads>(ranks[i], lane / ItemsPerThread, mask);
+        if (lane % ItemsPerThread == i)
+        {
+          kept = rank;
+        }
+      }
+      return sort_column(kept, ::cuda::std::less<>{});
+    }
+
+    rank_t kept = sort_column(ranks[0], ::cuda::std::less<>{});
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 1; i < ItemsPerThread; ++i)
+    {
+      kept = merge_best(kept, sort_column(ranks[i], ::cuda::std::greater<>{}), lane, mask);
+    }
+    return kept;
+  }
+
+  template <bool KeysOnly, topk::select Direction, bool IsFullTile, typename PayloadT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void select_one_column(
+    KeyT (&keys)[ItemsPerThread],
+    PayloadT (&values)[ItemsPerThread],
+    const rank_t (&ranks)[ItemsPerThread],
+    int k,
+    int valid_items)
+  {
+    constexpr int num_warps = BlockThreads / logical_warp_threads;
+    constexpr int columns   = (::cuda::std::min) (num_warps, 2) * ItemsPerThread;
+    constexpr rank_t last   = ::cuda::std::numeric_limits<rank_t>::max();
+    const bool two_runs     = valid_items > run_items;
+    const int tid           = static_cast<int>(threadIdx.x);
+    const int lane          = tid % logical_warp_threads;
+    const int warp          = tid / logical_warp_threads;
+    const unsigned mask     = _CUB::detail::warp_mask<logical_warp_threads>();
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < ItemsPerThread; ++i)
+    {
+      const int pos = (tid * ItemsPerThread) + i;
+      if (warp == 1 && (IsFullTile || pos < valid_items))
+      {
+        storage.small.other.keys[pos - run_items] = ::cuda::std::bit_cast<rank_t>(keys[i]);
+        if constexpr (!KeysOnly)
+        {
+          storage.small.other.values[pos - run_items] = ::cuda::std::bit_cast<value_bits_t>(values[i]);
+        }
+      }
+    }
+
+    rank_t kept = best_column<IsFullTile>(ranks, valid_items - (warp * run_items), lane, mask);
+    if (two_runs)
+    {
+      if (warp == 1)
+      {
+        storage.small.sorted[lane] = kept;
+      }
+      __syncthreads();
+    }
+    if (warp == 0)
+    {
+      if (two_runs)
+      {
+        // For two ascending runs A and B, min(A[i], B[k-1-i]) for 0 <= i < k yields the k winners.
+        const int other = (k - 1 - lane + logical_warp_threads) % logical_warp_threads;
+        kept            = (::cuda::std::min) (kept, storage.small.sorted[other]);
+      }
+      rank_t cutoff = lane < k ? kept : rank_t{};
+      if (const auto reduced = _CUB::detail::warp_redux(cutoff, mask, ::cuda::maximum<>{}))
+      {
+        cutoff = *reduced;
+      }
+      else
+      {
+        _CCCL_PRAGMA_UNROLL_FULL()
+        for (int step = logical_warp_threads / 2; step > 0; step /= 2)
+        {
+          const rank_t peer = ::cuda::device::warp_shuffle_xor<logical_warp_threads>(cutoff, step, mask);
+          cutoff            = (::cuda::std::max) (cutoff, peer);
+        }
+      }
+
+      // Gather the cutoff ties only after assigning every strict winner its slot.
+      const auto prior = ::cuda::ptx::get_sreg_lanemask_lt();
+      unsigned better[columns];
+      unsigned equal[columns];
+      int num_better = 0;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int col = 0; col < columns; ++col)
+      {
+        const int pos    = col < ItemsPerThread ? (lane * ItemsPerThread) + col : (col * logical_warp_threads) + lane;
+        const bool valid = IsFullTile || pos < valid_items;
+        const rank_t rank =
+          col < ItemsPerThread ? ranks[col]
+          : valid ? rank_of<Direction>(::cuda::std::bit_cast<KeyT>(storage.small.other.keys[pos - run_items]))
+                  : last;
+        better[col] = __ballot_sync(mask, valid && rank < cutoff);
+        equal[col]  = __ballot_sync(mask, valid && rank == cutoff);
+        num_better += ::cuda::std::popcount(better[col]);
+      }
+      int better_base         = 0;
+      int equal_base          = num_better;
+      const unsigned lane_bit = 1u << lane;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int col = 0; col < columns; ++col)
+      {
+        const bool strict = (better[col] & lane_bit) != 0;
+        const int slot =
+          (strict ? better_base : equal_base) + ::cuda::std::popcount(prior & (strict ? better[col] : equal[col]));
+        if (strict || ((equal[col] & lane_bit) != 0 && slot < k))
+        {
+          const int pos = (col * logical_warp_threads) + lane;
+          storage.small.output.keys[slot] =
+            col < ItemsPerThread ? ::cuda::std::bit_cast<rank_t>(keys[col]) : storage.small.other.keys[pos - run_items];
+          if constexpr (!KeysOnly)
+          {
+            storage.small.output.values[slot] =
+              col < ItemsPerThread
+                ? ::cuda::std::bit_cast<value_bits_t>(values[col])
+                : storage.small.other.values[pos - run_items];
+          }
+        }
+        better_base += ::cuda::std::popcount(better[col]);
+        equal_base += ::cuda::std::popcount(equal[col]);
+      }
+      __syncwarp(mask);
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        const int pos = (lane * ItemsPerThread) + i;
+        if (pos < k)
+        {
+          keys[i] = ::cuda::std::bit_cast<KeyT>(storage.small.output.keys[pos]);
+          if constexpr (!KeysOnly)
+          {
+            values[i] = ::cuda::std::bit_cast<PayloadT>(storage.small.output.values[pos]);
+          }
+        }
+      }
+    }
+  }
+
+  // Each logical warp publishes a sorted run. Pad the register array to the next network size;
+  // only ranks participate, so padding equal to the worst valid rank cannot change the cutoff.
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void get_cutoff(const rank_t (&ranks)[ItemsPerThread], int k, int valid_items)
+  {
+    constexpr int padded_items = ::cuda::std::bit_ceil(static_cast<unsigned>(ItemsPerThread));
+    const int tid              = static_cast<int>(threadIdx.x);
+    const int first            = tid * ItemsPerThread;
+    const int run_base         = (tid / logical_warp_threads) * run_items;
+    const int lane             = tid % logical_warp_threads;
+    rank_t sorted[padded_items];
+    if (run_base < valid_items)
+    {
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < padded_items; ++i)
+      {
+        sorted[i] = i < ItemsPerThread ? ranks[i] : ::cuda::std::numeric_limits<rank_t>::max();
+      }
+      WarpShuffleSort<rank_t, padded_items, logical_warp_threads, BlockThreads % warp_threads == 0>{}.Sort(
+        sorted, ::cuda::std::less<>{});
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < padded_items; ++i)
+      {
+        const int pos = (lane * padded_items) + i;
+        if (pos < run_items)
+        {
+          storage.runs[run_base + pos] = sorted[i];
+        }
+      }
     }
     __syncthreads();
 
-    if (tid < warp_threads)
+    int width = run_items;
+    for (; width < valid_items - width; width *= 2)
     {
-      // For descending runs A and B, max(A[i], B[k-1-i]) for 0 <= i < k gives
-      // the k winners in unspecified order. B is stored ascending here.
-      const bits_t peer   = storage.sorted[(lane + warp_threads - k) % warp_threads];
-      const bits_t winner = (::cuda::std::max) (kept, peer);
-      const bits_t cutoff = warp_min(lane < k ? winner : ~bits_t{0});
-      const pair inputs[] = {first, second, storage.original[lane]};
-      const bits_t ranks[] = {first_rank, second_rank, _CUB::detail::topk::twiddle_in_bits<float, true>(inputs[2].bits)};
-      const bool valid[] = {2 * lane < num_valid, (2 * lane) + 1 < num_valid, (2 * warp_threads) + lane < num_valid};
-      bits_t greater[3];
-      bits_t equal[3];
-      int num_greater = 0;
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (int i = 0; i < 3; ++i)
+      const int group = (first / (2 * width)) * (2 * width);
+      const int pos   = first - group;
+      const int left  = (::cuda::std::min) (k, width);
+      const int right = (::cuda::std::min) (left, valid_items - group - width);
+      const int count = right > 0 ? (::cuda::std::min) (k, left + right) : 0;
+      if (pos < count)
       {
-        greater[i] = __ballot_sync(~0u, valid[i] && ranks[i] > cutoff);
-        equal[i]   = __ballot_sync(~0u, valid[i] && ranks[i] == cutoff);
-        num_greater += ::cuda::std::popcount(greater[i]);
-      }
-      // Give every strict winner a slot. Fill the remaining slots with distinct ties.
-      int greater_base = 0;
-      int equal_base   = num_greater;
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (int i = 0; i < 3; ++i)
-      {
-        const bool better = ranks[i] > cutoff;
-        const int slot =
-          (better ? greater_base : equal_base) + ::cuda::std::popcount(prior & (better ? greater[i] : equal[i]));
-        if (valid[i] && ranks[i] >= cutoff && slot < k)
+        const rank_t* a = storage.runs + group;
+        const rank_t* b = a + width;
+        int ai          = _CUB::MergePath(a, b, left, right, pos, ::cuda::std::less<>{});
+        int bi          = pos - ai;
+        _CCCL_PRAGMA_UNROLL_FULL()
+        for (int i = 0; i < ItemsPerThread; ++i)
         {
-          storage.output[slot] = inputs[i];
+          if (pos + i < count)
+          {
+            sorted[i] = (bi == right || (ai < left && a[ai] <= b[bi])) ? a[ai++] : b[bi++];
+          }
         }
-        greater_base += ::cuda::std::popcount(greater[i]);
-        equal_base += ::cuda::std::popcount(equal[i]);
       }
-      __syncwarp();
-      read_output(storage, keys, values, k);
+      __syncthreads();
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        if (pos + i < count)
+        {
+          storage.runs[first + i] = sorted[i];
+        }
+      }
+      __syncthreads();
     }
+
+    // Only the split at k - 1 is needed from the final merge.
+    if (tid == 0)
+    {
+      if (valid_items <= width)
+      {
+        storage.cutoff = storage.runs[k - 1];
+      }
+      else
+      {
+        const rank_t* a = storage.runs;
+        const rank_t* b = a + width;
+        const int left  = (::cuda::std::min) (k, width);
+        const int right = (::cuda::std::min) (k, valid_items - width);
+        const int ai    = _CUB::MergePath(a, b, left, right, k - 1, ::cuda::std::less<>{});
+        const int bi    = (k - 1) - ai;
+        storage.cutoff  = (bi == right || (ai < left && a[ai] < b[bi])) ? a[ai] : b[bi];
+      }
+    }
+    __syncthreads();
+  }
+
+  template <bool KeysOnly, bool IsFullTile, typename PayloadT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  compact(KeyT (&keys)[ItemsPerThread],
+          PayloadT (&values)[ItemsPerThread],
+          const rank_t (&ranks)[ItemsPerThread],
+          int k,
+          int valid_items)
+  {
+    const int first     = static_cast<int>(threadIdx.x) * ItemsPerThread;
+    const rank_t cutoff = storage.cutoff;
+    // Sum strict-winner counts and tie counts in separate bit fields with a single additive scan.
+    constexpr count_t unit = count_t{1} << count_bits;
+    count_t counts         = 0;
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < ItemsPerThread; ++i)
+    {
+      if (IsFullTile || first + i < valid_items)
+      {
+        counts += ranks[i] < cutoff ? unit : static_cast<count_t>(ranks[i] == cutoff);
+      }
+    }
+    count_t prefix;
+    count_t total;
+    scan_t{storage.scan}.ExclusiveSum(counts, prefix, total);
+    int better = static_cast<int>(prefix >> count_bits);
+    int equal  = static_cast<int>((total >> count_bits) + (prefix & (unit - 1)));
+    __syncthreads();
+
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < ItemsPerThread; ++i)
+    {
+      const bool strict = ranks[i] < cutoff;
+      if ((IsFullTile || first + i < valid_items) && (strict || (ranks[i] == cutoff && equal < k)))
+      {
+        const int slot            = strict ? better++ : equal++;
+        storage.output.keys[slot] = ::cuda::std::bit_cast<rank_t>(keys[i]);
+        if constexpr (!KeysOnly)
+        {
+          storage.output.values[slot] = ::cuda::std::bit_cast<value_bits_t>(values[i]);
+        }
+      }
+    }
+    __syncthreads();
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < ItemsPerThread; ++i)
+    {
+      if (first + i < k)
+      {
+        keys[i] = ::cuda::std::bit_cast<KeyT>(storage.output.keys[first + i]);
+        if constexpr (!KeysOnly)
+        {
+          values[i] = ::cuda::std::bit_cast<PayloadT>(storage.output.values[first + i]);
+        }
+      }
+    }
+  }
+
+  template <bool KeysOnly, topk::select Direction, bool IsFullTile, typename PayloadT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  select(KeyT (&keys)[ItemsPerThread], PayloadT (&values)[ItemsPerThread], int k, int valid_items)
+  {
+    if constexpr (IsFullTile)
+    {
+      valid_items = tile_items;
+    }
+    else
+    {
+      _CCCL_ASSERT(valid_items > 0 && valid_items <= tile_items, "valid_items must be in [1, tile_items]");
+    }
+    if (k <= 0 || k >= valid_items)
+    {
+      return;
+    }
+
+    const int first = static_cast<int>(threadIdx.x) * ItemsPerThread;
+    rank_t ranks[ItemsPerThread];
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < ItemsPerThread; ++i)
+    {
+      ranks[i] = IsFullTile || first + i < valid_items
+                 ? rank_of<Direction>(keys[i])
+                 : ::cuda::std::numeric_limits<rank_t>::max();
+    }
+
+    // Two warp runs can finish directly: their best columns contain the winners when k fits in one column.
+    if (k <= logical_warp_threads && valid_items - run_items <= run_items)
+    {
+      select_one_column<KeysOnly, Direction, IsFullTile>(keys, values, ranks, k, valid_items);
+      return;
+    }
+    get_cutoff(ranks, k, valid_items);
+    compact<KeysOnly, IsFullTile>(keys, values, ranks, k, valid_items);
+  }
+
+public:
+  using TempStorage = Uninitialized<storage_t>;
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_topk_warp_select(TempStorage& storage)
+      : storage(storage.Alias())
+  {}
+
+  template <topk::select Direction, bool IsFullTile>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void select_keys(KeyT (&keys)[ItemsPerThread], int k, int valid_items)
+  {
+    NullType values[ItemsPerThread];
+    select<true, Direction, IsFullTile>(keys, values, k, valid_items);
+  }
+
+  template <topk::select Direction, bool IsFullTile>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  select_pairs(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int k, int valid_items)
+  {
+    static_assert(::cuda::is_trivially_copyable_v<ValueT>, "warp selection requires trivially copyable payloads");
+    select<::cuda::std::is_same_v<ValueT, NullType>, Direction, IsFullTile>(keys, values, k, valid_items);
   }
 };
 } // namespace detail
