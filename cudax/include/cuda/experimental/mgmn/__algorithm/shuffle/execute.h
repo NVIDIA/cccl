@@ -95,7 +95,7 @@ _CCCL_HOST_API void __launch(::cuda::stream_ref __stream, _IndexT __count, _Kern
 }
 
 template <class _Tp, class _Env>
-struct __rank_state
+struct _RankState
 {
   using _Resource _CCCL_NODEBUG = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
   template <class _Up>
@@ -123,11 +123,11 @@ struct __rank_state
   _Buffer<_IndexT> __cursors_;
   _Buffer<_IndexT> __destinations_;
   _Buffer<_IndexT> __recv_counts_;
-  _Buffer<__record<_Tp>> __input_;
-  _Buffer<__record<_Tp>> __packed_;
-  _Buffer<__record<_Tp>> __received_;
-  _Buffer<__record<_Tp>> __lrb_;
-  _Buffer<__record<_Tp>> __ordered_;
+  _Buffer<_Record<_Tp>> __input_;
+  _Buffer<_Record<_Tp>> __packed_;
+  _Buffer<_Record<_Tp>> __received_;
+  _Buffer<_Record<_Tp>> __lrb_;
+  _Buffer<_Record<_Tp>> __ordered_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_counts_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_offsets_;
   ::cuda::__simple_vector<::cuda::std::size_t> __receive_counts_;
@@ -136,7 +136,7 @@ struct __rank_state
   _IndexT __start_ = 0;
   _IndexT __end_   = 0;
 
-  _CCCL_HOST_API __rank_state(_IndexT __count, _IndexT __ranks, _IndexT __coarse_bins, const _Env& __env)
+  _CCCL_HOST_API _RankState(_IndexT __count, _IndexT __ranks, _IndexT __coarse_bins, const _Env& __env)
       : __sizes_{__make<_IndexT>(__ranks, __env)}
       , __coarse_{__make<_IndexT>(__coarse_bins, __env)}
       , __global_coarse_{__make<_IndexT>(__coarse_bins, __env)}
@@ -146,11 +146,11 @@ struct __rank_state
       , __cursors_{__make<_IndexT>(__ranks + 1, __env)}
       , __destinations_{__make<_IndexT>(__count, __env)}
       , __recv_counts_{__make<_IndexT>(__ranks, __env)}
-      , __input_{__make<__record<_Tp>>(__count, __env)}
-      , __packed_{__make<__record<_Tp>>(__count, __env)}
-      , __received_{__make<__record<_Tp>>(0, __env)}
-      , __lrb_{__make<__record<_Tp>>(0, __env)}
-      , __ordered_{__make<__record<_Tp>>(0, __env)}
+      , __input_{__make<_Record<_Tp>>(__count, __env)}
+      , __packed_{__make<_Record<_Tp>>(__count, __env)}
+      , __received_{__make<_Record<_Tp>>(0, __env)}
+      , __lrb_{__make<_Record<_Tp>>(0, __env)}
+      , __ordered_{__make<_Record<_Tp>>(0, __env)}
       , __send_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
           __ranks)}
       , __send_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
@@ -164,8 +164,8 @@ struct __rank_state
 
   template <class _Bin>
   _CCCL_HOST_API void
-  __build(const _Buffer<__record<_Tp>>& __source,
-          _Buffer<__record<_Tp>>& __destination,
+  __build(const _Buffer<_Record<_Tp>>& __source,
+          _Buffer<_Record<_Tp>>& __destination,
           _IndexT __bins,
           _Bin __bin,
           const _Env& __env)
@@ -218,7 +218,7 @@ _CCCL_HOST_API void __execute(
   using _Tp _CCCL_NODEBUG =
     ::cuda::std::iter_value_t<::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_InputRange>>>;
   using _Env _CCCL_NODEBUG   = ::cuda::std::ranges::range_value_t<_EnvRange>;
-  using _State _CCCL_NODEBUG = __rank_state<_Tp, _Env>;
+  using _State _CCCL_NODEBUG = _RankState<_Tp, _Env>;
 
   static_assert(::cuda::std::is_trivially_copyable_v<_Tp>, "Shuffle payloads must be trivially copyable");
   static_assert(::cuda::std::is_integral_v<::cuda::std::ranges::range_value_t<_SizeRange>>,
@@ -247,7 +247,7 @@ _CCCL_HOST_API void __execute(
       _CCCL_VERIFY(__n >= 0, "Shuffle sizes must be nonnegative");
     }
     _CCCL_VERIFY(
-      static_cast<_IndexT>(__n) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
+      static_cast<_IndexT>(__n) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(_Record<_Tp>),
       "Shuffle allocation size overflow");
 
     auto& __state = __states.emplace_back(static_cast<_IndexT>(__n), __ranks, __coarse_bins, __env);
@@ -352,7 +352,7 @@ _CCCL_HOST_API void __execute(
                        __splits,
                        __state.__splits_,
                        ::cuda::copy_configuration{::cuda::host_memory_location, __state.__splits_.stream().device()});
-    __state.__build(__state.__input_, __state.__packed_, __ranks, __owner{__state.__splits_.data(), __ranks}, __env);
+    __state.__build(__state.__input_, __state.__packed_, __ranks, _Owner{__state.__splits_.data(), __ranks}, __env);
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -379,7 +379,7 @@ _CCCL_HOST_API void __execute(
       __sent += __send[__r];
       __received += __recv[__r];
     }
-    _CCCL_VERIFY(__received <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
+    _CCCL_VERIFY(__received <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(_Record<_Tp>),
                  "Shuffle receive allocation size overflow");
 
     const auto __stream = __state.__input_.stream();
@@ -415,8 +415,8 @@ _CCCL_HOST_API void __execute(
       const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
       const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
 
-      __state.__build(__state.__received_, __state.__lrb_, __lrb_bins, __local_bin{__state.__start_, __width}, __env);
-      __state.__build(__state.__lrb_, __state.__ordered_, __local_buckets, __local_bin{__state.__start_, 1}, __env);
+      __state.__build(__state.__received_, __state.__lrb_, __lrb_bins, _LocalBin{__state.__start_, __width}, __env);
+      __state.__build(__state.__lrb_, __state.__ordered_, __local_buckets, _LocalBin{__state.__start_, 1}, __env);
     }
     // Announce the actual CSR lengths before restoring the requested output layout.
     __state.__sizes_ = typename _State::template _Buffer<_IndexT>{::cuda::make_buffer<_IndexT>(

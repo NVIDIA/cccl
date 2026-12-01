@@ -55,7 +55,7 @@ _CCCL_DEVICE_API inline _IndexT __atomic_add(_IndexT* __target, _IndexT __value)
 }
 
 template <class _Tp>
-struct __record
+struct _Record
 {
   _IndexT __hash_;
   _Tp __value_;
@@ -69,7 +69,7 @@ struct __record
   return __value ^ (__value >> 31);
 }
 
-struct __owner
+struct _Owner
 {
   const _IndexT* __splits_;
   _IndexT __ranks_;
@@ -96,7 +96,7 @@ struct __owner
   }
 };
 
-struct __local_bin
+struct _LocalBin
 {
   _IndexT __start_;
   _IndexT __width_;
@@ -110,7 +110,7 @@ struct __local_bin
 template <class _InputIt, class _Tp>
 _CCCL_KERNEL_ATTRIBUTES void __generate(
   _InputIt __input,
-  __record<_Tp>* __records,
+  _Record<_Tp>* __records,
   _IndexT __count,
   _IndexT __first,
   _IndexT __seed,
@@ -135,12 +135,7 @@ _CCCL_KERNEL_ATTRIBUTES void __generate(
 
 template <class _Tp, class _Bin>
 _CCCL_KERNEL_ATTRIBUTES void __count(
-  const __record<_Tp>* __records,
-  _IndexT __count,
-  _Bin __bin,
-  _IndexT __bins,
-  _IndexT* __counts,
-  _IndexT* __destinations)
+  const _Record<_Tp>* __records, _IndexT __count, _Bin __bin, _IndexT __bins, _IndexT* __counts, _IndexT* __destinations)
 {
   __shared__ _IndexT __local_counts[__max_shared_bins];
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
@@ -180,8 +175,8 @@ _CCCL_KERNEL_ATTRIBUTES void __count(
 
 template <class _Tp>
 _CCCL_KERNEL_ATTRIBUTES void __pack(
-  const __record<_Tp>* __records,
-  __record<_Tp>* __output,
+  const _Record<_Tp>* __records,
+  _Record<_Tp>* __output,
   _IndexT __count,
   const _IndexT* __destinations,
   const _IndexT* __offsets,
@@ -223,7 +218,7 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
 }
 
 template <class _Tp, class _OutputIt>
-_CCCL_KERNEL_ATTRIBUTES void __extract(const __record<_Tp>* __records, _OutputIt __output, _IndexT __count)
+_CCCL_KERNEL_ATTRIBUTES void __extract(const _Record<_Tp>* __records, _OutputIt __output, _IndexT __count)
 {
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
 

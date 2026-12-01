@@ -81,7 +81,7 @@ _CCCL_HOST_API void __dispatch(
   static_assert(__has_all_gather<_Comm, _IndexT*>);
   static_assert(__has_all_reduce<_Comm, _IndexT*>);
   static_assert(__has_all_to_all<_Comm, _IndexT*>);
-  static_assert(__has_all_to_all_v<_Comm, __record<_Tp>*>);
+  static_assert(__has_all_to_all_v<_Comm, _Record<_Tp>*>);
 
   const auto __n = ::cuda::std::ranges::size(__comms);
 
