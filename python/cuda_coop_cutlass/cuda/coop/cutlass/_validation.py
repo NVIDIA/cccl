@@ -60,44 +60,10 @@ class _ReadableThreadDataLike(Protocol[_ItemT]):
 
 
 @runtime_checkable
-class ThreadDataLike(_ReadableThreadDataLike[_ItemT], Protocol[_ItemT]):
-    """Mutable fixed-size per-thread payload understood by CUTLASS.
-
-    See :class:`cuda.coop.cutlass.ThreadData` for construction, item access,
-    and dtype requirements.
-    """
+class _MutableThreadDataLike(_ReadableThreadDataLike[_ItemT], Protocol[_ItemT]):
+    """Readable payload that also supports item assignment."""
 
     def __setitem__(self, index: int, value: _ItemT) -> None: ...
-
-
-@runtime_checkable
-class TempStorageLike(Protocol):
-    """Explicit scratch descriptor understood by CUTLASS.
-
-    See :class:`cuda.coop.cutlass.TempStorage` for construction, allocation
-    sharing, and synchronization.
-    """
-
-    size_in_bytes: int | None
-    alignment: int | None
-    auto_sync: bool
-    sharing: str
-
-    def reserve(
-        self, num_elems: int, dtype: object, *, alignment: int | None = None
-    ) -> Any:
-        """Return a typed array that follows the descriptor's sharing policy."""
-        ...
-
-    def release(self, dtype: object | None = None) -> object:
-        """Consume the descriptor and return its complete native shared array.
-
-        An omitted dtype returns bytes. An explicit dtype must fit the
-        region's existing capacity and alignment. No allocation or barrier is
-        added. Every alias becomes unavailable for subsequent primitive,
-        reservation, or release calls on any reachable control-flow path.
-        """
-        ...
 
 
 def _is_dtype_selector(value: object) -> bool:
@@ -278,7 +244,7 @@ def _validate_numeric_value(
     protocol = (
         _ReadableThreadDataLike
         if allow_readonly_thread_data
-        else ThreadDataLike
+        else _MutableThreadDataLike
     )
     if isinstance(value, protocol):
         _thread_data_extent(operation, parameter, value)

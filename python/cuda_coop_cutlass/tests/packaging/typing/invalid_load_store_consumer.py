@@ -62,7 +62,7 @@ coop.store(  # expected-error: [call-overload]
 )
 
 
-def reject_structural_storage(storage: coop.TempStorageLike) -> None:
+def reject_structural_storage(storage: object) -> None:
     coop.store(  # expected-error: [call-overload]
         block, object(), values, temp_storage=storage
     )

@@ -213,32 +213,11 @@ ThreadGroupQueryScalar: TypeAlias = (
 TraceInteger: TypeAlias = int | numpy.integer[Any]
 ValidItems: TypeAlias = IntegerValue
 
-class ThreadDataLike(Protocol[_ItemT]):
-    """Mutable, indexable per-thread payload contract.
-
-    Concrete payloads may attach additional helpers and metadata, but
-    CUTLASS operations rely only on this payload shape and item access
-    contract. Structural type compatibility does not register arbitrary user
-    classes with a compiler; kernels must use payloads that CUTLASS recognizes.
-    """
-
-    items_per_thread: int
-    dtype: object | None
-
-    def __len__(self) -> int:
-        """Return the number of logical items owned by this thread."""
-
-    def __getitem__(self, index: int, /) -> _ItemT:
-        """Return one thread-local item."""
-
-    def __setitem__(self, index: int, value: _ItemT, /) -> None:
-        """Replace one thread-local item."""
-
 class ReadableThreadDataLike(Protocol[_ReadableItemT_co]):
     """Describe readable per-thread items with supported numeric types.
 
-    Operations that only read a payload use this protocol. Mutable operations
-    use ``ThreadDataLike``, which also requires item assignment.
+    Operations that read a payload accept any object with these attributes.
+    ``ThreadData`` also supports item assignment.
     """
 
     items_per_thread: int
@@ -250,34 +229,8 @@ class ReadableThreadDataLike(Protocol[_ReadableItemT_co]):
     def __getitem__(self, index: int, /) -> _ReadableItemT_co:
         """Return one numeric register value supported by the CUTLASS API."""
 
-class TempStorageLike(Protocol):
-    """Describe the attributes of an explicit scratch descriptor.
-
-    ``size_in_bytes`` and ``alignment`` may be ``None`` so the compiler
-    derives them from the calls that use the descriptor. ``auto_sync``
-    selects automatic reuse barriers. ``sharing`` selects one shared region
-    or separate slices per call site. The descriptor holds no buffer. A
-    supported compiler allocates the memory and rejects a size that is too
-    small for its uses.
-    """
-
-    size_in_bytes: int | None
-    alignment: int | None
-    auto_sync: bool
-    sharing: TempStorageSharing
-
-    def reserve(
-        self, num_elems: int, dtype: object, *, alignment: int | None = None
-    ) -> Any:
-        """Reserve a compiler shared array with manual synchronization."""
-
-    def release(self, dtype: object | None = None) -> Any:
-        """Consume the descriptor and return its complete shared array."""
-
 __all__ = [
     "ReadableThreadDataLike",
-    "TempStorageLike",
-    "ThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]

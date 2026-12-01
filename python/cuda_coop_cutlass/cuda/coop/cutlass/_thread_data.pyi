@@ -17,8 +17,6 @@ from typing_extensions import TypeVar
 
 from cutlass import Numeric
 
-from ._typing import ThreadDataLike
-
 _ItemT = TypeVar("_ItemT", default=Any)
 _ValueT = TypeVar("_ValueT")
 _DeviceT = TypeVar("_DeviceT", bound=Numeric)
@@ -118,7 +116,7 @@ class ThreadDataSource(
 ):
     """Producer supporting both register loading and tensor reconstruction."""
 
-class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
+class ThreadData(Generic[_ItemT]):
     """Fixed-size per-thread payload with CuTe register conversions."""
 
     items_per_thread: int
