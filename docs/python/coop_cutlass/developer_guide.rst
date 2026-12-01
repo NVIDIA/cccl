@@ -471,8 +471,8 @@ reuse barrier and leaves the storage-free provider's identity unchanged.
 Calls with deferred scratch record its use while tracing. The finalizer
 adds ``sizeof`` and ``alignof`` probes to the same NVRTC program as the
 provider bundle. The resulting C++ layouts determine the allocation. The
-size each of these calls needs comes only from its probe. Exchange and
-Shuffle declare their shared storage inside the generated C++ wrapper.
+size each of these calls needs comes only from its probe. Exchange, Shuffle,
+and warp Merge Sort declare shared storage inside their C++ wrappers.
 Warp Scan and power-of-two Warp Reduce use shuffles and skip the scratch
 allocation and reuse barrier.
 

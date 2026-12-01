@@ -202,7 +202,8 @@ def reduce(
 
         A group of 17 to 31 lanes is lanes 0 to ``n - 1`` of each warp.
         Make it with ``group_by(n, exhaustive=False)`` and put the call
-        inside ``if group.is_member():``, so that the other lanes skip it.
+        inside ``if group.is_member():``. A nonmember lane that enters the
+        reduction traps before accessing shared scratch.
         :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` has an example.
     value : scalar, readable payload, CuTe register tensor or TensorSSA
         One scalar per thread or a payload. Every item of a payload goes
@@ -246,7 +247,8 @@ def reduce(
         other calls, such as Load and Store. A barrier then follows the
         call only if the ``TempStorage`` was created with
         ``auto_sync=True``. Warps and groups of lanes take ``None``.
-        Power-of-two warp groups use register shuffles.
+        Power-of-two warp groups use register shuffles. Groups of 17 to 31
+        lanes reserve one shared scratch slice per physical warp.
 
     Returns
     -------
