@@ -15,8 +15,6 @@ allocate matching scratch. Sample count and output extent are independent.
 import hashlib
 from dataclasses import dataclass, replace
 
-import numpy as np
-
 from cuda.coop.cutlass._planning import (
     Algorithm,
     GroupLoweringPlan,

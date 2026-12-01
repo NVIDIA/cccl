@@ -269,7 +269,7 @@ def test_equivalent_dtype_selectors(selector):
 @pytest.mark.parametrize("selector", [1, np.int32(7), "int32"])
 def test_from_payload_rejects_numeric_values_as_dtype(selector):
     data = ThreadData.from_values(Int32(7), dtype=Int32)
-    with pytest.raises(TypeError, match="dtype must be a supported numeric"):
+    with pytest.raises(TypeError, match="dtype must be a scalar type"):
         ThreadData.from_payload(data, dtype=selector)
 
 

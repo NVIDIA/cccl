@@ -497,6 +497,21 @@ def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
     return issubclass(dtype, np.generic)
 
 
+def _reject_scalar_dtype(dtype: Any) -> None:
+    """Keep producer metadata opaque while rejecting values used as types."""
+    if dtype is None or isinstance(dtype, type):
+        return
+
+    from numbers import Number
+
+    import numpy as np
+
+    from cutlass import Numeric
+
+    if isinstance(dtype, (Number, np.generic, Numeric)):
+        raise TypeError("ThreadData dtype must be a scalar type")
+
+
 def _require_dtype_selector(dtype: Any) -> None:
     """Accept only None, a scalar type, or an ``np.dtype`` as a dtype request.
 
@@ -1050,7 +1065,8 @@ class ThreadData:
                     )
             from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
-            _reject_scalar_dtype(dtype)
+            if dtype is not None and not _is_dtype_selector(dtype):
+                raise TypeError("ThreadData dtype must be a scalar type")
             if dtype is None or payload.dtype == dtype:
                 return payload
             if (
