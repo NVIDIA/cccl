@@ -65,6 +65,7 @@ using group_merge_sort_kernels_t = sort_kernel_list_t<
 // Empty ranges are skipped; segments shorter than tiny_walk_policy::inline_cutoff are written to out here.
 // Segments must not overlap and must lie within the num_items keys of in, as CUB requires.
 template <typename Capacities,
+          SortOrder Order,
           typename PartitionPolicySelector = partition_policy_selector,
           typename BeginIterator,
           typename EndIterator,
@@ -119,7 +120,7 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
   {
     if (const auto error = CubDebug(
           launcher_factory(::cuda::ceil_div(num_segments, walk_segments), walk_threads, 0, stream)
-            .doit(tiny_walk_kernel<Capacities, BeginIterator, EndIterator, Key>,
+            .doit(tiny_walk_kernel<Capacities, Order, BeginIterator, EndIterator, Key>,
                   begins,
                   ends,
                   num_segments,
@@ -373,7 +374,7 @@ _CCCL_HOST_API cudaError_t dispatch(
       const int final_selector = (keys.selector + (is_overwrite_okay ? passes : 1)) % 2;
       Key* out                 = keys.d_buffers[final_selector];
       const auto partition     = [&](void* storage, size_t& bytes) {
-        return dispatch_tiny_sort_and_partition<capacities_t, partition_subpolicy_selector<PolicySelector>>(
+        return dispatch_tiny_sort_and_partition<capacities_t, Order, partition_subpolicy_selector<PolicySelector>>(
           storage,
           bytes,
           begins,

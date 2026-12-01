@@ -38,7 +38,7 @@ namespace detail::segmented_sort_lrb
 // singletons are copied, and segments shorter than inline_cutoff are queued by logical warp size and sorted
 // by the block. Longer segments are counted by capacity and appended to deferred_ids in no particular order;
 // the block flushes its counts only if it found one.
-template <typename Capacities, typename BeginIterator, typename EndIterator, typename Key>
+template <typename Capacities, SortOrder Order, typename BeginIterator, typename EndIterator, typename Key>
 __launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES void tiny_walk_kernel(
   BeginIterator begins,
   EndIterator ends,
@@ -118,7 +118,7 @@ __launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES v
     {
       const unsigned queue_idx = pass_begin + (threadIdx.x / threads);
       const bool is_valid      = queue_idx < queue_size;
-      sorter_t::template sort_segment<threads>(
+      sorter_t::template sort_segment<threads, Order == SortOrder::Descending>(
         sort_storage, is_valid ? queues_shared[queue][queue_idx] : 0, is_valid, begins, ends, in, out);
       __syncthreads();
     }

@@ -65,7 +65,7 @@ __global__ void tiny_sort_kernel(const int* begins, const int* ends, unsigned nu
   {
     const unsigned segment_id = pass_begin + (threadIdx.x / LogicalWarpThreads);
     const bool is_valid       = segment_id < num_segments;
-    sorter_t::template sort_segment<LogicalWarpThreads>(
+    sorter_t::template sort_segment<LogicalWarpThreads, false>(
       storage, is_valid ? segment_id : 0, is_valid, begins, ends, in, out);
     __syncwarp();
   }
@@ -143,7 +143,7 @@ run_tiny_walk(const c2h::host_vector<unsigned>& begins, const c2h::host_vector<u
   c2h::device_vector<unsigned> d_counts(Capacities::size + 1, 0);
   c2h::device_vector<unsigned> d_deferred_count(1, 0);
   c2h::device_vector<unsigned> d_deferred_ids(num_segments, ~0u);
-  capacity::tiny_walk_kernel<Capacities>
+  capacity::tiny_walk_kernel<Capacities, cub::SortOrder::Ascending>
     <<<(num_segments + tile_segments - 1) / tile_segments, policy_t::threads_per_block>>>(
       thrust::raw_pointer_cast(d_begins.data()),
       thrust::raw_pointer_cast(d_ends.data()),
@@ -381,7 +381,7 @@ CUB_TEST("Tiny walk dispatch bins deferred segments by arbitrary bounds", "[segm
   capacity::partition_result result;
   size_t bytes   = 0;
   const auto run = [&](void* storage, unsigned count) {
-    return capacity::dispatch_tiny_sort_and_partition<walk_capacities>(
+    return capacity::dispatch_tiny_sort_and_partition<walk_capacities, cub::SortOrder::Ascending>(
       storage,
       bytes,
       thrust::raw_pointer_cast(d_begins.data()),
@@ -429,7 +429,7 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
     size_t bytes = 0;
     capacity::partition_result result;
     REQUIRE(
-      capacity::dispatch_tiny_sort_and_partition<capacities>(
+      capacity::dispatch_tiny_sort_and_partition<capacities, cub::SortOrder::Ascending>(
         nullptr,
         bytes,
         static_cast<const int*>(nullptr),
@@ -461,7 +461,7 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
       capacity::partition_result result;
       size_t bytes      = 0;
       const auto launch = [&](void* storage) {
-        return capacity::dispatch_tiny_sort_and_partition<capacities>(
+        return capacity::dispatch_tiny_sort_and_partition<capacities, cub::SortOrder::Ascending>(
           storage,
           bytes,
           thrust::raw_pointer_cast(d_begins.data()),
@@ -551,7 +551,7 @@ CUB_TEST("Tiny walk dispatch rejects too-small temporary storage", "[segmented][
   c2h::device_vector<int> d_out(input.size(), -99);
   capacity::partition_result result;
   const auto run = [&](void* storage, size_t& bytes) {
-    return capacity::dispatch_tiny_sort_and_partition<capacities>(
+    return capacity::dispatch_tiny_sort_and_partition<capacities, cub::SortOrder::Ascending>(
       storage,
       bytes,
       thrust::raw_pointer_cast(d_begins.data()),

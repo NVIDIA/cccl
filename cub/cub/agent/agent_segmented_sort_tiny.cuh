@@ -22,6 +22,7 @@
 #include <cub/warp/warp_store.cuh>
 
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 
 CUB_NAMESPACE_BEGIN
@@ -83,7 +84,7 @@ struct tiny_sort_implementation
   // segment pass is_valid = false and still take part in the collectives with zero keys.
   // The segment holds at most LogicalWarpThreads * items_per_thread keys. Callers synchronize the
   // warp before storage is reused.
-  template <int LogicalWarpThreads, typename BeginIterator, typename EndIterator>
+  template <int LogicalWarpThreads, bool Descending, typename BeginIterator, typename EndIterator>
   _CCCL_DEVICE_API static void sort_segment(
     temp_storage& storage,
     unsigned segment_id,
@@ -93,6 +94,7 @@ struct tiny_sort_implementation
     const Key* in,
     Key* out)
   {
+    const ::cuda::std::conditional_t<Descending, ::cuda::std::greater<Key>, ::cuda::std::less<Key>> compare_op{};
     using warp_t       = logical_warp<LogicalWarpThreads>;
     auto& slot_tile    = slot<LogicalWarpThreads>(storage);
     const auto begin   = is_valid ? begins[segment_id] : ::cuda::std::remove_cvref_t<decltype(begins[segment_id])>{};
@@ -103,7 +105,7 @@ struct tiny_sort_implementation
     // Every lane calls this, so sync the full warp: a per-logical-warp mask differs across lanes and
     // compiles to a MATCH.ANY / REDUX sequence.
     __syncwarp();
-    sort.Sort(keys, ::cuda::std::less<Key>{}, num_keys);
+    sort.Sort(keys, compare_op, num_keys);
     __syncwarp();
     typename warp_t::store_t(slot_tile.store).Store(out + begin, keys, num_keys);
   }
