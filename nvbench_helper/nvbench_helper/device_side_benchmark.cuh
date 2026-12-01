@@ -5,9 +5,12 @@
 
 #include <cuda/cmath>
 #include <cuda/ptx>
+#include <cuda/std/complex>
 #include <cuda/std/cstdint>
 #include <cuda/std/cstring>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/type_traits>
 #include <cuda/utility>
 
 template <typename T>
@@ -42,22 +45,49 @@ _CCCL_DEVICE_API __forceinline__ T generate_random_data(uint32_t& seed)
   return ret;
 }
 
+namespace detail
+{
+template <typename T>
+inline constexpr bool is_complex_v = false;
+
+template <typename T>
+inline constexpr bool is_complex_v<::cuda::std::complex<T>> = true;
+} // namespace detail
+
 // A warp-uniform input lets the compiler fold collectives (a shuffle of a uniform value is the value itself), so give
 // every thread a different value.
 template <typename T>
-_CCCL_DEVICE_API __forceinline__ T generate_per_thread_data()
+[[nodiscard]] _CCCL_DEVICE_API __forceinline__ T generate_per_thread_data()
 {
   if constexpr (::cuda::std::is_same_v<T, bool>)
   {
-    return ((cuda::ptx::get_sreg_clock() ^ threadIdx.x) & 1u) != 0;
+    return ((::cuda::ptx::get_sreg_clock() ^ threadIdx.x) & 1u) != 0;
+  }
+  else if constexpr (detail::is_complex_v<T>)
+  {
+    using value_t   = typename T::value_type;
+    const auto real = generate_per_thread_data<value_t>();
+    const auto imag = generate_per_thread_data<value_t>();
+    return T{real, imag};
   }
   else
   {
-    constexpr auto size = static_cast<int>(cuda::ceil_div(sizeof(T), sizeof(uint32_t)));
+    constexpr auto size = static_cast<int>(::cuda::ceil_div(sizeof(T), sizeof(uint32_t)));
     uint32_t data[size];
+#pragma unroll
     for (int i = 0; i < size; i++)
     {
-      data[i] = cuda::ptx::get_sreg_clock() ^ threadIdx.x;
+      data[i] = ::cuda::ptx::get_sreg_clock() ^ threadIdx.x;
+    }
+    if constexpr (::cuda::is_floating_point_v<T>)
+    {
+      // Clamp the biased exponent to [bias - 1, bias] (magnitudes in [0.5, 2.0)) so chained reductions do not
+      // produce NaN or overflow to +/-Inf, where bitwise CAS atomic additions collapse to zero retries.
+      constexpr int word_bits      = sizeof(T) < sizeof(uint32_t) ? static_cast<int>(sizeof(T) * 8) : 32;
+      constexpr int exp_bits       = static_cast<int>(sizeof(T) * 8) - ::cuda::std::numeric_limits<T>::digits;
+      constexpr uint32_t clear_msb = ~(uint32_t{1} << (word_bits - 2));
+      constexpr uint32_t set_low   = ((uint32_t{1} << (exp_bits - 2)) - 1u) << (word_bits - exp_bits);
+      data[size - 1]               = (data[size - 1] & clear_msb) | set_low;
     }
     T ret;
     ::cuda::std::memcpy(&ret, data, sizeof(T));
