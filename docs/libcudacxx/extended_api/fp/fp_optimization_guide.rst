@@ -253,10 +253,15 @@ question.
      - 18, plus 25 integer
      - 28, plus 49 integer
 
-   * - ``sqrt``, one implementation for all levels
-     - —
-     - 18 (``fp32mp2``), 23 plus 25 integer (``fp64mp2``)
-     - —
+   * - ``sqrt`` on ``fp32mp2``
+     - 15
+     - 15
+     - 18
+
+   * - ``sqrt`` on ``fp64mp2``
+     - 23, plus 25 integer
+     - 23, plus 25 integer
+     - 26, plus 27 integer
 
    * - ``double`` → ``fp32mp2``
      - —
@@ -446,8 +451,9 @@ fp64mp2
   ``ops_count``, the second limb is idle for most of the data, the computation is not using what it
   pays for, and ``double`` would give the same answer faster.
 
-- **Math functions are where the time goes.** The arithmetic, ``sqrt``, ``rsqrt``, ``fma`` and
-  ``mad`` have dedicated double-double implementations; the transcendentals currently not. As
+- **Math functions are where the time goes.** The arithmetic, ``sqrt``, ``rsqrt``, ``fma``,
+  ``mad``, ``fdim``, ``hypot``, ``rhypot`` and the norms have dedicated double-double
+  implementations; the transcendentals currently not. As
   :ref:`Math function accuracy <libcudacxx-extended-api-fp-fpmp-math-accuracy>` describes, they
   evaluate in a binary128 backend where one is active and in ``double`` where not, and the two cases
   call for opposite handling.

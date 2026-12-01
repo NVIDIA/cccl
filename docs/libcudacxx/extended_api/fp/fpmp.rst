@@ -380,15 +380,19 @@ page lists each case.
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself and take no branch for special
 arguments, at every accuracy level: they expect a positive, finite argument whose high limb is a normal number. ``sqrt(0)``
 is ``0``, but ``rsqrt(0)`` is NaN rather than infinity, both return NaN for ``+inf``, for a negative
-argument and for NaN, and on the device both return NaN for a subnormal argument. ``sqrt`` keeps
-its accuracy down to a high limb of about ``2^-100``; below that its residual term is subnormal
-and the error grows (11 u² at ``2^-108``). Code that can meet such arguments should test for them
+argument and for NaN. On the device the ``fp32mp2`` ones also return NaN for a subnormal argument,
+where the ``fp64mp2`` ones return a finite result of reduced accuracy. ``sqrt`` keeps its accuracy
+down to a high limb of about ``2^-100`` for ``fp32mp2`` and ``2^-960`` for ``fp64mp2``; below that
+its residual term is subnormal and the error grows (11 u² at ``2^-108`` for ``fp32mp2``, 100 u² at
+``2^-976`` for ``fp64mp2``). Code that can meet such arguments should test for them
 before the call, and scale a subnormal or tiny argument by an even power of two ``2^(2k)`` around
 it: the result of ``sqrt`` is then scaled back by ``2^-k``, that of ``rsqrt`` by ``2^k``. In the
 ``high`` types (``fp32mp2_high``, ``fp64mp2_high``) ``sqrt`` and ``rsqrt`` are a different kernel,
 which adds the second-order term of its Newton step:
 for ``fp32mp2`` within ``1.3u²`` and ``2.9u²``, ``4.2u²`` for ``rsqrt`` on the device, against
-``2.5u²`` and ``8u²``, ``13u²`` on the device. It takes the same arguments, returns the same
+``2.5u²`` and ``8u²``, ``13u²`` on the device. For ``fp64mp2`` it is within ``0.5u²`` and ``2.8u²``
+on the host and ``1.9u²`` and ``2.5u²`` on the device, against ``5.8u²`` and ``8.2u²`` on the host
+and ``3.0u²`` and ``4.8u²`` on the device. It takes the same arguments, returns the same
 values for the special ones, and costs about 12% (``sqrt``) and 5% (``rsqrt``) of the throughput
 of the short kernel on a GPU; a branch that returned the IEEE 754 values would cost another 10 to
 15%.
@@ -514,8 +518,10 @@ dedicated implementation evaluate in ``double`` and split into the pair, and bin
 carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
-can express. Those functions need a binary128 backend to be evaluated in, and whether one is
-active is decided per compilation pass rather than by an option:
+can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
+double-double kernels, which carry both limbs in every build. The other functions need a binary128
+backend to be evaluated in, and whether one is active is decided per compilation pass rather than
+by an option:
 
 .. list-table::
    :widths: 34 22 22 22
@@ -530,6 +536,11 @@ active is decided per compilation pass rather than by an option:
      - exact
      - exact
      - exact
+
+   * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
+     - float-float
+     - double-double
+     - double-double
 
    * - Transcendentals with a binary128 backend
      - float-float
