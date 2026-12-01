@@ -578,9 +578,10 @@ CUB_TEST("Tiny walk dispatch keeps surplus deferred segments inside the ID buffe
   c2h::host_vector<unsigned> ids(max_deferred);
   REQUIRE(
     cudaMemcpy(ids.data(), result.segment_ids, ids.size() * sizeof(unsigned), cudaMemcpyDeviceToHost) == cudaSuccess);
-  // Sorted, the largest ID is last.
+  // The queue holds distinct segments of the input. Sorted, the largest ID is last and duplicates are adjacent.
   std::sort(ids.begin(), ids.end());
   REQUIRE(ids.back() < num_segments);
+  REQUIRE(std::adjacent_find(ids.begin(), ids.end()) == ids.end());
   const auto guard_begin = storage.begin() + static_cast<cuda::std::ptrdiff_t>(bytes);
   const c2h::host_vector<unsigned char> guard(guard_begin, storage.end());
   REQUIRE(guard == c2h::host_vector<unsigned char>(guard_bytes, guard_byte));
@@ -695,15 +696,11 @@ try
     std::copy(window.begin() + first, window.begin() + last, expected.begin() + first);
     std::sort(expected.begin() + first, expected.begin() + last);
   }
-  c2h::device_vector<key_type> d_in(num_items);
-  c2h::device_vector<key_type> d_out(num_items);
-  thrust::copy(window.begin(), window.end(), d_in.begin() + window_begin);
-  thrust::fill(d_out.begin() + window_begin, d_out.end(), gap_key);
   c2h::device_vector<long long> d_begins = begins;
   c2h::device_vector<long long> d_ends   = ends;
   capacity::partition_result result;
   size_t bytes   = 0;
-  const auto run = [&](void* storage) {
+  const auto run = [&](void* storage, const key_type* in, key_type* out) {
     return capacity::dispatch<cub::SortOrder::Ascending>(
       storage,
       bytes,
@@ -711,11 +708,13 @@ try
       thrust::raw_pointer_cast(d_ends.data()),
       static_cast<unsigned>(lengths.size()),
       static_cast<cuda::std::int64_t>(num_items),
-      thrust::raw_pointer_cast(d_in.data()),
-      thrust::raw_pointer_cast(d_out.data()),
+      in,
+      out,
       result);
   };
-  const auto query_status = run(nullptr);
+  // The size query reads no keys. Run it before the key buffers exist, so that a device without LRB support
+  // reports that instead of skipping on an allocation failure.
+  const auto query_status = run(nullptr, nullptr, nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   if (cc < cuda::compute_capability{9, 0})
@@ -724,8 +723,15 @@ try
     return;
   }
   REQUIRE(query_status == cudaSuccess);
+  c2h::device_vector<key_type> d_in(num_items);
+  c2h::device_vector<key_type> d_out(num_items);
+  thrust::copy(window.begin(), window.end(), d_in.begin() + window_begin);
+  thrust::fill(d_out.begin() + window_begin, d_out.end(), gap_key);
   c2h::device_vector<unsigned char> storage(bytes);
-  REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
+  REQUIRE(run(thrust::raw_pointer_cast(storage.data()),
+              thrust::raw_pointer_cast(d_in.data()),
+              thrust::raw_pointer_cast(d_out.data()))
+          == cudaSuccess);
   REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
   c2h::host_vector<key_type> output(window.size());
   thrust::copy(d_out.begin() + window_begin, d_out.end(), output.begin());
