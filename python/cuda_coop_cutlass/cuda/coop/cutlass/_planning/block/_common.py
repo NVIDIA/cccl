@@ -16,6 +16,8 @@ from math import prod
 from numbers import Integral
 from typing import Any
 
+_MAX_TILE_ITEMS = (1 << 31) - 1
+
 
 def normalize_boolean_option(name: str, value: Any) -> bool:
     """Accept native or NumPy boolean scalars without importing NumPy.
@@ -49,7 +51,7 @@ def checked_tile_size(
     """Return the normalized tile extent representable by CUB's int indices."""
 
     tile_items = prod(dimensions) * items_per_thread
-    if tile_items > (1 << 31) - 1:
+    if tile_items > _MAX_TILE_ITEMS:
         raise ValueError("tile size must fit a signed 32-bit integer")
     return tile_items
 

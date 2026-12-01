@@ -134,6 +134,7 @@ from numbers import Integral, Real
 from typing import Any
 
 from cuda.coop.cutlass._planning import ArgumentBinding, GroupLoadStoreAlgorithm
+from cuda.coop.cutlass._planning.block._common import checked_tile_size
 from cuda.coop.cutlass._planning.thread_group import (
     ThreadGroup as PlanningThreadGroup,
 )
@@ -145,10 +146,13 @@ from cuda.coop.cutlass._typing import (
     WarpLoadStoreAlgorithm,
     _NumericT,
 )
-from cuda.coop.cutlass._validation import _validate_temp_storage
+from cuda.coop.cutlass._validation import (
+    _normalize_alignment,
+    _validate_temp_storage,
+)
 
 from ._temp_storage import TempStorage
-from ._thread_data import ThreadData, _coerce_thread_payload
+from ._thread_data import ThreadData, _coerce_thread_payload, _validate_items_per_thread
 from ._thread_group import (
     _require_complete_warp_partition,
     _resolve_primitive_group_from_launch,
@@ -422,12 +426,15 @@ def load(
         :dedent: 4
     """
 
-    output = ThreadData(items_per_thread, alignment=alignment)
+    items_per_thread = _validate_items_per_thread(items_per_thread)
+    alignment = _normalize_alignment(alignment)
     if oob_default is not None and valid_items is None:
         raise ValueError(f"{_SCOPE}.load oob_default requires valid_items")
     group, launch, algorithm = _resolve_group(
         group, algorithm, temp_storage, "load"
     )
+    checked_tile_size((group.group_thread_count,), items_per_thread)
+    output = ThreadData(items_per_thread, alignment=alignment)
     from ._lowering._load_store import provider_load
 
     provider_load(
