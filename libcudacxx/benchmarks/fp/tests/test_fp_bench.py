@@ -7,6 +7,7 @@ pytest -q libcudacxx/benchmarks/fp/tests
 """
 
 import os
+import subprocess
 
 import fp_bench
 
@@ -97,3 +98,138 @@ def test_fs_type_of_root_is_known_on_linux():
         return
     assert fp_bench.fs_type("/") != ""
     assert fp_bench.fs_type("/definitely/not/a/mount/point") == fp_bench.fs_type("/")
+
+
+def _git(repo, *args):
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def _commit(repo, path, text, author="me"):
+    f = repo / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+    _git(repo, "add", path)
+    _git(
+        repo,
+        "-c",
+        f"user.name={author}",
+        "-c",
+        f"user.email={author}@example.com",
+        "commit",
+        "-q",
+        "-m",
+        text,
+    )
+
+
+def _sha(repo, rev="HEAD"):
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", rev],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def test_ref_distance_counts_library_commits_on_each_side(tmp_path):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/a.h", "a")
+    base = _sha(tmp_path)
+    _commit(
+        tmp_path, "libcudacxx/include/cuda/__fp/b.h", "b"
+    )  # merged into main meanwhile
+    _commit(
+        tmp_path, "libcudacxx/include/cuda/std/simd.h", "s"
+    )  # the library, but not the fp part
+    main = _sha(tmp_path)
+    _git(tmp_path, "checkout", "-q", "-b", "feature", base)
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/c.h", "c")  # the author's
+    _commit(tmp_path, "libcudacxx/benchmarks/d.cu", "d")  # not the library
+    # the ref is ahead of the branch's base: its library commit is not the author's
+    assert fp_bench.ref_distance(str(tmp_path), main) == (base, 1, 1)
+    # the ref is the base itself: nothing of the ref's is missing
+    assert fp_bench.ref_distance(str(tmp_path), base) == (base, 1, 0)
+    # the ref is the checkout: no difference at all
+    assert fp_bench.ref_distance(str(tmp_path), _sha(tmp_path)) == (
+        _sha(tmp_path),
+        0,
+        0,
+    )
+
+
+def test_ref_distance_of_unrelated_histories_is_none(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for r in (a, b):
+        r.mkdir()
+        _git(r, "init", "-q", "-b", "main")
+        _commit(r, "libcudacxx/include/cuda/__fp/x.h", r.name)
+    _git(a, "fetch", "-q", str(b), "main")
+    assert fp_bench.ref_distance(str(a), _sha(a, "FETCH_HEAD")) is None
+
+
+def test_warn_ref_distance_messages(tmp_path, monkeypatch):
+    lines = []
+    monkeypatch.setattr(fp_bench, "log", lines.append)
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.name", "me")
+    _git(tmp_path, "config", "user.email", "me@example.com")
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/a.h", "a", author="other")
+    base = _sha(tmp_path)
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/b.h", "b", author="other")
+    main = _sha(tmp_path)
+    _git(tmp_path, "checkout", "-q", "-b", "feature", base)
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/c.h", "c")  # mine
+    # the ref has an fp library commit the checkout lacks
+    fp_bench.warn_ref_distance(str(tmp_path), "up/main", main)
+    assert (
+        len(lines) == 1
+        and "[WARN]" in lines[0]
+        and f"--compare-ref {base[:10]}" in lines[0]
+    )
+    lines.clear()
+    # the commit the branch started from, with only my own fp library commit on top: quiet
+    fp_bench.warn_ref_distance(str(tmp_path), "base", base)
+    assert lines == []
+    assert fp_bench.foreign_library_commits(str(tmp_path), base) == 0
+
+
+def test_a_stale_ref_is_noted_by_the_authors_of_the_commits_it_lacks(
+    tmp_path, monkeypatch
+):
+    lines = []
+    monkeypatch.setattr(fp_bench, "log", lines.append)
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.name", "me")
+    _git(tmp_path, "config", "user.email", "me@example.com")
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/a.h", "a", author="other")
+    stale = _sha(tmp_path)
+    _commit(
+        tmp_path, "libcudacxx/include/cuda/__fp/b.h", "b", author="other"
+    )  # merged since
+    _commit(tmp_path, "libcudacxx/include/cuda/__fp/c.h", "c")  # mine
+    _commit(
+        tmp_path, "libcudacxx/include/cuda/std/simd.h", "s", author="other"
+    )  # not fp
+    assert fp_bench.ref_distance(str(tmp_path), stale)[1:] == (2, 0)
+    assert fp_bench.foreign_library_commits(str(tmp_path), stale) == 1
+    fp_bench.warn_ref_distance(str(tmp_path), "origin/main", stale)
+    assert len(lines) == 1 and "[NOTE]" in lines[0] and "stale" in lines[0]
+    # without a configured user nothing can be told apart
+    _git(tmp_path, "config", "--unset", "user.name")
+    _git(tmp_path, "config", "--unset", "user.email")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    assert fp_bench.foreign_library_commits(str(tmp_path), stale) == 0

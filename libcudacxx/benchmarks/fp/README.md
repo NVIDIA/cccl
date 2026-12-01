@@ -38,14 +38,27 @@ build.
 ## Regression tracking
 
 The question a change to the component has to answer is "did any cell get slower or less
-accurate than on `main`?". `--compare-ref` answers it in one run:
+accurate than on `main`?". `--compare-ref` answers it in one run. The reference is the commit
+the branch started from, not the tip of `main`: against a later `main`, whatever others merged in
+the meantime reads as a change of the branch. Use the remote that points at NVIDIA/cccl (`upstream`
+in a fork, often `origin` in a clone of the main repository; a fork's own `main` is usually stale):
 
 ```bash
-git fetch origin main
-python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --compare-ref origin/main
+git fetch upstream main
+python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --family <the families you touched> \
+  --compare-ref $(git merge-base HEAD upstream/main)
 ```
 
-This builds and runs the benchmarks of this tree, then adds a git worktree of `origin/main` under
+The driver warns when the reference has fp library commits (`cuda/__fp`, `cuda/fpmp`) that the
+checkout lacks, and notes when the checkout has fp library commits by other authors that the
+reference lacks, which is what a stale reference looks like. Run on an idle GPU: a single
+run on a shared one moves cells by up to 20 %, so rerun a family whose throughput warns before
+believing it; accuracy and SASS counts do not depend on the run. Any edit under `libcudacxx/include`
+rebuilds every family (they all include `<cuda/fpmp>`), hence `--family`; all eight families in
+both trees take about 15 minutes. Before Blackwell the fp64mp2 math cells have no `u2` (they go
+through double).
+
+This builds and runs the benchmarks of this tree, then adds a git worktree of the reference under
 `<out>/ref/src`, overlays the current `libcudacxx/benchmarks` and `libcudacxx/test/support/fpmp`
 directories onto it (both sides run the same benchmark sources, sweep and tooling, each against
 its own library headers; the ref needs no benchmarks of its own), builds it in its own `build/${CCCL_BUILD_INFIX}/libcudacxx-benchmark`

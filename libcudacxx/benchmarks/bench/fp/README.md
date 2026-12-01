@@ -88,7 +88,7 @@ all of this, and compares the run with a baseline or with the same benchmarks bu
 another git ref:
 
 ```bash
-python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --compare-ref origin/main
+python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --compare-ref $(git merge-base HEAD upstream/main)
 ```
 
 By hand:
@@ -154,7 +154,7 @@ Accuracy and speed are gated and measured in different places:
 - **Throughput and latency** are measured on request: in the PR, add
   `'^libcudacxx\.bench\.fp\.fpmp\.'` under `benchmarks.filters.cpp` in `ci/bench.yaml`, enable a
   GPU, push (with `[bench-only]` in the commit message), read the comparison, and reset the file
-  before merging. Locally, `libcudacxx/benchmarks/fp/fp_bench.py --compare-ref origin/main`
+  before merging. Locally, `libcudacxx/benchmarks/fp/fp_bench.py --compare-ref $(git merge-base HEAD upstream/main)`
   answers the same question.
 
 ## The baseline

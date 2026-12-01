@@ -6,7 +6,7 @@
 
     fp_bench.py                                   # every benchmark: configure, build, run, table
     fp_bench.py --bench fpmp --family arith trig  # one benchmark, two of its executables
-    fp_bench.py --compare-ref origin/main         # the same, and the same benchmarks built against
+    fp_bench.py --compare-ref <merge base>        # the same, and the same benchmarks built against
                                                   # the library of another git ref, then compared
     fp_bench.py --baseline other/fpmp.csv         # compare with the table of an earlier run
     fp_bench.py --baseline-dir baselines --store-baseline --note 'main <sha>'
@@ -25,7 +25,10 @@ overlays the current libcudacxx/benchmarks directory onto it (so both sides run 
 benchmark sources and tooling against their own library headers), builds it in its own
 build/${CCCL_BUILD_INFIX}/libcudacxx-benchmark, runs it, and compares the current run with
 it. REF needs no benchmarks of its own. The worktree is kept for the next run and refreshed
-to REF each time.
+to REF each time. For a branch, REF is the commit it started from, `git merge-base HEAD
+<remote>/main` with the remote that points at NVIDIA/cccl: against a later main the changes
+others merged meanwhile read as the branch's own, and the driver warns when the fp library
+history of REF and of the checkout differ that way.
 
 Storage matters: a family's compile opens a few thousand headers of the checkout, and on a
 network home share that turned a one-minute build into seven; the driver measures the open
@@ -413,10 +416,87 @@ OVERLAY_DIRS = (
 )
 
 
+# the paths whose history decides what a comparison measures: the fp library, since the
+# benchmarks and the sweep are overlaid from this checkout
+LIBRARY_PATHS = ("libcudacxx/include/cuda/__fp", "libcudacxx/include/cuda/fpmp")
+
+
+def ref_distance(root, sha):
+    """(merge base, fp library commits of the checkout that the ref lacks, fp library commits of
+    the ref that the checkout lacks), or None when the two share no history (or the clone is too
+    shallow to tell)."""
+    try:
+        base = git(root, "merge-base", "HEAD", sha)
+
+        def count(rng):
+            return int(git(root, "rev-list", "--count", rng, "--", *LIBRARY_PATHS))
+
+        return base, count(f"{sha}..HEAD"), count(f"HEAD..{sha}")
+    except subprocess.CalledProcessError:
+        return None
+
+
+def foreign_library_commits(root, sha):
+    """The fp library commits of the checkout that the ref lacks and that somebody else wrote: the
+    configured git user's own commits are the change under test, the others' are changes merged
+    since the ref, which a stale ref hides in the comparison. 0 when no user is configured."""
+    name = subprocess.run(
+        ["git", "-C", root, "config", "user.name"], capture_output=True, text=True
+    ).stdout.strip()
+    email = subprocess.run(
+        ["git", "-C", root, "config", "user.email"], capture_output=True, text=True
+    ).stdout.strip()
+    if not name and not email:
+        return 0
+    try:
+        authors = git(
+            root,
+            "log",
+            "--no-merges",
+            "--format=%an\t%ae",
+            f"{sha}..HEAD",
+            "--",
+            *LIBRARY_PATHS,
+        ).splitlines()
+    except subprocess.CalledProcessError:
+        return 0
+    return sum(
+        1 for a in authors if a.split("\t")[0] != name and a.split("\t")[-1] != email
+    )
+
+
+def warn_ref_distance(root, ref, sha):
+    """Say when the ref is not the state the checkout started from, which would make other
+    people's changes read as the checkout's own."""
+    d = ref_distance(root, sha)
+    if d is None:
+        log(
+            f"  [WARN] {ref} and this checkout share no history: the comparison is of unrelated trees"
+        )
+        return
+    base, _, theirs = d
+    if theirs:
+        log(
+            f"  [WARN] {ref} has {theirs} commits to the fp library that this checkout lacks: their changes "
+            f"will read as differences of this checkout. Compare with the commit it started from instead, "
+            f"--compare-ref {base[:10]}, or rebase onto {ref}"
+        )
+    else:
+        others = foreign_library_commits(root, sha)
+        if others:
+            log(
+                f"  [NOTE] this checkout has {others} fp library commits by other authors that {ref} lacks: "
+                f"{ref} is stale (a fork's main, an old fetch), and their changes will read as differences "
+                f"made by this checkout. Use the remote that points at NVIDIA/cccl after `git fetch`, or "
+                f"the commit this branch started from"
+            )
+
+
 def ref_tree(root, out, ref):
     """A worktree of `ref` under out/ref/src with OVERLAY_DIRS of this checkout overlaid."""
     src = os.path.realpath(os.path.join(out, "ref", "src"))
     sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
+    warn_ref_distance(root, ref, sha)
     if os.path.exists(os.path.join(src, ".git")):
         subprocess.run(
             ["git", "-C", src, "checkout", "-q", "--detach", sha], check=True
