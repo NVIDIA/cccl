@@ -5,6 +5,8 @@
 
 #include <cub/config.cuh>
 
+#include <cub/warp/warp_reduce.cuh>
+
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
 #include <nvbench_helper.cuh>
@@ -40,7 +42,6 @@ _CCCL_HOST_API void warp_reduce(nvbench::state& state, nvbench::type_list<T>)
   constexpr int unroll_factor = 128; // compromise between compile time and noise
   const auto& kernel          = warp_reduce_kernel<block_size, unroll_factor, benchmark_op_t, T>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
-  const int device      = state.get_device().value().get_id(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, block_size, 0));
   const int grid_size = max_blocks_per_SM * num_SMs;
