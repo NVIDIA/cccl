@@ -178,6 +178,14 @@ def test_cute_register_conversions_use_payload_dtype_and_alignment():
         assert module.operation.verify()
 
 
+@pytest.mark.parametrize("export", ["to_tensor_ssa", "to_register_tensor"])
+def test_export_requires_a_dtype_token(export):
+    with pytest.raises(
+        TypeError, match="dtype must be a supported numeric type"
+    ):
+        getattr(ThreadData.from_values(1), export)(dtype=1)
+
+
 def test_export_rejects_incomplete_or_inconsistent_payload():
     with pytest.raises(ValueError, match="initialized"):
         ThreadData(items_per_thread=2, dtype=Int32).to_tensor_ssa()
@@ -256,6 +264,13 @@ def test_control_flow_checks_lane_types():
 def test_equivalent_dtype_selectors(selector):
     data = ThreadData.from_values(Int32(7), dtype=Int32)
     assert ThreadData.from_payload(data, dtype=selector) is data
+
+
+@pytest.mark.parametrize("selector", [1, np.int32(7), "int32"])
+def test_from_payload_rejects_numeric_values_as_dtype(selector):
+    data = ThreadData.from_values(Int32(7), dtype=Int32)
+    with pytest.raises(TypeError, match="dtype must be a scalar type"):
+        ThreadData.from_payload(data, dtype=selector)
 
 
 @pytest.mark.parametrize(
@@ -392,8 +407,8 @@ def test_scalar_values_are_not_dtype_selectors(selector):
         ThreadData.from_values(1).to_tensor_ssa(dtype=selector)
 
 
-def test_unrecognized_producer_dtype_is_retained():
-    opaque = object()
+@pytest.mark.parametrize("opaque", [object(), _Vector])
+def test_unrecognized_producer_dtype_is_retained(opaque):
     data = ThreadData.from_vector(_Vector(), dtype=opaque)
     assert data.dtype is opaque
     assert data.values("test") == (2, 3, 4)
@@ -403,3 +418,25 @@ def test_explicit_cast_checks_finite_float_before_narrowing():
     value = np.longdouble(np.finfo(np.float32).max) * 2
     with pytest.raises(ValueError, match="not representable in Float32"):
         ThreadData.from_fn(1, lambda _: value, dtype=np.float32)
+
+
+class _FailingReadable:
+    items_per_thread = 2
+    dtype = Int32
+
+    def __len__(self):
+        return 2
+
+    def __getitem__(self, index):
+        if index == 1:
+            raise KeyError("boom")
+        return Int32(index)
+
+
+def test_snapshot_wraps_readable_item_errors():
+    with pytest.raises(TypeError, match="merge_sort_keys keys") as info:
+        _payload._snapshot_readable_payload(
+            _FailingReadable(), name="keys", primitive="merge_sort_keys"
+        )
+    assert "item 1" in str(info.value)
+    assert isinstance(info.value.__cause__, KeyError)

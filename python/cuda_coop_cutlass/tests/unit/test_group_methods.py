@@ -13,6 +13,7 @@ emission must restore the active provider session.
 from types import SimpleNamespace
 
 import cutlass
+import numpy as np
 import pytest
 
 from cuda.coop.cutlass import (
@@ -183,3 +184,11 @@ def test_query_registration_rolls_back(monkeypatch):
     with pytest.raises(ValueError, match="bad ffi"):
         lowering._emit(request, cutlass.Uint32)
     assert not events
+
+
+@pytest.mark.parametrize("selector", [1, np.uint32(5), "uint32"])
+def test_query_dtype_rejects_values(selector):
+    """rank_as and count_as accept a dtype selector, never a numeric value."""
+
+    with pytest.raises(TypeError, match="query dtype must be"):
+        lowering._result_type(this_block(), "thread", selector)

@@ -42,6 +42,10 @@ This kernel squares the items it loaded and sums the squares over the block:
   payload the kernel fills, a primitive takes the type from the items,
   which must all have the same type. Wrap an expression in a CUTLASS type, as in
   ``cutlass.Int32(x)``, to give an item that type.
+* A read-only input can supply its own payload. Give it
+  ``items_per_thread``, ``dtype``, ``__len__`` and integer indexing. Its
+  length must match its item count. The copy reads each item once, in order.
+  For an output written in place, pass a ``ThreadData``.
 * A primitive that returns a payload returns a new one and leaves its input
   unchanged. Two arguments are written in place: ``aggregate_output`` of a
   scan and ``exclusive_digit_prefix`` of ``radix_rank_keys``. ``store`` with
@@ -118,10 +122,18 @@ from collections.abc import Callable, Iterator
 from copy import deepcopy as _deepcopy
 from typing import Any, Protocol, TypeVar
 
-from cuda.coop.cutlass._validation import _normalize_alignment
+from cuda.coop.cutlass._validation import (
+    _is_dtype_selector,
+    _normalize_alignment,
+    _ReadableThreadDataLike,
+    _thread_data_extent,
+    _validate_item_dtypes,
+)
+
+_SourceT_co = TypeVar("_SourceT_co", covariant=True)
 
 
-class CutlassTensorSample(Protocol):
+class CutlassTensorSample(Protocol[_SourceT_co]):
     """Describe the attributes read from a mutable CuTe tensor.
 
     Each operation checks whether register or global memory is required.
@@ -133,7 +145,7 @@ class CutlassTensorSample(Protocol):
     def shape(self) -> object: ...
     @property
     def memspace(self) -> object: ...
-    def __getitem__(self, index: int, /) -> Any: ...
+    def __getitem__(self, index: int, /) -> _SourceT_co: ...
     def load(self) -> object: ...
 
 
@@ -503,6 +515,19 @@ def _reject_scalar_dtype(dtype: Any) -> None:
         raise TypeError("ThreadData dtype must be a scalar type")
 
 
+def _require_dtype_selector(dtype: Any) -> None:
+    """Accept only None, a scalar type, or an ``np.dtype`` as a dtype request.
+
+    Check before invoking a producer so a rejected request cannot consume a
+    single-use source.
+    """
+    if dtype is not None and not _is_dtype_selector(dtype):
+        raise TypeError(
+            "ThreadData.load dtype must be a scalar type, a numpy dtype, "
+            "or None"
+        )
+
+
 def _check_host_cast(
     value: Any,
     dtype: type,
@@ -675,11 +700,9 @@ def _resolve_export_dtype(dtype: Any, *, fallback: Any, source: str) -> Any:
         raise TypeError(
             f"{source} requires dtype when ThreadData.dtype is not set"
         )
-    import numpy as np
-
     from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
-    if not isinstance(dtype, (type, np.dtype)):
+    if not _is_dtype_selector(dtype):
         raise TypeError(f"{source} dtype must be a supported numeric type")
     resolved = canonical_dsl_type(dtype)
     if resolved not in ALL_PROVIDER_TYPES:
@@ -828,7 +851,9 @@ class ThreadData:
         Returns
         -------
         ThreadData
-            A new payload with every item assigned.
+            A new payload with every item assigned. A NumPy dtype produces
+            NumPy scalars for host numbers and the matching CUTLASS scalar
+            for CuTe expressions.
 
         Examples
         --------
@@ -1043,7 +1068,8 @@ class ThreadData:
                     )
             from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
-            _reject_scalar_dtype(dtype)
+            if dtype is not None and not _is_dtype_selector(dtype):
+                raise TypeError("ThreadData dtype must be a scalar type")
             if dtype is None or payload.dtype == dtype:
                 return payload
             if (
@@ -1110,7 +1136,9 @@ class ThreadData:
         safely select or schedule a register load.
 
         ``items_per_thread`` and ``dtype`` are optional and work as they do
-        for :meth:`from_payload`.
+        for :meth:`from_payload`. ``dtype`` must be a scalar type, a NumPy
+        dtype, or ``None``; any other value raises ``TypeError`` before the
+        hook is called.
 
         :ref:`Producer-owned register loads <coop-cutlass-producer-interop>`
         in Advanced topics has a tested producer and the rules for the hook.
@@ -1118,6 +1146,7 @@ class ThreadData:
 
         if items_per_thread is not None:
             items_per_thread = _validate_items_per_thread(items_per_thread)
+        _require_dtype_selector(dtype)
         source_type = type(source).__name__
         try:
             _inspect.getattr_static(source, _THREAD_DATA_LOAD_ATTR)
@@ -1530,7 +1559,15 @@ def _coerce_thread_payload(
 ) -> Any:
     """Adapt supported register containers, retaining existing payloads."""
 
-    if isinstance(value, ThreadData) or not _is_thread_payload_candidate(value):
+    if isinstance(value, ThreadData):
+        return value
+    if isinstance(value, _ReadableThreadDataLike) and (
+        not _is_memory_backed_payload(value) or _is_register_fragment(value)
+    ):
+        return _copy_readable_payload(
+            value, name=arg_name, primitive=primitive_name
+        )
+    if not _is_thread_payload_candidate(value):
         return value
     try:
         return ThreadData.from_payload(value)
@@ -1539,6 +1576,29 @@ def _coerce_thread_payload(
             f"{scope}.{primitive_name} could not auto-convert "
             f"'{arg_name}' payload to ThreadData: {exc}"
         ) from exc
+
+
+def _copy_readable_payload(value, *, name, primitive):
+    """Read the items and metadata of a structural payload into ThreadData."""
+    extent = _thread_data_extent(primitive, name, value)
+    dtype = value.dtype
+    values = []
+    for index in range(extent):
+        try:
+            values.append(value[index])
+        except Exception as exc:
+            raise TypeError(
+                f"{_ROOT_SCOPE}.{primitive} {name} could not read item "
+                f"{index}: {exc}"
+            ) from exc
+    if dtype is None:
+        _validate_item_dtypes(primitive, name, values)
+    return ThreadData(
+        extent,
+        dtype=dtype,
+        values=values,
+        alignment=getattr(value, "alignment", None),
+    )
 
 
 def _snapshot_readable_payload(value, *, name, primitive, allow_scalar=False):
@@ -1551,25 +1611,8 @@ def _snapshot_readable_payload(value, *, name, primitive, allow_scalar=False):
     reads items and the operation writes fresh results.
     """
 
-    from cuda.coop.cutlass._validation import (
-        _ReadableThreadDataLike,
-        _validate_numeric_value,
-    )
-
-    if isinstance(value, _ReadableThreadDataLike):
-        _validate_numeric_value(
-            primitive,
-            name,
-            value,
-            require_thread_data=True,
-            allow_readonly_thread_data=True,
-        )
-        return ThreadData(
-            value.items_per_thread,
-            dtype=value.dtype,
-            values=[value[index] for index in range(value.items_per_thread)],
-            alignment=getattr(value, "alignment", None),
-        )
+    if isinstance(value, ThreadData):
+        return _copy_readable_payload(value, name=name, primitive=primitive)
     value = _coerce_thread_payload(
         value, scope=_ROOT_SCOPE, primitive_name=primitive, arg_name=name
     )
