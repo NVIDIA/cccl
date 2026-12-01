@@ -57,6 +57,7 @@ namespace __detail::__hashgraph_shuffle
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint32_t __xxhash32(::cuda::std::uint64_t __key) noexcept
 {
   ::cuda::std::uint32_t __hash = 0x165667b1U + 8U;
+
   for (unsigned __shift = 0; __shift < 64; __shift += 32)
   {
     __hash += static_cast<::cuda::std::uint32_t>(__key >> __shift) * 0xc2b2ae3dU;

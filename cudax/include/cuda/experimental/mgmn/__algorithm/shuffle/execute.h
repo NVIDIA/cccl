@@ -235,6 +235,7 @@ _CCCL_HOST_API void __execute(
   {
     return;
   }
+
   const _IndexT __ranks       = ::cuda::std::ranges::begin(__comms)->size();
   const _IndexT __coarse_bins = __ranks * __coarse_bins_per_rank;
   ::cuda::__simple_vector<_State> __states{__num_local, ::cuda::no_init};
@@ -248,6 +249,7 @@ _CCCL_HOST_API void __execute(
     _CCCL_VERIFY(
       static_cast<_IndexT>(__n) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
       "Shuffle allocation size overflow");
+
     auto& __state = __states.emplace_back(static_cast<_IndexT>(__n), __ranks, __coarse_bins, __env);
 
     // Initializing every slot avoids a host-to-device copy from a temporary scalar.
@@ -260,12 +262,14 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_gather(
         __guard, __state.__sizes_.data() + __comm.rank(), __state.__sizes_.data(), 1, __state.__sizes_.stream());
     }
   }
+
   const auto __original_sizes =
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
   auto __desired = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
@@ -276,12 +280,14 @@ _CCCL_HOST_API void __execute(
                  "Shuffle global size overflow");
     __desired[__r + 1] = __desired[__r] + __original_sizes[__r];
   }
+
   const auto __total = __desired[__ranks];
 
   if (__total == 0)
   {
     return;
   }
+
   const auto __buckets      = ::cuda::std::clamp(__total / __target_items_per_bucket, __min_buckets, __max_buckets);
   const auto __coarse_width = (__buckets - 1) / __coarse_bins + 1;
 
@@ -303,6 +309,7 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_reduce(
@@ -324,6 +331,7 @@ _CCCL_HOST_API void __execute(
     {
       __prefix[__i + 1] = __prefix[__i] + __histogram[__i];
     }
+
     auto& __splits = __state.__host_splits_;
     _IndexT __bin  = 0;
 
@@ -348,6 +356,7 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_to_all(__guard, __state.__counts_.data(), __state.__recv_counts_.data(), 1, __state.__counts_.stream());
@@ -372,6 +381,7 @@ _CCCL_HOST_API void __execute(
     }
     _CCCL_VERIFY(__received <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(__record<_Tp>),
                  "Shuffle receive allocation size overflow");
+
     const auto __stream = __state.__input_.stream();
 
     __state.__received_.resize_discard(__stream, __received, ::cuda::no_init);
@@ -380,6 +390,7 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_to_all_v(
@@ -400,6 +411,7 @@ _CCCL_HOST_API void __execute(
       const auto __local_buckets = __state.__end_ - __state.__start_;
 
       _CCCL_VERIFY(__local_buckets != 0, "Received records for an empty hash range");
+
       const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
       const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
 
@@ -416,12 +428,14 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_gather(
         __guard, __state.__sizes_.data() + __comm.rank(), __state.__sizes_.data(), 1, __state.__sizes_.stream());
     }
   }
+
   const auto __current_sizes =
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
   auto __current = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
@@ -450,6 +464,7 @@ _CCCL_HOST_API void __execute(
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       // The caller's input is not overwritten while it is an in-flight send buffer.

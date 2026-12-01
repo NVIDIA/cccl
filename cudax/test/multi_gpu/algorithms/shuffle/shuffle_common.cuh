@@ -64,6 +64,7 @@ template <class T>
 [[nodiscard]] std::vector<T> read(const cuda::device_buffer<T>& input)
 {
   std::vector<T> result(input.size());
+
   cuda::copy_bytes(
     input.stream(),
     input,
@@ -90,17 +91,22 @@ void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
   std::vector<cuda::std::uint64_t> expected;
   cuda::std::uint64_t first           = 0;
   constexpr cuda::std::uint64_t guard = 999999999;
+
   for (cuda::std::size_t i = 0; i < comms.size(); ++i)
   {
     auto& host = original.emplace_back(sizes[i] + 2, make_value<T>(guard));
+
     for (cuda::std::size_t j = 0; j < sizes[i]; ++j)
     {
       const auto id = duplicates ? (first + j) % 7 : first + j;
-      host[j + 1]   = make_value<T>(id);
+
+      host[j + 1] = make_value<T>(id);
       expected.push_back(id);
     }
     first += sizes[i];
+
     const auto device = comms[i].logical_device().underlying_device();
+
     inputs.emplace_back(cuda::make_device_buffer<T>(streams[i], device, host));
     outputs.emplace_back(
       cuda::make_device_buffer<T>(streams[i], device, std::vector<T>(sizes[i] + 2, make_value<T>(guard))));
@@ -111,6 +117,7 @@ void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
       std::mt19937 generator{seed};
+
       if (in_place)
       {
         cudax::mgmn::shuffle(cudax::distributed, comms[i], streams[i], input_iters[i], sizes[i], generator);
@@ -125,6 +132,7 @@ void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
   else
   {
     std::mt19937 generator{seed};
+
     if (in_place)
     {
       cudax::mgmn::shuffle(cudax::distributed, comms, streams, input_iters, sizes, generator);
@@ -134,11 +142,14 @@ void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
       cudax::mgmn::shuffle_copy(cudax::distributed, comms, streams, input_iters, sizes, output_iters, generator);
     }
   }
+
   std::vector<cuda::std::uint64_t> actual;
+
   for (cuda::std::size_t i = 0; i < comms.size(); ++i)
   {
     const auto input  = read(inputs[i]);
     const auto output = in_place ? input : read(outputs[i]);
+
     REQUIRE(output.size() == sizes[i] + 2);
     REQUIRE(identity(output.front()) == guard);
     REQUIRE(identity(output.back()) == guard);
@@ -171,6 +182,7 @@ void cases(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms)
   const auto in_place = GENERATE(false, true);
   const auto seed     = GENERATE(0U, 1234U);
   std::vector<cuda::std::size_t> sizes(comms.size());
+
   for (cuda::std::size_t i = 0; i < sizes.size(); ++i)
   {
     switch (shape)
