@@ -59,6 +59,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import _snapshot_readable_payload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
@@ -72,7 +73,7 @@ from ._thread_data import (
     CutlassTensorSSASample,
     ThreadData,
 )
-from ._typing import BlockGroup, ReadableThreadDataLike, TempStorageLike
+from ._typing import BlockGroup, ReadableThreadDataLike
 
 _Counter = TypeVar(
     "_Counter",
@@ -103,7 +104,7 @@ def histogram(
     bins_per_thread: int = 1,
     counter_dtype: type[int | _Counter] | np.dtype | None = None,
     algorithm: Literal["atomic", "sort"] = "atomic",
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Count how many of a block's samples equal each bin index.
 
@@ -114,7 +115,7 @@ def histogram(
         thread of the block makes the call, on every trip of a loop that
         contains it. Any other group is rejected when the kernel is
         compiled, and so is a block with two or three dimensions.
-    samples : ThreadData, CuTe register tensor or TensorSSA
+    samples : readable payload, CuTe register tensor or TensorSSA
         The bin indices, one in each item of a payload. The element type is
         ``Uint8``, ``Int32``, ``Uint32``, ``Int64`` or ``Uint64``. Another
         type is rejected when the kernel is compiled, and
@@ -173,7 +174,7 @@ def histogram(
     -------
     cuda.coop.cutlass.ThreadData
         This thread's counters, a new payload of ``bins_per_thread`` items
-        in the element type that ``counter_dtype`` selects. They are in
+        of the CuTe scalar type selected by ``counter_dtype``. They are in
         :term:`striped` order: on a block of ``G`` threads, item ``i`` of
         the thread with rank ``t`` holds the count of bin ``t + i * G``.
         Every item is defined, and an item whose bin index is ``bins`` or
@@ -238,8 +239,8 @@ def histogram(
     bins = normalize_positive_int("bins", bins)
     bins_per_thread = normalize_positive_int("bins_per_thread", bins_per_thread)
     algorithm = normalize_histogram_algorithm(algorithm)
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("histogram temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage("histogram", temp_storage)
     samples = _snapshot_readable_payload(
         samples, name="samples", primitive="histogram"
     )

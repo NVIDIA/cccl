@@ -167,11 +167,13 @@ class _Readonly:
         self.dtype = dtype
         self.alignment = 64
         self._items = (np.int32(3), np.int32(1), np.int32(2))
+        self.reads = []
 
     def __len__(self):
         return self.items_per_thread
 
     def __getitem__(self, index):
+        self.reads.append(index)
         return self._items[index]
 
 
@@ -189,6 +191,7 @@ def test_readonly_snapshot(dtype, primitive):
     result = _snapshot_readable_payload(
         source, name="keys", primitive=primitive
     )
+    assert source.reads == [0, 1, 2]
     assert result.items_per_thread == 3
     assert result.dtype is dtype
     assert result.alignment == 64
