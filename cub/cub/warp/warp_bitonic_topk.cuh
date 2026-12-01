@@ -325,10 +325,13 @@ public:
     {
       MaxKSortT{}.template Sort<CompareOp, false>(keys, values, compare_op);
     }
-    else if constexpr (valid_items == ::cuda::next_power_of_two(static_cast<unsigned>(MaxK)))
+    else if constexpr (valid_items <= ::cuda::next_power_of_two(static_cast<unsigned>(MaxK)))
     {
-      // For non-power-of-two input size, WarpBitonicSortNetwork conceptually pads the sorting network to the next
-      // power-of-two. If input size equals this rounded-up value for MaxK, sort input directly.
+      // MaxK is not a power of two here; otherwise, the previous branch would handle valid_items == MaxK.
+      // Thus, MaxK < valid_items <= next_power_of_two(MaxK).
+      // The general path (the next branch) would sort the first MaxK items and the remainder separately.
+      // The MaxK sorting network is conceptually padded to next_power_of_two(MaxK), which >= valid_items,
+      // so it's cheaper to sort the valid_items items directly.
       SortNetworkT<ItemsPerThread>{}.template Sort<CompareOp, false>(keys, values, compare_op);
     }
     else
