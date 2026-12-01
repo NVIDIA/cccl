@@ -15,6 +15,7 @@
 #endif
 
 #include <cub/device/device_scan.cuh>
+#include <cub/device/device_transform.cuh>
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__algorithm/fill.h>
@@ -30,9 +31,14 @@
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/zip_view.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
+#include <cuda/std/__type_traits/is_trivially_copy_assignable.h>
+#include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/__type_traits/is_trivially_move_assignable.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/limits>
 #include <cuda/std/span>
@@ -205,6 +211,49 @@ struct _RankState
 };
 
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
+
+template <class _Tp, bool _ByValue>
+struct _ExtractValue
+{
+  using _Result _CCCL_NODEBUG = ::cuda::std::conditional_t<_ByValue, _Tp, const _Tp&>;
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API _Result operator()(const _Record<_Tp>& __record) const noexcept
+  {
+    return __record.__value_;
+  }
+};
+
+// Extract from owned records into a disjoint output range, including for public in-place shuffle.
+template <class _Tp, class _OutputIt>
+_CCCL_HOST_API void
+__extract_values(::cuda::stream_ref __stream, const _Record<_Tp>* __records, _OutputIt __result, _IndexT __count)
+{
+  if (__count == 0)
+  {
+    return;
+  }
+
+  if constexpr (::cuda::std::is_same_v<_OutputIt, _Tp*> && ::cuda::std::is_trivially_copy_constructible_v<_Tp>
+                && ::cuda::std::is_trivially_copy_assignable_v<_Tp> && ::cuda::std::is_trivially_move_assignable_v<_Tp>)
+  {
+    const _ExtractValue<_Tp, true> __project{};
+    __CUDAX_MULTI_GPU_DISPATCH(
+      __stream, CUB_NS_QUALIFIER::DeviceTransform::Transform, __records, __result, __count, __project, __stream);
+  }
+  else
+  {
+    // Preserve const-lvalue assignment from global memory for proxy references and payloads with restricted copies.
+    const _ExtractValue<_Tp, false> __project{};
+    __CUDAX_MULTI_GPU_DISPATCH(
+      __stream,
+      CUB_NS_QUALIFIER::DeviceTransform::TransformStableArgumentAddresses,
+      __records,
+      __result,
+      __count,
+      __project,
+      __stream);
+  }
+}
 
 template <class _CommRange, class _EnvRange, class _InputRange, class _SizeRange, class _OutputRange>
 _CCCL_HOST_API void __execute(
@@ -481,13 +530,8 @@ _CCCL_HOST_API void __execute(
   }
   for (auto&& [__state, __output] : ::cuda::std::ranges::views::zip(__states, __outputs))
   {
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__launch(
-      __state.__input_.stream(),
-      __state.__input_.size(),
-      __extract<_Tp, ::cuda::std::remove_cvref_t<decltype(__output)>>,
-      __state.__input_.data(),
-      __output,
-      __state.__input_.size());
+    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__extract_values(
+      __state.__input_.stream(), __state.__input_.data(), __output, __state.__input_.size());
   }
 }
 

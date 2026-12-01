@@ -27,6 +27,8 @@
 #  pragma system_header
 #endif
 
+#include <cub/block/block_histogram.cuh>
+
 #include <cuda/atomic>
 #include <cuda/std/cstdint>
 
@@ -137,38 +139,65 @@ template <class _Tp, class _Bin>
 _CCCL_KERNEL_ATTRIBUTES void __count(
   const _Record<_Tp>* __records, _IndexT __count, _Bin __bin, _IndexT __bins, _IndexT* __counts, _IndexT* __destinations)
 {
-  __shared__ _IndexT __local_counts[__max_shared_bins];
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
+  auto __tile         = _IndexT{blockIdx.x} * blockDim.x;
 
   if (__bins <= __max_shared_bins)
   {
-    if (threadIdx.x < __bins)
+    if (__tile >= __count)
     {
-      __local_counts[threadIdx.x] = 0;
+      return;
     }
-    __syncthreads();
-  }
-  for (_IndexT __i = _IndexT{blockIdx.x} * blockDim.x + threadIdx.x; __i < __count; __i += __stride)
-  {
-    const auto __dest = __bin(__records[__i].__hash_);
 
-    __destinations[__i] = __dest;
-    if (__bins <= __max_shared_bins)
+    // __launch uses __threads_per_block threads. Every lane participates in each tile,
+    // including inactive lanes, which vote into a private padding bin instead of a real bin.
+    constexpr auto __padding_bin = __max_shared_bins;
+    using _Histogram             = CUB_NS_QUALIFIER::
+      BlockHistogram<unsigned, __threads_per_block, 1, __max_shared_bins + 1, CUB_NS_QUALIFIER::BLOCK_HISTO_ATOMIC>;
+    __shared__ typename _Histogram::TempStorage __storage;
+    __shared__ ::cuda::std::uint32_t __local_counts[__max_shared_bins + 1];
+    _Histogram __histogram{__storage};
+
+    // Cap each batch at 65,536 votes, even for a single hot bin. One 64-bit total per thread
+    // preserves the single global update per nonempty bin per block.
+    constexpr unsigned __tiles_per_batch = 256;
+    _IndexT __total                      = 0;
+    while (__tile < __count)
     {
-      __atomic_add<::cuda::thread_scope_block>(__local_counts + __dest, 1);
+      __histogram.InitHistogram(__local_counts);
+      __syncthreads();
+      for (unsigned __j = 0; __j < __tiles_per_batch && __tile < __count; ++__j, __tile += __stride)
+      {
+        unsigned __items[1] = {__padding_bin};
+        const auto __i      = __tile + threadIdx.x;
+        if (__i < __count)
+        {
+          const auto __dest   = __bin(__records[__i].__hash_);
+          __destinations[__i] = __dest;
+          __items[0]          = static_cast<unsigned>(__dest);
+        }
+        // The atomic specialization does not reuse temporary storage between tiles.
+        __histogram.Composite(__items, __local_counts);
+      }
+      __syncthreads();
+      __total += __local_counts[threadIdx.x];
+      if (__tile < __count)
+      {
+        __syncthreads();
+      }
     }
-    else
+    if (threadIdx.x < __bins && __total != 0)
     {
+      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__atomic_add(__counts + threadIdx.x, __total);
+    }
+  }
+  else
+  {
+    for (_IndexT __i = __tile + threadIdx.x; __i < __count; __i += __stride)
+    {
+      const auto __dest   = __bin(__records[__i].__hash_);
+      __destinations[__i] = __dest;
       __atomic_add(__counts + __dest, 1);
-    }
-  }
-  if (__bins <= __max_shared_bins)
-  {
-    __syncthreads();
-    if (threadIdx.x < __bins && __local_counts[threadIdx.x] != 0)
-    {
-      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__atomic_add(
-        __counts + threadIdx.x, __local_counts[threadIdx.x]);
     }
   }
 }
@@ -214,17 +243,6 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
                                                     : __atomic_add(__cursors + __dest, 1);
 
     __output[__offsets[__dest] + __pos] = __records[__i];
-  }
-}
-
-template <class _Tp, class _OutputIt>
-_CCCL_KERNEL_ATTRIBUTES void __extract(const _Record<_Tp>* __records, _OutputIt __output, _IndexT __count)
-{
-  const auto __stride = _IndexT{blockDim.x} * gridDim.x;
-
-  for (_IndexT __i = _IndexT{blockIdx.x} * blockDim.x + threadIdx.x; __i < __count; __i += __stride)
-  {
-    __output[__i] = __records[__i].__value_;
   }
 }
 } // namespace __detail::__hashgraph_shuffle
