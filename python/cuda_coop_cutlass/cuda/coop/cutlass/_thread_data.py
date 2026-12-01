@@ -122,6 +122,7 @@ from collections.abc import Callable, Iterator
 from copy import deepcopy as _deepcopy
 from typing import Any, Protocol, TypeVar
 
+from cuda.coop.cutlass._planning.block._common import checked_tile_size
 from cuda.coop.cutlass._validation import (
     _is_dtype_selector,
     _normalize_alignment,
@@ -1556,6 +1557,7 @@ def _coerce_thread_payload(
     scope: str,
     primitive_name: str,
     arg_name: str,
+    group_width: int | None = None,
 ) -> Any:
     """Adapt supported register containers, retaining existing payloads."""
 
@@ -1565,7 +1567,10 @@ def _coerce_thread_payload(
         not _is_memory_backed_payload(value) or _is_register_fragment(value)
     ):
         return _copy_readable_payload(
-            value, name=arg_name, primitive=primitive_name
+            value,
+            name=arg_name,
+            primitive=primitive_name,
+            group_width=group_width,
         )
     if not _is_thread_payload_candidate(value):
         return value
@@ -1578,9 +1583,11 @@ def _coerce_thread_payload(
         ) from exc
 
 
-def _copy_readable_payload(value, *, name, primitive):
+def _copy_readable_payload(value, *, name, primitive, group_width=None):
     """Read the items and metadata of a structural payload into ThreadData."""
     extent = _thread_data_extent(primitive, name, value)
+    if group_width is not None:
+        checked_tile_size((group_width,), extent)
     dtype = value.dtype
     values = []
     for index in range(extent):
