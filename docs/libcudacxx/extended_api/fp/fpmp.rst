@@ -516,8 +516,11 @@ dedicated implementation evaluate in ``double`` and split into the pair, and bin
 carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
-can express. Those functions need a binary128 backend to be evaluated in, and whether one is
-active is decided per compilation pass rather than by an option:
+can express. The exponentials, logarithms and trigonometric functions listed in the table have
+double-double implementations of their own: the kernels of ``fp32mp2`` with ``double`` limbs,
+accurate to a few ``u²`` (``u = 2⁻⁵³``) on the host and the device alike. The other functions
+need a binary128 backend to be evaluated in, and whether one is active is decided per
+compilation pass rather than by an option:
 
 .. list-table::
    :widths: 34 22 22 22
@@ -533,17 +536,18 @@ active is decided per compilation pass rather than by an option:
      - exact
      - exact
 
-   * - Transcendentals with a binary128 backend
+   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``,
+       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+     - float-float
+     - double-double
+     - double-double
+
+   * - Other transcendentals with a binary128 backend
      - float-float
      - binary128
      - binary64
 
    * - ``erf``, ``erfc``, ``normcdf``
-     - float-float
-     - binary64
-     - binary64
-
-   * - ``atan2``, on the device
      - float-float
      - binary64
      - binary64

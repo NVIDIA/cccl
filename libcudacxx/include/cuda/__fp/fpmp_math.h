@@ -513,9 +513,15 @@
       down to 1/9! (sin) and 1/10! (cos) as float-float; sin and cos call
       sincos.  About 1 u^2 less at the worst argument, in more operations.
       The tiny and Payne-Hanek paths, the quadrant mapping and the special
-      values are those of the other levels.  fp64mp2 has one sin, cos, tan
-      and sincos for every level.
+      values are those of the other levels.
       Accuracy: 46 bits (sin, cos), 45 bits (tan, the quotient of the two).
+      fp64mp2 shares the entry code (quadrant mapping, special values,
+      the tangent quotient) and has one reduction and one kernel for every
+      level: Cody-Waite with a four-part pi/2 below 2^20, Payne-Hanek in
+      256-bit fixed point above it and where the reduced argument is
+      below 2^-56, then the Taylor series of sin and cos in r^2 with 14
+      coefficients, the first 8 as pairs.  Against MPFR: within 2.9u^2
+      (u = 2^-53) for sin and cos, 6.9u^2 for tan.
 
     sinpi(x), cospi(x), sincospi(x) for fp32mp2:
       The argument is already in units of pi, so reduction is an integer/fraction
@@ -547,7 +553,12 @@
       special values, keeps the sign of a zero argument (asin, atan,
       atan2), decides the domain of asin and acos on both limbs, returns
       NaN in both limbs, and scales the operands of atan2 by a common
-      power of two.  fp64mp2 has one implementation for every level.
+      power of two.  fp64mp2 has one implementation for every level: the
+      table kernel with double limbs, a table of its own and a 9-coefficient
+      series, 5 of them pairs, where the quotient is a refined division
+      and the final sum is error-free.  Against MPFR: within 1.9u^2
+      (u = 2^-53) for atan, 3.8u^2 for asin, 4.2u^2 for acos and 3.4u^2
+      for atan2.
 
     Placeholder functions:
     - Delegate to standard double-precision system functions
@@ -578,6 +589,9 @@
       limb, +0 when they cancel.
 
     fp64mp2 implementations:
+    - exp, exp2, exp10, expm1, log, log2, log10, log1p, sin, cos, tan, sincos, asin, acos,
+      atan and atan2 are the double-double kernels described above, the same on the host
+      and the device. The functions that have no kernel of their own:
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=1, route through __float128 (libquadmath
       on host, CUDA fp128 intrinsics on device) for ~113-bit accuracy.
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=0, fall back to double-precision math.

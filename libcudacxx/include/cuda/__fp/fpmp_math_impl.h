@@ -1051,25 +1051,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // or _Float128 on AArch64 with GCC >= 13.1). Serves both x86_64 and
 // AArch64 devices: true binary128 via native __nv_fp128_* for every
 // function that has one. Of the rest, cbrt is composed from the native
-// pow/fabs/copysign and so stays in binary128, while atan2 -- and erf
-// and erfc unless _CCCL_FPMP_FP128_QUAD_ERF -- widen through double.
+// pow/fabs/copysign and so stays in binary128, while erf and erfc widen
+// through double unless _CCCL_FPMP_FP128_QUAD_ERF.
 // ----------------------------------------------------------------------
 #    if _CCCL_DEVICE_COMPILATION() && defined(_CCCL_FPMP_CUDA_FP128_INTRINSICS) \
       && (defined(_CCCL_FLOAT128_CPP_SPELLING_ENABLED) || defined(__FLOAT128_C_SPELLING_ENABLED__))
-#      define _CCCL_FPMP_EXPQ(x)          __nv_fp128_exp(x)
-#      define _CCCL_FPMP_EXP2Q(x)         __nv_fp128_exp2(x)
-#      define _CCCL_FPMP_EXP10Q(x)        __nv_fp128_exp10(x)
-#      define _CCCL_FPMP_EXPM1Q(x)        __nv_fp128_expm1(x)
-#      define _CCCL_FPMP_LOGQ(x)          __nv_fp128_log(x)
-#      define _CCCL_FPMP_LOG2Q(x)         __nv_fp128_log2(x)
-#      define _CCCL_FPMP_LOG10Q(x)        __nv_fp128_log10(x)
-#      define _CCCL_FPMP_LOG1PQ(x)        __nv_fp128_log1p(x)
-#      define _CCCL_FPMP_SINQ(x)          __nv_fp128_sin(x)
-#      define _CCCL_FPMP_COSQ(x)          __nv_fp128_cos(x)
-#      define _CCCL_FPMP_TANQ(x)          __nv_fp128_tan(x)
-#      define _CCCL_FPMP_ASINQ(x)         __nv_fp128_asin(x)
-#      define _CCCL_FPMP_ACOSQ(x)         __nv_fp128_acos(x)
-#      define _CCCL_FPMP_ATANQ(x)         __nv_fp128_atan(x)
 #      define _CCCL_FPMP_SINHQ(x)         __nv_fp128_sinh(x)
 #      define _CCCL_FPMP_COSHQ(x)         __nv_fp128_cosh(x)
 #      define _CCCL_FPMP_TANHQ(x)         __nv_fp128_tanh(x)
@@ -1077,7 +1063,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ACOSHQ(x)        __nv_fp128_acosh(x)
 #      define _CCCL_FPMP_ATANHQ(x)        __nv_fp128_atanh(x)
 #      define _CCCL_FPMP_SQRTQ(x)         __nv_fp128_sqrt(x)
-#      define _CCCL_FPMP_FABSQ(x)         __nv_fp128_fabs(x)
 #      define _CCCL_FPMP_POWQ(x, y)       __nv_fp128_pow((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      __nv_fp128_fmod((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) __nv_fp128_remainder((x), (y))
@@ -1089,7 +1074,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_NEARBYINTQ(x)    __nv_fp128_rint(x)
 #      define _CCCL_FPMP_CBRTQ(x) \
         __nv_fp128_copysign(__nv_fp128_pow(__nv_fp128_fabs(x), (__fpmp_fp128) 1 / (__fpmp_fp128) 3), (x))
-#      define _CCCL_FPMP_ATAN2Q(y, x) ((__fpmp_fp128) atan2((double) (y), (double) (x)))
 // erf/erfc have no __nv_fp128_* intrinsic to call; see _CCCL_FPMP_FP128_QUAD_ERF above.
 #      if _CCCL_FPMP_FP128_QUAD_ERF
 #        define _CCCL_FPMP_ERFQ(x)  __nv_fp128_erf(x)
@@ -1108,18 +1092,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // matching this host-only branch.
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 1) && _CCCL_HOST_COMPILATION()
-#      define _CCCL_FPMP_EXPQ(x)          expq(x)
-#      define _CCCL_FPMP_EXPM1Q(x)        expm1q(x)
-#      define _CCCL_FPMP_LOGQ(x)          logq(x)
-#      define _CCCL_FPMP_LOG2Q(x)         log2q(x)
-#      define _CCCL_FPMP_LOG10Q(x)        log10q(x)
-#      define _CCCL_FPMP_LOG1PQ(x)        log1pq(x)
-#      define _CCCL_FPMP_SINQ(x)          sinq(x)
-#      define _CCCL_FPMP_COSQ(x)          cosq(x)
-#      define _CCCL_FPMP_TANQ(x)          tanq(x)
-#      define _CCCL_FPMP_ASINQ(x)         asinq(x)
-#      define _CCCL_FPMP_ACOSQ(x)         acosq(x)
-#      define _CCCL_FPMP_ATANQ(x)         atanq(x)
 #      define _CCCL_FPMP_SINHQ(x)         sinhq(x)
 #      define _CCCL_FPMP_COSHQ(x)         coshq(x)
 #      define _CCCL_FPMP_TANHQ(x)         tanhq(x)
@@ -1128,9 +1100,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ATANHQ(x)        atanhq(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtq(x)
 #      define _CCCL_FPMP_CBRTQ(x)         cbrtq(x)
-#      define _CCCL_FPMP_FABSQ(x)         fabsq(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powq((x), (y))
-#      define _CCCL_FPMP_ATAN2Q(y, x)     atan2q((y), (x))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodq((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderq((x), (y))
 #      define _CCCL_FPMP_ERFQ(x)          erfq(x)
@@ -1141,10 +1111,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ROUNDQ(x)        roundq(x)
 #      define _CCCL_FPMP_RINTQ(x)         rintq(x)
 #      define _CCCL_FPMP_NEARBYINTQ(x)    nearbyintq(x)
-// libquadmath has no exp10q in any version and gained exp2q only in GCC 9. powq covers
-// both without a version check, and stays in binary128.
-#      define _CCCL_FPMP_EXP2Q(x)         powq((__float128) 2.0, (x))
-#      define _CCCL_FPMP_EXP10Q(x)        powq((__float128) 10.0, (x))
 // ----------------------------------------------------------------------
 // Branch 3 -- HOST, no libquadmath, 128-bit `long double`
 //             (the primary AArch64 / non-x86 host path).
@@ -1156,19 +1122,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LDOUBLE128 == 1) && _CCCL_HOST_COMPILATION() \
       && (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 0)
-#      define _CCCL_FPMP_EXPQ(x)          expl(x)
-#      define _CCCL_FPMP_EXP2Q(x)         exp2l(x)
-#      define _CCCL_FPMP_EXPM1Q(x)        expm1l(x)
-#      define _CCCL_FPMP_LOGQ(x)          logl(x)
-#      define _CCCL_FPMP_LOG2Q(x)         log2l(x)
-#      define _CCCL_FPMP_LOG10Q(x)        log10l(x)
-#      define _CCCL_FPMP_LOG1PQ(x)        log1pl(x)
-#      define _CCCL_FPMP_SINQ(x)          sinl(x)
-#      define _CCCL_FPMP_COSQ(x)          cosl(x)
-#      define _CCCL_FPMP_TANQ(x)          tanl(x)
-#      define _CCCL_FPMP_ASINQ(x)         asinl(x)
-#      define _CCCL_FPMP_ACOSQ(x)         acosl(x)
-#      define _CCCL_FPMP_ATANQ(x)         atanl(x)
 #      define _CCCL_FPMP_SINHQ(x)         sinhl(x)
 #      define _CCCL_FPMP_COSHQ(x)         coshl(x)
 #      define _CCCL_FPMP_TANHQ(x)         tanhl(x)
@@ -1176,10 +1129,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ACOSHQ(x)        acoshl(x)
 #      define _CCCL_FPMP_ATANHQ(x)        atanhl(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtl(x)
-#      define _CCCL_FPMP_FABSQ(x)         fabsl(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powl((x), (y))
 #      define _CCCL_FPMP_CBRTQ(x)         cbrtl(x)
-#      define _CCCL_FPMP_ATAN2Q(y, x)     atan2l((y), (x))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodl((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderl((x), (y))
 #      define _CCCL_FPMP_ERFQ(x)          erfl(x)
@@ -1190,7 +1141,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ROUNDQ(x)        roundl(x)
 #      define _CCCL_FPMP_RINTQ(x)         rintl(x)
 #      define _CCCL_FPMP_NEARBYINTQ(x)    nearbyintl(x)
-#      define _CCCL_FPMP_EXP10Q(x)        ((long double) powl(10.0L, (x)))
 // ----------------------------------------------------------------------
 // Branch 4 -- CUDA DEVICE WITHOUT a usable native fp128 path
 //             (the fp64 fallback).
@@ -1208,20 +1158,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // reference is effectively fp64-accurate on this target).
 // ----------------------------------------------------------------------
 #    elif _CCCL_DEVICE_COMPILATION()
-#      define _CCCL_FPMP_EXPQ(x)          ((__fpmp_fp128)::exp((double) (x)))
-#      define _CCCL_FPMP_EXP2Q(x)         ((__fpmp_fp128)::exp2((double) (x)))
-#      define _CCCL_FPMP_EXP10Q(x)        ((__fpmp_fp128)::exp10((double) (x)))
-#      define _CCCL_FPMP_EXPM1Q(x)        ((__fpmp_fp128)::expm1((double) (x)))
-#      define _CCCL_FPMP_LOGQ(x)          ((__fpmp_fp128)::log((double) (x)))
-#      define _CCCL_FPMP_LOG2Q(x)         ((__fpmp_fp128)::log2((double) (x)))
-#      define _CCCL_FPMP_LOG10Q(x)        ((__fpmp_fp128)::log10((double) (x)))
-#      define _CCCL_FPMP_LOG1PQ(x)        ((__fpmp_fp128)::log1p((double) (x)))
-#      define _CCCL_FPMP_SINQ(x)          ((__fpmp_fp128)::sin((double) (x)))
-#      define _CCCL_FPMP_COSQ(x)          ((__fpmp_fp128)::cos((double) (x)))
-#      define _CCCL_FPMP_TANQ(x)          ((__fpmp_fp128)::tan((double) (x)))
-#      define _CCCL_FPMP_ASINQ(x)         ((__fpmp_fp128)::asin((double) (x)))
-#      define _CCCL_FPMP_ACOSQ(x)         ((__fpmp_fp128)::acos((double) (x)))
-#      define _CCCL_FPMP_ATANQ(x)         ((__fpmp_fp128)::atan((double) (x)))
 #      define _CCCL_FPMP_SINHQ(x)         ((__fpmp_fp128)::sinh((double) (x)))
 #      define _CCCL_FPMP_COSHQ(x)         ((__fpmp_fp128)::cosh((double) (x)))
 #      define _CCCL_FPMP_TANHQ(x)         ((__fpmp_fp128)::tanh((double) (x)))
@@ -1229,10 +1165,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ACOSHQ(x)        ((__fpmp_fp128)::acosh((double) (x)))
 #      define _CCCL_FPMP_ATANHQ(x)        ((__fpmp_fp128)::atanh((double) (x)))
 #      define _CCCL_FPMP_SQRTQ(x)         ((__fpmp_fp128)::sqrt((double) (x)))
-#      define _CCCL_FPMP_FABSQ(x)         ((__fpmp_fp128)::fabs((double) (x)))
 #      define _CCCL_FPMP_POWQ(x, y)       ((__fpmp_fp128)::pow((double) (x), (double) (y)))
 #      define _CCCL_FPMP_CBRTQ(x)         ((__fpmp_fp128)::cbrt((double) (x)))
-#      define _CCCL_FPMP_ATAN2Q(y, x)     ((__fpmp_fp128)::atan2((double) (y), (double) (x)))
 #      define _CCCL_FPMP_FMODQ(x, y)      ((__fpmp_fp128)::fmod((double) (x), (double) (y)))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) ((__fpmp_fp128)::remainder((double) (x), (double) (y)))
 #      define _CCCL_FPMP_ERFQ(x)          ((__fpmp_fp128)::erf((double) (x)))
@@ -1248,7 +1182,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // None of the four branches matched, so the bodies below would expand to undefined
 // _CCCL_FPMP_*Q macros. The auto-detection above cannot produce this; forcing
 // CCCL_FPMP_FP128_MATH_FALLBACK=1 on a pass with no binary128 math backend can.
-#    ifndef _CCCL_FPMP_EXPQ
+#    ifndef _CCCL_FPMP_SINHQ
 #      error \
         "CCCL_FPMP_FP128_MATH_FALLBACK is on but this compilation pass has no binary128 math backend (no <quadmath.h>, no 128-bit long double, no device fp128 intrinsics). Leave the knob unset to get the binary64 bodies, or provide a backend."
 #    endif
