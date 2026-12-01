@@ -230,17 +230,28 @@ def load(
         The memory to read, global or shared. It is a CuTe pointer, such as
         a kernel argument made with ``cutlass.cute.runtime.make_ptr``, or a
         tensor whose shape and strides are Python values and form a compact
-        layout: ``cute.make_tensor(pointer, cute.make_layout(n))``, a
+        column-major layout, CuTe's default order. Element ``k`` of such a
+        tensor is ``k`` elements past its pointer. Examples are
+        ``cute.make_tensor(pointer, cute.make_layout(n))``, a
         ``cute.recast_tensor`` view of it, a shared tensor from CuTe's
-        ``SmemAllocator``, or a tensor from
+        ``SmemAllocator``, and a tensor from
         :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>`.
         The pointer must be aligned to the element size in bytes. Use a
         plain layout and an unswizzled pointer for linear memory access.
         Its element type is one of the ten listed under
         :ref:`ThreadData <coop-thread-data>`. A register tensor, a tensor
-        with a runtime shape and any other element type are rejected when
-        the kernel is compiled. For unsigned integers behind a
-        ``cute.Pointer`` argument, pass ``dtype``.
+        with a runtime shape or stride, a tensor in any other layout and
+        any other element type are rejected when the kernel is compiled.
+        For unsigned integers behind a ``cute.Pointer`` argument or a
+        ``cute.make_tensor`` view, pass ``dtype``.
+
+        To access another compact tensor, such as a row-major one, in
+        address order, pass
+        ``cute.make_tensor(tensor.iterator, cute.make_layout(n))``, where
+        ``n`` is ``cute.size(tensor)``. Keep any explicit ``dtype`` on
+        ``load`` or ``store``. Otherwise, pass
+        ``dtype=tensor.element_type`` because the flat view reports
+        unsigned integers as signed.
 
         ``source`` must hold every element the call reads. A tensor that
         is too small is rejected when the kernel is compiled, as long as

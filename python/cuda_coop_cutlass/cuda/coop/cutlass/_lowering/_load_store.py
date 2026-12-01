@@ -872,6 +872,28 @@ def _is_local_memory_space(value: Any) -> bool:
     return name in {"local", "local_memory", "rmem"}
 
 
+def _pointer_candidates(value: Any) -> list[Any]:
+    """Collect the operand and any optional pointer/iterator attributes."""
+
+    candidates = [value]
+    data_ptr = getattr(value, "data_ptr", None)
+    if callable(data_ptr):
+        try:
+            candidates.append(data_ptr())
+        except Exception:  # noqa: BLE001, S110
+            # Try other pointer protocols if this optional conversion fails.
+            pass
+    for name in ("iterator", "pointer", "ptr", "_pointer", "_ptr"):
+        try:
+            candidate = getattr(value, name)
+        except Exception:  # noqa: BLE001, S112
+            # Optional pointer metadata may reject access.
+            continue
+        if candidate is not None:
+            candidates.append(candidate)
+    return candidates
+
+
 def _pointer_metadata_reason(
     candidates: list[Any], value_type: type
 ) -> str | None:
@@ -892,11 +914,23 @@ def _pointer_metadata_reason(
                 continue
             if _is_local_memory_space(memory_space):
                 return "uses register/local memory"
+            if isinstance(
+                memory_space, cute.AddressSpace
+            ) and memory_space not in (
+                cute.AddressSpace.generic,
+                cute.AddressSpace.gmem,
+                cute.AddressSpace.smem,
+            ):
+                return f"uses unsupported address space {memory_space.value}"
     return None
 
 
 def _try_raw_memory_pointer(
-    value: Any, value_type: type, *, direct_only: bool = False
+    value: Any,
+    value_type: type,
+    *,
+    direct_only: bool = False,
+    candidates: list[Any] | None = None,
 ) -> tuple[Any | None, str]:
     """Extract a raw generic, global, or CTA shared pointer.
 
@@ -905,25 +939,11 @@ def _try_raw_memory_pointer(
     where ``reason`` explains why.
     """
 
-    candidates = [value]
-    data_ptr = getattr(value, "data_ptr", None)
-    if callable(data_ptr):
-        try:
-            candidates.append(data_ptr())
-        except Exception:  # noqa: BLE001, S110
-            # Try other pointer protocols if this optional conversion fails.
-            pass
-    for name in ("iterator", "pointer", "ptr", "_pointer", "_ptr"):
-        try:
-            candidate = getattr(value, name)
-        except (AttributeError, TypeError):
-            continue
-        if candidate is not None:
-            candidates.append(candidate)
-
-    reason = _pointer_metadata_reason(candidates, value_type)
-    if reason is not None:
-        return None, reason
+    if candidates is None:
+        candidates = _pointer_candidates(value)
+        reason = _pointer_metadata_reason(candidates, value_type)
+        if reason is not None:
+            return None, reason
     for candidate in candidates[:1] if direct_only else candidates:
         to_llvm_ptr = getattr(candidate, "to_llvm_ptr", None)
         if callable(to_llvm_ptr):
@@ -965,11 +985,18 @@ def _contiguous_memory_proof(
     promise an IR-free inspection.
     """
 
+    candidates = _pointer_candidates(value)
+    reason = _pointer_metadata_reason(candidates, value_type)
+    if reason is not None:
+        return None, reason
     available_elements, layout_reason = contiguous_layout_extent(value)
     if layout_reason is not None:
         return None, layout_reason
     pointer, reason = _try_raw_memory_pointer(
-        value, value_type, direct_only=available_elements is None
+        value,
+        value_type,
+        direct_only=available_elements is None,
+        candidates=candidates,
     )
     if pointer is None:
         return None, reason
