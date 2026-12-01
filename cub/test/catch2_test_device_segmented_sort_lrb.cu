@@ -578,9 +578,8 @@ CUB_TEST("Tiny walk dispatch keeps surplus deferred segments inside the ID buffe
   c2h::host_vector<unsigned> ids(max_deferred);
   REQUIRE(
     cudaMemcpy(ids.data(), result.segment_ids, ids.size() * sizeof(unsigned), cudaMemcpyDeviceToHost) == cudaSuccess);
-  REQUIRE(std::all_of(ids.begin(), ids.end(), [](unsigned id) {
-    return id < num_segments;
-  }));
+  REQUIRE(!ids.empty());
+  REQUIRE(*std::max_element(ids.begin(), ids.end()) < num_segments);
   const c2h::host_vector<unsigned char> guard(storage.begin() + bytes, storage.end());
   REQUIRE(guard == c2h::host_vector<unsigned char>(guard_bytes, guard_byte));
 }
@@ -714,7 +713,7 @@ try
   const auto query_status = run(nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
+  if (!capacity::can_use_lrb<key_type>(cc))
   {
     REQUIRE(query_status == cudaErrorNotSupported);
     return;
@@ -814,7 +813,7 @@ CUB_TEST("Capacity sort handles UINT_MAX segments",
   const auto query_status = run(nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
+  if (!capacity::can_use_lrb<int>(cc))
   {
     REQUIRE(query_status == cudaErrorNotSupported);
     return;
@@ -988,7 +987,7 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
   const auto query_status = run(nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
+  if (!capacity::can_use_lrb<key_type>(cc))
   {
     REQUIRE(query_status == cudaErrorNotSupported);
     return;
@@ -1137,12 +1136,12 @@ CUB_TEST("LRB reuses partition storage across segment windows",
          c2h::type_list<std::uint16_t, std::uint32_t>,
          c2h::enum_type_list<cub::SortOrder, cub::SortOrder::Ascending, cub::SortOrder::Descending>)
 {
-  using key_t      = c2h::get<0, TestType>;
+  using key_type   = c2h::get<0, TestType>;
   using order_t    = c2h::get<1, TestType>;
   using compare_op = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (!capacity::can_use_lrb<key_t>(cc))
+  if (!capacity::can_use_lrb<key_type>(cc))
   {
     SKIP("LRB is not supported on this architecture.");
   }
@@ -1152,7 +1151,7 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   const std::vector<int> lengths{0, 16001, 2, 0, 3, 0, 16000, 1, 0, 0, 0, 0, 5, 16004};
   c2h::host_vector<int> begins;
   c2h::host_vector<int> ends;
-  c2h::host_vector<key_t> input;
+  c2h::host_vector<key_type> input;
   for (const auto length : lengths)
   {
     input.push_back(17); // Gap between segments.
@@ -1160,7 +1159,7 @@ CUB_TEST("LRB reuses partition storage across segment windows",
     for (int i = 0; i < length; ++i)
     {
       // Full-width keys make every radix pass change the order, so a wrong final buffer is visible.
-      input.push_back(static_cast<key_t>(static_cast<std::uint32_t>(i) * 2654435761u));
+      input.push_back(static_cast<key_type>(static_cast<std::uint32_t>(i) * 2654435761u));
     }
     ends.push_back(static_cast<int>(input.size()));
   }
@@ -1170,15 +1169,15 @@ CUB_TEST("LRB reuses partition storage across segment windows",
     std::sort(expected.begin() + begins[i], expected.begin() + ends[i], compare_op{});
   }
 
-  const bool overwrite              = GENERATE(false, true);
-  const int initial_selector        = GENERATE(0, 1);
-  c2h::device_vector<int> d_begins  = begins;
-  c2h::device_vector<int> d_ends    = ends;
-  c2h::device_vector<key_t> d_input = input;
-  c2h::device_vector<key_t> d_alternate(input.size(), key_t{17});
+  const bool overwrite                 = GENERATE(false, true);
+  const int initial_selector           = GENERATE(0, 1);
+  c2h::device_vector<int> d_begins     = begins;
+  c2h::device_vector<int> d_ends       = ends;
+  c2h::device_vector<key_type> d_input = input;
+  c2h::device_vector<key_type> d_alternate(input.size(), key_type{17});
   auto* in        = thrust::raw_pointer_cast(d_input.data());
   auto* alternate = thrust::raw_pointer_cast(d_alternate.data());
-  cub::DoubleBuffer<key_t> keys(initial_selector ? alternate : in, initial_selector ? in : alternate);
+  cub::DoubleBuffer<key_type> keys(initial_selector ? alternate : in, initial_selector ? in : alternate);
   keys.selector = initial_selector;
   capacity::partition_result result;
   size_t bytes            = 0;
@@ -1204,11 +1203,11 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
   REQUIRE(cudaStreamSynchronize(stream_owner.get()) == cudaSuccess);
   const auto& output = keys.Current() == in ? d_input : d_alternate;
-  REQUIRE(c2h::host_vector<key_t>(output) == expected);
+  REQUIRE(c2h::host_vector<key_type>(output) == expected);
   if (!overwrite)
   {
     REQUIRE(keys.Current() == alternate);
-    REQUIRE(c2h::host_vector<key_t>(d_input) == input);
+    REQUIRE(c2h::host_vector<key_type>(d_input) == input);
   }
 
   // The final window holds a tiny segment (sorted by the walk, never queued) and an overflow segment. Only the
@@ -1271,7 +1270,7 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
   const auto query_status = run(nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
+  if (!capacity::can_use_lrb<key_type>(cc))
   {
     REQUIRE(query_status == cudaErrorNotSupported);
     return;
@@ -1360,7 +1359,7 @@ CUB_TEST("Capacity sort accepts Thrust device iterators as segment offsets",
   const auto query_status = run(nullptr);
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
+  if (!capacity::can_use_lrb<int>(cc))
   {
     REQUIRE(query_status == cudaErrorNotSupported);
     return;
