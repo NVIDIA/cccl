@@ -534,6 +534,165 @@ __fpmp_poly_eval(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _Type
 
 /*
  * ============================================================================
+ * Polynomials whose coefficients are a compile-time table
+ * ============================================================================
+ * The kernels below evaluate the tail of a series, x^2 (c2 + x G(x)), from a table type _Tab:
+ *
+ *     using __limb = <float or double>;
+ *     static constexpr int __size  = <number of coefficients of G>;
+ *     static constexpr int __pairs = <number of leading coefficients of G that are pairs>;
+ *     static constexpr __limb __c2 = <a power of two>;
+ *     static constexpr __limb __hi[__size] = {...};  // G, lowest degree first
+ *     static constexpr __limb __lo[__pairs] = {...}; // the low limbs of the pairs
+ *
+ * The table says how many limbs each term needs, so one kernel serves every limb type: the
+ * single-limb coefficients are summed by a Horner recurrence in one limb, the pairs above them in
+ * pair arithmetic. Each coefficient is read into a constant of the instantiation, which leaves
+ * no table in the object code and costs a translation unit about as much to compile as the
+ * polynomial written out by hand; a table of fpmp2 objects costs several times that.
+ * ============================================================================
+ */
+
+// (a_hi + a_lo)(b_hi + b_lo) as a pair that is not renormalized; a_lo b_lo is left out.
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void __internal_fpmp2_mul_unnormalized(
+  const _FpType __a_hi,
+  const _FpType __a_lo,
+  const _FpType __b_hi,
+  const _FpType __b_lo,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  *__res_hi = ::cuda::__fpmp_two_mult_fma(__a_hi, __b_hi, __res_lo);
+  *__res_lo = ::cuda::__fpmp_fma_rn(__a_hi, __b_lo, ::cuda::__fpmp_fma_rn(__a_lo, __b_hi, *__res_lo));
+}
+
+/*
+ * x^2 (c + x (g_hi + w)) as a pair, for x = x_hi + x_lo and a limb w that holds the low limb of
+ * the leading coefficient g and the higher terms: the part of e^x - 1 and of ln(1 + x) beyond x.
+ * For |x| < 2^-7.5 and float limbs, x (g_hi + w) needs 30 of its bits and c + x (g_hi + w) 40
+ * for the result to be good to 2^-49 of |x|, so both are formed as pairs.
+ */
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void __internal_fpmp2_sq_poly(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __c,
+  const _FpType __g_hi,
+  const _FpType __w,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  _FpType __sq_lo;
+  const _FpType __sq_hi = ::cuda::__fpmp_two_mult_fma(__x_hi, __x_hi, &__sq_lo);
+  __sq_lo               = ::cuda::__fpmp_fma_rn(_FpType(2) * __x_hi, __x_lo, __sq_lo);
+  _FpType __u_hi, __u_lo;
+  ::cuda::__internal_fpmp2_mul_unnormalized(__x_hi, __x_lo, __g_hi, __w, &__u_hi, &__u_lo);
+  _FpType __v_lo;
+  const _FpType __v_hi = ::cuda::__fpmp_fast_two_sum(__c, __u_hi, &__v_lo);
+  __v_lo               = ::cuda::__fpmp_add_rn(__v_lo, __u_lo);
+  ::cuda::__internal_fpmp2_mul_unnormalized(__sq_hi, __sq_lo, __v_hi, __v_lo, __res_hi, __res_lo);
+}
+
+// g[_Kp] + x (g[_Kp + 1] + x (...)) in one limb, from the high limbs of the coefficients.
+template <class _Tab, int _Kp>
+[[nodiscard]] _CCCL_FPMP_CORE_API typename _Tab::__limb __fpmp_poly_tail(const typename _Tab::__limb __x) noexcept
+{
+  constexpr typename _Tab::__limb __c = _Tab::__hi[_Kp];
+  if constexpr (_Kp + 1 < _Tab::__size)
+  {
+    return ::cuda::__fpmp_fma_rn(__x, ::cuda::__fpmp_poly_tail<_Tab, _Kp + 1>(__x), __c);
+  }
+  else
+  {
+    return __c;
+  }
+}
+
+/*
+ * g[_Jp] + x (g[_Jp + 1] + x (...)) as a pair that is not renormalized, for _Jp < _Tab::__pairs
+ * and |x| small enough that every term is below the one before it.
+ *
+ * The last pair coefficient takes the single-limb tail into its low limb, g_lo + x (...), so
+ * that term is good to an ulp of a limb relative to x g, not to g. Each pair coefficient before
+ * it adds one step of pair arithmetic.
+ */
+template <class _Tab, int _Jp>
+_CCCL_FPMP_CORE_API void __fpmp_poly_head(
+  const typename _Tab::__limb __x_hi,
+  const typename _Tab::__limb __x_lo,
+  typename _Tab::__limb* __p_hi,
+  typename _Tab::__limb* __p_lo) noexcept
+{
+  using _Tp            = typename _Tab::__limb;
+  constexpr _Tp __g_hi = _Tab::__hi[_Jp];
+  constexpr _Tp __g_lo = _Tab::__lo[_Jp];
+  if constexpr (_Jp + 1 == _Tab::__pairs)
+  {
+    *__p_hi = __g_hi;
+    *__p_lo = ::cuda::__fpmp_fma_rn(__x_hi, ::cuda::__fpmp_poly_tail<_Tab, _Jp + 1>(__x_hi), __g_lo);
+  }
+  else
+  {
+    _Tp __q_hi, __q_lo, __u_hi, __u_lo, __e;
+    ::cuda::__fpmp_poly_head<_Tab, _Jp + 1>(__x_hi, __x_lo, &__q_hi, &__q_lo);
+    ::cuda::__internal_fpmp2_mul_unnormalized(__x_hi, __x_lo, __q_hi, __q_lo, &__u_hi, &__u_lo);
+    *__p_hi = ::cuda::__fpmp_fast_two_sum(__g_hi, __u_hi, &__e);
+    *__p_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e, __g_lo), __u_lo);
+  }
+}
+
+// x^2 (c2 + x G(x)) as a pair that is not renormalized, for a table with at least one pair.
+template <class _Tab>
+_CCCL_FPMP_CORE_API void __fpmp_poly_sq(
+  const typename _Tab::__limb __x_hi,
+  const typename _Tab::__limb __x_lo,
+  typename _Tab::__limb* __res_hi,
+  typename _Tab::__limb* __res_lo) noexcept
+{
+  constexpr typename _Tab::__limb __c2 = _Tab::__c2;
+  typename _Tab::__limb __g_hi, __g_lo;
+  ::cuda::__fpmp_poly_head<_Tab, 0>(__x_hi, __x_lo, &__g_hi, &__g_lo);
+  ::cuda::__internal_fpmp2_sq_poly(__x_hi, __x_lo, __c2, __g_hi, __g_lo, __res_hi, __res_lo);
+}
+
+/*
+ * x + x^2 (c2 + x G(x)) as a pair, |res_lo| within a few ulps of res_hi. x enters the sum
+ * unrounded. A table without pairs is for a result that is added to a term of the size of 1:
+ * G and x^3 G(x) are then formed in one limb.
+ */
+template <class _Tab>
+_CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
+  const typename _Tab::__limb __x_hi,
+  const typename _Tab::__limb __x_lo,
+  typename _Tab::__limb* __res_hi,
+  typename _Tab::__limb* __res_lo) noexcept
+{
+  using _Tp = typename _Tab::__limb;
+  _Tp __e_lo;
+  if constexpr (_Tab::__pairs == 0)
+  {
+    constexpr _Tp __c2 = _Tab::__c2;
+    _Tp __sq_lo;
+    const _Tp __sq_hi = ::cuda::__fpmp_two_mult_fma(__x_hi, __x_hi, &__sq_lo);
+    __sq_lo           = ::cuda::__fpmp_fma_rn(_Tp(2) * __x_hi, __x_lo, __sq_lo);
+    const _Tp __poly  = ::cuda::__fpmp_poly_tail<_Tab, 0>(__x_hi);
+    const _Tp __cube  = ::cuda::__fpmp_mul_rn_nocontract(__sq_hi, ::cuda::__fpmp_mul_rn_nocontract(__x_hi, __poly));
+    *__res_hi         = ::cuda::__fpmp_fast_two_sum(__x_hi, __c2 * __sq_hi, &__e_lo);
+    *__res_lo =
+      ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e_lo, __x_lo), ::cuda::__fpmp_fma_rn(__c2, __sq_lo, __cube));
+  }
+  else
+  {
+    _Tp __d_hi, __d_lo;
+    ::cuda::__fpmp_poly_sq<_Tab>(__x_hi, __x_lo, &__d_hi, &__d_lo);
+    *__res_hi = ::cuda::__fpmp_fast_two_sum(__x_hi, __d_hi, &__e_lo);
+    *__res_lo = ::cuda::__fpmp_add_rn(__e_lo, ::cuda::__fpmp_add_rn(__x_lo, __d_lo));
+  }
+}
+
+/*
+ * ============================================================================
  * Math function fallback bodies (fp32mp2)
  * ============================================================================
  * fp32mp2 implementations that delegate to the standard double-precision system

@@ -166,34 +166,42 @@
 
     Dedicated Implementation Details:
     -------------------------------------------------------------------------
-    exp(x), exp2(x), exp10(x), expm1(x) for fp32mp2:
+    exp(x), exp2(x), exp10(x), expm1(x):
+      One set of kernels for fp32mp2 and fp64mp2, templates on the limb
+      type that read that type's tables, constants and polynomials.
       Table driven, on the tables of pow. x is reduced exactly to a
       multiple k of ln2/128 (of 1/128 for exp2, of log10(2)/128 for
       exp10) plus a pair phi, |phi| <= ln2/256, by a three-part
-      Cody-Waite step whose leading constant has 9 bits, so that the
-      error does not grow with |x|:
+      Cody-Waite step whose leading constant has 9 bits (34 for double
+      limbs), so that the error does not grow with |x|:
         b^x = 2^n * 2^(j/128) * e^phi,   k = 128 n + j
       2^(j/128) comes from a 128-entry table and e^phi - 1 from a
-      degree-5 polynomial; the scaling by 2^n is applied in two steps,
-      so that a subnormal result is rounded once.  exp2 of an integer
-      is the exact power of two.
+      polynomial of degree 5 (degree 10 for double limbs, its leading
+      coefficients as pairs); the scaling by 2^n is applied in two
+      steps, so that a subnormal result is rounded once.  exp2 of an
+      integer is the exact power of two.
       expm1 takes j from [-64, 63], 2^(j/128) - 1 from a table of its
       own and e^phi - 1 to full relative accuracy, and returns
       (2^n - 1) + 2^n (2^(j/128) e^phi - 1); the sum is the result
-      itself for |x| < 0.35, where n = 0.  fpmp2_accuracy::high: below
-      2^-7 in magnitude it is the Taylor series x + x^2 P(x) in pair
-      arithmetic instead, which avoids the cancellation in the buckets
-      next to zero (there 2.4u^2 against 4.4u^2).
-      Accuracy against MPFR: within 3.2u^2 (u = 2^-24), 4.5u^2 for expm1
-      (3.9u^2 at high).
+      itself for |x| < 0.35, where n = 0.  fp32mp2 at
+      fpmp2_accuracy::high: below 2^-7 in magnitude it is the Taylor
+      series x + x^2 P(x) in pair arithmetic instead, which avoids the
+      cancellation in the buckets next to zero (there 2.4u^2 against
+      4.4u^2).  fp64mp2 has one expm1 for every level.
+      Accuracy against MPFR, fp32mp2: within 3.2u^2 (u = 2^-24), 4.5u^2
+      for expm1 (3.9u^2 at high).  fp64mp2: within 2.4u^2 (u = 2^-53),
+      5.7u^2 for expm1.
       Special cases: NaN->NaN, overflow->+inf, underflow->+0 (-1 for
       expm1), expm1(+-0) = +-0.
 
-    log(x), log2(x), log10(x), log1p(x) for fp32mp2:
+    log(x), log2(x), log10(x), log1p(x):
+      One set of kernels for fp32mp2 and fp64mp2, as for exp.
       Table driven, on the table of pow. x = 2^k z with z in
       [0.701, 1.402); the bucket holding z, one of 128, gives 1/c with
-      9 bits, so that r = z/c - 1 is exact, and ln(c) as three floats:
+      9 bits, so that r = z/c - 1 is exact, and ln(c) as three limbs:
         ln(x) = k ln2 + ln(c) + r + r^2 (-1/2 + r P(r)),   |r| < 2^-7.5
+      with P of degree 4 (degree 11 for double limbs, its leading
+      coefficients as pairs).
       The bucket around 1 has c = 1, which keeps the result relatively
       accurate as x -> 1.  No division is involved.
       log2 and log10 scale ln(z) and add k, or k log10(2), afterwards;
@@ -202,12 +210,15 @@
       relative accuracy of x as x -> 0, and otherwise takes the
       logarithm of the pair 1 + x.  In the buckets next to zero, where
       ln(c) and r cancel, the low limb of their sum is formed without
-      error.  fpmp2_accuracy::high: below 2^-7 in magnitude log1p is
-      the Taylor series x + x^2 P(x) in pair arithmetic instead (there
-      1.8u^2 against 3.9u^2), and the low limb is formed without error
-      over the whole domain.
-      Accuracy against MPFR: within 5u^2 for log, 6u^2 for log2, log10
-      and log1p (3u^2 for log1p at high).
+      error.  fp32mp2 at fpmp2_accuracy::high: below 2^-7 in magnitude
+      log1p is the Taylor series x + x^2 P(x) in pair arithmetic instead
+      (there 1.8u^2 against 3.9u^2), and the low limb is formed without
+      error over the whole domain.  fp64mp2 has one log1p for every
+      level.
+      Accuracy against MPFR, fp32mp2: within 5u^2 for log, 6u^2 for
+      log2, log10 and log1p (3u^2 for log1p at high).  fp64mp2: within
+      4.7u^2 for log, 4.5u^2 for log2, 5.1u^2 for log10 and 5.3u^2 for
+      log1p.
       Special cases: NaN->NaN, +-0->-inf, x<0->NaN, +inf->+inf;
       subnormal x is scaled into the normal range; log1p(-1) = -inf,
       log1p(x < -1) = NaN, log1p(+-0) = +-0.
