@@ -24,6 +24,21 @@
 #include <c2h/device_and_stream.h>
 #include <c2h/extended_types.h>
 
+// Print the 8-bit values in the two ArgMin/ArgMax result types as integers in matcher diagnostics.
+CUB_NAMESPACE_BEGIN
+inline auto CoutCast(const KeyValuePair<int, unsigned char>& result) -> ::cuda::std::pair<int, int>
+{
+  return {result.key, ::CoutCast(result.value)};
+}
+CUB_NAMESPACE_END
+
+_CCCL_BEGIN_NAMESPACE_CUDA_STD
+inline auto CoutCast(const pair<int, unsigned char>& result) -> pair<int, int>
+{
+  return {result.first, ::CoutCast(result.second)};
+}
+_CCCL_END_NAMESPACE_CUDA_STD
+
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Sum, device_segmented_sum);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Min, device_segmented_min);
