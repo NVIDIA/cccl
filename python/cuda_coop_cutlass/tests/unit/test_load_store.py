@@ -45,6 +45,32 @@ def test_load_rejects_oversized_tile_before_allocation(
         coop.load(group, object(), items_per_thread=(1 << 31) // width)
 
 
+@pytest.mark.parametrize("memory_backed", (False, True))
+def test_store_rejects_unusable_payload_before_reading_it(
+    block_launch, memory_backed
+):
+    class Payload:
+        items_per_thread = (1 << 31) // 64
+        dtype = np.int32
+
+        def __len__(self):
+            if memory_backed:
+                pytest.fail("read the length of a memory tensor")
+            return self.items_per_thread
+
+        def __getitem__(self, index):
+            pytest.fail("read input before checking the tile size")
+
+    payload = Payload()
+    if memory_backed:
+        payload.memspace = "global"
+        error, message = TypeError, "group-first load for memory tensors"
+    else:
+        error, message = ValueError, "tile size must fit a signed 32-bit"
+    with pytest.raises(error, match=message):
+        coop.store(coop.this_block(), object(), payload)
+
+
 @pytest.mark.parametrize("items_per_thread", (1, 4))
 @pytest.mark.parametrize("alignment", (None, np.int64(1), 128))
 def test_load_result_ownership(

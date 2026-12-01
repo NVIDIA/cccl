@@ -152,7 +152,11 @@ from cuda.coop.cutlass._validation import (
 )
 
 from ._temp_storage import TempStorage
-from ._thread_data import ThreadData, _coerce_thread_payload, _validate_items_per_thread
+from ._thread_data import (
+    ThreadData,
+    _coerce_thread_payload,
+    _validate_items_per_thread,
+)
 from ._thread_group import (
     _require_complete_warp_partition,
     _resolve_primitive_group_from_launch,
@@ -556,11 +560,15 @@ def store(
     )
     from ._lowering._load_store import provider_store
 
-    if not isinstance(value, ThreadData) and isinstance(
-        value, ReadableThreadDataLike
-    ):
+    if isinstance(value, ThreadData):
+        checked_tile_size((group.group_thread_count,), value.items_per_thread)
+    elif isinstance(value, ReadableThreadDataLike):
         value = _coerce_thread_payload(
-            value, scope=_SCOPE, primitive_name="store", arg_name="value"
+            value,
+            scope=_SCOPE,
+            primitive_name="store",
+            arg_name="value",
+            group_width=group.group_thread_count,
         )
     provider_store(
         group=group,
