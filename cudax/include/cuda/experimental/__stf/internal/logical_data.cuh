@@ -176,6 +176,36 @@ struct logical_data_state
   ::std::vector<int> pending_redux_id;
 };
 
+//! Unpins a host instance that STF pinned itself, once the work of the context has completed.
+//!
+//! Used when the operations on the instance are recorded rather than executed (graph backend):
+//! the memory stays registered until the graph has run. This is a blocking resource (see
+//! ctx_resource::release_is_blocking).
+class host_unpin_resource : public ctx_resource
+{
+public:
+  host_unpin_resource(::std::shared_ptr<data_interface> dinterface, instance_id_t instance_id)
+      : dinterface_(mv(dinterface))
+      , instance_id_(instance_id)
+  {}
+
+  bool release_is_blocking() const noexcept override
+  {
+    return true;
+  }
+
+  void release(cudaStream_t) noexcept override
+  {
+    // unpin_host_memory() tolerates failures: it runs on cleanup paths
+    dinterface_->unpin_host_memory(instance_id_);
+    dinterface_.reset();
+  }
+
+private:
+  ::std::shared_ptr<data_interface> dinterface_;
+  instance_id_t instance_id_;
+};
+
 /*
 Implementation for `logical_data_untyped`, which uses the pimpl idiom. This
 class cannot be nested inside `logical_data_untyped_impl` because it is used in
@@ -223,6 +253,31 @@ public:
     {
       // ret may be false if we detected that the instance was already pinned, for example
       inst.automatically_pinned = dinterface->pin_host_memory(instance_id);
+
+      // Memory we pinned must be unpinned. When that has to wait for the context to complete
+      // (graph backend), it is a blocking resource, which an asynchronous context cannot hold.
+      //
+      // This is an error on purpose, rather than a silent fall back to copies from pageable
+      // memory. Such copies are staged by the driver on every launch: a context composed into a
+      // larger asynchronous one would be slower with nothing to show why. Failing here names the
+      // cause and the remedy: the caller registers the buffer (and unregisters it once the work is
+      // complete), or uses a context whose finalize() is blocking.
+      if (inst.automatically_pinned && dinterface->unpin_host_memory_is_deferred()
+          && !this->ctx.allows_blocking_resources())
+      {
+        dinterface->unpin_host_memory(instance_id);
+        inst.automatically_pinned = false;
+        // The object is not constructed: the context must not keep a reference to it
+        {
+          auto& ctx_st = this->ctx.get_state();
+          ::std::scoped_lock guard(ctx_st.logical_data_ids_mutex);
+          ctx_st.logical_data_ids.erase(get_unique_id());
+        }
+        _CCCL_THROW(::std::logic_error,
+                    "host memory that is not registered cannot be given to a context that finalizes "
+                    "asynchronously and records its copies in a CUDA graph: register it first (e.g. "
+                    "cudaHostRegister), or use a context whose finalize() is blocking");
+      }
     }
 
 #ifndef NDEBUG
@@ -1856,7 +1911,15 @@ inline void reserved::logical_data_untyped_impl::erase_or_throw()
     {
       _CCCL_ASSERT(inst_i.get_dplace().is_host(), "");
       _CCCL_ASSERT(dinterface, "");
-      dinterface->unpin_host_memory(i);
+      if (dinterface->unpin_host_memory_is_deferred() && ctx.get_phase() < backend_ctx_untyped::phase::finalized)
+      {
+        // The copies are only recorded: the context unpins once its work has completed
+        ctx.get_state().add_resource(::std::make_shared<reserved::host_unpin_resource>(dinterface, i));
+      }
+      else
+      {
+        dinterface->unpin_host_memory(i);
+      }
     }
 
     if (inst_i.is_allocated() && inst_i.reclaimable)
