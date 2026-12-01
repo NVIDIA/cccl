@@ -18,6 +18,7 @@ import pytest
 from cutlass import cute
 from cutlass.base_dsl.compiler import GPUArch
 from cutlass.cute.runtime import make_ptr
+from cutlass.memory import SmemAllocator
 
 import cuda.coop.cutlass as coop
 
@@ -193,7 +194,12 @@ def test_invalid_movement_inputs(case, message):
     (
         ("swizzled-pointer", "swizzled pointer"),
         ("swizzled-tensor", "swizzled pointer"),
+        ("swizzled-row-major", "swizzled pointer"),
+        ("rmem-row-major", "register/local memory"),
+        ("tmem-row-major", "unsupported address space"),
         ("composed", "composed layout"),
+        ("row-major", "other than column-major"),
+        ("nested-permuted", "other than column-major"),
         ("missing-layout", "does not expose a raw iterator/pointer"),
         ("alignment", "element alignment"),
         ("cmem", "unsupported address space"),
@@ -212,6 +218,24 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
             pointer = cute.recast_ptr(memory, cute.make_swizzle(1, 4, 3))
             view = cute.make_tensor(pointer, cute.make_layout(64))
             coop.store(block, view, cutlass.Int32(1))
+        elif cutlass.const_expr(case == "swizzled-row-major"):
+            shared = SmemAllocator().allocate_tensor(
+                cutlass.Int32,
+                cute.make_ordered_layout((4, 8), order=(1, 0)),
+                swizzle=cute.make_swizzle(1, 4, 3),
+            )
+            coop.load(block, shared, items_per_thread=1)
+        elif cutlass.const_expr(case == "rmem-row-major"):
+            registers = cute.make_rmem_tensor(
+                cute.make_layout((4, 8), stride=(8, 1)), cutlass.Int32
+            )
+            coop.load(block, registers, items_per_thread=1)
+        elif cutlass.const_expr(case == "tmem-row-major"):
+            pointer = cute.make_ptr(cutlass.Int32, 0, cute.AddressSpace.tmem)
+            view = cute.make_tensor(
+                pointer, cute.make_layout((4, 8), stride=(8, 1))
+            )
+            coop.store(block, view, cutlass.Int32(1))
         elif cutlass.const_expr(case == "missing-layout"):
             view = SimpleNamespace(dtype=memory.dtype, iterator=memory)
             coop.load(block, view, items_per_thread=1)
@@ -221,6 +245,16 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
             )
             coop.load(
                 block, cute.make_tensor(memory, layout), items_per_thread=1
+            )
+        elif cutlass.const_expr(case == "row-major"):
+            layout = cute.make_layout((4, 8), stride=(8, 1))
+            coop.load(
+                block, cute.make_tensor(memory, layout), items_per_thread=1
+            )
+        elif cutlass.const_expr(case == "nested-permuted"):
+            layout = cute.make_layout(((2, 2), 8), stride=((2, 1), 4))
+            coop.store(
+                block, cute.make_tensor(memory, layout), cutlass.Int32(1)
             )
         elif cutlass.const_expr(case == "alignment"):
             coop.load(block, memory, items_per_thread=1)
@@ -240,8 +274,10 @@ def test_rejects_memory_that_cannot_be_accessed_linearly(case, diagnostic):
         cute.AddressSpace.gmem,
         assumed_align=2 if case == "alignment" else 16,
     )
-    with pytest.raises(Exception, match=diagnostic):
+    with pytest.raises(Exception, match=diagnostic) as exc_info:
         cute.compile[(GPUArch("sm_80"),)](launch, pointer)
+    if diagnostic != "other than column-major":
+        assert "column-major" not in str(exc_info.value)
 
 
 @pytest.mark.parametrize(
