@@ -42,6 +42,29 @@ _CCCL_DEVICE_API __forceinline__ T generate_random_data(uint32_t& seed)
   return ret;
 }
 
+// A warp-uniform input lets the compiler fold collectives (a shuffle of a uniform value is the value itself), so give
+// every thread a different value.
+template <typename T>
+_CCCL_DEVICE_API __forceinline__ T generate_per_thread_data()
+{
+  if constexpr (::cuda::std::is_same_v<T, bool>)
+  {
+    return ((cuda::ptx::get_sreg_clock() ^ threadIdx.x) & 1u) != 0;
+  }
+  else
+  {
+    constexpr auto size = static_cast<int>(cuda::ceil_div(sizeof(T), sizeof(uint32_t)));
+    uint32_t data[size];
+    for (int i = 0; i < size; i++)
+    {
+      data[i] = cuda::ptx::get_sreg_clock() ^ threadIdx.x;
+    }
+    T ret;
+    ::cuda::std::memcpy(&ret, data, sizeof(T));
+    return ret;
+  }
+}
+
 __device__ static int device_var[16];
 
 template <typename T>

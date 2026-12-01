@@ -3,7 +3,6 @@
 
 #include <cub/block/block_reduce.cuh>
 
-#include <cuda/ptx>
 #include <cuda/std/type_traits>
 
 #include <cuda_runtime_api.h>
@@ -72,33 +71,19 @@ struct benchmark_op_t
   }
 };
 
-template <int Rounds, typename T, typename Action>
-_CCCL_DEVICE_API __forceinline__ T block_reduce_sum_rounds(T seed, Action action)
-{
-  T data         = seed;
-  T contribution = seed;
-  for (int i = 0; i < Rounds; ++i)
-  {
-    const T sum = action(data);
-    // Only thread zero owns the sum. Other threads reuse their seed for round two, then alternate its sign.
-    data         = threadIdx.x == 0 ? sum : contribution;
-    contribution = static_cast<T>(-contribution);
-  }
-  return data;
-}
-
-template <typename T>
-_CCCL_DEVICE_API __forceinline__ T block_reduce_sum_seed()
-{
-  const auto lane = threadIdx.x % 32;
-  return static_cast<T>((2 * static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u)) - 1);
-}
-
 template <int BlockSize, int Rounds, typename Action, typename T>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void block_reduce_sum_kernel(const Action action)
 {
-  // The carried sum stays within [-2 * BlockSize + 1, 2 * BlockSize - 1]; int8_t wraps for blocks of 128 or more.
-  sink(block_reduce_sum_rounds<Rounds>(block_reduce_sum_seed<T>(), action));
+  const T seed = generate_per_thread_data<T>();
+  T data       = seed;
+  for (int i = 0; i < Rounds; ++i)
+  {
+    const T aggregate = action(data);
+    // BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC returns the same shared-memory word to every thread. Feeding that
+    // uniform value back would let the compiler fold the next round's warp shuffles, so only thread zero carries it.
+    data = threadIdx.x == 0 ? aggregate : seed;
+  }
+  sink(data);
 }
 
 template <typename T, int BlockSize, cub::BlockReduceAlgorithm Algorithm>
