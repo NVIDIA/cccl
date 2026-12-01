@@ -316,13 +316,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 #  if _CCCL_HAS_SIMD_VABSDIFF()
 
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vabsdiff_u8x4(
-  [[maybe_unused]] const ::cuda::std::uint32_t __lhs,
-  [[maybe_unused]] const ::cuda::std::uint32_t __rhs,
-  [[maybe_unused]] const ::cuda::std::uint32_t __c) noexcept
+  [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
   NV_IF_TARGET(NV_IS_DEVICE, ({
                  ::cuda::std::uint32_t __result{};
-                 asm("vabsdiff4.u32.u32.u32 %0, %1, %2, %3;" : "=r"(__result) : "r"(__lhs), "r"(__rhs), "r"(__c));
+                 asm("vabsdiff4.u32.u32.u32 %0, %1, %2, %3;" : "=r"(__result) : "r"(__lhs), "r"(__rhs), "r"(0));
                  return __result;
                }))
   _CCCL_VERIFY(false, "cuda::simd::__vabsdiff_u8x4: Unsupported architecture");
@@ -330,13 +328,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 }
 
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vabsdiff_s8x4(
-  [[maybe_unused]] const ::cuda::std::uint32_t __lhs,
-  [[maybe_unused]] const ::cuda::std::uint32_t __rhs,
-  [[maybe_unused]] const ::cuda::std::uint32_t __c) noexcept
+  [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
   NV_IF_TARGET(NV_IS_DEVICE, ({
                  ::cuda::std::uint32_t __result{};
-                 asm("vabsdiff4.u32.s32.s32 %0, %1, %2, %3;" : "=r"(__result) : "r"(__lhs), "r"(__rhs), "r"(__c));
+                 asm("vabsdiff4.u32.s32.s32 %0, %1, %2, %3;" : "=r"(__result) : "r"(__lhs), "r"(__rhs), "r"(0));
                  return __result;
                }))
   _CCCL_VERIFY(false, "cuda::simd::__vabsdiff_s8x4: Unsupported architecture");
