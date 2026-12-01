@@ -46,10 +46,16 @@ Sum of the absolute differences between corresponding vector elements. The value
 
 **Performance considerations**
 
-On the device, 8-bit integer vectors and a 32-bit accumulator translate to:
+On the device, the following cases translate to optimized paths:
 
-- ``VABSDIFF4.ACC`` on ``SM80``, ``SM90``, and ``SM100``.
-- ``VIMNMX`` x2, ``VIADD``, and ``IDP.4A`` on ``SM107f`` and ``SM120f``.
+- 8-bit integer vectors:
+
+    - ``VABSDIFF4.ACC`` on ``SM80``, ``SM90``, and ``SM100``.
+    - ``VIMNMX`` x2, ``VIADD``, and ``IDP.4A`` on ``SM107f`` and ``SM120f``.
+
+- 16-bit integer vectors:
+
+    - ``VIMNMX`` x2, ``VIADD``,  ``IDP.2A`` on ``SM90`` and newer architectures
 
 Example
 -------
