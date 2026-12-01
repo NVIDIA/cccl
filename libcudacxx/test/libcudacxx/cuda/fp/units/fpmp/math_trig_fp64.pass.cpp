@@ -372,7 +372,7 @@ TEST_HOST_DEVICE_FUNC void test_special()
 
   double denorm_min = cuda::std::numeric_limits<double>::denorm_min();
   double min        = (cuda::std::numeric_limits<double>::min)();
-  double tiny[]     = {denorm_min, -denorm_min, 0x1.fffffffffffffp-1023, min, -min, 0x1p-600, -0x1.8p-570};
+  double tiny[]     = {denorm_min, -denorm_min, 0x0.fffffffffffffp-1022, min, -min, 0x1p-600, -0x1.8p-570};
   for (double v : tiny)
   {
     test_tiny<MP2>(v);

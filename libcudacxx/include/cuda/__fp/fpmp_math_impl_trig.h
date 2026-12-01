@@ -778,13 +778,18 @@ struct __fpmp2_trig_reduced_fp64
  * The Payne-Hanek path of the fp64mp2 reduction, for the bits of the limbs of x. It is not
  * inlined: the path is long integer code that few arguments take, and a copy at every call of
  * sin, cos and tan would dominate the compile time of the translation unit. The result is
- * returned by value, so that the caller's reduced argument stays in registers.
+ * returned by value, so that the caller's reduced argument stays in registers. A template, so
+ * that it needs no `inline`, which some compilers reject next to the attribute.
  */
-#  ifdef _CCCL_FPMP_BUILD_LIB
-static
-#  endif // _CCCL_FPMP_BUILD_LIB
-  _CCCL_HOST_DEVICE_API _CCCL_NOINLINE inline __fpmp2_trig_reduced_fp64
-  __internal_fpmp2_trig_reduction_large(const uint64_t __hi_bits, const uint64_t __lo_bits) noexcept
+// Some code bases define `noinline` as a macro, which would break _CCCL_NOINLINE.
+#  ifdef noinline
+#    pragma push_macro("noinline")
+#    undef noinline
+#    define _LIBCUDACXX_POP_MACRO_noinline
+#  endif // defined(noinline)
+template <typename = void>
+_CCCL_HOST_DEVICE_API _CCCL_NOINLINE __fpmp2_trig_reduced_fp64
+__internal_fpmp2_trig_reduction_large(const uint64_t __hi_bits, const uint64_t __lo_bits) noexcept
 {
   const uint64_t __abs_bits = __hi_bits & 0x7FFFFFFFFFFFFFFFULL;
   unsigned __q;
@@ -844,6 +849,10 @@ static
   ::cuda::__internal_fpmp2_frac_to_angle_fp64(__f, __sign, &__res.__r_hi, &__res.__r_lo);
   return __res;
 }
+#  ifdef _LIBCUDACXX_POP_MACRO_noinline
+#    pragma pop_macro("noinline")
+#    undef _LIBCUDACXX_POP_MACRO_noinline
+#  endif // defined(_LIBCUDACXX_POP_MACRO_noinline)
 
 /*
  * Trigonometric argument reduction for fp64mp2: x = n pi/2 + r, n mod 4 returned and
@@ -1012,7 +1021,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_trig_poly(
 // g[_Kp] + u (g[_Kp + 1] + u (...)) in one limb: the sine or the cosine coefficients, by __cosine.
 template <class _Cp, int _Kp>
 [[nodiscard]] _CCCL_FPMP_CORE_API typename _Cp::__limb
-__fpmp2_trig_tail(const bool __cosine, const typename _Cp::__limb __u) noexcept
+__fpmp2_trig_tail(const bool __cosine, [[maybe_unused]] const typename _Cp::__limb __u) noexcept
 {
   constexpr typename _Cp::__limb __s = _Cp::__sin_hi[_Kp];
   constexpr typename _Cp::__limb __c = _Cp::__cos_hi[_Kp];
@@ -1033,7 +1042,7 @@ template <class _Cp, int _Jp>
 _CCCL_FPMP_CORE_API void __fpmp2_trig_head(
   const bool __cosine,
   const typename _Cp::__limb __u_hi,
-  const typename _Cp::__limb __u_lo,
+  [[maybe_unused]] const typename _Cp::__limb __u_lo,
   typename _Cp::__limb* __p_hi,
   typename _Cp::__limb* __p_lo) noexcept
 {
@@ -1756,8 +1765,9 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_atan_kernel(
  * float: the host takes y from sqrtf; the device refines its approximate reciprocal square
  * root by one coupled Newton step on y and h, and since that instruction flushes subnormals to
  * zero, a product below 2^-64 is scaled first.
- * double: y is the correctly rounded root on both sides, so that the two give the same bits;
- * v is never below 2^-120.
+ * double: y is the correctly rounded root on both sides, so that the two give the same bits.
+ * v is as small as 2^-1073 for a pair next to 1; below 2^-500 it is scaled, so that the
+ * residual of the root is a normal number.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_asin_cofunction(
@@ -1808,6 +1818,13 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_asin_cofunction(
   }
   else
   {
+    _FpType __down = 1.0;
+    if (::cuda::std::bit_cast<uint64_t>(__v_hi) < 0x20B0000000000000ull) // 0 <= v_hi < 2^-500
+    {
+      __v_hi = ::cuda::__fpmp_mul_rn(__v_hi, 0x1p600);
+      __v_lo = ::cuda::__fpmp_mul_rn(__v_lo, 0x1p600);
+      __down = 0x1p-300;
+    }
     const _FpType __y     = ::cuda::std::sqrt(__v_hi);
     __hh                  = (__v_hi > 0.0) ? ::cuda::__fpmp_rcp_rn(__y + __y) : 0.0;
     const _FpType __resid = ::cuda::__fpmp_add_rn(::cuda::__fpmp_fma_rn(-__y, __y, __v_hi), __v_lo);
@@ -1818,6 +1835,8 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_asin_cofunction(
     *__s_hi              = ::cuda::__fpmp_fast_two_sum(__y, __p_hi, &__g);
     *__s_lo              = ::cuda::__fpmp_add_rn(
       __g, ::cuda::__fpmp_fma_rn(-::cuda::__fpmp_mul_rn_nocontract(__p_hi, __hh), __p_hi, __p_lo));
+    *__s_hi = ::cuda::__fpmp_mul_rn(*__s_hi, __down);
+    *__s_lo = ::cuda::__fpmp_mul_rn(*__s_lo, __down);
   }
 
   // a > s: s / a, the only case the scaling above can apply to; else a / s, with 1 / s = 2 h

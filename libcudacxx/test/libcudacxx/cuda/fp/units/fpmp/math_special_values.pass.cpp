@@ -731,6 +731,38 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(is_pos_inf(hypot(D(1.0, dinf), D(0.0))) && is_pos_inf(hypot(D(-1.0, dinf), D(2.0))));
   assert(is_zero(rhypot(D(1.0, dinf), D(0.0))) && is_pos_inf(norm3d(D(-1.0, dinf), D(2.0), D(0.0))));
   assert(is_pos_inf(norm4d(D(0.0), D(1.0, -dinf), D(0.0), D(0.0))) && is_zero(rnorm3d(D(1.0, dinf), D(2.0), D(0.0))));
+
+  // The fp64mp2_low functions that share the fp32mp2 kernels repair their argument the same way.
+  const D loose64[] = {D(0.0, 0.25), D(-0.0, 0.25), D(0x1p53, 0.25) - D(0x1p53)};
+  for (int i = 0; i < 3; ++i)
+  {
+    const D q = loose64[i];
+    assert(approx_eq(static_cast<double>(expm1(q)), 0.2840254166877415));
+    assert(approx_eq(static_cast<double>(log1p(q)), 0.22314355131420976));
+    assert(approx_eq(static_cast<double>(expm1(-q)), -0.22119921692859512));
+    assert(approx_eq(static_cast<double>(log1p(-q)), -0.2876820724517809));
+    assert(approx_eq(static_cast<double>(log(q)), -1.3862943611198906));
+    assert(approx_eq(static_cast<double>(log2(q)), -2.0));
+    assert(approx_eq(static_cast<double>(log10(q)), -0.6020599913279624));
+    assert(approx_eq(static_cast<double>(sin(q)), 0.24740395925452294));
+    assert(approx_eq(static_cast<double>(cos(q)), 0.9689124217106447));
+    assert(approx_eq(static_cast<double>(tan(q)), 0.25534192122103627));
+    assert(approx_eq(static_cast<double>(asin(q)), 0.25268025514207865));
+    assert(approx_eq(static_cast<double>(acos(q)), 1.318116071652818));
+    assert(approx_eq(static_cast<double>(atan(q)), 0.24497866312686414));
+    assert(approx_eq(static_cast<double>(sin(-q)), -0.24740395925452294));
+    assert(approx_eq(static_cast<double>(atan(-q)), -0.24497866312686414));
+    assert(approx_eq(static_cast<double>(exp(q)), 1.2840254166877414));
+    assert(approx_eq(static_cast<double>(exp2(q)), 1.189207115002721));
+    assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
+    assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
+    assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
+  }
+  assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
+  assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
+  assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));
+  assert(is_neg_zero(tan(D(-0.0))) && is_neg_zero(asin(D(-0.0))) && is_neg_zero(atan(D(-0.0))));
+  assert(is_nan(expm1(D(0.0, cuda::std::numeric_limits<double>::quiet_NaN()))));
 }
 
 // ---- llrint and llround at the ends of long long --------------------------------

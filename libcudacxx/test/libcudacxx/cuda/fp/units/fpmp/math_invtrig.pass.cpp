@@ -326,6 +326,16 @@ TEST_HOST_DEVICE_FUNC void test_accuracy64(const double* tolerance)
      -0x1.36553737769f3p-1,
      -0x1.30aa99519bd5p-57,
      -0x1.2a21353e15ddap-111},
+    // within 2^-500 of +-1, where (1 - x)(1 + x) is scaled before its root is taken
+    {fn_acos, 0x1p+0, -0x1p-600, 0x1.6a09e667f3bcdp-300, -0x1.bdd3413b26456p-354, 0x1.57d3e3adec175p-408},
+    {fn_acos, 0x1p+0, -0x1p-1000, 0x1.6a09e667f3bcdp-500, -0x1.bdd3413b26456p-554, 0x1.57d3e3adec175p-608},
+    {fn_asin, 0x1p+0, -0x1p-1000, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {fn_acos, -0x1p+0, 0x1p-1000, 0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53, -0x1.f1976b7ed8fbcp-109},
+    {fn_asin, -0x1p+0, 0x1p-600, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f1976b7ed8fbcp-110},
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal low limb: flushed to zero on the device
+    {fn_acos, 0x1p+0, -0x1p-1074, 0x1.6a09e667f3bcdp-537, -0x1.bdd3413b26456p-591, 0x1.57d3e3adec175p-645},
+    {fn_asin, 0x1p+0, -0x1p-1074, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+#endif // !TEST_HAS_CUDA_FAST_MATH
   };
   for (unary_case64 c : cases)
   {

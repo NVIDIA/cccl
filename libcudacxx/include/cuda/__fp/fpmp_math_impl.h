@@ -595,8 +595,10 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sq_poly(
 }
 
 // g[_Kp] + x (g[_Kp + 1] + x (...)) in one limb, from the high limbs of the coefficients.
+// x is not read at the last coefficient, nor x_lo of __fpmp_poly_head at the last pair.
 template <class _Tab, int _Kp>
-[[nodiscard]] _CCCL_FPMP_CORE_API typename _Tab::__limb __fpmp_poly_tail(const typename _Tab::__limb __x) noexcept
+[[nodiscard]] _CCCL_FPMP_CORE_API typename _Tab::__limb
+__fpmp_poly_tail([[maybe_unused]] const typename _Tab::__limb __x) noexcept
 {
   constexpr typename _Tab::__limb __c = _Tab::__hi[_Kp];
   if constexpr (_Kp + 1 < _Tab::__size)
@@ -620,7 +622,7 @@ template <class _Tab, int _Kp>
 template <class _Tab, int _Jp>
 _CCCL_FPMP_CORE_API void __fpmp_poly_head(
   const typename _Tab::__limb __x_hi,
-  const typename _Tab::__limb __x_lo,
+  [[maybe_unused]] const typename _Tab::__limb __x_lo,
   typename _Tab::__limb* __p_hi,
   typename _Tab::__limb* __p_lo) noexcept
 {

@@ -183,7 +183,7 @@
       expm1 takes j from [-64, 63], 2^(j/128) - 1 from a table of its
       own and e^phi - 1 to full relative accuracy, and returns
       (2^n - 1) + 2^n (2^(j/128) e^phi - 1); the sum is the result
-      itself for |x| < 0.35, where n = 0.  fp32mp2 at
+      itself for |x| < 0.34, where n = 0.  fp32mp2 at
       fpmp2_accuracy::high: below 2^-7 in magnitude it is the Taylor
       series x + x^2 P(x) in pair arithmetic instead, which avoids the
       cancellation in the buckets next to zero (there 2.4u^2 against
@@ -678,12 +678,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 /*
  * The argument of expm1, log, log2, log10, log1p, sinh, tanh, asinh, acosh and atanh. Their
- * fp32mp2 kernels take the size of the argument, and with it the domain test, the table entry
- * and the tiny-argument result f(x) = x, from the high limb alone. A low-accuracy operation can
- * leave a pair whose high limb does not carry it: (2^24, 0.25) - 2^24 is (0, 0.25), whose
- * logarithm would be -inf. At fpmp2_accuracy::low a pair with |lo| > 2^-20 |hi| is therefore
- * renormalized first. A normalized pair, a zero of either sign and a limb that is not
- * finite pass through unchanged; the other levels keep their operands normalized.
+ * kernels take the size of the argument, and with it the domain test, the table entry and the
+ * tiny-argument result f(x) = x, from the high limb alone. A low-accuracy operation can leave
+ * a pair whose high limb does not carry it: (2^24, 0.25) - 2^24 is (0, 0.25), whose logarithm
+ * would be -inf. At fpmp2_accuracy::low a pair with |lo| > 2^-20 |hi| is therefore
+ * renormalized first, for both limb types. A normalized pair, a zero of either sign and a limb
+ * that is not finite pass through unchanged; the other levels keep their operands normalized.
  *
  * exp, exp2, exp10 and cosh need no such step: they take the size of the argument (cosh also its
  * sign) and the multiple of their reduction from x_hi + x_lo and add the limbs without assuming
@@ -696,7 +696,7 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 {
   *__x_hi = __x.hi();
   *__x_lo = __x.lo();
-  if constexpr (__fpmp2_is_fp32_v<_FpType> && _TypeAcc == fpmp2_accuracy::low)
+  if constexpr (_TypeAcc == fpmp2_accuracy::low)
   {
     const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
     if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi())
@@ -709,12 +709,12 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 
 /*
  * The argument of sin, cos, tan, sincos, sinpi, cospi, sincospi, asin, acos and atan. Their
- * fp32mp2 kernels read the size of the argument from its high limb too, but are too short for
- * the test above: at fpmp2_accuracy::low an argument with a zero high limb over a nonzero low
- * limb, which a cancellation leaves, is taken for its low limb, without a branch. A zero keeps
- * its sign. atan2 does the same for its operands at every level; for rhypot and the norms see
- * __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high
- * limb alone.
+ * kernels read the size of the argument from its high limb too, but those of fp32mp2 are too
+ * short for the test above: at fpmp2_accuracy::low an argument with a zero high limb over a
+ * nonzero low limb, which a cancellation leaves, is taken for its low limb, without a branch,
+ * for both limb types. A zero keeps its sign. atan2 does the same for its operands at every
+ * level; for rhypot and the norms see __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2
+ * hypot, pow and fmod read the high limb alone.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -722,7 +722,7 @@ __fpmp2_math_arg_zero_high(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi,
 {
   *__x_hi = __x.hi();
   *__x_lo = __x.lo();
-  if constexpr (__fpmp2_is_fp32_v<_FpType> && _TypeAcc == fpmp2_accuracy::low)
+  if constexpr (_TypeAcc == fpmp2_accuracy::low)
   {
     const bool __loose = __x.hi() == _FpType(0) && __x.lo() != _FpType(0);
     *__x_hi            = __loose ? __x.lo() : __x.hi();

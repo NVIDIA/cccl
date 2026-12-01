@@ -412,9 +412,9 @@ below ``+0``. For ``fp32mp2`` they also include ``sin``,
 unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
 and ``atan(-0)`` are ``-0``, and ``atan2`` reads the sign bit of a zero ``y``), ``sinpi`` at a
 nonzero integer, whose zero has the sign of the argument, and ``cospi``, which is ``+0`` at every
-half-integer. For ``fp64mp2``,
-``sin(-0)`` and ``atan(-0)`` return ``+0`` where C99 Annex F has ``-0``, and ``atan2`` reads a zero
-argument as ``+0``, so ``atan2(-0, -1)`` is ``+pi``. ``signbit`` reports the high limb. Code that
+half-integer. ``fp64mp2`` does the same for the functions it shares kernels with: ``sin``,
+``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``asin``, ``atan`` and ``atan2``.
+``signbit`` reports the high limb. Code that
 distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
 arithmetic.
 
@@ -518,7 +518,8 @@ carries more significand than a float pair holds.
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. The exponentials, logarithms and trigonometric functions listed in the table have
 double-double implementations of their own: the kernels of ``fp32mp2`` with ``double`` limbs,
-accurate to a few ``u²`` (``u = 2⁻⁵³``) on the host and the device alike. The other functions
+accurate to a few ``u²`` (``u = 2⁻⁵³``) on the host and the device alike wherever both limbs of
+the result are normal numbers. The other functions
 need a binary128 backend to be evaluated in, and whether one is active is decided per
 compilation pass rather than by an option:
 
