@@ -85,8 +85,10 @@ _CCCL_HOST_API void __launch(::cuda::stream_ref __stream, _IndexT __count, _Kern
 {
   if (__count != 0)
   {
-    const auto __blocks = static_cast<unsigned>(::cuda::std::min(_IndexT{4096}, (__count - 1) / 256 + 1));
-    const auto __config = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<256>());
+    constexpr _IndexT __max_blocks = 4096;
+    const auto __blocks =
+      static_cast<unsigned>(::cuda::std::min(__max_blocks, (__count - 1) / __threads_per_block + 1));
+    const auto __config = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<__threads_per_block>());
 
     ::cuda::launch(__stream, __config, __kernel, __args...);
   }

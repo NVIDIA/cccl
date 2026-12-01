@@ -44,6 +44,10 @@ namespace __detail::__hashgraph_shuffle
 // NvshmemPermutationTest.cu. Keep the hash-partition/count/scan/scatter pipeline.
 using _IndexT _CCCL_NODEBUG = ::cuda::std::uint64_t;
 
+// The shared-memory path assigns one thread per bin for initialization and flushing.
+inline constexpr unsigned __threads_per_block = 256;
+inline constexpr unsigned __max_shared_bins   = __threads_per_block;
+
 template <::cuda::thread_scope _Scope = ::cuda::thread_scope_device>
 _CCCL_DEVICE_API inline _IndexT __atomic_add(_IndexT* __target, _IndexT __value) noexcept
 {
@@ -138,10 +142,10 @@ _CCCL_KERNEL_ATTRIBUTES void __count(
   _IndexT* __counts,
   _IndexT* __destinations)
 {
-  __shared__ _IndexT __local_counts[256];
+  __shared__ _IndexT __local_counts[__max_shared_bins];
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
 
-  if (__bins <= 256)
+  if (__bins <= __max_shared_bins)
   {
     if (threadIdx.x < __bins)
     {
@@ -154,7 +158,7 @@ _CCCL_KERNEL_ATTRIBUTES void __count(
     const auto __dest = __bin(__records[__i].__hash_);
 
     __destinations[__i] = __dest;
-    if (__bins <= 256)
+    if (__bins <= __max_shared_bins)
     {
       __atomic_add<::cuda::thread_scope_block>(__local_counts + __dest, 1);
     }
@@ -163,7 +167,7 @@ _CCCL_KERNEL_ATTRIBUTES void __count(
       __atomic_add(__counts + __dest, 1);
     }
   }
-  if (__bins <= 256)
+  if (__bins <= __max_shared_bins)
   {
     __syncthreads();
     if (threadIdx.x < __bins && __local_counts[threadIdx.x] != 0)
@@ -184,12 +188,12 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
   _IndexT* __cursors,
   _IndexT __bins)
 {
-  __shared__ _IndexT __counts[256];
-  __shared__ _IndexT __positions[256];
+  __shared__ _IndexT __counts[__max_shared_bins];
+  __shared__ _IndexT __positions[__max_shared_bins];
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
   const auto __first  = _IndexT{blockIdx.x} * blockDim.x + threadIdx.x;
 
-  if (__bins <= 256)
+  if (__bins <= __max_shared_bins)
   {
     if (threadIdx.x < __bins)
     {
@@ -211,8 +215,8 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
   for (auto __i = __first; __i < __count; __i += __stride)
   {
     const auto __dest = __destinations[__i];
-    const auto __pos  = __bins <= 256 ? __atomic_add<::cuda::thread_scope_block>(__positions + __dest, 1)
-                                      : __atomic_add(__cursors + __dest, 1);
+    const auto __pos  = __bins <= __max_shared_bins ? __atomic_add<::cuda::thread_scope_block>(__positions + __dest, 1)
+                                                    : __atomic_add(__cursors + __dest, 1);
 
     __output[__offsets[__dest] + __pos] = __records[__i];
   }
