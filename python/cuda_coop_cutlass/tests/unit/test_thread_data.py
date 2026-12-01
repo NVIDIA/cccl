@@ -266,6 +266,13 @@ def test_equivalent_dtype_selectors(selector):
     assert ThreadData.from_payload(data, dtype=selector) is data
 
 
+@pytest.mark.parametrize("selector", [1, np.int32(7), "int32"])
+def test_from_payload_rejects_numeric_values_as_dtype(selector):
+    data = ThreadData.from_values(Int32(7), dtype=Int32)
+    with pytest.raises(TypeError, match="dtype must be a supported numeric"):
+        ThreadData.from_payload(data, dtype=selector)
+
+
 @pytest.mark.parametrize(
     "selector,item,expected", [(int, True, 1), (float, np.float64(1.5), 1.5)]
 )

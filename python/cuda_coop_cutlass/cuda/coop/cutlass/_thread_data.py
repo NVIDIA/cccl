@@ -123,6 +123,7 @@ from copy import deepcopy as _deepcopy
 from typing import Any, Protocol, TypeVar
 
 from cuda.coop.cutlass._validation import (
+    _is_dtype_selector,
     _normalize_alignment,
     _ReadableThreadDataLike,
     _validate_numeric_value,
@@ -683,11 +684,9 @@ def _resolve_export_dtype(dtype: Any, *, fallback: Any, source: str) -> Any:
         raise TypeError(
             f"{source} requires dtype when ThreadData.dtype is not set"
         )
-    import numpy as np
-
     from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
-    if not isinstance(dtype, (type, np.dtype)):
+    if not _is_dtype_selector(dtype):
         raise TypeError(f"{source} dtype must be a supported numeric type")
     resolved = canonical_dsl_type(dtype)
     if resolved not in ALL_PROVIDER_TYPES:

@@ -307,10 +307,9 @@ def compile_operator(
         :dedent: 4
     """
 
-    import numpy as np
-
     from ._compiler import _state, _target
     from ._compiler._types import TYPE_SPECIFICATIONS, canonical_dsl_type
+    from ._validation import _is_dtype_selector
 
     if _state._active_trace_module_op() is not None:
         raise RuntimeError(
@@ -318,7 +317,7 @@ def compile_operator(
         )
     if not callable(func):
         raise TypeError("compile_operator requires a @cute.jit callable")
-    if not isinstance(dtype, (type, np.dtype)):
+    if not _is_dtype_selector(dtype):
         raise TypeError("compile_operator requires a supported scalar dtype")
     value_type = canonical_dsl_type(dtype)
     if value_type not in TYPE_SPECIFICATIONS:

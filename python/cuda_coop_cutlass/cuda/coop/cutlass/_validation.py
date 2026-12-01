@@ -100,6 +100,19 @@ class TempStorageLike(Protocol):
         ...
 
 
+def _is_dtype_selector(value: object) -> bool:
+    """Return whether a value names a dtype rather than holding a number.
+
+    Accept classes, such as ``cutlass.Int32``, ``np.int32``, and ``int``, and
+    ``np.dtype`` instances. Numeric values, strings, and other objects do not
+    select a dtype, even when a canonicalizer could map them to one.
+    """
+
+    import numpy as np
+
+    return isinstance(value, (type, np.dtype))
+
+
 def _normalize_alignment(alignment: SupportsIndex | None) -> int | None:
     """Normalize a payload or scratch alignment request to bytes.
 

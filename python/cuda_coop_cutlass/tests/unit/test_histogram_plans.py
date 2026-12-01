@@ -180,7 +180,7 @@ def test_inferred_histogram_samples_must_fit_int32():
         )
 
 
-@pytest.mark.parametrize("counter_dtype", [1, np.uint32(1), cutlass.Int32(1)])
+@pytest.mark.parametrize("counter_dtype", [1, np.uint32(1), cutlass.Int32(1), "int32"])
 def test_invalid_counter_selector_fails_before_emission(
     counter_dtype, monkeypatch
 ):
