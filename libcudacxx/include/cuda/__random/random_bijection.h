@@ -76,8 +76,8 @@ public:
     auto __index = static_cast<typename _Bijection::index_type>(__n);
     // The count can be one past the largest index representable by the bijection.
     // Compare the nonnegative values in their common arithmetic type.
-    using __compare_type = decltype(__index + __num_elements_);
-    const auto __count   = static_cast<__compare_type>(__num_elements_);
+    using __compare_type _CCCL_NODEBUG = decltype(__index + __num_elements_);
+    const auto __count                 = static_cast<__compare_type>(__num_elements_);
     do
     {
       __index = __bijection_(__index);
