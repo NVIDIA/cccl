@@ -159,6 +159,12 @@ public:
     reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
   }
 
+  // Allocations are graph nodes: only work ordered after the node may use them.
+  _CCCL_HOST_API bool allocation_is_stream_ordered(backend_ctx_untyped&) const override
+  {
+    return false;
+  }
+
   _CCCL_HOST_API ::std::string to_string() const override
   {
     return "uncached graph allocator";
@@ -332,6 +338,11 @@ class graph_ctx : public backend_ctx<graph_ctx>
     /* By default, the finalize operation is blocking, unless user provided
      * a stream when creating the context */
     bool blocking_finalize = true;
+
+    _CCCL_HOST_API bool finalize_is_blocking() const override
+    {
+      return blocking_finalize;
+    }
   };
 
 public:
@@ -413,9 +424,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)
