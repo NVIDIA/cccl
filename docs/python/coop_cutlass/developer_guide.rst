@@ -209,8 +209,8 @@ kernel LTO-IR and provider LTO-IR to nvJitLink.
       .. figure:: visualizations/cutlass-compiler-swimlane.svg
          :alt: Actor swimlanes show CuTe tracing, cuda.coop.cutlass
                collecting providers, NVRTC returning LTO-IR and scratch
-               layouts, and CuTe arranging the final device link before
-               launch.
+               layouts, and nvJitLink linking and inlining device LTO-IR
+               before CuTe launches the kernel.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
