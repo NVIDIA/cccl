@@ -164,8 +164,9 @@ projects:
   python:
     name: "Python"
     matrix_project: "python"
-    lite_dependencies: [cccl_c_parallel_public, cccl_c_stf]
-    full_dependencies: []
+    # Full, not lite: Python runs per PR only when c.parallel or c.stf change. Their upstream changes do not start it.
+    lite_dependencies: []
+    full_dependencies: [cccl_c_parallel_public, cccl_c_stf]
     include_regexes:
     - "python/cuda_cccl/"
     - "python/cuda_stf/"
