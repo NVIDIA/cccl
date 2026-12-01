@@ -185,7 +185,7 @@ void cases(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms)
         sizes[i] = 1;
         break;
       case 3:
-        sizes[i] = i * 7 + 37;
+        sizes[i] = (i * 7) + 37;
         break;
       case 4:
         sizes[i] = i == sizes.size() - 1 ? 65539 : 0;
