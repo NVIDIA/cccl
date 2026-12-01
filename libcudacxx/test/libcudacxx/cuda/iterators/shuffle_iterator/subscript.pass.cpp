@@ -25,7 +25,7 @@
 
 struct wide_bijection
 {
-  using index_type = cuda::std::uint64_t;
+  using index_type _CCCL_NODEBUG = cuda::std::uint64_t;
 
   template <class RNG>
   TEST_HOST_DEVICE_FUNC constexpr wide_bijection(index_type, RNG&&)
