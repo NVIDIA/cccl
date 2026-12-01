@@ -513,7 +513,7 @@ Private interfaces we depend on
 
 Several of these facilities are private or new in CuTe DSL 4.9. Their names
 begin with an underscore or appear only in its sources. The installed
-package is tested against CuTe DSL 4.9.0.dev1.
+package is tested against CuTe DSL 4.9.0.
 ``_compiler/_runtime.py`` checks at import that the functions and classes in
 the first four items of the list below exist, and reports which are missing.
 Each time ``_compiler/_storage.py`` allocates deferred scratch, it checks
