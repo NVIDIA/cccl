@@ -189,7 +189,7 @@ def _patch_compiler_loaders(
         )
 
     # A real Pathfinder probe cannot load the empty DLLs in these fixtures.
-    def probe(toolkit_root, names, wheel_site=None):
+    def probe(toolkit_root, names, headers, wheel_site=None):
         result = []
         for name in names:
             path = paths[name.lower()]
@@ -251,6 +251,10 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
         ("no-path", "no absolute path for nvJitLink"),
         ("relative", "no absolute path for nvJitLink"),
         ("load-error", "test nvJitLink load failed: René λ"),
+        ("old-linker", r"requires nvJitLink 13\.4.*reports 13\.3"),
+        ("wrong-major", r"requires nvJitLink 13\.4.*reports 14\.0"),
+        ("older-than-headers", r"headers report Toolkit 13\.5.*reports 13\.4"),
+        ("timeout", r"probe timed out"),
     ],
 )
 def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
@@ -265,16 +269,20 @@ def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
         SimpleNamespace(name="nt", path=os.path, environ=os.environ),
     )
     paths = _write_complete_toolkit(
-        tmp_path / "toolkit René λ", 13020, library_dir_name="native/compiler"
+        tmp_path / "toolkit René λ",
+        13050 if failure == "older-than-headers" else 13020,
+        library_dir_name="native/compiler",
     )
     imports = tmp_path / "imports"
     package = imports / "cuda"
     package.mkdir(parents=True)
     (package / "__init__.py").touch()
     (package / "pathfinder.py").write_text(
-        """import json
+        """import ctypes
+import json
 import os
 import site
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -285,9 +293,21 @@ def load_nvidia_dynamic_lib(name):
     root = Path(os.environ["CUDA_PATH"])
     with (root / "calls.txt").open("a", encoding="utf-8") as calls:
         print(os.getpid(), name, file=calls)
-    path = json.loads((root / "paths.json").read_text(encoding="utf-8"))[name]
+    state = json.loads((root / "paths.json").read_text(encoding="utf-8"))
+    path = state[name]
+    if state.get("timeout") and name == "nvJitLink":
+        time.sleep(120)
     if path == "load-error":
         raise OSError("test nvJitLink load failed: René λ")
+    def version(major, minor):
+        pointer = ctypes.POINTER(ctypes.c_uint)
+        ctypes.cast(major, pointer)[0] = state["version"][0]
+        ctypes.cast(minor, pointer)[0] = state["version"][1]
+        return 0
+    def open_dll(selected):
+        assert selected == path and name == "nvJitLink"
+        return SimpleNamespace(nvJitLinkVersion=version)
+    ctypes.CDLL = open_dll
     return SimpleNamespace(abs_path=path)
 """,
         encoding="utf-8",
@@ -296,9 +316,10 @@ def load_nvidia_dynamic_lib(name):
     monkeypatch.setenv("CUDA_PATH", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CUDA_HOME", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CONDA_PREFIX", str(tmp_path / "other conda"))
+    version = (13, 5) if failure == "older-than-headers" else (13, 2)
     probe = _toolkit._windows_compiler_paths
     attempts, pathfinder_calls = _patch_compiler_loaders(
-        monkeypatch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 2)
+        monkeypatch, paths, nvrtc_version=version, nvjitlink_version=(13, 5)
     )
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
 
@@ -312,14 +333,27 @@ def load_nvidia_dynamic_lib(name):
         "load-error": "load-error",
     }
     state = paths["root"] / "paths.json"
-    discovered = {"nvrtc": str(paths["nvrtc"]), "nvJitLink": bad[failure]}
+    discovered = {
+        "nvrtc": str(paths["nvrtc"]),
+        "nvJitLink": bad.get(failure, str(paths["nvjitlink"])),
+        "version": {"old-linker": (13, 3), "wrong-major": (14, 0)}.get(
+            failure, (13, 4)
+        ),
+        "timeout": failure == "timeout",
+    }
     state.write_text(json.dumps(discovered), encoding="utf-8")
-    with pytest.raises(RuntimeError, match=diagnostic):
-        _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    with monkeypatch.context() as patch:
+        if failure == "timeout":
+            patch.setattr(_toolkit, "_WINDOWS_PROBE_TIMEOUT_SECONDS", 1)
+        with pytest.raises(RuntimeError, match=diagnostic) as exc:
+            _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert str(paths["root"]) in str(exc.value)
     assert not attempts and not pathfinder_calls
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
-    discovered["nvJitLink"] = str(paths["nvjitlink"])
+    discovered.update(
+        nvJitLink=str(paths["nvjitlink"]), version=(13, 5), timeout=False
+    )
     state.write_text(json.dumps(discovered), encoding="utf-8")
     first = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert first == _toolkit.preload_toolkit_compiler_libraries(
@@ -329,7 +363,10 @@ def load_nvidia_dynamic_lib(name):
     calls = (
         (paths["root"] / "calls.txt").read_text(encoding="utf-8").splitlines()
     )
-    assert [line.split()[1] for line in calls] == ["nvrtc", "nvJitLink"] * 2
+    observed = [line.split()[1] for line in calls]
+    assert observed[-2:] == ["nvrtc", "nvJitLink"]
+    if failure != "timeout":
+        assert observed == ["nvrtc", "nvJitLink"] * 2
     assert all(int(line.split()[0]) != os.getpid() for line in calls)
     assert os.environ["CUDA_PATH"] == str(tmp_path / "other toolkit")
 
@@ -374,7 +411,7 @@ def test_windows_scopes_pathfinder_to_the_selected_wheel_installation(
     paths = _write_complete_toolkit(site / "nvidia" / "cu13", 13040)
     calls = []
 
-    def probe(root, names, wheel_site):
+    def probe(root, names, headers, wheel_site):
         calls.append((root, names, wheel_site))
         return [str(paths[name.lower()]) for name in names]
 
@@ -411,7 +448,7 @@ def test_windows_rejects_cuda13_component_beside_cuda12_wheels(
     monkeypatch.setattr(
         _toolkit,
         "_windows_compiler_paths",
-        lambda root, names: [probe[name.lower()] for name in names],
+        lambda root, names, headers: [probe[name.lower()] for name in names],
     )
     with pytest.raises(RuntimeError, match="library escapes"):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
@@ -436,7 +473,7 @@ def test_preload_rejects_split_wheel_components_from_later_nvidia_anchor(
     monkeypatch.setattr(
         _toolkit,
         "_windows_compiler_paths",
-        lambda root, names: [
+        lambda root, names, headers: [
             str(first["nvrtc"] if names == ("nvrtc",) else second["nvjitlink"])
         ],
     )
@@ -480,7 +517,7 @@ def test_preload_rejects_nvrtc_without_adjacent_builtins(
     monkeypatch.setattr(
         _toolkit,
         "_windows_compiler_paths",
-        lambda root, names, wheel_site: tuple(
+        lambda root, names, headers, wheel_site: tuple(
             str(_library_path(lib_dir, name, 13))
             for name in ("nvrtc", "nvJitLink")
         ),

@@ -290,16 +290,20 @@ Loading that cubin makes the kernel available to launch.
 
 On Linux, CuTe reads the link inputs from the GPU module's
 ``link-libraries`` attribute. On Windows, the hook records the target
-architecture and input paths on the traced module before CuTe hashes it.
-When compilation is required, CuTe lowers the kernel to LTO-IR.
+architecture, input paths, and user library digests on the traced module
+before CuTe hashes it. On a cache miss, the linker verifies the user
+library bytes against those digests. CuTe receives a private copy of each
+raw LLVM bitcode input and lowers the kernel to LTO-IR.
 ``cuda.coop.cutlass`` calls nvJitLink with the kernel and its device
 libraries, then places the cubin in the ``cuda.binary`` operation. CuTe
 lowers the host launcher and loads the kernel as usual. A CuTe JIT cache hit
 reuses the compiled module and skips the device link.
 
 On Windows, ``@cute.jit`` launches and ``cute.compile`` use this link
-step. The trace must contain one CuTe ``gpu.module``, which can contain
-several kernel entry points. CuTe's staged
+step. The trace must contain one CuTe ``gpu.module`` with one SASS target
+for the requested architecture. The module can contain several kernel entry
+points. The linker checks that CuTe emitted the corresponding
+``cuda.binary`` before replacing its image. CuTe's staged
 ``cute.compile_to(ArtifactType.CompiledMlir, ...)`` export bypasses the
 link step. Use ``cute.compile`` to obtain a callable with the cooperative
 device code linked in.

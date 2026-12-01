@@ -12,6 +12,8 @@ wrappers omit scratch and barriers; unused storage controls do not change
 request identity.
 """
 
+import hashlib
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -328,15 +330,62 @@ def test_windows_linker_splits_ptxas_options(
     )
 
 
+def test_windows_linker_checks_the_bytes_passed_to_add_data(
+    monkeypatch, tmp_path
+):
+    from cuda import pathfinder
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass._compiler import _nvjitlink
+
+    library = tmp_path / "user.ltoir"
+    original = b"original input"
+    replacement = b"replacement input"
+    digest = hashlib.sha256(original).hexdigest()
+    paths = ((str(library), digest),)
+    added = []
+    destroyed = []
+
+    def add_data(handle, kind, buf, size, name):
+        if kind == nvjitlink.InputType.ANY:
+            library.write_bytes(replacement)
+        added.append((name, buf))
+
+    monkeypatch.setattr(
+        pathfinder, "load_nvidia_dynamic_lib", lambda name: None
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "create", lambda *args: 1)
+    monkeypatch.setattr(nvjitlink, "add_data", add_data)
+    monkeypatch.setattr(nvjitlink, "destroy", destroyed.append)
+    monkeypatch.setattr(nvjitlink, "complete", lambda handle: None)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin_size", lambda handle: 1)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin", lambda handle, buf: None)
+
+    library.write_bytes(replacement)
+    with pytest.raises(
+        RuntimeError, match=r"changed since tracing: .*user\.ltoir"
+    ):
+        _nvjitlink.link_lto(b"caller", paths, "sm_80")
+    assert added == [("caller.ltoir", b"caller")]
+    assert destroyed == [1]
+
+    library.write_bytes(original)
+    assert _nvjitlink.link_lto(b"caller", paths, "sm_80") == bytes(1)
+    assert added[-1] == (library.name, original)
+    assert destroyed == [1, 1]
+
+
 def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
     from cutlass._mlir import ir, passmanager
 
     from cuda.coop.cutlass._compiler import _windows_pipeline
 
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     user = tmp_path / "user library.ltoir"
     user.write_bytes(b"external device image")
     bitcode = tmp_path / "user bitcode.bc"
-    bitcode.write_bytes(b"BC\xc0\xde")
+    original_bitcode = b"BC\xc0\xde"
+    bitcode.write_bytes(original_bitcode)
     libraries = LinkLibraries(f"{user},{bitcode}")
     options = SimpleNamespace(
         options={LinkLibraries: libraries, PtxasOptions: PtxasOptions("-v")},
@@ -357,7 +406,11 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
         enable_verifier,
     ):
         assert libraries.serialize() not in pipeline
-        assert LinkLibraries(str(bitcode)).serialize() in pipeline
+        assert str(bitcode) not in pipeline
+        (snapshot,) = tmp_path.glob("cuda-coop-bitcode-*/*.bc")
+        assert LinkLibraries(snapshot.as_posix()).serialize() in pipeline
+        bitcode.write_bytes(b"rebuilt bitcode")
+        assert snapshot.read_bytes() == original_bitcode
         assert enable_verifier is False
         assert (arch, cubin_path, ptxas_options) == (
             "sm_120a",
@@ -382,11 +435,20 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
             f"builtin.module(cute-to-nvvm{{{passes}}})"
         )
         pipeline.enable_verifier(False)
+        user_input = (str(user), hashlib.sha256(user.read_bytes()).hexdigest())
         pipeline.run(second.operation)
+        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        with pytest.raises(
+            RuntimeError, match=r"changed since tracing: .*user bitcode\.bc"
+        ):
+            pipeline.run(first.operation)
+        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        bitcode.write_bytes(original_bitcode)
         pipeline.run(first.operation)
+        bitcode.write_bytes(original_bitcode)
         assert linked == [
-            (second.operation, (str(user), "second.ltoir")),
-            (first.operation, (str(user), "first.ltoir")),
+            (second.operation, (user_input, ("second.ltoir", None))),
+            (first.operation, (user_input, ("first.ltoir", None))),
         ]
         missing_options = compiler.passmanager.PassManager.parse(
             "builtin.module(cute-to-nvvm{cubin-chip=sm_120a})"

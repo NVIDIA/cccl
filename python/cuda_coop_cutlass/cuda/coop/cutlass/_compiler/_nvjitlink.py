@@ -6,12 +6,25 @@
 
 from __future__ import annotations
 
+import hashlib
 import shlex
 from pathlib import Path
 
 
+def read_link_input(path: Path, digest: str | None) -> bytes:
+    """Read the exact buffer to link and check its traced digest, if present."""
+    data = path.read_bytes()
+    if digest is not None and hashlib.sha256(data).hexdigest() != digest:
+        raise RuntimeError(f"Device library changed since tracing: {path}")
+    return data
+
+
 def link_lto(
-    caller: bytes, paths: tuple[str, ...], arch: str, *, ptxas_options: str = ""
+    caller: bytes,
+    paths: tuple[tuple[str, str | None], ...],
+    arch: str,
+    *,
+    ptxas_options: str = "",
 ) -> bytes:
     """Link the caller and the ordered device libraries for the target SM."""
 
@@ -66,8 +79,11 @@ def link_lto(
         )
         # Python opens Unicode paths with the Windows wide-character API.
         # Keep the input buffers alive through nvJitLinkComplete.
-        libraries = [(path, path.read_bytes()) for path in map(Path, paths)]
-        for library, data in libraries:
+        libraries = []
+        for path, digest in paths:
+            library = Path(path)
+            data = read_link_input(library, digest)
+            libraries.append(data)
             operation = f"add {str(library)!r}"
             nvjitlink.add_data(
                 handle, nvjitlink.InputType.ANY, data, len(data), library.name

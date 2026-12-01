@@ -7,10 +7,14 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from cutlass._mlir import ir
 from cutlass.base_dsl.compiler import LinkLibraries, PtxasOptions
 
+from ._nvjitlink import read_link_input
 from ._windows_lto import lower_and_link
 
 _LINK_PLAN = "cuda_coop.windows_lto_v1"
@@ -35,31 +39,53 @@ class _DeviceLinkPipeline:
             return self.native.run(operation, *args, **kwargs)
 
         plan = ir.DictAttr(operation.attributes[_LINK_PLAN])
-        paths = tuple(path.value for path in plan["libraries"])
+        hashes = {
+            entry.name: entry.attr.value for entry in plan["user_input_hashes"]
+        }
+        paths = tuple(
+            (path.value, hashes.get(path.value)) for path in plan["libraries"]
+        )
         options = self.dsl.compile_options
         # CuTe merges module libraries into the option after tracing. Use its
         # own serialization to retain Windows quoting and paths with spaces.
         native_option = options.options[LinkLibraries].serialize()
-        bitcode = ",".join(path.value for path in plan["bitcode"])
         pipeline = self.pipeline
-        if native_option:
-            if native_option not in pipeline:
-                raise RuntimeError(
-                    "Cannot locate CuTe's device link options in the "
-                    "Windows compilation pipeline"
-                )
-            pipeline = pipeline.replace(
-                native_option, LinkLibraries(bitcode).serialize(), 1
+        bitcode = plan["bitcode"]
+        if native_option not in pipeline or (
+            len(bitcode) and not native_option
+        ):
+            raise RuntimeError(
+                "Cannot locate CuTe's device link options in the "
+                "Windows compilation pipeline"
             )
-        lower_and_link(
-            operation.opview,
-            pipeline,
-            paths,
-            plan["arch"].value,
-            cubin_path=options.full_cubin_path,
-            ptxas_options=options.options[PtxasOptions].value,
-            enable_verifier=self.verify_passes,
-        )
+        with ExitStack() as stack:
+            copies = []
+            if len(bitcode):
+                # CuTe opens raw bitcode itself. Give it private copies of the
+                # verified bytes and keep them through native lowering.
+                scratch = stack.enter_context(
+                    TemporaryDirectory(prefix="cuda-coop-bitcode-")
+                )
+                for i, path in enumerate(bitcode):
+                    data = read_link_input(Path(path.value), hashes[path.value])
+                    copy = Path(scratch, f"{i}.bc")
+                    copy.write_bytes(data)
+                    copies.append(copy.as_posix())
+            if native_option:
+                pipeline = pipeline.replace(
+                    native_option,
+                    LinkLibraries(",".join(copies)).serialize(),
+                    1,
+                )
+            lower_and_link(
+                operation.opview,
+                pipeline,
+                paths,
+                plan["arch"].value,
+                cubin_path=options.full_cubin_path,
+                ptxas_options=options.options[PtxasOptions].value,
+                enable_verifier=self.verify_passes,
+            )
 
 
 class _PassManagers:
@@ -98,14 +124,14 @@ def configure_device_link(dsl, module, arch, paths):
     # in the cache key even when the caller reuses the same filename.
     bitcode = []
     device_files = []
-    hashes = []
+    hashes = {}
     for path in dict.fromkeys(inputs):
         with open(path, "rb") as library:
             magic = library.read(4)
             digest = hashlib.sha256(magic)
             for chunk in iter(lambda: library.read(1 << 20), b""):
                 digest.update(chunk)
-        hashes.append(ir.StringAttr.get(digest.hexdigest()))
+        hashes[path] = ir.StringAttr.get(digest.hexdigest())
         if magic in (b"BC\xc0\xde", b"\xde\xc0\x17\x0b"):
             bitcode.append(ir.StringAttr.get(path))
         else:
@@ -115,7 +141,7 @@ def configure_device_link(dsl, module, arch, paths):
         {
             "arch": ir.StringAttr.get("sm_" + arch.removeprefix("compute_")),
             "bitcode": ir.ArrayAttr.get(bitcode),
-            "user_input_hashes": ir.ArrayAttr.get(hashes),
+            "user_input_hashes": ir.DictAttr.get(hashes),
             "libraries": ir.ArrayAttr.get(
                 [
                     ir.StringAttr.get(path)
