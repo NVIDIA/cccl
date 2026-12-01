@@ -161,6 +161,48 @@ set -u
 
 N_CPUS="$(nproc --all --ignore=1)"
 readonly N_CPUS
+
+# TEMPORARY (nvcc parallelism experiment). The cmake option
+# `-DCCCL_EXP=J<ninja jobs>T<nvcc threads>[S<split-compile>][F][L<n>][C][R<n>]` selects the build settings.
+# F and L<n> are read by the top-level CMakeLists.txt. Without C the compilers run without sccache; with C sccache
+# stays on and the row must set SCCACHE_RECACHE=1. R<n> only makes job names unique.
+EXP_CONFIG=""
+for exp_opt in "${GLOBAL_CMAKE_OPTIONS[@]}"; do
+    if [[ "$exp_opt" == -DCCCL_EXP=* ]]; then
+        EXP_CONFIG="${exp_opt#-DCCCL_EXP=}"
+    fi
+done
+if [[ -n "$EXP_CONFIG" ]]; then
+    if [[ "$EXP_CONFIG" =~ ^J([0-9]+)T([0-9]+)(S([0-9]+))?(F)?(L[0-9]+)?(C)?(R[0-9]+)?$ ]]; then
+        PARALLEL_LEVEL="${BASH_REMATCH[1]}"
+        if [[ "$PARALLEL_LEVEL" != "$N_CPUS" ]]; then
+            export LIT_MAX_WORKERS="$PARALLEL_LEVEL"
+        fi
+        exp_nvcc_flags=()
+        if [[ "${BASH_REMATCH[2]}" != "1" ]]; then
+            exp_nvcc_flags+=("--threads=${BASH_REMATCH[2]}")
+        fi
+        if [[ -n "${BASH_REMATCH[4]}" ]]; then
+            exp_nvcc_flags+=("--split-compile=${BASH_REMATCH[4]}")
+        fi
+        if [[ "${#exp_nvcc_flags[@]}" -ne 0 ]]; then
+            export NVCC_APPEND_FLAGS="${exp_nvcc_flags[*]}"
+        fi
+        if [[ -n "${BASH_REMATCH[7]}" ]]; then
+            if [[ -z "${SCCACHE_RECACHE:-}" || -z "${CMAKE_CUDA_COMPILER_LAUNCHER:-}" ]]; then
+                echo "CCCL_EXP=${EXP_CONFIG} needs sccache as the launcher and SCCACHE_RECACHE=1" >&2
+                exit 1
+            fi
+        else
+            export DISABLE_SCCACHE=1
+            unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_CUDA_COMPILER_LAUNCHER
+        fi
+        echo "PARCONFIG exp=${EXP_CONFIG} PARALLEL_LEVEL=${PARALLEL_LEVEL} LIT_MAX_WORKERS=${LIT_MAX_WORKERS:-} NVCC_APPEND_FLAGS='${NVCC_APPEND_FLAGS:-}' SCCACHE_RECACHE=${SCCACHE_RECACHE:-} CUDA_LAUNCHER='${CMAKE_CUDA_COMPILER_LAUNCHER:-}'"
+    else
+        echo "Bad CCCL_EXP config: ${EXP_CONFIG}" >&2
+        exit 1
+    fi
+fi
 readonly PARALLEL_LEVEL="${PARALLEL_LEVEL:=${N_CPUS}}"
 
 if [[ -z ${CCCL_BUILD_INFIX+x} ]]; then
@@ -427,14 +469,24 @@ function build_preset() {
           || :
     fi
 
+    # TEMPORARY (nvcc parallelism experiment)
+    util/par_sampler.sh --start "${preset_dir}/par_samples.log" 5 || :
+
     pushd .. > /dev/null
     status=0
     run_ci_timed_command "$GROUP_NAME" cmake --build --parallel "$PARALLEL_LEVEL" --preset="$PRESET" ${VERBOSE:+-v} "${BUILD_COMMANDS[@]}" || status=$?
     popd > /dev/null
 
+    util/par_sampler.sh --stop "${preset_dir}/par_samples.log" || :
+    if [[ -f "${preset_dir}/.ninja_log" ]]; then
+        echo "::group::NINJALOG (start ms, end ms, mtime, output, command hash)"
+        cat "${preset_dir}/.ninja_log" || :
+        echo "::endgroup::"
+    fi
+
     if [[ -n "${GITHUB_ACTIONS:-}" || -n "${MEMMON:-}" ]]; then
       util/memmon.sh --stop || :
-      run_command "📝 Memory Monitor Log" head -n20 "$memmon_log" || :
+      run_command "📝 Memory Monitor Log" head -n300 "$memmon_log" || :
     fi
 
     # Only print detailed stats in actions workflow

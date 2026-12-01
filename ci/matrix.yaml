@@ -87,6 +87,18 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
+    # TEMPORARY (nvcc parallelism experiment): cold builds with different ninja job counts and nvcc thread counts.
+    # -DCCCL_EXP=J<ninja jobs>T<nvcc threads>[S<split-compile>][F][L<n>][C][R<n>] is read by ci/build_common.sh and CMakeLists.txt.
+    # F starts the longest compiles first, L<n> gives only those nvcc threads, C keeps sccache (cache bypassed), R<n> is a repeat.
+    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '12.X', cxx: 'gcc14', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J31T1R2', '-DCCCL_EXP=J20T2', '-DCCCL_EXP=J16T3', '-DCCCL_EXP=J8T5', '-DCCCL_EXP=J31T1F', '-DCCCL_EXP=J31T1L5'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J31T1R2', '-DCCCL_EXP=J31T1R3', '-DCCCL_EXP=J31T1R4', '-DCCCL_EXP=J31T2', '-DCCCL_EXP=J20T2', '-DCCCL_EXP=J16T3', '-DCCCL_EXP=J12T6', '-DCCCL_EXP=J10T6', '-DCCCL_EXP=J31T1S4', '-DCCCL_EXP=J12T6S4', '-DCCCL_EXP=J31T1F', '-DCCCL_EXP=J31T1L6', '-DCCCL_EXP=J31T1FL6'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T6C'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build_lid0'], project: 'cub', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J31T1R2', '-DCCCL_EXP=J31T1R3', '-DCCCL_EXP=J31T1R4', '-DCCCL_EXP=J31T2', '-DCCCL_EXP=J20T2', '-DCCCL_EXP=J16T3', '-DCCCL_EXP=J12T6', '-DCCCL_EXP=J10T6', '-DCCCL_EXP=J31T1F', '-DCCCL_EXP=J31T1L6'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build_lid0'], project: 'cub', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T6C'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build'], project: 'cudax', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J31T1R2', '-DCCCL_EXP=J20T2', '-DCCCL_EXP=J16T3', '-DCCCL_EXP=J12T6', '-DCCCL_EXP=J31T1F', '-DCCCL_EXP=J31T1L6'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build'], project: 'libcudacxx', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J31T2', '-DCCCL_EXP=J16T3', '-DCCCL_EXP=J12T6'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build'], project: 'thrust', std: 17, ctk: '12.0', cxx: 'gcc7', cmake_options: ['-DCCCL_EXP=J31T1', '-DCCCL_EXP=J24T2', '-DCCCL_EXP=J17T3'], environment: ['DISABLE_SCCACHE=1']}
+    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '13.X', cxx: 'msvc2022', cmake_options: ['-DCCCL_EXP=J32T1', '-DCCCL_EXP=J20T2', '-DCCCL_EXP=J10T6']}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}

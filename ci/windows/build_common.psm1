@@ -41,6 +41,32 @@ if ($script:CL_VERSION_STRING -match "Version (\d+\.\d+)\.\d+") {
 }
 
 $script:GLOBAL_CMAKE_OPTIONS = $CMAKE_OPTIONS
+
+# TEMPORARY (nvcc parallelism experiment). `-DCCCL_EXP=J<ninja jobs>T<nvcc threads>[S<split-compile>][C][R<n>]` in the
+# cmake options selects the build settings; CMake itself ignores it. Without C the compilers run without sccache.
+if ($CMAKE_OPTIONS -match '-DCCCL_EXP=(\S+)') {
+    $exp = $matches[1]
+    if (-not ($exp -match '^J(\d+)T(\d+)(?:S(\d+))?(C)?(?:R\d+)?$')) {
+        throw "Bad CCCL_EXP config: $exp"
+    }
+    $script:PARALLEL_LEVEL = $matches[1]
+    $exp_nvcc_flags = @()
+    if ($matches[2] -ne "1") {
+        $exp_nvcc_flags += "--threads=$($matches[2])"
+    }
+    if ($matches[3]) {
+        $exp_nvcc_flags += "--split-compile=$($matches[3])"
+    }
+    # An empty string removes the variable.
+    $env:NVCC_APPEND_FLAGS = $exp_nvcc_flags -join ' '
+    if (-not $matches[4]) {
+        Remove-Item Env:CMAKE_C_COMPILER_LAUNCHER -ErrorAction SilentlyContinue
+        Remove-Item Env:CMAKE_CXX_COMPILER_LAUNCHER -ErrorAction SilentlyContinue
+        Remove-Item Env:CMAKE_CUDA_COMPILER_LAUNCHER -ErrorAction SilentlyContinue
+        $script:GLOBAL_CMAKE_OPTIONS += ' "-DCMAKE_C_COMPILER_LAUNCHER=" "-DCMAKE_CXX_COMPILER_LAUNCHER=" "-DCMAKE_CUDA_COMPILER_LAUNCHER="'
+    }
+    Write-Host "PARCONFIG exp=$exp PARALLEL_LEVEL=$script:PARALLEL_LEVEL NVCC_APPEND_FLAGS='$env:NVCC_APPEND_FLAGS' CUDA_LAUNCHER='$env:CMAKE_CUDA_COMPILER_LAUNCHER'"
+}
 if ($ENABLE_TILE) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_TILE=ON"'
 }
@@ -158,6 +184,13 @@ function build_preset {
     $test_result = $LastExitCode
 
     $preset_dir = "${BUILD_DIR}/${PRESET}"
+
+    # TEMPORARY (nvcc parallelism experiment): start and end time of every build step.
+    if (Test-Path "${preset_dir}/.ninja_log") {
+        Write-Host "::group::NINJALOG (start ms, end ms, mtime, output, command hash)"
+        Get-Content "${preset_dir}/.ninja_log" | ForEach-Object { Write-Host $_ }
+        Write-Host "::endgroup::"
+    }
     $sccache_json = "${preset_dir}/sccache_stats.json"
 
     sccache --show-adv-stats
