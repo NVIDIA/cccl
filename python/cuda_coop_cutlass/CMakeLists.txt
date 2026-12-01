@@ -102,37 +102,106 @@ if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
       ":(glob)lib/cmake/cub/**"
       ":(glob)lib/cmake/libcudacxx/**"
       ":(glob)lib/cmake/thrust/**"
+      ":(exclude)lib/cmake/*header-search?cmake*"
       "cmake/CCCLInstallRules.cmake"
       "cmake/install/cccl.cmake"
       "cmake/install/cub.cmake"
+      "cmake/install/cudax.cmake"
       "cmake/install/libcudacxx.cmake"
       "cmake/install/thrust.cmake"
       "python/cuda_coop_cutlass/CMakeLists.txt"
+      "python/cuda_coop_cutlass/pyproject.toml"
     )
-    execute_process(
-      COMMAND
-        git -C "${CCCL_SOURCE_DIR}" status --porcelain=v1 --untracked-files=all
-        --ignored=matching -- ${_cuda_coop_cutlass_bundle_input_pathspecs}
-      RESULT_VARIABLE _cuda_coop_cutlass_header_status_result
-      OUTPUT_VARIABLE _cuda_coop_cutlass_header_status
-      ERROR_QUIET
-      OUTPUT_STRIP_TRAILING_WHITESPACE
+    # A pathspec for descendants does not match a symlink at its root or
+    # an ancestor. Check the fixed prefix of each included pathspec.
+    set(_bundle_has_linked_dir OFF)
+    foreach (_pathspec IN LISTS _cuda_coop_cutlass_bundle_input_pathspecs)
+      if (_pathspec MATCHES "^:\\(exclude")
+        continue()
+      endif()
+      string(REGEX REPLACE "^:\\(glob\\)|/\\*.*$" "" _path "${_pathspec}")
+      while(_path)
+        if (IS_SYMLINK "${CCCL_SOURCE_DIR}/${_path}")
+          set(_bundle_has_linked_dir ON)
+          break()
+        endif()
+        get_filename_component(_path "${_path}" DIRECTORY)
+      endwhile()
+    endforeach()
+    # The directory install excludes header-search.cmake files. The named
+    # templates are read separately by configure_file.
+    foreach (_project IN ITEMS cccl cub libcudacxx thrust)
+      list(
+        APPEND _cuda_coop_cutlass_template_paths
+        "lib/cmake/${_project}/${_project}-header-search.cmake.in"
+      )
+    endforeach()
+    foreach (
+      _scope
+      IN
+      ITEMS
+        _cuda_coop_cutlass_bundle_input_pathspecs
+        _cuda_coop_cutlass_template_paths
     )
-    if (NOT "${_cuda_coop_cutlass_header_status_result}" STREQUAL "0")
-      set(_cuda_coop_cutlass_header_bundle_unverified ON)
-      set(
-        _cuda_coop_cutlass_header_bundle_diagnostic
-        "Git could not verify the CCCL header bundle inputs"
+      execute_process(
+        COMMAND
+          git -C "${CCCL_SOURCE_DIR}" status --porcelain=v1
+          --untracked-files=all --ignored=matching -- ${${_scope}}
+        RESULT_VARIABLE _cuda_coop_cutlass_header_status_result
+        OUTPUT_VARIABLE _cuda_coop_cutlass_header_status
+        ERROR_QUIET
+        OUTPUT_STRIP_TRAILING_WHITESPACE
       )
-    elseif (NOT "${_cuda_coop_cutlass_header_status}" STREQUAL "")
-      set(_cuda_coop_cutlass_header_bundle_unverified ON)
-      set(
-        _cuda_coop_cutlass_header_bundle_diagnostic
-        "The CCCL header bundle inputs contain local changes"
+      # Flags can hide working-tree changes. Git records symlink targets by
+      # name, but wheel builds may copy the contents behind those targets.
+      # ls-files quotes embedded newlines, so every output line starts with a tag.
+      execute_process(
+        COMMAND git -C "${CCCL_SOURCE_DIR}" ls-files -v --stage -- ${${_scope}}
+        RESULT_VARIABLE _cuda_coop_cutlass_index_result
+        OUTPUT_VARIABLE _cuda_coop_cutlass_index_entries
+        ERROR_QUIET
       )
-    endif()
+      if (
+        NOT "${_cuda_coop_cutlass_header_status_result}" STREQUAL "0"
+        OR NOT "${_cuda_coop_cutlass_index_result}" STREQUAL "0"
+      )
+        set(
+          _cuda_coop_cutlass_header_bundle_diagnostic
+          "Git could not verify the CCCL header bundle inputs"
+        )
+      elseif (NOT "${_cuda_coop_cutlass_header_status}" STREQUAL "")
+        set(
+          _cuda_coop_cutlass_header_bundle_diagnostic
+          "The CCCL header bundle inputs contain local changes"
+        )
+      elseif (_cuda_coop_cutlass_index_entries MATCHES "(^|\n)[a-zS] ")
+        set(
+          _cuda_coop_cutlass_header_bundle_diagnostic
+          "CCCL header bundle inputs have assume-unchanged or skip-worktree flags"
+        )
+      elseif (
+        _bundle_has_linked_dir
+        OR _cuda_coop_cutlass_index_entries MATCHES "(^|\n)[A-Z] 120000 "
+      )
+        set(
+          _cuda_coop_cutlass_header_bundle_diagnostic
+          "The CCCL header bundle inputs contain a symbolic link"
+        )
+      else()
+        continue()
+      endif()
+      set(_cuda_coop_cutlass_header_bundle_unverified ON)
+      break()
+    endforeach()
+  elseif (EXISTS "${CCCL_SOURCE_DIR}/.git")
+    set(_cuda_coop_cutlass_header_bundle_unverified ON)
+    set(
+      _cuda_coop_cutlass_header_bundle_diagnostic
+      "Git could not verify the CCCL worktree root"
+    )
   endif()
 
+  set(_requested_revision "${CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION}")
   if (_cuda_coop_cutlass_header_bundle_unverified)
     if (NOT CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE)
       message(
@@ -148,11 +217,6 @@ if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
       "${_cuda_coop_cutlass_header_bundle_diagnostic}; recording an unknown CCCL "
       "source revision"
     )
-  elseif (CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION)
-    set(
-      _cuda_coop_cutlass_source_revision
-      "${CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION}"
-    )
   elseif (_cuda_coop_cutlass_source_is_worktree_root)
     execute_process(
       COMMAND git -C "${CCCL_SOURCE_DIR}" rev-parse HEAD
@@ -161,7 +225,21 @@ if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
       ERROR_QUIET
       OUTPUT_STRIP_TRAILING_WHITESPACE
     )
-  elseif (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cccl-bundle-provenance.json")
+    if (
+      NOT _requested_revision STREQUAL ""
+      AND NOT _requested_revision STREQUAL _cuda_coop_cutlass_source_revision
+    )
+      message(
+        FATAL_ERROR
+        "CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION must match the full Git HEAD commit"
+      )
+    endif()
+  elseif (NOT _requested_revision STREQUAL "")
+    set(_cuda_coop_cutlass_source_revision "${_requested_revision}")
+  elseif (
+    EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_cccl"
+    AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cccl-bundle-provenance.json"
+  )
     file(
       READ "${CMAKE_CURRENT_SOURCE_DIR}/cccl-bundle-provenance.json"
       _cuda_coop_cutlass_sdist_provenance
@@ -200,10 +278,15 @@ if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
     "{\n  \"cccl_source_commit\": \"${_cuda_coop_cutlass_source_revision}\"\n}\n"
   )
   if (SKBUILD_STATE STREQUAL "sdist")
-    # Preserve the header revision when the sdist is built without Git metadata.
+    # Stage generated inputs outside the package source payload.
     configure_file(
       "${_cuda_coop_cutlass_bundle_provenance}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/cccl-bundle-provenance.json"
+      "${CMAKE_CURRENT_SOURCE_DIR}/build/sdist-inputs/cccl-bundle-provenance.json"
+      COPYONLY
+    )
+    configure_file(
+      "${CCCL_SOURCE_DIR}/LICENSE"
+      "${CMAKE_CURRENT_SOURCE_DIR}/build/sdist-inputs/LICENSE"
       COPYONLY
     )
   endif()
