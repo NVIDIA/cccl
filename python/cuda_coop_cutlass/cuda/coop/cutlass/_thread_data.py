@@ -1568,10 +1568,19 @@ def _copy_readable_payload(value, *, name, primitive):
         require_thread_data=True,
         allow_readonly_thread_data=True,
     )
+    values = []
+    for index in range(value.items_per_thread):
+        try:
+            values.append(value[index])
+        except Exception as exc:
+            raise TypeError(
+                f"{_ROOT_SCOPE}.{primitive} {name} could not read item "
+                f"{index}: {exc}"
+            ) from exc
     return ThreadData(
         value.items_per_thread,
         dtype=value.dtype,
-        values=[value[index] for index in range(value.items_per_thread)],
+        values=values,
         alignment=getattr(value, "alignment", None),
     )
 

@@ -418,3 +418,25 @@ def test_explicit_cast_checks_finite_float_before_narrowing():
     value = np.longdouble(np.finfo(np.float32).max) * 2
     with pytest.raises(ValueError, match="not representable in Float32"):
         ThreadData.from_fn(1, lambda _: value, dtype=np.float32)
+
+
+class _FailingReadable:
+    items_per_thread = 2
+    dtype = Int32
+
+    def __len__(self):
+        return 2
+
+    def __getitem__(self, index):
+        if index == 1:
+            raise KeyError("boom")
+        return Int32(index)
+
+
+def test_snapshot_wraps_readable_item_errors():
+    with pytest.raises(TypeError, match="merge_sort_keys keys") as info:
+        _payload._snapshot_readable_payload(
+            _FailingReadable(), name="keys", primitive="merge_sort_keys"
+        )
+    assert "item 1" in str(info.value)
+    assert isinstance(info.value.__cause__, KeyError)
