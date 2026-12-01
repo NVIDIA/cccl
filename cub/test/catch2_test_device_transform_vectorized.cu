@@ -50,7 +50,7 @@ CUB_TEST("DeviceTransform::Transform vectorized store narrowing to uint8",
   const offset_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(c2h::type_name<in_t>(), num_items);
 
-  auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
   auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
   transform_many(cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, cast_to<out_t>{}, stream);
@@ -73,7 +73,7 @@ CUB_TEST("DeviceTransform::Transform vectorized store widening from uint8",
   const offset_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(c2h::type_name<out_t>(), num_items);
 
-  auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
   auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
   transform_many(cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, cast_to<out_t>{}, stream);
@@ -106,10 +106,10 @@ CUB_TEST("DeviceTransform::Transform tunable narrower store_vec_size", "[device]
   const cuda::std::int64_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(num_items);
 
-  auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
   auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
-  auto env =
+  const auto env =
     cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(ublkcp_store_vec_size_2_selector{})};
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(

@@ -81,7 +81,7 @@ CUB_TEST("DeviceTransform::Transform (single argument) custom stream", "[device]
 {
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  cuda::counting_iterator<type> a{42};
+  const cuda::counting_iterator<type> a{42};
   const auto stream = c2h::make_current_device_stream();
   auto result       = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
@@ -97,9 +97,9 @@ CUB_TEST("DeviceTransform::Transform (single argument) custom stream", "[device]
 
 CUB_TEST("DeviceTransform::Generate custom stream", "[device][transform]", CUB_SMALL)
 {
-  using type          = int;
-  const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto generator      = cub::detail::__return_constant<type>{1337};
+  using type           = int;
+  const int num_items  = GENERATE(100, 100'000); // try to hit the small and full tile code paths
+  const auto generator = cub::detail::__return_constant<type>{1337};
   c2h::device_vector<type> result(num_items, thrust::no_init);
 
   cudaStream_t stream;
@@ -147,7 +147,7 @@ CUB_TEST("DeviceTransform::TransformIf custom stream", "[device][transform]", CU
       cuda::std::make_tuple(a, b), result.begin(), num_items, (_1 + _2) > 1000, _1 + _2, streamish);
   });
 
-  auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
+  const auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
   CHECK(thrust::equal(result.begin(), result.end(), reference_it));
 }
 
@@ -155,14 +155,14 @@ CUB_TEST("DeviceTransform::TransformIf (single argument) custom stream", "[devic
 {
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  cuda::counting_iterator<type> a{42};
+  const cuda::counting_iterator<type> a{42};
   c2h::device_vector<type> result(num_items, 1337);
 
   check_graph_nodes_with_different_streams([&](const auto& streamish) {
     cub::DeviceTransform::TransformIf(a, result.begin(), num_items, (_1 + 13) > 1000, _1 + 13, streamish);
   });
 
-  auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
+  const auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
   CHECK(thrust::equal(result.begin(), result.end(), reference_it));
 }
 
@@ -208,7 +208,7 @@ CUB_TEST("DeviceTransform::Transform can be tuned", "[reduce][device]", CUB_SMAL
   const auto device = c2h::current_device();
   auto result       = c2h::make_device_buffer<unsigned>(stream, device, 3 * 8, cuda::no_init);
 
-  auto env = cuda::execution::tune(my_policy_selector{});
+  const auto env = cuda::execution::tune(my_policy_selector{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
 
@@ -246,8 +246,8 @@ CUB_TEST("DeviceTransform::Transform tuning can be modified", "[transform][devic
     REQUIRE(actual != expected);
   }
 
-  auto result = c2h::make_device_buffer<unsigned>(stream, device, expected.size(), cuda::no_init);
-  auto env    = cuda::execution::tune(my_policy_transformer{});
+  auto result    = c2h::make_device_buffer<unsigned>(stream, device, expected.size(), cuda::no_init);
+  const auto env = cuda::execution::tune(my_policy_transformer{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
 
@@ -258,7 +258,7 @@ CUB_TEST("DeviceTransform::Transform can be tuned with custom stream", "[reduce]
 {
   const cuda::stream stream = c2h::make_current_device_stream();
   auto result               = c2h::make_device_buffer<unsigned>(stream, 3 * 8, cuda::no_init);
-  auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(my_policy_selector{})};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(my_policy_selector{})};
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
 
@@ -327,7 +327,7 @@ CUB_TEST("Test TransformPolicy properties", "[transform][device]", CUB_SMALL)
   STATIC_REQUIRE(p1 == p2);
   STATIC_REQUIRE_FALSE(p1 != p2);
 
-  auto to_string = [](const auto& p) {
+  const auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
     return os.str();

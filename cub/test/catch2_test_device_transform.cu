@@ -63,8 +63,8 @@ CUB_TEST("DeviceTransform::Transform BabelStream add",
   const offset_t num_items = GENERATE(0, 1, 15, 16, 17, 127, 128, 129, 4095, 4096, 4097, 100'000);
   CAPTURE(c2h::type_name<type>(), c2h::type_name<offset_t>(), num_items);
 
-  auto a = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
-  auto b = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto a = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto b = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
 
   auto result = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   transform_many(cuda::std::make_tuple(a.d_items.data(), b.d_items.data()),
@@ -90,12 +90,12 @@ CUB_TEST("DeviceTransform::Transform works for large number of items",
   CAPTURE(c2h::type_name<offset_t>());
   const auto num_items = detail::make_large_offset<offset_t>();
 
-  auto in_it              = cuda::counting_iterator(offset_t{0});
-  auto expected_result_it = in_it;
+  const auto in_it              = cuda::counting_iterator(offset_t{0});
+  const auto expected_result_it = in_it;
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(stream, num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(stream, num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
   transform_many(in_it, check_result_it, num_items, cuda::std::identity{}, stream);
 
@@ -112,13 +112,13 @@ CUB_TEST("DeviceTransform::Transform with multiple inputs works for large number
   CAPTURE(c2h::type_name<offset_t>());
   const offset_t num_items = detail::make_large_offset<offset_t>();
 
-  auto a_it               = cuda::counting_iterator(offset_t{0});
-  auto b_it               = cuda::constant_iterator(offset_t{42});
-  auto expected_result_it = cuda::counting_iterator(offset_t{42});
+  const auto a_it               = cuda::counting_iterator(offset_t{0});
+  const auto b_it               = cuda::constant_iterator(offset_t{42});
+  const auto expected_result_it = cuda::counting_iterator(offset_t{42});
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(stream, num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(stream, num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
   transform_many(cuda::std::make_tuple(a_it, b_it), check_result_it, num_items, cuda::std::plus<offset_t>{}, stream);
 
@@ -158,7 +158,7 @@ try
   transform_many(cuda::std::make_tuple(input.data()), result.data(), num_items, times_seven{}, stream);
 
   // Compute the expected values on demand to avoid copying the multi-GiB buffers to the host.
-  auto expected = cuda::transform_iterator(input.data(), times_seven{});
+  const auto expected = cuda::transform_iterator(input.data(), times_seven{});
   REQUIRE(thrust::equal(c2h::device_policy.on(stream.get()), result.data(), result.data() + num_items, expected));
 }
 catch (...)
@@ -255,9 +255,9 @@ cuda::std::span<T> aligned_items(cuda::device_buffer<cuda::std::byte>& storage, 
   {
     return {};
   }
-  auto space    = storage.size();
-  void* data    = storage.data();
-  auto* aligned = static_cast<T*>(cuda::std::align(alignof(T), count * sizeof(T), data, space));
+  auto space          = storage.size();
+  void* data          = storage.data();
+  auto* const aligned = static_cast<T*>(cuda::std::align(alignof(T), count * sizeof(T), data, space));
   REQUIRE(aligned != nullptr);
   return {aligned, count};
 }
@@ -271,7 +271,7 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
 
   const auto stream = c2h::make_current_device_stream();
   // Put bytes at the front so shared memory needs padding between the input tiles.
-  auto a          = c2h::gen_buffers<int8_t>(stream, C2H_SEED(1), num_items, int8_t{0}, int8_t{100});
+  const auto a    = c2h::gen_buffers<int8_t>(stream, C2H_SEED(1), num_items, int8_t{0}, int8_t{100});
   const auto seed = C2H_SEED(1);
   const auto run  = [&](const type* b, const cuda::host_buffer<type>& b_h, cuda::std::span<type> result) {
     if (!result.empty())
@@ -313,8 +313,8 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
   }
   else
   {
-    auto b      = c2h::gen_buffers<type>(stream, seed, num_items);
-    auto result = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+    const auto b = c2h::gen_buffers<type>(stream, seed, num_items);
+    auto result  = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
     run(b.d_items.data(), b.h_items, result.first(result.size()));
   }
 }
@@ -337,11 +337,6 @@ struct non_default_constructible
     return a.data == b.data;
   }
 
-  friend __host__ __device__ auto operator!=(non_default_constructible a, non_default_constructible b) -> bool
-  {
-    return !(a == b);
-  }
-
   friend auto operator<<(std::ostream& os, const non_default_constructible& value) -> std::ostream&
   {
     return os << value.data;
@@ -359,8 +354,8 @@ CUB_TEST("DeviceTransform::Transform non-default constructible types", "[device]
   using type          = non_default_constructible;
   const int num_items = GENERATE(0, 1, 100, 1'000, 100'000); // try to hit the small and full tile code paths
 
-  auto input  = c2h::make_device_buffer<type>(stream, num_items, non_default_constructible{42});
-  auto result = c2h::make_device_buffer<type>(stream, num_items, non_default_constructible{0});
+  const auto input = c2h::make_device_buffer<type>(stream, num_items, non_default_constructible{42});
+  auto result      = c2h::make_device_buffer<type>(stream, num_items, non_default_constructible{0});
 
   transform_many(cuda::std::make_tuple(input.data()), result.data(), num_items, cuda::std::identity{}, stream);
 
@@ -392,8 +387,8 @@ CUB_TEST("DeviceTransform::Transform BabelStream nstream",
 
   const offset_t num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
   auto a                   = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
-  auto b                   = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
-  auto c                   = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto b             = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto c             = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
 
   // copy to host before changing
 
@@ -404,7 +399,7 @@ CUB_TEST("DeviceTransform::Transform BabelStream nstream",
                  stream);
 
   // compute reference and verify
-  auto z = thrust::make_zip_iterator(a.h_items.begin(), b.h_items.begin(), c.h_items.begin());
+  const auto z = thrust::make_zip_iterator(a.h_items.begin(), b.h_items.begin(), c.h_items.begin());
   std::transform(z, z + num_items, a.h_items.begin(), thrust::make_zip_function(nstream_kernel<type>{}));
   REQUIRE_THAT_QUIET(a.d_items, c2h::Equals(stream, a.h_items));
 }
@@ -424,11 +419,11 @@ CUB_TEST("DeviceTransform::Transform add five streams", "[device][transform]", C
   const auto stream = c2h::make_current_device_stream();
 
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto a = c2h::gen_buffers<std::int8_t>(stream, C2H_SEED(1), num_items, std::int8_t{10}, std::int8_t{100});
-  auto b = c2h::gen_buffers<std::int16_t>(stream, C2H_SEED(1), num_items, std::int16_t{10}, std::int16_t{100});
-  auto c = c2h::gen_buffers<std::int32_t>(stream, C2H_SEED(1), num_items, std::int32_t{10}, std::int32_t{100});
-  auto d = c2h::gen_buffers<std::int64_t>(stream, C2H_SEED(1), num_items, std::int64_t{10}, std::int64_t{100});
-  auto e = c2h::gen_buffers<float>(stream, C2H_SEED(1), num_items, float{10}, float{100});
+  const auto a = c2h::gen_buffers<std::int8_t>(stream, C2H_SEED(1), num_items, std::int8_t{10}, std::int8_t{100});
+  const auto b = c2h::gen_buffers<std::int16_t>(stream, C2H_SEED(1), num_items, std::int16_t{10}, std::int16_t{100});
+  const auto c = c2h::gen_buffers<std::int32_t>(stream, C2H_SEED(1), num_items, std::int32_t{10}, std::int32_t{100});
+  const auto d = c2h::gen_buffers<std::int64_t>(stream, C2H_SEED(1), num_items, std::int64_t{10}, std::int64_t{100});
+  const auto e = c2h::gen_buffers<float>(stream, C2H_SEED(1), num_items, float{10}, float{100});
 
   auto result = c2h::make_device_buffer<double>(stream, num_items, cuda::no_init);
   transform_many(
@@ -440,7 +435,7 @@ CUB_TEST("DeviceTransform::Transform add five streams", "[device][transform]", C
 
   // compute reference and verify
   auto reference_h = c2h::make_host_buffer<double>(stream, num_items, cuda::no_init);
-  auto zip =
+  const auto zip =
     thrust::zip_iterator{a.h_items.begin(), b.h_items.begin(), c.h_items.begin(), d.h_items.begin(), e.h_items.begin()};
   std::transform(zip, zip + num_items, reference_h.begin(), thrust::zip_function{sum_five{}});
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
@@ -568,9 +563,9 @@ CUB_TEST("DeviceTransform::Transform unpacks cuda::zip_iterator", "[device][tran
   const auto stream = c2h::make_current_device_stream();
 
   constexpr int num_items = 1337;
-  auto a                  = c2h::make_device_buffer<int>(stream, num_items, 3);
-  auto b                  = c2h::make_device_buffer<int>(stream, num_items, 1);
-  auto zip                = cuda::make_zip_iterator(a.data(), b.data());
+  const auto a            = c2h::make_device_buffer<int>(stream, num_items, 3);
+  const auto b            = c2h::make_device_buffer<int>(stream, num_items, 1);
+  const auto zip          = cuda::make_zip_iterator(a.data(), b.data());
 
   auto result = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
   transform_many(cuda::std::make_tuple(zip),
@@ -579,7 +574,7 @@ CUB_TEST("DeviceTransform::Transform unpacks cuda::zip_iterator", "[device][tran
                  cuda::zip_function<sum_two_traceable>{sum_two_traceable{}},
                  stream);
 
-  auto reference = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
+  const auto reference = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference));
 
   // also unpacks when transforming into multiple outputs
@@ -591,8 +586,8 @@ CUB_TEST("DeviceTransform::Transform unpacks cuda::zip_iterator", "[device][tran
                  cuda::zip_function<sum_diff_two_traceable>{sum_diff_two_traceable{}},
                  stream);
 
-  auto reference_sum  = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
-  auto reference_diff = c2h::make_host_buffer<int>(stream, num_items, 3 - 1);
+  const auto reference_sum  = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
+  const auto reference_diff = c2h::make_host_buffer<int>(stream, num_items, 3 - 1);
   REQUIRE_THAT_QUIET(sum, c2h::Equals(stream, reference_sum));
   REQUIRE_THAT_QUIET(diff, c2h::Equals(stream, reference_diff));
 }
@@ -602,9 +597,9 @@ CUB_TEST("DeviceTransform::Transform unpacks thrust::zip_iterator", "[device][tr
   const auto stream = c2h::make_current_device_stream();
 
   constexpr int num_items = 1337;
-  auto a                  = c2h::make_device_buffer<int>(stream, num_items, 3);
-  auto b                  = c2h::make_device_buffer<int>(stream, num_items, 1);
-  auto zip                = thrust::make_zip_iterator(a.data(), b.data());
+  const auto a            = c2h::make_device_buffer<int>(stream, num_items, 3);
+  const auto b            = c2h::make_device_buffer<int>(stream, num_items, 1);
+  const auto zip          = thrust::make_zip_iterator(a.data(), b.data());
 
   auto result = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
   transform_many(cuda::std::make_tuple(zip),
@@ -613,7 +608,7 @@ CUB_TEST("DeviceTransform::Transform unpacks thrust::zip_iterator", "[device][tr
                  thrust::zip_function<sum_two_traceable>{sum_two_traceable{}},
                  stream);
 
-  auto reference = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
+  const auto reference = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference));
 
   // also unpacks when transforming into multiple outputs
@@ -625,8 +620,8 @@ CUB_TEST("DeviceTransform::Transform unpacks thrust::zip_iterator", "[device][tr
                  thrust::zip_function<sum_diff_two_traceable>{sum_diff_two_traceable{}},
                  stream);
 
-  auto reference_sum  = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
-  auto reference_diff = c2h::make_host_buffer<int>(stream, num_items, 3 - 1);
+  const auto reference_sum  = c2h::make_host_buffer<int>(stream, num_items, 3 + 1);
+  const auto reference_diff = c2h::make_host_buffer<int>(stream, num_items, 3 - 1);
   REQUIRE_THAT_QUIET(sum, c2h::Equals(stream, reference_sum));
   REQUIRE_THAT_QUIET(diff, c2h::Equals(stream, reference_diff));
 }
@@ -685,14 +680,14 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type", "[device][tran
 
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto a              = c2h::make_device_buffer<type>(stream, num_items, 13);
-  auto b              = c2h::make_device_buffer<type>(stream, num_items, 35);
+  const auto a        = c2h::make_device_buffer<type>(stream, num_items, 13);
+  const auto b        = c2h::make_device_buffer<type>(stream, num_items, 35);
   auto result         = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   using thrust::placeholders::_1;
-  auto out = cuda::transform_output_iterator(result.data(), _1 + 4);
+  const auto out = cuda::transform_output_iterator(result.data(), _1 + 4);
   transform_many(cuda::std::make_tuple(a.data(), b.data()), out, num_items, cuda::std::plus<type>{}, stream);
-  auto reference = c2h::make_host_buffer<type>(stream, num_items, (13 + 35) + 4);
+  const auto reference = c2h::make_host_buffer<type>(stream, num_items, (13 + 35) + 4);
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference));
 }
 
@@ -702,15 +697,15 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type with void value 
 
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto a              = c2h::make_device_buffer<type>(stream, num_items, 1);
-  auto b              = c2h::make_device_buffer<type>(stream, num_items, 2);
+  const auto a        = c2h::make_device_buffer<type>(stream, num_items, 1);
+  const auto b        = c2h::make_device_buffer<type>(stream, num_items, 2);
   auto result         = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   using it_t = cub::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
   static_assert(cuda::std::is_void_v<it_t::value_type>);
-  auto out = it_t{result.data()};
+  const auto out = it_t{result.data()};
   transform_many(cuda::std::make_tuple(a.data(), b.data()), out, num_items, cuda::std::plus<type>{}, stream);
-  auto reference = c2h::make_host_buffer<type>(stream, num_items, 3);
+  const auto reference = c2h::make_host_buffer<type>(stream, num_items, 3);
   REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference));
 }
 
@@ -730,7 +725,7 @@ CUB_TEST("DeviceTransform::Transform mixed iterator types 2 -> 3", "[device][tra
   using type          = unsigned; // overflow is defined
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
   const cuda::counting_iterator<type> a{0};
-  auto b = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto b = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
 
   auto result_a = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   auto result_b = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
@@ -755,8 +750,8 @@ CUB_TEST("DeviceTransform::Transform mixed iterator types 2 -> 3", "[device][tra
 
 struct plus_needs_stable_address
 {
-  int* a;
-  int* b;
+  const int* a;
+  const int* b;
 
   __host__ __device__ int operator()(const int& v) const
   {
@@ -771,8 +766,8 @@ CUB_TEST("DeviceTransform::Transform address stability", "[device][transform]", 
 
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto a              = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
-  auto b              = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto a        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
+  const auto b        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items);
 
   auto result = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   transform_many_stable(
@@ -848,8 +843,8 @@ CUB_TEST("DeviceTransform::Transform not trivially relocatable", "[device][trans
   const auto storage_size = num_items * sizeof(non_trivial);
   auto input_storage      = c2h::make_device_buffer<cuda::std::byte>(stream, storage_size, cuda::no_init);
   auto result_storage     = c2h::make_device_buffer<cuda::std::byte>(stream, storage_size, cuda::no_init);
-  auto input              = aligned_items<non_trivial>(input_storage, num_items);
-  auto result             = aligned_items<non_trivial>(result_storage, num_items);
+  const auto input        = aligned_items<non_trivial>(input_storage, num_items);
+  const auto result       = aligned_items<non_trivial>(result_storage, num_items);
   REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(num_items, construct_non_trivial{input.data(), result.data()}, stream));
   transform_many(cuda::std::make_tuple(input.data()), result.data(), num_items, cuda::std::negate<>{}, stream);
 
@@ -921,17 +916,17 @@ struct StringMaker<cub::detail::transform::aligned_base_ptr<T>>
 // TODO(bgruber): rewrite this example using int3
 CUB_TEST("DeviceTransform::Transform aligned_base_ptr", "[device][transform]", CUB_SMALL)
 {
-  alignas(128) int arr[256];
+  alignas(128) const int arr[256]{};
   using namespace cub::detail::transform;
-  CHECK(make_aligned_base_ptr(&arr[0], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 0});
-  CHECK(make_aligned_base_ptr(&arr[1], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 4});
-  CHECK(make_aligned_base_ptr(&arr[5], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 20});
-  CHECK(make_aligned_base_ptr(&arr[31], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 124});
-  CHECK(make_aligned_base_ptr(&arr[32], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[32]), 0});
-  CHECK(make_aligned_base_ptr(&arr[33], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[32]), 4});
-  CHECK(make_aligned_base_ptr(&arr[127], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[96]), 124});
-  CHECK(make_aligned_base_ptr(&arr[128], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[128]), 0});
-  CHECK(make_aligned_base_ptr(&arr[129], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[128]), 4});
+  CHECK(make_aligned_base_ptr(&arr[0], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[0]), 0});
+  CHECK(make_aligned_base_ptr(&arr[1], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[0]), 4});
+  CHECK(make_aligned_base_ptr(&arr[5], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[0]), 20});
+  CHECK(make_aligned_base_ptr(&arr[31], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[0]), 124});
+  CHECK(make_aligned_base_ptr(&arr[32], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[32]), 0});
+  CHECK(make_aligned_base_ptr(&arr[33], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[32]), 4});
+  CHECK(make_aligned_base_ptr(&arr[127], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[96]), 124});
+  CHECK(make_aligned_base_ptr(&arr[128], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[128]), 0});
+  CHECK(make_aligned_base_ptr(&arr[129], 128) == aligned_base_ptr<int>{reinterpret_cast<const char*>(&arr[128]), 4});
 }
 
 CUB_TEST("DeviceTransform::Transform aligned_base_ptr", "[device][transform]", CUB_SMALL)
@@ -955,7 +950,7 @@ CUB_TEST("DeviceTransform::Transform vectorized output bug", "[device][transform
   auto output         = c2h::make_device_buffer<std::uint16_t>(stream, num_items, cuda::no_init);
   thrust::sequence(c2h::device_policy.on(stream.get()), input.data(), input.data() + input.size());
 
-  auto out_it = cuda::transform_output_iterator(output.data(), _1);
+  const auto out_it = cuda::transform_output_iterator(output.data(), _1);
   transform_many(input.data(), out_it, num_items, _1 + 1, stream);
 
   auto reference = c2h::make_host_buffer<std::uint16_t>(stream, num_items, cuda::no_init);
@@ -981,11 +976,6 @@ struct C
   __host__ __device__ friend auto operator==(C a, C b) -> bool
   {
     return a.value == b.value;
-  }
-
-  __host__ __device__ friend auto operator!=(C a, C b) -> bool
-  {
-    return !(a == b);
   }
 
   friend auto operator<<(std::ostream& os, C c) -> std::ostream&
@@ -1015,13 +1005,13 @@ CUB_TEST("DeviceTransform::Transform function/output_iter return type not conver
   const auto stream = c2h::make_current_device_stream();
 
   const int num_items = 10'000;
-  auto input          = c2h::make_device_buffer<A>(stream, num_items, A{42});
+  const auto input    = c2h::make_device_buffer<A>(stream, num_items, A{42});
   auto output         = c2h::make_device_buffer<C>(stream, num_items, cuda::no_init);
 
-  auto out_it = cuda::transform_output_iterator(output.data(), BtoC{});
+  const auto out_it = cuda::transform_output_iterator(output.data(), BtoC{});
   transform_many(input.data(), out_it, num_items, AtoB{}, stream);
 
-  auto reference = c2h::make_host_buffer<C>(stream, num_items, C{-43});
+  const auto reference = c2h::make_host_buffer<C>(stream, num_items, C{-43});
   CHECK_THAT_QUIET(output, c2h::Equals(stream, reference));
 }
 

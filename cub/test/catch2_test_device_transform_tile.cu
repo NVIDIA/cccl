@@ -90,8 +90,8 @@ CUB_TEST("DeviceTransform tile dispatch: unary scalar op routed through its tile
   const ::cuda::std::int64_t num_items = TILE_TRANSFORM_SIZES;
   CAPTURE(c2h::type_name<type>(), num_items);
 
-  auto in     = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
-  auto result = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto in = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto result   = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   transform_many(::cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, square_op{}, stream);
 
@@ -111,9 +111,9 @@ CUB_TEST("DeviceTransform tile dispatch: binary scalar op routed through its til
   const ::cuda::std::int64_t num_items = TILE_TRANSFORM_SIZES;
   CAPTURE(c2h::type_name<type>(), num_items);
 
-  auto a      = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
-  auto b      = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
-  auto result = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto a = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto b = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto result  = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   transform_many(
     ::cuda::std::make_tuple(a.d_items.data(), b.d_items.data()), result.data(), num_items, add_op{}, stream);
