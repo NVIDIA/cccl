@@ -587,6 +587,23 @@ foreach (test_src IN LISTS test_srcs)
   endif() # Has variants
 endforeach() # Source file
 
+# Reuse the strict public-API request as a positive compile-only regression: SM90+ must discard the
+# forced-baseline diagnostic. An object target avoids running an SM90-only fatbinary on older GPUs.
+set(strict_topk_target cub.test.device.batched_topk_supported_arch)
+add_library(
+  ${strict_topk_target}
+  OBJECT
+  test_device_batched_topk_unsupported_arch_fail.cu
+)
+cccl_configure_target(${strict_topk_target})
+cub_configure_cuda_target(${strict_topk_target} RDC OFF)
+cccl_ensure_metatargets(${strict_topk_target})
+target_link_libraries(${strict_topk_target} PRIVATE cub.compiler_interface)
+set_target_properties(
+  ${strict_topk_target}
+  PROPERTIES CUDA_ARCHITECTURES "90-virtual"
+)
+
 add_subdirectory(cmake)
 add_subdirectory(cubin-check)
 add_subdirectory(logging)

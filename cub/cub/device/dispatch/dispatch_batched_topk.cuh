@@ -1108,7 +1108,7 @@ _CCCL_HOST_API cudaError_t dispatch_select(
 #if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
         static_assert(
-          !deterministic,
+          active_policy.backend != topk_algorithm::baseline,
           "cub::DeviceBatchedTopK: a tuned policy selector forced the baseline backend for a deterministic "
           "/ tie-break request it cannot serve (only the SM 9.0+ cluster backend is deterministic). Drop "
           "the override, relax the determinism / tie-break requirement, or define "
