@@ -877,9 +877,10 @@ jobs:
   dc:     { gpu: false }
   dc_ext: { gpu: false, ext: [cuda] }
 
+# FileCheck suites for `codegen_filecheck` jobs. A target's `runner_size` overrides the job's.
 codegen_targets:
   atomics-ptx: { name: 'Atomics PTX', cmake_target: 'libcudacxx.test.atomics.ptx' }
-  atomics-sass: { name: 'Atomics SASS', cmake_target: 'libcudacxx.test.atomics.sass' }
+  atomics-sass: { name: 'Atomics SASS', cmake_target: 'libcudacxx.test.atomics.sass', runner_size: 'cpu32' }
   cmath-ptx: { name: 'cmath PTX', cmake_target: 'libcudacxx.test.cmath.ptx' }
   simd-ptx: { name: 'SIMD PTX', cmake_target: 'libcudacxx.test.simd.ptx' }
   simd-sass: { name: 'SIMD SASS', cmake_target: 'libcudacxx.test.simd.sass' }
