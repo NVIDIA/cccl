@@ -212,27 +212,53 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
   _IndexT* __cursors,
   _IndexT __bins)
 {
-  __shared__ _IndexT __counts[__max_shared_bins];
   __shared__ _IndexT __positions[__max_shared_bins];
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
-  const auto __first  = _IndexT{blockIdx.x} * blockDim.x + threadIdx.x;
+  const auto __start  = _IndexT{blockIdx.x} * blockDim.x;
+  const auto __first  = __start + threadIdx.x;
 
   if (__bins <= __max_shared_bins)
   {
-    if (threadIdx.x < __bins)
+    auto __tile = __start;
+    if (__tile >= __count)
     {
-      __counts[threadIdx.x] = 0;
+      return;
     }
-    __syncthreads();
-    for (auto __i = __first; __i < __count; __i += __stride)
+
+    // __launch uses __threads_per_block threads; inactive lanes vote into a private bin.
+    constexpr auto __padding_bin = __max_shared_bins;
+    using _Histogram             = CUB_NS_QUALIFIER::
+      BlockHistogram<unsigned, __threads_per_block, 1, __max_shared_bins + 1, CUB_NS_QUALIFIER::BLOCK_HISTO_ATOMIC>;
+    __shared__ typename _Histogram::TempStorage __storage;
+    __shared__ ::cuda::std::uint32_t __local_counts[__max_shared_bins + 1];
+    _Histogram __histogram{__storage};
+
+    // Limit each shared counter to 65,536 votes per batch, even for a single hot bin.
+    // Accumulate in 64 bits so each block still reserves one range per nonempty bin.
+    constexpr unsigned __tiles_per_batch = 256;
+    _IndexT __total                      = 0;
+    while (__tile < __count)
     {
-      __atomic_add<::cuda::thread_scope_block>(__counts + __destinations[__i], 1);
+      __histogram.InitHistogram(__local_counts);
+      __syncthreads();
+      for (unsigned __j = 0; __j < __tiles_per_batch && __tile < __count; ++__j, __tile += __stride)
+      {
+        const auto __i      = __tile + threadIdx.x;
+        unsigned __items[1] = {__i < __count ? static_cast<unsigned>(__destinations[__i]) : __padding_bin};
+        // The atomic specialization does not reuse temporary storage between tiles.
+        __histogram.Composite(__items, __local_counts);
+      }
+      __syncthreads();
+      __total += __local_counts[threadIdx.x];
+      if (__tile < __count)
+      {
+        __syncthreads();
+      }
     }
-    __syncthreads();
-    if (threadIdx.x < __bins && __counts[threadIdx.x] != 0)
+    if (threadIdx.x < __bins && __total != 0)
     {
-      __positions[threadIdx.x] = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__atomic_add(
-        __cursors + threadIdx.x, __counts[threadIdx.x]);
+      __positions[threadIdx.x] =
+        ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__atomic_add(__cursors + threadIdx.x, __total);
     }
     __syncthreads();
   }
