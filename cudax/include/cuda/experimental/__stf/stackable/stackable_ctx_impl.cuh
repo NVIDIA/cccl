@@ -438,14 +438,6 @@ public:
     protected:
       // If we want to keep the state of some logical data implementations until this node is popped
       ::std::vector<::std::shared_ptr<stackable_logical_data_impl_state_base>> retained_data;
-
-    public:
-      // Nested contexts do not clear their allocator because the memory they
-      // use needs to be valid until we have launched the graph.
-      ::std::vector<::std::shared_ptr<stream_adapter>> retained_adapters;
-
-      // Indicate if we need to clear the adapters or pass them to the parent
-      bool clear_adapters = true;
     };
 
     /*
@@ -490,8 +482,7 @@ public:
 
         if (parent_graph)
         {
-          nested_graph   = true;
-          clear_adapters = false;
+          nested_graph = true;
 #if _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION) && defined(__CUDACC__)
           if (config.conditional_handle != nullptr)
           {
@@ -640,6 +631,9 @@ public:
 
         // Set up context properties
         gctx.set_parent_ctx(parent_ctx);
+        // A scope does not block: resources whose release must wait for the graph to complete are
+        // handed to the parent (at the pop), which accepts them or not.
+        gctx.forward_blocking_resources(parent_ctx.allows_blocking_resources());
         gctx.get_dot()->set_ctx_symbol("graph[" + ::std::string(loc.file_name()) + ":" + ::std::to_string(loc.line())
                                        + "(" + loc.function_name() + ")]");
 
@@ -798,6 +792,17 @@ public:
         // race with the frozen-get events from the parent.
         ensure_prereqs_synced();
 
+        // The buffers of the scope allocator that are waiting to be freed become resources of
+        // this context.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
+
+        // Resources that can only be released once the graph has completed go to the parent,
+        // whose completion depends on this graph; the others are released behind the launch.
+        parent_ctx_node->ctx.import_blocking_resources_from(ctx);
+
         // Release context resources after graph execution
         ctx.release_resources(support_stream);
 
@@ -866,6 +871,14 @@ public:
 
         cudaGraph_t support_graph = parent_ctx.graph();
         size_t graph_stage        = parent_ctx.stage();
+
+        // The memory of the scope allocator must stay valid until the graph has been launched:
+        // the buffers waiting to be freed become resources of this context, which follow the
+        // others to the parent.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
 
         // Transfer resources from nested context to parent context
         // This works because the completion of the parent context depends on the completion of the nested context
@@ -1166,36 +1179,36 @@ public:
         }
       }
 
-      // Destroy the resources used in the wrapper allocator (if any)
-      if (current_node->clear_adapters)
+      // The buffers of the scope allocator became resources of the context when it was
+      // finalized. If that step did not run (an earlier failure), deal with them here. A nested
+      // graph is part of the parent graph, which has not run yet: its buffers go to the parent
+      // context, as they do when the finalization succeeds. Otherwise free them: clear()
+      // completes and then reports, like this function.
+      const auto* gnode              = dynamic_cast<const graph_ctx_node*>(current_node.get());
+      const bool is_nested_graph_ctx = gnode && gnode->is_nested();
+      if (current_node->alloc_adapters && !current_node->alloc_adapters->released())
       {
-        // clear() completes and then reports, like this function; a failing adapter is cleared
-        // (its unfreed buffers leak) and does not stop the others.
-        if (current_node->alloc_adapters)
-        {
-          err |= [&] {
+        err |= [&] {
+          if (is_nested_graph_ctx)
+          {
+            current_node->alloc_adapters->release_as_resources(parent_ctx);
+          }
+          else
+          {
             current_node->alloc_adapters->clear();
-          };
-        }
-
-        for (auto& a : current_node->retained_adapters)
-        {
-          err |= [&] {
-            a->clear();
-          };
-        }
+          }
+        };
       }
-      else
+
+      // Likewise for the other resources of a nested graph (the unpinning of host buffers for
+      // instance): if its finalization failed before they went to the parent, they go there now,
+      // or the destruction of the node below would drop them unreleased. The set is empty once
+      // they have been imported, so this does nothing when the finalization succeeded.
+      if (is_nested_graph_ctx)
       {
-        // Transmit adapters to the parent node
-        if (current_node->alloc_adapters)
-        {
-          parent_node->retained_adapters.push_back(current_node->alloc_adapters);
-        }
-        for (auto& a : current_node->retained_adapters)
-        {
-          parent_node->retained_adapters.push_back(a);
-        }
+        err |= [&] {
+          parent_ctx.import_resources_from(current_ctx);
+        };
       }
 
       // Destroy the current node
