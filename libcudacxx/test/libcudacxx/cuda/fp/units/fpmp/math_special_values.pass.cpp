@@ -758,6 +758,18 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
   }
+  // limbs of like size that do not cancel: the sum of two normalized pairs is (2, -1.5), which is 0.5
+  const D v = D(0x1.0000000000001p53, -0.75) + D(-0x1p53, -0.75);
+  assert(approx_eq(static_cast<double>(v), 0.5));
+  assert(approx_eq(static_cast<double>(sin(v)), 0.479425538604203));
+  assert(approx_eq(static_cast<double>(cos(v)), 0.8775825618903728));
+  assert(approx_eq(static_cast<double>(asin(v)), 0.5235987755982989));
+  assert(approx_eq(static_cast<double>(acos(v)), 1.0471975511965979));
+  assert(approx_eq(static_cast<double>(atan(v)), 0.4636476090008061));
+  assert(approx_eq(static_cast<double>(atan2(D(1.0), v)), 1.1071487177940904));
+  assert(approx_eq(static_cast<double>(atan2(v, D(1.0))), 0.4636476090008061));
+  assert(approx_eq(static_cast<double>(log(v)), -0.6931471805599453));
+  assert(approx_eq(static_cast<double>(expm1(v)), 0.6487212707001282));
   assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
   assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
   assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));

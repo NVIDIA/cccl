@@ -711,22 +711,30 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
  * The argument of sin, cos, tan, sincos, sinpi, cospi, sincospi, asin, acos and atan. Their
  * kernels read the size of the argument from its high limb too, but those of fp32mp2 are too
  * short for the test above: at fpmp2_accuracy::low an argument with a zero high limb over a
- * nonzero low limb, which a cancellation leaves, is taken for its low limb, without a branch,
- * for both limb types. A zero keeps its sign. atan2 does the same for its operands at every
- * level; for rhypot and the norms see __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2
- * hypot, pow and fmod read the high limb alone.
+ * nonzero low limb, which a cancellation leaves, is taken for its low limb, without a branch.
+ * A zero keeps its sign. The fp32mp2 atan2 does the same for its operands at every level. The
+ * fp64mp2 kernels are long enough for the test above, so their arguments and the operands of
+ * atan2 go through __fpmp2_math_arg instead. For rhypot and the norms see __fpmp2_norm_arg.
+ * sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high limb alone.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
 __fpmp2_math_arg_zero_high(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
 {
-  *__x_hi = __x.hi();
-  *__x_lo = __x.lo();
-  if constexpr (_TypeAcc == fpmp2_accuracy::low)
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
   {
-    const bool __loose = __x.hi() == _FpType(0) && __x.lo() != _FpType(0);
-    *__x_hi            = __loose ? __x.lo() : __x.hi();
-    *__x_lo            = __loose ? _FpType(0) : __x.lo();
+    *__x_hi = __x.hi();
+    *__x_lo = __x.lo();
+    if constexpr (_TypeAcc == fpmp2_accuracy::low)
+    {
+      const bool __loose = __x.hi() == _FpType(0) && __x.lo() != _FpType(0);
+      *__x_hi            = __loose ? __x.lo() : __x.hi();
+      *__x_lo            = __loose ? _FpType(0) : __x.lo();
+    }
+  }
+  else
+  {
+    ::cuda::__fpmp2_math_arg(__x, __x_hi, __x_lo);
   }
 }
 
@@ -944,13 +952,22 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
 atan2(const fpmp2<_FpType, _TypeAcc>& __y, const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __res_hi, __res_lo;
+  _FpType __y_hi = __y.hi();
+  _FpType __y_lo = __y.lo();
+  _FpType __x_hi = __x.hi();
+  _FpType __x_lo = __x.lo();
+  if constexpr (!__fpmp2_is_fp32_v<_FpType>)
+  {
+    ::cuda::__fpmp2_math_arg(__y, &__y_hi, &__y_lo);
+    ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  }
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
-    ::cuda::__fpmp2_high_atan2(__y.hi(), __y.lo(), __x.hi(), __x.lo(), &__res_hi, &__res_lo);
+    ::cuda::__fpmp2_high_atan2(__y_hi, __y_lo, __x_hi, __x_lo, &__res_hi, &__res_lo);
   }
   else
   {
-    ::cuda::__fpmp2_atan2(__y.hi(), __y.lo(), __x.hi(), __x.lo(), &__res_hi, &__res_lo);
+    ::cuda::__fpmp2_atan2(__y_hi, __y_lo, __x_hi, __x_lo, &__res_hi, &__res_lo);
   }
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
