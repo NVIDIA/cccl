@@ -5,9 +5,6 @@
 
 #include <cuda/__cccl_config>
 
-#include <cuda/ptx>
-#include <cuda/std/type_traits>
-
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
 #include <nvbench_helper.cuh>
@@ -25,63 +22,15 @@ struct benchmark_op_t
   }
 };
 
-template <typename T>
-_CCCL_DEVICE_API __forceinline__ T warp_reduce_seed()
-{
-  const auto lane = threadIdx.x % 32;
-  const auto bit  = [lane]() {
-    return static_cast<int>((cuda::ptx::get_sreg_clock() >> lane) & 1u);
-  };
-  if constexpr (::cuda::std::is_same_v<T, bool>)
-  {
-    return bit() != 0;
-  }
-  else if constexpr (::cuda::std::is_same_v<T, complex32> || ::cuda::std::is_same_v<T, complex64>)
-  {
-    using component = typename T::value_type;
-    return T{static_cast<component>((2 * bit()) - 1), static_cast<component>((2 * bit()) - 1)};
-  }
-  else
-  {
-    return static_cast<T>((2 * bit()) - 1);
-  }
-}
-
-template <typename T>
-_CCCL_DEVICE_API __forceinline__ T warp_reduce_flip(T value)
-{
-  if constexpr (::cuda::std::is_same_v<T, bool>)
-  {
-    return !value;
-  }
-  else
-  {
-    return static_cast<T>(-value);
-  }
-}
-
-template <int Rounds, typename T, typename Action>
-_CCCL_DEVICE_API __forceinline__ T warp_reduce_rounds(T seed, Action action)
-{
-  const auto lane = threadIdx.x % 32;
-  T data          = seed;
-  T contribution  = seed;
-  for (int i = 0; i < Rounds; ++i)
-  {
-    const T aggregate = action(data);
-    // Only lane zero owns the aggregate. Other lanes reuse their seed for round two, then flip it, so every round
-    // reduces inputs that differ between lanes.
-    data         = lane == 0 ? aggregate : contribution;
-    contribution = warp_reduce_flip(contribution);
-  }
-  return data;
-}
-
 template <int BlockSize, int Rounds, typename Action, typename T>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
 {
-  // Unit-magnitude seeds keep every partial sum within [-63, 63], even for int8_t.
-  sink(warp_reduce_rounds<Rounds>(warp_reduce_seed<T>(), action));
+  T data = generate_per_thread_data<T>();
+  for (int i = 0; i < Rounds; ++i)
+  {
+    data = action(data);
+  }
+  sink(data);
 }
 
 template <typename T>
