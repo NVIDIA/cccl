@@ -12,6 +12,7 @@
 
 #include <cuda/cmath>
 #include <cuda/iterator>
+#include <cuda/std/cstddef>
 
 #include <algorithm>
 #include <cmath>
@@ -577,10 +578,11 @@ CUB_TEST("Tiny walk dispatch keeps surplus deferred segments inside the ID buffe
   c2h::host_vector<unsigned> ids(max_deferred);
   REQUIRE(
     cudaMemcpy(ids.data(), result.segment_ids, ids.size() * sizeof(unsigned), cudaMemcpyDeviceToHost) == cudaSuccess);
-  REQUIRE(std::all_of(ids.begin(), ids.end(), [](unsigned id) {
-    return id < num_segments;
-  }));
-  const c2h::host_vector<unsigned char> guard(storage.begin() + bytes, storage.end());
+  // Sorted, the largest ID is last.
+  std::sort(ids.begin(), ids.end());
+  REQUIRE(ids.back() < num_segments);
+  const auto guard_begin = storage.begin() + static_cast<cuda::std::ptrdiff_t>(bytes);
+  const c2h::host_vector<unsigned char> guard(guard_begin, storage.end());
   REQUIRE(guard == c2h::host_vector<unsigned char>(guard_bytes, guard_byte));
 }
 
@@ -590,7 +592,8 @@ CUB_TEST("Tiny walk dispatch rejects too-small temporary storage", "[segmented][
 {
   using capacities     = irregular_expansion::capacities;
   constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
-  const c2h::host_vector<int> begins{1, 4, 4 + cutoff + 1}, ends{3, 4 + cutoff, 4 + cutoff + 1};
+  const c2h::host_vector<int> begins{1, 4, 4 + cutoff + 1};
+  const c2h::host_vector<int> ends{3, 4 + cutoff, 4 + cutoff + 1};
   c2h::host_vector<int> input(ends.back(), -99);
   for (size_t segment = 0; segment < begins.size(); ++segment)
   {
@@ -647,7 +650,7 @@ CUB_TEST("Capacity sort indexes keys past 2^32 with 64-bit offsets",
 try
 {
   using key_type   = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
-  using capacities = typename capacity::group_merge_sort_kernels_t<key_type>::template capacities_t<
+  using capacities = capacity::group_merge_sort_kernels_t<key_type>::capacities_t<
     cub::detail::policy_getter<capacity::policy_selector<key_type>, sm90_cc>>;
   constexpr int walk_ipt = capacity::tiny_walk_constants::items_per_thread;
   // The first segment straddles 2^32 and the last one overflows.
@@ -662,7 +665,8 @@ try
   }
   constexpr long long window_begin = (1ll << 32) - 2;
   constexpr key_type gap_key       = 0xA5;
-  c2h::host_vector<long long> begins, ends;
+  c2h::host_vector<long long> begins;
+  c2h::host_vector<long long> ends;
   long long position = window_begin;
   for (const int length : lengths)
   {
@@ -695,7 +699,8 @@ try
   c2h::device_vector<key_type> d_out(num_items);
   thrust::copy(window.begin(), window.end(), d_in.begin() + window_begin);
   thrust::fill(d_out.begin() + window_begin, d_out.end(), gap_key);
-  c2h::device_vector<long long> d_begins = begins, d_ends = ends;
+  c2h::device_vector<long long> d_begins = begins;
+  c2h::device_vector<long long> d_ends   = ends;
   capacity::partition_result result;
   size_t bytes   = 0;
   const auto run = [&](void* storage) {
@@ -749,7 +754,7 @@ CUB_TEST("Capacity sort handles UINT_MAX segments",
          "[segmented][sort][device][skip-cs-memcheck][skip-cs-racecheck][skip-cs-initcheck]",
          CUB_LARGE)
 {
-  using capacities = typename capacity::group_merge_sort_kernels_t<int>::template capacities_t<
+  using capacities = capacity::group_merge_sort_kernels_t<int>::capacities_t<
     cub::detail::policy_getter<capacity::policy_selector<int>, sm90_cc>>;
   constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
   // The last listed segment overflows.
@@ -1160,7 +1165,7 @@ CUB_TEST("Capacity sort accepts Thrust device iterators as segment offsets",
 {
   using order_t    = c2h::get<0, TestType>;
   using compare_op = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
-  using capacities = typename capacity::group_merge_sort_kernels_t<int>::template capacities_t<
+  using capacities = capacity::group_merge_sort_kernels_t<int>::capacities_t<
     cub::detail::policy_getter<capacity::policy_selector<int>, sm90_cc>>;
   constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
   // Empty, singleton, each logical warp size, the first bins, the last bin, and overflow.
