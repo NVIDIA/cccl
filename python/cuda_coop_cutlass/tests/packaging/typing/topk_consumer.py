@@ -22,8 +22,13 @@ import cuda.coop.cutlass as coop
 class _ReadOnlyKeys:
     """Supply readable keys for static typing without mutable item access."""
 
-    items_per_thread: int = 2
-    dtype: object | None = np.int32
+    @property
+    def items_per_thread(self) -> int:
+        return 2
+
+    @property
+    def dtype(self) -> type[np.int32]:
+        return np.int32
 
     def __len__(self) -> int:
         return self.items_per_thread

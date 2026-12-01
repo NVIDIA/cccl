@@ -267,18 +267,15 @@ public:
   }
 
   /// @brief Implementation of interface primitive
-  void unpin_host_memory(instance_id_t /*instance_id*/) override
+  void unpin_host_memory(instance_id_t instance_id) override
   {
-    // no-op ... we unfortunately cannot unpin memory safely yet because
-    // the graph may be executed a long time after this unpinning occurs.
-    /// assert(memory_node.is_host());
+    unpin(this->instance(instance_id));
+  }
 
-    /// const auto& common = this->common;
-    /// const auto& per_inst = this->instance(instance_id);
-
-    /// slice<T, dimensions> s = slice<T, dimensions>(common, per_inst);
-
-    /// unpin(s);
+  /// @brief The copies are graph nodes: the memory is in use until the graph has run
+  bool unpin_host_memory_is_deferred() const override
+  {
+    return true;
   }
 };
 
