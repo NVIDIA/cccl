@@ -238,9 +238,11 @@ try
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
   INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
 
-  if constexpr (selected_algorithm == test_algorithm::lrb && !test_host_launch)
+  if constexpr (!test_host_launch
+                && (selected_algorithm == test_algorithm::lrb
+                    || cub::detail::segmented_sort_lrb::can_use_lrb_on_all_targets<cuda::std::uint8_t>()))
   {
-    SKIP("The internal LRB backend currently supports only host launches.");
+    SKIP("Keys-only DeviceSegmentedSort uses the host-launched LRB backend; device launches are unsupported.");
   }
   else
   {
@@ -250,7 +252,7 @@ try
       REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
       if (!cub::detail::segmented_sort_lrb::can_use_lrb<cuda::std::uint8_t>(cc))
       {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
+        SKIP("The internal LRB backend does not support this architecture.");
       }
     }
     using key_t              = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
@@ -317,9 +319,11 @@ try
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
   INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
 
-  if constexpr (selected_algorithm == test_algorithm::lrb && !test_host_launch)
+  if constexpr (!test_host_launch
+                && (selected_algorithm == test_algorithm::lrb
+                    || cub::detail::segmented_sort_lrb::can_use_lrb_on_all_targets<cuda::std::uint8_t>()))
   {
-    SKIP("The internal LRB backend currently supports only host launches.");
+    SKIP("Keys-only DeviceSegmentedSort uses the host-launched LRB backend; device launches are unsupported.");
   }
   else
   {
@@ -329,7 +333,7 @@ try
       REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
       if (!cub::detail::segmented_sort_lrb::can_use_lrb<cuda::std::uint8_t>(cc))
       {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
+        SKIP("The internal LRB backend does not support this architecture.");
       }
     }
     using key_t                      = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs

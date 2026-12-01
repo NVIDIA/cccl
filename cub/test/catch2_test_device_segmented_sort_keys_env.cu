@@ -37,6 +37,21 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedSort::StableSortKeysDescending, stabl
 
 namespace stdexec = cuda::std::execution;
 
+// Keys-only DeviceSegmentedSort uses the host-launched LRB backend when compiled for architectures that support it, so
+// calls from device code (TEST_LAUNCH == 1) return cudaErrorNotSupported.
+#if TEST_LAUNCH == 1
+#  define SKIP_IF_KEYS_USE_LRB_FROM_DEVICE()                                                                        \
+    do                                                                                                              \
+    {                                                                                                               \
+      if constexpr (cub::detail::segmented_sort_lrb::can_use_lrb_on_all_targets<int>())                             \
+      {                                                                                                             \
+        SKIP("Keys-only DeviceSegmentedSort uses the host-launched LRB backend; device launches are unsupported."); \
+      }                                                                                                             \
+    } while (false)
+#else // TEST_LAUNCH == 1
+#  define SKIP_IF_KEYS_USE_LRB_FROM_DEVICE() ((void) 0)
+#endif // TEST_LAUNCH == 1
+
 #if TEST_LAUNCH == 0
 
 CUB_TEST_CASE("DeviceSegmentedSort::SortKeys works with default environment",
@@ -223,6 +238,7 @@ CUB_TEST_CASE("DeviceSegmentedSort::StableSortKeysDescending DoubleBuffer works 
 
 CUB_TEST("DeviceSegmentedSort::SortKeys uses environment", "[segmented_sort][keys][device]", CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_in  = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = c2h::device_vector<int>(7);
   auto offsets  = c2h::device_vector<int>{0, 3, 7};
@@ -256,6 +272,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeys uses environment", "[segmented_sort][key
 
 CUB_TEST("DeviceSegmentedSort::SortKeysDescending uses environment", "[segmented_sort][keys][device]", CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_in  = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = c2h::device_vector<int>(7);
   auto offsets  = c2h::device_vector<int>{0, 3, 7};
@@ -290,6 +307,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeysDescending uses environment", "[segmented
 
 CUB_TEST("DeviceSegmentedSort::StableSortKeys uses environment", "[segmented_sort][keys][device]", CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_in  = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = c2h::device_vector<int>(7);
   auto offsets  = c2h::device_vector<int>{0, 3, 7};
@@ -324,6 +342,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeys uses environment", "[segmented_sor
 
 CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending uses environment", "[segmented_sort][keys][device]", CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_in  = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = c2h::device_vector<int>(7);
   auto offsets  = c2h::device_vector<int>{0, 3, 7};
@@ -358,6 +377,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending uses environment", "[seg
 
 CUB_TEST("DeviceSegmentedSort::SortKeys DoubleBuffer uses environment", "[segmented_sort][keys][device]", CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_buf0 = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_buf1 = c2h::device_vector<int>(7);
   auto offsets   = c2h::device_vector<int>{0, 3, 7};
@@ -394,6 +414,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeysDescending DoubleBuffer uses environment"
          "[segmented_sort][keys][device]",
          CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_buf0 = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_buf1 = c2h::device_vector<int>(7);
   auto offsets   = c2h::device_vector<int>{0, 3, 7};
@@ -431,6 +452,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeys DoubleBuffer uses environment",
          "[segmented_sort][keys][device]",
          CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_buf0 = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_buf1 = c2h::device_vector<int>(7);
   auto offsets   = c2h::device_vector<int>{0, 3, 7};
@@ -468,6 +490,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending DoubleBuffer uses enviro
          "[segmented_sort][keys][device]",
          CUB_SMALL)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   auto keys_buf0 = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_buf1 = c2h::device_vector<int>(7);
   auto offsets   = c2h::device_vector<int>{0, 3, 7};
@@ -617,6 +640,7 @@ CUB_TEST("DeviceSegmentedSort keys two-phase overloads work with custom streams"
          CUB_SMALL,
          two_phase_apis)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   test_two_phase_with_custom_streams<c2h::get<0, TestType>>();
 }
 
@@ -665,6 +689,7 @@ CUB_TEST("DeviceSegmentedSort keys two-phase overloads accept legacy null stream
          CUB_SMALL,
          two_phase_apis)
 {
+  SKIP_IF_KEYS_USE_LRB_FROM_DEVICE();
   using api_t = c2h::get<0, TestType>;
 
   SECTION("nullptr")

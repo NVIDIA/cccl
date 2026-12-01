@@ -18,6 +18,7 @@
 #include <cub/block/block_merge_sort.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/thread/thread_sort.cuh>
 
 #include <cuda/__cmath/ilog.h>
@@ -108,8 +109,7 @@ struct agent_group_merge
   template <typename Key>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes() noexcept
   {
-    return sizeof(Key)
-         * ((policy.threads_per_block * policy.max_items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
+    return group_merge_scratch_bytes<Key>(policy);
   }
 
   // Synchronize the scheduling group: one full warp or the whole block.

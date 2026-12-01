@@ -1240,7 +1240,7 @@ void call_cub_segmented_sort_api(
       REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
       if (!cub::detail::segmented_sort_lrb::can_use_lrb<unwrap_value_t<KeyT>>(cc))
       {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
+        SKIP("The internal LRB backend does not support this architecture.");
       }
       INFO("Backend: internal LRB segmented sort; existing input generation and validation.");
       const auto run = [&](auto launcher) {
@@ -1261,6 +1261,11 @@ void call_cub_segmented_sort_api(
         run(lrb_sort_launcher_t<cub::SortOrder::Ascending>{double_buffer ? keys_selector : nullptr});
       }
     }
+  }
+  else if constexpr (!test_host_launch && ::cuda::std::is_same_v<ValueT, cub::NullType>
+                     && cub::detail::segmented_sort_lrb::can_use_lrb_on_all_targets<unwrap_value_t<KeyT>>())
+  {
+    SKIP("Keys-only DeviceSegmentedSort uses the host-launched LRB backend here; device launches are unsupported.");
   }
   else
   {

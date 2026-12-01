@@ -772,12 +772,17 @@ CUB_TEST("Capacity sort handles UINT_MAX segments",
     input.push_back(-99);
   }
   c2h::host_vector<int> expected(input.size(), -99);
+  // The partition storage is reused for each window of INT_MAX segments, so only the last window's queue remains. It
+  // holds the window-local IDs of the segments that the tiny walk did not sort.
+  constexpr unsigned window_size       = (cuda::std::numeric_limits<int>::max)();
+  constexpr unsigned last_window_begin = ((num_segments - 1) / window_size) * window_size;
   std::vector<unsigned> expected_ids;
   for (size_t segment = 0; segment < lengths.size(); ++segment)
   {
-    if (lengths[segment] >= cutoff)
+    const unsigned global_id = first_listed + static_cast<unsigned>(segment);
+    if (lengths[segment] >= cutoff && global_id >= last_window_begin)
     {
-      expected_ids.push_back(first_listed + static_cast<unsigned>(segment));
+      expected_ids.push_back(global_id - last_window_begin);
     }
     std::copy(input.begin() + begins[segment], input.begin() + ends[segment], expected.begin() + begins[segment]);
     std::sort(expected.begin() + begins[segment], expected.begin() + ends[segment]);
@@ -1088,17 +1093,22 @@ CUB_TEST("LRB partition storage is capped at one window", "[segmented][sort][dev
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   if (!capacity::can_use_lrb<int>(cc))
   {
-    SKIP("LRB requires a compiled SM90-or-newer target.");
+    SKIP("LRB is not supported on this architecture.");
   }
 
   capacity::partition_result result;
-  size_t bytes     = 0;
-  int* ptr         = nullptr;
-  const auto query = [&](std::int64_t num_segments) {
-    return capacity::dispatch<cub::SortOrder::Ascending>(nullptr, bytes, ptr, ptr, num_segments, 1, ptr, ptr, result);
-  };
+  size_t bytes                    = 0;
+  int* ptr                        = nullptr;
   constexpr std::int64_t int_max  = std::numeric_limits<int>::max();
   constexpr std::int64_t uint_max = std::numeric_limits<unsigned>::max();
+  // The ID queues hold at most one entry per tiny-walk cutoff's worth of keys, so the input must be large enough to
+  // fill a whole window. Overwrite is allowed so that the size does not include an alternate key buffer.
+  constexpr std::int64_t num_items = uint_max * 64;
+  cub::DoubleBuffer<int> keys(ptr, ptr);
+  const auto query = [&](std::int64_t num_segments) {
+    return capacity::dispatch<cub::SortOrder::Ascending>(
+      nullptr, bytes, ptr, ptr, num_segments, num_items, keys, true, result);
+  };
   REQUIRE(query(-1) == cudaErrorInvalidValue);
   REQUIRE(query(int_max - 1) == cudaSuccess);
   const auto below_limit = bytes;
@@ -1134,7 +1144,7 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   if (!capacity::can_use_lrb<key_t>(cc))
   {
-    SKIP("LRB requires a compiled SM90-or-newer target.");
+    SKIP("LRB is not supported on this architecture.");
   }
 
   constexpr int window_size = 4;
@@ -1201,11 +1211,11 @@ CUB_TEST("LRB reuses partition storage across segment windows",
     REQUIRE(c2h::host_vector<key_t>(d_input) == input);
   }
 
-  // The final window has one bounded segment followed by one overflow segment.
-  unsigned ids[2]{};
+  // The final window holds a tiny segment (sorted by the walk, never queued) and an overflow segment. Only the
+  // overflow segment is queued, with its window-local ID.
+  unsigned ids[1]{};
   REQUIRE(cudaMemcpy(ids, result.segment_ids, sizeof(ids), cudaMemcpyDeviceToHost) == cudaSuccess);
-  REQUIRE(ids[0] == 0);
-  REQUIRE(ids[1] == 1);
+  REQUIRE(ids[0] == 1);
 }
 
 // Check supported floating-point comparisons without imposing radix-sort signed-zero ordering.

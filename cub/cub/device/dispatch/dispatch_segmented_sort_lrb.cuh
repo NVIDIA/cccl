@@ -35,6 +35,7 @@
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/arch_traits.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -45,11 +46,44 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::segmented_sort_lrb
 {
-// Shared architecture and key-width eligibility for internal dispatch and its tests.
-template <typename Key>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr bool can_use_lrb(::cuda::compute_capability cc) noexcept
+// Static shared memory of a sorting kernel is below 256 bytes; reserve it next to the dynamic request.
+inline constexpr ::cuda::std::size_t static_smem_reserve_bytes = 256;
+
+// Key-width eligibility, plus a check that the large kernel's dynamic shared memory fits the opt-in limit of cc.
+// Runtime shared-memory fallbacks are not implemented: an architecture that cannot hold the full request is
+// unsupported.
+template <typename Key, typename PolicySelector = policy_selector<Key>>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr bool can_use_lrb(::cuda::compute_capability cc)
 {
-  return sizeof(Key) <= 8 && cc >= ::cuda::compute_capability{9, 0};
+  if constexpr (sizeof(Key) > 8)
+  {
+    return false;
+  }
+  else
+  {
+    const auto large_bytes = group_merge_scratch_bytes<Key>(PolicySelector{}(cc).group_merge.large);
+    return large_bytes + static_smem_reserve_bytes <= ::cuda::arch_traits_for(cc).max_shared_memory_per_block_optin;
+  }
+}
+
+// Compile-time backend selection for the public API: every architecture this translation unit compiles for must be
+// able to run LRB. Otherwise the legacy backend is used, and LRB is not instantiated at all.
+template <typename Key, typename PolicySelector = policy_selector<Key>>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr bool can_use_lrb_on_all_targets()
+{
+#if _CCCL_CUDA_COMPILATION()
+  constexpr auto target_ccs = ::cuda::__target_compute_capabilities();
+  for (const auto cc : target_ccs)
+  {
+    if (!can_use_lrb<Key, PolicySelector>(cc))
+    {
+      return false;
+    }
+  }
+  return true;
+#else // ^^^ _CCCL_CUDA_COMPILATION() ^^^ / vvv !_CCCL_CUDA_COMPILATION() vvv
+  return false;
+#endif // ^^^ !_CCCL_CUDA_COMPILATION() ^^^
 }
 
 // Each launch stores its implementation and selector, independently of the selected architecture.
@@ -405,7 +439,7 @@ _CCCL_HOST_API cudaError_t dispatch(
   }
   else
   {
-    if (!can_use_lrb<Key>(cc))
+    if (!can_use_lrb<Key, PolicySelector>(cc))
     {
       return cudaErrorNotSupported;
     }
@@ -556,6 +590,60 @@ _CCCL_HOST_API cudaError_t dispatch(
     result,
     stream,
     launcher_factory);
+}
+// The LRB dispatch runs only on the host. Code that can also run on the device (the public API) must not compile
+// it for the device, but the device pass still has to instantiate every kernel that the host path launches: kernels
+// that are referenced only from a host branch have no device code, and their launch fails at run time.
+// This function takes the address of each of those kernels for the device pass and reports that LRB cannot be used
+// from device code. Keep its list in sync with the kernels launched by dispatch().
+template <typename Key, typename BeginIterator, typename EndIterator, SortOrder Order, typename PolicySelector>
+struct device_unsupported
+{
+  template <typename PolicyGetter>
+  CUB_RUNTIME_FUNCTION cudaError_t operator()(PolicyGetter) const
+  {
+    using kernels_t            = group_merge_sort_kernels_t<Key, PolicySelector>;
+    using capacities_t         = typename kernels_t::template capacities_t<PolicyGetter>;
+    using partition_selector_t = partition_subpolicy_selector<PolicySelector>;
+    using radix_selector_t     = segmented_sort::policy_selector_from_types<Key, NullType>;
+    using radix_offset_t       = choose_signed_offset_t<common_iterator_value_t<BeginIterator, EndIterator>>;
+    const void* const referenced_kernels[] = {
+      reinterpret_cast<const void*>(tiny_walk_kernel<capacities_t, Order, BeginIterator, EndIterator, Key>),
+      reinterpret_cast<const void*>(segment_prefix_kernel<capacities_t>),
+      reinterpret_cast<const void*>(
+        compact_scatter_kernel<capacities_t, BeginIterator, EndIterator, partition_selector_t>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<0>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<1>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<2>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        segmented_sort::DeviceSegmentedSortKernelLarge<
+          Order,
+          radix_selector_t,
+          Key,
+          NullType,
+          BeginIterator,
+          EndIterator,
+          radix_offset_t>)};
+    (void) referenced_kernels;
+    return cudaErrorNotSupported;
+  }
+};
+
+template <SortOrder Order,
+          typename Key,
+          typename BeginIterator,
+          typename EndIterator,
+          typename PolicySelector = policy_selector<Key>>
+CUB_RUNTIME_FUNCTION cudaError_t dispatch_from_device()
+{
+  // The compute capability only selects which instantiation runs; all of them are instantiated.
+  const auto cc = ::cuda::__target_compute_capabilities()[0];
+  (void) dispatch_compute_cap(
+    PolicySelector{}, cc, device_unsupported<Key, BeginIterator, EndIterator, Order, PolicySelector>{});
+  return cudaErrorNotSupported;
 }
 } // namespace detail::segmented_sort_lrb
 

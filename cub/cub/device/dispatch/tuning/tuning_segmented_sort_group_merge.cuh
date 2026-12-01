@@ -19,6 +19,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
+#include <cuda/std/__cstddef/types.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -52,6 +53,17 @@ struct group_merge_policy
         && lhs.min_resident_blocks_per_sm == rhs.min_resident_blocks_per_sm;
   }
 };
+
+// Dynamic shared memory that one block of a launch needs: the keys of every thread plus the prefetch slots. A warp
+// launch has one slot per logical warp; a block launch has a single slot.
+template <typename Key>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t
+group_merge_scratch_bytes(const group_merge_policy& policy) noexcept
+{
+  const bool is_warp = policy.max_threads_per_segment <= 32;
+  return sizeof(Key)
+       * ((policy.threads_per_block * policy.max_items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
+}
 
 struct group_merge_policies
 {
