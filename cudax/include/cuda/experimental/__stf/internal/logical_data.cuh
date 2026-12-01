@@ -256,9 +256,6 @@ public:
     inst.reclaimable = false;
   }
 
-  // erase() writes data back and unfreezes it. A failure part-way through leaves the data
-  // in a state no caller could recover from, so terminating is the intended outcome.
-  // NOLINTNEXTLINE(bugprone-exception-escape)
   ~logical_data_untyped_impl()
   {
     erase();
@@ -268,8 +265,24 @@ public:
    * @brief `erase` destroys all data instances that were automatically
    * created, and stores a valid value in the reference data instance that
    * was used to create the logical data, if any.
+   *
+   * It writes data back and unfreezes it. A failure part-way through leaves the data in a
+   * state no caller could recover from, and this runs from the destructor: a failure is
+   * reported and the program ends.
    */
-  void erase();
+  void erase() noexcept
+  {
+    ON_THROW(abort)
+    {
+      erase_or_throw();
+    };
+  }
+
+private:
+  // The body of erase()
+  void erase_or_throw();
+
+public:
 
   // Data handle unique id : when this object is moved, it is set automatically to -1
   reserved::unique_id_t unique_id;
@@ -1745,7 +1758,7 @@ private:
 };
 
 // This implementation is deferred because we need the logical_data_untyped type in it
-inline void reserved::logical_data_untyped_impl::erase()
+inline void reserved::logical_data_untyped_impl::erase_or_throw()
 {
   // fprintf(stderr, "ERASING ... %s - get_unique_id() %d was_erased %d\n", get_symbol().c_str(),
   // int(get_unique_id()),

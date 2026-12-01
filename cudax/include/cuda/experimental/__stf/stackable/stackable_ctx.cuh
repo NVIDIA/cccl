@@ -1316,9 +1316,8 @@ private:
         , handle(mv(h))
     {}
 
-    // As in release(), a failing pop_epilogue() is not recoverable, so terminating is the
-    // intended outcome.
-    // NOLINTNEXTLINE(bugprone-exception-escape)
+    // As in release(), a failing pop_epilogue() is not recoverable: it is reported and the
+    // program ends.
     _CCCL_HOST_API ~state()
     {
       // Guard against users who manually called pop_epilogue() on the ctx
@@ -1326,7 +1325,7 @@ private:
       // and pop_epilogue has already run, so we must not call it again.
       if (handle.valid())
       {
-        ctx.pop_epilogue();
+        ctx.pop_epilogue(sump::abort);
       }
     }
 
