@@ -458,11 +458,12 @@ when needed, with zero host-side ``KernelTraits`` structs.
 You choose how much control you want over scratch layout and barriers:
 
 Omitted ``temp_storage``
-   When a primitive uses scratch, the compiler allocates dedicated scratch for
-   that call and appends a block barrier after it. Calls that use no scratch
-   (``"direct"``, ``"striped"``, and ``"vectorize"`` on ``load`` and ``store``)
-   emit no barrier, so still synchronize explicitly when threads exchange data
-   through a shared tensor.
+   The compiler allocates dedicated scratch for each call that needs it.
+   A block primitive that uses scratch ends with a block barrier. A warp scan
+   synchronizes its participating lanes with ``__syncwarp(mask)``. Use a block
+   barrier before another warp reads data those lanes wrote to shared memory.
+   Scratch-free ``load`` and ``store`` algorithms (``"direct"``, ``"striped"``,
+   and ``"vectorize"``) emit no barrier.
 
 ``coop.TempStorage()`` (``sharing="shared"``, the default)
    The direct counterpart to a C++ ``union`` of ``TempStorage`` structs. Every
@@ -655,7 +656,8 @@ just like ``T (&items)[N]`` in C++, shared-memory scratch compiles to direct
 ``REDUX.SUM`` warp reductions inline directly into the kernel body. Compared to
 minimal handwritten C++ CUB, a ``cuobjdump --dump-sass`` listing differs only
 where the wrapper adds requested safety or synchronization: a trailing
-``BAR.SYNC`` when scratch uses default or ``auto_sync=True`` barriers, and
+``BAR.SYNC`` for a block primitive that uses scratch with default or
+``auto_sync=True`` barriers, and
 lightweight predicate + ``BPT.TRAP`` checks on scratch capacity/alignment and
 dynamic runtime bounds (such as ``valid_items`` or ``k``).
 
@@ -735,6 +737,7 @@ or ``cub::BlockReduce``:
    :language: python
    :start-after: # cutlass-cub-guide-custom-op-begin
    :end-before: # cutlass-cub-guide-custom-op-end
+   :dedent: 4
 
 Note two differences from C++ functors: ``compile_operator`` functions take two
 values of the same ``dtype`` and hold no mutable per-thread member state, and
