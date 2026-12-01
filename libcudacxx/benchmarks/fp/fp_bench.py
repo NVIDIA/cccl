@@ -201,8 +201,8 @@ def preset_build_dir(root):
 
 
 def cache_vars(build):
-    """The source directory, the architectures and CPM's directory of an existing tree, from its
-    CMakeCache.txt."""
+    """The source directory, the architectures, the CUDA flags and CPM's directory of an existing
+    tree, from its CMakeCache.txt."""
     cache = os.path.join(build, "CMakeCache.txt")
     vals = {}
     if os.path.exists(cache):
@@ -210,6 +210,7 @@ def cache_vars(build):
             for key in (
                 "CMAKE_HOME_DIRECTORY",
                 "CMAKE_CUDA_ARCHITECTURES",
+                "CMAKE_CUDA_FLAGS",
                 "CPM_DIRECTORY",
                 "CMAKE_COMMAND",
             ):
@@ -255,17 +256,27 @@ def cmake_version(exe):
         return None
 
 
-def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc):
+def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc, cuda_flags):
     """Configure the preset into `build` unless it is configured for this tree already; an
-    existing tree keeps its architectures unless --arch names others."""
+    existing tree keeps its architectures unless --arch names others, and is configured
+    again when the CUDA flags differ (which rebuilds everything)."""
     have = cache_vars(build)
     if tree_is_current(have, root, build, cmake):
         have_arch = have.get("CMAKE_CUDA_ARCHITECTURES", "")
-        if not arch or arch == have_arch:
-            log(f"  [CMAKE] {build} (configured, arch {have_arch})")
+        have_flags = " ".join(have.get("CMAKE_CUDA_FLAGS", "").split())
+        same_arch = not arch or arch == have_arch
+        if same_arch and have_flags == cuda_flags:
+            log(
+                f"  [CMAKE] {build} (configured, arch {have_arch}, CUDA flags '{have_flags}')"
+            )
             return True
-        log(f"  [CMAKE] {build}: arch {have_arch} -> {arch}")
-        cmd = [cmake, "-S", root, "-B", build, f"-DCMAKE_CUDA_ARCHITECTURES={arch}"]
+        if not same_arch:
+            log(f"  [CMAKE] {build}: arch {have_arch} -> {arch}")
+        if have_flags != cuda_flags:
+            log(f"  [CMAKE] {build}: CUDA flags '{have_flags}' -> '{cuda_flags}'")
+        cmd = [cmake, "-S", root, "-B", build, f"-DCMAKE_CUDA_FLAGS={cuda_flags}"]
+        if arch:
+            cmd.append(f"-DCMAKE_CUDA_ARCHITECTURES={arch}")
     else:
         if have:
             log(
@@ -283,6 +294,7 @@ def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc):
             "-B",
             build,
             f"-DCMAKE_CUDA_ARCHITECTURES={arch}",
+            f"-DCMAKE_CUDA_FLAGS={cuda_flags}",
         ]
         if nvcc:
             cmd.append(f"-DCMAKE_CUDA_COMPILER={nvcc}")
@@ -292,6 +304,18 @@ def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc):
     env = dict(os.environ, PWD=root)
     with open(os.path.join(log_dir, "configure.log"), "w") as f:
         return run(cmd, cwd=root, env=env, stdout=f, stderr=subprocess.STDOUT)
+
+
+DEVICE_FP128_FLAG = {
+    "auto": "",
+    "on": "-D_CCCL_FPMP_FP128_DEVICE_OPS=1 -D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1",
+    "off": "-DFPMP_SWEEP_FP128_REFERENCE=0",
+}
+
+
+def cuda_flags(a):
+    """CMAKE_CUDA_FLAGS of the benchmark build: --cuda-flags plus the device binary128 knob."""
+    return " ".join((a.cuda_flags + " " + DEVICE_FP128_FLAG[a.device_fp128]).split())
 
 
 def build(build_dir, log_dir, targets, jobs):
@@ -381,8 +405,16 @@ def compare(bench, out, baseline_args, compare_args):
     return run(cmd)
 
 
+# the directories both sides of a comparison take from this checkout: the benchmarks and the
+# tooling, and the shared sweep headers of the tests (the catalogue, the sweep, the reference)
+OVERLAY_DIRS = (
+    os.path.join("libcudacxx", "benchmarks"),
+    os.path.join("libcudacxx", "test", "support", "fpmp"),
+)
+
+
 def ref_tree(root, out, ref):
-    """A worktree of `ref` under out/ref/src with the current benchmarks directory overlaid."""
+    """A worktree of `ref` under out/ref/src with OVERLAY_DIRS of this checkout overlaid."""
     src = os.path.realpath(os.path.join(out, "ref", "src"))
     sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
     if os.path.exists(os.path.join(src, ".git")):
@@ -397,14 +429,16 @@ def ref_tree(root, out, ref):
             ["git", "-C", root, "worktree", "add", "-q", "--detach", src, sha],
             check=True,
         )
-    bench_dir = os.path.join("libcudacxx", "benchmarks")
-    shutil.rmtree(os.path.join(src, bench_dir), ignore_errors=True)
-    shutil.copytree(
-        os.path.join(root, bench_dir),
-        os.path.join(src, bench_dir),
-        ignore=shutil.ignore_patterns("__pycache__"),
+    for d in OVERLAY_DIRS:
+        shutil.rmtree(os.path.join(src, d), ignore_errors=True)
+        shutil.copytree(
+            os.path.join(root, d),
+            os.path.join(src, d),
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    log(
+        f"  [REF]  {ref} = {sha[:10]} at {src}, with the current {' and '.join(OVERLAY_DIRS)}"
     )
-    log(f"  [REF]  {ref} = {sha[:10]} at {src}, with the current libcudacxx/benchmarks")
     return src
 
 
@@ -413,7 +447,9 @@ def one_tree(root, out, build_dir, a, benches):
     os.makedirs(out, exist_ok=True)
     fams = {b: families(root, b, a.family) for b in benches}
     if not a.no_build:
-        if not configure(root, build_dir, out, a.arch, a.cmake, a.cpm_cache, a.nvcc):
+        if not configure(
+            root, build_dir, out, a.arch, a.cmake, a.cpm_cache, a.nvcc, cuda_flags(a)
+        ):
             return False
         targets = [
             BENCHMARKS[b]["prefix"] + f + ".base" for b in benches for f in fams[b]
@@ -455,6 +491,25 @@ def main():
     ap.add_argument(
         "--arch",
         help="CMAKE_CUDA_ARCHITECTURES: native for a new tree; an existing tree keeps its own unless given",
+    )
+    ap.add_argument(
+        "--device-fp128",
+        choices=sorted(DEVICE_FP128_FLAG),
+        default="auto",
+        help="whether the device runs binary128, where the sweep measures the double pairs "
+        "against it: auto (default) where every targeted architecture is compute capability "
+        "10.0 or later (the library's fp64mp2 math then computes in binary128 only if the build "
+        "opts in, -D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1 in --cuda-flags); on for an earlier "
+        "device with a toolchain that provides binary128 (-D_CCCL_FPMP_FP128_DEVICE_OPS=1 and "
+        "the intrinsics opt-in, with the toolchain's own flag in --cuda-flags); off keeps the "
+        "sweep on its double reference (-DFPMP_SWEEP_FP128_REFERENCE=0)",
+    )
+    ap.add_argument(
+        "--cuda-flags",
+        default="",
+        help="extra nvcc flags of the benchmark build (CMAKE_CUDA_FLAGS), written "
+        "--cuda-flags=-flag since they start with a dash; a tree configured with other flags "
+        "is configured again",
     )
     ap.add_argument("--gpu", help="CUDA_VISIBLE_DEVICES for the runs, a UUID is safest")
     ap.add_argument(

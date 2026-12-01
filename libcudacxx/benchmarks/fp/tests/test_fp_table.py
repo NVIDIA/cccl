@@ -22,7 +22,7 @@ HEADER = [
     "Accuracy{ct}",
     "Skipped",
     "u2",
-    "Bits",
+    "Path",
     "Check",
     "Worst at",
     "Regs",
@@ -40,7 +40,7 @@ ROWS = [
         "mid",
         "No",
         "6.0622",
-        "45",
+        "pair",
         "PASS",
         "0x1p+0",
         "16",
@@ -48,7 +48,7 @@ ROWS = [
         "",
     ],
     ["latency", "GPU", "div", "fp32mp2", "mid", "No", "", "", "", "", "", "", "50.0"],
-    # an fp64mp2 cell: no u2, no reference precision yet
+    # an fp64mp2 cell measured against double: no u2, no reference precision row
     [
         "throughput",
         "GPU",
@@ -57,7 +57,7 @@ ROWS = [
         "mid",
         "No",
         "-",
-        "51",
+        "double",
         "PASS",
         "0x1p+0",
         "26",
@@ -97,7 +97,6 @@ def test_merge_joins_the_rows_of_a_cell_and_drops_the_ct_suffix(rows):
     cell = rows[("div", "fp32mp2", "mid")]
     assert cell["Family"] == "arith"
     assert cell["u2"] == "6.0622"
-    assert cell["Bits"] == "45"
     assert cell["Check"] == "PASS"
     assert cell["Worst at"] == "0x1p+0"
     assert cell["Regs"] == "16"
@@ -110,7 +109,7 @@ def test_merge_joins_the_rows_of_a_cell_and_drops_the_ct_suffix(rows):
 def test_reference_rows_have_no_accuracy(rows):
     ref = rows[("div", "fp64", "-")]
     assert ref["Accuracy"] == "-"
-    assert ref["u2"] == ref["Bits"] == ref["Check"] == ref["Worst at"] == "-"
+    assert ref["u2"] == ref["Path"] == ref["Check"] == ref["Worst at"] == "-"
     assert ref["ev/clk/SM"] == "0.1"
     assert ref["clk/ev"] == "500.0"
     assert ref["SASS"] == 21

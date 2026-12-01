@@ -4,6 +4,14 @@ cccl_get_nvbench_helper()
 
 set(benches_root "${CMAKE_CURRENT_LIST_DIR}")
 
+# The fp benchmarks share their function catalogue and accuracy sweep with the fp accuracy
+# tests, through headers in the test support directory (fpmp/ops.h, fpmp/sampling.h), which
+# lit puts on every test's include path. To move the shared headers, change this one path.
+set(
+  libcudacxx_bench_shared_support_dir
+  "${CMAKE_CURRENT_LIST_DIR}/../test/support"
+)
+
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Release")
   set(message_type FATAL_ERROR)
   if (CCCL_ENABLE_CLANG_TIDY)
@@ -66,6 +74,10 @@ function(add_bench target_name bench_name bench_src)
   target_link_libraries(
     ${bench_target}
     PRIVATE libcudacxx::libcudacxx cccl.nvbench_helper nvbench::main
+  )
+  target_include_directories(
+    ${bench_target}
+    PRIVATE "${libcudacxx_bench_shared_support_dir}"
   )
 endfunction()
 

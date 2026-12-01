@@ -58,7 +58,7 @@ COLS = [
     "Type",
     "Accuracy",
     "u2",
-    "Bits",
+    "Path",
     "Check",
     "ev/clk/SM",
     "Gain tp",
@@ -261,11 +261,11 @@ def merge(exe, csv_path, rows):
                 row["ev/clk/SM"] = r.get("ev/clk/SM", "")
                 if bench == "throughput":
                     row["u2"] = r.get("u2", "")
-                    row["Bits"] = r.get("Bits", "")
+                    row["Path"] = r.get("Path", "")
                     row["Check"] = r.get("Check", "")
                     row["Worst at"] = r.get("Worst at", "")
                 else:  # the reference has no accuracy to measure
-                    row["u2"] = row["Bits"] = row["Check"] = row["Worst at"] = "-"
+                    row["u2"] = row["Path"] = row["Check"] = row["Worst at"] = "-"
             elif bench in ("latency", "ref_latency"):
                 row["clk/ev"] = r.get("clk/ev", "")
             row["SASS"] = sass.get(key, "")
