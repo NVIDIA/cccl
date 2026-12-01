@@ -135,12 +135,78 @@ _CCCL_KERNEL_ATTRIBUTES void __generate(
   }
 }
 
+// All threads in the block participate. Each lane returns the total for its bin;
+// the caller decides how to publish or reserve that count.
+template <class _GetBin>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE _IndexT
+__block_bin_total(_IndexT __tile, _IndexT __stride, _IndexT __count, _GetBin __get_bin)
+{
+  // Inactive lanes vote into a private bin that callers never publish.
+  constexpr auto __padding_bin   = __max_shared_bins;
+  using _Histogram _CCCL_NODEBUG = CUB_NS_QUALIFIER::
+    BlockHistogram<unsigned, __threads_per_block, 1, __max_shared_bins + 1, CUB_NS_QUALIFIER::BLOCK_HISTO_ATOMIC>;
+  __shared__ typename _Histogram::TempStorage __storage;
+  __shared__ ::cuda::std::uint32_t __local_counts[__max_shared_bins + 1];
+  _Histogram __histogram{__storage};
+
+  // Bound the 32-bit shared counters even when every item hits the same bin.
+  constexpr unsigned __tiles_per_batch = 256;
+  _IndexT __total                      = 0;
+
+  while (__tile < __count)
+  {
+    __histogram.InitHistogram(__local_counts);
+    __syncthreads();
+    for (unsigned __j = 0; __j < __tiles_per_batch && __tile < __count; ++__j, __tile += __stride)
+    {
+      const auto __i      = __tile + threadIdx.x;
+      unsigned __items[1] = {__i < __count ? __get_bin(__i) : __padding_bin};
+
+      // The atomic specialization does not reuse temporary storage between tiles.
+      __histogram.Composite(__items, __local_counts);
+    }
+    __syncthreads();
+    __total += __local_counts[threadIdx.x];
+    if (__tile < __count)
+    {
+      __syncthreads();
+    }
+  }
+  return __total;
+}
+
+template <class _Tp, class _Bin>
+struct _StoreDestination
+{
+  const _Record<_Tp>* __records_;
+  _IndexT* __destinations_;
+  _Bin __bin_;
+
+  [[nodiscard]] _CCCL_DEVICE_API unsigned operator()(_IndexT __i)
+  {
+    const auto __dest = __bin_(__records_[__i].__hash_);
+
+    __destinations_[__i] = __dest;
+    return static_cast<unsigned>(__dest);
+  }
+};
+
+struct _ReadDestination
+{
+  const _IndexT* __destinations_;
+
+  [[nodiscard]] _CCCL_DEVICE_API unsigned operator()(_IndexT __i) const
+  {
+    return static_cast<unsigned>(__destinations_[__i]);
+  }
+};
+
 template <class _Tp, class _Bin>
 _CCCL_KERNEL_ATTRIBUTES void __count(
   const _Record<_Tp>* __records, _IndexT __count, _Bin __bin, _IndexT __bins, _IndexT* __counts, _IndexT* __destinations)
 {
   const auto __stride = _IndexT{blockDim.x} * gridDim.x;
-  auto __tile         = _IndexT{blockIdx.x} * blockDim.x;
+  const auto __tile   = _IndexT{blockIdx.x} * blockDim.x;
 
   if (__bins <= __max_shared_bins)
   {
@@ -149,43 +215,9 @@ _CCCL_KERNEL_ATTRIBUTES void __count(
       return;
     }
 
-    // __launch uses __threads_per_block threads. Every lane participates in each tile,
-    // including inactive lanes, which vote into a private padding bin instead of a real bin.
-    constexpr auto __padding_bin = __max_shared_bins;
-    using _Histogram             = CUB_NS_QUALIFIER::
-      BlockHistogram<unsigned, __threads_per_block, 1, __max_shared_bins + 1, CUB_NS_QUALIFIER::BLOCK_HISTO_ATOMIC>;
-    __shared__ typename _Histogram::TempStorage __storage;
-    __shared__ ::cuda::std::uint32_t __local_counts[__max_shared_bins + 1];
-    _Histogram __histogram{__storage};
+    const auto __total =
+      __block_bin_total(__tile, __stride, __count, _StoreDestination<_Tp, _Bin>{__records, __destinations, __bin});
 
-    // Cap each batch at 65,536 votes, even for a single hot bin. One 64-bit total per thread
-    // preserves the single global update per nonempty bin per block.
-    constexpr unsigned __tiles_per_batch = 256;
-    _IndexT __total                      = 0;
-    while (__tile < __count)
-    {
-      __histogram.InitHistogram(__local_counts);
-      __syncthreads();
-      for (unsigned __j = 0; __j < __tiles_per_batch && __tile < __count; ++__j, __tile += __stride)
-      {
-        unsigned __items[1] = {__padding_bin};
-        const auto __i      = __tile + threadIdx.x;
-        if (__i < __count)
-        {
-          const auto __dest   = __bin(__records[__i].__hash_);
-          __destinations[__i] = __dest;
-          __items[0]          = static_cast<unsigned>(__dest);
-        }
-        // The atomic specialization does not reuse temporary storage between tiles.
-        __histogram.Composite(__items, __local_counts);
-      }
-      __syncthreads();
-      __total += __local_counts[threadIdx.x];
-      if (__tile < __count)
-      {
-        __syncthreads();
-      }
-    }
     if (threadIdx.x < __bins && __total != 0)
     {
       ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__atomic_add(__counts + threadIdx.x, __total);
@@ -219,42 +251,13 @@ _CCCL_KERNEL_ATTRIBUTES void __pack(
 
   if (__bins <= __max_shared_bins)
   {
-    auto __tile = __start;
-    if (__tile >= __count)
+    if (__start >= __count)
     {
       return;
     }
 
-    // __launch uses __threads_per_block threads; inactive lanes vote into a private bin.
-    constexpr auto __padding_bin = __max_shared_bins;
-    using _Histogram             = CUB_NS_QUALIFIER::
-      BlockHistogram<unsigned, __threads_per_block, 1, __max_shared_bins + 1, CUB_NS_QUALIFIER::BLOCK_HISTO_ATOMIC>;
-    __shared__ typename _Histogram::TempStorage __storage;
-    __shared__ ::cuda::std::uint32_t __local_counts[__max_shared_bins + 1];
-    _Histogram __histogram{__storage};
+    const auto __total = __block_bin_total(__start, __stride, __count, _ReadDestination{__destinations});
 
-    // Limit each shared counter to 65,536 votes per batch, even for a single hot bin.
-    // Accumulate in 64 bits so each block still reserves one range per nonempty bin.
-    constexpr unsigned __tiles_per_batch = 256;
-    _IndexT __total                      = 0;
-    while (__tile < __count)
-    {
-      __histogram.InitHistogram(__local_counts);
-      __syncthreads();
-      for (unsigned __j = 0; __j < __tiles_per_batch && __tile < __count; ++__j, __tile += __stride)
-      {
-        const auto __i      = __tile + threadIdx.x;
-        unsigned __items[1] = {__i < __count ? static_cast<unsigned>(__destinations[__i]) : __padding_bin};
-        // The atomic specialization does not reuse temporary storage between tiles.
-        __histogram.Composite(__items, __local_counts);
-      }
-      __syncthreads();
-      __total += __local_counts[threadIdx.x];
-      if (__tile < __count)
-      {
-        __syncthreads();
-      }
-    }
     if (threadIdx.x < __bins && __total != 0)
     {
       __positions[threadIdx.x] =
