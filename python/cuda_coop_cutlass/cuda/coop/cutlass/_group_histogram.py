@@ -59,6 +59,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import _snapshot_readable_payload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
@@ -238,8 +239,8 @@ def histogram(
     bins = normalize_positive_int("bins", bins)
     bins_per_thread = normalize_positive_int("bins_per_thread", bins_per_thread)
     algorithm = normalize_histogram_algorithm(algorithm)
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("histogram temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage("histogram", temp_storage)
     samples = _snapshot_readable_payload(
         samples, name="samples", primitive="histogram"
     )

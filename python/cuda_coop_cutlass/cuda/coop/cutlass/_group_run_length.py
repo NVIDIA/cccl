@@ -84,6 +84,7 @@ from ._typing import (
     NumericScalar,
     ReadableThreadDataLike,
 )
+from ._validation import _validate_temp_storage
 
 _LengthT = TypeVar("_LengthT", bound=IntegralScalar)
 
@@ -116,8 +117,8 @@ def _decode(
         raise NotImplementedError(
             f"{primitive} requires a complete this_block() group"
         )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(f"{primitive} temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     values = _snapshot_readable_payload(
         run_values, name="run_values", primitive=primitive
     )

@@ -120,6 +120,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike, CompilerScalarLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData, _snapshot_readable_payload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
@@ -211,10 +212,8 @@ def _sort(
                 f"cuda.coop.cutlass.{primitive} {name} must be "
                 "a compile-time bool"
             )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            "cuda.coop.cutlass radix temp_storage must be TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     keys = _input(keys, "keys", primitive)
     if values is not None:
         values = _input(values, "values", primitive)

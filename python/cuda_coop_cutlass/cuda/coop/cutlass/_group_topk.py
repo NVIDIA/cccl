@@ -114,6 +114,7 @@ from ._typing import (
     NumericScalar,
     ReadableThreadDataLike,
 )
+from ._validation import _validate_temp_storage
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
 
@@ -137,8 +138,8 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
         raise NotImplementedError(
             "TopK supports only complete this_block() groups"
         )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("TopK temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     keys = _snapshot_readable_payload(keys, name="keys", primitive=primitive)
     if values is not None:
         values = _snapshot_readable_payload(

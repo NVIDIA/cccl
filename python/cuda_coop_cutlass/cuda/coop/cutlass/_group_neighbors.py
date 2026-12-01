@@ -100,6 +100,7 @@ from ._typing import (
     NumericScalar,
     ReadableThreadDataLike,
 )
+from ._validation import _validate_temp_storage
 
 _T = TypeVar("_T", bound=NumericScalar)
 
@@ -138,11 +139,8 @@ def _neighbors(
         predecessor=tile_predecessor_item is not None,
         successor=tile_successor_item is not None,
     )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} temp_storage must be "
-            "CUTLASS TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage(operation, temp_storage)
     values = _snapshot_readable_payload(
         values, name="values", primitive=operation
     )
