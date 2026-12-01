@@ -23,7 +23,6 @@
 #include <cuda/__container/simple_vector.h>
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
-#include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__functional/operations.h>
@@ -273,12 +272,11 @@ _CCCL_HOST_API void __execute(
   static_assert(::cuda::std::is_integral_v<::cuda::std::ranges::range_value_t<_SizeRange>>,
                 "Shuffle sizes must be integers");
 
-  constexpr _IndexT __coarse_bins_per_rank    = 1024;
-  constexpr _IndexT __target_items_per_bucket = 8;
-  constexpr _IndexT __min_buckets             = 1;
-  constexpr _IndexT __max_buckets             = ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max();
-  constexpr _IndexT __max_local_reorder_bins  = 16384;
-  const auto __num_local                      = ::cuda::std::ranges::size(__comms);
+  constexpr _IndexT __coarse_bins_per_rank   = 1024;
+  constexpr _IndexT __buckets_per_item       = 2;
+  constexpr _IndexT __max_buckets            = ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max();
+  constexpr _IndexT __max_local_reorder_bins = 16384;
+  const auto __num_local                     = ::cuda::std::ranges::size(__comms);
 
   if (__num_local == 0)
   {
@@ -337,7 +335,8 @@ _CCCL_HOST_API void __execute(
     return;
   }
 
-  const auto __buckets      = ::cuda::std::clamp(__total / __target_items_per_bucket, __min_buckets, __max_buckets);
+  // Saturate before multiplying; the hash keys are 32-bit.
+  const auto __buckets = __total > __max_buckets / __buckets_per_item ? __max_buckets : __total * __buckets_per_item;
   const auto __coarse_width = (__buckets - 1) / __coarse_bins + 1;
 
   for (auto&& [__comm, __state, __input] : ::cuda::std::ranges::views::zip(__comms, __states, __inputs))

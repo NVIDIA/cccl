@@ -14,6 +14,10 @@ sampling of all permutations or repeatable ordering for a fixed seed.
 Construction uses atomic reservations whose ordering can vary between executions.
 Its output is not specified to match ``thrust::shuffle``.
 
+For a nonempty permutation of ``N`` elements across all ranks, the implementation
+uses ``2 * N`` fine hash buckets, capped at the largest 32-bit unsigned value.
+The coarse bins used for planning communication are unchanged.
+
 Calling convention
 ------------------
 
