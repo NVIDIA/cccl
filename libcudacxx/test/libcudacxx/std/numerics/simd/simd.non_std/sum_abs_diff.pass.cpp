@@ -138,6 +138,8 @@ TEST_FUNC constexpr bool test()
 
   test_type<signed char>();
   test_type<unsigned char>();
+  test_type<short>();
+  test_type<unsigned short>();
 
   test_integer_limits<short>();
   test_integer_limits<unsigned>();
