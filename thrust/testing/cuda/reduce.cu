@@ -5,6 +5,7 @@
 #include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/iterator>
+#include <cuda/std/cstdint>
 
 #include <cstddef>
 
@@ -99,6 +100,31 @@ TEST_CASE("TestReduceCudaStreamsSync", "[reduce]")
 TEST_CASE("TestReduceCudaStreamsNoSync", "[reduce]")
 {
   test_reduce_cuda_streams(thrust::cuda::par_nosync);
+}
+
+// par_nosync allocates its temporary storage with cudaMallocAsync. With the default pool's release threshold of 0,
+// every synchronization gives the freed storage back to the driver and the next call has to map it again, which
+// halved the bandwidth of a repeated reduction (https://github.com/NVIDIA/cccl/issues/6559). libcu++ raises a zero
+// threshold the first time it hands out the default pool; par_nosync should get that policy too.
+TEST_CASE("TestReduceNoSyncRaisesDefaultPoolReleaseThreshold", "[reduce]")
+{
+  int device{};
+  REQUIRE(cudaSuccess == cudaGetDevice(&device));
+  int pools_supported{};
+  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&pools_supported, cudaDevAttrMemoryPoolsSupported, device));
+  if (!pools_supported)
+  {
+    return;
+  }
+
+  thrust::device_vector<int> v(1 << 20, 1);
+  REQUIRE(thrust::reduce(thrust::cuda::par_nosync, v.begin(), v.end()) == (1 << 20));
+
+  cudaMemPool_t pool{};
+  REQUIRE(cudaSuccess == cudaDeviceGetDefaultMemPool(&pool, device));
+  cuda::std::uint64_t threshold{};
+  REQUIRE(cudaSuccess == cudaMemPoolGetAttribute(pool, cudaMemPoolAttrReleaseThreshold, &threshold));
+  CHECK(threshold != 0);
 }
 
 #ifdef THRUST_RDC_ENABLED
