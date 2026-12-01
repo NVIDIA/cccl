@@ -36,6 +36,7 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/arch_traits.h>
+#include <cuda/std/__algorithm/all_of.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -71,19 +72,16 @@ template <typename Key, typename PolicySelector = policy_selector<Key>>
 template <typename Key, typename PolicySelector = policy_selector<Key>>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr bool can_use_lrb_on_all_targets()
 {
-#if _CCCL_CUDA_COMPILATION()
+// Without an architecture list (for example under NVRTC, which defines neither macro), the target list falls back to
+// every known architecture. LRB is not selected then, because the real targets are unknown.
+#if _CCCL_CUDA_COMPILATION() && (defined(__CUDA_ARCH_LIST__) || defined(NV_TARGET_SM_INTEGER_LIST))
   constexpr auto target_ccs = ::cuda::__target_compute_capabilities();
-  for (const auto cc : target_ccs)
-  {
-    if (!can_use_lrb<Key, PolicySelector>(cc))
-    {
-      return false;
-    }
-  }
-  return true;
-#else // ^^^ _CCCL_CUDA_COMPILATION() ^^^ / vvv !_CCCL_CUDA_COMPILATION() vvv
+  return ::cuda::std::all_of(target_ccs.begin(), target_ccs.end(), [](::cuda::compute_capability cc) {
+    return can_use_lrb<Key, PolicySelector>(cc);
+  });
+#else // ^^^ known architecture list ^^^ / vvv no known architecture list vvv
   return false;
-#endif // ^^^ !_CCCL_CUDA_COMPILATION() ^^^
+#endif // ^^^ no known architecture list ^^^
 }
 
 #ifdef CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
