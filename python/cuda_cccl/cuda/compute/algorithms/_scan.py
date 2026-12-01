@@ -47,7 +47,6 @@ class _Scan(Serializable):
         "op_cccl",
         "init_kind",
         "force_inclusive",
-        "loaded_build_result",
         "device_scan_fn",
         # Perf cache; see _Reduce.__slots__ for rationale. init_value isn't
         # cached this way -- same reason h_init isn't: it's mutable.
@@ -115,8 +114,7 @@ class _Scan(Serializable):
         # Compile the op with value types
         self.op_cccl = op.compile((value_type, value_type), value_type)
 
-        # loaded_build_result / device_scan_fn are bound lazily on the first
-        # __call__ (see _bind_device_scan_fn).
+        # The compute method is bound lazily on the first __call__.
         self._last_loaded_build_result = None
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceScanBuildResult,
@@ -144,33 +142,29 @@ class _Scan(Serializable):
         # where this cache is otherwise initialized.
         self._last_loaded_build_result = None
 
-    def _bind_device_scan_fn(self) -> None:
+    def _bind_device_scan_fn(self, loaded_build_result) -> None:
         # Derived from force_inclusive + init_kind, from the loaded build result (not
         # serialized as a function); bound at __call__ once resolve_build_result picks
         # + loads the current device's build result.
         #
         # Perf: skip re-deriving when loaded_build_result's identity is
         # unchanged (see _Reduce._bind_device_reduce_fn).
-        if self.loaded_build_result is self._last_loaded_build_result:
+        if loaded_build_result is self._last_loaded_build_result:
             return
         match (self.force_inclusive, self.init_kind):
             case (True, _bindings.InitKind.FUTURE_VALUE_INIT):
-                self.device_scan_fn = (
-                    self.loaded_build_result.compute_inclusive_future_value
-                )
+                self.device_scan_fn = loaded_build_result.compute_inclusive_future_value
             case (True, _bindings.InitKind.VALUE_INIT):
-                self.device_scan_fn = self.loaded_build_result.compute_inclusive
+                self.device_scan_fn = loaded_build_result.compute_inclusive
             case (True, _bindings.InitKind.NO_INIT):
-                self.device_scan_fn = self.loaded_build_result.compute_inclusive_no_init
+                self.device_scan_fn = loaded_build_result.compute_inclusive_no_init
             case (False, _bindings.InitKind.FUTURE_VALUE_INIT):
-                self.device_scan_fn = (
-                    self.loaded_build_result.compute_exclusive_future_value
-                )
+                self.device_scan_fn = loaded_build_result.compute_exclusive_future_value
             case (False, _bindings.InitKind.VALUE_INIT):
-                self.device_scan_fn = self.loaded_build_result.compute_exclusive
+                self.device_scan_fn = loaded_build_result.compute_exclusive
             case (False, _bindings.InitKind.NO_INIT):
                 raise ValueError("Exclusive scan with No init value is not supported")
-        self._last_loaded_build_result = self.loaded_build_result
+        self._last_loaded_build_result = loaded_build_result
 
     def __call__(
         self,
@@ -191,10 +185,10 @@ class _Scan(Serializable):
         """
         # Select (and lazily load) the current device's build result, then bind the
         # derived compute fn from it.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
-        self._bind_device_scan_fn()
+        self._bind_device_scan_fn(loaded_build_result)
 
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)

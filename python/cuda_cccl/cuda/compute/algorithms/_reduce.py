@@ -50,7 +50,6 @@ class _Reduce(Serializable):
         "op_cccl",
         "init_kind",
         "build_results",
-        "loaded_build_result",
         "device_reduce_fn",
         # Perf cache, keyed by identity (strong ref, so no GC-reuse false
         # positives). h_init isn't cached this way: it's mutable, and
@@ -119,8 +118,7 @@ class _Reduce(Serializable):
         # Compile the op with value types
         self.op_cccl = op.compile((value_type, value_type), value_type)
 
-        # loaded_build_result / device_reduce_fn are bound lazily on the first
-        # __call__ (see _bind_device_reduce_fn).
+        # The compute method is bound lazily on the first __call__.
         self._last_loaded_build_result = None
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceReduceBuildResult,
@@ -150,22 +148,19 @@ class _Reduce(Serializable):
         # _bind_device_reduce_fn reads it.
         self._last_loaded_build_result = None
 
-    def _bind_device_reduce_fn(self) -> None:
+    def _bind_device_reduce_fn(self, loaded_build_result) -> None:
         # Derived from the loaded build result (not serialized); bound at __call__
         # once resolve_build_result picks + loads the current device's build result.
         # compute() handles both init kinds: it ignores h_init for NO_INIT builds.
         # Perf: device_reduce_fn depends only on loaded_build_result's
         # identity, so skip re-deriving it when that's unchanged.
-        if self.loaded_build_result is self._last_loaded_build_result:
+        if loaded_build_result is self._last_loaded_build_result:
             return
-        if (
-            Determinism(self.loaded_build_result.determinism)
-            is Determinism.NOT_GUARANTEED
-        ):
-            self.device_reduce_fn = self.loaded_build_result.compute_nondeterministic
+        if Determinism(loaded_build_result.determinism) is Determinism.NOT_GUARANTEED:
+            self.device_reduce_fn = loaded_build_result.compute_nondeterministic
         else:
-            self.device_reduce_fn = self.loaded_build_result.compute
-        self._last_loaded_build_result = self.loaded_build_result
+            self.device_reduce_fn = loaded_build_result.compute
+        self._last_loaded_build_result = loaded_build_result
 
     def __call__(
         self,
@@ -184,10 +179,10 @@ class _Reduce(Serializable):
         """
         # Select (and lazily load) the current device's build result, then bind the
         # derived compute fn from it.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
-        self._bind_device_reduce_fn()
+        self._bind_device_reduce_fn(loaded_build_result)
 
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
