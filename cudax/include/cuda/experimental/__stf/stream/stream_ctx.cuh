@@ -527,9 +527,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)

@@ -645,8 +645,10 @@ protected:
     ::std::mutex ctx_resources_mutex;
 
   public:
-    // Release context resources using the provided stream
-    void release_ctx_resources(cudaStream_t stream)
+    // Release context resources using the provided stream. A release that fails (the stream cannot
+    // be synchronized, the callback cannot be enqueued) is not something a caller can recover from:
+    // it aborts.
+    void release_ctx_resources(cudaStream_t stream) noexcept
     {
       // A blocking release waits for the work of the context, and that work (a host task) must
       // not wait for the lock in turn: resources are only released outside the lock. Resources
@@ -659,19 +661,19 @@ protected:
           if (ctx_resources.empty())
           {
             // Nothing to release: this only marks the set of the context as released
-            ctx_resources.release(stream);
+            ON_THROW(abort)
+            {
+              ctx_resources.release(stream);
+            };
             return;
           }
           pending = ctx_resources.export_resources();
         }
 
-        SCOPE(fail)
+        ON_THROW(abort)
         {
-          // What could not be released stays with the context, so the release can be retried
-          auto guard = ::std::scoped_lock(ctx_resources_mutex);
-          ctx_resources.import_resources(mv(pending));
+          pending.release(stream);
         };
-        pending.release(stream);
       }
     }
 
