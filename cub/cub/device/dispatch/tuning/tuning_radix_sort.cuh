@@ -2538,7 +2538,7 @@ struct policy_selector
 static_assert(radix_sort_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-template <typename KeyT, typename ValueT, typename OffsetT>
+template <typename KeyT, typename ValueT, typename OffsetT, bool IsNumItemsDeferred = false>
 struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const -> RadixSortPolicy
@@ -2548,7 +2548,13 @@ struct policy_selector_from_types
       ::cuda::std::is_same_v<ValueT, NullType> ? 0 : int{sizeof(ValueT)},
       int{sizeof(OffsetT)},
       classify_type<KeyT>};
-    return policies(cc);
+    auto policy = policies(cc);
+    if (IsNumItemsDeferred)
+    {
+      // Only onesweep supports a deferred number of items
+      policy.algorithm = RadixSortAlgorithm::onesweep;
+    }
+    return policy;
   }
 };
 } // namespace detail::radix_sort

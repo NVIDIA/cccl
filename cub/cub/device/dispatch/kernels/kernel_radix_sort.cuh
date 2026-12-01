@@ -25,6 +25,7 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/constant.cuh>
+#include <cub/detail/deferred_parameter.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
@@ -38,6 +39,7 @@
 
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -340,8 +342,8 @@ __launch_bounds__(int(AltDigitBits ? _CUB::detail::current_policy<PolicySelector
  * @param[in] d_values_out
  *   Output values buffer
  *
- * @param[in] num_items
- *   Total number of input data items
+ * @param[in] kernel_num_items
+ *   Total number of input data items, or the source of a deferred number of items that is read on the device
  *
  * @param[in] current_bit
  *   Bit position of current radix digit
@@ -354,18 +356,21 @@ template <typename PolicySelector,
           typename KeyT,
           typename ValueT,
           typename OffsetT,
-          typename DecomposerT = identity_decomposer_t>
+          typename DecomposerT     = identity_decomposer_t,
+          typename KernelNumItemsT = OffsetT>
 __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().single_tile.threads_per_block, 1)
   _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortSingleTileKernel(
     const KeyT* const d_keys_in,
     KeyT* const d_keys_out,
     const ValueT* const d_values_in,
     ValueT* const d_values_out,
-    OffsetT num_items,
+    const KernelNumItemsT kernel_num_items,
     const int current_bit,
     const int end_bit,
     const DecomposerT decomposer = {})
 {
+  OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
+
   // Constants
   static constexpr RadixSortPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   static constexpr int BLOCK_THREADS      = policy.single_tile.threads_per_block;
@@ -475,17 +480,20 @@ template <typename PolicySelector,
           SortOrder Order,
           typename KeyT,
           typename OffsetT,
-          typename DecomposerT = identity_decomposer_t>
+          typename DecomposerT     = identity_decomposer_t,
+          typename KernelNumItemsT = OffsetT>
 _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   _CUB::detail::current_policy<PolicySelector>()
     .histogram.threads_per_block) void DeviceRadixSortHistogramKernel(OffsetT* const d_bins_out,
                                                                       const KeyT* const d_keys_in,
-                                                                      const OffsetT num_items,
+                                                                      const KernelNumItemsT kernel_num_items,
                                                                       const int start_bit,
                                                                       const int end_bit,
                                                                       const DecomposerT decomposer = {})
 {
   static constexpr RadixSortHistogramPolicy policy = _CUB::detail::current_policy<PolicySelector>().histogram;
+  // The grid size does not depend on the number of items, so a deferred number of items needs no surplus blocks
+  const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
 
   using HistogramPolicyT = detail::agent_radix_sort_histogram_policy<
     policy.threads_per_block,
@@ -522,14 +530,46 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortInitKernel(
   }
 }
 
+//! Kernel argument for the number of items of a onesweep portion when the total number of items is deferred. The
+//! portion covers the items in ``[portion_offset, portion_offset + max_portion_num_items)`` that lie below the total
+//! number of items, which is read on the device.
+template <typename KernelNumItemsT, typename OffsetT, typename PortionOffsetT>
+struct deferred_portion_num_items
+{
+  KernelNumItemsT kernel_num_items;
+  OffsetT portion_offset;
+  PortionOffsetT max_portion_num_items;
+};
+
+template <typename PortionOffsetT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE PortionOffsetT
+portion_num_items_from_device(const PortionOffsetT portion_num_items) noexcept
+{
+  return portion_num_items;
+}
+
+template <typename PortionOffsetT, typename KernelNumItemsT, typename OffsetT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE PortionOffsetT portion_num_items_from_device(
+  const deferred_portion_num_items<KernelNumItemsT, OffsetT, PortionOffsetT> portion) noexcept
+{
+  const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(portion.kernel_num_items);
+  if (num_items <= portion.portion_offset)
+  {
+    return PortionOffsetT{0};
+  }
+  return static_cast<PortionOffsetT>(
+    (::cuda::std::min) (num_items - portion.portion_offset, static_cast<OffsetT>(portion.max_portion_num_items)));
+}
+
 template <typename PolicySelector,
           SortOrder Order,
           typename KeyT,
           typename ValueT,
           typename OffsetT,
           typename PortionOffsetT,
-          typename AtomicOffsetT = PortionOffsetT,
-          typename DecomposerT   = identity_decomposer_t>
+          typename AtomicOffsetT   = PortionOffsetT,
+          typename DecomposerT     = identity_decomposer_t,
+          typename KernelNumItemsT = PortionOffsetT>
 _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().onesweep.threads_per_block)
   DeviceRadixSortOnesweepKernel(
     AtomicOffsetT* const d_lookback,
@@ -540,11 +580,13 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
     const KeyT* const d_keys_in,
     ValueT* const d_values_out,
     const ValueT* const d_values_in,
-    const PortionOffsetT num_items,
+    const KernelNumItemsT kernel_num_items,
     const int current_bit,
     const int num_bits,
     const DecomposerT decomposer = {})
 {
+  const PortionOffsetT num_items =
+    _CUB::detail::radix_sort::portion_num_items_from_device<PortionOffsetT>(kernel_num_items);
   static constexpr RadixSortOnesweepPolicy policy = _CUB::detail::current_policy<PolicySelector>().onesweep;
   // The digit offsets computed by the histogram and exclusive sum kernels must use the same digits as this kernel
   static_assert(policy.radix_bits == _CUB::detail::current_policy<PolicySelector>().histogram.radix_bits,
@@ -584,7 +626,40 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
     current_bit,
     num_bits,
     decomposer);
+
+  // The grid is sized for the upper bound of a deferred number of items. Surplus blocks claimed a tile past the end
+  // of the portion and have nothing to do. No other block waits for the lookback entries of such a tile.
+  if constexpr (!::cuda::std::is_same_v<KernelNumItemsT, PortionOffsetT>)
+  {
+    if (agent.block_idx * AgentT::TILE_ITEMS >= num_items)
+    {
+      return;
+    }
+  }
+
   agent.Process();
+}
+
+//! Copies a deferred number of keys and values. A storing sort without any bits to sort has to copy its input to the
+//! output. The host cannot copy a deferred number of items, so the copy runs on the device.
+template <typename KeyT, typename ValueT, typename OffsetT, typename KernelNumItemsT>
+_CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortCopyKernel(
+  const KeyT* const d_keys_in,
+  KeyT* const d_keys_out,
+  [[maybe_unused]] const ValueT* const d_values_in,
+  [[maybe_unused]] ValueT* const d_values_out,
+  const KernelNumItemsT kernel_num_items)
+{
+  const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
+  const OffsetT stride    = static_cast<OffsetT>(blockDim.x) * gridDim.x;
+  for (OffsetT idx = (static_cast<OffsetT>(blockIdx.x) * blockDim.x) + threadIdx.x; idx < num_items; idx += stride)
+  {
+    d_keys_out[idx] = d_keys_in[idx];
+    if constexpr (!::cuda::std::is_same_v<ValueT, NullType>)
+    {
+      d_values_out[idx] = d_values_in[idx];
+    }
+  }
 }
 
 /**
