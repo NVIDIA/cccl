@@ -2,7 +2,10 @@
 
 NVBench benchmarks of the `cuda/fp` component. `fpmp/` covers the multi-precision pair types
 (`cuda::fp32mp2`, `cuda::fp64mp2`) and their math library; one file per function family, one
-executable per file:
+executable per file. The functions themselves, their reference expressions, accuracy ranges and
+performance inputs live in a catalogue shared with the accuracy tests,
+`libcudacxx/test/support/fpmp/ops.h`, next to the accuracy sweep they share,
+`libcudacxx/test/support/fpmp/sampling.h`; a family file only registers its list:
 
 | target | functions |
 |---|---|
@@ -31,18 +34,36 @@ time the reference precision over `Func{ct}` alone:
   evaluation, at the same measured clock.
 - **ref_throughput, ref_latency**: the same chains on the reference precision, the double
   expression of the declaration on a `double` (Type `fp64`), which is what fp32mp2 stands in for
-  on a device whose fp64 rate is low. fp64mp2 would be compared with binary128, which the device
-  does not have yet. The table turns them into **Gain tp** (the cell's `ev/clk/SM` over the
+  on a device whose fp64 rate is low. fp64mp2 has no reference-precision row: binary128 on the
+  device is emulated and no yardstick. The table turns them into **Gain tp** (the cell's `ev/clk/SM` over the
   reference's) and **Gain lat** (the reference's `clk/ev` over the cell's): both above 1 when the
   pair is faster than the reference precision.
-- **u2**: the maximum relative error over 2^20 random normalized pairs against a double reference,
-  in units of u² = 2^-48, the fp32mp2 pair's own half-ulp (the unit of the fpmp error-bounds page).
-  The fp64mp2 types would need a binary128 reference, which the device does not have yet: they are
-  checked against double, show `-` here and cap `Bits` at 53.
-- **Bits**: -log2 of that maximum relative error.
+- **u2**: the maximum relative error over random normalized pairs, in units of the pair's own
+  u² (2^-48 for fp32mp2, the unit of the fpmp error-bounds page; 2^-106 for fp64mp2). fp32mp2 is
+  measured against the CUDA double library over 2^20 pairs; fp64mp2 against binary128 over 2^16
+  pairs (`FPMP_SWEEP_LOG2_SAMPLES_FP128`; binary128 is emulated) where the device has it, which
+  CUDA 13 provides on compute capability 10.0 and later: the native `__nv_fp128_*` functions, and
+  for the ones CUDA lacks (atan2, cbrt, rsqrt, rhypot, sinpi, cospi, the erf family) compositions
+  and series of `libcudacxx/test/support/fpmp/ref_math.h`, validated against mpmath by
+  `libcudacxx/benchmarks/fp/fp_ref_check.py`. On an earlier device fp64mp2 is measured against
+  double, which sees its gross errors only: the column shows `-` there. It also shows `-` for an
+  fp64mp2 function the library computes in double by design in the build: its fp64mp2 math
+  (other than its pair algorithms: the arithmetic, the roots, hypot and the rounding functions)
+  goes through double unless the device has binary128 and the build opts into CUDA's binary128
+  intrinsics (`-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`), and atan2, rcbrt, sinpi, cospi and its
+  erf family do so on every path for now. Such a function is checked against the double library at the same rounded
+  argument, where a double-level result has no u² worth tracking (against binary128 its error
+  near a zero of the function would be the argument's rounding, not the function's).
+- **Path**: the implementation the cell measures: `pair` (a pair algorithm; every fp32mp2 cell),
+  `binary128` (the library's binary128 path for fp64mp2 math, see above) or `double` (an fp64mp2
+  function computed in double at the rounded argument). A `binary128` cell is gated softly by the
+  tests and the comparison: its error is half a u², emulated binary128 rounded to the pair, which
+  a dedicated pair kernel replacing the path is faster than and not meant to reach, so a cell that
+  got worse than such a baseline is reported, not failed, until the function joins the pair list
+  of `ops.h` and gets a baseline of its own.
 - **Check**: a rough verdict on that error with the thresholds of the cccl-fpdev ts/fpmp suite:
   `FAIL` above 1e-7 for fp32mp2 (the extended precision is gone) and above 1e-15 for fp64mp2,
-  `WARN` above 1e-13 for fp32mp2 (the fp64mp2 WARN level, 1e-28, needs the binary128 reference),
+  `WARN` above 1e-13 for fp32mp2 and above 1e-28 for fp64mp2 (with the binary128 reference),
   `PASS` otherwise; a result that is not finite where the reference is finite also fails. The
   check catches a broken function; a regression below these levels shows in `u2` between runs.
 - **Regs**: registers per thread of the chain kernel.
@@ -50,8 +71,15 @@ time the reference precision over `Func{ct}` alone:
   hexadecimal floats (`0x1.8p+1`, exact; in the CSV and JSON only), to see where an accuracy
   change comes from.
 
-The CUDA double math library is accurate to a few ulps of a double, which is about a tenth of a
-u²: the accuracy column is for tracking regressions, not for the last digit of the specification.
+The CUDA double math library is accurate to a few ulps of a double, about a tenth of a float
+pair's u²; the binary128 reference is within 1e-33 everywhere, a tenth of a double pair's u²: the
+accuracy column is for tracking regressions, not for the last digit of the specification. The
+library is measured as the build configures it: its fp64mp2 math functions compute in binary128
+where the device has it and the build opts into CUDA's intrinsics, and go through double
+elsewhere, where they have no extended precision (which a double reference cannot see either).
+A toolchain that provides binary128 on an earlier device measures the binary128 path there with
+`fp_bench.py --device-fp128 on` (`-D_CCCL_FPMP_FP128_DEVICE_OPS=1` and the intrinsics opt-in),
+which also turns the sweep's binary128 reference on.
 
 ## Building and running
 
@@ -97,7 +125,7 @@ done
 python3 libcudacxx/benchmarks/fp/fp_table.py --bin-dir build/libcudacxx-benchmark/bin --csv-dir out --out out/fpmp.csv --md out/fpmp.md
 ```
 
-giving one row per cell: `Func, Family, Type, Accuracy, u2, Bits, Check, ev/clk/SM, Gain tp,
+giving one row per cell: `Func, Family, Type, Accuracy, u2, Path, Check, ev/clk/SM, Gain tp,
 clk/ev, Gain lat, SASS, Regs, Worst at, Device`, plus one row per function for the reference precision
 (Type `fp64`, Accuracy `-`, with its own `SASS` and `Regs`). nvbench's own columns (GPU time,
 elements per second) stay in the per-family CSVs. The JSON files are what `ci/bench` compares
@@ -105,9 +133,19 @@ between two refs.
 
 ## In CI
 
-Nothing in CI runs a benchmark on its own; the fpmp benchmarks are hooked in two ways, and
-accuracy has its own gate:
+Accuracy and speed are gated and measured in different places:
 
+- **Accuracy** is gated by lit tests in every libcu++ GPU test job: the fpmp unit tests
+  (`libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/math_*.pass.cpp`, worst-case arguments, special
+  values and exact cases at a few u²) and the accuracy sweep tests
+  (`accuracy_sweep_<family>.pass.cpp`), which run the same random pairs per cell as the
+  benchmark's `u2` and `Check` columns and fail a cell that got worse than its recorded baseline
+  (`accuracy_sweep_baseline.h`, see "The baseline" below) or crossed the gross-error thresholds.
+  The fp64mp2 cells are gated against the baseline where the GPU has binary128 (compute
+  capability 10.0 and later) and the library computes the function in it (its pair algorithms
+  always, its other math with the intrinsics opt-in), and get the gross check only elsewhere: a
+  double reference cannot see below 1e-16, and a function that goes through double has nothing
+  finer to lose. The benchmark's columns are the same sweep reported next to the timings.
 - **SASS diff** (`sass:` entry `libcudacxx-fpmp-benchmarks` of `ci/matrix.yaml`): whenever a PR
   touches libcu++, the `SASS Diff` job builds the family executables at the merge base and at the
   PR on a CPU runner, disassembles them and comments on the PR when the machine code changed.
@@ -118,21 +156,44 @@ accuracy has its own gate:
   GPU, push (with `[bench-only]` in the commit message), read the comparison, and reset the file
   before merging. Locally, `libcudacxx/benchmarks/fp/fp_bench.py --compare-ref origin/main`
   answers the same question.
-- **Accuracy** is gated by the fpmp unit tests,
-  `libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/math_*.pass.cpp`, which check worst-case
-  arguments, special values and exact cases at a few u² in every libcu++ GPU test job. The
-  `Check` column of a benchmark run complements them with a sweep of 2^20 random pairs per cell
-  at the gross-error thresholds (1e-7 for fp32mp2, 1e-15 for fp64mp2).
+
+## The baseline
+
+`accuracy_sweep_baseline.h` holds the maximum error of every cell on a known state of the
+library, in units of the pair's u². The sweep tests fail a cell whose error grew by more than
+1.5× and by more than 0.5 u² (the rule of the benchmark comparison); the two margins are macros
+(`FPMP_SWEEP_U2_FACTOR`, `FPMP_SWEEP_U2_ABS`), as are the sample counts (`FPMP_SWEEP_LOG2_SAMPLES`,
+20, and `FPMP_SWEEP_LOG2_SAMPLES_FP128`, 16, for the double pairs against binary128; fewer samples
+are a prefix of the full sweep and cannot read worse than the baseline on their own). The header
+is generated, never edited, from a table taken on a GPU with binary128 (compute capability 10.0
+and later), so that it has the fp64mp2 cells too:
+
+```bash
+python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --gpu <uuid>   # a table on an idle GPU
+python3 libcudacxx/benchmarks/fp/fp_sweep_baseline.py --table build/fp_bench/fpmp/fpmp.csv \
+  --source 'CCCL main <sha>, <GPU>, <date>' \
+  --out libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/accuracy_sweep_baseline.h
+```
+
+A PR that changes a function's accuracy on purpose regenerates it in the same diff, where the
+review shows which cells moved and by how much; a cell that got better is reported by the test
+as a hint to refresh. The sweep is deterministic, so the table does not depend on the GPU it was
+taken on; only the reference may differ by an ulp between CUDA versions and architectures, a
+few hundredths of a u², which the absolute margin absorbs.
 
 ## Adding a function
 
-Declare it in its family file with `FPB_OP1`, `FPB_OP2` or `FPB_OP3`: the pair expression, the
-double reference, the accuracy input range of each argument (`fpb::lin(lo, hi)` uniform in value,
-`fpb::logr(lo, hi[, signed])` uniform in the exponent) and the performance input
-(`FPB_PERF_DEFAULT` is the suite's `1 + tid * 1e-4`; give the function's own start and stride when
-that leaves its domain), then add it to the family's `type_list`.
+Declare it in `libcudacxx/test/support/fpmp/ops.h` with `FPMP_OP1`, `FPMP_OP2` or `FPMP_OP3`: the
+pair expression, the reference expression (`ref::name(a)`, a function of `ref_math.h` on the
+reference type; add a double and a binary128 overload there if the function is new, and check the
+binary128 one with `fp_ref_check.py`), the accuracy input range of each argument
+(`fpmp_test::lin(lo, hi)` uniform in value, `fpmp_test::logr(lo, hi[, signed])` uniform in the
+exponent) and the performance input (`FPMP_PERF_DEFAULT` is the suite's `1 + tid * 1e-4`; give the
+function's own start and stride when that leaves its domain), add it to its family's list
+(`ops_<family>`), and regenerate the baseline. The benchmark and the sweep test of the family
+pick it up from the list.
 
-Three things the shared header (`fpmp_bench.cuh`) gets right that are easy to break: the chain
+Three things the headers get right that are easy to break: the chain
 feeds both limbs of the result into the next input and the final sink reads both limbs, or the
 compiler deletes the low-limb arithmetic of the `low` level (whose high limb does not depend on
 it) and `low` add measures as one FADD; the chain feeds the result into every operand the
