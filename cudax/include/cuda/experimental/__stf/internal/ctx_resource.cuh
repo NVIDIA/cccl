@@ -112,8 +112,7 @@ public:
     });
 
     // Blocking resources need the work submitted on the stream to be complete: drain it once,
-    // then release them. If the synchronize throws, they stay in `resources` like any resource
-    // whose release failed.
+    // then release them. A failed synchronize is fatal: the caller (release_ctx_resources) aborts.
     if (::std::any_of(resources.begin(), resources.end(), is_blocking))
     {
       cuda_try<cudaStreamSynchronize>(stream);
@@ -206,9 +205,8 @@ private:
 
   //! Release on \p stream the resources that satisfy \p pred, and remove them from the set.
   //!
-  //! A resource leaves `resources` only after it has been released (the last element is pulled
-  //! into its slot), so if a release throws, `resources` still holds the failing resource and
-  //! everything not yet processed: release() can be retried with nothing lost or released twice.
+  //! The release of a resource is noexcept. A released resource is removed by pulling the last
+  //! element into its slot.
   template <typename Pred>
   void release_if(cudaStream_t stream, Pred&& pred)
   {
@@ -219,7 +217,7 @@ private:
         ++i;
         continue;
       }
-      resources[i]->release(stream); // may throw -> resources[i] stays in place
+      resources[i]->release(stream);
       resources[i] = mv(resources.back());
       resources.pop_back();
     }
