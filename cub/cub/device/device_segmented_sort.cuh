@@ -216,6 +216,13 @@ private:
     }
     else
     {
+#ifdef CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
+      if constexpr (::cuda::std::is_same_v<ValueT, NullType>
+                    && ::cuda::std::is_same_v<policy_selector_t, default_policy_selector_t>)
+      {
+        detail::segmented_sort_lrb::lrb_fallback_note::legacy_backend_selected();
+      }
+#endif // CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
       using offset_t =
         detail::choose_signed_offset_t<detail::common_iterator_value_t<BeginOffsetIteratorT, EndOffsetIteratorT>>;
       return _CUB::detail::segmented_sort::dispatch<Order, offset_t>(

@@ -86,6 +86,22 @@ template <typename Key, typename PolicySelector = policy_selector<Key>>
 #endif // ^^^ !_CCCL_CUDA_COMPILATION() ^^^
 }
 
+#ifdef CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
+// Opt-in build-time diagnostic. Calling legacy_backend_selected() raises a deprecation warning that names the reason.
+// It is instantiated only when a keys-only call with the default tuning uses the legacy backend because an
+// architecture in the target list cannot hold the large kernel's shared memory.
+// CUB headers are system headers, so the warning shows only when the build also defines _CCCL_NO_SYSTEM_HEADER.
+struct lrb_fallback_note
+{
+  CCCL_DEPRECATED_BECAUSE("cub::DeviceSegmentedSort uses the legacy backend, not LRB: an architecture in the target "
+                          "list has too little shared memory for the LRB large kernel. Build only for architectures "
+                          "with at least 99 KB of opt-in shared memory per block (sm_80 and "
+                          "newer).") static constexpr void
+  legacy_backend_selected()
+  {}
+};
+#endif // CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
+
 // Each launch stores its implementation and selector, independently of the selected architecture.
 template <typename Key, typename PolicySelector = policy_selector<Key>>
 using group_merge_sort_kernels_t = sort_kernel_list_t<
