@@ -54,7 +54,8 @@ TEST_FUNC constexpr void test_size()
   constexpr T lo = cuda::std::numeric_limits<T>::min();
   constexpr T hi = cuda::std::numeric_limits<T>::max();
 
-  cuda::std::array<T, N> a{}, b{};
+  cuda::std::array<T, N> a{};
+  cuda::std::array<T, N> b{};
   unsigned expected{};
   for (int i = 0; i < N; ++i)
   {
@@ -63,7 +64,8 @@ TEST_FUNC constexpr void test_size()
     const int d = static_cast<int>(a[i]) - static_cast<int>(b[i]);
     expected += static_cast<unsigned>(d < 0 ? -d : d);
   }
-  const V lhs(a), rhs(b);
+  const V lhs(a);
+  const V rhs(b);
 
   static_assert(cuda::std::is_same_v<decltype(cuda::simd::sum_abs_diff(lhs, rhs)), unsigned>);
   static_assert(noexcept(cuda::simd::sum_abs_diff(lhs, rhs)));
@@ -125,7 +127,7 @@ TEST_FUNC constexpr void test_accumulator()
 
   constexpr auto init = cuda::std::uint64_t{10};
   assert(cuda::simd::sum_abs_diff(lhs, rhs, init)
-         == 2 * cuda::std::uint64_t{cuda::std::numeric_limits<unsigned>::max()} + init);
+         == (2 * cuda::std::uint64_t{cuda::std::numeric_limits<unsigned>::max()}) + init);
   assert(cuda::simd::sum_abs_diff(lhs, rhs, uint8_t{7}) == 5);
 }
 

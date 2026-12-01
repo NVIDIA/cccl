@@ -88,7 +88,8 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND ::cuda::std::__cc
   const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __rhs,
   const _AccumT __init = {}) noexcept
 {
-  auto __sum = __init;
+  using __unsigned_accum_t _CCCL_NODEBUG = ::cuda::std::make_unsigned_t<_AccumT>;
+  auto __sum                             = static_cast<__unsigned_accum_t>(__init);
 #if _CCCL_HAS_SIMD_VABSDIFF()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
@@ -100,7 +101,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND ::cuda::std::__cc
     }
   }
 #endif // _CCCL_HAS_SIMD_VABSDIFF()
-  using __sum_vec_type _CCCL_NODEBUG = ::cuda::std::simd::basic_vec<_AccumT, _Abi>;
+  using __sum_vec_type _CCCL_NODEBUG = ::cuda::std::simd::basic_vec<__unsigned_accum_t, _Abi>;
   __sum += ::cuda::std::simd::reduce(__sum_vec_type{::cuda::simd::abs_diff(__lhs, __rhs)});
   return static_cast<_AccumT>(__sum);
 }
