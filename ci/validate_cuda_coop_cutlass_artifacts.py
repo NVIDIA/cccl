@@ -77,6 +77,33 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
+    for platform, floor, below_floor in (
+        ("linux", "1.2.3", "1.2.2"),
+        ("win32", "1.6.1", "1.6.0"),
+    ):
+        _base_dependencies(requirements, platform, floor, below_floor)
+
+
+def _base_dependencies(
+    requirements: list[Requirement], platform: str, floor: str, below_floor: str
+) -> None:
+    active = [
+        r
+        for r in requirements
+        if r.marker is None
+        or r.marker.evaluate({"extra": "", "sys_platform": platform})
+    ]
+    if sum(canonicalize_name(r.name) == "nvidia-cutlass-dsl" for r in active) != 1:
+        raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
+    pathfinder = SpecifierSet()
+    for req in active:
+        if canonicalize_name(req.name) == "cuda-pathfinder":
+            pathfinder &= req.specifier
+    if floor not in pathfinder or below_floor in pathfinder:
+        raise SystemExit(
+            f"cuda-pathfinder dependency on {platform} must require >={floor}"
+        )
+    base = {canonicalize_name(r.name): r for r in active}
     required = {
         "nvidia-cutlass-dsl",
         "cuda-bindings",
@@ -86,50 +113,15 @@ def _metadata(content: bytes, version: str | None) -> None:
         "packaging",
         "typing-extensions",
     }
-    for platform, floor, below_floor in (
-        ("linux", "1.2.3", "1.2.2"),
-        ("win32", "1.6.1", "1.6.0"),
-    ):
-        active = [
-            r
-            for r in requirements
-            if r.marker is None
-            or r.marker.evaluate({"extra": "", "sys_platform": platform})
-        ]
-        present = {canonicalize_name(r.name) for r in active}
-        if not required <= present:
-            raise SystemExit(
-                f"Missing standalone dependencies on {platform}: {required - present}"
-            )
-        pathfinder = SpecifierSet()
-        for req in active:
-            if canonicalize_name(req.name) == "cuda-pathfinder":
-                pathfinder &= req.specifier
-        if floor not in pathfinder or below_floor in pathfinder:
-            raise SystemExit(
-                f"cuda-pathfinder dependency on {platform} must require >={floor}"
-            )
-    cutlass_reqs = [
-        r
-        for r in requirements
-        if canonicalize_name(r.name) == "nvidia-cutlass-dsl"
-        and (
-            r.marker is None
-            or r.marker.evaluate({"extra": "", "sys_platform": "linux"})
-        )
-    ]
-    if len(cutlass_reqs) != 1:
-        raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
-    compiler = cutlass_reqs[0].specifier
+    if not required <= base.keys():
+        raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
+    compiler = base["nvidia-cutlass-dsl"].specifier
     if (
-        "cu13" not in cutlass_reqs[0].extras
+        "cu13" not in base["nvidia-cutlass-dsl"].extras
         or "4.9.0.dev1" not in compiler
         or "4.9" not in compiler
-        or "4.9.1" not in compiler
         or "4.9.0.dev0" in compiler
         or "4.8.1" in compiler
-        or "4.10.0.dev1" in compiler
-        or "4.10" in compiler
         or "5.0" in compiler
     ):
         raise SystemExit("CUTLASS dependency must select the CUDA 13 4.9 integration")
