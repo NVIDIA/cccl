@@ -283,7 +283,6 @@ private:
   void erase_or_throw();
 
 public:
-
   // Data handle unique id : when this object is moved, it is set automatically to -1
   reserved::unique_id_t unique_id;
 
