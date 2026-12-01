@@ -7,7 +7,6 @@
 import os
 import subprocess
 import sys
-from pathlib import Path
 from unittest.mock import patch
 
 import cutlass
@@ -19,6 +18,7 @@ import cuda.coop.cutlass as coop
 from cuda.coop.cutlass._compiler import _finalize, _nvrtc, _windows_lto
 from cuda.coop.cutlass._compiler._windows_pipeline import configure_device_link
 from tests.runtime_support import device_array
+from tests.support.paths import TESTS_ROOT
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
@@ -100,15 +100,14 @@ def test_plain_and_cooperative_compiles_share_one_process(tmp_path):
             "-X",
             "utf8",
             "-c",
-            f"import runpy, sys; sys.path[:] = {sys.path!r}; "
-            "runpy.run_path(sys.argv[1], run_name='__main__')",
-            str(Path(__file__).resolve()),
+            f"import sys, types; sys.path[:] = {sys.path!r}; "
+            "tests = types.ModuleType('tests'); "
+            f"tests.__path__ = {[str(TESTS_ROOT)]!r}; "
+            "sys.modules['tests'] = tests; "
+            "from tests.runtime.test_windows_device_link import _run_sequence; "
+            "_run_sequence()",
         ],
         env=env,
         check=True,
         timeout=300,
     )
-
-
-if __name__ == "__main__":
-    _run_sequence()
