@@ -519,9 +519,9 @@ carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
-double-double kernels, which carry both limbs in every build. The other functions need a binary128
-backend to be evaluated in, and whether one is active is decided per compilation pass rather than
-by an option:
+double-double kernels, which carry both limbs in every build, and the exact operations are exact
+without a backend. The transcendentals need a binary128 backend to be evaluated in, and whether one
+is active is decided per compilation pass rather than by an option:
 
 .. list-table::
    :widths: 34 22 22 22
@@ -538,7 +538,7 @@ by an option:
      - exact
 
    * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
-     - float-float
+     - float-float; ``double`` for the four norms in ``fp32mp2_high``
      - double-double
      - double-double
 
