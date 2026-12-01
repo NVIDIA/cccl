@@ -44,7 +44,7 @@ This kernel squares the items it loaded and sums the squares over the block:
   ``cutlass.Int32(x)``, to give an item that type.
 * A read-only input can supply its own payload. Give it
   ``items_per_thread``, ``dtype``, ``__len__`` and integer indexing. Its
-  length must match its item count. The primitive reads its items in order.
+  length must match its item count. The copy reads each item once, in order.
   For an output written in place, pass a ``ThreadData``.
 * A primitive that returns a payload returns a new one and leaves its input
   unchanged. Two arguments are written in place: ``aggregate_output`` of a
@@ -126,7 +126,8 @@ from cuda.coop.cutlass._validation import (
     _is_dtype_selector,
     _normalize_alignment,
     _ReadableThreadDataLike,
-    _validate_numeric_value,
+    _thread_data_extent,
+    _validate_item_dtypes,
 )
 
 
@@ -1577,15 +1578,10 @@ def _coerce_thread_payload(
 
 def _copy_readable_payload(value, *, name, primitive):
     """Read the items and metadata of a structural payload into ThreadData."""
-    _validate_numeric_value(
-        primitive,
-        name,
-        value,
-        require_thread_data=True,
-        allow_readonly_thread_data=True,
-    )
+    extent = _thread_data_extent(primitive, name, value)
+    dtype = value.dtype
     values = []
-    for index in range(value.items_per_thread):
+    for index in range(extent):
         try:
             values.append(value[index])
         except Exception as exc:
@@ -1593,9 +1589,11 @@ def _copy_readable_payload(value, *, name, primitive):
                 f"{_ROOT_SCOPE}.{primitive} {name} could not read item "
                 f"{index}: {exc}"
             ) from exc
+    if dtype is None:
+        _validate_item_dtypes(primitive, name, values)
     return ThreadData(
-        value.items_per_thread,
-        dtype=value.dtype,
+        extent,
+        dtype=dtype,
         values=values,
         alignment=getattr(value, "alignment", None),
     )

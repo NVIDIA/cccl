@@ -136,37 +136,19 @@ def _thread_data_extent(
     return normalized
 
 
-def _payload_dtype(
-    operation: str,
-    parameter: str,
-    value: _ReadableThreadDataLike[Any],
-) -> Any:
-    """Read a declared dtype, or infer one from populated payload items.
-
-    Trust an explicit dtype without reading the payload. Otherwise use
-    each item's dtype attribute or Python type, rejecting mixed normalized
-    names. Call this only when the items already hold values. An untyped
-    Load output is skipped instead, so the source array can set its dtype.
-    """
-
-    dtype = value.dtype
-    if dtype is None and len(value) > 0:
-        item = value[0]
+def _validate_item_dtypes(
+    operation: str, parameter: str, items: list[Any]
+) -> None:
+    """Check that an untyped payload's items agree on one element type."""
+    names = set()
+    for item in items:
         dtype = getattr(item, "dtype", None)
-        if dtype is None:
-            dtype = type(item)
-        dtype_name = _numeric_dtype_name(dtype)
-        for index in range(1, len(value)):
-            item = value[index]
-            item_dtype = getattr(item, "dtype", None)
-            if item_dtype is None:
-                item_dtype = type(item)
-            if _numeric_dtype_name(item_dtype) != dtype_name:
-                raise TypeError(
-                    f"cuda.coop.cutlass.{operation} {parameter} "
-                    "items must have one dtype"
-                )
-    return dtype
+        names.add(_numeric_dtype_name(type(item) if dtype is None else dtype))
+        if len(names) > 1:
+            raise TypeError(
+                f"cuda.coop.cutlass.{operation} {parameter} "
+                "items must have one dtype"
+            )
 
 
 def _numeric_dtype_name(dtype: Any) -> str:
@@ -223,36 +205,4 @@ def _validate_temp_storage(operation: str, value: Any) -> None:
     if not isinstance(value, TempStorage):
         raise TypeError(
             f"cuda.coop.cutlass.{operation} temp_storage must be TempStorage"
-        )
-
-
-def _validate_numeric_value(
-    operation: str,
-    parameter: str,
-    value: object,
-    *,
-    allow_untyped_thread_data: bool = False,
-    allow_readonly_thread_data: bool = False,
-    require_thread_data: bool = False,
-) -> None:
-    """Validate readable payload shape and homogeneous dtype metadata.
-
-    The consuming CUTLASS operation checks its supported scalar dtypes. This
-    check preserves structural readable payloads without imposing an extra
-    frontend dtype policy or importing a compiler during payload inspection.
-    """
-    protocol = (
-        _ReadableThreadDataLike
-        if allow_readonly_thread_data
-        else _MutableThreadDataLike
-    )
-    if isinstance(value, protocol):
-        _thread_data_extent(operation, parameter, value)
-        if value.dtype is None and allow_untyped_thread_data:
-            return
-        _payload_dtype(operation, parameter, value)
-    elif require_thread_data:
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} requires a fixed-size "
-            f"ThreadData {parameter} payload"
         )

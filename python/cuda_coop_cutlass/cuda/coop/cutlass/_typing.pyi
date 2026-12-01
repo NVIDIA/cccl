@@ -220,9 +220,10 @@ class ReadableThreadDataLike(Protocol[_ReadableItemT_co]):
     ``ThreadData`` also supports item assignment.
     """
 
-    items_per_thread: int
-    dtype: object | None
-
+    @property
+    def items_per_thread(self) -> int: ...
+    @property
+    def dtype(self) -> object | None: ...
     def __len__(self) -> int:
         """Return the number of items owned by this thread."""
 
