@@ -122,6 +122,10 @@ def histogram(
         one of the five. For one sample per thread, pass a payload of one
         item. A register tensor or ``TensorSSA`` is read as a payload.
 
+        A Python ``int`` in a payload without a declared dtype is inferred
+        as ``Int32``. A value outside the ``Int32`` range, such as ``1 << 40``,
+        raises ``ValueError`` when the kernel is compiled.
+
         Each sample must be at least 0 and less than ``bins``. Nothing
         checks this when the kernel is compiled or while it runs. A sample
         outside the range is still used as an index. With ``"atomic"`` it
@@ -144,7 +148,8 @@ def histogram(
         compiled. The choice is independent of the element type of
         ``samples``. The counts of one call fit all four types. When the
         kernel adds the counts of several calls, choose a type that holds
-        the totals.
+        the totals. Passing a number such as ``counter_dtype=1`` raises
+        ``TypeError`` when the kernel is compiled.
     algorithm : {"atomic", "sort"}, optional
         A Python string. ``"atomic"``, the default, adds one to a bin's
         counter for each sample with an atomic addition. ``"sort"``

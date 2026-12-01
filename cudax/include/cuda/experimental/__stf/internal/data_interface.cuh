@@ -239,6 +239,16 @@ public:
   /// @param instance_id The ID of the data instance
   virtual void unpin_host_memory(instance_id_t instance_id) {}
 
+  /// @brief Whether unpin_host_memory() must wait until the context has completed its work.
+  ///
+  /// False when the operations on the host instance are complete, or ordered by a stream, by the
+  /// time the logical data is destroyed. True when they are only recorded (in a CUDA graph that
+  /// runs later): the unpinning is then a blocking resource of the context.
+  virtual bool unpin_host_memory_is_deferred() const
+  {
+    return false;
+  }
+
   /**
    * @brief Get the hash of the data representation for the given instance ID.
    *
