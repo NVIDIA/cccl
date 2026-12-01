@@ -325,19 +325,8 @@ public:
    * state no caller could recover from, and this runs from the destructor: a failure is
    * reported and the program ends.
    */
-  void erase() noexcept
-  {
-    ON_THROW(abort)
-    {
-      erase_or_throw();
-    };
-  }
+  void erase() noexcept;
 
-private:
-  // The body of erase()
-  void erase_or_throw();
-
-public:
   // Data handle unique id : when this object is moved, it is set automatically to -1
   reserved::unique_id_t unique_id;
 
@@ -1812,170 +1801,172 @@ private:
 };
 
 // This implementation is deferred because we need the logical_data_untyped type in it
-inline void reserved::logical_data_untyped_impl::erase_or_throw()
+inline void reserved::logical_data_untyped_impl::erase() noexcept
 {
-  // fprintf(stderr, "ERASING ... %s - get_unique_id() %d was_erased %d\n", get_symbol().c_str(),
-  // int(get_unique_id()),
-  //         was_erased ? 1 : 0);
+  sump::abort->*[&] {
+    // fprintf(stderr, "ERASING ... %s - get_unique_id() %d was_erased %d\n", get_symbol().c_str(),
+    // int(get_unique_id()),
+    //         was_erased ? 1 : 0);
 
-  // Early exit if:
-  if (get_unique_id() == -1 // this logical_data_untyped was moved to another logical_data_untyped
-                            // class which will take care of the necessary cleanups later on, OR
-      || !ctx // the context was already null, OR
-      || was_erased)
-  { // the logical_data_untyped was already erased
-    return;
-  }
-
-  if (frozen_flag)
-  {
-    if (!automatic_unfreeze)
-    {
-      fprintf(stderr, "Error: destroying frozen logical data without unfreeze and no automatic unfreeze\n");
-      abort();
+    // Early exit if:
+    if (get_unique_id() == -1 // this logical_data_untyped was moved to another logical_data_untyped
+                              // class which will take care of the necessary cleanups later on, OR
+        || !ctx // the context was already null, OR
+        || was_erased)
+    { // the logical_data_untyped was already erased
+      return;
     }
 
-    // Freeze data automatically : we assume all dependencies on that
-    // frozen data are solved by other means (this is the requirement of
-    // the set_automatic_unfreeze API)
-    assert(unfreeze_fake_task.has_value());
-    unfreeze(unfreeze_fake_task.value(), event_list());
-  }
-
-  auto& ctx_st = ctx.get_state();
-
-  auto wb_prereqs = event_list();
-  auto& h_state   = get_state();
-
-  const bool track_dangling_events = ctx.track_dangling_events();
-
-  /* If there is a reference instance id, it needs to be updated with a
-   * valid copy if that is not the case yet */
-  if (enable_write_back && !is_void_interface())
-  {
-    instance_id_t ref_id = reference_instance_id;
-    assert(ref_id != instance_id_t::invalid);
-
-    // Get the state in which we store previous writer, readers, ...
-    if (h_state.current_mode == access_mode::relaxed)
+    if (frozen_flag)
     {
-      // Reconstruction of the data on the reference data place needed
+      if (!automatic_unfreeze)
+      {
+        fprintf(stderr, "Error: destroying frozen logical data without unfreeze and no automatic unfreeze\n");
+        abort();
+      }
 
-      // We create a logical_data from a pointer to an implementation
-      logical_data_untyped l(shared_from_this());
-
-      data_instance& ref_instance  = get_data_instance(ref_id);
-      const data_place& ref_dplace = ref_instance.get_dplace();
-      _CCCL_ASSERT(ref_dplace.is_resolved(), "ref_dplace must be resolved before erase");
-      auto e = ref_dplace.affine_exec_place();
-      l.reconstruct_after_redux(ctx, ref_id, e, wb_prereqs);
-
-      h_state.current_mode = access_mode::none;
+      // Freeze data automatically : we assume all dependencies on that
+      // frozen data are solved by other means (this is the requirement of
+      // the set_automatic_unfreeze API)
+      assert(unfreeze_fake_task.has_value());
+      unfreeze(unfreeze_fake_task.value(), event_list());
     }
 
-    auto s = used_instances[size_t(ref_id)].get_msir();
-    if (s == reserved::msir_state_id::invalid)
+    auto& ctx_st = ctx.get_state();
+
+    auto wb_prereqs = event_list();
+    auto& h_state   = get_state();
+
+    const bool track_dangling_events = ctx.track_dangling_events();
+
+    /* If there is a reference instance id, it needs to be updated with a
+     * valid copy if that is not the case yet */
+    if (enable_write_back && !is_void_interface())
     {
-      // Write-back needed
-      // fprintf(stderr, "Write-back needed %s\n", get_symbol().c_str());
+      instance_id_t ref_id = reference_instance_id;
+      assert(ref_id != instance_id_t::invalid);
 
-      // Look where to take the valid copy from
-      instance_id_t src_id         = find_source_instance_id(ref_id);
-      data_instance& src_instance  = get_data_instance(src_id);
-      const data_place& src_dplace = src_instance.get_dplace();
+      // Get the state in which we store previous writer, readers, ...
+      if (h_state.current_mode == access_mode::relaxed)
+      {
+        // Reconstruction of the data on the reference data place needed
 
-      data_instance& dst_instance = get_data_instance(ref_id);
+        // We create a logical_data from a pointer to an implementation
+        logical_data_untyped l(shared_from_this());
 
-      // Initiate the copy once src and dst are ready
-      auto reqs = src_instance.get_read_prereq();
-      reqs.merge(dst_instance.get_read_prereq(), dst_instance.get_write_prereq());
+        data_instance& ref_instance  = get_data_instance(ref_id);
+        const data_place& ref_dplace = ref_instance.get_dplace();
+        _CCCL_ASSERT(ref_dplace.is_resolved(), "ref_dplace must be resolved before erase");
+        auto e = ref_dplace.affine_exec_place();
+        l.reconstruct_after_redux(ctx, ref_id, e, wb_prereqs);
 
-      write_back(src_dplace, src_id, reqs);
+        h_state.current_mode = access_mode::none;
+      }
 
-      src_instance.add_write_prereq(ctx, reqs);
-      dst_instance.set_read_prereq(reqs);
+      auto s = used_instances[size_t(ref_id)].get_msir();
+      if (s == reserved::msir_state_id::invalid)
+      {
+        // Write-back needed
+        // fprintf(stderr, "Write-back needed %s\n", get_symbol().c_str());
 
-      if (track_dangling_events)
+        // Look where to take the valid copy from
+        instance_id_t src_id         = find_source_instance_id(ref_id);
+        data_instance& src_instance  = get_data_instance(src_id);
+        const data_place& src_dplace = src_instance.get_dplace();
+
+        data_instance& dst_instance = get_data_instance(ref_id);
+
+        // Initiate the copy once src and dst are ready
+        auto reqs = src_instance.get_read_prereq();
+        reqs.merge(dst_instance.get_read_prereq(), dst_instance.get_write_prereq());
+
+        write_back(src_dplace, src_id, reqs);
+
+        src_instance.add_write_prereq(ctx, reqs);
+        dst_instance.set_read_prereq(reqs);
+
+        if (track_dangling_events)
+        {
+          // nobody waits for these events, so we put them in the list of dangling events
+          ctx_st.add_dangling_events(ctx, reqs);
+        }
+      }
+    }
+
+    for (auto i : each(instance_id_t(used_instances.size())))
+    {
+      auto& inst_i = used_instances[size_t(i)];
+      // Unpin an instance if if was automatically pinned
+      if (inst_i.automatically_pinned)
+      {
+        _CCCL_ASSERT(inst_i.get_dplace().is_host(), "");
+        _CCCL_ASSERT(dinterface, "");
+        if (dinterface->unpin_host_memory_is_deferred() && ctx.get_phase() < backend_ctx_untyped::phase::finalized)
+        {
+          // The copies are only recorded: the context unpins once its work has completed
+          ctx.get_state().add_resource(::std::make_shared<reserved::host_unpin_resource>(dinterface, i));
+        }
+        else
+        {
+          dinterface->unpin_host_memory(i);
+        }
+      }
+
+      if (inst_i.is_allocated() && inst_i.reclaimable)
+      {
+        // Make sure copies or reduction initiated by the erase are finished
+        auto inst_prereqs = wb_prereqs;
+        // Wait for preceding tasks
+        inst_prereqs.merge(get_pending_done_prereqs(inst_i.get_dplace()));
+
+        inst_prereqs.merge(inst_i.get_read_prereq(), inst_i.get_write_prereq());
+
+        // We now ask to deallocate that piece of data
+        deallocate(inst_i.get_dplace(), i, inst_i.get_extra_args(), inst_prereqs);
+
+        if (track_dangling_events)
+        {
+          ctx_st.add_dangling_events(ctx, inst_prereqs);
+        }
+      }
+
+      inst_i.clear();
+    }
+
+    if (track_dangling_events)
+    {
+      if (wb_prereqs.size() > 0)
       {
         // nobody waits for these events, so we put them in the list of dangling events
-        ctx_st.add_dangling_events(ctx, reqs);
+        ctx_st.add_dangling_events(ctx, wb_prereqs);
       }
     }
-  }
 
-  for (auto i : each(instance_id_t(used_instances.size())))
-  {
-    auto& inst_i = used_instances[size_t(i)];
-    // Unpin an instance if if was automatically pinned
-    if (inst_i.automatically_pinned)
+    // Clear the state which may contain references (eg. shared_ptr) to other
+    // resources. This must be done here because the destructor of the logical
+    // data may be called after finalize()
+    h_state.clear();
+
+    ctx_st.logical_data_ids_mutex.lock();
+
+    // This unique ID is not associated to a pointer anymore (and should never be reused !)
+    //
+    // This SHOULD be in the table because that piece of data was created
+    // in this context and cannot already have been destroyed.
+    auto erased = ctx_st.logical_data_ids.erase(get_unique_id());
+    EXPECT(erased == 1UL, "ERROR: prematurely destroyed data");
+
+    if (ctx_st.logical_data_stats_enabled)
     {
-      _CCCL_ASSERT(inst_i.get_dplace().is_host(), "");
-      _CCCL_ASSERT(dinterface, "");
-      if (dinterface->unpin_host_memory_is_deferred() && ctx.get_phase() < backend_ctx_untyped::phase::finalized)
-      {
-        // The copies are only recorded: the context unpins once its work has completed
-        ctx.get_state().add_resource(::std::make_shared<reserved::host_unpin_resource>(dinterface, i));
-      }
-      else
-      {
-        dinterface->unpin_host_memory(i);
-      }
+      ctx_st.previous_logical_data_stats.push_back(::std::make_pair(get_symbol(), dinterface->data_footprint()));
     }
 
-    if (inst_i.is_allocated() && inst_i.reclaimable)
-    {
-      // Make sure copies or reduction initiated by the erase are finished
-      auto inst_prereqs = wb_prereqs;
-      // Wait for preceding tasks
-      inst_prereqs.merge(get_pending_done_prereqs(inst_i.get_dplace()));
+    ctx_st.logical_data_ids_mutex.unlock();
 
-      inst_prereqs.merge(inst_i.get_read_prereq(), inst_i.get_write_prereq());
-
-      // We now ask to deallocate that piece of data
-      deallocate(inst_i.get_dplace(), i, inst_i.get_extra_args(), inst_prereqs);
-
-      if (track_dangling_events)
-      {
-        ctx_st.add_dangling_events(ctx, inst_prereqs);
-      }
-    }
-
-    inst_i.clear();
-  }
-
-  if (track_dangling_events)
-  {
-    if (wb_prereqs.size() > 0)
-    {
-      // nobody waits for these events, so we put them in the list of dangling events
-      ctx_st.add_dangling_events(ctx, wb_prereqs);
-    }
-  }
-
-  // Clear the state which may contain references (eg. shared_ptr) to other
-  // resources. This must be done here because the destructor of the logical
-  // data may be called after finalize()
-  h_state.clear();
-
-  ctx_st.logical_data_ids_mutex.lock();
-
-  // This unique ID is not associated to a pointer anymore (and should never be reused !)
-  //
-  // This SHOULD be in the table because that piece of data was created
-  // in this context and cannot already have been destroyed.
-  auto erased = ctx_st.logical_data_ids.erase(get_unique_id());
-  EXPECT(erased == 1UL, "ERROR: prematurely destroyed data");
-
-  if (ctx_st.logical_data_stats_enabled)
-  {
-    ctx_st.previous_logical_data_stats.push_back(::std::make_pair(get_symbol(), dinterface->data_footprint()));
-  }
-
-  ctx_st.logical_data_ids_mutex.unlock();
-
-  // Make sure this we do not erase this twice. For example after calling
-  // finalize() there is no need to erase it again in the constructor
-  was_erased = true;
+    // Make sure this we do not erase this twice. For example after calling
+    // finalize() there is no need to erase it again in the constructor
+    was_erased = true;
+  };
 }
 
 namespace reserved
