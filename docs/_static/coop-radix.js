@@ -130,17 +130,17 @@
       const final = pass_end === end;
       phases.push({
         label: final ? "Return sorted payload" : `Pass ${pass}: scatter`,
-        description: `Move each key${pairs ? " and its associated value" : ""} to its digit rank.${final && striped ? " The final pass returns striped ownership ; intermediate passes use blocked ownership." : " Results use blocked ownership."} Equal digits retain their previous order.`,
+        description: `Move each key${pairs ? " and its associated value" : ""} to its digit rank.${final && striped ? " The final pass returns striped ownership, and intermediate passes use blocked ownership." : " Results use blocked ownership."} Equal digits retain their previous order.`,
         tokens: [...preserved, ...working_tokens(ordered, items, pairs, final && striped)],
       });
     }
     return {
       rows, phases,
       detail: `${pairs ? "radix_sort_pairs" : "radix_sort_keys"}: ${descending ? "descending" : "ascending"} bits [${begin}, ${end}), ${Math.ceil((end - begin) / 4)} digit pass${end - begin <= 4 ? "" : "es"}.`,
-      summary: `Logical sorted keys: [${ordered.map(entry => entry.key).join(", ")}].${pairs ? ` Associated values: [${ordered.map(entry => entry.origin).join(", ")}].` : ""} Returned ownership is ${striped ? "striped" : "blocked"}; inputs remain unchanged.`,
+      summary: `Logical sorted keys: [${ordered.map(entry => entry.key).join(", ")}].${pairs ? ` Associated values: [${ordered.map(entry => entry.origin).join(", ")}].` : ""} Returned ownership is ${striped ? "striped" : "blocked"}. Inputs remain unchanged.`,
       notes: [
         "Every pass is stable. Ordering the least significant selected digit first lets later passes preserve the order established by earlier digits. Equal complete selected bit fields retain original blocked input order, also in descending mode.",
-        "The provider uses CUB with up to four bits per sort pass. This pass width is an implementation choice, not a radix_sort argument. The stages show mathematical ranks and movement, not exact CUB instructions or scratch layout.",
+        "This explorer shows four bits per sort pass. CUB chooses its own pass width and scratch layout.",
         striped ? `cuda.coop.cutlass exposes blocked_to_striped=True. Sorted position p returns at thread p % ${threads}, slot p // ${threads}. Store with matching striped ownership.` : `Blocked output puts sorted position p at thread p // ${items}, slot p % ${items}. Blocked output is the default.`,
       ],
     };
