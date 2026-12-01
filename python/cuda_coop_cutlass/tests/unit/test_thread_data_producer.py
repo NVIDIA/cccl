@@ -62,7 +62,10 @@ def test_matching_dtype_preserves_existing_host_items():
     assert type(original[0]) is int
 
 
-@pytest.mark.parametrize("selector", [1, np.int32(7), cutlass.Int32(1)])
+@pytest.mark.parametrize(
+    "selector",
+    [1, np.int32(7), cutlass.Int32(1), "int32", object(), [np.int32]],
+)
 def test_invalid_dtype_does_not_consume_producer(selector):
     source = _Producer(_Vector())
     with pytest.raises(TypeError, match="dtype must be a scalar type"):

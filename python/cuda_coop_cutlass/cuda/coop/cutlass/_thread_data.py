@@ -497,19 +497,17 @@ def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
     return issubclass(dtype, np.generic)
 
 
-def _reject_scalar_dtype(dtype: Any) -> None:
-    """Keep producer metadata opaque while rejecting values used as types."""
-    if dtype is None or isinstance(dtype, type):
-        return
+def _require_dtype_selector(dtype: Any) -> None:
+    """Accept only None, a scalar type, or an ``np.dtype`` as a dtype request.
 
-    from numbers import Number
-
-    import numpy as np
-
-    from cutlass import Numeric
-
-    if isinstance(dtype, (Number, np.generic, Numeric)):
-        raise TypeError("ThreadData dtype must be a scalar type")
+    Check before invoking a producer so a rejected request cannot consume a
+    single-use source.
+    """
+    if dtype is not None and not _is_dtype_selector(dtype):
+        raise TypeError(
+            "ThreadData.load dtype must be a scalar type, a numpy dtype, "
+            "or None"
+        )
 
 
 def _check_host_cast(
@@ -1119,7 +1117,9 @@ class ThreadData:
         safely select or schedule a register load.
 
         ``items_per_thread`` and ``dtype`` are optional and work as they do
-        for :meth:`from_payload`.
+        for :meth:`from_payload`. ``dtype`` must be a scalar type, a NumPy
+        dtype, or ``None``; any other value raises ``TypeError`` before the
+        hook is called.
 
         :ref:`Producer-owned register loads <coop-cutlass-producer-interop>`
         in Advanced topics has a tested producer and the rules for the hook.
@@ -1127,7 +1127,7 @@ class ThreadData:
 
         if items_per_thread is not None:
             items_per_thread = _validate_items_per_thread(items_per_thread)
-        _reject_scalar_dtype(dtype)
+        _require_dtype_selector(dtype)
         source_type = type(source).__name__
         try:
             _inspect.getattr_static(source, _THREAD_DATA_LOAD_ATTR)
