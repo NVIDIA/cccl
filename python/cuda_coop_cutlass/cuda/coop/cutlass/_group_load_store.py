@@ -478,9 +478,13 @@ def store(
         element type, as CuTe reports it or as ``dtype`` declares it, is
         the element type of ``value``. Nothing is converted, and two
         different types are rejected when the kernel is compiled.
-    value : ThreadData or CuTe scalar
+    value : ThreadData, Python or NumPy number, or CuTe scalar
         This thread's payload. Every item must be assigned, and a payload
         with an unassigned item is rejected when the kernel is compiled.
+        A Python or NumPy number must fit the value's element type. A
+        bare Python ``int`` has type ``Int32``, so storing ``1 << 40`` in
+        ``Int32`` memory raises ``ValueError`` when the kernel is compiled.
+        A NumPy scalar retains its dtype, which must match the destination.
         One scalar per thread, such as ``cutlass.Int32(x)``, is stored as
         a payload of one item. To store a CuTe register tensor or a
         ``TensorSSA``, convert it first with ``ThreadData``'s

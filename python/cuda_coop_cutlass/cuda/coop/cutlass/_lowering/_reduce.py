@@ -656,20 +656,12 @@ def provider_reduce(
             if runtime_valid_items
             else []
         )
-        typed_values = []
-        for item in values:
-            converted = _provider_types.coerce_plain_scalar(
-                item,
-                value_type,
-                name="reduce value",
-                scope=_ROOT_SCOPE,
-                allow_nonfinite=True,
+        typed_values = [
+            _provider_types.as_provider_scalar(
+                item, value_type, name="reduce value"
             )
-            typed_values.append(
-                value_type(item)
-                if converted is _provider_types._NOT_PLAIN_SCALAR
-                else converted
-            )
+            for item in values
+        ]
         snapshot = _provider_state.snapshot_active_session_state()
         try:
             _provider_state.register_request(request)
