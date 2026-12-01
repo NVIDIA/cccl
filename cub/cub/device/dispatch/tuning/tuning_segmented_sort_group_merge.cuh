@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Private partition and tiny-segment walk launch settings and GroupMerge thread/IPT ranges and launch defaults.
+// Private partition launch settings and GroupMerge thread/IPT ranges and launch defaults.
 
 #pragma once
 
@@ -15,6 +15,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
@@ -28,18 +29,6 @@ struct partition_policy
 {
   int threads_per_block    = 256;
   int grid_size_multiplier = 4; // Launch at most SM count * grid_size_multiplier blocks.
-};
-
-// Walk launch: one warp per block, with each thread visiting segments_per_thread segments.
-// Lengths 2 to inline_cutoff - 1 are sorted by logical warps of up to max_threads_per_segment threads.
-struct tiny_walk_policy
-{
-  static constexpr int threads_per_block       = 32;
-  static constexpr int segments_per_thread     = 4;
-  static constexpr int items_per_thread        = 9;
-  static constexpr int max_threads_per_segment = 4;
-  // Exclusive: the walk sorts shorter segments; this length and longer go to capacity bins.
-  static constexpr int inline_cutoff = max_threads_per_segment * items_per_thread;
 };
 
 // Settings for one GroupMerge sorting launch.
@@ -97,7 +86,7 @@ struct policy_selector
     auto& warp             = policy.group_merge.warp;
     warp.threads_per_block = 256;
     // The warp launch starts at the walk's logical warp width, whose minimum capacity is the walk's cutoff.
-    warp.min_threads_per_segment    = tiny_walk_policy::max_threads_per_segment;
+    warp.min_threads_per_segment    = tiny_walk_constants::max_threads_per_segment;
     warp.max_threads_per_segment    = 32;
     warp.min_items_per_thread       = 9;
     warp.max_items_per_thread       = 15;

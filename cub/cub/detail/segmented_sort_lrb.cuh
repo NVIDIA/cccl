@@ -19,6 +19,7 @@
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/std/__utility/cmp.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
 #include <cuda/std/tuple>
@@ -49,9 +50,9 @@ struct capacity_list
   static_assert(valid(), "capacities must be positive and strictly increasing");
 
   // Find the smallest capacity covering length; size denotes the implicit overflow bin.
+  // Offset is any signed or unsigned integer type.
   template <int Begin = 0, int End = size, typename Offset>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr int
-  first_fit([[maybe_unused]] Offset length) noexcept(noexcept(length <= bounds[0]))
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr int first_fit([[maybe_unused]] Offset length) noexcept
   {
     if constexpr (Begin == End)
     {
@@ -60,9 +61,25 @@ struct capacity_list
     else
     {
       constexpr int mid = Begin + ((End - Begin) / 2);
-      return length <= bounds[mid] ? first_fit<Begin, mid>(length) : first_fit<mid + 1, End>(length);
+      return ::cuda::std::cmp_less_equal(length, bounds[mid])
+             ? first_fit<Begin, mid>(length)
+             : first_fit<mid + 1, End>(length);
     }
   }
+};
+
+// Fixed layout of the tiny-segment walk: one warp per block, with each thread visiting segments_per_thread segments.
+// Lengths 2 to inline_cutoff - 1 are sorted by logical warps of up to max_threads_per_segment threads.
+// These values are not tuning parameters. The cutoff bounds the ID buffers and is the first capacity bound, and
+// the tiny sorter provides storage for logical warps of exactly 1, 2, and 4 threads.
+struct tiny_walk_constants
+{
+  static constexpr int threads_per_block       = 32;
+  static constexpr int segments_per_thread     = 4;
+  static constexpr int items_per_thread        = 9;
+  static constexpr int max_threads_per_segment = 4;
+  // Exclusive: the walk sorts shorter segments; this length and longer go to capacity bins.
+  static constexpr int inline_cutoff = max_threads_per_segment * items_per_thread;
 };
 
 // Flatten kernel capacities in launch order, preserving each kernel's bin order.

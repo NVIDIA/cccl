@@ -62,8 +62,9 @@ using group_merge_sort_kernels_t = sort_kernel_list_t<
 // Query or use temporary storage, then sort tiny segments while counting and queueing the rest, prefix, and
 // scatter the queued IDs into capacity bins. These pointers alias caller-provided global storage. It must remain
 // valid until every operation queued on the stream has completed, as with other CUB algorithms.
-// Empty ranges are skipped; segments shorter than tiny_walk_policy::inline_cutoff are written to out here.
-// Segments must not overlap and must lie within the num_items keys of in, as CUB requires.
+// Empty ranges are skipped; segments shorter than tiny_walk_constants::inline_cutoff are written to out here.
+// Segments must not overlap and must lie within the num_items keys of in, as CUB requires. Otherwise more
+// segments can be deferred than the ID buffers hold, and the walk drops the surplus.
 template <typename Capacities,
           SortOrder Order,
           typename PartitionPolicySelector = partition_policy_selector,
@@ -76,8 +77,8 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
   size_t& temp_storage_bytes,
   BeginIterator begins,
   EndIterator ends,
-  ::cuda::std::int64_t num_items,
   unsigned num_segments,
+  ::cuda::std::int64_t num_items,
   const Key* in,
   Key* out,
   partition_result& result,
@@ -89,7 +90,7 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
   // Non-overlapping segments within num_items keys hold at most num_items / inline_cutoff deferred segments.
   const auto max_deferred = static_cast<unsigned>(
     (::cuda::std::min) (::cuda::std::int64_t{num_segments},
-                        (::cuda::std::max) (num_items, ::cuda::std::int64_t{0}) / tiny_walk_policy::inline_cutoff));
+                        (::cuda::std::max) (num_items, ::cuda::std::int64_t{0}) / tiny_walk_constants::inline_cutoff));
   // The first allocation holds counts and the deferred count (cleared together), offsets (with an end
   // sentinel), and cursors. The others hold binned IDs and the walk's deferred IDs.
   const size_t sizes[] = {sizeof(unsigned) * ((3 * total_bins) + 2),
@@ -114,8 +115,8 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
   {
     return error;
   }
-  constexpr unsigned walk_threads  = tiny_walk_policy::threads_per_block;
-  constexpr unsigned walk_segments = walk_threads * tiny_walk_policy::segments_per_thread;
+  constexpr unsigned walk_threads  = tiny_walk_constants::threads_per_block;
+  constexpr unsigned walk_segments = walk_threads * tiny_walk_constants::segments_per_thread;
   if (num_segments)
   {
     if (const auto error = CubDebug(
@@ -128,7 +129,8 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
                   out,
                   counts,
                   deferred_count,
-                  deferred_ids)))
+                  deferred_ids,
+                  max_deferred)))
     {
       return error;
     }
@@ -158,6 +160,7 @@ _CCCL_HOST_API cudaError_t dispatch_tiny_sort_and_partition(
                   ends,
                   deferred_count,
                   deferred_ids,
+                  max_deferred,
                   cursors,
                   result.segment_ids)))
     {
@@ -366,7 +369,7 @@ _CCCL_HOST_API cudaError_t dispatch(
       using policy_getter_t = decltype(policy_getter);
       using kernels_t       = group_merge_sort_kernels_t<Key, PolicySelector>;
       using capacities_t    = typename kernels_t::template capacities_t<policy_getter_t>;
-      static_assert(capacities_t::bounds[0] >= tiny_walk_policy::inline_cutoff,
+      static_assert(capacities_t::bounds[0] >= tiny_walk_constants::inline_cutoff,
                     "The first sorting bin must start at the tiny-walk cutoff; shorter bins would stay empty");
       // The walk sorts tiny segments into the final buffer, so select that buffer before partitioning.
       const auto policy        = segmented_sort::policy_selector_from_types<Key, NullType>{}(cc).large_segment;
@@ -379,8 +382,8 @@ _CCCL_HOST_API cudaError_t dispatch(
           bytes,
           begins,
           ends,
-          num_items,
           num_segments,
+          num_items,
           keys.Current(),
           out,
           result,

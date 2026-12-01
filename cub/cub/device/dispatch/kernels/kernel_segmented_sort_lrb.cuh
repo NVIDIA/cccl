@@ -28,6 +28,7 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 
 CUB_NAMESPACE_BEGIN
@@ -37,9 +38,11 @@ namespace detail::segmented_sort_lrb
 // Each block walks one tile of threads_per_block * segments_per_thread segments. Empty segments are skipped,
 // singletons are copied, and segments shorter than inline_cutoff are queued by logical warp size and sorted
 // by the block. Longer segments are counted by capacity and appended to deferred_ids in no particular order;
-// the block flushes its counts only if it found one.
+// the block flushes its counts only if it found one. deferred_ids holds max_deferred IDs, which covers every
+// deferred segment of a valid input. deferred_count counts all of them, but segments past max_deferred are
+// neither queued nor counted by capacity, so overlapping segments cannot write past the ID buffers.
 template <typename Capacities, SortOrder Order, typename BeginIterator, typename EndIterator, typename Key>
-__launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES void tiny_walk_kernel(
+__launch_bounds__(tiny_walk_constants::threads_per_block) _CCCL_KERNEL_ATTRIBUTES void tiny_walk_kernel(
   BeginIterator begins,
   EndIterator ends,
   unsigned num_segments,
@@ -47,12 +50,13 @@ __launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES v
   Key* out,
   unsigned* counts,
   unsigned* deferred_count,
-  unsigned* deferred_ids)
+  unsigned* deferred_ids,
+  unsigned max_deferred)
 {
-  using policy_t                   = tiny_walk_policy;
-  using sorter_t                   = tiny_sort_implementation<Key>;
+  using walk_t                     = tiny_walk_constants;
+  using sorter_t                   = agent_tiny_sort<Key>;
   constexpr int total_bins         = Capacities::size + 1;
-  constexpr unsigned tile_segments = policy_t::threads_per_block * policy_t::segments_per_thread;
+  constexpr unsigned tile_segments = walk_t::threads_per_block * walk_t::segments_per_thread;
   // One queue each for logical warps of 1, 2, and 4 threads.
   constexpr int num_queues = 3;
   __shared__ unsigned bin_counts_shared[total_bins];
@@ -72,30 +76,35 @@ __launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES v
   // Compare tile-local indices so that the last tile cannot overflow unsigned segment IDs.
   const unsigned tile_size = (::cuda::std::min) (tile_segments, num_segments - tile_begin);
   bool has_deferred        = false;
-  for (int pass = 0; pass < policy_t::segments_per_thread; ++pass)
+  for (int pass = 0; pass < walk_t::segments_per_thread; ++pass)
   {
-    const unsigned idx_in_tile = (pass * policy_t::threads_per_block) + threadIdx.x;
+    const unsigned idx_in_tile = (pass * walk_t::threads_per_block) + threadIdx.x;
     if (idx_in_tile < tile_size)
     {
       const unsigned segment_id = tile_begin + idx_in_tile;
-      const auto begin          = begins[segment_id];
-      const auto end            = ends[segment_id];
+      // Read the offsets by value: the iterators may yield proxy references.
+      const ::cuda::std::iter_value_t<BeginIterator> begin = begins[segment_id];
+      const ::cuda::std::iter_value_t<EndIterator> end     = ends[segment_id];
       // Compare before subtracting: with unsigned offsets, end < begin would wrap to a huge length.
       const auto length = end > begin ? end - begin : decltype(end - begin){};
       if (length == 1)
       {
         out[begin] = in[begin];
       }
-      else if (length > 1 && length < policy_t::inline_cutoff)
+      else if (length > 1 && length < walk_t::inline_cutoff)
       {
-        const int queue = length <= policy_t::items_per_thread ? 0 : length <= 2 * policy_t::items_per_thread ? 1 : 2;
+        const int queue = length <= walk_t::items_per_thread ? 0 : length <= 2 * walk_t::items_per_thread ? 1 : 2;
         queues_shared[queue][atomicAdd(&queue_sizes_shared[queue], 1u)] = segment_id;
       }
-      else if (length >= policy_t::inline_cutoff)
+      else if (length >= walk_t::inline_cutoff)
       {
-        atomicAdd(&bin_counts_shared[Capacities::first_fit(length)], 1u);
-        deferred_ids[atomicAdd(deferred_count, 1u)] = segment_id;
-        has_deferred                                = true;
+        const unsigned deferred_idx = atomicAdd(deferred_count, 1u);
+        if (deferred_idx < max_deferred)
+        {
+          deferred_ids[deferred_idx] = segment_id;
+          atomicAdd(&bin_counts_shared[Capacities::first_fit(length)], 1u);
+          has_deferred = true;
+        }
       }
     }
   }
@@ -112,7 +121,7 @@ __launch_bounds__(tiny_walk_policy::threads_per_block) _CCCL_KERNEL_ATTRIBUTES v
   // Logical warp sizes alias sort_storage, so every pass ends with a block barrier.
   const auto sort_queue = [&](auto logical_warp_threads, int queue) {
     constexpr int threads                = decltype(logical_warp_threads)::value;
-    constexpr unsigned segments_per_pass = policy_t::threads_per_block / threads;
+    constexpr unsigned segments_per_pass = walk_t::threads_per_block / threads;
     const unsigned queue_size            = queue_sizes_shared[queue];
     for (unsigned pass_begin = 0; pass_begin < queue_size; pass_begin += segments_per_pass)
     {
@@ -166,7 +175,8 @@ _CCCL_KERNEL_ATTRIBUTES void segment_prefix_kernel(const unsigned* counts, unsig
 }
 
 // Scatter the walk's deferred IDs into reserved per-bin ranges, reading offsets for deferred segments only.
-// Every deferred segment holds at least inline_cutoff keys, so each has a bin.
+// Every deferred segment holds at least inline_cutoff keys, so each has a bin. The walk queued at most
+// max_deferred IDs.
 template <typename Capacities,
           typename BeginIterator,
           typename EndIterator,
@@ -177,13 +187,14 @@ __launch_bounds__(current_policy<PolicySelector>().threads_per_block)
     EndIterator ends,
     const unsigned* deferred_count,
     const unsigned* deferred_ids,
+    unsigned max_deferred,
     unsigned* cursors,
-    unsigned* ids)
+    unsigned* ids) // NOLINT(readability-non-const-parameter)
 {
   constexpr int total_bins = Capacities::size + 1;
   __shared__ unsigned bin_counts_shared[total_bins];
   __shared__ unsigned bin_starts_shared[total_bins];
-  const unsigned num_deferred = *deferred_count;
+  const unsigned num_deferred = (::cuda::std::min) (*deferred_count, max_deferred);
   const auto tile_stride      = static_cast<unsigned long long>(gridDim.x) * blockDim.x;
   for (auto tile_begin = static_cast<unsigned long long>(blockIdx.x) * blockDim.x; tile_begin < num_deferred;
        tile_begin += tile_stride)
@@ -199,9 +210,12 @@ __launch_bounds__(current_policy<PolicySelector>().threads_per_block)
     unsigned segment_rank_in_bin = 0;
     if (deferred_idx < num_deferred)
     {
-      segment_id          = deferred_ids[deferred_idx];
-      bin_idx             = Capacities::first_fit(ends[segment_id] - begins[segment_id]);
-      segment_rank_in_bin = atomicAdd(&bin_counts_shared[bin_idx], 1u);
+      segment_id = deferred_ids[deferred_idx];
+      // Read the offsets by value: the iterators may yield proxy references.
+      const ::cuda::std::iter_value_t<BeginIterator> begin = begins[segment_id];
+      const ::cuda::std::iter_value_t<EndIterator> end     = ends[segment_id];
+      bin_idx                                              = Capacities::first_fit(end - begin);
+      segment_rank_in_bin                                  = atomicAdd(&bin_counts_shared[bin_idx], 1u);
     }
     __syncthreads();
     for (int i = static_cast<int>(threadIdx.x); i < total_bins; i += static_cast<int>(blockDim.x))

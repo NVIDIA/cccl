@@ -8,7 +8,9 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 
 #include <thrust/copy.h>
+#include <thrust/fill.h>
 
+#include <cuda/cmath>
 #include <cuda/iterator>
 
 #include <algorithm>
@@ -58,9 +60,9 @@ struct irregular_expansion
 template <int LogicalWarpThreads, typename Key>
 __global__ void tiny_sort_kernel(const int* begins, const int* ends, unsigned num_segments, const Key* in, Key* out)
 {
-  using sorter_t = capacity::tiny_sort_implementation<Key>;
+  using sorter_t = capacity::agent_tiny_sort<Key>;
   __shared__ typename sorter_t::temp_storage storage;
-  constexpr unsigned segments_per_pass = capacity::tiny_walk_policy::threads_per_block / LogicalWarpThreads;
+  constexpr unsigned segments_per_pass = capacity::tiny_walk_constants::threads_per_block / LogicalWarpThreads;
   for (unsigned pass_begin = 0; pass_begin < num_segments; pass_begin += segments_per_pass)
   {
     const unsigned segment_id = pass_begin + (threadIdx.x / LogicalWarpThreads);
@@ -80,7 +82,7 @@ CUB_TEST("Tiny sort sorts each segment within its logical warp capacity",
   using key_type   = c2h::get<0, TestType>;
   const auto check = [](auto logical_warp_threads) {
     constexpr int threads    = decltype(logical_warp_threads)::value;
-    constexpr int max_length = threads * capacity::tiny_walk_policy::items_per_thread;
+    constexpr int max_length = threads * capacity::tiny_walk_constants::items_per_thread;
     c2h::host_vector<int> begins;
     c2h::host_vector<int> ends;
     c2h::host_vector<key_type> input;
@@ -109,7 +111,7 @@ CUB_TEST("Tiny sort sorts each segment within its logical warp capacity",
     c2h::device_vector<key_type> d_out(input.size(), key_type{-99});
     c2h::device_vector<int> d_begins = begins;
     c2h::device_vector<int> d_ends   = ends;
-    tiny_sort_kernel<threads><<<1, capacity::tiny_walk_policy::threads_per_block>>>(
+    tiny_sort_kernel<threads><<<1, capacity::tiny_walk_constants::threads_per_block>>>(
       thrust::raw_pointer_cast(d_begins.data()),
       thrust::raw_pointer_cast(d_ends.data()),
       static_cast<unsigned>(begins.size()),
@@ -135,16 +137,16 @@ template <typename Capacities, typename Key>
 tiny_walk_result
 run_tiny_walk(const c2h::host_vector<unsigned>& begins, const c2h::host_vector<unsigned>& ends, const Key* in, Key* out)
 {
-  using policy_t                        = capacity::tiny_walk_policy;
+  using walk_t                          = capacity::tiny_walk_constants;
   const auto num_segments               = static_cast<unsigned>(begins.size());
-  constexpr unsigned tile_segments      = policy_t::threads_per_block * policy_t::segments_per_thread;
+  constexpr unsigned tile_segments      = walk_t::threads_per_block * walk_t::segments_per_thread;
   c2h::device_vector<unsigned> d_begins = begins;
   c2h::device_vector<unsigned> d_ends   = ends;
   c2h::device_vector<unsigned> d_counts(Capacities::size + 1, 0);
   c2h::device_vector<unsigned> d_deferred_count(1, 0);
   c2h::device_vector<unsigned> d_deferred_ids(num_segments, ~0u);
   capacity::tiny_walk_kernel<Capacities, cub::SortOrder::Ascending>
-    <<<(num_segments + tile_segments - 1) / tile_segments, policy_t::threads_per_block>>>(
+    <<<cuda::ceil_div(num_segments, tile_segments), walk_t::threads_per_block>>>(
       thrust::raw_pointer_cast(d_begins.data()),
       thrust::raw_pointer_cast(d_ends.data()),
       num_segments,
@@ -152,7 +154,8 @@ run_tiny_walk(const c2h::host_vector<unsigned>& begins, const c2h::host_vector<u
       out,
       thrust::raw_pointer_cast(d_counts.data()),
       thrust::raw_pointer_cast(d_deferred_count.data()),
-      thrust::raw_pointer_cast(d_deferred_ids.data()));
+      thrust::raw_pointer_cast(d_deferred_ids.data()),
+      num_segments);
   REQUIRE(cudaGetLastError() == cudaSuccess);
   REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
   return {d_counts, c2h::host_vector<unsigned>(d_deferred_count)[0], d_deferred_ids};
@@ -184,6 +187,7 @@ void check_compact_scatter(const c2h::host_vector<unsigned>& begins,
     thrust::raw_pointer_cast(d_ends.data()),
     thrust::raw_pointer_cast(d_deferred_count.data()),
     thrust::raw_pointer_cast(d_deferred_ids.data()),
+    num_segments,
     thrust::raw_pointer_cast(d_cursors.data()),
     thrust::raw_pointer_cast(d_ids.data()));
   REQUIRE(cudaGetLastError() == cudaSuccess);
@@ -198,7 +202,7 @@ void check_compact_scatter(const c2h::host_vector<unsigned>& begins,
     for (unsigned segment = 0; segment < num_segments; ++segment)
     {
       if (ends[segment] > begins[segment]
-          && ends[segment] - begins[segment] >= unsigned{capacity::tiny_walk_policy::inline_cutoff}
+          && ends[segment] - begins[segment] >= unsigned{capacity::tiny_walk_constants::inline_cutoff}
           && Capacities::first_fit(ends[segment] - begins[segment]) == bin_idx)
       {
         expected_ids.push_back(segment);
@@ -222,11 +226,11 @@ CUB_TEST("Tiny walk sorts short segments and bins deferred ones by capacity",
 {
   using key_type   = c2h::get<0, TestType>;
   using capacities = irregular_expansion::capacities;
-  using policy_t   = capacity::tiny_walk_policy;
+  using walk_t     = capacity::tiny_walk_constants;
   std::vector<int> lengths{0, 1, 2, 9, 10, 18, 19, 35, 36, 37, 80, 81, 144, 145};
   std::mt19937 random{12345};
   // Whole tiles of tiny segments skip the count flush; mixed tiles cover several blocks.
-  std::uniform_int_distribution<int> tiny_length{0, policy_t::inline_cutoff - 1};
+  std::uniform_int_distribution<int> tiny_length{0, walk_t::inline_cutoff - 1};
   std::uniform_int_distribution<int> any_length{0, 160};
   for (int i = 0; i < 300; ++i)
   {
@@ -262,7 +266,7 @@ CUB_TEST("Tiny walk sorts short segments and bins deferred ones by capacity",
     {
       continue;
     }
-    if (lengths[segment] >= policy_t::inline_cutoff)
+    if (lengths[segment] >= walk_t::inline_cutoff)
     {
       ++expected_counts[capacities::first_fit(lengths[segment])];
       continue;
@@ -282,7 +286,7 @@ CUB_TEST("Tiny walk sorts short segments and bins deferred ones by capacity",
   std::vector<unsigned> expected_deferred;
   for (unsigned segment = 0; segment < num_segments; ++segment)
   {
-    if (lengths[segment] >= policy_t::inline_cutoff)
+    if (lengths[segment] >= walk_t::inline_cutoff)
     {
       expected_deferred.push_back(segment);
     }
@@ -307,8 +311,8 @@ CUB_TEST("Compact scatter bins a scattered deferred queue", "[segmented][sort][d
   for (int i = 0; i < 20000; ++i)
   {
     // Mostly deferred segments, with tiny ones interleaved.
-    const int length = i % 4 == 0 ? any_length(random) % capacity::tiny_walk_policy::inline_cutoff
-                                  : capacity::tiny_walk_policy::inline_cutoff + any_length(random);
+    const int length = i % 4 == 0 ? any_length(random) % capacity::tiny_walk_constants::inline_cutoff
+                                  : capacity::tiny_walk_constants::inline_cutoff + any_length(random);
     begins.push_back(num_keys);
     num_keys += length;
     ends.push_back(num_keys);
@@ -342,11 +346,14 @@ CUB_TEST("Tiny walk dispatch bins deferred segments by arbitrary bounds", "[segm
   static_assert(sm100_policy{}().partition.threads_per_block == 128);
   static_assert(kernels::capacities_t<sm90_policy>::size == 63);
   static_assert(kernels::capacities_t<sm100_policy>::size == 59);
-  static_assert(capacity::tiny_walk_policy::inline_cutoff == 36);
+  static_assert(capacity::tiny_walk_constants::inline_cutoff == 36);
 
   using capacities = capacity::capacity_list<3, 10, 21>;
   static_assert(capacities::first_fit(3) == 0 && capacities::first_fit(4) == 1);
   static_assert(capacities::first_fit(21) == 2 && capacities::first_fit(22) == 3);
+  // Unsigned and 64-bit offsets take the same route as int.
+  static_assert(capacities::first_fit(21u) == 2 && capacities::first_fit(22u) == 3);
+  static_assert(capacities::first_fit(3ll) == 0 && capacities::first_fit(~0ull) == 3);
   using walk_capacities = irregular_expansion::capacities;
   // A reversed range first, then lengths around the cutoff and each bound; the last one overflows.
   const std::vector<int> lengths{0, 1, 2, 35, 36, 37, 80, 81, 144, 145};
@@ -366,7 +373,7 @@ CUB_TEST("Tiny walk dispatch bins deferred segments by arbitrary bounds", "[segm
   auto expected = c2h::host_vector<int>(input.size(), -99);
   for (size_t segment = 0; segment < begins.size(); ++segment)
   {
-    if (ends[segment] - begins[segment] < capacity::tiny_walk_policy::inline_cutoff)
+    if (ends[segment] - begins[segment] < capacity::tiny_walk_constants::inline_cutoff)
     {
       for (int i = begins[segment]; i < ends[segment]; ++i)
       {
@@ -386,8 +393,8 @@ CUB_TEST("Tiny walk dispatch bins deferred segments by arbitrary bounds", "[segm
       bytes,
       thrust::raw_pointer_cast(d_begins.data()),
       thrust::raw_pointer_cast(d_ends.data()),
-      static_cast<cuda::std::int64_t>(input.size()),
       count,
+      static_cast<cuda::std::int64_t>(input.size()),
       thrust::raw_pointer_cast(d_in.data()),
       thrust::raw_pointer_cast(d_out.data()),
       result);
@@ -424,7 +431,7 @@ CUB_TEST("Tiny walk dispatch bins deferred segments by arbitrary bounds", "[segm
 CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmented][sort][device]", CUB_SMALL)
 {
   using capacities      = irregular_expansion::capacities;
-  constexpr int cutoff  = capacity::tiny_walk_policy::inline_cutoff;
+  constexpr int cutoff  = capacity::tiny_walk_constants::inline_cutoff;
   const auto query_size = [](cuda::std::int64_t num_items, unsigned num_segments) {
     size_t bytes = 0;
     capacity::partition_result result;
@@ -434,8 +441,8 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
         bytes,
         static_cast<const int*>(nullptr),
         static_cast<const int*>(nullptr),
-        num_items,
         num_segments,
+        num_items,
         static_cast<const int*>(nullptr),
         static_cast<int*>(nullptr),
         result)
@@ -444,8 +451,8 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
   };
   REQUIRE(query_size(10 * cutoff, 1000000) == query_size(10 * cutoff, 10));
   REQUIRE(query_size((10 * cutoff) + cutoff - 1, 1000000) == query_size(10 * cutoff, 10));
-  REQUIRE(query_size(1000000 * cutoff, 10) == query_size(10 * cutoff, 10));
-  REQUIRE(query_size(1000000 * cutoff, 1000000) > query_size(10 * cutoff, 10));
+  REQUIRE(query_size(cuda::std::int64_t{1000000} * cutoff, 10) == query_size(10 * cutoff, 10));
+  REQUIRE(query_size(cuda::std::int64_t{1000000} * cutoff, 1000000) > query_size(10 * cutoff, 10));
   REQUIRE(query_size(cutoff - 1, 1000) == query_size(0, 0));
   REQUIRE(query_size(-1, 1000) == query_size(0, 0));
 
@@ -466,8 +473,8 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
           bytes,
           thrust::raw_pointer_cast(d_begins.data()),
           thrust::raw_pointer_cast(d_ends.data()),
-          num_items,
           num_segments,
+          num_items,
           thrust::raw_pointer_cast(d_in.data()),
           thrust::raw_pointer_cast(d_out.data()),
           result);
@@ -527,12 +534,62 @@ CUB_TEST("Tiny walk dispatch bounds ID buffers by the number of items", "[segmen
   REQUIRE(c2h::host_vector<int>(d_tiny_out) == tiny_expected);
 }
 
+// Overlapping segments violate the contract and can defer more segments than num_items / inline_cutoff. The walk
+// must drop the surplus: nothing is written past the ID buffers, and the bins hold exactly the queued IDs.
+CUB_TEST("Tiny walk dispatch keeps surplus deferred segments inside the ID buffers",
+         "[segmented][sort][device]",
+         CUB_SMALL)
+{
+  using capacities                = irregular_expansion::capacities;
+  constexpr int cutoff            = capacity::tiny_walk_constants::inline_cutoff;
+  constexpr unsigned max_deferred = 5;
+  constexpr unsigned num_segments = 1000;
+  // Every segment covers the same cutoff keys.
+  const c2h::device_vector<int> d_begins(num_segments, 0);
+  const c2h::device_vector<int> d_ends(num_segments, cutoff);
+  const c2h::device_vector<int> d_in(max_deferred * cutoff, 1);
+  c2h::device_vector<int> d_out(d_in.size(), 0);
+  capacity::partition_result result;
+  size_t bytes   = 0;
+  const auto run = [&](void* storage) {
+    return capacity::dispatch_tiny_sort_and_partition<capacities, cub::SortOrder::Ascending>(
+      storage,
+      bytes,
+      thrust::raw_pointer_cast(d_begins.data()),
+      thrust::raw_pointer_cast(d_ends.data()),
+      num_segments,
+      static_cast<cuda::std::int64_t>(d_in.size()),
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_out.data()),
+      result);
+  };
+  REQUIRE(run(nullptr) == cudaSuccess);
+  // The guard holds one ID per segment, so an unbounded queue would land in it and not past the allocation.
+  constexpr unsigned char guard_byte = 0xA5;
+  const size_t guard_bytes           = sizeof(unsigned) * num_segments;
+  c2h::device_vector<unsigned char> storage(bytes + guard_bytes, guard_byte);
+  REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
+  REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
+  c2h::host_vector<unsigned> offsets(capacities::size + 2);
+  REQUIRE(cudaMemcpy(offsets.data(), result.bin_offsets, offsets.size() * sizeof(unsigned), cudaMemcpyDeviceToHost)
+          == cudaSuccess);
+  REQUIRE(offsets == c2h::host_vector<unsigned>{0, max_deferred, max_deferred, max_deferred, max_deferred});
+  c2h::host_vector<unsigned> ids(max_deferred);
+  REQUIRE(
+    cudaMemcpy(ids.data(), result.segment_ids, ids.size() * sizeof(unsigned), cudaMemcpyDeviceToHost) == cudaSuccess);
+  REQUIRE(std::all_of(ids.begin(), ids.end(), [](unsigned id) {
+    return id < num_segments;
+  }));
+  const c2h::host_vector<unsigned char> guard(storage.begin() + bytes, storage.end());
+  REQUIRE(guard == c2h::host_vector<unsigned char>(guard_bytes, guard_byte));
+}
+
 // Storage smaller than the queried size fails before any launch and leaves out unwritten; an unaligned pointer
 // with the queried size succeeds.
 CUB_TEST("Tiny walk dispatch rejects too-small temporary storage", "[segmented][sort][device]", CUB_SMALL)
 {
   using capacities     = irregular_expansion::capacities;
-  constexpr int cutoff = capacity::tiny_walk_policy::inline_cutoff;
+  constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
   const c2h::host_vector<int> begins{1, 4, 4 + cutoff + 1}, ends{3, 4 + cutoff, 4 + cutoff + 1};
   c2h::host_vector<int> input(ends.back(), -99);
   for (size_t segment = 0; segment < begins.size(); ++segment)
@@ -556,8 +613,8 @@ CUB_TEST("Tiny walk dispatch rejects too-small temporary storage", "[segmented][
       bytes,
       thrust::raw_pointer_cast(d_begins.data()),
       thrust::raw_pointer_cast(d_ends.data()),
-      static_cast<cuda::std::int64_t>(input.size()),
       static_cast<unsigned>(begins.size()),
+      static_cast<cuda::std::int64_t>(input.size()),
       thrust::raw_pointer_cast(d_in.data()),
       thrust::raw_pointer_cast(d_out.data()),
       result);
@@ -592,10 +649,10 @@ try
   using key_type   = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
   using capacities = typename capacity::group_merge_sort_kernels_t<key_type>::template capacities_t<
     cub::detail::policy_getter<capacity::policy_selector<key_type>, sm90_cc>>;
-  constexpr int walk_ipt = capacity::tiny_walk_policy::items_per_thread;
+  constexpr int walk_ipt = capacity::tiny_walk_constants::items_per_thread;
   // The first segment straddles 2^32 and the last one overflows.
   std::vector<int> lengths{
-    capacity::tiny_walk_policy::inline_cutoff + 1, 0, 1, 2, walk_ipt, walk_ipt + 1, 2 * walk_ipt, (2 * walk_ipt) + 1};
+    capacity::tiny_walk_constants::inline_cutoff + 1, 0, 1, 2, walk_ipt, walk_ipt + 1, 2 * walk_ipt, (2 * walk_ipt) + 1};
   for (const int bound : capacities::bounds)
   {
     for (const int delta : {-1, 0, 1})
@@ -694,11 +751,11 @@ CUB_TEST("Capacity sort handles UINT_MAX segments",
 {
   using capacities = typename capacity::group_merge_sort_kernels_t<int>::template capacities_t<
     cub::detail::policy_getter<capacity::policy_selector<int>, sm90_cc>>;
-  constexpr int cutoff = capacity::tiny_walk_policy::inline_cutoff;
+  constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
   // The last listed segment overflows.
   const std::vector<int> lengths{
     0, 1, 2, cutoff - 1, cutoff, cutoff + 1, capacities::bounds.back(), capacities::bounds.back() + 1};
-  constexpr unsigned num_segments = cuda::std::numeric_limits<unsigned>::max();
+  constexpr unsigned num_segments = (cuda::std::numeric_limits<unsigned>::max)();
   const unsigned first_listed     = num_segments - static_cast<unsigned>(lengths.size());
   c2h::host_vector<int> begins;
   c2h::host_vector<int> ends;
@@ -795,7 +852,7 @@ static void check_kernel_retry(
   constexpr int first_bin   = kernels_t::template kernel_bin_begin_idx<sort_policy_t>(KernelIndex);
   // Lengths below the walk's cutoff are never binned, so the warp kernel does not rewrite them.
   constexpr int lower_bound = first_bin ? capacities::bounds[static_cast<size_t>(first_bin - 1)]
-                                        : capacity::tiny_walk_policy::inline_cutoff - 1;
+                                        : capacity::tiny_walk_constants::inline_cutoff - 1;
   auto retry                = expected;
   for (size_t segment = 0; segment < begins.size(); ++segment)
   {
@@ -852,9 +909,9 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
   REQUIRE(config.items_per_thread == 10);
   // Walk boundaries: empty, singleton, and the first and last length of each logical warp size. The
   // capacity bounds below add the cutoff (35, 36, 37).
-  constexpr int walk_ipt = capacity::tiny_walk_policy::items_per_thread;
+  constexpr int walk_ipt = capacity::tiny_walk_constants::items_per_thread;
   std::vector<int> lengths{0, 1, 2, walk_ipt, walk_ipt + 1, 2 * walk_ipt, (2 * walk_ipt) + 1};
-  static_assert(capacities::bounds[0] == capacity::tiny_walk_policy::inline_cutoff);
+  static_assert(capacities::bounds[0] == capacity::tiny_walk_constants::inline_cutoff);
   for (const int bound : capacities::bounds)
   {
     for (const int delta : {-1, 0, 1})
@@ -1020,6 +1077,7 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
 }
 
 // Check supported floating-point comparisons without imposing radix-sort signed-zero ordering.
+// The first segment is sorted by the tiny walk; the second repeats its keys to reach GroupMerge.
 CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent",
          "[segmented][sort][device]",
          CUB_SMALL,
@@ -1029,14 +1087,27 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
   using key_type          = c2h::get<0, TestType>;
   using order_t           = c2h::get<1, TestType>;
   const key_type infinity = std::numeric_limits<key_type>::infinity();
-  const c2h::host_vector<key_type> input{infinity, -key_type{0}, 3, -infinity, key_type{0}, -7, -1, 1};
-  const c2h::host_vector<key_type> expected =
+  const c2h::host_vector<key_type> keys{infinity, -key_type{0}, 3, -infinity, key_type{0}, -7, -1, 1};
+  const c2h::host_vector<key_type> sorted_keys =
     order_t::value == cub::SortOrder::Ascending
       ? c2h::host_vector<key_type>{-infinity, -7, -1, 0, 0, 1, 3, infinity}
       : c2h::host_vector<key_type>{infinity, 3, 1, 0, 0, -1, -7, -infinity};
+  constexpr int repeats = 5;
+  const auto num_keys   = static_cast<int>(keys.size());
+  static_assert(repeats * 8 >= capacity::tiny_walk_constants::inline_cutoff);
+  c2h::host_vector<key_type> input    = keys;
+  c2h::host_vector<key_type> expected = sorted_keys;
+  for (int repeat = 0; repeat < repeats; ++repeat)
+  {
+    input.insert(input.end(), keys.begin(), keys.end());
+  }
+  for (const key_type key : sorted_keys)
+  {
+    expected.insert(expected.end(), repeats, key);
+  }
   c2h::device_vector<key_type> d_in = input;
   c2h::device_vector<key_type> d_out(input.size());
-  c2h::device_vector<int> d_offsets = c2h::host_vector<int>{0, static_cast<int>(input.size())};
+  c2h::device_vector<int> d_offsets = c2h::host_vector<int>{0, num_keys, static_cast<int>(input.size())};
   const auto stream_owner           = c2h::make_current_device_stream();
   const cudaStream_t stream         = stream_owner.get();
   capacity::partition_result result;
@@ -1048,7 +1119,7 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
       bytes,
       offsets,
       offsets + 1,
-      1,
+      2,
       static_cast<cuda::std::int64_t>(input.size()),
       thrust::raw_pointer_cast(d_in.data()),
       thrust::raw_pointer_cast(d_out.data()),
@@ -1071,4 +1142,90 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
   REQUIRE(output == expected);
   // Both zero signs are preserved and adjacent; their relative order is unspecified.
   REQUIRE(std::signbit(output[3]) != std::signbit(output[4]));
+  const auto zeros_begin = output.begin() + num_keys + (3 * repeats);
+  REQUIRE(std::count_if(zeros_begin,
+                        zeros_begin + (2 * repeats),
+                        [](key_type key) {
+                          return std::signbit(key);
+                        })
+          == repeats);
+}
+
+// Thrust device iterators yield proxy references. The walk, the scatter, GroupMerge, and the radix kernel must all
+// read the offsets by value.
+CUB_TEST("Capacity sort accepts Thrust device iterators as segment offsets",
+         "[segmented][sort][device]",
+         CUB_SMALL,
+         sort_orders)
+{
+  using order_t    = c2h::get<0, TestType>;
+  using compare_op = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
+  using capacities = typename capacity::group_merge_sort_kernels_t<int>::template capacities_t<
+    cub::detail::policy_getter<capacity::policy_selector<int>, sm90_cc>>;
+  constexpr int cutoff = capacity::tiny_walk_constants::inline_cutoff;
+  // Empty, singleton, each logical warp size, the first bins, the last bin, and overflow.
+  const std::vector<int> lengths{
+    0,
+    1,
+    2,
+    9,
+    10,
+    18,
+    19,
+    cutoff - 1,
+    cutoff,
+    cutoff + 1,
+    300,
+    capacities::bounds.back(),
+    capacities::bounds.back() + 1};
+  c2h::host_vector<int> begins;
+  c2h::host_vector<int> ends;
+  c2h::host_vector<int> input;
+  for (const int length : lengths)
+  {
+    input.push_back(-99);
+    begins.push_back(static_cast<int>(input.size()));
+    for (int i = 0; i < length; ++i)
+    {
+      input.push_back(((i * 7919) % 1009) - 500);
+    }
+    ends.push_back(static_cast<int>(input.size()));
+  }
+  c2h::host_vector<int> expected(input.size(), -99);
+  for (size_t segment = 0; segment < lengths.size(); ++segment)
+  {
+    std::copy(input.begin() + begins[segment], input.begin() + ends[segment], expected.begin() + begins[segment]);
+    std::sort(expected.begin() + begins[segment], expected.begin() + ends[segment], compare_op{});
+  }
+  const c2h::device_vector<int> d_begins = begins;
+  const c2h::device_vector<int> d_ends   = ends;
+  const c2h::device_vector<int> d_in     = input;
+  c2h::device_vector<int> d_out(input.size(), -99);
+  capacity::partition_result result;
+  size_t bytes   = 0;
+  const auto run = [&](void* storage) {
+    return capacity::dispatch<order_t::value>(
+      storage,
+      bytes,
+      d_begins.cbegin(),
+      d_ends.cbegin(),
+      static_cast<unsigned>(lengths.size()),
+      static_cast<cuda::std::int64_t>(input.size()),
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_out.data()),
+      result);
+  };
+  const auto query_status = run(nullptr);
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (cc < cuda::compute_capability{9, 0})
+  {
+    REQUIRE(query_status == cudaErrorNotSupported);
+    return;
+  }
+  REQUIRE(query_status == cudaSuccess);
+  c2h::device_vector<unsigned char> storage(bytes);
+  REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
+  REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
+  REQUIRE(c2h::host_vector<int>(d_out) == expected);
 }
