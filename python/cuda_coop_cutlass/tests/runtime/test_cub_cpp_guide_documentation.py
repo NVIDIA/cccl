@@ -214,29 +214,6 @@ def scan_and_reverse(src: cute.Pointer, dst: cute.Pointer):
     # cutlass-cub-guide-smem-union-end
 
 
-# cutlass-cub-guide-custom-op-begin
-@cute.jit
-def compose_gain(lhs, rhs) -> cutlass.Int32:
-    # Associative composition: (1 + lhs) * (1 + rhs) - 1
-    return lhs + rhs + lhs * rhs
-
-
-GAIN_OP = coop.compile_operator(compose_gain, cutlass.Int32)
-
-
-@cute.kernel
-def scan_gains(
-    source: cute.Pointer,
-    destination: cute.Pointer,
-    items_per_thread: cutlass.Constexpr,
-):
-    block = coop.this_block()
-    gains = coop.load(block, source, items_per_thread=items_per_thread)
-    compounded = coop.inclusive_scan(block, gains, scan_op=GAIN_OP)
-    coop.store(block, destination, compounded)
-    # cutlass-cub-guide-custom-op-end
-
-
 # cutlass-cub-guide-warp-ops-begin
 @cute.kernel
 def subwarp_scan_and_warp_max(
@@ -424,6 +401,27 @@ def test_scan_and_reverse_in_union():
 
 def test_compiled_custom_operator():
     """Verify LTO-IR compiled custom associative scan operator."""
+
+    # cutlass-cub-guide-custom-op-begin
+    @cute.jit
+    def compose_gain(lhs, rhs) -> cutlass.Int32:
+        # Associative composition: (1 + lhs) * (1 + rhs) - 1
+        return lhs + rhs + lhs * rhs
+
+    gain_op = coop.compile_operator(compose_gain, cutlass.Int32)
+
+    @cute.kernel
+    def scan_gains(
+        source: cute.Pointer,
+        destination: cute.Pointer,
+        items_per_thread: cutlass.Constexpr,
+    ):
+        block = coop.this_block()
+        gains = coop.load(block, source, items_per_thread=items_per_thread)
+        compounded = coop.inclusive_scan(block, gains, scan_op=gain_op)
+        coop.store(block, destination, compounded)
+
+    # cutlass-cub-guide-custom-op-end
 
     @cute.jit
     def launch(
