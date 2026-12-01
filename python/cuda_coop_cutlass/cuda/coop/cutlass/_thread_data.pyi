@@ -21,10 +21,10 @@ _ItemT = TypeVar("_ItemT", default=Any)
 _ValueT = TypeVar("_ValueT")
 _DeviceT = TypeVar("_DeviceT", bound=Numeric)
 _NumpyT = TypeVar("_NumpyT", bound=np.generic)
-_SourceT_co = TypeVar("_SourceT_co", covariant=True)
+_SourceT_co = TypeVar("_SourceT_co", covariant=True, default=Any)
 _ProducerT = TypeVar("_ProducerT")
 
-class CutlassTensorSample(Protocol):
+class CutlassTensorSample(Protocol[_SourceT_co]):
     """Describe the attributes read from a mutable CuTe tensor.
 
     Each operation checks whether register or global memory is required.
@@ -36,7 +36,7 @@ class CutlassTensorSample(Protocol):
     def shape(self) -> object: ...
     @property
     def memspace(self) -> object: ...
-    def __getitem__(self, index: int, /) -> Any: ...
+    def __getitem__(self, index: int, /) -> _SourceT_co: ...
     def load(self) -> object: ...
 
 class CutlassTensorSSASample(Protocol):
@@ -160,24 +160,25 @@ class ThreadData(Generic[_ItemT]):
     ) -> ThreadData[_ValueT]: ...
     # A NumPy selector constructs NumPy scalars for host inputs. A device
     # expression instead converts to the corresponding CUTLASS scalar.
+    # Opaque class metadata leaves each source item unchanged.
     @overload
     @classmethod
     def from_fn(
         cls,
         items_per_thread: int,
-        fn: Callable[[int], object],
+        fn: Callable[[int], _ProducerT],
         *,
         dtype: type[_DeviceT],
-    ) -> ThreadData[_DeviceT]: ...
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
     @overload
     @classmethod
     def from_fn(
         cls,
         items_per_thread: int,
-        fn: Callable[[int], object],
+        fn: Callable[[int], _ProducerT],
         *,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT | Numeric]: ...
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
     @overload
     @classmethod
     def from_fn(
@@ -200,20 +201,20 @@ class ThreadData(Generic[_ItemT]):
     @classmethod
     def from_register_tensor(
         cls,
-        fragment: CutlassTensorSample,
+        fragment: CutlassTensorSample[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_DeviceT],
-    ) -> ThreadData[_DeviceT]: ...
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
     @overload
     @classmethod
     def from_register_tensor(
         cls,
-        fragment: CutlassTensorSample,
+        fragment: CutlassTensorSample[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT | Numeric]: ...
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
     @overload
     @classmethod
     def from_register_tensor(
@@ -236,20 +237,20 @@ class ThreadData(Generic[_ItemT]):
     @classmethod
     def from_vector(
         cls,
-        vector: object,
+        vector: _ThreadDataVectorSource[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_DeviceT],
-    ) -> ThreadData[_DeviceT]: ...
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
     @overload
     @classmethod
     def from_vector(
         cls,
-        vector: object,
+        vector: _ThreadDataVectorSource[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT | Numeric]: ...
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
     @overload
     @classmethod
     def from_vector(
@@ -266,7 +267,7 @@ class ThreadData(Generic[_ItemT]):
         vector: object,
         *,
         items_per_thread: int | None = None,
-        dtype: None = None,
+        dtype: type[Any] | None = None,
     ) -> ThreadData[Any]: ...
     @overload
     @classmethod

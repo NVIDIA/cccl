@@ -407,8 +407,8 @@ def test_scalar_values_are_not_dtype_selectors(selector):
         ThreadData.from_values(1).to_tensor_ssa(dtype=selector)
 
 
-def test_unrecognized_producer_dtype_is_retained():
-    opaque = object()
+@pytest.mark.parametrize("opaque", [object(), _Vector])
+def test_unrecognized_producer_dtype_is_retained(opaque):
     data = ThreadData.from_vector(_Vector(), dtype=opaque)
     assert data.dtype is opaque
     assert data.values("test") == (2, 3, 4)

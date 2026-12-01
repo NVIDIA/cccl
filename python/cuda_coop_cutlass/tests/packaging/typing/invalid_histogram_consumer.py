@@ -37,3 +37,6 @@ floats = coop.ThreadData.from_values(np.float32(1))
 shorts = coop.ThreadData.from_values(np.int16(1))
 coop.histogram(block, floats, bins=2)  # expected-error: [arg-type]
 coop.histogram(block, shorts, bins=2)  # expected-error: [arg-type]
+
+counts = coop.histogram(block, values, bins=2, counter_dtype=np.uint64)
+counts[0].item()  # expected-error: [attr-defined]

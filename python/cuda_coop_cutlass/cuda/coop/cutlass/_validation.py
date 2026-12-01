@@ -59,13 +59,6 @@ class _ReadableThreadDataLike(Protocol[_ItemT]):
     def __getitem__(self, index: int) -> _ItemT: ...
 
 
-@runtime_checkable
-class _MutableThreadDataLike(_ReadableThreadDataLike[_ItemT], Protocol[_ItemT]):
-    """Readable payload that also supports item assignment."""
-
-    def __setitem__(self, index: int, value: _ItemT) -> None: ...
-
-
 def _is_dtype_selector(value: object) -> bool:
     """Return whether a value names a dtype rather than holding a number.
 

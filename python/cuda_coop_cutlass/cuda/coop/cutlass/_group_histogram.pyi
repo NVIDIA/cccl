@@ -4,9 +4,9 @@
 
 """Declare static result types for ``cuda.coop.cutlass.histogram``.
 
-The counter type does not depend on the sample type. An omitted selector or
-Python int gives Int32 counters. An explicit NumPy or CuTe selector sets the
-counter type. Result extent follows bins_per_thread, not the sample count.
+Histogram returns CuTe counters of the width and signedness selected by
+counter_dtype. An omitted selector or Python int gives Int32 counters.
+The result contains bins_per_thread items.
 """
 
 from typing import Literal, TypeAlias, overload
@@ -22,10 +22,7 @@ from ._thread_data import (
     CutlassTensorSSASample,
     ThreadData,
 )
-from ._typing import (
-    BlockGroup,
-    ReadableThreadDataLike,
-)
+from ._typing import BlockGroup, ReadableThreadDataLike
 
 _Sample: TypeAlias = (
     int
@@ -46,20 +43,8 @@ _Samples: TypeAlias = (
     | CutlassTensorSample
     | CutlassTensorSSASample
 )
-_Counter = TypeVar(
-    "_Counter",
-    np.int32,
-    np.uint32,
-    np.int64,
-    np.uint64,
-    Int32,
-    Uint32,
-    Int64,
-    Uint64,
-)
-_NumpyCounter = TypeVar(
-    "_NumpyCounter", np.int32, np.uint32, np.int64, np.uint64
-)
+
+_Counter = TypeVar("_Counter", Int32, Uint32, Int64, Uint64)
 
 @overload
 def histogram(
@@ -81,10 +66,12 @@ def histogram(
     *,
     bins: int,
     bins_per_thread: int = 1,
-    counter_dtype: np.dtype[_NumpyCounter],
+    counter_dtype: type[_Counter],
     algorithm: Literal["atomic", "sort"] = "atomic",
     temp_storage: TempStorage | None = None,
-) -> ThreadData[_NumpyCounter]: ...
+) -> ThreadData[_Counter]: ...
+
+# NumPy's width types overlap in mypy. Match the 64-bit selectors first.
 @overload
 def histogram(
     group: BlockGroup,
@@ -93,7 +80,43 @@ def histogram(
     *,
     bins: int,
     bins_per_thread: int = 1,
-    counter_dtype: type[_Counter],
+    counter_dtype: type[np.int64] | np.dtype[np.int64],
     algorithm: Literal["atomic", "sort"] = "atomic",
     temp_storage: TempStorage | None = None,
-) -> ThreadData[_Counter]: ...
+) -> ThreadData[Int64]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples,
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.uint64] | np.dtype[np.uint64],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Uint64]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples,
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.int32] | np.dtype[np.int32],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Int32]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples,
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.uint32] | np.dtype[np.uint32],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Uint32]: ...

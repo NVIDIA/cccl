@@ -13,10 +13,15 @@ from cutlass import Int16, Int32, Numeric, Uint8, Uint16, Uint32, Uint64
 from typing_extensions import assert_type
 
 import cuda.coop.cutlass as coop
+from cuda.coop.cutlass._thread_data import CutlassTensorSample
 
 
 class ShapedPayload(coop.ThreadData[int]):
     shape = (1,)
+
+
+class Opaque:
+    pass
 
 
 def check_payloads() -> None:
@@ -41,6 +46,14 @@ def check_payloads() -> None:
         coop.ThreadData.from_fn(2, lambda i: i, dtype=np.dtype(np.int32)),
         coop.ThreadData[np.int32 | Numeric],
     )
+    assert_type(
+        coop.ThreadData.from_fn(2, lambda i: i, dtype=Opaque),
+        coop.ThreadData[int | Opaque | Numeric],
+    )
+    assert_type(
+        coop.ThreadData.from_vector([1], items_per_thread=1, dtype=Opaque),
+        coop.ThreadData[int | Opaque | Numeric],
+    )
     selector = np.dtype(np.uint8)
     existing = coop.ThreadData(1, dtype=selector, values=[1])
     assert_type(existing, coop.ThreadData[int])
@@ -57,12 +70,25 @@ def check_payloads() -> None:
     fragment = values.to_register_tensor()
     vector = values.to_tensor_ssa()
     assert_type(
-        coop.ThreadData.from_register_tensor(fragment, dtype=np.int32),
+        coop.ThreadData.from_register_tensor(
+            fragment, dtype=np.dtype(np.int32)
+        ),
         coop.ThreadData[np.int32 | Numeric],
     )
     assert_type(
-        coop.ThreadData.from_vector(vector, dtype=np.int32),
+        coop.ThreadData.from_vector(vector, dtype=np.dtype(np.int32)),
         coop.ThreadData[np.int32 | Numeric],
+    )
+
+
+def check_register_adapter_types(fragment: CutlassTensorSample[int]) -> None:
+    assert_type(
+        coop.ThreadData.from_register_tensor(fragment, dtype=Opaque),
+        coop.ThreadData[int | Opaque | Numeric],
+    )
+    assert_type(
+        coop.ThreadData.from_register_tensor(fragment, dtype=np.int32),
+        coop.ThreadData[int | np.int32 | Numeric],
     )
 
 

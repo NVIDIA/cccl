@@ -130,8 +130,10 @@ from cuda.coop.cutlass._validation import (
     _validate_item_dtypes,
 )
 
+_SourceT_co = TypeVar("_SourceT_co", covariant=True)
 
-class CutlassTensorSample(Protocol):
+
+class CutlassTensorSample(Protocol[_SourceT_co]):
     """Describe the attributes read from a mutable CuTe tensor.
 
     Each operation checks whether register or global memory is required.
@@ -143,7 +145,7 @@ class CutlassTensorSample(Protocol):
     def shape(self) -> object: ...
     @property
     def memspace(self) -> object: ...
-    def __getitem__(self, index: int, /) -> Any: ...
+    def __getitem__(self, index: int, /) -> _SourceT_co: ...
     def load(self) -> object: ...
 
 

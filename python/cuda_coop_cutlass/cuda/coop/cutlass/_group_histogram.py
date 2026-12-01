@@ -115,7 +115,7 @@ def histogram(
         thread of the block makes the call, on every trip of a loop that
         contains it. Any other group is rejected when the kernel is
         compiled, and so is a block with two or three dimensions.
-    samples : ThreadData, CuTe register tensor or TensorSSA
+    samples : readable payload, CuTe register tensor or TensorSSA
         The bin indices, one in each item of a payload. The element type is
         ``Uint8``, ``Int32``, ``Uint32``, ``Int64`` or ``Uint64``. Another
         type is rejected when the kernel is compiled, and
@@ -174,7 +174,7 @@ def histogram(
     -------
     cuda.coop.cutlass.ThreadData
         This thread's counters, a new payload of ``bins_per_thread`` items
-        in the element type that ``counter_dtype`` selects. They are in
+        of the CuTe scalar type selected by ``counter_dtype``. They are in
         :term:`striped` order: on a block of ``G`` threads, item ``i`` of
         the thread with rank ``t`` holds the count of bin ``t + i * G``.
         Every item is defined, and an item whose bin index is ``bins`` or
