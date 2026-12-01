@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -282,7 +283,6 @@ def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
 import json
 import os
 import site
-import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -295,8 +295,6 @@ def load_nvidia_dynamic_lib(name):
         print(os.getpid(), name, file=calls)
     state = json.loads((root / "paths.json").read_text(encoding="utf-8"))
     path = state[name]
-    if state.get("timeout") and name == "nvJitLink":
-        time.sleep(120)
     if path == "load-error":
         raise OSError("test nvJitLink load failed: René λ")
     def version(major, minor):
@@ -339,21 +337,23 @@ def load_nvidia_dynamic_lib(name):
         "version": {"old-linker": (13, 3), "wrong-major": (14, 0)}.get(
             failure, (13, 4)
         ),
-        "timeout": failure == "timeout",
     }
     state.write_text(json.dumps(discovered), encoding="utf-8")
     with monkeypatch.context() as patch:
         if failure == "timeout":
-            patch.setattr(_toolkit, "_WINDOWS_PROBE_TIMEOUT_SECONDS", 1)
+
+            def timed_out(command, *, timeout, **kwargs):
+                assert timeout == _toolkit._WINDOWS_PROBE_TIMEOUT_SECONDS
+                raise subprocess.TimeoutExpired(command, timeout)
+
+            patch.setattr(subprocess, "run", timed_out)
         with pytest.raises(RuntimeError, match=diagnostic) as exc:
             _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert str(paths["root"]) in str(exc.value)
     assert not attempts and not pathfinder_calls
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
-    discovered.update(
-        nvJitLink=str(paths["nvjitlink"]), version=(13, 5), timeout=False
-    )
+    discovered.update(nvJitLink=str(paths["nvjitlink"]), version=(13, 5))
     state.write_text(json.dumps(discovered), encoding="utf-8")
     first = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert first == _toolkit.preload_toolkit_compiler_libraries(
@@ -364,9 +364,8 @@ def load_nvidia_dynamic_lib(name):
         (paths["root"] / "calls.txt").read_text(encoding="utf-8").splitlines()
     )
     observed = [line.split()[1] for line in calls]
-    assert observed[-2:] == ["nvrtc", "nvJitLink"]
-    if failure != "timeout":
-        assert observed == ["nvrtc", "nvJitLink"] * 2
+    probe_count = 1 if failure == "timeout" else 2
+    assert observed == ["nvrtc", "nvJitLink"] * probe_count
     assert all(int(line.split()[0]) != os.getpid() for line in calls)
     assert os.environ["CUDA_PATH"] == str(tmp_path / "other toolkit")
 
