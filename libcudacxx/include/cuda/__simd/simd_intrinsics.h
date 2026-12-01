@@ -23,6 +23,7 @@
 
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
+#  include <cuda/std/__type_traits/is_signed.h>
 #  include <cuda/std/cstdint>
 
 #  include <nv/target>
@@ -328,6 +329,22 @@ __vadd_sat_s8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t _
                }))
   _CCCL_VERIFY(false, "cuda::simd::__vabsdiff_s8x4: Unsupported architecture");
   return ::cuda::std::uint32_t{};
+}
+
+// __vsads4 doesn't support accumulation of a third argument. Also, it generates scalar code in older cuda toolkits
+template <typename _Tp>
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API ::cuda::std::uint32_t
+__vsad_8bit_x4(::cuda::std::uint32_t __lhs, ::cuda::std::uint32_t __rhs, ::cuda::std::uint32_t __sum) noexcept
+{
+  if constexpr (::cuda::std::is_signed_v<_Tp>)
+  {
+    asm("vabsdiff4.u32.s32.s32.add %0, %1, %2, %0;" : "+r"(__sum) : "r"(__lhs), "r"(__rhs));
+  }
+  else
+  {
+    asm("vabsdiff4.u32.u32.u32.add %0, %1, %2, %0;" : "+r"(__sum) : "r"(__lhs), "r"(__rhs));
+  }
+  return __sum;
 }
 
 #  endif // _CCCL_HAS_SIMD_VABSDIFF()
