@@ -209,7 +209,7 @@ Why does ``import cuda.coop.tile`` succeed when my first kernel fails?
 
 Because the import does not load cuTile or compile anything. The first use
 of a primitive loads cuTile, and the first launch of a kernel compiles it,
-which needs the CUDA 13.5 compiler and the :term:`TileLib`. When cuTile is
+which needs the CUDA 13.5 compiler and the :ref:`TileLib <tile-configuration-tilelib>`. When cuTile is
 missing, the first use of a primitive raises ``ImportError`` and names the
 packages to install. Run the check on the
 :ref:`installation page <tile-python-installation-check>`, then the

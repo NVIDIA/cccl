@@ -9,8 +9,7 @@ These are the words the Tile pages use for the parts of a kernel.
 :doc:`Concepts </tile/concepts>` introduces most of them with an example and
 a picture.
 
-.. glossary::
-   :sorted:
+.. rst-class:: glossary
 
    block
       One of the copies of a kernel that a launch starts. ``ct.bid(0)`` in
