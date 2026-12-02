@@ -685,17 +685,19 @@ class _Task:
                 sc.__exit__(exc_type, exc_val, exc_tb)
             except BaseException as e:  # noqa: BLE001
                 errors.append(e)
-        if self.stream is not None:
-            # out of Warp's stream table while the raw stream is still the task's
-            st, self.stream = self.stream, None
-            try:
-                _close_stream(st)
-            except BaseException as e:  # noqa: BLE001
-                errors.append(e)
         if self._task is not None:
             t, self._task = self._task, None
             try:
                 t.end()
+            except BaseException as e:  # noqa: BLE001
+                errors.append(e)
+        if self.stream is not None:
+            # Out of Warp's stream table before STF reuses or destroys the raw
+            # stream, and after the task has ended: STF's capture on the stream
+            # is over by then, and Warp refuses to close a capturing stream.
+            st, self.stream = self.stream, None
+            try:
+                _close_stream(st)
             except BaseException as e:  # noqa: BLE001
                 errors.append(e)
         return errors
