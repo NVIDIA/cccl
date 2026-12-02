@@ -68,8 +68,8 @@ class _ToolkitRootCandidates:
     nvjitlink: tuple[Path, ...]
 
 
-# The first successful Windows preload is process-wide. Failed discovery or
-# loading can be retried under the root and version already claimed.
+# A successful Windows builtins load pins its NVRTC pair. The linker list
+# stays empty until the complete preload succeeds, so failed links can retry.
 _PRELOADED_WINDOWS_CANDIDATES: _ToolkitRootCandidates | None = None
 
 
@@ -163,23 +163,24 @@ def _toolkit_root(include_dir: Path) -> Path:
     return root
 
 
+def _component_roots(root: Path, include_dir: Path) -> tuple[Path, Path]:
+    """Return NVRTC and nvJitLink roots for this header installation."""
+
+    if root != include_dir.parent:
+        return root / "cuda_nvrtc", root / "nvjitlink"
+    return root, root
+
+
 def _toolkit_library_layout(include_dir: Path) -> _ToolkitLibraryLayout:
     """Locate compiler libraries beside the selected CUDA headers."""
 
-    toolkit_root = _toolkit_root(include_dir)
-    if toolkit_root != include_dir.parent:
-        return _ToolkitLibraryLayout(
-            toolkit_root=toolkit_root,
-            nvrtc_dirs=_library_dirs(toolkit_root / "cuda_nvrtc"),
-            nvjitlink_dirs=_library_dirs(toolkit_root / "nvjitlink"),
-        )
-
-    library_dirs = _library_dirs(toolkit_root)
-    return _ToolkitLibraryLayout(
-        toolkit_root=toolkit_root,
-        nvrtc_dirs=library_dirs,
-        nvjitlink_dirs=library_dirs,
+    root = _toolkit_root(include_dir)
+    nvrtc_root, linker_root = _component_roots(root, include_dir)
+    nvrtc_dirs = _library_dirs(nvrtc_root)
+    linker_dirs = (
+        nvrtc_dirs if linker_root == nvrtc_root else _library_dirs(linker_root)
     )
+    return _ToolkitLibraryLayout(root, nvrtc_dirs, linker_dirs)
 
 
 def _library_names(kind: str, major: int) -> tuple[str, ...]:
@@ -378,27 +379,27 @@ def _windows_toolkit_candidates(
     """Check candidate versions in isolation after the file preflight."""
 
     root = candidates.toolkit_root
-    split = root != include_dir.parent
-    nvrtc_root = root / "cuda_nvrtc" if split else root
-    linker_root = root / "nvjitlink" if split else root
+    nvrtc_root, linker_root = _component_roots(root, include_dir)
     nvrtc = _rooted_windows_candidates(nvrtc_root, candidates.nvrtc_pairs)
     linkers = _rooted_windows_candidates(
         linker_root, ((path,) for path in candidates.nvjitlink)
     )
-    if split:
-        # Pathfinder caches CUDA_PATH in each interpreter.
+    pinned = _PRELOADED_WINDOWS_CANDIDATES is not None
+    wheel_site = (
+        root.parent.parent
+        if root.parent.name == "nvidia" and root.name == f"cu{headers[0]}"
+        else None
+    )
+    if nvrtc_root != linker_root or pinned:
+        # A split toolkit needs separate CUDA_PATH values. A retry must use
+        # the exact pinned NVRTC while still discovering the linker.
         (selected_nvrtc,) = _windows_compiler_paths(
-            nvrtc_root, {"nvrtc": nvrtc}, headers
+            nvrtc_root, {"nvrtc": nvrtc}, headers, exact=pinned
         )
         (selected_linker,) = _windows_compiler_paths(
-            linker_root, {"nvJitLink": linkers}, headers
+            linker_root, {"nvJitLink": linkers}, headers, wheel_site
         )
     else:
-        wheel_site = (
-            root.parent.parent
-            if root.parent.name == "nvidia" and root.name == f"cu{headers[0]}"
-            else None
-        )
         selected_nvrtc, selected_linker = _windows_compiler_paths(
             root, {"nvrtc": nvrtc, "nvJitLink": linkers}, headers, wheel_site
         )
@@ -434,8 +435,9 @@ def _toolkit_root_candidates(
     """
 
     # The caller holds the preload lock and has verified the process selection.
-    if os.name == "nt" and _PRELOADED_WINDOWS_CANDIDATES is not None:
-        return _PRELOADED_WINDOWS_CANDIDATES, ""
+    claimed = _PRELOADED_WINDOWS_CANDIDATES if os.name == "nt" else None
+    if claimed is not None and claimed.nvjitlink:
+        return claimed, ""
 
     layout = _toolkit_library_layout(include_dir)
     nvrtc_pairs: list[tuple[Path, Path]] = []
@@ -457,6 +459,22 @@ def _toolkit_root_candidates(
                 unpaired_nvrtc.append(nvrtc)
             else:
                 nvrtc_pairs.append((nvrtc, builtins))
+
+    if claimed is not None:
+        ((library, builtins),) = claimed.nvrtc_pairs
+        (builtins_name,) = _nvrtc_builtins_names(major, minor)
+        adjacent = library.with_name(builtins_name)
+        if (
+            not library.is_file()
+            or library.resolve() != library
+            or not adjacent.is_file()
+            or adjacent.resolve() != builtins
+        ):
+            return None, (
+                "previously claimed Windows NVRTC pair is unavailable: "
+                f"{library}, {builtins}"
+            )
+        nvrtc_pairs = [(library, builtins)]
 
     nvjitlink = tuple(
         candidate
@@ -574,6 +592,7 @@ def _load_exact_candidate(candidate: Path, *, toolkit_root: Path) -> str:
 
 def _can_try_fallback(
     path: Path,
+    component_root: Path,
     name: str,
     version: tuple[int, int],
     failures: list[tuple[Path, OSError | RuntimeError]],
@@ -583,7 +602,7 @@ def _can_try_fallback(
     if os.name == "nt" and failures:
         try:
             _windows_compiler_paths(
-                path.parent, {name: [str(path)]}, version, exact=True
+                component_root, {name: [str(path)]}, version, exact=True
             )
         except RuntimeError as exc:
             failures.append((path, exc))
@@ -594,6 +613,7 @@ def _can_try_fallback(
 def _preload_toolkit_root(
     candidates: _ToolkitRootCandidates,
     *,
+    include_dir: Path,
     version: tuple[int, int],
     builtins_failures: list[tuple[Path, OSError | RuntimeError]],
 ) -> tuple[str, str, str] | None:
@@ -605,14 +625,23 @@ def _preload_toolkit_root(
     Return the loaded paths, or ``None`` if every builtins candidate failed.
     """
 
+    global _PRELOADED_WINDOWS_CANDIDATES
+
+    nvrtc_root = linker_root = candidates.toolkit_root
+    if os.name == "nt":
+        nvrtc_root, linker_root = _component_roots(
+            candidates.toolkit_root, include_dir
+        )
     selected_nvrtc: tuple[str, str] | None = None
     for nvrtc, builtins in candidates.nvrtc_pairs:
-        if not _can_try_fallback(nvrtc, "nvrtc", version, builtins_failures):
+        if not _can_try_fallback(
+            nvrtc, nvrtc_root, "nvrtc", version, builtins_failures
+        ):
             continue
         try:
             builtins_path = _load_exact_candidate(
                 builtins,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=nvrtc_root,
             )
         except OSError as exc:
             builtins_failures.append((builtins, exc))
@@ -622,10 +651,14 @@ def _preload_toolkit_root(
         # loaded builtins, even when the next NVRTC comes from another folder.
         # Keep this pair together after builtins have become process-global.
         _claim_process_toolkit(candidates.toolkit_root, version)
+        if os.name == "nt" and _PRELOADED_WINDOWS_CANDIDATES is None:
+            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+                candidates.toolkit_root, ((nvrtc, Path(builtins_path)),), ()
+            )
         try:
             nvrtc_path = _load_exact_candidate(
                 nvrtc,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=nvrtc_root,
             )
         except OSError as exc:
             raise RuntimeError(
@@ -641,13 +674,13 @@ def _preload_toolkit_root(
     nvjitlink_failures: list[tuple[Path, OSError | RuntimeError]] = []
     for nvjitlink in candidates.nvjitlink:
         if not _can_try_fallback(
-            nvjitlink, "nvJitLink", version, nvjitlink_failures
+            nvjitlink, linker_root, "nvJitLink", version, nvjitlink_failures
         ):
             continue
         try:
             nvjitlink_path = _load_exact_candidate(
                 nvjitlink,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=linker_root,
             )
         except OSError as exc:
             nvjitlink_failures.append((nvjitlink, exc))
@@ -804,6 +837,7 @@ def preload_toolkit_compiler_libraries(
         builtins_failures: list[tuple[Path, OSError | RuntimeError]] = []
         paths = _preload_toolkit_root(
             candidate,
+            include_dir=primary_include,
             version=toolkit_version,
             builtins_failures=builtins_failures,
         )
