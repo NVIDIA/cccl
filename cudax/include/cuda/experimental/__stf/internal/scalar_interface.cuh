@@ -292,10 +292,16 @@ public:
     return true;
   }
 
-  void unpin_host_memory(instance_id_t) override
+  void unpin_host_memory(instance_id_t instance_id) override
   {
-    // no-op ... we unfortunately cannot unpin memory safely yet because
-    // the graph may be executed a long time after this unpinning occurs.
+    auto s = this->instance(instance_id);
+    unpin_memory(s.addr);
+  }
+
+  // The copies are graph nodes: the memory is in use until the graph has run
+  bool unpin_host_memory_is_deferred() const override
+  {
+    return true;
   }
 };
 

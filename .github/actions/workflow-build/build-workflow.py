@@ -293,7 +293,7 @@ def get_runner_label_config():
     """Return the runner label templates from matrix.yaml, with defaults."""
     runner_labels = matrix_yaml.get("runner_labels", {})
     return {
-        "cpu": runner_labels.get("cpu", "{os}-{cpu}-cpu16"),
+        "cpu": runner_labels.get("cpu", "{os}-{cpu}-{runner_size}"),
         "gpu": runner_labels.get(
             "gpu", "{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}"
         ),
@@ -330,6 +330,14 @@ def get_project(project):
     return result
 
 
+def validate_runner_size(runner_size, owner):
+    if runner_size not in matrix_yaml["runner_sizes"]:
+        raise Exception(
+            f"Unknown runner_size '{runner_size}' for {owner}. "
+            f"Valid options are: {', '.join(matrix_yaml['runner_sizes'])}"
+        )
+
+
 @memoize_result
 def get_job_type_info(job):
     if job not in matrix_yaml["jobs"].keys():
@@ -344,6 +352,9 @@ def get_job_type_info(job):
         result["name"] = job.capitalize()
     if "gpu" not in result:
         result["gpu"] = False
+    if "runner_size" not in result:
+        result["runner_size"] = "cpu16"
+    validate_runner_size(result["runner_size"], f"job '{job}'")
     if "force_producer_ctk" in result:
         result["force_producer_ctk"] = canonicalize_ctk_version(
             result["force_producer_ctk"]
@@ -372,6 +383,10 @@ def get_codegen_target(codegen_target):
 
     result = matrix_yaml["codegen_targets"][codegen_target]
     result["id"] = codegen_target
+    if "runner_size" in result:
+        validate_runner_size(
+            result["runner_size"], f"codegen target '{codegen_target}'"
+        )
     return result
 
 
@@ -527,7 +542,13 @@ def generate_dispatch_job_runner(matrix_job, job_type):
 
     job_info = get_job_type_info(job_type)
     if not job_info["gpu"]:
-        return runner_config["cpu"].format(os=runner_os, cpu=cpu)
+        runner_size = job_info["runner_size"]
+        if "codegen_target" in matrix_job:
+            codegen_target = get_codegen_target(matrix_job["codegen_target"])
+            runner_size = codegen_target.get("runner_size", runner_size)
+        return runner_config["cpu"].format(
+            os=runner_os, cpu=cpu, runner_size=runner_size
+        )
 
     gpu = get_gpu(matrix_job["gpu"])
     gpu_testing = "-testing" if gpu["testing"] else ""
