@@ -26,8 +26,6 @@ else:
         numpy = None
 
 from ._validation import (
-    TempStorageLike,
-    ThreadDataLike,
     _ReadableThreadDataLike,
 )
 
@@ -199,8 +197,6 @@ ReadableThreadDataLike = _ReadableThreadDataLike
 
 __all__ = [
     "ReadableThreadDataLike",
-    "TempStorageLike",
-    "ThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]
