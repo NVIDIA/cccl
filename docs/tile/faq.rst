@@ -111,7 +111,7 @@ Check that ``CUDA_COOP_TILE_LIBRARY_PATH`` names the intended file. If
 ``provider-manifest.json`` accompanies it, the distribution, version,
 filename, and hash must agree. An unpackaged build needs a new
 ``CUDA_COOP_TILE_LIBRARY_VERSION`` token when its contents change. See
-:doc:`/tile/interop` for the identity and cache rules.
+:doc:`/tile/configuration` for the identity and cache rules.
 
 Why does CMake find the package but use the wrong compiler?
 -----------------------------------------------------------
@@ -132,7 +132,7 @@ The combined kernel needs compatible physical participation and sufficient
 resources for every foreign call. An explicit Exchange width or a
 ``num_worker_warps`` setting may eliminate the implementations accepted
 by another call. Calls from another provider also need a compatible ABI.
-Use the provider trace in :doc:`/tile/interop` to inspect the resolved choices.
+Use the provider trace in :doc:`/tile/configuration` to inspect the resolved choices.
 
 How is provider selection qualified on CUDA 13.5?
 -------------------------------------------------
