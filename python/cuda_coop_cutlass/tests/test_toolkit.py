@@ -166,7 +166,7 @@ def _patch_compiler_loaders(
         attempts.append(candidate)
         if candidate in failures:
             raise OSError(failures[candidate])
-        if candidate == paths["nvrtc"]:
+        if candidate.name == paths["nvrtc"].name:
             return SimpleNamespace(
                 nvrtcVersion=_VersionFunction(
                     nvrtc_version, _toolkit.ctypes.c_int
@@ -191,13 +191,11 @@ def _patch_compiler_loaders(
         )
 
     # A real Pathfinder probe cannot load the empty DLLs in these fixtures.
-    def probe(toolkit_root, names, headers, wheel_site=None):
-        result = []
-        for name in names:
-            path = paths[name.lower()]
-            base = paths["root"] if len(names) == 2 else path.parent.parent
-            result.append(str(toolkit_root / path.relative_to(base)))
-        return result
+    def probe(toolkit_root, candidates, headers, wheel_site=None):
+        return [
+            alternatives or [str(paths[name.lower()])]
+            for name, alternatives in candidates.items()
+        ]
 
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
     monkeypatch.setattr(_toolkit.ctypes, "CDLL", load_library)
@@ -289,6 +287,8 @@ import os
 import site
 from pathlib import Path
 from types import SimpleNamespace
+
+print("Harmless startup banner", end="")
 
 def load_nvidia_dynamic_lib(name):
     assert site.PREFIXES == []
@@ -477,9 +477,14 @@ def test_windows_probe_falls_back_within_the_selected_toolkit(
 
     monkeypatch.setattr(cuda.pathfinder, "load_nvidia_dynamic_lib", find)
     monkeypatch.setattr(_toolkit.ctypes, "CDLL", load)
-    assert _toolkit._find_windows_compiler_dll("nvrtc", root, (13, 4)) == str(
-        correct
-    )
+    alternatives = [
+        str(candidate)
+        for directory in _toolkit._library_dirs(root)
+        if (candidate := _library_path(directory, "nvrtc", 13)).is_file()
+    ]
+    assert _toolkit._find_windows_compiler_dlls(
+        "nvrtc", root, (13, 4), alternatives
+    ) == [str(correct)]
     expected = [correct, _builtins_path(directory, 13, 4)]
     if discovery == "wrong-nvrtc-major":
         expected = [wrong, *expected]
@@ -501,10 +506,10 @@ def test_windows_probe_rejects_cuda12_split_wheel_linker(
         monkeypatch, paths, nvrtc_version=(12, 9), nvjitlink_version=(12, 9)
     )
 
-    def probe(root, names, headers):
+    def probe(root, candidates, headers):
         return [
-            _toolkit._find_windows_compiler_dll(name, root, headers)
-            for name in names
+            _toolkit._find_windows_compiler_dlls(name, root, headers, paths)
+            for name, paths in candidates.items()
         ]
 
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
@@ -516,6 +521,104 @@ def test_windows_probe_rejects_cuda12_split_wheel_linker(
     assert paths["builtins"] in attempts
     assert not _toolkit._EXACT_LIBRARY_HANDLES
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+
+
+@pytest.mark.parametrize("layout", ["header-only", "monolithic", "split-wheel"])
+def test_incomplete_windows_toolkit_is_rejected_before_the_probe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, layout: str
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    if layout == "header-only":
+        include = tmp_path / "toolkit" / "include"
+        _write_cuda_header(include, 13040)
+    else:
+        write_toolkit = (
+            _write_split_wheel_toolkit
+            if layout == "split-wheel"
+            else _write_complete_toolkit
+        )
+        paths = write_toolkit(
+            tmp_path / "nvidia", 13040, library_dir_name="bin"
+        )
+        paths["nvjitlink"].unlink()
+        include = paths["include"]
+
+    def unexpected(*args):
+        pytest.fail("incomplete Windows toolkit reached the Pathfinder probe")
+
+    monkeypatch.setattr(_toolkit, "_windows_compiler_paths", unexpected)
+    with pytest.raises(RuntimeError, match="missing .*nvJitLink"):
+        _toolkit.preload_toolkit_compiler_libraries((include,))
+    assert not _toolkit._EXACT_LIBRARY_HANDLES
+    assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+
+
+@pytest.mark.parametrize("failed_kind", ["builtins", "nvjitlink"])
+def test_windows_preload_uses_another_probed_candidate_in_the_same_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failed_kind: str
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    monkeypatch.setattr(_toolkit.sysconfig, "get_platform", lambda: "win-amd64")
+    paths = _write_complete_toolkit(
+        tmp_path / "nvidia" / "cu13", 13040, library_dir_name="bin/x86_64"
+    )
+    alternate = {
+        name: paths["root"] / "bin" / paths[name].name
+        for name in ("builtins", "nvrtc", "nvjitlink")
+    }
+    for path in alternate.values():
+        path.touch()
+    expected_nvrtc = (
+        alternate["nvrtc"] if failed_kind == "builtins" else paths["nvrtc"]
+    )
+    expected_linker = (
+        alternate["nvjitlink"]
+        if failed_kind == "nvjitlink"
+        else paths["nvjitlink"]
+    )
+    failures = {paths[failed_kind]: "unavailable in parent"}
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch,
+        paths,
+        nvrtc_version=(13, 4),
+        nvjitlink_version=(13, 4),
+        actual_nvrtc=expected_nvrtc,
+        actual_nvjitlink=expected_linker,
+        failures=failures,
+    )
+
+    def probe(root, candidates, headers, wheel_site):
+        with monkeypatch.context() as patch:
+            helper_attempts, _ = _patch_compiler_loaders(
+                patch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 4)
+            )
+            validated = [
+                _toolkit._find_windows_compiler_dlls(
+                    name, root, headers, alternatives
+                )
+                for name, alternatives in candidates.items()
+            ]
+        assert set(helper_attempts) == {
+            paths[name] for name in alternate
+        } | set(alternate.values())
+        return validated
+
+    monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
+    loaded = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert Path(loaded.nvrtc_path) == expected_nvrtc
+    assert Path(loaded.nvjitlink_path) == expected_linker
+    assert paths[failed_kind] in attempts
+    failures.clear()
+    attempts.clear()
+    assert (
+        _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+        == loaded
+    )
+    assert not attempts
 
 
 @pytest.mark.parametrize("failed_kind", ["builtins", "nvjitlink"])
@@ -552,7 +655,7 @@ def test_windows_preload_rediscovers_candidates_after_load_failure(
         }
         repair = ("nvjitlink",)
     loaded = dict(_toolkit._EXACT_LIBRARY_HANDLES)
-    repaired = paths["root"] / "bin" / "repaired"
+    repaired = paths["root"] / "lib"
     repaired.mkdir()
     for key in repair:
         paths[key] = paths[key].rename(repaired / paths[key].name)
@@ -564,23 +667,67 @@ def test_windows_preload_rediscovers_candidates_after_load_failure(
         assert _toolkit._EXACT_LIBRARY_HANDLES[path] is handle
 
 
+@pytest.mark.parametrize(
+    "platform_tag,library_directory",
+    [("win-amd64", "bin/x86_64"), ("win-arm64", "bin/arm64")],
+)
 def test_windows_scopes_pathfinder_to_the_selected_wheel_installation(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    platform_tag: str,
+    library_directory: str,
 ) -> None:
     monkeypatch.setattr(
         _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
     )
+    monkeypatch.setattr(
+        _toolkit.sysconfig, "get_platform", lambda: platform_tag
+    )
     site = tmp_path / "target"
-    paths = _write_complete_toolkit(site / "nvidia" / "cu13", 13040)
+    paths = _write_complete_toolkit(
+        site / "nvidia" / "cu13", 13040, library_dir_name=library_directory
+    )
     calls = []
 
-    def probe(root, names, headers, wheel_site):
-        calls.append((root, names, wheel_site))
-        return [str(paths[name.lower()]) for name in names]
+    def probe(root, candidates, headers, wheel_site):
+        calls.append((root, tuple(candidates), wheel_site))
+        return list(candidates.values())
 
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
-    _toolkit._windows_toolkit_candidates(paths["include"], 13, 4)
+    candidates, _ = _toolkit._toolkit_root_candidates(
+        paths["include"], major=13, minor=4
+    )
+    assert candidates is not None
     assert calls == [(paths["root"], ("nvrtc", "nvJitLink"), site)]
+
+
+@pytest.mark.parametrize("kind", ["builtins", "nvjitlink"])
+def test_windows_skips_escaped_alternate_with_valid_same_root_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, kind: str
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_complete_toolkit(
+        tmp_path / "toolkit", 13040, library_dir_name="bin"
+    )
+    other = paths["root"] / "lib"
+    other.mkdir()
+    outside = tmp_path / paths[kind].name
+    outside.touch()
+    try:
+        (other / outside.name).symlink_to(outside)
+    except OSError:
+        pytest.skip("creating a file symlink requires Windows Developer Mode")
+    if kind == "builtins":
+        (other / paths["nvrtc"].name).touch()
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 4)
+    )
+    _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert attempts == [
+        paths[name] for name in ("builtins", "nvrtc", "nvjitlink")
+    ]
 
 
 @pytest.mark.parametrize("kind", ["nvrtc", "nvjitlink", "builtins"])
@@ -611,7 +758,7 @@ def test_windows_rejects_cuda13_component_beside_cuda12_wheels(
     monkeypatch.setattr(
         _toolkit,
         "_windows_compiler_paths",
-        lambda root, names, headers: [probe[name.lower()] for name in names],
+        lambda root, names, headers: [[probe[name.lower()]] for name in names],
     )
     with pytest.raises(RuntimeError, match="library escapes"):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
@@ -641,14 +788,16 @@ def test_preload_rejects_split_wheel_components_from_later_nvidia_anchor(
         tmp_path / "second" / "site-packages" / "nvidia",
         12090,
     )
-    first["nvjitlink"].unlink()
-    monkeypatch.setattr(
-        _toolkit,
-        "_windows_compiler_paths",
-        lambda root, names, headers: [
-            str(first["nvrtc"] if names == ("nvrtc",) else second["nvjitlink"])
-        ],
-    )
+    if os_name == "posix":
+        first["nvjitlink"].unlink()
+    probed_roots = []
+
+    def probe(root, candidates, headers):
+        probed_roots.append(root)
+        path = first["nvrtc"] if "nvrtc" in candidates else second["nvjitlink"]
+        return [[str(path)]]
+
+    monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
     attempts: list[Path] = []
     monkeypatch.setattr(
         _toolkit.ctypes,
@@ -666,6 +815,12 @@ def test_preload_rejects_split_wheel_components_from_later_nvidia_anchor(
             (first["include"], second["include"])
         )
 
+    expected_roots = (
+        [first["root"] / "cuda_nvrtc", first["root"] / "nvjitlink"]
+        if os_name == "nt"
+        else []
+    )
+    assert probed_roots == expected_roots
     assert attempts == []
 
 
@@ -683,10 +838,7 @@ def test_preload_rejects_nvrtc_without_adjacent_builtins(
     monkeypatch.setattr(
         _toolkit,
         "_windows_compiler_paths",
-        lambda root, names, headers, wheel_site: tuple(
-            str(_library_path(lib_dir, name, 13))
-            for name in ("nvrtc", "nvJitLink")
-        ),
+        lambda *args: pytest.fail("unexpected probe without NVRTC builtins"),
     )
     monkeypatch.setattr(
         _toolkit.ctypes,
