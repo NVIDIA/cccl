@@ -59,10 +59,9 @@ array. This kernel computes those offsets for every tile of 256 counts:
          :prepend: #include <cuda/coop/tile.cuh>
 
 Each block loads the tile at its own coordinate, scans it and stores the
-result at the same coordinate. The example fills ``counts`` with
-``0, 1, 2, 3, 4`` over and over, so the offsets begin ``0, 0, 1, 3, 6, 10``.
-A scan covers one tile, so the offsets of the next tile start again from
-zero.
+result at the same coordinate. When ``counts`` repeats ``0, 1, 2, 3, 4``, the
+offsets begin ``0, 0, 1, 3, 6, 10``. A scan covers one tile, so the offsets
+of the next tile start again from zero.
 
 The other scans
 ---------------
@@ -110,10 +109,9 @@ computed in the same element type, so a tile of ``uint8`` values gives
 A shorter tile
 --------------
 
-The length of a scanned tile is a multiple of the number of threads in the
-kernel. With CUDA 13.5 that number is 128 unless the kernel carries a worker
-hint. One worker warp is 32 threads, so this kernel scans a tile of 32
-values:
+With CUDA 13.5 a scan of fewer than 128 values needs a worker hint on the
+kernel. This kernel asks for one worker warp, which is 32 threads, and scans
+a tile of 32 values:
 
 .. tab-set::
    :sync-group: lang
@@ -134,6 +132,12 @@ values:
          :start-after: // tile-scan-small-begin
          :end-before: // tile-scan-small-end
          :force:
+
+The lengths a scan takes are under ``value`` in the
+:ref:`Python reference <tile-python-scan>` and ``input`` in the
+:ref:`C++ reference <tile-cpp-scan>`.
+:doc:`Composing Tile operations </tile/python/advanced>` and
+:doc:`C++ algorithms and worker warps </tile/cpp/advanced>` cover the hint.
 
 Python and C++
 --------------

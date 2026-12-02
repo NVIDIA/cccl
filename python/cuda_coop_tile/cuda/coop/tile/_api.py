@@ -161,9 +161,9 @@ def scan(
     value : Tile
         A one-dimensional tile of ``N`` values, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
-        number of threads in the kernel. With CUDA 13.5 a kernel has 128
-        threads unless it carries a worker hint:
-        ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
+        kernel's thread count, the number of threads that run each block.
+        With CUDA 13.5 that count is 128 unless the kernel carries a worker
+        hint: ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
         threads. So a tile of 256 values needs no hint, a tile of 64 needs
         ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile of 32
         needs ``num_worker_warps=1``.
@@ -190,8 +190,8 @@ def scan(
         call passes at most one of the two. In inclusive mode the result at
         position 0 combines it with the first value.
 
-        Either starting value is a Python number, a value the kernel
-        computes or receives as an argument, or a tile of one element.
+        Either starting value is a Python number, a runtime value or a
+        tile of one element.
         :mod:`cuda.coop.tile` says how each form is checked and converted.
     algorithm : str, optional
         ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``:
@@ -221,10 +221,11 @@ def scan(
     ``initial_value`` and ``prefix_value``.
 
     A tile of fewer than 32 values is rejected when the kernel is compiled,
-    with a message that names the function. A longer tile whose length does
-    not fit the kernel's thread count stops ``ct.launch`` with a
-    ``CompilerExecutionError`` that says ``failed to compile Tile IR
-    program``, and that message does not name the call.
+    with a message that says ``does not support tile size``. A tile of 32
+    values or more whose length is not a multiple of the kernel's thread
+    count stops ``ct.launch`` with a ``CompilerExecutionError`` that says
+    ``failed to compile Tile IR program``, and that message does not name
+    the call.
 
     See Also
     --------

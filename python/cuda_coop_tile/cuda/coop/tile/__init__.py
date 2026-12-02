@@ -51,21 +51,20 @@ compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 compiled.
 
 Options that hold a value of the tile, such as a scan's ``prefix_value``, can
-also be computed while the kernel runs. Such an option takes one of three
-forms:
+also be runtime values. Such an option takes one of three forms:
 
 * A Python number. It is checked when the kernel is compiled, and ``True`` and
   ``False`` are rejected. For a tile of integers it must be an integer that
   fits the element type, so ``1.0`` is rejected. For a floating-point tile it
   can be an integer or a float, and a finite number too large for the element
   type is rejected.
-* A value the kernel computes or receives as an argument. It is converted to
-  the element type of the tile, and its value is not checked.
+* A runtime value, which the kernel computes or receives as an argument. It
+  is converted to the element type of the tile, and its value is not checked.
 * A tile of one element, converted the same way.
 
-Counts and positions, such as ``valid_items``, ``k`` and ``begin_bit``, are
-integers in every form: a Python integer, or a runtime value with an integer
-type, which is converted to a signed 32-bit integer.
+Counts, distances and bit positions, such as ``valid_items``, ``k``,
+``distance`` and ``begin_bit``, are integers: a Python integer, or a runtime
+value with an integer type, which is converted to a signed 32-bit integer.
 
 Each entry says which forms its options take and the range a runtime value
 must stay in. Where a primitive checks that range in the kernel, a value
@@ -79,14 +78,15 @@ Python value, fixed when the kernel is compiled:
     largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
 
 Keywords are the form to prefer. A keyword that is a Python value other than
-``None`` takes precedence over the same name in ``methods``. A value computed
-while the kernel runs is passed by keyword, because the tuple holds only
-Python values, and the same name in ``methods`` is then an error. A name the
-function does not take is an error too. Each entry lists the names it takes.
+``None`` takes precedence over the same name in ``methods``. A runtime value
+is passed by keyword, because the tuple holds only Python values, and the same
+name in ``methods`` is then an error. A name the function does not take is an
+error too. Each entry lists the names it takes.
 
 cuTile is loaded at the first use of a primitive. The functions that locate
-the C++ headers and the TileLib run without it. Compiling a kernel needs
-``cuda-tile`` and ``cuda-tile-preview`` in versions that match this package.
+the installed C++ files, such as ``get_cpp_config``, run without it. Compiling
+a kernel needs ``cuda-tile`` and ``cuda-tile-preview`` in versions that match
+this package.
 """
 
 from collections.abc import Mapping as _Mapping

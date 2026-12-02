@@ -70,9 +70,9 @@ HEADER = """\
 """
 
 CAPTION = (
-    "Eight positions are drawn to keep the picture small. The kernels on this "
-    "page scan tiles of 256 values. Select a value to inspect it. Arrow keys "
-    "move between values."
+    "Eight positions are drawn to keep the picture small. The first kernel "
+    "below scans tiles of 256 values. Select a value to inspect it. Arrow "
+    "keys move between values."
 )
 
 NOT_PASSED = "none"
@@ -212,11 +212,18 @@ def _scan_case(function: str, settings: dict[str, str]) -> dict:
     size = len(SCAN_VALUES) // tiles
 
     cells = []
+    inputs = []
     for tile in range(tiles):
         values = SCAN_VALUES[tile * size : (tile + 1) * size]
         results = tile_reference.scan(
             values, inclusive=inclusive, scan_op=scan_op, start=start
         )
+        # Positions restart in each tile, so a sentence names its block.
+        where = f"In block {tile}, " if tiles > 1 else ""
+        inputs += [
+            {"v": value, "e": f"{where}values[{index}] is {value}."}
+            for index, value in enumerate(values)
+        ]
         for index, result in enumerate(results):
             cell = _scan_cell(
                 index,
@@ -226,7 +233,7 @@ def _scan_case(function: str, settings: dict[str, str]) -> dict:
                 start_name,
                 inclusive,
                 scan_op,
-                where=f"In block {tile}, " if tiles > 1 else "",
+                where=where,
             )
             # Positions restart in each tile, and so do the sources.
             cell["u"] = [[row, tile * size + pos] for row, pos in cell["u"]]
@@ -251,7 +258,7 @@ def _scan_case(function: str, settings: dict[str, str]) -> dict:
             {
                 "label": "Result",
                 "description": "Select a result to see the values it combines.",
-                "cells": {"values": SCAN_VALUES, "result": cells},
+                "cells": {"values": inputs, "result": cells},
             }
         ],
         "detail": _scan_detail(function, scan_op, start_name, start, tiles),

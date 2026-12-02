@@ -20,8 +20,9 @@ The :doc:`primitives table </tile/primitives/index>` lists the nine families
 and what each returns. A family has a section below or, until it moves here, a
 page of its own.
 
-For Python helpers that locate the installed C++ headers, CMake package and
-TileLib, see :doc:`host_api`.
+For Python helpers that locate the installed C++ headers, the CMake package
+and the TileLib, the file ``cuda_coop_tile.tilelib`` that holds the
+primitives, see :doc:`host_api`.
 
 .. toctree::
    :hidden:
@@ -61,7 +62,7 @@ and the four other functions make some of the choices for you:
    * - ``exclusive_scan``
      - Exclusive
      - ``scan_op``, addition by default
-     - Zero for addition, otherwise ``initial_value`` or ``prefix_value``
+     - ``initial_value`` or ``prefix_value``, zero by default for addition
    * - ``inclusive_scan``
      - Inclusive
      - ``scan_op``, addition by default

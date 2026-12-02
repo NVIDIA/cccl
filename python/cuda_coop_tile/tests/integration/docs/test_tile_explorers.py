@@ -111,10 +111,35 @@ def _api_parameters() -> dict[str, set[str]]:
                 *node.args.args,
                 *node.args.kwonlyargs,
             )
+            # A parameter annotated None exists to reject its use.
+            if ast.unparse(argument.annotation) != "None"
         }
         for node in tree.body
         if isinstance(node, ast.FunctionDef)
     }
+
+
+def _scan_operations() -> set[str]:
+    """The operation names a scan accepts."""
+    source = PACKAGE_ROOT / "cuda" / "coop" / "tile" / "_block" / "scan.py"
+    for node in ast.parse(source.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "_SCAN_OP_TO_KIND"
+            for target in node.targets
+        ):
+            return set(ast.literal_eval(node.value)) - {None}
+    raise AssertionError("_SCAN_OP_TO_KIND not found")
+
+
+def _keyword_values(statement: str) -> dict[str, object]:
+    """The literal keyword values of the primitive call in ``statement``."""
+    for node in ast.walk(ast.parse(statement)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            return {
+                keyword.arg: ast.literal_eval(keyword.value)
+                for keyword in node.keywords
+            }
+    raise AssertionError(f"no call in: {statement}")
 
 
 def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
@@ -203,7 +228,11 @@ def test_every_setting_has_a_complete_case(family: str) -> None:
                     if "e" in cell:
                         sentences.append(cell["e"])
             # A sentence is a value's accessible name, so no two are alike.
+            # Every cell carries its own, and the script's default is unused.
             assert len(set(sentences)) == len(sentences), key
+            assert len(sentences) == sum(
+                len(cells) for cells in frame["cells"].values()
+            ), key
         for row in rows.values():
             if "addresses" in row:
                 assert len(row["addresses"]) == row["count"], key
@@ -260,6 +289,8 @@ def test_every_call_line_is_a_real_call(family: str) -> None:
         name, keywords = _call_shape(python)
         assert name == function, key
         assert set(keywords) <= parameters[function], key
+        operation = _keyword_values(python).get("scan_op")
+        assert operation is None or operation in _scan_operations(), key
         assert f"coop::{function}(" in cpp, key
 
 

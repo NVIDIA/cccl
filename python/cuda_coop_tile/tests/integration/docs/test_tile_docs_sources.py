@@ -470,14 +470,28 @@ def _primitive_statements(source: str) -> set[str]:
 
 
 def _kernel_statements(source: str) -> set[str]:
-    """Return every statement in the body of each ``@ct.kernel`` function."""
-    found = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef) and any(
+    """Return each whole ``@ct.kernel`` function and the constants beside it.
+
+    A kernel is compared with its decorator and signature, so a shown kernel
+    equals one tested kernel. A source with a kernel also yields its
+    module-level assignments, such as the length of a tile.
+    """
+    tree = ast.parse(source)
+    found = {
+        ast.unparse(node)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef)
+        and any(
             ast.unparse(decorator).startswith("ct.kernel")
             for decorator in node.decorator_list
-        ):
-            found.update(ast.unparse(statement) for statement in node.body)
+        )
+    }
+    if found:
+        found.update(
+            ast.unparse(node)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+        )
     return found
 
 
@@ -592,9 +606,33 @@ def test_docstring_examples_are_lines_of_tested_kernels() -> None:
 
 
 def test_pages_quote_what_the_examples_print() -> None:
-    for page, line in example_output.QUOTED.items():
+    for page, line in example_output.QUOTED:
         text = (_DOCS_ROOT / page).read_text(encoding="utf-8")
         assert line in text, f"{page} does not show: {line}"
+    # A shared page quotes one line for both languages.
+    python = example_output.PYTHON["scan"].strip("[]").replace(",", "")
+    assert example_output.CPP["scan"].endswith(python)
+
+
+def test_code_directives_name_a_known_language() -> None:
+    """Every code block names a language the other checks know about.
+
+    The inline-code guard looks for ``cpp`` and ``python`` blocks. Another
+    spelling of either, or a block with no language, would slip past it.
+    """
+    known = {"bash", "console", "cpp", "powershell", "python", "text"}
+    directive = re.compile(
+        r"^\s*\.\.\s+(?:code-block|code|sourcecode)::(.*)$", re.IGNORECASE
+    )
+    reports = []
+    for page in _pages():
+        name = page.relative_to(_DOCS_ROOT).as_posix()
+        lines = page.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, start=1):
+            match = directive.match(line)
+            if match and match[1].strip() not in known:
+                reports.append(f"{name}:{number}: {line.strip()}")
+    assert not reports, "\n".join(reports)
 
 
 def test_language_tabs_hold_both_languages_and_are_synchronized() -> None:
