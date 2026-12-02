@@ -26,6 +26,7 @@ from cutlass.cute.ffi import ffi
 from .._compiler import _rendering, _state, _types
 from .._compiler._launch import current_kernel_launch_facts
 from .._thread_group import ThreadGroup
+from .._validation import _is_dtype_selector
 
 _SCOPE = "cuda.coop.cutlass"
 _LEVEL_ORDER = {"thread": 0, "warp": 1, "block": 2, "cluster": 3, "grid": 4}
@@ -145,6 +146,10 @@ def _result_type(group, level, dtype):
             _types.Uint64
             if group.kind == "grid" or level == "grid"
             else _types.Uint32
+        )
+    if not _is_dtype_selector(dtype):
+        raise TypeError(
+            f"{_SCOPE} group query dtype must be a supported integral type"
         )
     dtype = _types.canonical_dsl_type(dtype)
     validate_thread_group_query_dtype(dtype, scope=_SCOPE)
