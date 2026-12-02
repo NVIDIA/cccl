@@ -248,10 +248,12 @@ struct agent_batched_topk_worker_per_segment
     if (threadIdx.x == 0)
     {
       // Load the original bits, including the sign of a zero selected by its normalized rank.
-      d_key_segments_out_it[segment_id][0] = keys[winner.key];
+      const key_t key = keys[winner.key];
+      d_key_segments_out_it[segment_id][0] = key;
       if constexpr (!is_keys_only)
       {
-        d_value_segments_out_it[segment_id][0] = d_value_segments_it[segment_id][winner.key];
+        const value_t value = d_value_segments_it[segment_id][winner.key];
+        d_value_segments_out_it[segment_id][0] = value;
       }
     }
   }
