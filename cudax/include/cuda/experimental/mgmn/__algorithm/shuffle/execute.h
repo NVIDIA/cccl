@@ -130,9 +130,8 @@ struct _RankState
   _Buffer<_IndexT> __recv_counts_;
   _Buffer<_Record<_Tp>> __input_;
   _Buffer<_Record<_Tp>> __packed_;
-  _Buffer<_Record<_Tp>> __received_;
-  _Buffer<_Record<_Tp>> __lrb_;
-  _Buffer<_Record<_Tp>> __ordered_;
+  _Buffer<_Record<_Tp>> __work_buffer_1_;
+  _Buffer<_Record<_Tp>> __work_buffer_2_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_counts_;
   ::cuda::__simple_vector<::cuda::std::size_t> __send_offsets_;
   ::cuda::__simple_vector<::cuda::std::size_t> __receive_counts_;
@@ -153,9 +152,8 @@ struct _RankState
       , __recv_counts_{__make<_IndexT>(__ranks, __env)}
       , __input_{__make<_Record<_Tp>>(__count, __env)}
       , __packed_{__make<_Record<_Tp>>(__count, __env)}
-      , __received_{__make<_Record<_Tp>>(0, __env)}
-      , __lrb_{__make<_Record<_Tp>>(0, __env)}
-      , __ordered_{__make<_Record<_Tp>>(0, __env)}
+      , __work_buffer_1_{__make<_Record<_Tp>>(0, __env)}
+      , __work_buffer_2_{__make<_Record<_Tp>>(0, __env)}
       , __send_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
           __ranks)}
       , __send_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
@@ -166,6 +164,15 @@ struct _RankState
           __ranks)}
       , __host_splits_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1)}
   {}
+
+  _CCCL_HOST_API void __fill_sizes(_IndexT __value)
+  {
+    // Match the initialization used by make_buffer without replacing the allocation.
+    ::cuda::__fill_n<
+      _IndexT,
+      _Resource::default_queries::template rebind<::cuda::mr::__memory_accessibility_from_properties>::value>(
+      __sizes_.stream(), __sizes_.data(), __sizes_.size(), __value);
+  }
 
   template <class _Bin>
   _CCCL_HOST_API void
@@ -299,13 +306,7 @@ _CCCL_HOST_API void __execute(
 
     auto& __state = __states.emplace_back(static_cast<_IndexT>(__n), __ranks, __coarse_bins, __env);
 
-    // Initializing every slot avoids a host-to-device copy from a temporary scalar.
-    __state.__sizes_ = typename _State::template _Buffer<_IndexT>{::cuda::make_buffer<_IndexT>(
-      __state.__sizes_.stream(),
-      __state.__sizes_.memory_resource(),
-      __ranks,
-      static_cast<_IndexT>(__n),
-      ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env))};
+    __state.__fill_sizes(static_cast<_IndexT>(__n));
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -432,21 +433,22 @@ _CCCL_HOST_API void __execute(
 
     const auto __stream = __state.__input_.stream();
 
-    __state.__received_.resize_discard(__stream, __received, ::cuda::no_init);
-    __state.__lrb_.resize_discard(__stream, __received, ::cuda::no_init);
-    __state.__ordered_.resize_discard(__stream, __received, ::cuda::no_init);
+    __state.__work_buffer_1_.resize_discard(__stream, __received, ::cuda::no_init);
+    __state.__work_buffer_2_.resize_discard(__stream, __received, ::cuda::no_init);
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
 
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
+      auto& __received = __state.__work_buffer_1_;
+
       __comm.all_to_all_v(
         __guard,
         __state.__packed_.data(),
         __state.__send_counts_.data(),
         __state.__send_offsets_.data(),
-        __state.__received_.data(),
+        __received.data(),
         __state.__receive_counts_.data(),
         __state.__receive_offsets_.data(),
         __state.__input_.stream());
@@ -454,7 +456,10 @@ _CCCL_HOST_API void __execute(
   }
   for (auto&& [__state, __env] : ::cuda::std::ranges::views::zip(__states, __envs))
   {
-    if (__state.__received_.size() != 0)
+    auto& __received = __state.__work_buffer_1_;
+    auto& __lrb      = __state.__work_buffer_2_;
+
+    if (__received.size() != 0)
     {
       const auto __local_buckets = __state.__end_ - __state.__start_;
 
@@ -463,16 +468,15 @@ _CCCL_HOST_API void __execute(
       const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
       const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
 
-      __state.__build(__state.__received_, __state.__lrb_, __lrb_bins, _LocalBin{__state.__start_, __width}, __env);
-      __state.__build(__state.__lrb_, __state.__ordered_, __local_buckets, _LocalBin{__state.__start_, 1}, __env);
+      __state.__build(__received, __lrb, __lrb_bins, _LocalBin{__state.__start_, __width}, __env);
+
+      // Both passes use the same stream, so the second can overwrite the first pass's input.
+      auto& __ordered = __received;
+
+      __state.__build(__lrb, __ordered, __local_buckets, _LocalBin{__state.__start_, 1}, __env);
     }
     // Announce the actual CSR lengths before restoring the requested output layout.
-    __state.__sizes_ = typename _State::template _Buffer<_IndexT>{::cuda::make_buffer<_IndexT>(
-      __state.__sizes_.stream(),
-      __state.__sizes_.memory_resource(),
-      __ranks,
-      static_cast<_IndexT>(__state.__received_.size()),
-      ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env))};
+    __state.__fill_sizes(static_cast<_IndexT>(__received.size()));
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -515,10 +519,12 @@ _CCCL_HOST_API void __execute(
 
     for (auto&& [__comm, __state] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
+      const auto& __ordered = __state.__work_buffer_1_;
+
       // The caller's input is not overwritten while it is an in-flight send buffer.
       __comm.all_to_all_v(
         __guard,
-        __state.__ordered_.data(),
+        __ordered.data(),
         __state.__send_counts_.data(),
         __state.__send_offsets_.data(),
         __state.__input_.data(),
