@@ -445,7 +445,9 @@ def test_windows_link_plan_belongs_to_the_traced_module(
 
     from cuda.coop.cutlass._compiler import _windows_pipeline
 
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
     user = tmp_path / "user library.ltoir"
     user.write_bytes(b"external device image")
     bitcode = tmp_path / "user bitcode.bc"
@@ -473,6 +475,7 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         paths,
         arch,
         *,
+        bitcode_paths,
         cubin_path,
         ptxas_options,
         enable_verifier,
@@ -481,8 +484,9 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         assert warnings_as_errors
         assert libraries.serialize() not in pipeline
         assert str(bitcode) not in pipeline
-        (snapshot,) = tmp_path.glob("cuda-coop-bitcode-*/*.bc")
-        assert LinkLibraries(snapshot.as_posix()).serialize() in pipeline
+        (snapshot,) = scratch.glob("cuda-coop-bitcode-*/*.bc")
+        assert bitcode_paths == (snapshot.as_posix(),)
+        assert snapshot.as_posix() not in pipeline
         bitcode.write_bytes(b"rebuilt bitcode")
         assert snapshot.read_bytes() == original_bitcode
         assert enable_verifier is False
@@ -512,22 +516,13 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         )
         pipeline.enable_verifier(False)
         user_input = (str(user), hashlib.sha256(user.read_bytes()).hexdigest())
-        comma_temp = tmp_path / "build, inc"
-        comma_temp.mkdir()
-        with monkeypatch.context() as patch:
-            patch.setattr(tempfile, "tempdir", str(comma_temp))
-            with pytest.raises(
-                RuntimeError, match="temporary directory without commas"
-            ):
-                pipeline.run(second.operation)
-        assert not list(comma_temp.iterdir())
         pipeline.run(second.operation)
-        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        assert not list(scratch.iterdir())
         with pytest.raises(
             RuntimeError, match=r"changed since tracing: .*user bitcode\.bc"
         ):
             pipeline.run(first.operation)
-        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        assert not list(scratch.iterdir())
         bitcode.write_bytes(original_bitcode)
         pipeline.run(first.operation)
         bitcode.write_bytes(original_bitcode)
