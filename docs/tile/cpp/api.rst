@@ -51,8 +51,8 @@ Scan and reduction
 
 .. _tile-cpp-scan:
 
-Scans
-~~~~~
+Scan
+~~~~
 
 A scan gives each position of a tile the running result of the positions
 before it. The :doc:`Scan page </tile/primitives/scan>` shows one in an
@@ -129,12 +129,12 @@ the kernel receives as an argument:
    **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
    of the kernel's thread count, the number of threads that run each block.
    With CUDA 13.5 that count is 128 unless the kernel carries a worker hint:
-   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]`` before the kernel
-   gives it ``W`` warps of 32 threads. So a tile of 256 values needs no hint,
-   a tile of 64 needs a hint of 2 or 1, and a tile of 32 needs a hint of 1.
+   ``[[cutile::hint(0, num_worker_warps_per_cta = W)]]`` before the kernel
+   makes it ``32 * W``. So a tile of 256 values needs no hint, a tile of 64
+   needs a hint of 2 or 1, and a tile of 32 needs a hint of 1.
    :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows such
-   a kernel, and :doc:`Composing Tile operations </tile/composition>` says
-   what a hint accepts.
+   a kernel, and :doc:`Composing primitives </tile/composition>` says what a
+   hint accepts.
 
    **operation** is an object of ``cuda::std::plus``,
    ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
@@ -156,7 +156,7 @@ the kernel receives as an argument:
    choose an element type wide enough for the largest result. On a
    floating-point tile the last bits of a result can differ from a
    sequential loop, between ``warp_scans`` and the two raking algorithms,
-   and between kernels with different numbers of worker warps.
+   and between kernels with different thread counts.
 
    A tile whose extent is not a multiple of 32 stops at a ``static_assert``
    that says ``scan expects a positive tile size divisible by 32``. A
@@ -258,11 +258,12 @@ the kernel receives as an argument:
 
    .. cpp:enumerator:: raking_memoize
 
-      ``raking`` with fewer shared-memory reads and more registers.
+      ``raking`` that reads scratch space less often and uses more
+      registers.
 
    .. cpp:enumerator:: warp_scans
 
-      A scan inside each warp, then across the warps.
+      A scan inside each group of 32 threads, then across the groups.
 
 .. cpp:struct:: template<scan_algorithm Algorithm = scan_algorithm::raking> scan_policy
 
@@ -271,13 +272,13 @@ the kernel receives as an argument:
 
 .. _tile-cpp-reduce:
 
-Reductions
-~~~~~~~~~~
+Reduce
+~~~~~~
 
 A reduction combines the values of a tile into one result, or into one result
-for each row. The :doc:`Reduce page </tile/primitives/reduce>` shows one in
-an explorer and in a tested kernel. ``sum`` adds, and ``reduce`` takes the
-operation as an argument.
+for each row or column. The :doc:`Reduce page </tile/primitives/reduce>`
+shows one in an explorer and in a tested kernel. ``sum`` adds, and ``reduce``
+takes the operation as an argument.
 
 These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
@@ -341,10 +342,10 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
    smaller. The result for a tile that holds a NaN, or both ``+0.0`` and
    ``-0.0``, therefore depends on where those values are.
 
-   With CUDA 13.5.37 on SM120, ``sum<1>`` of a tile with eight rows of 64,
-   128 or 256 values, called with the default policy in a kernel with no
-   worker hint, stores outside the kernel's shared memory. Compute Sanitizer
-   reports the stores, and the sums were correct in every run. No store was
+   With CUDA 13.5.37 on a GPU of compute capability 12.0, ``sum<1>`` with
+   the default policy can write out of bounds. Compute Sanitizer reports the
+   writes for a tile with eight rows of 64, 128 or 256 values in a kernel
+   with no worker hint, and the sums were correct in every run. No write was
    reported with ``reduce_policy<reduce_algorithm::raking>``, for tiles of
    2, 4 or 16 rows, or for the 8 by 128 tile with a worker hint of 1 or 8.
    Pass the raking policy to a call that reduces the rows of a matrix.
@@ -379,9 +380,9 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
    .. cpp:enumerator:: warp_reductions
 
-      The default. Each result is computed on one warp with
-      ``cub::WarpReduce``. For ``double``, an even number of results of 2,
-      4, 8 or 16 values each is computed in pairs with
+      The default. Each result is computed on 32 of the kernel's threads
+      with ``cub::WarpReduce``. For ``double``, an even number of results of
+      2, 4, 8 or 16 values each is computed in pairs with
       ``cub::WarpReduceBatched``.
 
    .. cpp:enumerator:: raking
@@ -842,11 +843,8 @@ equal tiles. The third counts two tiles in 128 bins and adds the results:
    positions past the end of the array with zeros, and each of them adds
    one to bin 0.
 
-   Both ``N`` and ``Bins`` are multiples of the kernel's thread count, the
-   number of threads that run each block. With CUDA 13.5 that count is 128
-   unless the kernel carries a worker hint:
-   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]`` before the kernel
-   gives it ``W`` warps of 32 threads.
+   Both ``N`` and ``Bins`` are multiples of the kernel's thread count, as
+   for :ref:`a scan <tile-cpp-scan>`.
 
    .. list-table::
       :header-rows: 1
@@ -939,7 +937,7 @@ an ``unsigned int`` the kernel receives as an argument:
    Decode a window of the sequence that runs of values stand for.
 
    Run ``i`` is the value ``run_values[i]`` repeated ``run_lengths[i]``
-   times, and the runs follow one another in the order of the tiles: the
+   times, and the runs follow one another in the order of the tiles. The
    values 7, 4, 9 with the lengths 3, 1, 2 stand for 7, 7, 7, 4, 9, 9. The
    result has ``DecodedN`` positions and holds that sequence from the start
    of the window on.
@@ -1002,9 +1000,9 @@ an ``unsigned int`` the kernel receives as an argument:
    after the last item or when every run has length 0. Every position is
    defined, and both inputs keep their values.
 
-   With a run of length 0 before a longer run, or with lengths that add up
-   to more than ``LengthT`` holds, the kernel still runs, and the values of
-   its result are not specified. No offset stops the kernel.
+   The kernel still runs when a run of length 0 comes before a longer run,
+   or when the lengths add up to more than ``LengthT`` holds. The values of
+   its result are then not specified. No offset stops the kernel.
 
    Calls with the offsets 0, ``DecodedN``, ``2 * DecodedN`` and so on return
    consecutive pieces of the sequence. Each block decodes the tiles it
@@ -1014,7 +1012,7 @@ an ``unsigned int`` the kernel receives as an argument:
    ``cuda::coop::tile Run-Length Decode value and length tiles must have
    matching extents``. Run tiles of fewer than 32 runs fail
    ``cuda::coop::tile Run-Length Decode expects a positive run tile size
-   divisible by 32``, and lengths of another element type fail
+   divisible by 32``. Lengths of another element type fail
    ``cuda::coop::tile Run-Length Decode length dtype must be u32 or u64``.
    An extent that is not a multiple of the kernel's thread count stops
    ``nvcc`` with ``error: failed to compile Tile IR program``, and that
@@ -1172,6 +1170,14 @@ receives as an argument:
    A tile whose extent is not a multiple of 32 fails a ``static_assert``:
    ``cuda::coop::tile Merge Sort expects a positive tile size divisible by
    32``.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockMergeSort`
+         The CUB class behind the call.
+
+      :cpp:class:`cub::WarpMergeSort`
+         The CUB class behind the call for a tile of 32 keys.
 
 .. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN> merge_sort_pair_result<KeyT, ValueT, KeyN> merge_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, merge_sort_policy<> policy = {}) noexcept
 
@@ -1416,17 +1422,17 @@ These two rank the same cells by column, then by row from the last row down:
 
 .. cpp:enum-class:: radix_smem_config
 
-   The width of the shared-memory banks that CUB lays its digit counters
-   out for. It changes how much scratch space a call uses. The result is
-   the same with either.
+   The width of the words that CUB packs its digit counters into. It
+   changes how much scratch space a call uses. The result is the same
+   with either.
 
    .. cpp:enumerator:: four_byte
 
-      Four-byte banks, the default.
+      Four-byte words, the default.
 
    .. cpp:enumerator:: eight_byte
 
-      Eight-byte banks.
+      Eight-byte words.
 
 .. cpp:struct:: template<size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_policy
 
@@ -1558,8 +1564,8 @@ receives as an argument:
    The four are ``int`` values, written in the source or computed while the
    kernel runs. With a ``k`` the kernel receives as an argument, one
    compiled kernel selects a different number of keys at each launch. A
-   one-element tile is converted first: ``static_cast<int>(k_tile)`` takes
-   a tile of ``ct::shape<1>`` or ``ct::shape<>`` that is not ``const``.
+   tile that holds one value is converted first: ``static_cast<int>(k_tile)``
+   takes a tile of ``ct::shape<1>`` or ``ct::shape<>`` that is not ``const``.
 
    The compiler checks none of the four values: ``topk_max_keys(keys, 300)``
    on a tile of 256 keys compiles. A value outside its range stops the

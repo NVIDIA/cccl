@@ -4,7 +4,7 @@
 
 .. _tile-python-api:
 
-``cuda.coop.tile`` API Reference
+``cuda.coop.tile`` API reference
 ================================
 
 .. py:module:: cuda.coop.tile
@@ -17,10 +17,8 @@
 .. currentmodule:: cuda.coop.tile
 
 The :doc:`primitives table </tile/primitives/index>` lists the nine families
-and what each returns. Each family has a section below.
-
-The last section, :ref:`Locating the C++ files <tile-python-host-api>`, has
-the functions that return the paths of the installed C++ header, CMake
+and what each returns. :ref:`Locating the C++ files <tile-python-host-api>`
+has the functions that return the paths of the installed C++ header, CMake
 package and TileLib.
 
 .. _tile-python-scan:
@@ -78,9 +76,9 @@ Reduce
 ------
 
 A reduction combines the values of a tile into one result, or into one result
-for each row. The :doc:`Reduce page </tile/primitives/reduce>` shows one in
-an explorer and in a tested kernel. ``sum`` adds, and ``reduce`` takes the
-operation as an argument.
+for each row or column. The :doc:`Reduce page </tile/primitives/reduce>`
+shows one in an explorer and in a tested kernel. ``sum`` adds, and ``reduce``
+takes the operation as an argument.
 
 .. autofunction:: reduce
 

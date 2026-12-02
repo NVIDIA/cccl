@@ -15,6 +15,9 @@ one:
    :language: cpp
    :start-at: #include <cuda/coop/tile.cuh>
 
+:ref:`Build and run <tile-cpp-build>` shows how to build the program and
+what it prints.
+
 The kernel
 ----------
 
@@ -107,12 +110,30 @@ This kernel also takes the array's length when it runs:
 * The launch takes two blocks. The partly filled tile needs one too.
 
 :download:`partial_tile.cu <../../../tile/cpp/examples/guide/partial_tile.cu>`
-runs this kernel and checks both tiles. Its
+runs this kernel and checks both tiles. Build it from the repository root
+with the
 :download:`CMakeLists.txt <../../../tile/cpp/examples/guide/CMakeLists.txt>`
-builds it and the program of the next section, ``run_ids.cu``. From the
-repository root, give ``cmake -S`` the directory ``tile/cpp/examples/guide``
-and ``-B`` a new build directory. To build outside the checkout, download
-the three files into a new directory.
+of its directory:
+
+.. code-block:: bash
+
+   cmake -S tile/cpp/examples/guide -B build/guide -G Ninja \
+       -DCMAKE_PREFIX_PATH=/path/to/tile-install \
+       -DCMAKE_CUDA_COMPILER=/usr/local/cuda-13.5/bin/nvcc \
+       -DCMAKE_CUDA_ARCHITECTURES=120
+   cmake --build build/guide
+   ./build/guide/partial_tile
+
+The program prints the number of blocks and the first six offsets of the
+last tile:
+
+.. code-block:: text
+
+   PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10
+
+The same build makes ``run_ids``, the program of the next section. To build
+outside the checkout, download ``CMakeLists.txt`` and the sources you want
+into one directory and pass it to ``cmake -S``.
 
 For another primitive, choose padding that leaves its result right. A tile
 of floating-point values can also be padded with negative zero, an infinity
@@ -134,9 +155,10 @@ This kernel numbers the runs of equal values in a tile:
 
 ``heads`` holds a 1 where a run begins, and the running sum of those flags
 numbers the runs. Labels ``7, 7, 7, 7, 8, 8`` give ``1, 1, 1, 1, 2, 2``.
-:download:`run_ids.cu <../../../tile/cpp/examples/guide/run_ids.cu>` checks
-all 64 runs, and :ref:`Calls <tile-concepts-calls>` on the Concepts page
-draws them.
+:download:`run_ids.cu <../../../tile/cpp/examples/guide/run_ids.cu>` numbers
+256 labels in runs of four, checks all 64 runs and prints
+``PASS: run ids begin 1 1 1 1 2 2 and end at 64``.
+:ref:`Calls <tile-concepts-calls>` on the Concepts page draws the runs.
 
 Checking a result
 -----------------
@@ -149,7 +171,7 @@ compare those with a tolerance.
 From here, :doc:`Concepts </tile/concepts>` explains results and workers,
 the :doc:`primitives table </tile/primitives/index>` lists the nine
 families, the :doc:`API reference <api>` documents every function, and
-:doc:`Composing Tile operations </tile/composition>` covers worker hints
+:doc:`Composing primitives </tile/composition>` covers worker hints
 and algorithms.
 :doc:`Examples </tile/examples>` lists every program and links each file.
 

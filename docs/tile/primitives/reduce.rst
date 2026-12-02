@@ -67,8 +67,9 @@ of 256 with the minimum at every position. When ``source`` counts up from
 tile is shifted by its own minimum.
 
 :download:`reduce.py <../../../python/cuda_coop_tile/examples/reduce.py>` and
-:download:`reduce.cu <../../../tile/cpp/examples/primitives/reduce.cu>` are
-the complete programs. Each runs the kernels on this page and checks their
+:download:`reduce.cu <../../../tile/cpp/examples/primitives/reduce.cu>`
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
 results.
 
 Sums, rows and repeated results
@@ -104,7 +105,8 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
   up with the rows, so ``matrix - row_minimum`` subtracts each row's minimum
   from that row.
 
-The two row reductions pass the raking algorithm. The
+The two row reductions pass the raking algorithm, one of the three that
+:doc:`Composing primitives </tile/composition>` lists. The
 :ref:`C++ calls need it with CUDA 13.5 <tile-multirow-reduction-workaround>`,
 and the Python calls pass it so that the two programs make the same calls.
 In the complete programs, Python loads ``matrix`` as a tile of shape
@@ -202,11 +204,11 @@ the whole kernel with each.
 Row reductions in C++ with CUDA 13.5
 ------------------------------------
 
-With CUDA 13.5.37 on SM120, a C++ row reduction with the default algorithm
-can store outside the kernel's shared memory. Compute Sanitizer reports it,
-and the results were correct in every run. Pass
-``coop::reduce_policy<coop::reduce_algorithm::raking>{}`` to a call that
-reduces the rows of a matrix, as the example above does. The
+With CUDA 13.5.37 on a GPU of compute capability 12.0, a C++ row reduction
+with the default algorithm can write out of bounds. Compute Sanitizer reports
+the write, and the results were correct in every run. Pass the ``raking``
+policy to a call that reduces the rows of a matrix, as the example above
+does. The
 :ref:`C++ reference <tile-cpp-reduce>` lists the shapes where this was seen.
 From Python, Compute Sanitizer reported nothing for row reductions of an 8
 by 128 matrix with the default algorithm.
@@ -243,4 +245,4 @@ Python and C++
 
 Every argument and rule is in the API reference:
 :ref:`Reduce in Python <tile-python-reduce>` and
-:ref:`Reductions in C++ <tile-cpp-reduce>`.
+:ref:`Reduce in C++ <tile-cpp-reduce>`.

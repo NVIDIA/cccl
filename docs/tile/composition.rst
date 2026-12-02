@@ -4,8 +4,8 @@
 
 .. _tile-composition:
 
-Composing Tile operations
-=========================
+Composing primitives
+====================
 
 A kernel has one :ref:`thread count <tile-concepts-workers>`, and every call
 in it has to accept that count. This kernel scans a tile of 64 values and a
@@ -126,8 +126,8 @@ and derive its hint from the count:
 
 :download:`worker_hint.py <../../python/cuda_coop_tile/examples/worker_hint.py>`
 and :download:`worker_hint.cu <../../tile/cpp/examples/guide/worker_hint.cu>`
-are the complete programs. Each runs the kernels above and checks their
-results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels above and checks their results.
 
 Algorithms
 ----------
@@ -169,10 +169,13 @@ receives as an argument:
   :ref:`row reductions in C++ <tile-multirow-reduction-workaround>` need a
   raking one.
 
+Where more than one algorithm fits, time the whole kernel with each.
+
 :download:`algorithms.py <../../python/cuda_coop_tile/examples/algorithms.py>`
 and :download:`algorithms.cu <../../tile/cpp/examples/guide/algorithms.cu>`
-are the complete programs. Each makes these four calls and the same four
-with the default algorithms, and checks that the results are equal.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each makes these four calls and the same four with the
+default algorithms, and checks that the results are equal.
 
 .. _tile-python-mma-topk:
 
