@@ -18,13 +18,15 @@
     return control.by ? state[control.by] : state.algorithm;
   }
 
+  // The lookup reads own keys only: a function name from the URL can be "toString".
   function choices(control, state) {
-    const listed = Array.isArray(control.choices) ? control.choices : control.choices[selector(control, state)];
+    const key = selector(control, state);
+    const listed = Array.isArray(control.choices) ? control.choices : Object.hasOwn(control.choices, key) ? control.choices[key] : null;
     return listed || [{ value: control.default, label: control.default }];
   }
 
   function shown(control, state) {
-    return Array.isArray(control.choices) || selector(control, state) in control.choices;
+    return Array.isArray(control.choices) || Object.hasOwn(control.choices, selector(control, state));
   }
 
   // The key names the function, then each argument shown for it, in order.

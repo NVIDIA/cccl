@@ -114,11 +114,12 @@ int main()
   {
     return EXIT_FAILURE;
   }
-  // Every score from 0 to 255 once, in a scattered order.
+  // Every score from 0 to 255 once, in a scattered order. The nine largest
+  // are at positions 193 and later.
   for (int i = 0; i < tile_items; ++i)
   {
     ids[i]    = i;
-    scores[i] = i * 73 % tile_items;
+    scores[i] = i * 183 % tile_items;
   }
 
   topk_kernel<<<1, 1>>>(scores, ids, best);

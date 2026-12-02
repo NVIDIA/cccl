@@ -622,8 +622,37 @@ def test_pages_quote_what_the_examples_print() -> None:
     # A shared page quotes one line for both languages.
     python = example_output.PYTHON["scan"].strip("[]").replace(",", "")
     assert example_output.CPP["scan"].endswith(python)
+    shifted = example_output.PYTHON["reduce"].partition("]")[0].strip("[")
+    begins = f"begins {shifted.replace(',', '')},"
+    assert begins in example_output.CPP["reduce"]
     ranked = example_output.PYTHON["topk"].rpartition("[")[2].strip("]")
     assert example_output.CPP["topk"].endswith(ranked.replace(",", ""))
+    run_ids = example_output.PYTHON["run_ids"].partition("]")[0].strip("[")
+    assert f"begin {run_ids.replace(',', '')} " in example_output.CPP["run_ids"]
+    blocked = example_output.PYTHON["exchange_shuffle"].strip("[]")
+    first_four = " ".join(blocked.split(", ")[:4])
+    assert f"begins {first_four} " in example_output.CPP["exchange_shuffle"]
+
+
+def test_primitives_index_names_every_function_once() -> None:
+    """The Functions column of the family table is the public API."""
+    index = _DOCS_ROOT / "primitives" / "index.rst"
+    page = index.read_text(encoding="utf-8").splitlines()
+    rows = page[page.index(".. list-table::") + 1 :]
+    named = []
+    cell = 0
+    # The table is the indented lines under its directive. A row starts
+    # with ``* -`` and each later cell with ``-``.
+    for line in takewhile(lambda line: line[:1] in ("", " "), rows):
+        if line.lstrip().startswith("* - "):
+            cell = 0
+        elif line.lstrip().startswith("- "):
+            cell += 1
+        if cell == 2:
+            named += re.findall(r"``(\w+)``", line)
+    public = [name for name in _public_docstrings() if "." not in name]
+    assert len(public) >= 31, public
+    assert sorted(named) == sorted(public)
 
 
 def test_code_directives_name_a_known_language() -> None:
