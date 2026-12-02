@@ -44,8 +44,8 @@ Does a 256-element tile need 256 physical threads?
 
 A worker can process several elements. The extent counts logical values.
 The compiler selects workers for the kernel, taking any explicit worker
-hint into account. The :doc:`programming model </tile/programming_model>`
-shows how the grid and partition coordinates fit together.
+hint into account. :ref:`Tiles <tile-concepts-tiles>` on the Concepts page
+shows how blocks and tile coordinates fit together.
 
 Does Histogram keep counts between calls?
 -----------------------------------------
@@ -60,7 +60,11 @@ Why do Exchange calls require ``block_threads``?
 Changing the width changes which element lands at each position.
 For 256 values and 128 threads, striped-to-blocked sends input 128 to
 output 1. With 256 threads, input 1 stays at output 1.
-See :doc:`the permutation and its inverse </tile/programming_model>`.
+:ref:`Workers <tile-concepts-workers>` on the Concepts page draws the
+128-thread case. The Exchange pages for
+:doc:`Python </tile/python/primitives/exchange_shuffle>` and
+:doc:`C++ </tile/cpp/primitives/exchange_shuffle>` give the permutation and
+its inverse.
 
 Does TopK return sorted results or resize the output?
 -----------------------------------------------------
@@ -96,9 +100,10 @@ A CUB block primitive operates on items owned by each thread. In Tile
 you supply the logical input value. The compiler and provider supply
 the physical implementation and scratch space. For example, Run Length
 Decode takes the *whole* decoded output capacity in Python's
-``decoded_items`` or C++'s ``DecodedN``. See the
-:doc:`programming model </tile/programming_model>` for result shapes and
-the :doc:`developer guide </tile/development>` for a CUB call's compiler path.
+``decoded_items`` or C++'s ``DecodedN``. See
+:ref:`Results <tile-concepts-results>` on the Concepts page for result
+shapes and the :doc:`developer guide </tile/development>` for a CUB call's
+compiler path.
 
 Why does the resolver reject my development TileLib?
 ----------------------------------------------------
