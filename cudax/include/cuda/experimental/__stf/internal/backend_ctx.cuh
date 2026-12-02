@@ -662,8 +662,7 @@ protected:
           if (ctx_resources.empty())
           {
             // Nothing to release: this only marks the set of the context as released
-            ON_THROW(abort)
-            {
+            sump::abort->*[&] {
               ctx_resources.release(stream);
             };
             return;
@@ -671,8 +670,7 @@ protected:
           pending = ctx_resources.export_resources();
         }
 
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           pending.release(stream);
         };
       }
