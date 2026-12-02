@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from packaging.requirements import Requirement
-from packaging.specifiers import SpecifierSet
+from packaging.specifiers import Specifier, SpecifierSet
 from packaging.utils import canonicalize_name
 
 _PACKAGE = "cuda/coop/cutlass/"
@@ -77,15 +77,12 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
-    for platform, floor, below_floor in (
-        ("linux", "1.2.3", "1.2.2"),
-        ("win32", "1.6.1", "1.6.0"),
-    ):
-        _base_dependencies(requirements, platform, floor, below_floor)
+    for platform, floor in (("linux", "1.2.3"), ("win32", "1.6.1")):
+        _base_dependencies(requirements, platform, floor)
 
 
 def _base_dependencies(
-    requirements: list[Requirement], platform: str, floor: str, below_floor: str
+    requirements: list[Requirement], platform: str, floor: str
 ) -> None:
     active = [
         r
@@ -99,7 +96,9 @@ def _base_dependencies(
     for req in active:
         if canonicalize_name(req.name) == "cuda-pathfinder":
             pathfinder &= req.specifier
-    if floor not in pathfinder or below_floor in pathfinder:
+    # The metadata must declare the platform minimum, even when several
+    # marker-qualified requirements contribute to the effective range.
+    if Specifier(f">={floor}") not in set(pathfinder) or floor not in pathfinder:
         raise SystemExit(
             f"cuda-pathfinder dependency on {platform} must require >={floor}"
         )

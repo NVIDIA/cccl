@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -120,6 +121,17 @@ def test_standalone_changes_select_only_standalone_project(path):
 def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
     workflow = _generate(tmp_path, ["cuda_coop_cutlass"], workflow="python-wheels")
     assert not workflow
+
+
+def test_windows_pathfinder_floor_rejects_a_single_exclusion():
+    validator = runpy.run_path(str(ROOT / "ci/validate_cuda_coop_cutlass_artifacts.py"))
+    requirements = [
+        Requirement("nvidia-cutlass-dsl"),
+        Requirement("cuda-pathfinder>=1.2.3"),
+        Requirement("cuda-pathfinder!=1.6.0; sys_platform == 'win32'"),
+    ]
+    with pytest.raises(SystemExit, match=r"cuda-pathfinder dependency on win32"):
+        validator["_base_dependencies"](requirements, "win32", "1.6.1")
 
 
 @pytest.mark.parametrize(
