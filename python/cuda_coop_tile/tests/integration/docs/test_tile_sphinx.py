@@ -87,23 +87,55 @@ def _literal_sources():
             yield page, _resolve(page, target.strip()), options
 
 
-def test_tile_sphinx_reference_matches_public_signatures():
+def _hand_written_signatures() -> dict[str, str]:
+    """Signatures typed into the primitive pages that are not yet converted."""
     documented = {}
     for page in (TILE_DOCS / "python" / "primitives").glob("*.rst"):
         for signature, _ in _directives(page, "py:function"):
             function = ast.parse(f"def {signature.strip()}:\n    ...\n").body[0]
             assert function.name not in documented, function.name
             documented[function.name] = _parameters(function)
+    return documented
 
+
+def _rendered_from_docstrings() -> list[str]:
+    """Names the API reference renders from their docstrings."""
+    api = TILE_DOCS / "python" / "api.rst"
+    return [name.strip() for name, _ in _directives(api, "autofunction")]
+
+
+def test_tile_sphinx_reference_documents_each_export_once():
+    hand_written = _hand_written_signatures()
+    rendered = _rendered_from_docstrings()
     exports = _exports()
-    assert documented.keys() == exports
-    for path in (TILE_SOURCE / "_api.py", TILE_SOURCE / "__init__.pyi"):
-        functions = _functions(path)
-        for name in exports:
-            assert documented[name] == _parameters(functions[name]), (
-                path,
-                name,
-            )
+
+    repeated = sorted(
+        name for name in set(rendered) if rendered.count(name) > 1
+    )
+    assert not repeated, repeated
+    both = sorted(hand_written.keys() & set(rendered))
+    assert not both, f"documented by hand and from the docstring: {both}"
+    assert hand_written.keys() | (set(rendered) & exports) == exports
+
+    runtime = _functions(TILE_SOURCE / "_api.py")
+    stubs = _functions(TILE_SOURCE / "__init__.pyi")
+    for name in sorted(exports):
+        assert _parameters(runtime[name]) == _parameters(stubs[name]), name
+        if name in hand_written:
+            assert hand_written[name] == _parameters(runtime[name]), name
+
+
+def test_stub_docstrings_match_runtime_docstrings():
+    # IDEs read the stub and help() reads the runtime module.
+    runtime = _functions(TILE_SOURCE / "_api.py")
+    stubs = _functions(TILE_SOURCE / "__init__.pyi")
+    for name in sorted(_exports()):
+        assert ast.get_docstring(stubs[name]) == ast.get_docstring(
+            runtime[name]
+        ), name
+    package = ast.parse(_read(TILE_SOURCE / "__init__.py"))
+    stub = ast.parse(_read(TILE_SOURCE / "__init__.pyi"))
+    assert ast.get_docstring(stub) == ast.get_docstring(package)
 
 
 def test_tile_sphinx_literal_examples_select_valid_source():

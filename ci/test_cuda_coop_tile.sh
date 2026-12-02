@@ -49,7 +49,8 @@ if [[ "$stage" == host ]]; then
     tests/providers/tile/source \
     tests/integration/packaging/test_tile_header_discovery.py \
     tests/integration/packaging/test_tile_sdist.py \
-    tests/integration/docs/test_tile_sphinx.py
+    tests/integration/docs/test_tile_sphinx.py \
+    tests/integration/docs/test_tile_docs_sources.py
 else
   # This compiles public C++ declarations to TileIR without loading a provider.
   # Linking and execution require the separately supplied provider SDK.
