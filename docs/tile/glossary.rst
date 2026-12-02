@@ -139,7 +139,7 @@ results and workers.
       The distribution/version and file hash associated with a packaged
       TileLib, or the explicit version token for a development artifact.
       Python compilation caching needs a stable identity for the exact
-      library being used. See :doc:`/tile/interop`.
+      library being used. See :doc:`/tile/configuration`.
 
    logical request
       The provider's validated description of the requested operation

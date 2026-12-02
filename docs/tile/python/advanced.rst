@@ -77,5 +77,5 @@ trip. On CUDA 13.5, automatic worker selection cannot combine 64-item and
 
 For a compiler diagnostic, check the reported dtype, tile extent, and
 compile-time controls against the :doc:`api`. Pair operations need matching
-input shapes. For provider loading or compilation failures, see the
-:doc:`interoperation guide </tile/interop>`.
+input shapes. For provider loading or compilation failures, see
+:doc:`Configuration </tile/configuration>`.
