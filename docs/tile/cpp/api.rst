@@ -76,45 +76,35 @@ results stored and checked separately. The :doc:`run-length decode
 example <primitives/run_length_decode>` includes its own kernel with
 different input and output shapes.
 
-Reading the declarations
-------------------------
+.. _tile-cpp-conventions:
+
+C++ conventions
+---------------
 
 In the declarations, ``ct`` names ``cuda::tiles`` and ``cte`` names
-``cuda::tiles::experimental``. Each entry shows a declaration from the
-public header, its type requirements, and the other available overloads.
-The :download:`header <../../../tile/cpp/include/cuda/coop/tile.cuh>`
-contains the complete overload set and its constraints.
+``cuda::tiles::experimental``. Each entry shows one declaration from the
+public header and lists the other ways to call the function. The
+:download:`header <../../../tile/cpp/include/cuda/coop/tile.cuh>` has every
+overload.
 
-Data Tiles have positive extents and supported numeric
-C++ element types: signed and unsigned 8-, 16-, 32-, and 64-bit integers,
-``__half``, ``__nv_bfloat16``, ``float``, and ``double``. ``bool`` and
-structured types are unsupported. Pair inputs must have equal extents.
-For operations other than reductions, the input extent ``N`` must be a
-positive multiple of 32. For valid C++ Tile shapes, reductions support
-1, 2, 4, 8, 16 or a positive multiple of 32 elements per result: ``N`` for
-calls without an axis, or the reduced-axis extent for axis overloads.
-The provider must find a physical worker count compatible with every call
-in the kernel. See :doc:`/tile/programming_model` for logical shapes and physical
-participation.
+A primitive takes a tile by value and returns a new one. The element type
+``T`` is a signed or unsigned 8-, 16-, 32- or 64-bit integer, ``__half``,
+``__nv_bfloat16``, ``float`` or ``double``. ``bool`` and class types are
+rejected when the kernel is compiled. Pair inputs have equal extents.
+
+Apart from the reductions, a primitive takes a tile whose extent ``N`` is a
+positive multiple of 32. A reduction combines 1, 2, 4, 8, 16 or a positive
+multiple of 32 elements for each result: ``N`` for a call without an axis,
+and the extent of the reduced axis otherwise.
+
+A kernel has one number of worker threads, and every call in it must accept
+that number. Each entry says what it needs. :doc:`/tile/programming_model`
+explains how the compiler chooses the workers.
 
 Policies and options
 --------------------
 
 .. cpp:namespace:: cuda::coop::tile
-
-.. cpp:enum-class:: scan_algorithm
-
-   .. cpp:enumerator:: raking
-
-      Raking scan.
-
-   .. cpp:enumerator:: raking_memoize
-
-      Raking scan with memoized partial results.
-
-   .. cpp:enumerator:: warp_scans
-
-      Warp scan composition.
 
 .. cpp:enum-class:: reduce_algorithm
 
@@ -139,26 +129,6 @@ Policies and options
    .. cpp:enumerator:: eight_byte
 
       Eight-byte shared-memory banks.
-
-.. cpp:enum-class:: scan_mode
-
-   .. cpp:enumerator:: exclusive
-
-      Exclude the current input from its prefix.
-
-   .. cpp:enumerator:: inclusive
-
-      Include the current input in its prefix.
-
-.. cpp:struct:: template<scan_algorithm Algorithm = scan_algorithm::raking> scan_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <scan_algorithm Algorithm = scan_algorithm::raking>
-   struct scan_policy;
-
-Select the scan algorithm. The default is ``raking``.
 
 .. cpp:struct:: template<reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> reduce_policy
    :no-typesetting:
@@ -287,96 +257,219 @@ Scan and reduction
 ------------------
 
 .. _tile-cpp-scan-declarations:
+.. _tile-cpp-scan:
 
 Scans
 ~~~~~
 
-.. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> exclusive_sum(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> = {}) noexcept
-   :no-typesetting:
+A scan gives each position of a tile the running result of the positions
+before it. ``scan`` takes every choice as an argument, and the four other
+functions make some of the choices for you:
 
-.. code-block:: cpp
+.. list-table::
+   :header-rows: 1
+   :widths: 22 22 28 28
 
-   template <typename T, size_t N,
-             scan_algorithm Algorithm = scan_algorithm::raking>
-   ct::tile<T, ct::shape<N>>
-   exclusive_sum(ct::tile<T, ct::shape<N>> input,
-                 scan_policy<Algorithm> = {}) noexcept;
+   * - Function
+     - Mode
+     - Operation
+     - Starts from
+   * - ``scan``
+     - ``Mode``, exclusive by default
+     - A function object, addition by default
+     - An initial value in exclusive mode, a prefix in inclusive mode
+   * - ``exclusive_scan``
+     - Exclusive
+     - A function object, addition by default
+     - An initial value
+   * - ``inclusive_scan``
+     - Inclusive
+     - A function object, addition by default
+     - The first value, or a prefix
+   * - ``exclusive_sum``
+     - Exclusive
+     - Addition
+     - Zero, or a prefix
+   * - ``inclusive_sum``
+     - Inclusive
+     - Addition
+     - The first value, or a prefix
 
-Return the sum of preceding elements, with zero at position zero. The result
-preserves the input shape and dtype. A prefix overload accepts
-``exclusive_sum(input, prefix_value, policy = {})``. The prefix supplies the
-first result and may be a scalar convertible to ``T`` or a shape-one Tile of
-exactly that dtype.
+These four calls scan one tile of 256 counts. ``first_offset`` is an ``int``
+the kernel receives as an argument:
 
-.. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> inclusive_sum(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename T, size_t N,
-             scan_algorithm Algorithm = scan_algorithm::raking>
-   ct::tile<T, ct::shape<N>>
-   inclusive_sum(ct::tile<T, ct::shape<N>> input,
-                 scan_policy<Algorithm> = {}) noexcept;
-
-Return the sum through each input position, preserving the input shape and dtype.
-A prefix overload accepts ``inclusive_sum(input, prefix_value, policy = {})``
-and adds the prefix before the first input. Prefix scalar and Tile forms match
-``exclusive_sum``.
+.. literalinclude:: ../../../tile/cpp/examples/primitives/scan.cu
+   :language: cpp
+   :start-after: tile-scan-calls-begin
+   :end-before: tile-scan-calls-end
+   :dedent: 2
 
 .. cpp:function:: template <scan_mode Mode = scan_mode::exclusive, typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> scan(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Give each position the running result of the positions before it.
 
-   template <scan_mode Mode = scan_mode::exclusive, typename T, size_t N,
-             scan_algorithm Algorithm = scan_algorithm::raking>
-   ct::tile<T, ct::shape<N>> scan(ct::tile<T, ct::shape<N>> input,
-                                  scan_policy<Algorithm> policy = {}) noexcept;
+   Exclusive mode leaves a position's own value out of its result, and
+   inclusive mode includes it. ``Mode`` is the first template argument:
+   ``scan(input)`` is exclusive and ``scan<scan_mode::inclusive>(input)`` is
+   inclusive.
 
-Select the mode with ``scan_mode``. The overload without an operation computes
-addition. An operation may follow ``input``, followed by an optional value.
-``scan<scan_mode::exclusive>(input, operation, value)`` uses that value as an
-initial value; ``scan<scan_mode::inclusive>(input, operation, value)`` uses it as
-a prefix. ``scan<Mode>(input, value)`` uses addition with the same mode-dependent
-meaning. Exclusive non-addition requires a seed. Supported operations and value
-types are listed below.
+   .. list-table::
+      :header-rows: 1
+      :widths: 46 54
+
+      * - Call
+        - What it computes
+      * - ``scan<Mode>(input)``
+        - Sums. An exclusive sum starts from zero.
+      * - ``scan<Mode>(input, operation)``
+        - The operation named by a function object. In exclusive mode only
+          ``cuda::std::plus`` can be used without a starting value.
+      * - ``scan<Mode>(input, operation, value)``
+        - The operation, starting from ``value``. In exclusive mode ``value``
+          is the result at position 0. In inclusive mode it is combined with
+          the first value.
+      * - ``scan<Mode>(input, value)``
+        - Sums that start from ``value``.
+
+   Every form takes a ``scan_policy`` as its last argument.
+
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
+   of the number of threads in the kernel. With CUDA 13.5 a kernel has 128
+   threads, or 32 for each worker warp when it is declared with
+   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]``. So a tile of 256
+   values needs no hint, a tile of 64 needs a hint of 2 or 1, and a tile of
+   32 needs a hint of 1.
+
+   **operation** is an object of ``cuda::std::plus``,
+   ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
+   ``cuda::std::bit_and``, ``cuda::std::bit_or`` or ``cuda::std::bit_xor``,
+   written either as ``cuda::maximum<>{}`` or with the element type, as
+   ``cuda::maximum<T>{}``. Its type selects the operation, and the object is
+   never called. The three bitwise operations need an integer element type.
+
+   **value** is a scalar that converts to ``T``, or a
+   ``ct::tile<T, ct::shape<1>>``. A scalar is converted as C++ converts any
+   argument, so ``2.9`` starts a scan of ``int`` from 2. It can be computed
+   while the kernel runs.
+
+   The result has the element type and extent of ``input``, and every
+   position is defined. Each call starts again from its own starting value,
+   so the scans of two tiles are independent.
+
+   Results are computed in ``T``, with no wider type along the way. On a
+   floating-point tile the last bits of a result can differ from a
+   sequential loop, between ``warp_scans`` and the two raking algorithms,
+   and between kernels with different numbers of worker warps.
+
+   A tile whose extent does not fit the kernel's thread count stops ``nvcc``
+   with ``error: failed to compile Tile IR program``. The message does not
+   name the call.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockScan`
+         The CUB class behind the call.
 
 .. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> exclusive_scan(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Combine the values before each position of a tile, starting from a
+   value.
 
-   template <typename T, size_t N,
-             scan_algorithm Algorithm = scan_algorithm::raking>
-   ct::tile<T, ct::shape<N>>
-   exclusive_scan(ct::tile<T, ct::shape<N>> input,
-                  scan_policy<Algorithm> policy = {}) noexcept;
+   Position 0 holds the starting value. Position ``i`` combines it with the
+   values at positions 0 to ``i - 1``. The same as ``scan`` in exclusive
+   mode, with the same rules for each argument.
 
-Compute an exclusive prefix, preserving shape and dtype. The overload without an
-operation computes addition with a zero seed. Addition also accepts a seed
-immediately after ``input``. With an operation, supply it after ``input`` and the
-seed after the operation. Only addition can omit its seed. Seeds accept a scalar
-convertible to ``T`` or ``ct::tile<T, ct::shape<1>>`` with exactly the input dtype.
+   .. list-table::
+      :header-rows: 1
+      :widths: 46 54
+
+      * - Call
+        - What it computes
+      * - ``exclusive_scan(input)``
+        - Sums that start from zero.
+      * - ``exclusive_scan(input, value)``
+        - Sums that start from ``value``.
+      * - ``exclusive_scan(input, cuda::std::plus<>{})``
+        - Sums that start from zero.
+      * - ``exclusive_scan(input, operation, value)``
+        - The operation, starting from ``value``. Every operation other than
+          addition needs the value.
+
+   Every form takes a ``scan_policy`` as its last argument.
 
 .. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> inclusive_scan(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Combine each value of a tile with the values before it.
 
-   template <typename T, size_t N,
-             scan_algorithm Algorithm = scan_algorithm::raking>
-   ct::tile<T, ct::shape<N>>
-   inclusive_scan(ct::tile<T, ct::shape<N>> input,
-                  scan_policy<Algorithm> policy = {}) noexcept;
+   Position ``i`` combines the values at positions 0 to ``i``, after the
+   prefix when one is given. The same as ``scan`` in inclusive mode, with
+   the same rules for each argument.
 
-Compute an inclusive prefix, preserving shape and dtype. Omitting the operation
-selects addition. An operation may follow ``input``, followed by an optional
-prefix: ``inclusive_scan(input, operation, prefix_value, policy = {})``. The
-addition form may omit the operation: ``inclusive_scan(input, prefix_value,
-policy = {})``. Prefixes accept a scalar convertible to ``T`` or a shape-one
-Tile with exactly the input dtype. A prefix combines with the first input;
-it is not an exclusive initial-value overload.
+   .. list-table::
+      :header-rows: 1
+      :widths: 46 54
+
+      * - Call
+        - What it computes
+      * - ``inclusive_scan(input)``
+        - Sums.
+      * - ``inclusive_scan(input, prefix)``
+        - Sums, with ``prefix`` added to each.
+      * - ``inclusive_scan(input, operation)``
+        - The operation.
+      * - ``inclusive_scan(input, operation, prefix)``
+        - The operation, with ``prefix`` combined in before the first value.
+
+   Every form takes a ``scan_policy`` as its last argument.
+
+.. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> exclusive_sum(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> = {}) noexcept
+
+   Sum the values before each position of a tile.
+
+   Position 0 holds zero. Position ``i`` holds the sum of the values at
+   positions 0 to ``i - 1``. ``exclusive_sum(input, prefix)`` starts from
+   ``prefix``. Both forms take a ``scan_policy`` as their last argument.
+   The rules for each argument are those of ``scan``.
+
+.. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> inclusive_sum(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> = {}) noexcept
+
+   Sum each value of a tile with the values before it.
+
+   Position ``i`` holds the sum of the values at positions 0 to ``i``.
+   ``inclusive_sum(input, prefix)`` adds ``prefix`` to each sum. Both forms
+   take a ``scan_policy`` as their last argument. The rules for each
+   argument are those of ``scan``.
+
+.. cpp:enum-class:: scan_mode
+
+   .. cpp:enumerator:: exclusive
+
+      A position's own value is left out of its result.
+
+   .. cpp:enumerator:: inclusive
+
+      A position's own value is part of its result.
+
+.. cpp:enum-class:: scan_algorithm
+
+   The three algorithms of ``cub::BlockScan``.
+
+   .. cpp:enumerator:: raking
+
+      The default.
+
+   .. cpp:enumerator:: raking_memoize
+
+      ``raking`` with fewer shared-memory reads and more registers.
+
+   .. cpp:enumerator:: warp_scans
+
+      A scan inside each warp, then across the warps.
+
+.. cpp:struct:: template<scan_algorithm Algorithm = scan_algorithm::raking> scan_policy
+
+   Selects the algorithm of a scan. Pass one as the last argument:
+   ``exclusive_sum(input, scan_policy<scan_algorithm::warp_scans>{})``.
 
 .. _tile-cpp-reduce-declarations:
 

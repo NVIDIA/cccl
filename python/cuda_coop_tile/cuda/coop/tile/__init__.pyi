@@ -2,46 +2,79 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Cooperative operations on logical Tiles inside ``cuda.tile`` kernels.
+"""CUB's block primitives for kernels written with cuTile.
 
-Use ``import cuda.coop.tile as coop`` in kernel modules. Most operations
-accept inputs of compile-time one-dimensional shape ``(N,)`` and numeric
-element types:
-signed or unsigned 8-, 16-, 32-, or 64-bit integers, ``float16``, ``bfloat16``,
-``float32``, or ``float64``. Individual operations narrow these choices.
-The compiler and native provider select physical participation and scratch
-storage. Supported input extents depend on the operation. Operations other
-than reductions require a width of 32, 64, 128, or 256 to divide ``N``.
-Exchange's explicit width defines its permutation. Reductions also support
-multidimensional inputs
-and explicit axes, including 1, 2, 4, 8 or 16 elements per result.
+Import the package next to ``cuda.tile`` and call its functions inside a
+kernel:
 
-Operations return new Tile values and leave inputs unchanged. Reductions
-remove reduced axes by default; ``keepdims=True`` retains them with extent
-one, and ``broadcast=True`` broadcasts aggregates to the input shape. TopK
-preserves capacity while defining only a leading prefix. See each function
-for its result and boundary contracts.
-Examples in the function docstrings assume the ``coop`` import above and
-already loaded Tiles inside a kernel.
+.. code-block:: python
 
-The optional ``methods`` argument is a compile-time flat tuple of alternating
-names and values, such as ``("algorithm", "raking")``. Use ``None`` or ``()``
-when no options are needed. Prefer named keyword arguments. A non-``None``
-constant keyword overrides the corresponding method value; a runtime keyword
-cannot also appear in ``methods``. Unknown method keys are errors. Numeric
-runtime controls convert to the required dtype; integer controls use signed
-32-bit values, except Run Length Decode offsets, which use the unsigned length
-dtype. For integer data, constant seeds and padding keys must be integers, not
-floating-point values or booleans. Constants must fit the destination integer
-range, and finite floating-point seeds and padding keys must fit the finite
-range of the destination dtype. Invalid constant controls fail during
-compilation; runtime controls must satisfy each family's documented bounds.
+    import cuda.tile as ct
 
-Importing this package also exposes the C++ configuration helpers without
-loading the Python compiler. Accessing a primitive loads cuTile and registers
-its lowering once. Install ``cuda-coop-tile`` with compatible ``cuda-tile`` and
-``cuda-tile-preview`` packages
-for Python kernel compilation.
+    import cuda.coop.tile as coop
+
+
+    @ct.kernel
+    def offsets_kernel(counts, offsets):
+        tile = ct.bid(0)
+        values = ct.load(counts, index=(tile,), shape=(256,))
+        sums = coop.exclusive_sum(values)
+        ct.store(offsets, index=(tile,), tile=sums)
+
+Every primitive is called the same way:
+
+* The tiles it reads are passed by position.
+* Its controls follow by keyword.
+* It returns a new tile, or a pair of tiles, and its inputs keep their values.
+
+A primitive takes the shape and the element type from the tile it is given,
+and both are fixed when the kernel is compiled. The reductions take tiles of
+any rank. Every other primitive takes one-dimensional tiles whose length is a
+multiple of 32. The compiler chooses the threads that run the kernel and
+provides the scratch space each call needs, so a call names neither.
+
+The element types are ``int8``, ``uint8``, ``int16``, ``uint16``, ``int32``,
+``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``, ``float32`` and
+``float64``. Each entry says which of them it takes.
+
+Controls that select code are Python values, fixed when the kernel is
+compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
+``descending``, and sizes such as ``bins``, ``decoded_items`` and
+``block_threads``. A value such a control cannot take is rejected when the
+kernel is compiled.
+
+Controls that describe data can also be computed while the kernel runs: a
+scan's ``prefix_value``, ``valid_items`` and ``k`` are examples. Such a
+control takes one of three forms:
+
+* A Python number. It is checked when the kernel is compiled. For a tile of
+  integers it must be an integer that fits the element type, so ``1.0`` and
+  ``True`` are rejected. For a floating-point tile it can be an integer or a
+  float, and a finite number too large for the element type is rejected.
+* A value the kernel computes or receives as an argument. It is converted to
+  the type the control needs, without a check.
+* A tile of one element, converted the same way.
+
+Each entry says which forms its controls take, and what a runtime value
+outside the range it gives does.
+
+``methods`` passes controls as a flat tuple of names and values. The tuple
+is a Python value, fixed when the kernel is compiled:
+
+.. code-block:: python
+
+    largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
+
+A keyword argument other than ``None`` takes precedence over the same name in
+``methods``, and a name the function does not take is an error. A value
+computed while the kernel runs is passed by keyword, because the tuple holds
+only Python values. Each entry lists the names it takes.
+
+Importing the package does not load cuTile. The first use of a primitive
+does, and registers the primitives with the cuTile compiler. The functions
+that locate the C++ headers and the TileLib work without cuTile. Compiling a
+kernel needs ``cuda-tile`` and ``cuda-tile-preview`` in versions that match
+this package.
 """
 
 from typing import TypeAlias
@@ -68,41 +101,48 @@ def exclusive_sum(
     algorithm: str | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Compute the sum of preceding elements at each Tile position.
+    """Sum the values before each position of a tile.
+
+    Position 0 holds zero, or ``prefix_value`` when one is given. Position
+    ``i`` holds that plus the values at positions 0 to ``i - 1``. The same as
+    :func:`~cuda.coop.tile.scan` in exclusive mode with addition.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    prefix_value : int, float, Tile
-        Starting sum, defaulting to zero. Accepts a constant, runtime scalar,
-        or single-element Tile and converts it to the input dtype.
-    algorithm : str
-        Compile-time choice of ``"raking"``, ``"raking_memoize"``, or
-        ``"warp_scans"``. Defaults to ``"raking"``.
-    methods : tuple or None
-        Compile-time options for ``algorithm`` and ``prefix_value``.
+        The tile to scan.
+    prefix_value : int, float or Tile, optional
+        The sum to start from, zero by default.
+    algorithm : str, optional
+        ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``.
+    methods : tuple, optional
+        ``prefix_value`` and ``algorithm`` as a tuple of names and values.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position zero contains the
-        prefix; position ``i`` adds input positions ``[0, i)`` to it.
-        Accumulation stays in the input dtype and within this Tile.
+        A new tile with the shape and element type of ``value``. Every
+        position is defined, and ``value`` keeps its values.
 
-    Examples
-    --------
-    For a loaded integer Tile ``counts`` in a ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        offsets = coop.exclusive_sum(counts)
-        shifted_offsets = coop.exclusive_sum(counts, prefix_value=10)
+    Notes
+    -----
+    :func:`~cuda.coop.tile.scan` has the rules for each parameter, including
+    the tile lengths a scan takes.
 
     See Also
     --------
-    inclusive_sum, exclusive_scan
+    :cpp:class:`cub::BlockScan`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of counts loaded in a ``cuda.tile`` kernel, and
+    ``first_offset`` is an integer the kernel receives as an argument:
+
+    .. code-block:: python
+
+        sums = coop.exclusive_sum(values)
+        shifted = coop.exclusive_sum(values, prefix_value=first_offset)
     """
 
 def inclusive_sum(
@@ -113,43 +153,47 @@ def inclusive_sum(
     algorithm: str | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Compute the sum through each Tile position.
+    """Sum each value of a tile with the values before it.
+
+    Position ``i`` holds the sum of the values at positions 0 to ``i``, plus
+    ``prefix_value`` when one is given. The same as
+    :func:`~cuda.coop.tile.scan` in inclusive mode with addition.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    prefix_value : int, float, Tile
-        Seed added before the first input. Accepts a constant, runtime
-        scalar, or single-element Tile, converted to the input dtype.
-        Omit it for an unseeded inclusive sum.
-    algorithm : str
-        Compile-time choice of ``"raking"``, ``"raking_memoize"``, or
-        ``"warp_scans"``. Defaults to ``"raking"``.
-    methods : tuple or None
-        Compile-time options for ``algorithm`` and ``prefix_value``.
+        The tile to scan.
+    prefix_value : int, float or Tile, optional
+        A value added to every sum. Left out, the first sum is the first
+        value.
+    algorithm : str, optional
+        ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``.
+    methods : tuple, optional
+        ``prefix_value`` and ``algorithm`` as a tuple of names and values.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i`` sums input
-        positions ``[0, i]`` and the optional prefix. Accumulation does not
-        widen the dtype or continue into another Tile.
+        A new tile with the shape and element type of ``value``. Every
+        position is defined, and ``value`` keeps its values.
 
-    Examples
-    --------
-    In a ``cuda.tile`` kernel, an inclusive sum of a 0/1 head mask numbers
-    the runs, starting at one:
-
-    .. code-block:: python
-
-        heads = coop.discontinuity_flag_heads(values)
-        run_ids = coop.inclusive_sum(heads)
+    Notes
+    -----
+    :func:`~cuda.coop.tile.scan` has the rules for each parameter, including
+    the tile lengths a scan takes.
 
     See Also
     --------
-    exclusive_sum, inclusive_scan
+    :cpp:class:`cub::BlockScan`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of counts loaded in a ``cuda.tile`` kernel:
+
+    .. code-block:: python
+
+        running = coop.inclusive_sum(values)
     """
 
 def scan(
@@ -163,53 +207,93 @@ def scan(
     algorithm: str | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Compute exclusive or inclusive prefixes with a named operation.
+    """Give each position the running result of the positions before it.
+
+    Exclusive mode leaves a position's own value out of its result, and
+    inclusive mode includes it. ``scan_op`` names the operation that
+    combines the values. :func:`~cuda.coop.tile.exclusive_scan` and
+    :func:`~cuda.coop.tile.inclusive_scan` fix the mode in their names, and
+    :func:`~cuda.coop.tile.exclusive_sum` and
+    :func:`~cuda.coop.tile.inclusive_sum` also fix the operation.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    mode : str
-        Compile-time ``"exclusive"`` (default) or ``"inclusive"``.
-    scan_op : str
-        Compile-time ``"+"`` (default) or ``"sum"`` for addition, ``"*"``,
-        ``"min"``, ``"max"``,
-        ``"&"``, ``"|"``, or ``"^"``. Bitwise operations require integer
-        inputs. Python callbacks are unsupported.
-    initial_value : int, float, Tile
-        Exclusive seed, converted to the input dtype. Addition defaults
-        to zero; other exclusive operations require a seed here or through
-        ``prefix_value``. Must be ``None`` in inclusive mode.
-    prefix_value : int, float, Tile
-        Seed applied before the inputs. Accepts a constant, runtime scalar,
-        or single-element Tile. Cannot accompany ``initial_value``.
-    algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``.
-        Defaults to ``"raking"``.
-    methods : tuple or None
-        Compile-time options for ``scan_op``, ``initial_value``,
-        ``prefix_value``, and ``algorithm``. Pass ``mode`` directly.
+        A one-dimensional tile of ``N`` values, in any of the twelve element
+        types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the number of
+        threads in the kernel. With CUDA 13.5 a kernel has 128 threads, or
+        32 for each worker warp when it is declared with
+        ``num_worker_warps``. So a tile of 256 values needs no declaration,
+        a tile of 64 needs ``@ct.kernel(num_worker_warps=2)`` or ``1``, and
+        a tile of 32 needs ``@ct.kernel(num_worker_warps=1)``.
+    mode : str, optional
+        ``"exclusive"``, the default, or ``"inclusive"``. A Python string,
+        fixed when the kernel is compiled.
+    scan_op : str, optional
+        The operation, a Python string fixed when the kernel is compiled:
+        ``"+"`` (the default), ``"*"``, ``"min"``, ``"max"``, ``"&"``,
+        ``"|"`` or ``"^"``. The three bitwise operations need an integer
+        element type. ``"sum"``, ``"mul"``, ``"multiplies"``, ``"bit_and"``,
+        ``"bit_or"`` and ``"bit_xor"`` are longer names for the same
+        operations.
+    initial_value : int, float or Tile, optional
+        The value an exclusive scan starts from. It is the result at
+        position 0, and every later result includes it: with ``"max"`` and
+        an initial value of 10, every result is at least 10. Addition starts
+        from zero when no starting value is given. Every other operation
+        needs ``initial_value`` or ``prefix_value``. Inclusive mode takes
+        ``None``.
+    prefix_value : int, float or Tile, optional
+        A value that comes before the first value of the tile. In exclusive
+        mode it is the result at position 0, as ``initial_value`` is, and a
+        call passes at most one of the two. In inclusive mode the result at
+        position 0 combines it with the first value.
+
+        Either starting value is a Python number, a value the kernel
+        computes or receives as an argument, or a tile of one element.
+        :mod:`cuda.coop.tile` says how each form is checked and converted.
+    algorithm : str, optional
+        ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``:
+        the three algorithms of ``cub::BlockScan``. A Python string, fixed
+        when the kernel is compiled.
+    methods : tuple, optional
+        ``scan_op``, ``initial_value``, ``prefix_value`` and ``algorithm`` as
+        a tuple of names and values. ``mode`` is passed by keyword.
 
     Returns
     -------
     Tile
-        Prefixes with the input shape and dtype. Exclusive prefixes omit
-        the current input; inclusive prefixes include it. Each call starts
-        a new scan, and accumulation stays in the input dtype.
+        A new tile with the shape and element type of ``value``. Every
+        position is defined, and ``value`` keeps its values. Each call
+        starts again from its own starting value, so the scans of two tiles
+        are independent.
 
-    Examples
-    --------
-    For a loaded numeric Tile ``values`` in a ``cuda.tile`` kernel:
+    Notes
+    -----
+    Results are computed in the element type of ``value``. No wider type is
+    used along the way.
 
-    .. code-block:: python
+    On a floating-point tile the last bits of a result can differ from a
+    sequential loop, between ``"warp_scans"`` and the two raking algorithms,
+    and between kernels with different numbers of worker warps.
 
-        products = coop.scan(values, scan_op="*", initial_value=1)
-        maxima = coop.scan(values, mode="inclusive", scan_op="max")
+    A tile whose length does not fit the kernel's thread count stops
+    ``ct.launch`` with a ``CompilerExecutionError`` that says ``failed to
+    compile Tile IR program``. The message does not name the call.
 
     See Also
     --------
-    exclusive_scan, inclusive_scan
+    :cpp:class:`cub::BlockScan`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of integers loaded in a ``cuda.tile`` kernel:
+
+    .. code-block:: python
+
+        totals = coop.scan(values, mode="inclusive")
+        smallest_before = coop.scan(values, scan_op="min", initial_value=4)
     """
 
 def exclusive_scan(
@@ -222,50 +306,56 @@ def exclusive_scan(
     algorithm: str | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Apply an operation to all elements before each Tile position.
+    """Combine the values before each position of a tile, starting from a value.
+
+    Position 0 holds the starting value. Position ``i`` combines it with the
+    values at positions 0 to ``i - 1``. The same as
+    :func:`~cuda.coop.tile.scan` with ``mode="exclusive"``.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    scan_op : str
-        Compile-time ``"+"`` (default) or ``"sum"`` for addition, ``"*"``,
-        ``"min"``, ``"max"``,
-        ``"&"``, ``"|"``, or ``"^"``. Bitwise operations require integers;
-        Python callbacks are unsupported.
-    initial_value : int, float, Tile
-        Seed for position zero, converted to the input dtype. Accepts a
-        constant, runtime scalar, or single-element Tile. Addition defaults
-        to zero; other operations require this seed or ``prefix_value``.
-    prefix_value : int, float, Tile
-        Alternative seed with the same accepted forms as ``initial_value``.
-        Supply at most one of these two arguments.
-    algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``.
-        Defaults to ``"raking"``.
-    methods : tuple or None
-        Compile-time options for ``scan_op``, ``initial_value``,
-        ``prefix_value``, and ``algorithm``.
+        The tile to scan.
+    scan_op : str, optional
+        The operation, ``"+"`` by default.
+    initial_value : int, float or Tile, optional
+        The starting value. Addition starts from zero without one, and
+        every other operation needs it or ``prefix_value``.
+    prefix_value : int, float or Tile, optional
+        Another way to give the starting value. A call passes at most one
+        of the two.
+    algorithm : str, optional
+        ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``.
+    methods : tuple, optional
+        ``scan_op``, ``initial_value``, ``prefix_value`` and ``algorithm`` as
+        a tuple of names and values.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. The first element is the seed;
-        subsequent elements combine it with all preceding inputs.
-        Accumulation stays in the input dtype and within this Tile.
+        A new tile with the shape and element type of ``value``. Every
+        position is defined, and ``value`` keeps its values.
 
-    Examples
-    --------
-    In a ``cuda.tile`` kernel, use one as the seed for exclusive products:
-
-    .. code-block:: python
-
-        products = coop.exclusive_scan(values, scan_op="*", initial_value=1)
+    Notes
+    -----
+    :func:`~cuda.coop.tile.scan` has the rules for each parameter, including
+    the tile lengths a scan takes.
 
     See Also
     --------
-    exclusive_sum, inclusive_scan
+    :cpp:class:`cub::BlockScan`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of counts loaded in a ``cuda.tile`` kernel. Each
+    position gets the largest count before it:
+
+    .. code-block:: python
+
+        largest_before = coop.exclusive_scan(
+            values, scan_op="max", initial_value=0
+        )
     """
 
 def inclusive_scan(
@@ -278,50 +368,53 @@ def inclusive_scan(
     algorithm: str | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Apply an operation through each Tile position.
+    """Combine each value of a tile with the values before it.
+
+    Position ``i`` combines the values at positions 0 to ``i``, after
+    ``prefix_value`` when one is given. The same as
+    :func:`~cuda.coop.tile.scan` with ``mode="inclusive"``.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    scan_op : str
-        Compile-time ``"+"`` (default) or ``"sum"`` for addition, ``"*"``,
-        ``"min"``, ``"max"``,
-        ``"&"``, ``"|"``, or ``"^"``. Bitwise operations require integer
-        inputs. Python callbacks are unsupported.
+        The tile to scan.
+    scan_op : str, optional
+        The operation, ``"+"`` by default.
     initial_value : None
-        Must be omitted or ``None``. Use ``prefix_value`` to seed an
-        inclusive scan.
-    prefix_value : int, float, Tile
-        Seed combined with the first input before scanning the rest.
-        Accepts a constant, runtime scalar, or single-element Tile,
-        converted to the input dtype. Omit it to start with the first input.
-    algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``.
-        Defaults to ``"raking"``.
-    methods : tuple or None
-        Compile-time options for ``scan_op``, ``prefix_value``, and
-        ``algorithm``; ``initial_value`` may only be ``None``.
+        Left out or ``None``. An inclusive scan starts from ``prefix_value``.
+    prefix_value : int, float or Tile, optional
+        A value that comes before the first value of the tile. Left out, the
+        first result is the first value.
+    algorithm : str, optional
+        ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``.
+    methods : tuple, optional
+        ``scan_op``, ``prefix_value`` and ``algorithm`` as a tuple of names
+        and values.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i`` combines inputs
-        ``[0, i]`` with the optional prefix. Accumulation does not widen
-        the dtype or cross this Tile's boundary.
+        A new tile with the shape and element type of ``value``. Every
+        position is defined, and ``value`` keeps its values.
 
-    Examples
-    --------
-    For a loaded numeric Tile ``values`` in a ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        running_maximum = coop.inclusive_scan(values, scan_op="max")
+    Notes
+    -----
+    :func:`~cuda.coop.tile.scan` has the rules for each parameter, including
+    the tile lengths a scan takes.
 
     See Also
     --------
-    inclusive_sum, exclusive_scan
+    :cpp:class:`cub::BlockScan`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of counts loaded in a ``cuda.tile`` kernel. Each
+    position gets the largest count so far:
+
+    .. code-block:: python
+
+        largest = coop.inclusive_scan(values, scan_op="max")
     """
 
 def reduce(

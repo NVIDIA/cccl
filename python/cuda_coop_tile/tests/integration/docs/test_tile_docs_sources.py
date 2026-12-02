@@ -94,6 +94,39 @@ _INLINE_CODE_PAGES = frozenset(
     }
 )
 
+# Primitives whose docstring examples are not yet lines of a tested kernel.
+# Remove a name here in the commit that rewrites its docstring.
+_UNTESTED_DOCSTRING_EXAMPLES = frozenset(
+    {
+        "adjacent_difference_subtract_left",
+        "adjacent_difference_subtract_right",
+        "discontinuity_flag_heads",
+        "discontinuity_flag_heads_and_tails",
+        "discontinuity_flag_tails",
+        "exchange_blocked_to_striped",
+        "exchange_striped_to_blocked",
+        "histogram",
+        "histogram_256",
+        "merge_sort_keys",
+        "merge_sort_pairs",
+        "radix_rank_keys",
+        "radix_sort_keys",
+        "radix_sort_pairs",
+        "reduce",
+        "run_length_decode",
+        "run_length_decode_with_offsets",
+        "shuffle_down",
+        "shuffle_offset",
+        "shuffle_rotate",
+        "shuffle_up",
+        "sum",
+        "topk_max_keys",
+        "topk_max_pairs",
+        "topk_min_keys",
+        "topk_min_pairs",
+    }
+)
+
 # Pages whose Python and C++ tabs do not yet follow the reader's choice of
 # language from page to page.
 _UNSYNCED_TAB_PAGES = frozenset({"index.rst"})
@@ -397,6 +430,81 @@ def _inline_code_pages(docs_root: Path) -> set[str]:
     }
 
 
+def _python_blocks(text: str) -> list[str]:
+    """Return the body of each ``code-block:: python`` in RST ``text``."""
+    lines = text.expandtabs().splitlines()
+    blocks = []
+    for index, line in enumerate(lines):
+        directive = re.fullmatch(r"( *)\.\. code-block:: python\s*", line)
+        if directive is None:
+            continue
+        body = []
+        for follower in lines[index + 1 :]:
+            indent = len(follower) - len(follower.lstrip())
+            if follower.strip() and indent <= len(directive[1]):
+                break
+            body.append(follower)
+        blocks.append(dedent("\n".join(body)))
+    return blocks
+
+
+def _primitive_statements(source: str) -> set[str]:
+    """Return each simple statement that calls a ``coop.`` function.
+
+    Statements are compared as syntax trees, so line breaks and spacing do
+    not matter.
+    """
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign, ast.Expr)):
+            continue
+        for call in ast.walk(node):
+            if (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "coop"
+            ):
+                found.add(ast.unparse(node))
+                break
+    return found
+
+
+def _tested_statements() -> set[str]:
+    """Statements of the kernels that the example and docs tests run."""
+    sources = sorted((PACKAGE_ROOT / "examples").glob("*.py"))
+    sources += sorted(Path(__file__).parent.glob("test_*_documentation.py"))
+    return {
+        statement
+        for source in sources
+        for statement in _primitive_statements(
+            source.read_text(encoding="utf-8")
+        )
+    }
+
+
+def _documented_statements() -> dict[str, set[str]]:
+    """Map each public docstring to the primitive calls its examples make."""
+    documented = {}
+    package = ast.parse((_SOURCE_ROOT / "__init__.py").read_text("utf-8"))
+    api = ast.parse((_SOURCE_ROOT / "_api.py").read_text("utf-8"))
+    docstrings = {"cuda.coop.tile": ast.get_docstring(package)}
+    docstrings.update(
+        {
+            node.name: ast.get_docstring(node)
+            for node in api.body
+            if isinstance(node, ast.FunctionDef)
+        }
+    )
+    for name, text in docstrings.items():
+        documented[name] = {
+            statement
+            for block in _python_blocks(text or "")
+            for statement in _primitive_statements(block)
+        }
+    return documented
+
+
 def _label(include: _Include) -> str:
     source = include.source.relative_to(REPO_ROOT).as_posix()
     return f"{source}:{include.line}"
@@ -451,6 +559,22 @@ def test_inline_code_only_on_pages_not_yet_converted() -> None:
     )
     converted = sorted(_INLINE_CODE_PAGES - found)
     assert not converted, f"remove from _INLINE_CODE_PAGES: {converted}"
+
+
+def test_docstring_examples_are_lines_of_tested_kernels() -> None:
+    documented = _documented_statements()
+    stale = sorted(_UNTESTED_DOCSTRING_EXAMPLES - documented.keys())
+    assert not stale, f"not a primitive: {stale}"
+    tested = _tested_statements()
+    reports = []
+    for name, statements in sorted(documented.items()):
+        if name in _UNTESTED_DOCSTRING_EXAMPLES:
+            continue
+        if not statements:
+            reports.append(f"{name}: the docstring shows no call")
+        for statement in sorted(statements - tested):
+            reports.append(f"{name}: no tested kernel has: {statement}")
+    assert not reports, "\n".join(reports)
 
 
 def test_language_tabs_hold_both_languages_and_are_synchronized() -> None:
@@ -727,6 +851,29 @@ def test_figure_checker_reports_missing_file_and_alt(tmp_path: Path) -> None:
         "line 6: figure drawn.svg: no :alt: text",
         "line 8: image absent.svg: file not found",
     ]
+
+
+def test_statement_finder_ignores_formatting_and_other_calls() -> None:
+    docstring = """\
+Summary.
+
+.. code-block:: python
+
+    values = ct.load(counts, index=(0,), shape=(256,))
+    largest = coop.exclusive_scan(
+        values, scan_op="max", initial_value=0
+    )
+"""
+    kernel = (
+        "def kernel(counts):\n"
+        "    values = ct.load(counts, index=(0,), shape=(256,))\n"
+        "    largest = coop.exclusive_scan("
+        'values, scan_op="max", initial_value=0)\n'
+    )
+    (block,) = _python_blocks(docstring)
+    statements = _primitive_statements(block)
+    assert len(statements) == 1
+    assert statements == _primitive_statements(kernel)
 
 
 def test_inline_code_finder(tmp_path: Path) -> None:

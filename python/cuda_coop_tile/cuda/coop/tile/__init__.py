@@ -2,46 +2,79 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Cooperative operations on logical Tiles inside ``cuda.tile`` kernels.
+"""CUB's block primitives for kernels written with cuTile.
 
-Use ``import cuda.coop.tile as coop`` in kernel modules. Most operations
-accept inputs of compile-time one-dimensional shape ``(N,)`` and numeric
-element types:
-signed or unsigned 8-, 16-, 32-, or 64-bit integers, ``float16``, ``bfloat16``,
-``float32``, or ``float64``. Individual operations narrow these choices.
-The compiler and native provider select physical participation and scratch
-storage. Supported input extents depend on the operation. Operations other
-than reductions require a width of 32, 64, 128, or 256 to divide ``N``.
-Exchange's explicit width defines its permutation. Reductions also support
-multidimensional inputs
-and explicit axes, including 1, 2, 4, 8 or 16 elements per result.
+Import the package next to ``cuda.tile`` and call its functions inside a
+kernel:
 
-Operations return new Tile values and leave inputs unchanged. Reductions
-remove reduced axes by default; ``keepdims=True`` retains them with extent
-one, and ``broadcast=True`` broadcasts aggregates to the input shape. TopK
-preserves capacity while defining only a leading prefix. See each function
-for its result and boundary contracts.
-Examples in the function docstrings assume the ``coop`` import above and
-already loaded Tiles inside a kernel.
+.. code-block:: python
 
-The optional ``methods`` argument is a compile-time flat tuple of alternating
-names and values, such as ``("algorithm", "raking")``. Use ``None`` or ``()``
-when no options are needed. Prefer named keyword arguments. A non-``None``
-constant keyword overrides the corresponding method value; a runtime keyword
-cannot also appear in ``methods``. Unknown method keys are errors. Numeric
-runtime controls convert to the required dtype; integer controls use signed
-32-bit values, except Run Length Decode offsets, which use the unsigned length
-dtype. For integer data, constant seeds and padding keys must be integers, not
-floating-point values or booleans. Constants must fit the destination integer
-range, and finite floating-point seeds and padding keys must fit the finite
-range of the destination dtype. Invalid constant controls fail during
-compilation; runtime controls must satisfy each family's documented bounds.
+    import cuda.tile as ct
 
-Importing this package also exposes the C++ configuration helpers without
-loading the Python compiler. Accessing a primitive loads cuTile and registers
-its lowering once. Install ``cuda-coop-tile`` with compatible ``cuda-tile`` and
-``cuda-tile-preview`` packages
-for Python kernel compilation.
+    import cuda.coop.tile as coop
+
+
+    @ct.kernel
+    def offsets_kernel(counts, offsets):
+        tile = ct.bid(0)
+        values = ct.load(counts, index=(tile,), shape=(256,))
+        sums = coop.exclusive_sum(values)
+        ct.store(offsets, index=(tile,), tile=sums)
+
+Every primitive is called the same way:
+
+* The tiles it reads are passed by position.
+* Its controls follow by keyword.
+* It returns a new tile, or a pair of tiles, and its inputs keep their values.
+
+A primitive takes the shape and the element type from the tile it is given,
+and both are fixed when the kernel is compiled. The reductions take tiles of
+any rank. Every other primitive takes one-dimensional tiles whose length is a
+multiple of 32. The compiler chooses the threads that run the kernel and
+provides the scratch space each call needs, so a call names neither.
+
+The element types are ``int8``, ``uint8``, ``int16``, ``uint16``, ``int32``,
+``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``, ``float32`` and
+``float64``. Each entry says which of them it takes.
+
+Controls that select code are Python values, fixed when the kernel is
+compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
+``descending``, and sizes such as ``bins``, ``decoded_items`` and
+``block_threads``. A value such a control cannot take is rejected when the
+kernel is compiled.
+
+Controls that describe data can also be computed while the kernel runs: a
+scan's ``prefix_value``, ``valid_items`` and ``k`` are examples. Such a
+control takes one of three forms:
+
+* A Python number. It is checked when the kernel is compiled. For a tile of
+  integers it must be an integer that fits the element type, so ``1.0`` and
+  ``True`` are rejected. For a floating-point tile it can be an integer or a
+  float, and a finite number too large for the element type is rejected.
+* A value the kernel computes or receives as an argument. It is converted to
+  the type the control needs, without a check.
+* A tile of one element, converted the same way.
+
+Each entry says which forms its controls take, and what a runtime value
+outside the range it gives does.
+
+``methods`` passes controls as a flat tuple of names and values. The tuple
+is a Python value, fixed when the kernel is compiled:
+
+.. code-block:: python
+
+    largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
+
+A keyword argument other than ``None`` takes precedence over the same name in
+``methods``, and a name the function does not take is an error. A value
+computed while the kernel runs is passed by keyword, because the tuple holds
+only Python values. Each entry lists the names it takes.
+
+Importing the package does not load cuTile. The first use of a primitive
+does, and registers the primitives with the cuTile compiler. The functions
+that locate the C++ headers and the TileLib work without cuTile. Compiling a
+kernel needs ``cuda-tile`` and ``cuda-tile-preview`` in versions that match
+this package.
 """
 
 from collections.abc import Mapping as _Mapping

@@ -28,7 +28,8 @@ __tile_global__ void offsets_kernel(const int* counts, int* offsets)
   auto output       = ct::partition_view{ct::tensor_span{offsets, ct::shape<size>{}}, ct::shape<tile_items>{}};
   const auto tile   = ct::bid().x;
   const auto values = input.load(tile);
-  output.store(coop::exclusive_sum(values), tile);
+  const auto sums   = coop::exclusive_sum(values);
+  output.store(sums, tile);
 }
 // tile-scan-kernel-end
 
