@@ -14,6 +14,7 @@ set(
   cpp/wait_token.cu
   cuda-samples/3_CUDA_Features/graphConditionalNodes/graphConditionalNodes.cu
   dot/basic.cu
+  dot/escaped_symbols.cu
   dot/graph_print_to_dot.cu
   dot/sections.cu
   dot/sections_2.cu
@@ -141,6 +142,7 @@ set(
   # algorithm/nested.cu
   allocators/adapter.cu
   allocators/cap_tmp_buffers.cu
+  allocators/ctx_allocate.cu
   cpp/read_const.cu
   cpp/reuse_computation.cu
   cpp/reuse_computation_2.cu
@@ -167,6 +169,7 @@ set(
   # graph/graph_composition.cu
   graph/graph_multiple_launch_resources.cu
   graph/graph_tmp_data.cu
+  graph/host_unpin.cu
   graph/many.cu
   graph/multiple_graph_ctx.cu
   green_context/axpy_gc.cu
