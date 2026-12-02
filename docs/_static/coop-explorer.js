@@ -24,10 +24,15 @@
     const reduced_motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const prefix = `coop-${name}-${instance}`;
     const controls = definition.controls || [];
+    // A "tile" definition draws logical positions. It starts paused, shows the
+    // call for the current settings, and hides the transport when the model
+    // has one frame. Definitions without this field render as before.
+    const tile = definition.layout === "tile";
+    const autoplay = () => !tile && !reduced_motion.matches;
     const state = {};
     let model;
     let phase = 0;
-    let playing = !reduced_motion.matches;
+    let playing = autoplay();
     let visible = true;
     let timer = null;
     let selected = null;
@@ -64,6 +69,14 @@
     const svg = query("svg");
     query("[data-title]").textContent = definition.title;
     query("[data-eyebrow]").textContent = definition.eyebrow;
+    for (const [selector, label] of Object.entries(definition.labels || {})) query(selector)?.setAttribute("aria-label", label);
+    if (tile) {
+      root.dataset.layout = "tile";
+      const call = document.createElement("div");
+      call.className = "coop-load-call";
+      call.dataset.call = "";
+      query(".coop-load-scroll").after(call);
+    }
 
     function algorithms() {
       return typeof definition.algorithms === "function" ? definition.algorithms(state) : definition.algorithms;
@@ -88,7 +101,7 @@
       state.algorithm = params.get(`${name}-algorithm`) || definition.defaultAlgorithm;
       normalize();
       phase = 0;
-      playing = !reduced_motion.matches;
+      playing = autoplay();
     }
 
     function write_url() {
@@ -147,6 +160,18 @@
         return paragraph;
       }));
       query("[data-caption]").textContent = model.caption || "Teaching model: eight threads and four lanes per displayed warp; physical CUDA warps have 32 lanes. Stages show data dependencies and ownership, not instruction timing. Select a value to inspect it; arrow keys move between values.";
+      if (tile) {
+        root.dataset.frames = model.phases.length;
+        query("[data-call]").replaceChildren(...(model.call || []).map((line) => {
+          const row = document.createElement("p");
+          const language = document.createElement("span");
+          language.textContent = line.language;
+          const code = document.createElement("code");
+          code.textContent = line.text;
+          row.append(language, code);
+          return row;
+        }));
+      }
       geometry = { width: Math.max(850, Math.max(...model.rows.map((row) => row.count)) * 42 + 40) };
       svg.replaceChildren();
       svg.setAttribute("viewBox", `0 0 ${geometry.width} ${model.rows.length * 120 + 10}`);
@@ -158,13 +183,16 @@
         svg.append(svg_element("text", { x: 20, y, class: "coop-load-axis" }, row.label));
         for (const group of row.groups || []) {
           const [x] = position(row.id, group.start);
-          svg.append(svg_element("rect", { x: x - 5, y: y + 20, width: group.count * 42 - 1, height: 70, rx: 7, class: "coop-load-card" }));
-          svg.append(svg_element("text", { x, y: y + 35, class: "coop-load-thread-label" }, group.label));
+          // Position labels take the line above the cells, so a row that has them names its groups below.
+          svg.append(svg_element("rect", { x: x - 5, y: y + 20, width: group.count * 42 - 1, height: row.addresses ? 78 : 70, rx: 7, class: "coop-load-card" }));
+          svg.append(svg_element("text", { x, y: row.addresses ? y + 91 : y + 35, class: "coop-load-thread-label" }, group.label));
         }
         for (let cell = 0; cell < row.count; ++cell) {
           const [x, cell_y] = position(row.id, cell);
           svg.append(svg_element("rect", { x, y: cell_y, width: 32, height: 32, rx: 4, class: "coop-load-slot", "data-row": row.id, "data-index": cell }));
-          if (!row.groups?.length) svg.append(svg_element("text", { x: x + 16, y: cell_y - 8, class: "coop-load-address" }, cell));
+          // A row may label its own positions, such as ones that restart in each tile.
+          if (row.addresses) svg.append(svg_element("text", { x: x + 16, y: cell_y - 8, class: "coop-load-address" }, row.addresses[cell]));
+          else if (!row.groups?.length) svg.append(svg_element("text", { x: x + 16, y: cell_y - 8, class: "coop-load-address" }, cell));
         }
       });
       svg.append(svg_element("g", { "data-links": "", "aria-hidden": "true" }));
@@ -177,7 +205,8 @@
     function render_frame() {
       const frame = model.phases[phase];
       const live_ids = new Set(frame.tokens.map((token) => String(token.id)));
-      if (!live_ids.has(selected)) selected = frame.tokens.length ? String(frame.tokens[0].id) : null;
+      // A model may name the value that is selected when it is first drawn.
+      if (!live_ids.has(selected)) selected = live_ids.has(model.selected) ? model.selected : frame.tokens.length ? String(frame.tokens[0].id) : null;
       for (const [id, element] of token_elements) {
         if (!live_ids.has(id)) {
           element.style.opacity = "0";
@@ -218,19 +247,21 @@
         element.removeAttribute("aria-hidden");
       }
       const links = query("[data-links]");
-      links.replaceChildren(...(frame.links || []).map((link) => {
+      const token = frame.tokens.find((token) => String(token.id) === selected);
+      // A selected token can name the positions its value was computed from.
+      const sources = (token?.sources || []).map((source) => ({ from: source, to: token }));
+      links.replaceChildren(...[...(frame.links || []), ...sources].map((link) => {
         const [x1, y1] = position(link.from.row, link.from.index);
         const [x2, y2] = position(link.to.row, link.to.index);
         return svg_element("path", { d: `M ${x1 + 16} ${y1 + 16} L ${x2 + 16} ${y2 + 16}`, class: "coop-load-path" });
       }));
-      const token = frame.tokens.find((token) => String(token.id) === selected);
       query("[data-inspection]").textContent = token ? token.detail || String(token.label) : "No defined values at this stage.";
       for (const button of query(".coop-load-phases").children) {
         if (Number(button.dataset.phase) === phase) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
       }
       query("[data-status]").setAttribute("aria-live", playing ? "off" : "polite");
-      query("[data-status]").textContent = `Step ${phase + 1} of ${model.phases.length}. ${frame.description}`;
+      query("[data-status]").textContent = tile && model.phases.length === 1 ? frame.description : `Step ${phase + 1} of ${model.phases.length}. ${frame.description}`;
       query("[data-action=play]").textContent = playing ? "Pause" : "Play";
       query("[data-action=play]").setAttribute("aria-label", playing ? "Pause animation" : "Play animation");
       root.dataset.phase = phase;
