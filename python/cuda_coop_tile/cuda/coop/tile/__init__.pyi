@@ -1601,54 +1601,88 @@ def topk_max_keys(
     end_bit: _RuntimeInt | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Select the ``k`` largest keys from a Tile.
+    """Select the ``k`` largest keys of a tile.
+
+    The selected keys fill the first positions of the result, in no
+    particular order. :func:`~cuda.coop.tile.topk_min_keys` selects the
+    smallest keys, and :func:`~cuda.coop.tile.topk_max_pairs` and
+    :func:`~cuda.coop.tile.topk_min_pairs` carry a value with each key.
 
     Parameters
     ----------
     keys : Tile
-        Numeric keys of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
+        A one-dimensional tile of ``N`` keys, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
+        CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64
+        needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
+        of 32 needs ``num_worker_warps=1``. A tile of 8192 ``int64`` keys
+        compiles, and a tile of 16384 does not.
     k : int or Tile
-        Number requested, with ``0 <= k <= N``. Accepts a constant,
-        runtime integer scalar, or rank-zero Tile. A shape-one Tile is
-        unsupported.
-    valid_items : int or Tile
-        Input prefix length, defaulting to ``N``, in ``[0, N]``.
-        Positions beyond it are excluded. Scalar restrictions match ``k``.
-    begin_bit, end_bit : int or Tile
-        Half-open interval in the radix ordering representation, defaulting
-        to zero and the key width. Require
-        ``0 <= begin_bit < end_bit <= key_bits``. Scalar restrictions match
-        ``k``. Signed and floating-point keys use CUB's ordering transform.
-    methods : tuple or None
-        Compile-time ``begin_bit`` and ``end_bit`` options only.
+        How many keys to select, from 0 to ``N``. A Python integer, a
+        runtime integer scalar, or a runtime tile of rank zero with an
+        integer element type. With a runtime ``k``, one compiled kernel
+        selects a different number of keys at each launch. A tile of shape
+        ``(1,)`` is rejected.
+    valid_items : int or Tile, optional
+        How many keys take part, from 0 to ``N``. Only the keys at positions
+        0 to ``valid_items - 1`` can be selected. All ``N`` take part by
+        default. It takes the forms of ``k``.
+    begin_bit, end_bit : int or Tile, optional
+        Compare the keys by bits ``begin_bit`` to ``end_bit - 1`` only,
+        counting from the lowest bit. The defaults, 0 and the width of the
+        key type, compare whole keys. ``begin_bit`` is at least 0 and less
+        than ``end_bit``, and ``end_bit`` is at most the width of the key
+        type. Either can be passed without the other. They take the forms
+        of ``k``.
+    methods : tuple, optional
+        ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
     Returns
     -------
     Tile
-        Selected keys with the input dtype and capacity ``N``. Only the
-        first ``min(k, valid_items)`` positions are defined. The input is
-        unchanged.
+        A new tile with the shape and element type of ``keys``. Its first
+        ``min(k, valid_items)`` positions hold the selected keys, and the
+        other positions are undefined. ``ct.extract`` takes the first
+        positions of a tile. ``keys`` keeps its values.
 
     Notes
     -----
-    Selected keys are not guaranteed to be sorted. Ties may select different
-    input items, so tied payload identity is unspecified. The remaining
-    positions are undefined. Zero counts produce no defined output items.
-    A partial bit interval selects by that digit rather than the full value.
+    The order of the selected keys is not specified, and it changes with the
+    kernel's worker count. When equal keys compete for the last places, the
+    result still holds exactly ``min(k, valid_items)`` keys.
+
+    A ``k`` larger than ``valid_items`` selects every valid key. A ``k`` or a
+    ``valid_items`` of zero selects nothing, and no position of the result
+    is defined.
+
+    A Python integer outside its range is rejected when the kernel is
+    compiled. A runtime value outside its range stops the kernel with a
+    trap: the launch fails with ``unspecified launch failure``, and so does
+    every later launch in the same process.
+
+    Floating-point keys are compared in numeric order, with ``-0.0`` equal
+    to ``+0.0``. A NaN whose sign bit is clear ranks above every other key,
+    and a NaN whose sign bit is set ranks below every other key.
+
+    ``begin_bit`` and ``end_bit`` count the bits of CUB's radix order. For an
+    unsigned key those are the key's own bits. A signed integer has its sign
+    bit flipped. A floating-point key has its sign bit flipped when that bit
+    is clear and every bit flipped when it is set, with ``-0.0`` taken as
+    ``+0.0``. Keys that agree on the compared bits count as equal.
+
+    The messages for a length that the kernel cannot take are those of
+    :func:`~cuda.coop.tile.scan`.
 
     Examples
     --------
-    For 256 loaded items in a ``cuda.tile`` kernel, select from the first
-    193 and consume only the first 16 output positions:
+    ``keys`` is a tile of 256 scores loaded in a ``cuda.tile`` kernel, and
+    ``count`` is an integer the kernel receives as an argument. The call
+    selects the ``count`` largest of the first 193 scores:
 
     .. code-block:: python
 
-        best_keys = coop.topk_max_keys(keys, k=16, valid_items=193)
-
-    See Also
-    --------
-    topk_min_keys, topk_max_pairs
+        largest_of_first = coop.topk_max_keys(keys, k=count, valid_items=193)
     """
 
 def topk_min_keys(
@@ -1661,54 +1695,46 @@ def topk_min_keys(
     end_bit: _RuntimeInt | None = None,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Select the ``k`` smallest keys from a Tile.
+    """Select the ``k`` smallest keys of a tile.
+
+    The selected keys fill the first positions of the result, in no
+    particular order. The same as :func:`~cuda.coop.tile.topk_max_keys` with
+    the smallest keys in place of the largest.
 
     Parameters
     ----------
     keys : Tile
-        Numeric keys of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
+        The tile of keys.
     k : int or Tile
-        Number requested, with ``0 <= k <= N``. Accepts a constant,
-        runtime integer scalar, or rank-zero Tile. A shape-one Tile is
-        unsupported.
-    valid_items : int or Tile
-        Input prefix length, defaulting to ``N``, in ``[0, N]``.
-        Positions beyond it are excluded. Scalar restrictions match ``k``.
-    begin_bit, end_bit : int or Tile
-        Half-open interval in the radix ordering representation, defaulting
-        to zero and the key width. Require
-        ``0 <= begin_bit < end_bit <= key_bits``. Scalar restrictions match
-        ``k``. Signed and floating-point keys use CUB's ordering transform.
-    methods : tuple or None
-        Compile-time ``begin_bit`` and ``end_bit`` options only.
+        How many keys to select, from 0 to the length of ``keys``.
+    valid_items : int or Tile, optional
+        How many keys take part, counted from position 0. All of them by
+        default.
+    begin_bit, end_bit : int or Tile, optional
+        The bits to compare the keys by. All of them by default.
+    methods : tuple, optional
+        ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
     Returns
     -------
     Tile
-        Selected keys with the input dtype and capacity ``N``. Only the
-        first ``min(k, valid_items)`` positions are defined. The input is
-        unchanged.
+        A new tile with the shape and element type of ``keys``. Its first
+        ``min(k, valid_items)`` positions hold the selected keys, and the
+        other positions are undefined. ``keys`` keeps its values.
 
     Notes
     -----
-    Selected keys are not guaranteed to be sorted. Ties may select different
-    input items, so tied payload identity is unspecified. The remaining
-    positions are undefined. Zero counts produce no defined output items.
-    A partial bit interval selects by that digit rather than the full value.
+    :func:`~cuda.coop.tile.topk_max_keys` has the rules for each parameter,
+    including the tile lengths a selection takes.
 
     Examples
     --------
-    For 256 loaded items in a ``cuda.tile`` kernel, select from the first
-    193 and consume only the first 16 output positions:
+    ``keys`` is a tile of 256 scores loaded in a ``cuda.tile`` kernel. The
+    first 16 positions of the result hold the 16 smallest scores:
 
     .. code-block:: python
 
-        best_keys = coop.topk_min_keys(keys, k=16, valid_items=193)
-
-    See Also
-    --------
-    topk_max_keys, topk_min_pairs
+        smallest = coop.topk_min_keys(keys, k=16)
     """
 
 def topk_max_pairs(
@@ -1722,57 +1748,60 @@ def topk_max_pairs(
     end_bit: _RuntimeInt | None = None,
     methods: _Methods | None = None,
 ) -> tuple[_Tile, _Tile]:
-    """Select the ``k`` largest keys and their payloads from a Tile.
+    """Select the ``k`` largest keys of a tile, each with its value.
+
+    ``values`` holds one value for each key, such as the key's id. The
+    selected keys fill the first positions of one result, and their values
+    fill the same positions of the other.
 
     Parameters
     ----------
-    keys, values : Tile
-        Numeric Tiles of matching shape ``(N,)``. Their dtypes may differ.
-        ``N`` must be a positive multiple of 32.
+    keys : Tile
+        The tile of keys.
+    values : Tile
+        A tile with the shape of ``keys``, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. Its element type can differ
+        from that of ``keys``.
     k : int or Tile
-        Number requested, with ``0 <= k <= N``. Accepts a constant,
-        runtime integer scalar, or rank-zero Tile. A shape-one Tile is
-        unsupported.
-    valid_items : int or Tile
-        Input prefix length, defaulting to ``N``, in ``[0, N]``.
-        Positions beyond it are excluded. Scalar restrictions match ``k``.
-    begin_bit, end_bit : int or Tile
-        Half-open interval in the radix ordering representation, defaulting
-        to zero and the key width. Require
-        ``0 <= begin_bit < end_bit <= key_bits``. Scalar restrictions match
-        ``k``. Signed and floating-point keys use CUB's ordering transform.
-    methods : tuple or None
-        Compile-time ``begin_bit`` and ``end_bit`` options only.
+        How many keys to select, from 0 to the length of ``keys``.
+    valid_items : int or Tile, optional
+        How many keys take part, counted from position 0. All of them by
+        default.
+    begin_bit, end_bit : int or Tile, optional
+        The bits to compare the keys by. All of them by default.
+    methods : tuple, optional
+        ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(selected_keys, selected_values)`` with the respective input dtypes
-        and capacity ``N``. Only the first ``min(k, valid_items)`` positions
-        are defined.
-        Values remain associated with selected keys; inputs are unchanged.
+        The selected keys, then their values: two new tiles with the shapes
+        and element types of ``keys`` and ``values``. The first
+        ``min(k, valid_items)`` positions of each are defined. Position
+        ``i`` of the second holds the value that came with the key at
+        position ``i`` of the first. ``keys`` and ``values`` keep their
+        values.
 
     Notes
     -----
-    Selected keys are not guaranteed to be sorted. Ties may select different
-    input items, so tied payload identity is unspecified. The remaining
-    positions are undefined. Zero counts produce no defined output items.
-    A partial bit interval selects by that digit rather than the full value.
+    :func:`~cuda.coop.tile.topk_max_keys` has the rules for each parameter
+    and for the order of the result.
+
+    When equal keys compete for the last places, which of them are selected
+    is not specified. Each selected key comes with its own value, and no
+    input position is selected twice.
 
     Examples
     --------
-    For 256 loaded items in a ``cuda.tile`` kernel, select from the first
-    193 and consume only the first 16 output positions:
+    ``keys`` and ``values`` are tiles of 256 scores and their ids loaded in
+    a ``cuda.tile`` kernel. The first 16 positions of the results hold the
+    16 largest scores and their ids:
 
     .. code-block:: python
 
-        best_keys, best_ids = coop.topk_max_pairs(
-            keys, ids, k=16, valid_items=193
-        )
-
-    See Also
-    --------
-    topk_min_pairs, topk_max_keys
+        top_keys, top_values = coop.topk_max_pairs(keys, values, k=16)
+        first_keys = ct.extract(top_keys, index=(0,), shape=(16,))
+        first_values = ct.extract(top_values, index=(0,), shape=(16,))
     """
 
 def topk_min_pairs(
@@ -1786,57 +1815,48 @@ def topk_min_pairs(
     end_bit: _RuntimeInt | None = None,
     methods: _Methods | None = None,
 ) -> tuple[_Tile, _Tile]:
-    """Select the ``k`` smallest keys and their payloads from a Tile.
+    """Select the ``k`` smallest keys of a tile, each with its value.
+
+    The same as :func:`~cuda.coop.tile.topk_max_pairs` with the smallest
+    keys in place of the largest.
 
     Parameters
     ----------
-    keys, values : Tile
-        Numeric Tiles of matching shape ``(N,)``. Their dtypes may differ.
-        ``N`` must be a positive multiple of 32.
+    keys : Tile
+        The tile of keys.
+    values : Tile
+        A tile with the shape of ``keys`` that holds one value for each key.
     k : int or Tile
-        Number requested, with ``0 <= k <= N``. Accepts a constant,
-        runtime integer scalar, or rank-zero Tile. A shape-one Tile is
-        unsupported.
-    valid_items : int or Tile
-        Input prefix length, defaulting to ``N``, in ``[0, N]``.
-        Positions beyond it are excluded. Scalar restrictions match ``k``.
-    begin_bit, end_bit : int or Tile
-        Half-open interval in the radix ordering representation, defaulting
-        to zero and the key width. Require
-        ``0 <= begin_bit < end_bit <= key_bits``. Scalar restrictions match
-        ``k``. Signed and floating-point keys use CUB's ordering transform.
-    methods : tuple or None
-        Compile-time ``begin_bit`` and ``end_bit`` options only.
+        How many keys to select, from 0 to the length of ``keys``.
+    valid_items : int or Tile, optional
+        How many keys take part, counted from position 0. All of them by
+        default.
+    begin_bit, end_bit : int or Tile, optional
+        The bits to compare the keys by. All of them by default.
+    methods : tuple, optional
+        ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(selected_keys, selected_values)`` with the respective input dtypes
-        and capacity ``N``. Only the first ``min(k, valid_items)`` positions
-        are defined.
-        Values remain associated with selected keys; inputs are unchanged.
+        The selected keys, then their values. The first
+        ``min(k, valid_items)`` positions of each are defined, and each
+        value is at the position of its key.
 
     Notes
     -----
-    Selected keys are not guaranteed to be sorted. Ties may select different
-    input items, so tied payload identity is unspecified. The remaining
-    positions are undefined. Zero counts produce no defined output items.
-    A partial bit interval selects by that digit rather than the full value.
+    :func:`~cuda.coop.tile.topk_max_keys` has the rules for each parameter,
+    and :func:`~cuda.coop.tile.topk_max_pairs` those for the values.
 
     Examples
     --------
-    For 256 loaded items in a ``cuda.tile`` kernel, select from the first
-    193 and consume only the first 16 output positions:
+    ``distances`` and ``ids`` are tiles of 256 distances and the ids of the
+    points they belong to, loaded in a ``cuda.tile`` kernel. The first four
+    positions of the results hold the four nearest points:
 
     .. code-block:: python
 
-        best_keys, best_ids = coop.topk_min_pairs(
-            keys, ids, k=16, valid_items=193
-        )
-
-    See Also
-    --------
-    topk_max_pairs, topk_min_keys
+        nearest, nearest_ids = coop.topk_min_pairs(distances, ids, k=4)
     """
 
 __all__ = [

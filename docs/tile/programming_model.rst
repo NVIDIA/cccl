@@ -71,9 +71,9 @@ Compile-time choices and runtime controls
 Shape and dtype are fixed when the kernel compiles. The same TopK kernel
 can take a different ``k`` at each launch. It returns a tile with the input
 capacity, and only the first ``min(k, valid_items)`` positions hold selected
-values. Their order is unspecified. The :doc:`Python
-</tile/python/primitives/topk>` and :doc:`C++ </tile/cpp/primitives/topk>`
-references give the accepted scalar and Tile forms.
+values. Their order is unspecified. The :ref:`Python <tile-python-topk>`
+and :ref:`C++ <tile-cpp-topk>` references give the accepted scalar and Tile
+forms.
 
 Partial tiles
 -------------

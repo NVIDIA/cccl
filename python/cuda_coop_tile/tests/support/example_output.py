@@ -18,7 +18,7 @@ PYTHON = {
     "reduce": "[0, 1, 2, 3] 27776 [626, 642, 647]",
     "run_ids": "[1, 1, 1, 1, 2, 2] 64",
     "scan": "[0, 0, 1, 3, 6, 10]",
-    "topk": "[240, 241, 242, 243] [251, 252, 253, 254, 255]",
+    "topk": "[240, 241, 242, 243] [251, 252, 253, 254, 255] [255, 254, 253]",
 }
 
 # tile/cpp/examples/**/<name>.cu
@@ -35,12 +35,14 @@ CPP = {
     "scan": "PASS: offsets begin 0 0 1 3 6 10",
     "topk": (
         "PASS: best begin 240 241 242 243, "
-        "largest of the first 193 251 252 253 254 255"
+        "largest of the first 193 251 252 253 254 255, "
+        "ranked begin 255 254 253"
     ),
 }
 
 # Text on a page under docs/tile that shows what a program printed. The Scan
-# and Reduce pages give the first numbers of their programs in prose.
+# and Reduce pages give the first numbers of their programs in prose, and the
+# TopK page the first numbers of the sorted selection.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
@@ -48,5 +50,9 @@ QUOTED = [
     (
         "primitives/reduce.rst",
         "``" + PYTHON["reduce"].partition("]")[0].strip("[") + "``",
+    ),
+    (
+        "primitives/topk.rst",
+        "``" + PYTHON["topk"].rpartition("[")[2].strip("]") + "``",
     ),
 ]
