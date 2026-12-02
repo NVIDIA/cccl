@@ -226,8 +226,7 @@ struct agent_batched_topk_worker_per_segment
       , d_large_segments_tile_offsets(d_large_segments_tile_offsets)
   {}
 
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  SelectOne(int segment_id, int size, detail::topk::select direction)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SelectOne(int segment_id, int size, detail::topk::select direction)
   {
     auto keys = d_key_segments_it[segment_id];
     // The maximal index keeps an inactive lane behind any real item with the same rank.
@@ -248,11 +247,11 @@ struct agent_batched_topk_worker_per_segment
     if (threadIdx.x == 0)
     {
       // Load the original bits, including the sign of a zero selected by its normalized rank.
-      const key_t key = keys[winner.key];
+      const key_t key                      = keys[winner.key];
       d_key_segments_out_it[segment_id][0] = key;
       if constexpr (!is_keys_only)
       {
-        const value_t value = d_value_segments_it[segment_id][winner.key];
+        const value_t value                    = d_value_segments_it[segment_id][winner.key];
         d_value_segments_out_it[segment_id][0] = value;
       }
     }

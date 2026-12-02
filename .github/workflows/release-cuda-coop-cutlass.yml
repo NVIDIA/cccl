@@ -28,11 +28,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the release tag is on main
+      - name: Check the release tag and source branch
         run: |
           [[ "$TAG" =~ ^cuda-coop-cutlass-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(rc(0|[1-9][0-9]*))?$ ]]
+          release_branch="cuda-coop-cutlass-${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
           test "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            branch_sha=$(git show-ref --verify --hash "refs/remotes/origin/$release_branch")
+            git merge-base --is-ancestor "$GITHUB_SHA" "$branch_sha"
+          fi
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
