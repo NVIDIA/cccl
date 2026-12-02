@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
-from math import prod
+import math
 from typing import Any
+
+from cutlass import cute
 
 
 def _optional_attr(value: Any, name: str) -> Any:
@@ -59,80 +61,74 @@ def _layout_leaf_pairs(
     return tuple(leaves)
 
 
-def _layout_leaves(value: Any) -> tuple[tuple[Any, Any], ...] | None:
-    """Read shape and stride metadata and pair corresponding scalar leaves."""
+def contiguous_layout_extent(value: Any) -> tuple[int | None, str | None]:
+    """Prove a compact column-major layout and return its element capacity.
 
-    shape = _optional_attr(value, "shape")
-    strides = _optional_attr(value, "strides")
-    if strides is None:
-        strides = _optional_attr(value, "stride")
-    if shape is None or strides is None:
-        return None
-    return _layout_leaf_pairs(shape, strides)
+    CUB indexes the base pointer linearly, while CuTe maps logical index
+    ``k`` colexicographically over the flattened modes. The two agree only
+    when each non-unit mode's stride, in mode order, equals the product of
+    the extents before it. A compact but permuted layout, such as row-major
+    ``(4, 8):(8, 1)``, is rejected because CUB would access its elements in
+    address order. Unit extents do not constrain stride.
 
-
-def static_layout_elements(value: Any) -> int | None:
-    """Compute capacity from positive static layout extents.
-
-    This shape product does not establish contiguity; the
-    stride check is separate.
+    Missing shape and stride leave the extent unknown. The caller must then
+    require a direct raw pointer.
     """
 
-    leaves = _layout_leaves(value)
-    if leaves is None:
-        return None
-    extents = tuple(_static_layout_int(extent) for extent, _ in leaves)
-    if any(extent is None or extent <= 0 for extent in extents):
-        return None
-    return prod(int(extent) for extent in extents)
-
-
-def contiguous_layout_reason(value: Any) -> str | None:
-    """Return a compactness diagnostic, or None for an eligible layout.
-
-    Ignore unit extents and sort other dimensions by stride, so compact
-    permutations remain eligible. Dynamic or incomplete layout metadata cannot
-    prove compactness. A bare to_llvm_ptr conversion with no layout metadata
-    is accepted as a pointer contract, without a known capacity.
-    """
+    if isinstance(_optional_attr(value, "layout"), cute.ComposedLayout):
+        return None, "has a composed layout"
 
     shape = _optional_attr(value, "shape")
     strides_value = _optional_attr(value, "strides")
     if strides_value is None:
         strides_value = _optional_attr(value, "stride")
     if shape is None and strides_value is None:
-        if callable(_optional_attr(value, "to_llvm_ptr")):
-            return None
-        return "has no inspectable shape/stride contract"
+        return None, None
     if shape is None or strides_value is None:
-        return "does not expose both shape and stride metadata"
+        return None, "does not expose both shape and stride metadata"
     leaves = _layout_leaf_pairs(shape, strides_value)
     if leaves is None:
-        return "has incongruent shape and stride layouts"
+        return None, "has incongruent shape and stride layouts"
 
     static_shape = tuple(_static_layout_int(extent) for extent, _ in leaves)
     static_strides = tuple(_static_layout_int(stride) for _, stride in leaves)
     if any(value is None for value in (*static_shape, *static_strides)):
-        return "is not statically provable as compact"
+        return None, "is not statically provable as compact"
     normalized_shape = tuple(int(extent) for extent in static_shape)
     normalized_strides = tuple(int(stride) for stride in static_strides)
     if any(extent <= 0 for extent in normalized_shape):
-        return "has a non-positive static extent"
+        return None, "has a non-positive static extent"
     if any(
         stride <= 0
         for stride, extent in zip(normalized_strides, normalized_shape)
         if extent != 1
     ):
-        return "has a non-positive static stride"
+        return None, "has a non-positive static stride"
+
+    modes = [
+        (stride, extent)
+        for extent, stride in zip(normalized_shape, normalized_strides)
+        if extent != 1
+    ]
+    if not _is_column_major(sorted(modes)):
+        return None, "is not a compact layout"
+    if not _is_column_major(modes):
+        return None, (
+            "is a compact layout in an order other than column-major; "
+            "view the memory in address order with cute.make_tensor("
+            "tensor.iterator, cute.make_layout(cute.size(tensor))). "
+            "Keep any explicit dtype on load or store. Otherwise pass "
+            "dtype=tensor.element_type"
+        )
+    return math.prod(extent for _, extent in modes), None
+
+
+def _is_column_major(modes: list[tuple[int, int]]) -> bool:
+    """Check that each (stride, extent) mode starts where the previous ends."""
 
     expected_stride = 1
-    for stride, extent in sorted(
-        zip(normalized_strides, normalized_shape),
-        key=lambda entry: entry[0],
-    ):
-        if extent == 1:
-            continue
+    for stride, extent in modes:
         if stride != expected_stride:
-            return "is not a compact contiguous layout"
+            return False
         expected_stride *= extent
-    return None
+    return True
