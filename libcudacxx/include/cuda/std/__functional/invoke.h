@@ -179,28 +179,30 @@ __invoke(_Fp&& __f, _Args&&... __args) noexcept(noexcept(static_cast<_Fp&&>(__f)
 
 // extended lambda restriction 14
 
-template <class _Fp>
-_CCCL_CONCEPT __is_lambda_signature_query_safe =
 #if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION()
-#  if _CCCL_CUDACC_BELOW(12, 3)
-  !__nv_is_extended_device_lambda_closure_type(remove_cvref_t<_Fp>);
-#  else // ^^^ _CCCL_CUDACC_BELOW(12, 3) ^^^ / vvv _CCCL_CUDACC_AT_LEAST(12, 3) vvv
-  !__nv_is_extended_device_lambda_closure_type(remove_cvref_t<_Fp>)
-  || __nv_is_extended_host_device_lambda_closure_type(remove_cvref_t<_Fp>);
-#  endif // _CCCL_CUDACC_AT_LEAST(12, 3)
+template <class _Tp>
+inline constexpr bool __is_host_extended_device_lambda_v = __nv_is_extended_device_lambda_closure_type(_Tp);
 #else // ^^^ NVCC host compilation with extended lambdas ^^^ / vvv other compilers or device compilation vvv
-  true;
+template <class _Tp>
+inline constexpr bool __is_host_extended_device_lambda_v = false;
 #endif // ^^^ other compilers or device compilation ^^^
+
+#if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION() \
+  && _CCCL_CUDACC_AT_LEAST(12, 3)
+template <class _Tp>
+inline constexpr bool __has_host_preserved_return_type_v =
+  __nv_is_extended_device_lambda_with_preserved_return_type(_Tp);
+#else // ^^^ NVCC 12.3+ host compilation with extended lambdas ^^^ / vvv otherwise vvv
+template <class _Tp>
+inline constexpr bool __has_host_preserved_return_type_v = false;
+#endif // ^^^ otherwise ^^^
+
+template <class _Fp>
+_CCCL_CONCEPT __is_lambda_signature_query_safe = !__is_host_extended_device_lambda_v<remove_cvref_t<_Fp>>;
 
 template <class _Fp>
 _CCCL_CONCEPT __is_lambda_return_type_query_safe =
-  __is_lambda_signature_query_safe<_Fp>
-#if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION() \
-  && _CCCL_CUDACC_AT_LEAST(12, 3)
-  || __nv_is_extended_device_lambda_with_preserved_return_type(remove_cvref_t<_Fp>);
-#else // ^^^ NVCC host compilation with extended lambdas ^^^ / vvv other compilers or device compilation vvv
-  ;
-#endif // ^^^ other compilers or device compilation ^^^
+  __is_lambda_signature_query_safe<_Fp> || __has_host_preserved_return_type_v<remove_cvref_t<_Fp>>;
 
 // __is_invocable
 template <class _Fp, class... _Args>

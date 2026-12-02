@@ -30,7 +30,7 @@ int main(int, char**)
 {
 #if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
   { // extended device lambda with trailing return type
-    test_lambda([] TEST_DEVICE_FUNC(int x) -> int {
+    test_lambda([] __device__(int x) -> int {
       return x;
     });
   }

@@ -29,7 +29,7 @@ int main(int, char**)
 {
 #if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
   { // extended device lambda
-    test_lambda([] TEST_DEVICE_FUNC(int x) {
+    test_lambda([] __device__(int x) {
       return x;
     });
   }
