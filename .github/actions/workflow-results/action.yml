@@ -33,6 +33,41 @@ runs:
         name: workflow
         path: workflow/
 
+    # Before the job artifact download: its log masks make this step's large log output slow.
+    - name: Fetch workflow job info
+      if: ${{ inputs.github_token != ''}}
+      continue-on-error: true
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
+      with:
+        github-token: ${{ inputs.github_token }}
+        script: |
+          const fs = require('fs');
+
+          const owner = context.repo.owner;
+          const repo = context.repo.repo;
+          const runId = context.runId;
+
+          github.paginate(
+            'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs?filter=all',
+            {
+              owner: owner,
+              repo: repo,
+              run_id: runId,
+              per_page: 100
+            }
+          )
+          .then(jobs => {
+            console.log('::group::Jobs JSON');
+            console.log(JSON.stringify(jobs, null, 2));
+            console.log('::endgroup::');
+            fs.mkdirSync("results", { recursive: true });
+            fs.writeFileSync('results/jobs.json', JSON.stringify(jobs, null, 2));
+            console.log(`Fetched ${jobs.length} jobs and saved to results/jobs.json`);
+          })
+          .catch(error => {
+            console.error(error);
+          });
+
     - name: Count artifacts
       id: artifacts
       env:
@@ -67,40 +102,6 @@ runs:
 
         mkdir -p jobs
         mv "$artifact_dir"/zz_jobs-*/* jobs/
-
-    - name: Fetch workflow job info
-      if: ${{ inputs.github_token != ''}}
-      continue-on-error: true
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
-      with:
-        github-token: ${{ inputs.github_token }}
-        script: |
-          const fs = require('fs');
-
-          const owner = context.repo.owner;
-          const repo = context.repo.repo;
-          const runId = context.runId;
-
-          github.paginate(
-            'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs?filter=all',
-            {
-              owner: owner,
-              repo: repo,
-              run_id: runId,
-              per_page: 100
-            }
-          )
-          .then(jobs => {
-            console.log('::group::Jobs JSON');
-            console.log(JSON.stringify(jobs, null, 2));
-            console.log('::endgroup::');
-            fs.mkdirSync("results", { recursive: true });
-            fs.writeFileSync('results/jobs.json', JSON.stringify(jobs, null, 2));
-            console.log(`Fetched ${jobs.length} jobs and saved to results/jobs.json`);
-          })
-          .catch(error => {
-            console.error(error);
-          });
 
     - name: Parse job times
       continue-on-error: true
