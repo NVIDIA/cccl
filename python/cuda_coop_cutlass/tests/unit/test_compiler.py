@@ -375,7 +375,10 @@ def test_windows_linker_checks_the_bytes_passed_to_add_data(
     assert destroyed == [1, 1]
 
 
-def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
+@pytest.mark.parametrize("interrupted_hash_setup", [False, True])
+def test_windows_link_plan_belongs_to_the_traced_module(
+    monkeypatch, tmp_path, interrupted_hash_setup
+):
     from cutlass._mlir import ir, passmanager
 
     from cuda.coop.cutlass._compiler import _windows_pipeline
@@ -398,6 +401,8 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
         compiler_provider=compiler,
         get_module_hash=str,
     )
+    if interrupted_hash_setup:
+        compiler.passmanager = _windows_pipeline._PassManagers(passmanager, dsl)
     linked = []
 
     def record(
@@ -437,7 +442,8 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
             _windows_pipeline.configure_device_link(
                 dsl, module, "compute_120a", (provider, str(user))
             )
-            dsl.get_module_hash(module)
+            module_key = dsl.get_module_hash(module)
+            assert hashlib.sha256(user.read_bytes()).hexdigest() in module_key
         passes = "cubin-chip=sm_120a " + libraries.serialize()
         pipeline = compiler.passmanager.PassManager.parse(
             f"builtin.module(cute-to-nvvm{{{passes}}})"

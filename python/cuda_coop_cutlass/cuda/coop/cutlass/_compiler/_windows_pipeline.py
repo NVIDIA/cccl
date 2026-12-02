@@ -203,12 +203,15 @@ def configure_device_link(dsl, module, arch, paths):
     compiler = dsl.compiler_provider
     if not isinstance(compiler.passmanager, _PassManagers):
         compiler.passmanager = _PassManagers(compiler.passmanager, dsl)
-        get_module_hash = dsl.get_module_hash
+    get_module_hash = dsl.get_module_hash
+    if getattr(get_module_hash, "_cuda_coop_windows_link_inputs", False):
+        return
 
-        @wraps(get_module_hash)
-        def hash_with_link_inputs(module, *args, **kwargs):
-            if _LINK_PLAN in module.operation.attributes:
-                _capture_link_inputs(dsl, module)
-            return get_module_hash(module, *args, **kwargs)
+    @wraps(get_module_hash)
+    def hash_with_link_inputs(module, *args, **kwargs):
+        if _LINK_PLAN in module.operation.attributes:
+            _capture_link_inputs(dsl, module)
+        return get_module_hash(module, *args, **kwargs)
 
-        dsl.get_module_hash = hash_with_link_inputs
+    hash_with_link_inputs._cuda_coop_windows_link_inputs = True
+    dsl.get_module_hash = hash_with_link_inputs
