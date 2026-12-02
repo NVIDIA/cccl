@@ -9,7 +9,8 @@ values. A kernel cannot scan a tile that small with the default workers, so
 the Scan tests run every function and operation the explorer offers on a
 tile of 256 values and compare the kernel's result with the same model. A
 reduction takes a tile of any size, so the Reduce tests run the explorer's
-own tiles of eight values.
+own tiles of eight values. The TopK tests put the explorer's eight keys at
+the start of a tile of 256, followed by keys that are never selected.
 """
 
 import pytest
@@ -231,3 +232,106 @@ def test_reduce_kernel_matches_reference(
     if not result_shape:
         expected = [*expected, -1]
     assert result.flatten().tolist() == expected
+
+
+def _topk_kernel(ct, coop, function, with_valid_items):
+    """A kernel that makes one TopK call with counts it receives at launch."""
+    primitive = getattr(coop, function)
+    pairs = cases.TOPK_FUNCTIONS[function][1]
+
+    if pairs and with_valid_items:
+
+        @ct.kernel
+        def kernel(key_source, value_source, k, valid_items, top, top_values):
+            keys = ct.load(key_source, index=(0,), shape=(ITEMS,))
+            values = ct.load(value_source, index=(0,), shape=(ITEMS,))
+            result, result_values = primitive(
+                keys, values, k=k, valid_items=valid_items
+            )
+            ct.store(top, index=(0,), tile=result)
+            ct.store(top_values, index=(0,), tile=result_values)
+
+    elif pairs:
+
+        @ct.kernel
+        def kernel(key_source, value_source, k, valid_items, top, top_values):
+            keys = ct.load(key_source, index=(0,), shape=(ITEMS,))
+            values = ct.load(value_source, index=(0,), shape=(ITEMS,))
+            result, result_values = primitive(keys, values, k=k)
+            ct.store(top, index=(0,), tile=result)
+            ct.store(top_values, index=(0,), tile=result_values)
+
+    elif with_valid_items:
+
+        @ct.kernel
+        def kernel(key_source, value_source, k, valid_items, top, top_values):
+            keys = ct.load(key_source, index=(0,), shape=(ITEMS,))
+            result = primitive(keys, k=k, valid_items=valid_items)
+            ct.store(top, index=(0,), tile=result)
+
+    else:
+
+        @ct.kernel
+        def kernel(key_source, value_source, k, valid_items, top, top_values):
+            keys = ct.load(key_source, index=(0,), shape=(ITEMS,))
+            result = primitive(keys, k=k)
+            ct.store(top, index=(0,), tile=result)
+
+    return kernel
+
+
+@pytest.mark.parametrize(
+    "function,with_valid_items",
+    [
+        (function, with_valid_items)
+        for function in cases.TOPK_FUNCTIONS
+        for with_valid_items in (False, True)
+    ],
+    ids=lambda value: str(value),
+)
+def test_topk_kernel_matches_reference(function, with_valid_items, monkeypatch):
+    """Every setting of the TopK explorer, with ``k`` and ``valid_items``
+    passed at launch, so one compiled kernel runs each of them.
+
+    A selection has no fixed order, so the defined positions are compared
+    as a sorted list. Each selected value names the position its key came
+    from, which checks that keys keep their values and that no position is
+    selected twice.
+    """
+    configure_e2e_environment(monkeypatch)
+    torch, ct, coop = import_e2e_modules()
+    largest, pairs = cases.TOPK_FUNCTIONS[function]
+    table = cases.topk_table()
+    kernel = _topk_kernel(ct, coop, function, with_valid_items)
+    ids = torch.arange(ITEMS, dtype=torch.int32, device="cuda")
+    checked = 0
+    for settings in cases.settings_of(table, function):
+        keys, k, valid = cases._topk_options(settings)
+        if (valid is not None) != with_valid_items:
+            continue
+        # The rest of the tile holds keys that lose to every key drawn.
+        filler = min(keys) - 1 if largest else max(keys) + 1
+        host = [*keys, *[filler] * (ITEMS - len(keys))]
+        source = torch.tensor(host, dtype=torch.int32, device="cuda")
+        top = torch.full_like(source, -1)
+        top_values = torch.full_like(source, -1)
+        ct.launch(
+            torch.cuda.current_stream(),
+            (1, 1, 1),
+            kernel,
+            (source, ids, k, valid or 0, top, top_values),
+        )
+        torch.cuda.synchronize()
+        count = min(k, len(keys) if valid is None else valid)
+        selected = top[:count].tolist()
+        expected = tile_reference.topk(
+            keys, k=k, largest=largest, valid_items=valid
+        )
+        assert sorted(selected) == expected, (function, settings)
+        if pairs:
+            sources = top_values[:count].tolist()
+            assert len(set(sources)) == count, (function, settings)
+            assert all(position < len(keys) for position in sources)
+            assert [keys[position] for position in sources] == selected
+        checked += 1
+    assert checked

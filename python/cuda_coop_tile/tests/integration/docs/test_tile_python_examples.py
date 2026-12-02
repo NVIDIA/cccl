@@ -33,7 +33,6 @@ PRIMITIVES = (
     "run_length_decode",
     "merge_sort",
     "radix_sort_rank",
-    "topk",
 )
 
 

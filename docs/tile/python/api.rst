@@ -33,7 +33,6 @@ primitives, see :doc:`host_api`.
    primitives/run_length_decode
    primitives/merge_sort
    primitives/radix_sort_rank
-   primitives/topk
    host_api
 
 .. _tile-python-scan:
@@ -98,3 +97,21 @@ operation as an argument.
 .. autofunction:: reduce
 
 .. autofunction:: sum
+
+.. _tile-python-topk:
+
+TopK
+----
+
+A TopK selects the ``k`` largest or smallest keys of a tile, alone or each
+with a value. The :doc:`TopK page </tile/primitives/topk>` shows one in an
+explorer and in a tested kernel. ``topk_max_keys`` has the rules that the
+four functions share.
+
+.. autofunction:: topk_max_keys
+
+.. autofunction:: topk_min_keys
+
+.. autofunction:: topk_max_pairs
+
+.. autofunction:: topk_min_pairs

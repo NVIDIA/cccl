@@ -60,9 +60,7 @@ There are nine families:
        :doc:`C++ </tile/cpp/primitives/radix_sort_rank>`)
      - Keys or pairs ordered by a range of bits, or the rank of each key
      - ``radix_sort_keys``, ``radix_sort_pairs``, ``radix_rank_keys``
-   * - TopK
-       (:doc:`Python </tile/python/primitives/topk>`,
-       :doc:`C++ </tile/cpp/primitives/topk>`)
+   * - :doc:`TopK <topk>`
      - The largest or smallest keys, with or without their values
      - ``topk_max_keys``, ``topk_min_keys``, ``topk_max_pairs``,
        ``topk_min_pairs``
@@ -75,3 +73,4 @@ list every argument of every function.
 
    scan
    reduce
+   topk
