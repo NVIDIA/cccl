@@ -150,6 +150,33 @@ def _bundle_provenance(build_root: Path) -> dict[str, str]:
     )
 
 
+def test_sdist_refreshes_inputs_with_wheel_header_install_disabled(tmp_path):
+    _require_packaging_tools()
+    source_root = tmp_path / "cccl"
+    package_root = _prepare_minimal_cccl_source(source_root)
+    license_text = b"fixture license\n"
+    (source_root / "LICENSE").write_bytes(license_text)
+    git_env = _isolated_git_env()
+    revision = _initialize_git_repository(source_root, git_env)
+
+    staged = package_root / "build" / "sdist-inputs"
+    staged.mkdir(parents=True)
+    (staged / "cccl-bundle-provenance.json").write_text(
+        '{"cccl_source_commit":"stale"}', encoding="utf-8"
+    )
+
+    result = _configure_cuda_coop(
+        package_root,
+        tmp_path / "build",
+        git_env,
+        "-DSKBUILD_STATE=sdist",
+        "-DCUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE=OFF",
+    )
+    result.check_returncode()
+    assert _bundle_provenance(staged) == {"cccl_source_commit": revision}
+    assert (staged / "LICENSE").read_bytes() == license_text
+
+
 def test_gitless_archive_does_not_inherit_enclosing_repository_revision(
     tmp_path: Path,
 ) -> None:

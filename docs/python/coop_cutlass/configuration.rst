@@ -86,7 +86,8 @@ Build-time CMake variables
 
 ``CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE``
    Defaults to ``ON``. Installs the private CCCL header and CMake-package
-   bundle into the wheel.
+   bundle into the wheel. Source distributions always include the bundle
+   inputs and their source revision.
 
 ``CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE``
    Defaults to ``OFF``. Allows a Git-worktree bundle when selected inputs are

@@ -26,7 +26,7 @@ set(
   CACHE STRING
   "CCCL source revision recorded in the cuda-coop-cutlass header bundle"
 )
-if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
+if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE OR SKBUILD_STATE STREQUAL "sdist")
   # cuda-coop-cutlass owns its bundled CCCL headers. Follow the repository's install
   # rules so CUB, Thrust, and libcu++ stay on one source revision.
   if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_cccl")
@@ -42,7 +42,7 @@ if (CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE)
   if (NOT EXISTS "${_cuda_coop_cutlass_cccl_install_rules}")
     message(
       FATAL_ERROR
-      "CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE=ON requires a full CCCL source tree, "
+      "Bundling CCCL headers requires a full CCCL source tree, "
       "but CCCL install rules were not found at "
       "${_cuda_coop_cutlass_cccl_install_rules}."
     )
