@@ -848,6 +848,38 @@ def test_windows_retry_rechecks_the_resident_linker_after_validation_fails(
     assert not attempts
 
 
+def test_windows_checks_the_resident_linker_floor_on_a_warm_retry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_complete_toolkit(tmp_path / "toolkit", 13020)
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 3)
+    )
+
+    def probe(root, candidates, headers, wheel_site=None, *, exact=False):
+        with monkeypatch.context() as patch:
+            _patch_compiler_loaders(
+                patch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 4)
+            )
+            return [
+                _toolkit._find_windows_compiler_dll(
+                    name, root, headers, groups, exact=exact
+                )
+                for name, groups in candidates.items()
+            ]
+
+    monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
+    for _ in range(2):
+        with pytest.raises(
+            RuntimeError, match=r"requires nvJitLink 13\.4.*reports 13\.3"
+        ):
+            _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert attempts == [paths[k] for k in ("builtins", "nvrtc", "nvjitlink")]
+
+
 @pytest.mark.parametrize("failed_kind", ["builtins", "nvjitlink"])
 def test_windows_preload_rediscovers_candidates_after_load_failure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failed_kind: str

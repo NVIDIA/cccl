@@ -234,13 +234,9 @@ def _validated_windows_dll(
         builtins = str(_windows_dll_path(group[1], "NVRTC builtins", root))
         ctypes.CDLL(builtins)
         return path, builtins
-    major, minor = _nvjitlink_version(path, handle)
-    if major != 13 or minor < 4:
-        raise RuntimeError(
-            f"CuTe caller LTO-IR requires nvJitLink 13.4 or later "
-            f"in the CUDA 13 series, but {path} reports {major}.{minor}"
-        )
-    _check_nvjitlink_header_version(path, headers, (major, minor))
+    version = _nvjitlink_version(path, handle)
+    _check_windows_nvjitlink_version(path, version)
+    _check_nvjitlink_header_version(path, headers, version)
     return (path,)
 
 
@@ -937,11 +933,26 @@ def validate_nvjitlink_version(
     libraries: ToolkitCompilerLibraries,
     actual_version: tuple[int, int],
 ) -> None:
-    """Require nvJitLink to be the same major as the headers and no older."""
+    """Check nvJitLink against the headers and the Windows provider minimum."""
 
     _check_nvjitlink_header_version(
         libraries.nvjitlink_path, libraries.toolkit_version, actual_version
     )
+    if os.name == "nt":
+        _check_windows_nvjitlink_version(
+            libraries.nvjitlink_path, actual_version
+        )
+
+
+def _check_windows_nvjitlink_version(
+    path: str, version: tuple[int, int]
+) -> None:
+    major, minor = version
+    if major != 13 or minor < 4:
+        raise RuntimeError(
+            f"CuTe caller LTO-IR requires nvJitLink 13.4 or later "
+            f"in the CUDA 13 series, but {path} reports {major}.{minor}"
+        )
 
 
 def _check_nvjitlink_header_version(
