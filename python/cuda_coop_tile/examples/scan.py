@@ -19,7 +19,8 @@ TILE_ITEMS = 256
 def offsets_kernel(counts, offsets):
     tile = ct.bid(0)
     values = ct.load(counts, index=(tile,), shape=(TILE_ITEMS,))
-    ct.store(offsets, index=(tile,), tile=coop.exclusive_sum(values))
+    sums = coop.exclusive_sum(values)
+    ct.store(offsets, index=(tile,), tile=sums)
     # tile-scan-kernel-end
 
 
