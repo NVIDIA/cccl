@@ -59,9 +59,6 @@ Each logical block computes its own aggregates.
    axes to restore the input shape; ``keepdims`` then has no effect on shape.
    Use this option when the consumer needs an input-shaped result.
 
-For multirow reductions on CUDA 13.5, see the
-:ref:`SM120 raking workaround <tile-multirow-reduction-workaround>`.
-
 For an already loaded ``matrix`` of shape ``(8, 128)`` and ``values`` of shape
 ``(128,)``:
 
@@ -69,13 +66,22 @@ For an already loaded ``matrix`` of shape ``(8, 128)`` and ``values`` of shape
 
    import cuda.coop.tile as coop
 
-   rows = coop.sum(matrix, axis=1)                 # (8,)
-   row_totals = coop.sum(matrix, axis=-1, keepdims=True)  # (8, 1)
-   total = coop.sum(values)                        # ()
-   total_1d = coop.sum(values, keepdims=True)       # (1,)
-   repeated = coop.sum(values, broadcast=True)     # (128,)
-   minimum = coop.reduce(matrix, axis=1, keepdims=True, binary_op="min")
-   shifted = matrix - minimum                     # (8, 128)
+   rows = coop.sum(matrix, axis=1, algorithm="raking")  # (8,)
+   row_totals = coop.sum(
+       matrix, axis=-1, keepdims=True, algorithm="raking"
+   )  # (8, 1)
+   total = coop.sum(values)  # ()
+   total_1d = coop.sum(values, keepdims=True)  # (1,)
+   repeated = coop.sum(values, broadcast=True)  # (128,)
+   minimum = coop.reduce(
+       matrix, axis=1, keepdims=True, binary_op="min", algorithm="raking"
+   )
+   shifted = matrix - minimum  # (8, 128)
+
+The three calls that reduce each row of ``matrix`` pass
+``algorithm="raking"``. On CUDA 13.5 this is the
+:ref:`workaround for multirow reductions on SM120
+<tile-multirow-reduction-workaround>`.
 
 Reduced results also participate in ordinary Tile broadcasting. Subtracting a
 row minimum needs ``keepdims=True`` so the retained row axis aligns with the
