@@ -93,7 +93,29 @@ operation as an argument.
 
 .. autofunction:: sum
 
-.. The Exchange and shuffle section goes here.
+.. _tile-python-exchange-shuffle:
+
+Exchange and shuffle
+--------------------
+
+An exchange regroups the values of a tile, and a shuffle shifts or rotates
+them. The
+:doc:`Exchange and shuffle page </tile/primitives/exchange_shuffle>` shows
+each in an explorer and in tested kernels. ``exchange_striped_to_blocked``
+has the rules of both exchanges, ``shuffle_up`` those of a shift by one
+position, and ``shuffle_offset`` those of a ``distance``.
+
+.. autofunction:: exchange_striped_to_blocked
+
+.. autofunction:: exchange_blocked_to_striped
+
+.. autofunction:: shuffle_up
+
+.. autofunction:: shuffle_down
+
+.. autofunction:: shuffle_offset
+
+.. autofunction:: shuffle_rotate
 
 .. _tile-python-adjacent-discontinuity:
 

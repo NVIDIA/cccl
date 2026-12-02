@@ -364,10 +364,7 @@ def verify(case, stdout):
 # Families whose C++ example is still written inline on the primitive page
 # under docs/tile/cpp. A family leaves this tuple in the commit that moves its
 # example into a program under tile/cpp/examples.
-PAGE_EXAMPLES = (
-    "exchange_shuffle",
-    "radix_sort_rank",
-)
+PAGE_EXAMPLES = ("radix_sort_rank",)
 
 
 def example_programs(repo):

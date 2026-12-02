@@ -1192,7 +1192,445 @@ CPP_KERNELS["topk"] = _topk_kernel
 
 # -- Exchange and shuffle -----------------------------------------------------
 
-# The exchange_shuffle section goes here.
+EXCHANGE_SHUFFLE_ITEMS = 256
+# The tile holds 0 to 255, so each value names the position it started at.
+EXCHANGE_SHUFFLE_VALUES = list(range(EXCHANGE_SHUFFLE_ITEMS))
+# The positions drawn: the first four and the last four. One column between
+# them stands for the rest and holds no value.
+EXCHANGE_SHUFFLE_DRAWN = [0, 1, 2, 3, None, 252, 253, 254, 255]
+EXCHANGE_SHUFFLE_GAP = "4..251"
+# The color of each drawn position. A result takes the color of the position
+# its value came from, or gray when that position is not drawn. The palette
+# has eight colors, so positions 252 and 255 share one. No case draws their
+# values side by side.
+EXCHANGE_SHUFFLE_COLORS = [0, 1, 2, 3, None, 4, 5, 6, 4]
+EXCHANGE_SHUFFLE_NOT_DRAWN_COLOR = 7
+# For each function, the control it shows.
+EXCHANGE_SHUFFLE_FUNCTIONS = {
+    "exchange_striped_to_blocked": "block_threads",
+    "exchange_blocked_to_striped": "block_threads",
+    "shuffle_up": None,
+    "shuffle_down": None,
+    "shuffle_offset": "distance",
+    "shuffle_rotate": "distance",
+}
+EXCHANGE_SHUFFLE_CAPTION = (
+    "The tile holds the values 0 to 255, so each value names the position it "
+    "started at. The first four and the last four positions are drawn, and "
+    "the empty box stands for positions 4 to 251. A gray result came from "
+    "one of those. The first kernel below makes both exchanges with "
+    "block_threads=128. With CUDA 13.5 a kernel needs a worker hint for "
+    "another block_threads, and for shuffle_offset or shuffle_rotate on 256 "
+    "values: the second and the last kernel below carry one. Select a value "
+    "to inspect it. Arrow keys move between values."
+)
+
+
+def _exchange_shuffle_options(settings: dict[str, str]) -> dict[str, int]:
+    """The keywords that one setting of the controls passes to a call."""
+    if "block_threads" in settings:
+        return {"block_threads": int(settings["block_threads"])}
+    distance = settings.get("distance", NOT_PASSED)
+    return {} if distance == NOT_PASSED else {"distance": int(distance)}
+
+
+def _positions(count: int) -> str:
+    return f"{count} position" if count == 1 else f"{count} positions"
+
+
+def _exchange_words(function: str, block_threads: int):
+    """The sentences of an exchange: the case's, a value's and a result's.
+
+    ``block_threads`` splits the tile into runs of that many positions, and
+    into as many groups as a run has positions. One of the two tiles holds
+    the runs and the other the groups.
+    """
+    size = EXCHANGE_SHUFFLE_ITEMS
+    runs = size // block_threads
+    from_runs = function == "exchange_striped_to_blocked"
+    if runs == 1:
+        detail = (
+            f"block_threads={block_threads} is the length of the tile, so "
+            f"there is one run of {size} positions and each group holds one "
+            "value. The result holds the values in their own order."
+        )
+    elif from_runs:
+        detail = (
+            f"block_threads={block_threads} splits the tile of {size} into "
+            f"{runs} runs of {block_threads} positions. The result holds "
+            f"{block_threads} groups of {runs}: each group takes one value "
+            f"from each run, so values that were {block_threads} positions "
+            "apart become neighbors."
+        )
+    else:
+        detail = (
+            f"block_threads={block_threads} splits the tile of {size} into "
+            f"{block_threads} groups of {runs} positions. The result holds "
+            f"{runs} runs of {block_threads}: each run takes one value from "
+            f"each group, so neighbors end up {block_threads} positions "
+            "apart."
+        )
+
+    def value_note(position: int) -> str:
+        if from_runs:
+            run, place = divmod(position, block_threads)
+            return f", position {place} of run {run}"
+        group, place = divmod(position, runs)
+        return f", position {place} of group {group}"
+
+    def result_note(position: int, source: int) -> str:
+        if from_runs:
+            group, run = divmod(position, runs)
+            return f": group {group} takes position {group} of run {run}."
+        run, group = divmod(position, block_threads)
+        return f": run {run} takes position {run} of group {group}."
+
+    return detail, value_note, result_note
+
+
+def _shuffle_words(function: str, distance: int | None):
+    """The sentences of a shuffle: the case's, a value's and a result's.
+
+    ``distance`` is ``None`` when the call does not pass one.
+    """
+    last = EXCHANGE_SHUFFLE_ITEMS - 1
+    named = function in ("shuffle_offset", "shuffle_rotate")
+    step = {"shuffle_up": -1, "shuffle_down": 1}.get(
+        function, 1 if distance is None else distance
+    )
+    count = abs(step)
+    side = "after" if step > 0 else "before"
+    # "3 positions after it", or "before it" for the two functions that
+    # take no distance.
+    where = f"{_positions(count)} {side} it" if named else f"{side} it"
+
+    if step == 0:
+        detail = "With a distance of 0 each position keeps its own value."
+    elif function == "shuffle_rotate":
+        ends = (
+            f"position {last} takes the first value"
+            if count == 1
+            else f"the last {count} positions take the first {count} values"
+        )
+        detail = (
+            f"Each position takes the value {where}. After position {last} "
+            f"the count goes on from position 0, so {ends} and every value "
+            "stays in the result."
+        )
+    elif count == 1:
+        edge = last if step > 0 else 0
+        detail = (
+            f"Each position takes the value {where}. Position {edge} has "
+            f"no value {side} it and keeps its own."
+        )
+    else:
+        edge = "last" if step > 0 else "first"
+        detail = (
+            f"Each position takes the value {where}. The {edge} {count} "
+            f"positions have no value that far {side} them and keep their "
+            "own."
+        )
+    if named and distance is None:
+        detail = "distance is not passed, so it is 1. " + detail
+
+    def value_note(position: int) -> str:
+        return ""
+
+    def result_note(position: int, source: int) -> str:
+        if step == 0:
+            return ": with a distance of 0 it keeps its own value."
+        if source == position:
+            return f". The tile has nothing {where}, so it keeps its own value."
+        if source != position + step:
+            return (
+                f": {where}, counting on from position 0 after position {last}."
+            )
+        return f", {where}." if named else f", the position {where}."
+
+    return detail, value_note, result_note
+
+
+def _exchange_shuffle_calls(function: str, options: dict[str, int]):
+    python = ["values", *(f"{name}={value}" for name, value in options.items())]
+    cpp = ["values"]
+    if "block_threads" in options:
+        cpp.append(f"coop::exchange_policy<{options['block_threads']}>{{}}")
+    if "distance" in options:
+        cpp.append(str(options["distance"]))
+    return [
+        {
+            "language": "Python",
+            "text": f"result = coop.{function}({', '.join(python)})",
+        },
+        {
+            "language": "C++",
+            "text": f"auto result = coop::{function}({', '.join(cpp)});",
+        },
+    ]
+
+
+def _exchange_shuffle_case(function: str, settings: dict[str, str]) -> dict:
+    options = _exchange_shuffle_options(settings)
+    model = getattr(tile_reference, function)
+    values = EXCHANGE_SHUFFLE_VALUES
+    result = model(values, **options)
+    # The same call on the positions gives the position each result took.
+    sources = model(list(range(len(values))), **options)
+    if "block_threads" in options:
+        words = _exchange_words(function, options["block_threads"])
+    else:
+        words = _shuffle_words(function, options.get("distance"))
+    detail, value_note, result_note = words
+
+    drawn = EXCHANGE_SHUFFLE_DRAWN
+    column = {
+        position: index
+        for index, position in enumerate(drawn)
+        if position is not None
+    }
+    gap = drawn.index(None)
+
+    def value_cell(position: int) -> dict:
+        takers = [p for p, source in enumerate(sources) if source == position]
+        if not takers:
+            goes = "No position of the result takes it."
+        else:
+            names = " and ".join(f"result[{taker}]" for taker in takers)
+            goes = f"It goes to {names}."
+        return {
+            "v": values[position],
+            "c": EXCHANGE_SHUFFLE_COLORS[column[position]],
+            "e": (
+                f"values[{position}] is {values[position]}"
+                f"{value_note(position)}. {goes}"
+            ),
+        }
+
+    def result_cell(position: int) -> dict:
+        source = sources[position]
+        shown = source in column
+        return {
+            "v": result[position],
+            # A value from a position that is not drawn comes from the gap.
+            "f": ["values", column[source] if shown else gap],
+            "c": (
+                EXCHANGE_SHUFFLE_COLORS[column[source]]
+                if shown
+                else EXCHANGE_SHUFFLE_NOT_DRAWN_COLOR
+            ),
+            "e": (
+                f"result[{position}] is {result[position]}, from "
+                f"values[{source}]{result_note(position, source)}"
+            ),
+        }
+
+    layout = {
+        "count": len(drawn),
+        "align": "start",
+        "addresses": [
+            EXCHANGE_SHUFFLE_GAP if position is None else position
+            for position in drawn
+        ],
+    }
+    cells = {
+        "values": [
+            None if position is None else value_cell(position)
+            for position in drawn
+        ],
+        "result": [
+            None if position is None else result_cell(position)
+            for position in drawn
+        ],
+    }
+    case = {
+        "rows": [
+            {"id": "values", "label": "values", **layout},
+            {"id": "result", "label": "result", **layout},
+        ],
+        "frames": [
+            {
+                "label": "Result",
+                "description": (
+                    "Select a result to see the position its value came from."
+                ),
+                "cells": cells,
+            }
+        ],
+        "detail": detail,
+        "summary": "result: "
+        + ", ".join(
+            "..." if cell is None else str(cell["v"])
+            for cell in cells["result"]
+        ),
+        "call": _exchange_shuffle_calls(function, options),
+        # Every case draws the same positions, so the explorer keeps the
+        # reader's selection from one case to the next.
+        "selected": "result:1",
+    }
+    distance = options.get("distance")
+    if function == "shuffle_offset" and distance in (None, 1, -1):
+        same = "shuffle_up" if distance == -1 else "shuffle_down"
+        case["notes"] = [
+            f"With a distance of {distance or 1} the result is the one "
+            f"{same} returns."
+        ]
+    if function == "shuffle_rotate" and distance and 2 * distance > len(values):
+        back = len(values) - distance
+        case["notes"] = [
+            "A rotation takes no negative distance. A distance of "
+            f"{distance} in a tile of {len(values)} moves each value "
+            f"{_positions(back)} toward the end."
+        ]
+    return case
+
+
+def exchange_shuffle_table() -> dict:
+    widths = [_choice(width) for width in (32, 64, 128, 256)]
+    default_distance = _choice(NOT_PASSED, "not passed: 1")
+    table = {
+        "family": "exchange_shuffle",
+        "title": "Rearrange a tile",
+        "eyebrow": "Regroup the values, or shift them along the tile",
+        "default_function": "exchange_striped_to_blocked",
+        "reference": list(EXCHANGE_SHUFFLE_FUNCTIONS),
+        "functions": [
+            {
+                "id": "exchange_striped_to_blocked",
+                "label": "exchange_striped_to_blocked",
+                "tag": "Values block_threads apart become neighbors",
+            },
+            {
+                "id": "exchange_blocked_to_striped",
+                "label": "exchange_blocked_to_striped",
+                "tag": "Neighbors end up block_threads apart",
+            },
+            {
+                "id": "shuffle_up",
+                "label": "shuffle_up",
+                "tag": "Each position takes the value before it",
+            },
+            {
+                "id": "shuffle_down",
+                "label": "shuffle_down",
+                "tag": "Each position takes the value after it",
+            },
+            {
+                "id": "shuffle_offset",
+                "label": "shuffle_offset",
+                "tag": "Each position takes the value a distance away",
+            },
+            {
+                "id": "shuffle_rotate",
+                "label": "shuffle_rotate",
+                "tag": (
+                    "The value a distance away, with the two ends of the "
+                    "tile joined"
+                ),
+            },
+        ],
+        "controls": [
+            {
+                "id": "block_threads",
+                "label": "block_threads (compile time)",
+                "default": "128",
+                "choices": {
+                    "exchange_striped_to_blocked": widths,
+                    "exchange_blocked_to_striped": widths,
+                },
+            },
+            {
+                "id": "distance",
+                "label": "distance (number or runtime value)",
+                "default": "3",
+                "choices": {
+                    "shuffle_offset": [
+                        default_distance,
+                        _choice(3),
+                        _choice(0),
+                        _choice(-1),
+                        _choice(-3),
+                    ],
+                    "shuffle_rotate": [
+                        default_distance,
+                        _choice(3),
+                        _choice(0),
+                        _choice(253),
+                    ],
+                },
+            },
+        ],
+        "caption": EXCHANGE_SHUFFLE_CAPTION,
+        "cases": {},
+    }
+    for function in EXCHANGE_SHUFFLE_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = (
+                _exchange_shuffle_case(function, settings)
+            )
+    return table
+
+
+def _exchange_shuffle_kernel(calls: list[str]) -> str:
+    """Kernels that make each Exchange and shuffle call on 256 ``int``.
+
+    A kernel runs on one number of threads. An exchange names that number,
+    and ``shuffle_offset`` and ``shuffle_rotate`` need one thread for each
+    value, so the calls are grouped by the number they need.
+    """
+    size = EXCHANGE_SHUFFLE_ITEMS
+    table = exchange_shuffle_table()
+    groups: dict[int, list[str]] = {}
+    for function, control in EXCHANGE_SHUFFLE_FUNCTIONS.items():
+        for settings in settings_of(table, function):
+            case = table["cases"][case_key(function, settings)]
+            threads = {
+                "block_threads": int(settings.get("block_threads", 0)),
+                "distance": size,
+                None: 128,
+            }[control]
+            call = case["call"][1]["text"]
+            if call not in groups.setdefault(threads, []):
+                groups[threads].append(call)
+    assert sorted(sum(groups.values(), [])) == sorted(calls)
+    kernels = []
+    for threads, group in sorted(groups.items()):
+        lines = [
+            "// The calls of the Exchange and shuffle explorer that run on "
+            f"{threads} threads,",
+            f"// each on a tile of {size} int.",
+        ]
+        if threads != 128:
+            lines.append(
+                "[[cutile::hint(0, num_worker_warps_per_cta = "
+                f"{threads // 32})]]"
+            )
+        lines += [
+            f"__tile_global__ void exchange_shuffle_calls_{threads}"
+            "(const int* source, int* results)",
+            "{",
+            f"  auto source_span  = ct::tensor_span{{source, "
+            f"ct::shape<{size}>{{}}}};",
+            "  auto results_span = ct::tensor_span{results, "
+            f"ct::shape<{len(group) * size}>{{}}}};",
+            f"  auto input  = ct::partition_view{{source_span, "
+            f"ct::shape<{size}>{{}}}};",
+            f"  auto output = ct::partition_view{{results_span, "
+            f"ct::shape<{size}>{{}}}};",
+            "  const auto values = input.load(0);",
+        ]
+        for index, call in enumerate(group):
+            lines += [
+                "  {",
+                f"    {call}",
+                f"    output.store(result, {index});",
+                "  }",
+            ]
+        kernels.append("\n".join([*lines, "}"]))
+    return "\n\n".join(kernels)
+
+
+TABLES["exchange_shuffle"] = exchange_shuffle_table
+CPP_KERNELS["exchange_shuffle"] = _exchange_shuffle_kernel
 
 
 # -- Adjacent difference and discontinuity ------------------------------------

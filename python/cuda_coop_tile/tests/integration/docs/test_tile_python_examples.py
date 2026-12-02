@@ -27,12 +27,7 @@ pytestmark = [
 # program under examples/, which tests/integration/examples then runs.
 _PAGES = REPO_ROOT / "docs/tile/python/primitives"
 PRIMITIVES = tuple(
-    name
-    for name in (
-        "exchange_shuffle",
-        "radix_sort_rank",
-    )
-    if (_PAGES / f"{name}.rst").is_file()
+    name for name in ("radix_sort_rank",) if (_PAGES / f"{name}.rst").is_file()
 )
 
 

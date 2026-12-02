@@ -73,10 +73,8 @@ _INLINE_CODE_PAGES = frozenset(
     {
         "cpp/advanced.rst",
         "cpp/api.rst",
-        "cpp/primitives/exchange_shuffle.rst",
         "cpp/primitives/radix_sort_rank.rst",
         "python/installation.rst",
-        "python/primitives/exchange_shuffle.rst",
         "python/primitives/radix_sort_rank.rst",
     }
 )
@@ -87,11 +85,6 @@ _INLINE_CODE_PAGES = frozenset(
 _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
     {
         # exchange_shuffle
-        "exchange_blocked_to_striped",
-        "shuffle_down",
-        "shuffle_offset",
-        "shuffle_rotate",
-        "shuffle_up",
         # adjacent_discontinuity
         # histogram
         # run_length_decode

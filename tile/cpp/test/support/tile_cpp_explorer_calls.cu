@@ -551,6 +551,129 @@ __tile_global__ void topk_calls(const int* key_source, const int* value_source, 
   }
 }
 
+// The calls of the Exchange and shuffle explorer that run on 32 threads,
+// each on a tile of 256 int.
+[[cutile::hint(0, num_worker_warps_per_cta = 1)]]
+__tile_global__ void exchange_shuffle_calls_32(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<512>{}};
+  auto input  = ct::partition_view{source_span, ct::shape<256>{}};
+  auto output = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto values = input.load(0);
+  {
+    auto result = coop::exchange_striped_to_blocked(values, coop::exchange_policy<32>{});
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::exchange_blocked_to_striped(values, coop::exchange_policy<32>{});
+    output.store(result, 1);
+  }
+}
+
+// The calls of the Exchange and shuffle explorer that run on 64 threads,
+// each on a tile of 256 int.
+[[cutile::hint(0, num_worker_warps_per_cta = 2)]]
+__tile_global__ void exchange_shuffle_calls_64(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<512>{}};
+  auto input  = ct::partition_view{source_span, ct::shape<256>{}};
+  auto output = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto values = input.load(0);
+  {
+    auto result = coop::exchange_striped_to_blocked(values, coop::exchange_policy<64>{});
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::exchange_blocked_to_striped(values, coop::exchange_policy<64>{});
+    output.store(result, 1);
+  }
+}
+
+// The calls of the Exchange and shuffle explorer that run on 128 threads,
+// each on a tile of 256 int.
+__tile_global__ void exchange_shuffle_calls_128(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<1024>{}};
+  auto input  = ct::partition_view{source_span, ct::shape<256>{}};
+  auto output = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto values = input.load(0);
+  {
+    auto result = coop::exchange_striped_to_blocked(values, coop::exchange_policy<128>{});
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::exchange_blocked_to_striped(values, coop::exchange_policy<128>{});
+    output.store(result, 1);
+  }
+  {
+    auto result = coop::shuffle_up(values);
+    output.store(result, 2);
+  }
+  {
+    auto result = coop::shuffle_down(values);
+    output.store(result, 3);
+  }
+}
+
+// The calls of the Exchange and shuffle explorer that run on 256 threads,
+// each on a tile of 256 int.
+[[cutile::hint(0, num_worker_warps_per_cta = 8)]]
+__tile_global__ void exchange_shuffle_calls_256(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<2816>{}};
+  auto input  = ct::partition_view{source_span, ct::shape<256>{}};
+  auto output = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto values = input.load(0);
+  {
+    auto result = coop::exchange_striped_to_blocked(values, coop::exchange_policy<256>{});
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::exchange_blocked_to_striped(values, coop::exchange_policy<256>{});
+    output.store(result, 1);
+  }
+  {
+    auto result = coop::shuffle_offset(values);
+    output.store(result, 2);
+  }
+  {
+    auto result = coop::shuffle_offset(values, 3);
+    output.store(result, 3);
+  }
+  {
+    auto result = coop::shuffle_offset(values, 0);
+    output.store(result, 4);
+  }
+  {
+    auto result = coop::shuffle_offset(values, -1);
+    output.store(result, 5);
+  }
+  {
+    auto result = coop::shuffle_offset(values, -3);
+    output.store(result, 6);
+  }
+  {
+    auto result = coop::shuffle_rotate(values);
+    output.store(result, 7);
+  }
+  {
+    auto result = coop::shuffle_rotate(values, 3);
+    output.store(result, 8);
+  }
+  {
+    auto result = coop::shuffle_rotate(values, 0);
+    output.store(result, 9);
+  }
+  {
+    auto result = coop::shuffle_rotate(values, 253);
+    output.store(result, 10);
+  }
+}
+
 // The calls of the Adjacent difference and discontinuity explorer,
 // each on a tile of 256 int. Every result is stored.
 __tile_global__ void adjacent_discontinuity_calls(const int* source, int* results)
