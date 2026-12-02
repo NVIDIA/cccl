@@ -27,7 +27,6 @@ import sysconfig
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 _CUDART_VERSION = re.compile(
@@ -67,6 +66,11 @@ class _ToolkitRootCandidates:
     toolkit_root: Path
     nvrtc_pairs: tuple[tuple[Path, Path], ...]
     nvjitlink: tuple[Path, ...]
+
+
+# The first successful Windows preload is process-wide. Failed discovery or
+# loading can be retried under the root and version already claimed.
+_PRELOADED_WINDOWS_CANDIDATES: _ToolkitRootCandidates | None = None
 
 
 @dataclass(frozen=True)
@@ -218,7 +222,8 @@ def _validated_windows_dll(
         builtins = Path(path).with_name(
             f"nvrtc-builtins64_{headers[0]}{headers[1]}.dll"
         )
-        _windows_dll_path(str(builtins), "NVRTC builtins", root)
+        builtins = _windows_dll_path(str(builtins), "NVRTC builtins", root)
+        ctypes.CDLL(str(builtins))
     else:
         major, minor = _nvjitlink_version(path, handle)
         if major != 13 or minor < 4:
@@ -235,6 +240,7 @@ def _find_windows_compiler_dll(
 ) -> str:
     from cuda.pathfinder import load_nvidia_dynamic_lib
 
+    discovered = None
     try:
         discovered = load_nvidia_dynamic_lib(name).abs_path
         return _validated_windows_dll(discovered, name, root, headers)
@@ -254,7 +260,7 @@ def _find_windows_compiler_dll(
     )
     for directory in (*arch_dirs, "bin", "lib", "lib64"):
         candidate = root / directory / filename
-        if candidate.is_file():
+        if candidate.is_file() and candidate != Path(discovered or ""):
             try:
                 return _validated_windows_dll(
                     str(candidate), name, root, headers
@@ -338,11 +344,10 @@ def _windows_compiler_paths(
         ) from exc
 
 
-@lru_cache(maxsize=1)
 def _windows_toolkit_candidates(
     include_dir: Path, major: int, minor: int
 ) -> _ToolkitRootCandidates:
-    """Cache a complete same-root set only after validating the probe result."""
+    """Find a complete same-root set with the isolated probe."""
 
     toolkit_root = _toolkit_root(include_dir)
     nvrtc_root = nvjitlink_root = toolkit_root
@@ -397,6 +402,10 @@ def _toolkit_root_candidates(
     """
 
     if os.name == "nt":
+        # The caller holds the preload lock and has verified any existing
+        # process selection against this request.
+        if _PRELOADED_WINDOWS_CANDIDATES is not None:
+            return _PRELOADED_WINDOWS_CANDIDATES, ""
         try:
             return _windows_toolkit_candidates(include_dir, major, minor), ""
         except (OSError, ValueError) as exc:
@@ -661,6 +670,8 @@ def preload_toolkit_compiler_libraries(
     raise an error.
     """
 
+    global _PRELOADED_WINDOWS_CANDIDATES
+
     # Keep CUDA bindings out of root import. Pathfinder is loaded only once a
     # provider actually needs compiler libraries.
     from cuda.pathfinder import load_nvidia_dynamic_lib
@@ -727,8 +738,6 @@ def preload_toolkit_compiler_libraries(
             builtins_failures=builtins_failures,
         )
         if paths is None:
-            if os.name == "nt":
-                _windows_toolkit_candidates.cache_clear()
             rendered = "; ".join(
                 f"{path}: {error}" for path, error in builtins_failures
             )
@@ -775,6 +784,8 @@ def preload_toolkit_compiler_libraries(
         )
         validate_nvrtc_version(libraries, nvrtc_version)
         validate_nvjitlink_version(libraries, nvjitlink_version)
+        if os.name == "nt":
+            _PRELOADED_WINDOWS_CANDIDATES = candidate
         return libraries
 
 

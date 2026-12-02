@@ -48,12 +48,12 @@ class _VersionFunction:
 def _isolated_process_toolkit_state():
     """Reset fake library handles and toolkit selection around each test."""
     with _toolkit._PRELOAD_LOCK:
-        _toolkit._windows_toolkit_candidates.cache_clear()
+        _toolkit._PRELOADED_WINDOWS_CANDIDATES = None
         _toolkit._EXACT_LIBRARY_HANDLES.clear()
         _toolkit._PROCESS_TOOLKIT_SELECTION = None
     yield
     with _toolkit._PRELOAD_LOCK:
-        _toolkit._windows_toolkit_candidates.cache_clear()
+        _toolkit._PRELOADED_WINDOWS_CANDIDATES = None
         _toolkit._EXACT_LIBRARY_HANDLES.clear()
         _toolkit._PROCESS_TOOLKIT_SELECTION = None
 
@@ -309,6 +309,8 @@ def load_nvidia_dynamic_lib(name):
         ctypes.cast(minor, pointer)[0] = reported[1]
         return 0
     def open_dll(selected):
+        if name == "nvrtc" and Path(selected).name.startswith("nvrtc-builtins"):
+            return object()
         assert selected == path
         return SimpleNamespace(nvrtcVersion=version, nvJitLinkVersion=version)
     ctypes.CDLL = open_dll
@@ -412,7 +414,9 @@ def test_preload_loads_split_wheel_set_from_one_nvidia_anchor(
     "platform_tag,architecture_dir",
     [("win-amd64", "x64"), ("win-arm64", "arm64")],
 )
-@pytest.mark.parametrize("discovery", ["empty-arch-dir", "wrong-nvrtc-major"])
+@pytest.mark.parametrize(
+    "discovery", ["empty-arch-dir", "wrong-nvrtc-major", "unloadable-builtins"]
+)
 def test_windows_probe_falls_back_within_the_selected_toolkit(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -433,12 +437,16 @@ def test_windows_probe_falls_back_within_the_selected_toolkit(
     wrong_arch = bin_dir / ("x64" if architecture_dir == "arm64" else "arm64")
     wrong_arch.mkdir()
     _library_path(wrong_arch, "nvrtc", 13).touch()
-    directory = bin_dir if discovery == "empty-arch-dir" else arch_dir
+    directory = arch_dir if discovery == "wrong-nvrtc-major" else bin_dir
     correct = _library_path(directory, "nvrtc", 13)
     correct.touch()
     _builtins_path(directory, 13, 4).touch()
     wrong = _library_path(directory, "nvrtc", 12)
     wrong.touch()
+    if discovery == "unloadable-builtins":
+        wrong = _library_path(arch_dir, "nvrtc", 13)
+        wrong.touch()
+        _builtins_path(arch_dir, 13, 4).touch()
     opened = []
 
     def find(name):
@@ -450,10 +458,20 @@ def test_windows_probe_falls_back_within_the_selected_toolkit(
     def load(path):
         selected = Path(path)
         opened.append(selected)
+        if selected.name.startswith("nvrtc-builtins"):
+            if (
+                discovery == "unloadable-builtins"
+                and selected.parent == arch_dir
+            ):
+                raise OSError("broken builtins")
+            return object()
         assert selected in (wrong, correct)
         return SimpleNamespace(
             nvrtcVersion=_VersionFunction(
-                (12, 9) if selected == wrong else (13, 4), _toolkit.ctypes.c_int
+                (12, 9)
+                if selected == wrong and discovery == "wrong-nvrtc-major"
+                else (13, 4),
+                _toolkit.ctypes.c_int,
             )
         )
 
@@ -462,9 +480,12 @@ def test_windows_probe_falls_back_within_the_selected_toolkit(
     assert _toolkit._find_windows_compiler_dll("nvrtc", root, (13, 4)) == str(
         correct
     )
-    assert opened == (
-        [correct] if discovery == "empty-arch-dir" else [wrong, correct]
-    )
+    expected = [correct, _builtins_path(directory, 13, 4)]
+    if discovery == "wrong-nvrtc-major":
+        expected = [wrong, *expected]
+    if discovery == "unloadable-builtins":
+        expected = [wrong, _builtins_path(arch_dir, 13, 4), *expected]
+    assert opened == expected
 
 
 def test_windows_probe_rejects_cuda12_split_wheel_linker(
@@ -492,13 +513,14 @@ def test_windows_probe_rejects_cuda12_split_wheel_linker(
     ):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert paths["nvrtc"] in attempts and paths["nvjitlink"] in attempts
-    assert paths["builtins"] not in attempts
+    assert paths["builtins"] in attempts
     assert not _toolkit._EXACT_LIBRARY_HANDLES
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
 
-def test_windows_preload_rediscovers_candidates_after_builtins_load_failure(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("failed_kind", ["builtins", "nvjitlink"])
+def test_windows_preload_rediscovers_candidates_after_load_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failed_kind: str
 ) -> None:
     monkeypatch.setattr(
         _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
@@ -506,29 +528,40 @@ def test_windows_preload_rediscovers_candidates_after_builtins_load_failure(
     paths = _write_complete_toolkit(
         tmp_path / "toolkit", 13040, library_dir_name="bin"
     )
-    failed = paths["builtins"]
+    failed = paths[failed_kind]
     attempts, _ = _patch_compiler_loaders(
         monkeypatch,
         paths,
         nvrtc_version=(13, 4),
         nvjitlink_version=(13, 4),
-        failures={failed: "builtins unavailable"},
+        failures={failed: "DLL unavailable"},
     )
-    with pytest.raises(RuntimeError, match="builtins unavailable"):
+    with pytest.raises(RuntimeError, match="DLL unavailable"):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
-    assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+    if failed_kind == "builtins":
+        assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+        repair = ("builtins", "nvrtc", "nvjitlink")
+    else:
+        assert _toolkit._PROCESS_TOOLKIT_SELECTION == (
+            str(paths["root"]),
+            (13, 4),
+        )
+        assert set(_toolkit._EXACT_LIBRARY_HANDLES) == {
+            str(paths["builtins"]),
+            str(paths["nvrtc"]),
+        }
+        repair = ("nvjitlink",)
+    loaded = dict(_toolkit._EXACT_LIBRARY_HANDLES)
     repaired = paths["root"] / "bin" / "repaired"
     repaired.mkdir()
-    for key in ("builtins", "nvrtc", "nvjitlink"):
+    for key in repair:
         paths[key] = paths[key].rename(repaired / paths[key].name)
+    attempts.clear()
     libraries = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
-    assert libraries.nvrtc_builtins_path == str(paths["builtins"])
-    assert attempts == [
-        failed,
-        paths["builtins"],
-        paths["nvrtc"],
-        paths["nvjitlink"],
-    ]
+    assert Path(libraries.nvjitlink_path) == paths["nvjitlink"]
+    assert attempts == [paths[key] for key in repair]
+    for path, handle in loaded.items():
+        assert _toolkit._EXACT_LIBRARY_HANDLES[path] is handle
 
 
 def test_windows_scopes_pathfinder_to_the_selected_wheel_installation(
