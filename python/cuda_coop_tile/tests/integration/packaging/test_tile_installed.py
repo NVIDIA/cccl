@@ -156,6 +156,7 @@ def test_installed_cmake_executes_cpp_scan_and_reduce(tmp_path):
         "cuda_coop_tile_link(consumer)\n"
         f'add_subdirectory("{examples.as_posix()}" examples)\n'
         f'add_subdirectory("{examples.as_posix()}/primitives" primitives)\n'
+        f'add_subdirectory("{examples.as_posix()}/guide" guide)\n'
     )
     build = tmp_path / "build"
     _run(
@@ -191,7 +192,8 @@ def test_installed_cmake_executes_cpp_scan_and_reduce(tmp_path):
     )
     suffix = ".exe" if os.name == "nt" else ""
     _run([str(build / "examples" / f"block_scan{suffix}")], tmp_path)
-    primitives = sorted((examples / "primitives").glob("*.cu"))
-    assert primitives
-    for program in primitives:
-        _run([str(build / "primitives" / f"{program.stem}{suffix}")], tmp_path)
+    for folder in ("primitives", "guide"):
+        programs = sorted((examples / folder).glob("*.cu"))
+        assert programs, folder
+        for program in programs:
+            _run([str(build / folder / f"{program.stem}{suffix}")], tmp_path)

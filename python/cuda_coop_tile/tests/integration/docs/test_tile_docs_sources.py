@@ -99,11 +99,9 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
     {
         "adjacent_difference_subtract_left",
         "adjacent_difference_subtract_right",
-        "discontinuity_flag_heads",
         "discontinuity_flag_heads_and_tails",
         "discontinuity_flag_tails",
         "exchange_blocked_to_striped",
-        "exchange_striped_to_blocked",
         "histogram",
         "histogram_256",
         "merge_sort_keys",
@@ -599,6 +597,12 @@ def test_docstring_examples_are_lines_of_tested_kernels() -> None:
     stale = sorted(_UNTESTED_DOCSTRING_EXAMPLES - documented.keys())
     assert not stale, f"not a primitive: {stale}"
     tested = _tested_statements()
+    done = sorted(
+        name
+        for name in _UNTESTED_DOCSTRING_EXAMPLES
+        if documented[name] and documented[name] <= tested
+    )
+    assert not done, f"remove from _UNTESTED_DOCSTRING_EXAMPLES: {done}"
     reports = []
     for name, statements in sorted(documented.items()):
         if name in _UNTESTED_DOCSTRING_EXAMPLES:
