@@ -645,9 +645,11 @@ def merge_sort_keys(
         any kernel. The length of a longer tile is a multiple of the
         kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
         CUDA 13.5 a tile of 128 or 256 keys needs no worker hint, and a tile
-        of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``. A tile
-        of 8192 ``int64`` keys compiles. A tile of 16384 ``int64`` keys is
-        rejected when the kernel is compiled, with the message
+        of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``. The
+        longest tile a sort takes depends on the size of its keys in bytes.
+        A tile whose keys take 65536 bytes compiles, which is 8192 ``int64``
+        keys or 16384 ``int32`` keys. A tile of twice that size is rejected
+        when the kernel is compiled, with the message
         ``failed to compile Tile IR program``.
     descending : bool, optional
         ``True`` sorts from the largest key to the smallest. ``False`` and
@@ -785,7 +787,9 @@ def merge_sort_pairs(
     that the key came with. Pass an ``oob_default`` that no such key equals
     to keep the zeros apart from the values that came with keys.
 
-    A tile of 8192 ``int64`` keys compiles with ``int64`` values.
+    The size limit of ``keys`` holds for ``values`` as well. A tile of 16384
+    ``int32`` keys compiles with ``int32`` values and is rejected with
+    ``int64`` values.
 
     See Also
     --------
@@ -1145,9 +1149,12 @@ def run_length_decode(
         lengths of 128 or more need no worker hint. When either length is
         64 the kernel needs ``num_worker_warps=2`` or
         ``num_worker_warps=1``, and when either is 32 it needs
-        ``num_worker_warps=1``. With ``int32`` values and ``uint32``
-        lengths, tiles of 4096 runs compile and tiles of 16384 runs do
-        not. A result of 16384 positions compiles.
+        ``num_worker_warps=1``. The longest run tiles depend on the sizes
+        of the two element types. With ``int32`` values and ``uint32``
+        lengths, tiles of 8192 runs compile and tiles of 16384 runs do
+        not. With ``float64`` values and ``uint64`` lengths, tiles of 4096
+        runs compile and tiles of 8192 runs do not. A result of 16384
+        positions compiles.
     decoded_window_offset : int or Tile, optional
         The item of the sequence that position 0 of the result holds,
         counted from 0. The default, 0, is the first item. It takes three
