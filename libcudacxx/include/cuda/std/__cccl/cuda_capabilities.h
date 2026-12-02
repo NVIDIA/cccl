@@ -13,7 +13,7 @@
 
 #include <cuda/std/__cccl/system_header.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,6 +36,9 @@
 #else
 #  define _CCCL_PTX_ARCH() __CUDA_ARCH__
 #endif
+
+// nvvm-latest is currently enabled to SM100 and later
+#define _CCCL_DISPATCH_NVVM_LATEST_TARGET(...) NV_DISPATCH_TARGET(NV_PROVIDES_SM_100, (__VA_ARGS__))
 
 // Dispatch to SM versions with slow FP64 (32:1 or 64:1 FP32/FP64 ratio)
 // This generally matches desktop GPUs. SM_103a is an exception because it represents datacenter GPUs with slow FP64.
@@ -103,7 +106,7 @@
 #endif // ^^^ no RDC ^^^
 
 // Check whether extensible whole program is being compiled.
-#if defined(__CUDACC_EWP__)
+#ifdef __CUDACC_EWP__
 #  define _CCCL_HAS_EWP() 1
 #else // ^^^ has EWP ^^^ / vvv no EWP vvv
 #  define _CCCL_HAS_EWP() 0

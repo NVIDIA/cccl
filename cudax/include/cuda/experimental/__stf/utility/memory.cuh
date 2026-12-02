@@ -19,7 +19,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,14 +27,30 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/cassert>
 #include <cuda/std/source_location>
 
+#include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
+#include <iterator>
 #include <memory>
+#include <tuple>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#ifdef UNITTESTED_FILE
+#  include <string>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -169,8 +185,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(
   }
   catch (...)
   {
-    ON_THROW(notify)
-    {
+    sump::notify->*[&] {
       cuda_try<cudaFreeHost>(p);
     };
   }
@@ -212,8 +227,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(
   }
   catch (...)
   {
-    ON_THROW(notify)
-    {
+    sump::notify->*[&] {
       cuda_try<cudaFree>(p);
     };
   }
@@ -235,8 +249,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(void* p, size_t sz, cudaStream_t
   SCOPE(fail)
   {
     // In case of failure make sure we don't leak; a failing free is reported.
-    ON_THROW(notify)
-    {
+    sump::notify->*[&] {
       cuda_try<cudaFreeHost>(p);
     };
   };
@@ -248,8 +261,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(void* p, size_t sz, cudaStream_t
     stream,
     [](void* vp) {
       // The CUDA runtime calls this back, so an exception must not leave it.
-      ON_THROW(abort)
-      {
+      sump::abort->*[&] {
         auto args = static_cast<::std::pair<size_t, void*>*>(vp);
         deallocateHostMemory(args->second, args->first);
         delete args;
@@ -273,8 +285,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(void* p, size_t sz, cudaStrea
   SCOPE(fail)
   {
     // In case of failure make sure we don't leak; a failing free is reported.
-    ON_THROW(notify)
-    {
+    sump::notify->*[&] {
       cuda_try<cudaFree>(p);
     };
   };
@@ -282,8 +293,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(void* p, size_t sz, cudaStrea
   cuda_try(cudaLaunchHostFunc(
     stream,
     [](void* vp) {
-      ON_THROW(abort)
-      {
+      sump::abort->*[&] {
         auto args = static_cast<::std::pair<size_t, void*>*>(vp);
         deallocateManagedMemory(args->second, args->first);
         delete args;
@@ -314,8 +324,7 @@ _CCCL_HOST_API inline cudaGraphNode_t deallocateHostMemory(
   const cudaHostNodeParams params = {
     .fn =
       [](void* vp) {
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           auto args = static_cast<::std::pair<size_t, void*>*>(vp);
           deallocateHostMemory(args->second, args->first);
           delete args;
