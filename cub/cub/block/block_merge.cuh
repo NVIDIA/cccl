@@ -149,10 +149,9 @@ struct block_merge_layout
   [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair
   find_pair(const int position, const int* offsets, const int runs, const int span)
   {
-    const unsigned span_size = static_cast<unsigned>(span);
-    const unsigned live      = (static_cast<unsigned>(runs) + span_size - 1u) / span_size;
-    int lo                   = 0;
-    int hi                   = static_cast<int>((live + 1u) / 2u);
+    const int live = (runs + span - 1) / span;
+    int lo         = 0;
+    int hi         = static_cast<int>((live + 1) / 2u);
 
     while (hi - lo > 1)
     {
@@ -195,13 +194,13 @@ struct block_merge_layout
       return {begin, ::cuda::min(begin + items, count)};
     }
 
-    const unsigned quotient = static_cast<unsigned>(count) >> log_threads;
-    const int odd_stride    = static_cast<int>((quotient - 1u) | 1u);
-    const int stride        = items % 2 == 0 && count <= (items + 1) * threads ? items : odd_stride;
-    const int remainder     = count - stride * threads;
-    const int pairs         = static_cast<int>(static_cast<unsigned>(remainder) / 2u);
-    const int odd           = static_cast<int>(static_cast<unsigned>(remainder) % 2u);
-    const int begin         = stride * lane + 2 * ::cuda::min(lane, pairs) + (lane > pairs ? odd : 0);
+    const int quotient   = count >> log_threads;
+    const int odd_stride = (quotient - 1) | 1;
+    const int stride     = items % 2 == 0 && count <= (items + 1) * threads ? items : odd_stride;
+    const int remainder  = count - stride * threads;
+    const int pairs      = remainder / 2;
+    const int odd        = static_cast<int>(static_cast<unsigned>(remainder) % 2u);
+    const int begin      = stride * lane + 2 * ::cuda::min(lane, pairs) + (lane > pairs ? odd : 0);
 
     return {begin, begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0))};
   }
@@ -268,7 +267,7 @@ struct block_merge_policy
   using layout_t _CCCL_NODEBUG = _CUB::detail::block_merge_layout<BlockThreads, ItemsPerThread, UseWarpPairs>;
   using window_t _CCCL_NODEBUG = _CUB::detail::block_merge_window;
 
-  static constexpr int items_per_thread = ItemsPerThread;
+  static constexpr unsigned items_per_thread = ItemsPerThread;
 
   template <int Slots>
   using storage_t _CCCL_NODEBUG = _CUB::detail::block_merge_storage<KeyT, Slots>;
@@ -292,21 +291,24 @@ struct block_merge_policy
 
 //! @brief Cooperatively merges up to MaxRuns sorted runs already in shared memory.
 //!
-//! Precondition: keys[] must have an extra initialized key immediately after the valid input keys.
-//! Input runs are in consecutive ranges [offsets[r], offsets[r + 1]) of keys, similar to CSR
-//! format. For example, a two way merge of [0, 1, 4, 5] and [2, 3] is represented as
-//! keys = [0, 1, 4, 5, 2, 3, init] and offsets[0] = 0, offsets[1] = 4, and offsets[2] = 6,
-//! where init is an extra initialized key that is not part of the merged input.
-//! All threads must participate with identical pointers, offsets, run count, and comparator.
-//! The result is stable: equal keys from an earlier run precede equal keys from a later run.
+//! Precondition: keys[] must have an extra initialized key immediately after the valid
+//! input keys. Input runs are in consecutive ranges [offsets[r], offsets[r + 1]) of keys,
+//! similar to CSR format. For example, a two way merge of [0, 1, 4, 5] and [2, 3] is
+//! represented as keys = [0, 1, 4, 5, 2, 3, init] and offsets[0] = 0, offsets[1] = 4, and
+//! offsets[2] = 6, where init is an extra initialized key that is not part of the merged
+//! input. All threads must participate with identical pointers, offsets, run count, and
+//! comparator. The result is stable: equal keys from an earlier run precede equal keys
+//! from a later run.
 //!
 //! @rst
-//! The caller initializes the valid input keys and ``keys[offsets[num_runs]]``, then synchronizes the block.
-//! The input buffer has ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread + 1`` key slots.
-//! ``offsets`` has ``num_runs + 1`` nondecreasing entries, starts at zero, and ends at the valid key count.
-//! The valid key count must fit in the tile and ``1 <= num_runs <= MaxRuns``. Input keys are overwritten.
-//! Keys must be default-constructible, copyable, and comparable by a strict weak ordering.
-//! A block barrier is required before reusing the input or temporary storage after either output API.
+//! The caller initializes the valid input keys and ``keys[offsets[num_runs]]``, then
+//! synchronizes the block. The input buffer has
+//! ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread + 1`` key slots. ``offsets`` has
+//! ``num_runs + 1`` nondecreasing entries, starts at zero, and ends at the valid key
+//! count. The valid key count must fit in the tile and ``1 <= num_runs <= MaxRuns``.
+//! Input keys are overwritten. Keys must be default-constructible, copyable, and
+//! comparable by a strict weak ordering. A block barrier is required before reusing the
+//! input or temporary storage after either output API.
 //!
 //! @endrst
 //!

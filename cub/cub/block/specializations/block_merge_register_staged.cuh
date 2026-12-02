@@ -33,8 +33,8 @@ class block_merge_register_staged
   template <typename CompareOp>
   using cursor_t _CCCL_NODEBUG = typename MergePolicy::template cursor_t<CompareOp>;
 
-  static constexpr int items_per_thread = MergePolicy::items_per_thread;
-  static constexpr int pair_capacity    = items_per_thread + 2;
+  static constexpr unsigned items_per_thread = MergePolicy::items_per_thread;
+  static constexpr unsigned pair_capacity    = items_per_thread + 2;
   const unsigned linear_tid;
 
   [[nodiscard]] _CCCL_DEVICE_API unsigned
@@ -45,28 +45,28 @@ class block_merge_register_staged
       return 0;
     }
 
-    const unsigned lane = ::cuda::ptx::get_sreg_laneid();
-    const int offset    = offsets[::cuda::min(lane, static_cast<unsigned>(runs))];
-    unsigned mask       = 0;
+    const int lane   = static_cast<int>(::cuda::ptx::get_sreg_laneid());
+    const int offset = offsets[::cuda::min(lane, runs)];
+    unsigned mask    = 0;
     // The final round always produces blocked register output instead.
     for (int round = 0; round < log_runs - 1; ++round)
     {
-      const unsigned group_size = 1u << (round + 1);
-      const unsigned pairs      = static_cast<unsigned>(effective) / group_size;
-      const unsigned begin_lane = lane * group_size;
-      const unsigned end_lane   = (lane + 1) * group_size;
-      const int begin           = ::cuda::device::warp_shuffle_idx(offset, static_cast<int>(begin_lane % 32u)).data;
-      const int shuffled_end    = ::cuda::device::warp_shuffle_idx(offset, static_cast<int>(end_lane % 32u)).data;
-      const int end             = end_lane >= 32 ? offsets[runs] : shuffled_end;
-      int length                = lane < pairs ? end - begin : 0;
+      const int group_size   = 1 << (round + 1);
+      const int pairs        = effective / group_size;
+      const int begin_lane   = lane * group_size;
+      const int end_lane     = (lane + 1) * group_size;
+      const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % 32).data;
+      const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % 32).data;
+      const int end          = end_lane >= 32 ? offsets[runs] : shuffled_end;
+      int length             = lane < pairs ? end - begin : 0;
 
-      for (unsigned distance = 16; distance > 0; distance /= 2u)
+      for (int distance = 16; distance > 0; distance /= 2)
       {
         length = ::cuda::max(length, ::cuda::device::warp_shuffle_xor(length, distance).data);
       }
 
       const int threads = 1 << layout_t::pair_thread_log(log_runs, round);
-      mask |= length <= (items_per_thread + 1) * threads ? 1u << round : 0u;
+      mask |= length <= (int{items_per_thread} + 1) * threads ? 1u << round : 0u;
     }
     return mask;
   }
@@ -82,20 +82,20 @@ class block_merge_register_staged
     key_t (&staged)[pair_capacity],
     CompareOp compare_op)
   {
-    const int log_threads  = layout_t::pair_thread_log(log_runs, round);
-    const unsigned threads = 1u << log_threads;
-    const int pair_id      = static_cast<int>(linear_tid / threads);
-    const int lane         = static_cast<int>(linear_tid % threads);
-    const auto pair        = layout_t::pair_bounds(offsets, runs, pair_id, span);
-    const auto window      = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
-    const int count        = window.end - window.begin;
+    const int log_threads = layout_t::pair_thread_log(log_runs, round);
+    const int threads     = 1 << log_threads;
+    const int pair_id     = static_cast<int>(linear_tid / threads);
+    const int lane        = static_cast<int>(linear_tid % threads);
+    const auto pair       = layout_t::pair_bounds(offsets, runs, pair_id, span);
+    const auto window     = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
+    const int count       = window.end - window.begin;
 
     if (count > 0)
     {
       cursor_t<CompareOp> cursor(keys, pair, window.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (int item = 0; item < pair_capacity; ++item)
+      for (int item = 0; item < int{pair_capacity}; ++item)
       {
         if (item < count)
         {
@@ -125,7 +125,7 @@ class block_merge_register_staged
       cursor_t<CompareOp> cursor(keys, pair, position - pair.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (int item = 0; item < items_per_thread; ++item)
+      for (int item = 0; item < int{items_per_thread}; ++item)
       {
         const int rank = window.begin + item;
         if (rank >= position && rank < stop)
@@ -156,7 +156,7 @@ public:
       return;
     }
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int item = 0; item < items_per_thread; ++item)
+    for (int item = 0; item < int{items_per_thread}; ++item)
     {
       out[item] = key_t{};
     }

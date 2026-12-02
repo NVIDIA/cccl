@@ -32,7 +32,7 @@ class block_merge_ping_pong
   template <typename CompareOp>
   using cursor_t _CCCL_NODEBUG = typename MergePolicy::template cursor_t<CompareOp>;
 
-  static constexpr int items_per_thread = MergePolicy::items_per_thread;
+  static constexpr unsigned items_per_thread = MergePolicy::items_per_thread;
 
 public:
   using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<layout_t::tile_size + 1>;
@@ -52,13 +52,13 @@ private:
     const int log_runs,
     CompareOp compare_op)
   {
-    const int log_threads  = layout_t::pair_thread_log(log_runs, round);
-    const unsigned threads = 1u << log_threads;
-    const int pair_id      = static_cast<int>(linear_tid / threads);
-    const int lane         = static_cast<int>(linear_tid % threads);
-    const auto pair        = layout_t::pair_bounds(offsets, runs, pair_id, span);
-    const auto window      = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
-    const int count        = window.end - window.begin;
+    const int log_threads = layout_t::pair_thread_log(log_runs, round);
+    const int threads     = 1 << log_threads;
+    const int pair_id     = static_cast<int>(linear_tid / threads);
+    const int lane        = static_cast<int>(linear_tid % threads);
+    const auto pair       = layout_t::pair_bounds(offsets, runs, pair_id, span);
+    const auto window     = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
+    const int count       = window.end - window.begin;
 
     if (count == 0)
     {
@@ -66,7 +66,7 @@ private:
     }
 
     cursor_t<CompareOp> cursor(input, pair, window.begin, compare_op);
-    constexpr int capacity = items_per_thread + 2;
+    constexpr int capacity = int{items_per_thread} + 2;
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < capacity; ++item)
@@ -102,9 +102,9 @@ private:
       cursor_t<CompareOp> cursor(input, pair, position - pair.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (int item = 0; item < items_per_thread; ++item)
+      for (unsigned int item = 0; item < items_per_thread; ++item)
       {
-        if (item < count)
+        if (static_cast<int>(item) < count)
         {
           output[position + item] = cursor.next();
         }
