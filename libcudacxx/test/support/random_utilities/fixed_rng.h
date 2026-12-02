@@ -17,9 +17,9 @@
 // Returns the same value on every draw from a 53-bit range.
 struct fixed_rng
 {
-  using result_type = cuda::std::uint64_t;
+  using result_type _CCCL_NODEBUG = cuda::std::uint64_t;
 
-  result_type value;
+  result_type value{};
 
   TEST_HOST_DEVICE_FUNC static constexpr result_type min()
   {
@@ -31,7 +31,7 @@ struct fixed_rng
     return (result_type{1} << 53) - 1;
   }
 
-  TEST_HOST_DEVICE_FUNC result_type operator()()
+  TEST_HOST_DEVICE_FUNC constexpr result_type operator()() const
   {
     return value;
   }

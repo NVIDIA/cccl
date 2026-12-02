@@ -25,14 +25,14 @@ TEST_HOST_DEVICE_FUNC void test()
   constexpr Int max_trials = cuda::std::numeric_limits<Int>::max();
 
   // A draw of zero selects the mode, computed from (t + 1) * p.
-  cuda::std::binomial_distribution<Int> balanced(max_trials, 0.5);
+  cuda::std::binomial_distribution<Int> balanced{max_trials, 0.5};
   fixed_rng zero{0};
-  assert(balanced(zero) == max_trials / 2 + 1);
+  assert(balanced(zero) == (max_trials / 2) + 1);
 
   // The mode is t and the draw of 15/16 falls in the probability mass at t - 2.
   // Sampling must continue down from t without incrementing the upper candidate.
-  constexpr double almost_one = 1.0 - 0.5 / (max_trials + 1.0);
-  cuda::std::binomial_distribution<Int> near_upper_bound(max_trials, almost_one);
+  constexpr double almost_one = 1.0 - (0.5 / (max_trials + 1.0));
+  cuda::std::binomial_distribution<Int> near_upper_bound{max_trials, almost_one};
   fixed_rng upper_tail{fixed_rng::result_type{15} << 49};
   assert(near_upper_bound(upper_tail) == max_trials - 2);
 }
