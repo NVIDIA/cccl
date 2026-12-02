@@ -134,7 +134,19 @@ share.
 
 .. The Run-length decode section goes here.
 
-.. The Merge sort section goes here.
+.. _tile-python-merge-sort:
+
+Merge sort
+----------
+
+A merge sort returns the keys of a tile in order, alone or each with a
+value. The :doc:`Merge sort page </tile/primitives/merge_sort>` shows one in
+an explorer and in a tested kernel. ``merge_sort_keys`` has the rules that
+the two functions share.
+
+.. autofunction:: merge_sort_keys
+
+.. autofunction:: merge_sort_pairs
 
 .. The Radix sort and rank section goes here.
 

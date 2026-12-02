@@ -914,70 +914,156 @@ Ordering and selection
 ----------------------
 
 .. _tile-cpp-merge-sort-declarations:
+.. _tile-cpp-merge-sort:
 
 Merge sort
 ~~~~~~~~~~
 
+A merge sort returns the keys of a tile in order, alone or each with a
+value. The :doc:`Merge sort page </tile/primitives/merge_sort>` shows one in
+an explorer and in a tested kernel. ``merge_sort_keys`` has the rules that
+the two functions share.
+
+``keys`` is a tile of 256 scores between 0 and 511, and ``values`` holds
+their ids. These two calls sort the first ``count`` scores: alone from the
+smallest to the largest, then with their ids from the largest to the
+smallest. Every later position of ``first`` holds 2147483647, and every
+later position of ``ranked`` holds -1. ``count`` is an ``int`` the kernel
+receives as an argument:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/merge_sort.cu
+   :language: cpp
+   :start-after: tile-merge_sort-partial-begin
+   :end-before: tile-merge_sort-partial-end
+   :dedent: 2
+
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> merge_sort_keys(ct::tile<T, ct::shape<N>> keys, merge_sort_policy<> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Sort the keys of a tile.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>>
-   merge_sort_keys(ct::tile<T, ct::shape<N>> keys,
-                   merge_sort_policy<> policy = {}) noexcept;
+   .. list-table::
+      :header-rows: 1
+      :widths: 58 42
 
-Return keys in ascending numeric order. Overloads optionally accept
-``cuda::std::less<CompareT>`` or ``cuda::std::greater<CompareT>`` after ``keys``,
-followed optionally by the pair ``valid_items, oob_default``. The control types and
-partial-sort contract are described below.
+      * - Call
+        - The result holds
+      * - ``merge_sort_keys(keys)``
+        - Every key, from the smallest to the largest.
+      * - ``merge_sort_keys(keys, compare)``
+        - Every key, in the order of ``compare``.
+      * - ``merge_sort_keys(keys, valid_items, oob_default)``
+        - The first ``valid_items`` keys and ``oob_default`` for each other
+          position, from the smallest to the largest.
+      * - ``merge_sort_keys(keys, compare, valid_items, oob_default)``
+        - The same keys, in the order of ``compare``.
 
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN> merge_sort_pair_result<KeyT, ValueT, KeyN> merge_sort_pairs( ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, merge_sort_policy<> policy = {}) noexcept
-   :no-typesetting:
+   Every form takes a ``merge_sort_policy<>`` as its last argument, and the
+   policy changes nothing. Leave it out or write ``merge_sort_policy<>{}``.
+   A bare ``{}`` after ``valid_items`` is read as an ``oob_default`` of
+   zero.
 
-.. code-block:: cpp
+   **keys** is a one-dimensional tile of ``N`` keys. A tile of 32 keys sorts
+   in any kernel. The extent of a longer tile is a multiple of the kernel's
+   thread count, as for :ref:`a scan <tile-cpp-scan>`. With CUDA 13.5 a tile
+   of 128 or 256 keys needs no worker hint, and a tile of 64 needs a hint of
+   2 or 1. The longest tile a sort takes depends on the size of its keys in
+   bytes. A tile whose keys take 65536 bytes compiles, which is 8192
+   ``long long`` keys or 16384 ``int`` keys. A tile of twice that size does
+   not compile, and the message is ``failed to compile Tile IR program``.
 
-   template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN>
-   merge_sort_pair_result<KeyT, ValueT, KeyN>
-   merge_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys,
-                    ct::tile<ValueT, ct::shape<ValueN>> values,
-                    merge_sort_policy<> policy = {}) noexcept;
+   **compare** is ``cuda::std::less<>{}`` or ``cuda::std::greater<>{}``.
+   ``less`` sorts from the smallest key to the largest, as the forms without
+   it do, and ``greater`` sorts from the largest to the smallest. Its type
+   selects the order when the kernel is compiled. Written with an argument
+   type, it names ``T``: ``cuda::std::greater<int>{}`` for a tile of
+   ``int``. Another argument type fails a ``static_assert``:
+   ``cuda::coop::tile functor value_type must be void or exactly match the
+   Tile dtype``. No other comparison is accepted: a lambda or
+   ``std::less<>{}`` does not compile.
 
-Sort keys and associated payloads, returning keys first. The overload forms match
-``merge_sort_keys``, with ``values`` immediately after ``keys``. Key and value
-extents must match; dtypes may differ. Partial sorting zeroes padded payloads.
-Equal keys have no stability guarantee.
+   **valid_items** is how many keys the sort reads, from 0 to ``N``. The
+   sort reads the keys at positions 0 to ``valid_items - 1`` and reads
+   ``oob_default`` at every later position. ``valid_items`` is an ``int``
+   or a ``ct::tile<int, ct::shape<1>>``.
 
-For comparison sorting, ``CompareT`` is ``void`` or exactly the key type.
-The valid prefix must satisfy ``0 <= valid_items <= N``. Supply both
-``valid_items`` and ``oob_default`` together. The scalar forms are ``int``
-and a value convertible to the key dtype. Either or both may instead be
-shape-one Tiles: ``ct::tile<int, ct::shape<1>>`` for the count and a Tile
-of exactly the key dtype for the padding key. Choose a strict high sentinel
-for ascending sort or a strict low sentinel for descending sort when
-consuming the valid prefix. See :doc:`/tile/cpp/primitives/merge_sort`.
+   **oob_default** is the key the sort reads at each position from
+   ``valid_items`` on. It is a value that converts to ``T`` or a
+   ``ct::tile<T, ct::shape<1>>``. A value is converted as C++ converts it,
+   and nothing checks that it fits: -1 for a tile of ``unsigned`` keys is
+   4294967295.
+
+   The two are passed together, written in the source or computed while the
+   kernel runs. A tile of rank zero, which ``ct::tile{count}`` makes, is not
+   accepted. ``ct::reshape(ct::tile{count}, ct::shape<1>{})`` gives it one
+   dimension.
+
+   The compiler checks neither value: ``merge_sort_keys(keys, 300, -1)`` on
+   a tile of 256 keys compiles. A ``valid_items`` below 0 or above ``N``
+   stops the kernel with a trap. ``cudaDeviceSynchronize`` then returns
+   ``unspecified launch failure``, and so does every later launch in the
+   same process.
+
+   The result has the shape and element type of ``keys``, and every position
+   is defined. ``keys`` keeps its values.
+
+   The ``N - valid_items`` copies of ``oob_default`` are sorted with the
+   keys. Pass a value that sorts after every key the sort reads: larger than
+   each of them, or smaller than each of them with ``cuda::std::greater``.
+   The first ``valid_items`` positions of the result then hold those keys in
+   order, and every later position holds ``oob_default``. A value that sorts
+   before a key comes before that key in the result. With a ``valid_items``
+   of 0, every position of the result holds ``oob_default``.
+
+   Floating-point keys are compared in numeric order, with ``-0.0`` equal to
+   ``+0.0``. Negative infinity is smaller than every other key, and positive
+   infinity is larger. A tile that holds a NaN has no defined result: its
+   other keys can come back out of order or changed.
+
+   A tile whose extent is not a multiple of 32 fails a ``static_assert``:
+   ``cuda::coop::tile Merge Sort expects a positive tile size divisible by
+   32``.
+
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN> merge_sort_pair_result<KeyT, ValueT, KeyN> merge_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, merge_sort_policy<> policy = {}) noexcept
+
+   Sort the keys of a tile, each with its value.
+
+   ``values`` holds one value for each key, such as the key's id. The
+   arguments after it are those of ``merge_sort_keys``, in the same four
+   forms, from ``merge_sort_pairs(keys, values)`` to
+   ``merge_sort_pairs(keys, values, compare, valid_items, oob_default)``.
+
+   **values** is a tile with the extent of ``keys``. Its element type can
+   differ from that of ``keys``. A different extent fails a
+   ``static_assert``: ``cuda::coop::tile Merge Sort key and value tiles must
+   have matching extents``. The size limit of ``keys`` holds for ``values``
+   as well. A tile of 16384 ``int`` keys compiles with ``int`` values and
+   does not compile with ``long long`` values.
+
+   **oob_default** is a key, so it converts to ``KeyT``. The value the sort
+   reads at each position from ``valid_items`` on is 0.
+
+   The result holds two tiles, the keys in order and then their values, and
+   a structured binding names them:
+   ``auto [ordered_keys, ordered_values] = merge_sort_pairs(keys, values);``.
+   Every position of both is defined. Position ``i`` of the second holds the
+   value that came with the key at position ``i`` of the first, and 0 where
+   that key is a copy of ``oob_default``. ``keys`` and ``values`` keep their
+   values.
+
+   Keys that are equal come with their values in an order that is not
+   specified. An ``oob_default`` equal to a key the sort reads is one more
+   copy of that key, so its value of 0 can come before or after the value
+   that the key came with. Pass an ``oob_default`` that no such key equals
+   to keep the zeros apart from the values that came with keys.
 
 .. cpp:struct:: template<typename... Options> merge_sort_policy
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename... Options> struct merge_sort_policy;
-
-An empty policy. Use ``merge_sort_policy<>``; supplying any option is a compile-time error.
+   An empty policy, written ``merge_sort_policy<>``. It has no options, and
+   a sort is the same with or without it.
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> merge_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N>
-   using merge_sort_pair_result =
-       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
-                          ct::tile<ValueT, ct::shape<N>>>;
-
-Sorted keys, then their associated payloads.
+   What ``merge_sort_pairs`` returns: the keys in order, then their values.
 
 .. _tile-cpp-radix-sort-rank-declarations:
 

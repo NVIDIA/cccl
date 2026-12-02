@@ -47,10 +47,8 @@ There are nine families:
      - A window of expanded runs, with or without the position inside each
        run
      - ``run_length_decode``, ``run_length_decode_with_offsets``
-   * - Merge sort
-       (:doc:`Python </tile/python/primitives/merge_sort>`,
-       :doc:`C++ </tile/cpp/primitives/merge_sort>`)
-     - Keys or key-value pairs in comparison order
+   * - :doc:`Merge sort <merge_sort>`
+     - The keys in order, with or without their values
      - ``merge_sort_keys``, ``merge_sort_pairs``
    * - Radix sort and rank
        (:doc:`Python </tile/python/primitives/radix_sort_rank>`,
@@ -72,4 +70,5 @@ list every argument of every function.
    reduce
    adjacent_discontinuity
    histogram
+   merge_sort
    topk

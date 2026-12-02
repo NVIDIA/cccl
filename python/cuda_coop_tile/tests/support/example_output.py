@@ -15,6 +15,7 @@ PYTHON = {
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
     "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
     "histogram": "[18, 16] 34 56 [4, 4, 0, 0, 8]",
+    "merge_sort": "[0, 37, 38, 39] [0, 253, 246, 239] [510, 511, 2147483647]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
     "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
     "reduce": "[0, 1, 2, 3] 27776 [626, 770, 903]",
@@ -33,6 +34,10 @@ CPP = {
     "histogram": (
         "PASS: e occurs 18 and 16 times, 34 in both tiles, "
         "56 padded positions, small counts begin 4 4 0 0 8"
+    ),
+    "merge_sort": (
+        "PASS: sorted scores begin 0 37 38 39, their ids 0 253 246 239, "
+        "the first 193 sorted end 510 511 before 2147483647"
     ),
     "partial_tile": (
         "PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10"
@@ -73,6 +78,14 @@ QUOTED = [
     (
         "primitives/reduce.rst",
         "``" + PYTHON["reduce"].partition("]")[0].strip("[") + "``",
+    ),
+    (
+        "primitives/merge_sort.rst",
+        "``" + PYTHON["merge_sort"].partition("]")[0].strip("[") + "``",
+    ),
+    (
+        "primitives/merge_sort.rst",
+        "``" + PYTHON["merge_sort"].split("] [")[1] + "``",
     ),
     (
         "primitives/topk.rst",

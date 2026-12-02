@@ -2023,7 +2023,456 @@ CPP_KERNELS["histogram"] = _histogram_kernel
 
 # -- Merge sort ---------------------------------------------------------------
 
-# The merge_sort section goes here.
+MERGE_SORT_KEYS = {
+    "distinct": [5, 2, 8, 1, 9, 3, 7, 4],
+    # 8 is at positions 0 and 2, and 4 at positions 1 and 5. The two 8s stay
+    # among the keys that valid_items keeps.
+    "repeats": [8, 4, 8, 1, 9, 4, 7, 2],
+}
+MERGE_SORT_VALUES = [10, 20, 30, 40, 50, 60, 70, 80]
+# For each function, whether it takes values.
+MERGE_SORT_FUNCTIONS = {"merge_sort_keys": False, "merge_sort_pairs": True}
+# A position read as oob_default is drawn in the explorer's gray, where the
+# sort reads it and where it lands. valid_items never keeps position 7, the
+# one key drawn in that color.
+MERGE_SORT_PADDING_COLOR = 7
+MERGE_SORT_CAPTION = (
+    "Eight keys are drawn to keep the picture small. The first kernel below "
+    "sorts tiles of 256 keys. Select a value to inspect it. Arrow keys move "
+    "between values."
+)
+
+
+def _merge_sort_options(settings: dict[str, str]):
+    """The keys, direction, ``valid_items`` and ``oob_default`` of a setting.
+
+    The two arguments are passed together, so one control sets both: its
+    value is ``valid_items,oob_default``.
+    """
+    partial = settings["partial"]
+    valid, oob = (
+        (None, None) if partial == NOT_PASSED else map(int, partial.split(","))
+    )
+    return (
+        MERGE_SORT_KEYS[settings["keys"]],
+        settings["descending"] == "True",
+        valid,
+        oob,
+    )
+
+
+def _listing(names: list[str]) -> str:
+    """Names joined as a sentence lists them: a, b and c."""
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _merge_sort_rivals(read: list[int], part: int) -> dict[int, list[str]]:
+    """For each position, what else holds its key and can be told from it.
+
+    A kept position names the other kept positions with its key, then
+    ``oob_default`` when that is the same key. A position read as
+    ``oob_default`` names the kept positions with that key: the other such
+    positions are the same key and the same value.
+    """
+    rivals = {}
+    for position, key in enumerate(read):
+        names = [
+            f"keys[{other}]"
+            for other in range(part)
+            if other != position and read[other] == key
+        ]
+        if position < part and key in read[part:]:
+            names.append("oob_default")
+        rivals[position] = names
+    return rivals
+
+
+def _merge_sort_calls(function, descending, valid, oob, pairs):
+    tiles = ["keys", "values"] if pairs else ["keys"]
+    python = list(tiles)
+    cpp = list(tiles)
+    if descending:
+        python.append("descending=True")
+        cpp.append("cuda::std::greater<>{}")
+    if valid is not None:
+        python += [f"valid_items={valid}", f"oob_default={oob}"]
+        cpp += [str(valid), str(oob)]
+    names = "result, result_values" if pairs else "result"
+    declared = "auto [result, result_values]" if pairs else "auto result"
+    return [
+        {
+            "language": "Python",
+            "text": f"{names} = coop.{function}({', '.join(python)})",
+        },
+        {
+            "language": "C++",
+            "text": f"{declared} = coop::{function}({', '.join(cpp)});",
+        },
+    ]
+
+
+def _merge_sort_detail(keys, descending, valid, oob, pairs) -> str:
+    count = len(keys)
+    direction = (
+        "from the largest to the smallest"
+        if descending
+        else "from the smallest to the largest"
+    )
+    if valid is None:
+        detail = f"The call returns the keys {direction}."
+        if pairs:
+            detail += (
+                " Each key keeps its value: result_values holds it at the "
+                "position of its key."
+            )
+        return detail
+    kept = keys[:valid]
+    copies = count - valid
+    # How many kept keys come before oob_default in the result, and how many
+    # equal it.
+    before = sum(key > oob if descending else key < oob for key in kept)
+    equal = kept.count(oob)
+    if equal:
+        same = _listing([f"keys[{p}]" for p in range(valid) if keys[p] == oob])
+        place = "that key" if equal == 1 else "those keys"
+        where = (
+            f"{oob} equals {same}, so its {copies} copies come next to {place}."
+        )
+    elif before == valid:
+        relation = "smaller" if descending else "larger"
+        where = (
+            f"{oob} is {relation} than each of the first {valid} keys, so "
+            f"its {copies} copies come last."
+        )
+    elif before == 0:
+        relation = "larger" if descending else "smaller"
+        where = (
+            f"{oob} is {relation} than each of the first {valid} keys, so "
+            f"its {copies} copies come first."
+        )
+    else:
+        where = (
+            f"{oob} lies between the first {valid} keys, so its {copies} "
+            "copies come between them."
+        )
+    last = count - 1
+    if pairs:
+        return (
+            f"The sort reads the first {valid} keys and values. At positions "
+            f"{valid} to {last} it reads oob_default, {oob}, as the key and 0 "
+            f"as the value. It returns all {count} keys {direction}, each "
+            f"with its value. {where}"
+        )
+    return (
+        f"The sort reads the first {valid} keys, and oob_default, {oob}, at "
+        f"positions {valid} to {last}. It returns all {count} keys "
+        f"{direction}. {where}"
+    )
+
+
+def _merge_sort_note(read, part, rivals, pairs) -> str | None:
+    """What a reader should know about the equal keys of a case, if any."""
+    groups = []
+    for key in sorted(set(read)):
+        first = read.index(key)
+        if rivals[first]:
+            # Kept positions come first, so the first position with a key
+            # that something else also holds is a kept one.
+            assert first < part
+            names = [f"keys[{first}]", *rivals[first]]
+            word = "both" if len(names) == 2 else "all"
+            groups.append(f"{_listing(names)} are {word} {key}.")
+    if not groups:
+        return None
+    if pairs:
+        rule = (
+            "The call may return the values of equal keys in any order. "
+            "The picture shows them in the order of their positions."
+        )
+    else:
+        rule = (
+            "Equal keys cannot be told apart, so their order does not "
+            "change the result."
+        )
+    return " ".join([*groups, rule])
+
+
+def _merge_sort_case(function: str, settings: dict[str, str]) -> dict:
+    pairs = MERGE_SORT_FUNCTIONS[function]
+    keys, descending, valid, oob = _merge_sort_options(settings)
+    values = MERGE_SORT_VALUES
+    count = len(keys)
+    part = count if valid is None else valid
+    options = {
+        "descending": descending,
+        "valid_items": valid,
+        "oob_default": oob,
+    }
+    read = tile_reference.merge_sort_input(
+        keys, valid_items=valid, oob_default=oob
+    )
+    # order[j] is the position that result[j] came from.
+    order = tile_reference.merge_sort_order(keys, **options)
+    result = tile_reference.merge_sort_keys(keys, **options)
+    assert result == [read[position] for position in order]
+    carried = [*values[:part], *[0] * (count - part)]
+    if pairs:
+        sorted_pairs = tile_reference.merge_sort_pairs(keys, values, **options)
+        assert sorted_pairs == (result, [carried[p] for p in order])
+    landing = {position: index for index, position in enumerate(order)}
+    rivals = _merge_sort_rivals(read, part)
+    tie = (
+        ", and the call does not fix the order of equal keys."
+        if pairs
+        else ", and equal keys cannot be told apart."
+    )
+
+    def also(position: int) -> str:
+        names = rivals[position]
+        verb = "is" if len(names) == 1 else "are"
+        return f" {_listing(names)} {verb} also {read[position]}{tie}"
+
+    def key_cell(position: int) -> dict:
+        key = keys[position]
+        index = landing[position]
+        if position >= part:
+            return {
+                "v": oob,
+                "c": MERGE_SORT_PADDING_COLOR,
+                "e": (
+                    f"valid_items={valid} leaves position {position} out, "
+                    f"so the sort reads oob_default, {oob}, in place of "
+                    f"keys[{position}], which is {key}. This {oob} goes to "
+                    f"result[{index}]."
+                ),
+            }
+        same = (
+            f", the same as {_listing(rivals[position])}"
+            if rivals[position]
+            else ""
+        )
+        return {
+            "v": key,
+            "e": (
+                f"keys[{position}] is {key}{same}. It goes to result[{index}]."
+            ),
+        }
+
+    def value_cell(position: int) -> dict:
+        value = values[position]
+        index = landing[position]
+        if position >= part:
+            return {
+                "v": 0,
+                "c": MERGE_SORT_PADDING_COLOR,
+                "e": (
+                    f"valid_items={valid} leaves position {position} out, "
+                    f"so the sort reads 0 in place of values[{position}], "
+                    f"which is {value}. This 0 goes to "
+                    f"result_values[{index}]."
+                ),
+            }
+        return {
+            "v": value,
+            "e": (
+                f"values[{position}] is {value}, the value of "
+                f"keys[{position}]. It goes to result_values[{index}]."
+            ),
+        }
+
+    def result_cell(index: int) -> dict:
+        position = order[index]
+        cell = {"v": result[index], "f": ["keys", position]}
+        if position >= part:
+            cell["c"] = MERGE_SORT_PADDING_COLOR
+            sentence = (
+                f"result[{index}] is {oob}, the oob_default read at "
+                f"position {position}."
+            )
+        else:
+            sentence = (
+                f"result[{index}] is {keys[position]}, from keys[{position}]."
+            )
+        if rivals[position]:
+            sentence += also(position)
+        return {**cell, "e": sentence}
+
+    def result_value_cell(index: int) -> dict:
+        position = order[index]
+        cell = {"v": carried[position], "f": ["values", position]}
+        if position >= part:
+            cell["c"] = MERGE_SORT_PADDING_COLOR
+            sentence = (
+                f"result_values[{index}] is 0, the value read at position "
+                f"{position}."
+            )
+        else:
+            sentence = (
+                f"result_values[{index}] is {values[position]}, from "
+                f"values[{position}]."
+            )
+        sentence += f" It is the value of result[{index}]."
+        if rivals[position]:
+            sentence += (
+                " The call may return the values of equal keys in any order."
+            )
+        return {**cell, "e": sentence}
+
+    positions = range(count)
+    layout = {"count": count, "align": "start"}
+    names = ["keys", "result"]
+    cells = {
+        "keys": [key_cell(position) for position in positions],
+        "result": [result_cell(index) for index in positions],
+    }
+    if pairs:
+        names = ["keys", "values", "result", "result_values"]
+        cells["values"] = [value_cell(position) for position in positions]
+        cells["result_values"] = [
+            result_value_cell(index) for index in positions
+        ]
+    result_frame = {
+        "label": "Result" if valid is None else "Sort",
+        "description": "Select a result to see the position it came from.",
+        "cells": cells,
+    }
+    frames = [result_frame]
+    if valid is not None:
+        # The first frame shows what the sort reads, before any result.
+        read_frame = {
+            "label": "Read",
+            "description": (
+                f"The sort reads oob_default at positions {valid} to "
+                f"{count - 1}."
+            ),
+            "cells": {
+                name: cells[name]
+                for name in names
+                if not name.startswith("result")
+            },
+        }
+        frames = [read_frame, result_frame]
+    summary = " ".join(
+        f"{name}: {', '.join(str(cell['v']) for cell in cells[name])}."
+        for name in names
+        if name.startswith("result")
+    )
+    case = {
+        "rows": [{"id": name, "label": name, **layout} for name in names],
+        "frames": frames,
+        "detail": _merge_sort_detail(keys, descending, valid, oob, pairs),
+        "summary": summary,
+        "call": _merge_sort_calls(function, descending, valid, oob, pairs),
+        # With valid_items the explorer opens on the first position that is
+        # read as oob_default.
+        "selected": "result:0" if valid is None else f"keys:{valid}",
+    }
+    note = _merge_sort_note(read, part, rivals, pairs)
+    if note:
+        case["notes"] = [note]
+    return case
+
+
+def merge_sort_table() -> dict:
+    table = {
+        "family": "merge_sort",
+        "title": "Sort a tile",
+        "eyebrow": "The keys of a tile in order, alone or with values",
+        "default_function": "merge_sort_pairs",
+        "reference": list(MERGE_SORT_FUNCTIONS),
+        "functions": [
+            {
+                "id": "merge_sort_keys",
+                "label": "merge_sort_keys",
+                "tag": "The keys in order",
+            },
+            {
+                "id": "merge_sort_pairs",
+                "label": "merge_sort_pairs",
+                "tag": "The keys in order, each with its value",
+            },
+        ],
+        "controls": [
+            {
+                "id": "descending",
+                "label": "descending (compile time)",
+                "default": "False",
+                "choices": [
+                    _choice("False", "False: smallest first"),
+                    _choice("True", "True: largest first"),
+                ],
+            },
+            {
+                # The two arguments are passed together, so one control
+                # sets both.
+                "id": "partial",
+                "label": "valid_items, oob_default (numbers or runtime values)",
+                "default": NOT_PASSED,
+                "choices": [
+                    _choice(NOT_PASSED, "not passed: every key"),
+                    _choice("5,99", "5, 99: larger than every key"),
+                    _choice("5,0", "5, 0: smaller than every key"),
+                    _choice("5,6", "5, 6: between the keys"),
+                    _choice("5,8", "5, 8: equal to a key"),
+                ],
+            },
+            {
+                "id": "keys",
+                "label": "Keys (example data)",
+                "default": "distinct",
+                "choices": [
+                    _choice("distinct", "Eight different keys"),
+                    _choice("repeats", "Keys that repeat"),
+                ],
+            },
+        ],
+        "caption": MERGE_SORT_CAPTION,
+        "cases": {},
+    }
+    for function in MERGE_SORT_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _merge_sort_case(
+                function, settings
+            )
+    return table
+
+
+def _merge_sort_kernel(calls: list[str]) -> str:
+    """A kernel that makes each Merge sort call on tiles of 256 ``int``."""
+    lines = [
+        "// The calls of the Merge sort explorer, each on tiles of 256 int. A",
+        "// call that returns keys and values stores both.",
+        "__tile_global__ void merge_sort_calls(const int* key_source, "
+        "const int* value_source, int* results)",
+        "{",
+        "  auto key_span     = ct::tensor_span{key_source, ct::shape<256>{}};",
+        "  auto value_span   = ct::tensor_span{value_source, "
+        "ct::shape<256>{}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{len(calls) * 512}>{{}}}};",
+        "  auto output       = ct::partition_view{results_span, "
+        "ct::shape<256>{}};",
+        "  const auto keys   = ct::partition_view{key_span, "
+        "ct::shape<256>{}}.load(0);",
+        "  const auto values = ct::partition_view{value_span, "
+        "ct::shape<256>{}}.load(0);",
+    ]
+    for index, call in enumerate(calls):
+        lines += [
+            "  {",
+            f"    {call}",
+            f"    output.store(result, {2 * index});",
+        ]
+        if "result_values" in call:
+            lines.append(f"    output.store(result_values, {2 * index + 1});")
+        lines.append("  }")
+    return "\n".join([*lines, "}"])
+
+
+TABLES["merge_sort"] = merge_sort_table
+CPP_KERNELS["merge_sort"] = _merge_sort_kernel
 
 
 # -- Radix sort and rank ------------------------------------------------------

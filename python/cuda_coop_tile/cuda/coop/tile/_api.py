@@ -578,56 +578,99 @@ def merge_sort_keys(
     oob_default: _RuntimeNumber | None = None,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Sort a Tile's keys by numeric comparison.
+    """Sort the keys of a tile.
+
+    The result holds the keys from the smallest to the largest, or from the
+    largest to the smallest with ``descending=True``.
+    :func:`~cuda.coop.tile.merge_sort_pairs` carries a value with each key.
 
     Parameters
     ----------
     keys : Tile
-        Numeric keys of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    descending : bool
-        Compile-time sort direction. ``None`` or ``False`` selects ascending
-        order; ``True`` selects descending order.
-    valid_items : int or Tile
-        Meaningful input prefix length in ``[0, N]``. Accepts a constant,
-        runtime scalar, or single-element Tile. Supply with ``oob_default``.
-    oob_default : int, float, Tile
-        Key used to replace positions beyond ``valid_items`` before sorting.
-        Accepts a constant, runtime scalar, or single-element Tile.
-        Integer keys require an integer constant; floating-point keys accept
-        numeric constants. Runtime values are cast to the key dtype.
-        Supply with ``valid_items``.
-    methods : tuple or None
-        Compile-time ``descending``, ``valid_items``, and ``oob_default``
-        options.
+        A one-dimensional tile of ``N`` keys, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. A tile of 32 keys sorts in
+        any kernel. The length of a longer tile is a multiple of the
+        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
+        CUDA 13.5 a tile of 128 or 256 keys needs no worker hint, and a tile
+        of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``. A tile
+        of 8192 ``int64`` keys compiles. A tile of 16384 ``int64`` keys is
+        rejected when the kernel is compiled, with the message
+        ``failed to compile Tile IR program``.
+    descending : bool, optional
+        ``True`` sorts from the largest key to the smallest. ``False`` and
+        ``None``, the default, sort from the smallest to the largest. A
+        Python boolean, fixed when the kernel is compiled.
+    valid_items : int or Tile, optional
+        How many keys the sort reads, from 0 to ``N``. It reads the keys at
+        positions 0 to ``valid_items - 1`` and reads ``oob_default`` at
+        every later position. By default it reads all ``N`` keys. A Python
+        integer, a runtime integer scalar, or a runtime tile of one element
+        with an integer element type. Pass it together with ``oob_default``.
+    oob_default : int, float or Tile, optional
+        The key the sort reads at each position from ``valid_items`` on. A
+        Python number, a runtime scalar or a runtime tile of one element.
+        :mod:`cuda.coop.tile` says how each form is checked and converted.
+        For floating-point keys it can be ``float("inf")`` or
+        ``-float("inf")``. Pass it together with ``valid_items``.
+    methods : tuple, optional
+        ``descending``, ``valid_items`` and ``oob_default`` as a tuple of
+        names and values.
 
     Returns
     -------
     Tile
-        Sorted keys with the input shape and dtype. The input is unchanged.
-        Equal keys have no stability guarantee; NaNs have no total order.
+        A new tile with the shape and element type of ``keys``. Every
+        position is defined. With ``valid_items``, the result holds the
+        first ``valid_items`` keys and ``N - valid_items`` copies of
+        ``oob_default``, all ``N`` in order. ``keys`` keeps its values.
 
     Notes
     -----
-    To place all valid keys first, choose a padding key strictly greater
-    than them for ascending order or strictly smaller for descending order.
-    Otherwise padding may interleave with valid keys. Output capacity stays
-    ``N``, including when ``valid_items`` is zero.
+    The copies of ``oob_default`` are sorted with the keys. Pass a value
+    that sorts after every key the sort reads: larger than each of them, or
+    smaller than each of them with ``descending=True``. The first
+    ``valid_items`` positions of the result then hold those keys in order,
+    and every later position holds ``oob_default``. A value that sorts
+    before a key comes before that key in the result. With a ``valid_items``
+    of 0, every position of the result holds ``oob_default``.
 
-    Examples
-    --------
-    In a ``cuda.tile`` kernel with 256 ``int32`` keys, of which the first
-    193 are strictly below the padding key:
+    A call that passes only one of ``valid_items`` and ``oob_default`` is
+    rejected when the kernel is compiled, and so is a Python integer
+    ``valid_items`` outside 0 to ``N``. A runtime ``valid_items`` outside
+    that range stops the kernel with a trap. The program sees
+    ``unspecified launch failure`` the next time it waits for the kernel,
+    such as when it reads a result, and every later launch in the same
+    process fails.
 
-    .. code-block:: python
+    Floating-point keys are compared in numeric order, with ``-0.0`` equal
+    to ``+0.0``. Negative infinity is smaller than every other key, and
+    positive infinity is larger. A tile that holds a NaN has no defined
+    result: its other keys can come back out of order or changed.
 
-        ordered = coop.merge_sort_keys(
-            keys, valid_items=193, oob_default=2147483647
-        )
+    The messages for a length that the kernel cannot take are those of
+    :func:`~cuda.coop.tile.scan`.
 
     See Also
     --------
-    merge_sort_pairs, radix_sort_keys
+    :cpp:class:`cub::BlockMergeSort`
+        The CUB class behind the call.
+    :cpp:class:`cub::WarpMergeSort`
+        The CUB class behind the call for a tile of 32 keys.
+
+    Examples
+    --------
+    ``keys`` is a tile of 256 scores loaded in a ``cuda.tile`` kernel, and
+    ``count`` is an integer the kernel receives as an argument. The first
+    call sorts the 256 scores from the largest to the smallest. The second
+    sorts the first ``count`` scores from the smallest to the largest, and
+    every later position of ``first`` holds 2147483647:
+
+    .. code-block:: python
+
+        largest_first = coop.merge_sort_keys(keys, descending=True)
+        first = coop.merge_sort_keys(
+            keys, valid_items=count, oob_default=2147483647
+        )
     """
 
     return keys
@@ -644,54 +687,79 @@ def merge_sort_pairs(
     oob_default: _RuntimeNumber | None = None,
     methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
-    """Sort keys while carrying their associated payloads.
+    """Sort the keys of a tile, each with its value.
+
+    ``values`` holds one value for each key, such as the key's id. One
+    result holds the keys in order, and the other holds the value of each
+    key at the position of that key.
 
     Parameters
     ----------
-    keys, values : Tile
-        Numeric Tiles of matching shape ``(N,)``. Their dtypes may differ.
-        ``N`` must be a positive multiple of 32.
-    descending : bool
-        Compile-time sort direction. ``None`` or ``False`` selects ascending
-        order; ``True`` selects descending order.
-    valid_items : int or Tile
-        Meaningful input prefix length in ``[0, N]``. Accepts a constant,
-        runtime scalar, or single-element Tile. Supply with ``oob_default``.
-    oob_default : int, float, Tile
-        Padding key for positions beyond ``valid_items``. Accepts a constant,
-        runtime scalar, or single-element Tile. Integer keys require an
-        integer constant; floating-point keys accept numeric constants.
-        Runtime values are cast to the key dtype. Padded payloads are zeroed
-        before sorting.
-    methods : tuple or None
-        Compile-time ``descending``, ``valid_items``, and ``oob_default``
-        options.
+    keys : Tile
+        The tile of keys.
+    values : Tile
+        A tile with the shape of ``keys``, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. Its element type can differ
+        from that of ``keys``.
+    descending : bool, optional
+        ``True`` sorts from the largest key to the smallest. From the
+        smallest to the largest by default.
+    valid_items : int or Tile, optional
+        How many keys and values the sort reads, counted from position 0.
+        All of them by default. Pass it together with ``oob_default``.
+    oob_default : int, float or Tile, optional
+        The key the sort reads at each position from ``valid_items`` on. It
+        is a key, so it is checked and converted for the element type of
+        ``keys``. The value the sort reads at those positions is 0.
+    methods : tuple, optional
+        ``descending``, ``valid_items`` and ``oob_default`` as a tuple of
+        names and values.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(sorted_keys, sorted_values)`` with the respective input dtypes
-        and shape ``(N,)``. Each value follows its key; inputs are unchanged.
+        The keys in order, then their values: two new tiles with the shapes
+        and element types of ``keys`` and ``values``. Every position of both
+        is defined. Position ``i`` of the second holds the value that came
+        with the key at position ``i`` of the first, and 0 where that key is
+        a copy of ``oob_default``. ``keys`` and ``values`` keep their values.
 
     Notes
     -----
-    Equal keys have no stability guarantee, and NaNs have no total order.
-    For partial sorting, use a strict high sentinel in ascending order or
-    a strict low sentinel in descending order. This places the valid pairs
-    first and the zeroed padding payloads last. A sentinel equal to a valid
-    key can interleave padded and valid payloads.
+    :func:`~cuda.coop.tile.merge_sort_keys` has the rules for each
+    parameter, including the tile lengths a sort takes and the
+    ``oob_default`` to pass.
 
-    Examples
-    --------
-    For loaded key and payload Tiles in a ``cuda.tile`` kernel:
+    Keys that are equal come with their values in an order that is not
+    specified. An ``oob_default`` equal to a key the sort reads is one more
+    copy of that key, so its value of 0 can come before or after the value
+    that the key came with. Pass an ``oob_default`` that no such key equals
+    to keep the zeros apart from the values that came with keys.
 
-    .. code-block:: python
-
-        ordered_keys, ordered_ids = coop.merge_sort_pairs(keys, ids)
+    A tile of 8192 ``int64`` keys compiles with ``int64`` values.
 
     See Also
     --------
-    merge_sort_keys, radix_sort_pairs
+    :cpp:class:`cub::BlockMergeSort`
+        The CUB class behind the call.
+    :cpp:class:`cub::WarpMergeSort`
+        The CUB class behind the call for a tile of 32 keys.
+
+    Examples
+    --------
+    ``keys`` and ``values`` are tiles of 256 scores and their ids loaded in
+    a ``cuda.tile`` kernel, and ``count`` is an integer the kernel receives
+    as an argument. The first call sorts the scores from the smallest to the
+    largest and keeps each id with its score. The second sorts the first
+    ``count`` scores from the largest to the smallest. Every later position
+    of ``ranked`` holds -1, and the same positions of ``ranked_ids`` hold 0:
+
+    .. code-block:: python
+
+        ordered_keys, ordered_values = coop.merge_sort_pairs(keys, values)
+        ranked, ranked_ids = coop.merge_sort_pairs(
+            keys, values, descending=True, valid_items=count, oob_default=-1
+        )
     """
 
     return keys, values
