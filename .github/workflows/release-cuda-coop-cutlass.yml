@@ -93,7 +93,7 @@ jobs:
         run: |
           wheel=(candidate/wheelhouse/*.whl)
           echo "$WHEEL_SHA256  ${wheel[0]}" | sha256sum --check --strict
-          python -m pip install "${wheel[0]}[cu13]"
+          python -m pip install "${wheel[0]}[cu13]" "nvidia-cutlass-dsl==4.9.0"
           python -m pip check
           sdist=(candidate/*.tar.gz)
           root=$(basename "${sdist[0]}" .tar.gz)
