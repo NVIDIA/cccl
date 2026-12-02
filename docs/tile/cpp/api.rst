@@ -12,42 +12,6 @@ shows how to compile and launch one.
 The :doc:`primitives table </tile/primitives/index>` lists the nine families
 and what each returns.
 
-Trying the examples
--------------------
-
-The examples work on tiles returned by ``partition_view::load``. To try a
-call, start with :download:`block_scan.cu <../../../tile/cpp/examples/block_scan.cu>`
-and its :download:`CMakeLists.txt <../../../tile/cpp/examples/CMakeLists.txt>`.
-The :doc:`C++ guide <index>` gives the build and run commands.
-In that kernel ``values`` is the loaded tile and ``input`` is its partition
-view. The family examples use their own names for their tiles.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 28 72
-
-   * - Variable
-     - Contents in the family examples
-   * - ``input``
-     - 256 integers for neighbor comparisons.
-   * - ``keys``, ``values``
-     - 256 integer keys and 256 associated integer values for sorting or selection.
-   * - ``samples``
-     - 256 unsigned bytes for the histogram.
-
-To try the inclusive sum, change the call in the downloaded kernel to
-``coop::inclusive_sum(values)``. In ``offsets_match``, move
-``expected += counts[i]`` above the comparison with ``offsets[i]``. Rebuild
-and run. The program prints
-``PASS: offsets begin 0 1 3 6 and 256 513 771 1030``.
-
-For a primitive with two inputs, load each tile from its own partition view.
-Store each result through a view of its own shape and element type, and check
-its defined positions against the same calculation on the host.
-:download:`A complete scan and reduction program
-<../../../tile/cpp/test/support/tile_cpp_scan_reduce.cu>` shows three
-results stored and checked separately.
-
 .. _tile-cpp-conventions:
 
 C++ conventions
@@ -85,7 +49,6 @@ the Concepts page introduces it.
 Scan and reduction
 ------------------
 
-.. _tile-cpp-scan-declarations:
 .. _tile-cpp-scan:
 
 Scans
@@ -306,7 +269,6 @@ the kernel receives as an argument:
    Selects the algorithm of a scan. Pass one as the last argument:
    ``exclusive_sum(input, scan_policy<scan_algorithm::warp_scans>{})``.
 
-.. _tile-cpp-reduce-declarations:
 .. _tile-cpp-reduce:
 
 Reductions
@@ -438,7 +400,6 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 Movement and neighbors
 ----------------------
 
-.. _tile-cpp-exchange-shuffle-declarations:
 .. _tile-cpp-exchange-shuffle:
 
 Exchange and shuffle
@@ -654,9 +615,9 @@ receives as an argument:
 .. cpp:struct:: template<typename... Options> shuffle_policy
 
    An empty policy, written ``shuffle_policy<>``. It has no options, and a
-   shuffle is the same with or without it.
+   shuffle is the same with or without it. A policy written with a template
+   argument does not compile.
 
-.. _tile-cpp-adjacent-discontinuity-declarations:
 .. _tile-cpp-adjacent-discontinuity:
 
 Adjacent difference and discontinuity
@@ -819,7 +780,6 @@ These three calls take one tile of 256 readings:
 Histogram and decoding
 ----------------------
 
-.. _tile-cpp-histogram-declarations:
 .. _tile-cpp-histogram:
 
 Histogram
@@ -954,7 +914,6 @@ equal tiles. The third counts two tiles in 128 bins and adds the results:
    brackets fails a ``static_assert``: ``cuda::coop::tile histogram_policy
    accepts no options``.
 
-.. _tile-cpp-run-length-decode-declarations:
 .. _tile-cpp-run-length-decode:
 
 Run-length decode
@@ -1094,7 +1053,8 @@ an ``unsigned int`` the kernel receives as an argument:
 .. cpp:struct:: template<typename... Options> run_length_decode_policy
 
    An empty policy, written ``run_length_decode_policy<>``. It has no
-   options, and a call is the same with or without it.
+   options, and a call is the same with or without it. A policy written
+   with a template argument does not compile.
 
 .. cpp:type:: template<typename ValueT, typename LengthT, size_t N> run_length_decode_with_offsets_result = cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>, ct::tile<LengthT, ct::shape<N>>>
 
@@ -1104,7 +1064,6 @@ an ``unsigned int`` the kernel receives as an argument:
 Ordering and selection
 ----------------------
 
-.. _tile-cpp-merge-sort-declarations:
 .. _tile-cpp-merge-sort:
 
 Merge sort
@@ -1250,13 +1209,13 @@ receives as an argument:
 .. cpp:struct:: template<typename... Options> merge_sort_policy
 
    An empty policy, written ``merge_sort_policy<>``. It has no options, and
-   a sort is the same with or without it.
+   a sort is the same with or without it. A policy written with a template
+   argument does not compile.
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> merge_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
 
    What ``merge_sort_pairs`` returns: the keys in order, then their values.
 
-.. _tile-cpp-radix-sort-rank-declarations:
 .. _tile-cpp-radix-sort-rank:
 
 Radix sort and rank
@@ -1531,7 +1490,6 @@ IR program``. With CUDA 13.5:
 
    What ``radix_sort_pairs`` returns: the sorted keys, then their values.
 
-.. _tile-cpp-topk-declarations:
 .. _tile-cpp-topk:
 
 TopK
@@ -1677,7 +1635,8 @@ receives as an argument:
 .. cpp:struct:: template<typename... Options> topk_policy
 
    An empty policy, written ``topk_policy<>``. It has no options, and a
-   TopK is the same with or without it.
+   TopK is the same with or without it. A policy written with a template
+   argument does not compile.
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> topk_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
 

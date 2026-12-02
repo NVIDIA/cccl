@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Compile documented C++ kernels without a GPU or a native provider."""
+"""Compile each C++ example program without a GPU or a native provider."""
 
 import os
 import subprocess
@@ -10,9 +10,9 @@ import subprocess
 import pytest
 
 from ...support.paths import REPO_ROOT
-from ._tile_cpp_examples import documented_cases
+from ._tile_cpp_examples import example_cases
 
-CASES, _ = documented_cases(REPO_ROOT, REPO_ROOT / "docs/tile/cpp")
+CASES = example_cases(REPO_ROOT)
 
 
 @pytest.mark.backend_tile_cpp

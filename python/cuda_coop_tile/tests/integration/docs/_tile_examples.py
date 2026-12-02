@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Read executable RST blocks directly from documentation source."""
+"""Read the inline code blocks of a documentation page."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ import textwrap
 def code_blocks(path, language="cpp"):
     """Read literal code directives and retain their source locations.
 
-    The runtime tests execute these exact snippets, rather than maintaining
-    copies of the examples. Each result contains the dedented code, absolute
-    page path, and first source line. Directive options stay out of the code.
+    The host tests use them to find the pages that hold inline code and to
+    parse it. Each result contains the dedented code, absolute page path, and
+    first source line. Directive options stay out of the code.
     """
 
     lines = path.read_text(encoding="utf-8").splitlines()
