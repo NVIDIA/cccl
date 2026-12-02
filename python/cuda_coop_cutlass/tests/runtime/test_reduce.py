@@ -20,6 +20,7 @@ import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
 from cutlass import cute
 from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
+from cutlass.memory import SmemAllocator
 
 import cuda.coop.cutlass as coop
 from cuda.bindings import driver
@@ -504,6 +505,83 @@ raise AssertionError("invalid Reduce prefix did not trap")
     assert result.returncode != 0, output
     assert any(
         f"prefix launch status: {int(status)}" in output
+        for status in (
+            driver.CUresult.CUDA_ERROR_ILLEGAL_INSTRUCTION,
+            driver.CUresult.CUDA_ERROR_LAUNCH_FAILED,
+        )
+    ), output
+
+
+def _partial_warp_sum(guard_members):
+    active_lanes = 24 if guard_members else 32
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        thread = cute.arch.thread_idx()[0]
+        output = cute.make_tensor(destination, cute.make_layout(66))
+        sentinel = SmemAllocator().allocate_tensor(
+            cutlass.Int32, cute.make_layout(64), byte_alignment=16
+        )
+        sentinel[thread] = output[2 + thread]
+        cute.arch.sync_threads()
+
+        group = coop.this_warp().group_by(24, exhaustive=False)
+        if thread % 32 < active_lanes:
+            total = coop.sum(group, cutlass.Int32(1000 + thread))
+            if thread % 32 == 0:
+                output[thread // 32] = total
+
+        cute.arch.sync_threads()
+        output[2 + thread] = sentinel[(thread + 1) % 64]
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=64)
+
+    observed = np.arange(66, dtype=np.int32) + 775
+    observed[:2] = -1
+    with device_array(observed) as destination:
+        launch(destination)
+        if not guard_members:
+            status = driver.cuCtxSynchronize()[0]
+            print(f"nonmember launch status: {int(status)}", flush=True)
+    return observed
+
+
+def test_partial_warp_sum_preserves_shared_sentinel():
+    """Two physical warps each reduce their 24 members beside live scratch."""
+    observed = _partial_warp_sum(guard_members=True)
+    expected = np.arange(1000, 1064).reshape(2, 32)[:, :24].sum(axis=1)
+    np.testing.assert_array_equal(observed[:2], expected)
+    expected_sentinel = np.roll(np.arange(777, 841), -1)
+    np.testing.assert_array_equal(observed[2:], expected_sentinel)
+
+
+def test_partial_warp_sum_traps_nonmembers():
+    """Isolate the invalid launch because its trap poisons the CUDA context."""
+    script = (
+        "import sys, types\n"
+        f"sys.path[:] = {sys.path!r}\n"
+        "tests = types.ModuleType('tests')\n"
+        f"tests.__path__ = {[str(TESTS_ROOT)]!r}\n"
+        "sys.modules['tests'] = tests\n"
+        "import cuda.coop.cutlass as coop\n"
+        f"assert coop.__file__ == {coop.__file__!r}\n"
+        "from tests.runtime.test_reduce import _partial_warp_sum\n"
+        "_partial_warp_sum(guard_members=False)\n"
+        "raise AssertionError('nonmember reduction did not trap')\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    output = completed.stdout + completed.stderr
+    assert completed.returncode != 0, output
+    assert any(
+        f"nonmember launch status: {int(status)}" in output
         for status in (
             driver.CUresult.CUDA_ERROR_ILLEGAL_INSTRUCTION,
             driver.CUresult.CUDA_ERROR_LAUNCH_FAILED,
