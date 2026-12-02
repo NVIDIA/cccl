@@ -135,16 +135,15 @@ def _base_dependencies(
         )
     if not required <= base.keys():
         raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
-    compiler = base["nvidia-cutlass-dsl"].specifier
-    if (
-        "cu13" not in base["nvidia-cutlass-dsl"].extras
-        or "4.9.0.dev1" not in compiler
-        or "4.9" not in compiler
-        or "4.9.0.dev0" in compiler
-        or "4.8.1" in compiler
-        or "5.0" in compiler
-    ):
-        raise SystemExit("CUTLASS dependency must select the CUDA 13 4.9 integration")
+    expected = Requirement("nvidia-cutlass-dsl[cu13]>=4.9.0,<4.10")
+    # Older packaging releases compare Requirement objects by identity.
+    compilers = [
+        (r.extras, r.specifier, r.marker, r.url)
+        for r in requirements
+        if canonicalize_name(r.name) == expected.name
+    ]
+    if compilers != [(expected.extras, expected.specifier, None, None)]:
+        raise SystemExit(f"Expected CUTLASS dependency {expected}")
 
 
 def _provenance(content: bytes, source_commit: str | None) -> None:
