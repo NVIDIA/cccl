@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Keep foreign shared allocations live across three scratch lanes."""
+"""Exercise collective scratch alongside user-owned shared memory."""
 
 import cutlass
 import numpy as np
@@ -11,7 +11,8 @@ from cutlass import cute
 from cutlass.memory import SmemAllocator
 
 import cuda.coop.cutlass as coop
-from tests.runtime_support import device_array, values_for
+from cuda.bindings import driver
+from tests.runtime_support import check_cuda, device_array, values_for
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
@@ -24,6 +25,51 @@ _COUNTS = (67, 131, 257)
 _CANARIES = sum(_COUNTS)
 _ROW = 3 * _TILE + _CANARIES
 _METADATA = 13 + _ITERATIONS
+
+
+def test_full_smem_warp_scan_and_reduce():
+    """Launch both warp collectives with the entire opt-in budget in use."""
+    threads = 128
+    warps = threads // 32
+
+    @cute.kernel
+    def kernel(observed: cute.Pointer, count: cutlass.Constexpr):
+        thread = cute.arch.thread_idx()[0]
+        tile = SmemAllocator().allocate_tensor(
+            cutlass.Float32, cute.make_layout(count), byte_alignment=16
+        )
+        tile[count - threads + thread] = cutlass.Float32(thread)
+        cute.arch.sync_threads()
+        item = tile[count - threads + (thread + 1) % threads]
+        warp = coop.this_warp()
+        prefix = coop.inclusive_sum(warp, item)
+        total = coop.sum(warp, prefix)
+        output = cute.make_tensor(observed, cute.make_layout(warps + 1))
+        if thread % 32 == 0:
+            output[thread // 32] = total
+        if thread == 0:
+            output[warps] = cutlass.Float32(cute.arch.dynamic_smem_size())
+
+    @cute.jit
+    def launch(observed: cute.Pointer, count: cutlass.Constexpr):
+        kernel(observed, count).launch(grid=1, block=threads)
+
+    observed = np.zeros(warps + 1, dtype=np.float32)
+    with device_array(observed) as out:
+        device = check_cuda(driver.cuCtxGetDevice())
+        budget = check_cuda(
+            driver.cuDeviceGetAttribute(
+                driver.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN,
+                device,
+            )
+        )
+        launch(out, budget // observed.itemsize)
+
+    rows = np.roll(np.arange(threads, dtype=np.float32), -1).reshape(warps, 32)
+    np.testing.assert_array_equal(
+        observed[:warps], rows.cumsum(axis=1).sum(axis=1)
+    )
+    assert observed[warps] == budget
 
 
 @pytest.mark.parametrize("sharing", ("shared", "exclusive"))
