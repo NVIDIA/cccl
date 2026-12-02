@@ -30,12 +30,16 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_segmented_sort.cuh>
+#include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/cstdint>
+
+#include <nv/target>
 
 CUB_NAMESPACE_BEGIN
 
@@ -165,23 +169,75 @@ private:
     cudaStream_t stream,
     TuningEnvT = {}) -> cudaError_t
   {
-    using offset_t =
-      detail::choose_signed_offset_t<detail::common_iterator_value_t<BeginOffsetIteratorT, EndOffsetIteratorT>>;
     using default_policy_selector_t = detail::segmented_sort::policy_selector_from_types<KeyT, ValueT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedSortPolicy, default_policy_selector_t>;
-    return _CUB::detail::segmented_sort::dispatch<Order, offset_t>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys,
-      d_values,
-      num_items,
-      num_segments,
-      d_begin_offsets,
-      d_end_offsets,
-      is_overwrite_okay,
-      stream,
-      policy_selector_t{});
+    // Keys-only sorts use the LRB backend when every compiled architecture can run it and the caller did not supply a
+    // custom segmented sort policy, which LRB cannot honor. The choice is made at compile time, so a build contains
+    // either the LRB or the legacy backend for these keys, never both.
+    if constexpr (::cuda::std::is_same_v<ValueT, NullType>
+                  && ::cuda::std::is_same_v<policy_selector_t, default_policy_selector_t>
+                  && detail::segmented_sort_lrb::can_use_lrb_on_all_targets<KeyT>())
+    {
+      // LRB reads the overflow range back to the host and launches from the host, so a call from device code (CDP) is
+      // not supported. With RDC, the device branch returns an error and instantiates the LRB kernels for the device
+      // pass.
+#ifdef CUB_RDC_ENABLED
+      NV_IF_ELSE_TARGET(
+        NV_IS_HOST,
+        (detail::segmented_sort_lrb::partition_result lrb_result; return detail::segmented_sort_lrb::dispatch<Order>(
+           d_temp_storage,
+           temp_storage_bytes,
+           d_begin_offsets,
+           d_end_offsets,
+           num_segments,
+           num_items,
+           d_keys,
+           is_overwrite_okay,
+           lrb_result,
+           stream);),
+        (return detail::segmented_sort_lrb::
+           dispatch_from_device<Order, KeyT, BeginOffsetIteratorT, EndOffsetIteratorT>();))
+#else // CUB_RDC_ENABLED
+      // Without RDC this function has no device version, so the host-only dispatch is called directly.
+      detail::segmented_sort_lrb::partition_result lrb_result;
+      return detail::segmented_sort_lrb::dispatch<Order>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_begin_offsets,
+        d_end_offsets,
+        num_segments,
+        num_items,
+        d_keys,
+        is_overwrite_okay,
+        lrb_result,
+        stream);
+#endif // CUB_RDC_ENABLED
+    }
+    else
+    {
+#ifdef CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
+      if constexpr (::cuda::std::is_same_v<ValueT, NullType>
+                    && ::cuda::std::is_same_v<policy_selector_t, default_policy_selector_t>)
+      {
+        detail::segmented_sort_lrb::lrb_fallback_note::legacy_backend_selected();
+      }
+#endif // CUB_WARN_SEGMENTED_SORT_LRB_FALLBACK
+      using offset_t =
+        detail::choose_signed_offset_t<detail::common_iterator_value_t<BeginOffsetIteratorT, EndOffsetIteratorT>>;
+      return _CUB::detail::segmented_sort::dispatch<Order, offset_t>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys,
+        d_values,
+        num_items,
+        num_segments,
+        d_begin_offsets,
+        d_end_offsets,
+        is_overwrite_okay,
+        stream,
+        policy_selector_t{});
+    }
   }
 
   template <SortOrder Order,

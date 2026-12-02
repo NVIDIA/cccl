@@ -18,6 +18,7 @@
 #include <cub/block/block_merge_sort.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/thread/thread_sort.cuh>
 
 #include <cuda/__cmath/ilog.h>
@@ -27,8 +28,8 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/integer_sequence.h>
 
 CUB_NAMESPACE_BEGIN
@@ -108,8 +109,7 @@ struct agent_group_merge
   template <typename Key>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes() noexcept
   {
-    return sizeof(Key)
-         * ((policy.threads_per_block * policy.max_items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
+    return group_merge_scratch_bytes<Key>(policy);
   }
 
   // Synchronize the scheduling group: one full warp or the whole block.
@@ -153,8 +153,9 @@ struct agent_group_merge
 
     const bool active               = segment_idx != ~0u;
     const unsigned input_segment_id = active ? bins.segment_ids[segment_idx] : 0;
-    const auto begin =
-      active ? begins[input_segment_id] : ::cuda::std::remove_cvref_t<decltype(begins[input_segment_id])>{};
+    // Read the offset by value: begins may yield a proxy reference.
+    using offset_t         = ::cuda::std::iter_value_t<BeginIterator>;
+    const offset_t begin   = active ? static_cast<offset_t>(begins[input_segment_id]) : offset_t{};
     const int segment_size = active ? static_cast<int>(ends[input_segment_id] - begin) : 0;
 
     Key keys[ItemsPerThread];
