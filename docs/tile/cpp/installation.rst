@@ -51,7 +51,7 @@ provider and consumer compiler compatible.
 Consume the installation
 ------------------------
 
-The :doc:`programming` includes a complete CMake consumer. Pass the installation
+The :doc:`C++ guide <index>` includes a complete CMake consumer. Pass the installation
 prefix through ``CMAKE_PREFIX_PATH`` and select CUDA 13.5's ``nvcc`` explicitly.
 The package exports ``cuda-coop-tile::tile`` and
 ``cuda_coop_tile_link(target)``. The helper supplies include paths and Tile

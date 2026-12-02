@@ -9,7 +9,7 @@ These Python helpers locate the installed C++ headers, TileLib, and CMake
 package. They are available without importing the Python Tile compiler.
 Use them from the environment containing the
 ``cuda-coop-tile`` wheel. The :doc:`/tile/python/installation` guide describes the
-artifact requirements; :doc:`/tile/cpp/programming` shows a complete CMake consumer.
+artifact requirements; :doc:`/tile/cpp/index` shows a complete CMake consumer.
 
 .. currentmodule:: cuda.coop.tile
 

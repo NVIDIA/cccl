@@ -67,7 +67,7 @@ length element type. Use a structured binding for the pair.
 
 This kernel reads 128 runs and writes 256 decoded items. The caller supplies
 128 run values and lengths, two output allocations of 256 elements each, and
-a window offset. The :doc:`/tile/cpp/programming` guide describes compiling and launching
+a window offset. The :doc:`C++ guide </tile/cpp/index>` describes compiling and launching
 this kernel with the Tile provider.
 
 .. code-block:: cpp
