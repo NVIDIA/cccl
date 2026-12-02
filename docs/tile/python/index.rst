@@ -32,11 +32,11 @@ The kernel
 * ``@ct.kernel`` marks a function that cuTile compiles for the GPU when it is
   launched.
 * ``ct.bid(0)`` is the index of the block that is running, 0 or 1 here.
-* ``ct.load`` reads one tile of ``counts``. ``index`` counts tiles, so block 1
-  reads elements 256 to 511, and ``shape`` is the length of a tile.
+* ``ct.load`` reads one tile of ``counts``. ``index`` is the tile coordinate,
+  so block 1 reads elements 256 to 511, and ``shape`` is the length of a tile.
 * ``coop.exclusive_sum`` returns a new tile of the same shape and element
   type. Each position holds the sum of the values before it in this tile.
-* ``ct.store`` writes that tile to ``offsets`` at the same coordinate.
+* ``ct.store`` writes that tile to ``offsets`` at the same tile coordinate.
 
 The launch
 ----------
@@ -49,8 +49,8 @@ The launch
   ``0, 0, 1, 3``. The second tile's counts begin ``256, 257, 258, 259``, and
   its offsets start again from zero: ``0, 256, 513, 771``.
 
-A longer array takes one block for each tile of 256, and an empty array takes
-no launch. The :doc:`programming model </tile/programming_model>` covers an
+A longer array takes one block for each tile of 256. Skip the launch for an
+empty array. The :doc:`programming model </tile/programming_model>` covers an
 array whose last tile is partly filled.
 
 :ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws this program.

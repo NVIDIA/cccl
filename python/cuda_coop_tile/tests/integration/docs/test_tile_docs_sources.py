@@ -30,6 +30,7 @@ from textwrap import dedent
 
 import pytest
 
+from ...support import example_output
 from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 from ._tile_examples import code_blocks
 
@@ -430,7 +431,10 @@ def _python_blocks(text: str) -> list[str]:
     lines = text.expandtabs().splitlines()
     blocks = []
     for index, line in enumerate(lines):
-        directive = re.fullmatch(r"( *)\.\. code-block:: python\s*", line)
+        directive = re.fullmatch(
+            r"( *)\.\. (?:code-block|code|sourcecode):: (?:python3?|py)\s*",
+            line,
+        )
         if directive is None:
             continue
         body = []
@@ -465,6 +469,23 @@ def _primitive_statements(source: str) -> set[str]:
     return found
 
 
+def _kernel_statements(source: str) -> set[str]:
+    """Return every statement in the body of each ``@ct.kernel`` function."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef) and any(
+            ast.unparse(decorator).startswith("ct.kernel")
+            for decorator in node.decorator_list
+        ):
+            found.update(ast.unparse(statement) for statement in node.body)
+    return found
+
+
+def _shown_statements(source: str) -> set[str]:
+    """Statements a reader may copy: primitive calls and whole kernels."""
+    return _primitive_statements(source) | _kernel_statements(source)
+
+
 def _tested_statements() -> set[str]:
     """Statements of the kernels that the example and docs tests run."""
     sources = sorted((PACKAGE_ROOT / "examples").glob("*.py"))
@@ -472,9 +493,7 @@ def _tested_statements() -> set[str]:
     return {
         statement
         for source in sources
-        for statement in _primitive_statements(
-            source.read_text(encoding="utf-8")
-        )
+        for statement in _shown_statements(source.read_text(encoding="utf-8"))
     }
 
 
@@ -495,7 +514,7 @@ def _documented_statements() -> dict[str, set[str]]:
         documented[name] = {
             statement
             for block in _python_blocks(text or "")
-            for statement in _primitive_statements(block)
+            for statement in _shown_statements(block)
         }
     return documented
 
@@ -570,6 +589,12 @@ def test_docstring_examples_are_lines_of_tested_kernels() -> None:
         for statement in sorted(statements - tested):
             reports.append(f"{name}: no tested kernel has: {statement}")
     assert not reports, "\n".join(reports)
+
+
+def test_pages_quote_what_the_examples_print() -> None:
+    for page, line in example_output.QUOTED.items():
+        text = (_DOCS_ROOT / page).read_text(encoding="utf-8")
+        assert line in text, f"{page} does not show: {line}"
 
 
 def test_language_tabs_hold_both_languages_and_are_synchronized() -> None:
@@ -878,4 +903,16 @@ def test_inline_code_finder(tmp_path: Path) -> None:
         ".. code-block:: cpp\n\n   auto sums = coop::exclusive_sum(counts);\n",
         encoding="utf-8",
     )
-    assert _inline_code_pages(tmp_path) == {"kernel.rst"}
+    (tmp_path / "short.rst").write_text(
+        ".. code:: python\n\n   sums = coop.exclusive_sum(values)\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "source.rst").write_text(
+        ".. sourcecode:: cpp\n\n   auto sums = coop::exclusive_sum(counts);\n",
+        encoding="utf-8",
+    )
+    assert _inline_code_pages(tmp_path) == {
+        "kernel.rst",
+        "short.rst",
+        "source.rst",
+    }

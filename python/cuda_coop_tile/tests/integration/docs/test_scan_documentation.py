@@ -30,10 +30,8 @@ def test_scan_takes_the_mode_and_the_operation_as_arguments(monkeypatch):
     @ct.kernel
     def scan_kernel(source, results):
         values = ct.load(source, index=(0,), shape=(256,))
-        # tile-scan-general-begin
         totals = coop.scan(values, mode="inclusive")
         smallest_before = coop.scan(values, scan_op="min", initial_value=4)
-        # tile-scan-general-end
         largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
         ct.store(results, index=(0,), tile=totals)
         ct.store(results, index=(1,), tile=smallest_before)
@@ -58,25 +56,3 @@ def test_scan_takes_the_mode_and_the_operation_as_arguments(monkeypatch):
         )
     )
     assert torch.equal(results.reshape(3, 256), expected)
-
-
-def test_small_tiles_need_a_worker_hint(monkeypatch):
-    configure_e2e_environment(monkeypatch)
-    torch, ct, coop = import_e2e_modules()
-
-    # tile-scan-small-begin
-    @ct.kernel(num_worker_warps=1)
-    def small_kernel(counts, offsets):
-        values = ct.load(counts, index=(0,), shape=(32,))
-        ct.store(offsets, index=(0,), tile=coop.exclusive_sum(values))
-        # tile-scan-small-end
-
-    counts = torch.arange(32, device="cuda", dtype=torch.int32) % 5
-    offsets = torch.empty_like(counts)
-    ct.launch(
-        torch.cuda.current_stream(), (1, 1, 1), small_kernel, (counts, offsets)
-    )
-    torch.cuda.synchronize()
-    assert torch.equal(
-        offsets, counts.cumsum(dim=0, dtype=torch.int32) - counts
-    )

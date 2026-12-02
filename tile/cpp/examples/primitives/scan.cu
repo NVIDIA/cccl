@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Turn the counts in each tile into starting offsets, then scan one tile four
-// other ways.
+// Turn the counts in each tile into starting offsets, scan one tile four other
+// ways, and scan a tile of 32 values.
 
 #include <cuda/coop/tile.cuh>
 
@@ -55,6 +55,21 @@ __tile_global__ void variants_kernel(const int* counts, int first_offset, int* r
   output.store(largest_before, 3);
 }
 
+// tile-scan-small-begin
+[[cutile::hint(0, num_worker_warps_per_cta = 1)]]
+__tile_global__ void small_kernel(const int* counts, int* offsets)
+{
+  auto counts_span  = ct::tensor_span{counts, ct::shape<32>{}};
+  auto offsets_span = ct::tensor_span{offsets, ct::shape<32>{}};
+  auto input        = ct::partition_view{counts_span, ct::shape<32>{}};
+  auto output       = ct::partition_view{offsets_span, ct::shape<32>{}};
+
+  const auto values = input.load(0);
+  const auto sums   = coop::exclusive_sum(values);
+  output.store(sums, 0);
+}
+// tile-scan-small-end
+
 bool check(cudaError_t status)
 {
   if (status != cudaSuccess)
@@ -65,13 +80,24 @@ bool check(cudaError_t status)
   return true;
 }
 
+bool launched()
+{
+  return check(cudaGetLastError()) && check(cudaDeviceSynchronize());
+}
+
+int* allocate(int items)
+{
+  int* data = nullptr;
+  return check(cudaMallocManaged(&data, items * sizeof(int))) ? data : nullptr;
+}
+
 bool same(const char* name, const int* actual, const std::vector<int>& expected)
 {
   for (std::size_t i = 0; i < expected.size(); ++i)
   {
     if (actual[i] != expected[i])
     {
-      std::cerr << name << " at " << i << ": expected " << expected[i] << ", got " << actual[i] << '\n';
+      std::cerr << name << "[" << i << "]: expected " << expected[i] << '\n';
       return false;
     }
   }
@@ -81,11 +107,11 @@ bool same(const char* name, const int* actual, const std::vector<int>& expected)
 int main()
 {
   constexpr int first_offset = 1000;
-  int* counts                = nullptr;
-  int* offsets               = nullptr;
-  int* results               = nullptr;
-  if (!check(cudaMallocManaged(&counts, size * sizeof(int))) || !check(cudaMallocManaged(&offsets, size * sizeof(int)))
-      || !check(cudaMallocManaged(&results, 4 * tile_items * sizeof(int))))
+  int* counts                = allocate(size);
+  int* offsets               = allocate(size);
+  int* results               = allocate(4 * tile_items);
+  int* small                 = allocate(32);
+  if (!counts || !offsets || !results || !small)
   {
     return EXIT_FAILURE;
   }
@@ -95,11 +121,16 @@ int main()
   }
 
   offsets_kernel<<<tile_count, 1>>>(counts, offsets);
-  bool valid = check(cudaGetLastError()) && check(cudaDeviceSynchronize());
+  bool valid = launched();
   if (valid)
   {
     variants_kernel<<<1, 1>>>(counts, first_offset, results);
-    valid = check(cudaGetLastError()) && check(cudaDeviceSynchronize());
+    valid = launched();
+  }
+  if (valid)
+  {
+    small_kernel<<<1, 1>>>(counts, small);
+    valid = launched();
   }
 
   if (valid)
@@ -109,15 +140,16 @@ int main()
     for (int tile = 0; tile < tile_count; ++tile)
     {
       int sum = 0;
-      for (int i = 0; i < tile_items; ++i)
+      for (int i = tile * tile_items; i < (tile + 1) * tile_items; ++i)
       {
-        exclusive[tile * tile_items + i] = sum;
-        sum += counts[tile * tile_items + i];
+        exclusive[i] = sum;
+        sum += counts[i];
       }
     }
-    valid = same("offsets", offsets, exclusive);
-
-    std::vector<int> shifted(tile_items), running(tile_items), largest(tile_items), largest_before(tile_items);
+    std::vector<int> shifted(tile_items);
+    std::vector<int> running(tile_items);
+    std::vector<int> largest(tile_items);
+    std::vector<int> largest_before(tile_items);
     int sum     = 0;
     int maximum = 0;
     for (int i = 0; i < tile_items; ++i)
@@ -129,9 +161,13 @@ int main()
       running[i] = sum;
       largest[i] = maximum;
     }
-    valid = valid && same("shifted", results, shifted) && same("running", results + tile_items, running)
-         && same("largest", results + 2 * tile_items, largest)
-         && same("largest_before", results + 3 * tile_items, largest_before);
+    const std::vector<int> first_32(exclusive.begin(), exclusive.begin() + 32);
+    valid = same("offsets", offsets, exclusive);
+    valid = valid && same("shifted", results, shifted);
+    valid = valid && same("running", results + tile_items, running);
+    valid = valid && same("largest", results + 2 * tile_items, largest);
+    valid = valid && same("largest_before", results + 3 * tile_items, largest_before);
+    valid = valid && same("small", small, first_32);
   }
   if (valid)
   {
@@ -142,6 +178,7 @@ int main()
     }
     std::cout << '\n';
   }
-  const bool freed = check(cudaFree(counts)) && check(cudaFree(offsets)) && check(cudaFree(results));
-  return freed && valid ? EXIT_SUCCESS : EXIT_FAILURE;
+  const bool freed      = check(cudaFree(counts)) && check(cudaFree(offsets));
+  const bool freed_rest = check(cudaFree(results)) && check(cudaFree(small));
+  return freed && freed_rest && valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }
