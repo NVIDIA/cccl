@@ -139,16 +139,6 @@ Select radix-digit capacity and direction, plus scan and bank settings.
 is the default.
 See :ref:`tile-radix-capacity` for resource limits on usable values.
 
-.. cpp:struct:: template<typename... Options> topk_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct topk_policy;
-
-An empty policy. Use ``topk_policy<>``; supplying any option is a compile-time
-error.
-
 .. cpp:struct:: template<typename... Options> histogram_policy
    :no-typesetting:
 
@@ -904,73 +894,6 @@ begin_bit + RadixBits)``. Signed keys have their sign bit flipped before
 extraction, matching CUB's radix sort ordering.
 Unsigned keys use their original bits.
 
-.. _tile-cpp-topk-declarations:
-
-Top-k selection
-~~~~~~~~~~~~~~~
-
-.. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> topk_max_keys( ct::tile<T, ct::shape<N>> keys, int k, topk_policy<> policy = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> topk_max_keys(ct::tile<T, ct::shape<N>> keys,
-                                           int k,
-                                           topk_policy<> policy = {}) noexcept;
-
-Select up to ``k`` of the largest keys. The output retains input capacity;
-only its first ``min(k, valid_items)`` positions are defined and their order
-is unspecified. The four numerical control forms below are available before
-the final optional policy.
-
-.. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> topk_min_keys( ct::tile<T, ct::shape<N>> keys, int k, topk_policy<> policy = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> topk_min_keys(ct::tile<T, ct::shape<N>> keys,
-                                           int k,
-                                           topk_policy<> policy = {}) noexcept;
-
-Select up to ``k`` of the smallest keys. The output retains input capacity;
-only its first ``min(k, valid_items)`` positions are defined and their order
-is unspecified. The four numerical control forms below are available before
-the final optional policy.
-
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_max_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> policy = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N, size_t ValueN>
-   topk_pair_result<KeyT, ValueT, N>
-   topk_max_pairs(ct::tile<KeyT, ct::shape<N>> keys,
-                  ct::tile<ValueT, ct::shape<ValueN>> values, int k,
-                  topk_policy<> policy = {}) noexcept;
-
-Select the largest ``k`` keys with associated payloads. The output retains input
-capacity; only its first ``min(k, valid_items)`` positions are defined and their
-order is unspecified. The four numerical-control forms below are available before the final
-optional policy. Pair results return keys first; input shapes must match.
-
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_min_pairs( ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> policy = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N, size_t ValueN>
-   topk_pair_result<KeyT, ValueT, N>
-   topk_min_pairs(ct::tile<KeyT, ct::shape<N>> keys,
-                  ct::tile<ValueT, ct::shape<ValueN>> values, int k,
-                  topk_policy<> policy = {}) noexcept;
-
-Select the smallest ``k`` keys with associated payloads. The output retains input
-capacity; only its first ``min(k, valid_items)`` positions are defined and their
-order is unspecified. The four numerical-control forms below are available before the final
-optional policy. Pair results return keys first; input shapes must match.
-
 Sorting controls
 ~~~~~~~~~~~~~~~~
 
@@ -993,41 +916,158 @@ bounds. Policies follow all controls. See :doc:`/tile/cpp/primitives/radix_sort_
 for signed and floating-point ordering and the distinction between rank
 and sort.
 
-TopK overloads
-~~~~~~~~~~~~~~
+.. _tile-cpp-topk-declarations:
+.. _tile-cpp-topk:
 
-Each of the four TopK functions accepts the following argument sequences
-after its data Tiles. These are call forms, not additional declarations:
+TopK
+~~~~
 
-.. code-block:: text
+A TopK selects the ``k`` largest or smallest keys of a tile, alone or each
+with a value. The :doc:`TopK page </tile/primitives/topk>` shows one in an
+explorer and in a tested kernel. ``topk_max_keys`` has the rules that the
+four functions share.
 
-   k, policy = {}
-   k, valid_items, policy = {}
-   k, begin_bit, end_bit, policy = {}
-   k, valid_items, begin_bit, end_bit, policy = {}
+These two calls select the 16 smallest keys of a tile of 256, then the
+``count`` largest of its first 193 keys. ``count`` is an ``int`` the kernel
+receives as an argument:
 
-All four numerical controls are ``int`` scalars; shape-one Tile controls
-are unsupported. Require ``0 <= k <= N`` and ``0 <= valid_items <= N`` and
-``0 <= begin_bit < end_bit <= key_bits``. Omitting ``valid_items`` uses
-``N``; omitting bit bounds selects the full key. Tied payload identity is
-unspecified. See :doc:`/tile/cpp/primitives/topk` for selected-prefix consumption.
+.. literalinclude:: ../../../tile/cpp/examples/primitives/topk.cu
+   :language: cpp
+   :start-after: tile-topk-calls-begin
+   :end-before: tile-topk-calls-end
+   :dedent: 2
+
+.. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> topk_max_keys(ct::tile<T, ct::shape<N>> keys, int k, topk_policy<> policy = {}) noexcept
+
+   Select the ``k`` largest keys of a tile.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 56 44
+
+      * - Call
+        - What takes part
+      * - ``topk_max_keys(keys, k)``
+        - Every key, compared whole.
+      * - ``topk_max_keys(keys, k, valid_items)``
+        - The first ``valid_items`` keys.
+      * - ``topk_max_keys(keys, k, begin_bit, end_bit)``
+        - Every key, compared by bits ``begin_bit`` to ``end_bit - 1``.
+      * - ``topk_max_keys(keys, k, valid_items, begin_bit, end_bit)``
+        - The first ``valid_items`` keys, compared by those bits.
+
+   Every form takes a ``topk_policy<>`` as its last argument, and the policy
+   changes nothing. Leave it out or write ``topk_policy<>{}``. A bare ``{}``
+   after ``k`` is read as a ``valid_items`` of 0, and the call then selects
+   nothing.
+
+   **keys** is a one-dimensional tile of ``N`` keys. ``N`` is a multiple of
+   the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
+   CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64 needs a
+   hint of 2 or 1, and a tile of 32 needs a hint of 1.
+
+   **k** is how many keys to select, from 0 to ``N``.
+
+   **valid_items** is how many keys take part, from 0 to ``N``. Only the
+   keys at positions 0 to ``valid_items - 1`` can be selected. All ``N``
+   take part in the forms without it.
+
+   **begin_bit** and **end_bit** compare the keys by bits ``begin_bit`` to
+   ``end_bit - 1`` only, counting from the lowest bit. ``begin_bit`` is at
+   least 0 and less than ``end_bit``, and ``end_bit`` is at most the width
+   of ``T`` in bits. The forms without them compare whole keys.
+
+   The four are ``int`` values, written in the source or computed while the
+   kernel runs. With a ``k`` the kernel receives as an argument, one
+   compiled kernel selects a different number of keys at each launch. A
+   one-element tile is converted first: ``static_cast<int>(count)`` takes a
+   tile of ``ct::shape<1>`` or ``ct::shape<>`` that is not ``const``.
+
+   The compiler checks none of the four values: ``topk_max_keys(keys, 300)``
+   on a tile of 256 keys compiles. A value outside its range stops the
+   kernel with a trap. ``cudaDeviceSynchronize`` then returns
+   ``unspecified launch failure``, and so does every later launch in the
+   same process.
+
+   The result has the shape and element type of ``keys``. Its first
+   ``min(k, valid_items)`` positions hold the selected keys, and the other
+   positions are undefined. ``ct::extract(result, ct::shape<16>{}, 0)``
+   takes the first 16 positions. ``keys`` keeps its values.
+
+   The order of the selected keys is not specified, and it changes with the
+   kernel's worker count. When equal keys compete for the last places, the
+   result still holds exactly ``min(k, valid_items)`` keys. A ``k`` larger
+   than ``valid_items`` selects every valid key. A ``k`` or a
+   ``valid_items`` of zero selects nothing, and no position of the result
+   is defined.
+
+   Floating-point keys are compared in numeric order, with ``-0.0`` equal
+   to ``+0.0``. A NaN whose sign bit is clear ranks above every other key,
+   and a NaN whose sign bit is set ranks below every other key.
+
+   ``begin_bit`` and ``end_bit`` count the bits of CUB's radix order. For an
+   unsigned key those are the key's own bits. A signed integer has its sign
+   bit flipped. A floating-point key has its sign bit flipped when that bit
+   is clear and every bit flipped when it is set, with ``-0.0`` taken as
+   ``+0.0``. Keys that agree on the compared bits count as equal.
+
+   A tile of fewer than 32 keys fails a ``static_assert``:
+   ``cuda::coop::tile TopK expects a positive tile size divisible by 32``.
+
+.. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> topk_min_keys(ct::tile<T, ct::shape<N>> keys, int k, topk_policy<> policy = {}) noexcept
+
+   Select the ``k`` smallest keys of a tile.
+
+   The same as ``topk_max_keys`` with the smallest keys in place of the
+   largest, in the same four forms.
+
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_max_pairs(ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> = {}) noexcept
+
+   Select the ``k`` largest keys of a tile, each with its value.
+
+   ``values`` holds one value for each key, such as the key's id. The
+   arguments after it are those of ``topk_max_keys``, in the same four
+   forms, from ``topk_max_pairs(keys, values, k)`` to
+   ``topk_max_pairs(keys, values, k, valid_items, begin_bit, end_bit)``.
+
+   **values** is a tile with the extent of ``keys``. Its element type can
+   differ from that of ``keys``. A different extent fails a
+   ``static_assert``: ``cuda::coop::tile TopK key and value tiles must have
+   matching extents``.
+
+   The result holds two tiles, the selected keys and then their values, and
+   a structured binding names them:
+   ``auto [top_keys, top_values] = topk_max_pairs(keys, values, 16);``. The
+   first ``min(k, valid_items)`` positions of each are defined. Position
+   ``i`` of the second holds the value that came with the key at position
+   ``i`` of the first. ``keys`` and ``values`` keep their values.
+
+   When equal keys compete for the last places, which of them are selected
+   is not specified. Each selected key comes with its own value, and no
+   input position is selected twice.
+
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_min_pairs(ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> = {}) noexcept
+
+   Select the ``k`` smallest keys of a tile, each with its value.
+
+   The same as ``topk_max_pairs`` with the smallest keys in place of the
+   largest.
+
+.. cpp:struct:: template<typename... Options> topk_policy
+
+   An empty policy, written ``topk_policy<>``. It has no options, and a
+   selection is the same with or without it.
+
+.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> topk_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
+
+   What ``topk_max_pairs`` and ``topk_min_pairs`` return: the selected keys,
+   then their values.
 
 Pair result types
 -----------------
 
 These aliases use ``cte::multi_outputs`` and support structured bindings.
 They describe returned Tile values; they do not allocate output arrays.
-
-.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> topk_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N>
-   using topk_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
-                                               ct::tile<ValueT, ct::shape<N>>>;
-
-Selected keys, then their payloads. Only the selected prefix is defined.
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> merge_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
    :no-typesetting:
@@ -1087,4 +1127,3 @@ Decoded values, then relative offsets within their runs.
    primitives/run_length_decode
    primitives/merge_sort
    primitives/radix_sort_rank
-   primitives/topk

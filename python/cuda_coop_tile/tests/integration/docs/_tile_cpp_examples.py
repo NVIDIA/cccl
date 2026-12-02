@@ -198,13 +198,6 @@ def primitive_case(name, block):
             "ranks": ranks,
         }
         pairs = [("ordered_keys", "ordered_values", 256, 256)]
-    elif name == "topk":
-        inputs = {"keys": ("int", keys), "values": ("int", values)}
-        sets = [
-            ("smallest", sorted(keys)[:16]),
-            ("best_keys", sorted(keys[:193], reverse=True)[:16]),
-        ]
-        pairs = [("best_keys", "best_values", 16, 193)]
     else:
         raise ValueError(name)
     outputs = {key: len(value) for key, value in expected.items()}
@@ -378,7 +371,6 @@ PAGE_EXAMPLES = (
     "merge_sort",
     "radix_sort_rank",
     "run_length_decode",
-    "topk",
 )
 
 

@@ -42,7 +42,7 @@ at the cutoff can yield different valid column indices.
 The merge kernel loads the 32 candidates into a 128-element tile with zero
 padding. ``valid_items=partial_scores.shape[1]`` excludes the 96 padded slots,
 including when every candidate score is negative. Only eight pairs per row
-reach the final output. The :doc:`TopK reference <primitives/topk>` specifies
+reach the final output. The :ref:`TopK reference <tile-python-topk>` specifies
 the valid prefix and tie behavior.
 
 Run the downloaded ``mma_topk.py`` in the same :doc:`environment <installation>`

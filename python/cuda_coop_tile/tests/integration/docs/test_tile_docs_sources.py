@@ -78,7 +78,6 @@ _INLINE_CODE_PAGES = frozenset(
         "cpp/primitives/merge_sort.rst",
         "cpp/primitives/radix_sort_rank.rst",
         "cpp/primitives/run_length_decode.rst",
-        "cpp/primitives/topk.rst",
         "python/installation.rst",
         "python/primitives/adjacent_discontinuity.rst",
         "python/primitives/exchange_shuffle.rst",
@@ -86,7 +85,6 @@ _INLINE_CODE_PAGES = frozenset(
         "python/primitives/merge_sort.rst",
         "python/primitives/radix_sort_rank.rst",
         "python/primitives/run_length_decode.rst",
-        "python/primitives/topk.rst",
         "python/programming.rst",
     }
 )
@@ -113,10 +111,6 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
         "shuffle_offset",
         "shuffle_rotate",
         "shuffle_up",
-        "topk_max_keys",
-        "topk_max_pairs",
-        "topk_min_keys",
-        "topk_min_pairs",
     }
 )
 
@@ -617,6 +611,8 @@ def test_pages_quote_what_the_examples_print() -> None:
     # A shared page quotes one line for both languages.
     python = example_output.PYTHON["scan"].strip("[]").replace(",", "")
     assert example_output.CPP["scan"].endswith(python)
+    ranked = example_output.PYTHON["topk"].rpartition("[")[2].strip("]")
+    assert example_output.CPP["topk"].endswith(ranked.replace(",", ""))
 
 
 def test_code_directives_name_a_known_language() -> None:

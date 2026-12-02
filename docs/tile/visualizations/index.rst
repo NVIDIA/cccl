@@ -81,10 +81,3 @@ Ordering and selection
    :doc:`C++ </tile/cpp/primitives/radix_sort_rank>`.
    See :cpp:class:`cub::BlockRadixSort` for sorting and :cpp:class:`cub::BlockRadixRank`
    for assigning each position a rank.
-
-.. figure:: topk.svg
-   :alt: Maximum and minimum TopK selection with a defined prefix and an unspecified tail.
-
-   Only the first ``min(k, valid_items)`` outputs are defined. Their order and
-   tied payload identity are unspecified. See :doc:`Python </tile/python/primitives/topk>` and
-   :doc:`C++ </tile/cpp/primitives/topk>`.

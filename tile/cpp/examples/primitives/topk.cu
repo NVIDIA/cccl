@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Keep the 16 largest scores of a tile with their ids, then select two other
-// ways.
+// Keep the 16 largest scores of a tile with their ids, select two other ways,
+// then sort a selection.
 
 #include <cuda/coop/tile.cuh>
 
@@ -57,6 +57,21 @@ __tile_global__ void variants_kernel(const int* scores, int count, int* smallest
   largest_view.store(largest_of_first, 0);
 }
 
+__tile_global__ void ranked_kernel(const int* scores, int* ranked)
+{
+  auto scores_span = ct::tensor_span{scores, ct::shape<tile_items>{}};
+  auto ranked_span = ct::tensor_span{ranked, ct::shape<16>{}};
+  auto keys_view   = ct::partition_view{scores_span, ct::shape<tile_items>{}};
+  auto output      = ct::partition_view{ranked_span, ct::shape<16>{}};
+
+  const auto keys = keys_view.load(0);
+  // tile-topk-sorted-begin
+  const auto top     = coop::topk_max_keys(keys, 16);
+  const auto ordered = coop::merge_sort_keys(top, cuda::std::greater<>{}, 16, -1);
+  // tile-topk-sorted-end
+  output.store(ct::extract(ordered, ct::shape<16>{}, 0), 0);
+}
+
 bool check(cudaError_t status)
 {
   if (status != cudaSuccess)
@@ -94,7 +109,8 @@ int main()
   int* best           = allocate(32);
   int* smallest       = allocate(tile_items);
   int* largest        = allocate(tile_items);
-  if (!scores || !ids || !best || !smallest || !largest)
+  int* ranked         = allocate(16);
+  if (!scores || !ids || !best || !smallest || !largest || !ranked)
   {
     return EXIT_FAILURE;
   }
@@ -112,6 +128,11 @@ int main()
     variants_kernel<<<1, 1>>>(scores, count, smallest, largest);
     valid = launched();
   }
+  if (valid)
+  {
+    ranked_kernel<<<1, 1>>>(scores, ranked);
+    valid = launched();
+  }
 
   std::vector<int> expected = sorted(scores, 193);
   expected.erase(expected.begin(), expected.end() - count);
@@ -125,6 +146,8 @@ int main()
     {
       valid = valid && ordered[i] == 240 + i && scores[best_ids[i]] == best_scores[i];
       valid = valid && sorted(smallest, 16)[i] == i;
+      // The sorted selection is in order, largest first.
+      valid = valid && ranked[i] == 255 - i;
     }
     valid = valid && sorted(largest, count) == expected;
     if (!valid)
@@ -144,10 +167,11 @@ int main()
     {
       std::cout << ' ' << value;
     }
-    std::cout << '\n';
+    std::cout << ", ranked begin " << ranked[0] << ' ' << ranked[1] << ' ' << ranked[2] << '\n';
   }
   bool freed = check(cudaFree(scores)) && check(cudaFree(ids));
   freed      = check(cudaFree(best)) && freed;
   freed      = check(cudaFree(smallest)) && check(cudaFree(largest)) && freed;
+  freed      = check(cudaFree(ranked)) && freed;
   return freed && valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }

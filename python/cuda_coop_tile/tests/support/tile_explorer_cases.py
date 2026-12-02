@@ -780,10 +780,391 @@ def _reduce_kernel(calls: list[str]) -> str:
     return "\n".join([*lines, "}"])
 
 
+# -- TopK ---------------------------------------------------------------------
+
+TOPK_KEYS = {
+    "distinct": [5, 2, 8, 1, 9, 3, 7, 4],
+    # Sorted: 1, 2, 4, 4, 7, 7, 8, 9. Selecting 3 or 5 of them stops between
+    # two equal keys.
+    "repeats": [4, 7, 8, 1, 9, 4, 7, 2],
+}
+TOPK_VALUES = [10, 20, 30, 40, 50, 60, 70, 80]
+# For each function: whether it selects the largest keys, and whether it
+# takes values.
+TOPK_FUNCTIONS = {
+    "topk_max_keys": (True, False),
+    "topk_min_keys": (False, False),
+    "topk_max_pairs": (True, True),
+    "topk_min_pairs": (False, True),
+}
+# Every undefined position is drawn in one color, the explorer's gray, so it
+# does not look like the key drawn in that color above it.
+TOPK_UNDEFINED_COLOR = 7
+TOPK_CAPTION = (
+    "Eight keys are drawn to keep the picture small. The first kernel below "
+    "selects from tiles of 256 keys. The call does not fix the order of the "
+    "selected keys, so the picture shows one result it may return. Select a "
+    "value to inspect it. Arrow keys move between values."
+)
+
+
+def _topk_options(settings: dict[str, str]):
+    """The keys, ``k`` and ``valid_items`` of one setting of the controls."""
+    valid = settings["valid_items"]
+    return (
+        TOPK_KEYS[settings["keys"]],
+        int(settings["k"]),
+        None if valid == NOT_PASSED else int(valid),
+    )
+
+
+def _topk_drawn(keys, k, largest, valid) -> tuple[list[int], int | None]:
+    """The positions of one result a TopK may return, in the order drawn.
+
+    Returns those positions and, when two equal keys compete for the last
+    place, the position that was left out. The earlier of the two is drawn.
+    The order drawn is neither sorted nor the order of the keys, because the
+    primitive promises neither.
+    """
+    part = range(len(keys) if valid is None else valid)
+    count = min(k, len(part))
+    ranked = sorted(part, key=lambda p: (-keys[p] if largest else keys[p], p))
+    picked = sorted(ranked[:count])
+    drawn = picked[1:] + picked[:1]
+    selected = sorted(keys[position] for position in drawn)
+    assert selected == tile_reference.topk(
+        keys, k=k, largest=largest, valid_items=valid
+    )
+    cutoff = keys[ranked[count - 1]]
+    left_out = [p for p in ranked[count:] if keys[p] == cutoff]
+    # The sentences below say "either", so a tie is between two keys.
+    assert len(left_out) <= 1
+    assert sum(keys[p] == cutoff for p in picked) == 1 or not left_out
+    return drawn, (left_out[0] if left_out else None)
+
+
+def _topk_selection(k, largest, valid) -> str:
+    """The keys a call selects, in words."""
+    word = "largest" if largest else "smallest"
+    if valid is not None and k >= valid:
+        return f"all of the first {valid} keys"
+    amount = f"the {word}" if k == 1 else f"the {k} {word}"
+    if valid is None:
+        return f"{amount} key" if k == 1 else f"{amount} keys"
+    return f"{amount} of the first {valid} keys"
+
+
+def _topk_detail(k, largest, valid, pairs) -> str:
+    count = k if valid is None else min(k, valid)
+    word = "largest" if largest else "smallest"
+    if valid is None:
+        detail = f"The call selects {_topk_selection(k, largest, valid)}."
+    elif k >= valid:
+        detail = (
+            f"Only the first {valid} keys take part. k is {k}, so the call "
+            f"selects all {valid}."
+        )
+    else:
+        amount = f"the {word}" if k == 1 else f"the {k} {word}"
+        detail = (
+            f"Only the first {valid} keys take part. The call selects "
+            f"{amount} of them."
+        )
+    if count == 1:
+        detail += " Position 0 of the result holds it."
+    else:
+        detail += (
+            f" The first {count} positions of the result hold them, in an "
+            "order the call does not fix."
+        )
+    detail += " The other positions are undefined."
+    if pairs:
+        detail += (
+            " Each selected key keeps its value: result_values holds it at "
+            "the position of its key."
+        )
+    return detail
+
+
+def _topk_calls(function, k, valid, pairs) -> list[dict[str, str]]:
+    tiles = ["keys", "values"] if pairs else ["keys"]
+    python = [*tiles, f"k={k}"]
+    cpp = [*tiles, str(k)]
+    if valid is not None:
+        python.append(f"valid_items={valid}")
+        cpp.append(str(valid))
+    names = "result, result_values" if pairs else "result"
+    declared = "auto [result, result_values]" if pairs else "auto result"
+    return [
+        {
+            "language": "Python",
+            "text": f"{names} = coop.{function}({', '.join(python)})",
+        },
+        {
+            "language": "C++",
+            "text": f"{declared} = coop::{function}({', '.join(cpp)});",
+        },
+    ]
+
+
+def _topk_case(function: str, settings: dict[str, str]) -> dict:
+    largest, pairs = TOPK_FUNCTIONS[function]
+    keys, k, valid = _topk_options(settings)
+    drawn, left_out = _topk_drawn(keys, k, largest, valid)
+    count = len(drawn)
+    part = len(keys) if valid is None else valid
+    selection = _topk_selection(k, largest, valid)
+    # The selected position whose key equals the one left out.
+    kept = None
+    if left_out is not None:
+        kept = next(p for p in drawn if keys[p] == keys[left_out])
+
+    def tie(position: int) -> str:
+        other = left_out if position == kept else kept
+        return (
+            f"keys[{position}] is {keys[position]}, the same as "
+            f"keys[{other}]. Only one of the two fits, and the call may "
+            f"select either. This result holds keys[{kept}]."
+        )
+
+    def key_cell(position: int) -> dict:
+        key = keys[position]
+        if position >= part:
+            return {
+                "v": key,
+                "m": True,
+                "e": (
+                    f"keys[{position}] is {key}. valid_items={valid} leaves "
+                    f"position {position} out."
+                ),
+            }
+        if position in (kept, left_out):
+            cell = {"v": key, "e": tie(position)}
+        elif position not in drawn:
+            cell = {
+                "v": key,
+                "e": f"keys[{position}] is {key}. It is not selected.",
+            }
+        elif count == part:
+            sentence = (
+                f"keys[{position}] is {key}. The call selects {selection}."
+            )
+            cell = {"v": key, "e": sentence}
+        elif count == 1:
+            cell = {"v": key, "e": f"keys[{position}] is {key}, {selection}."}
+        else:
+            cell = {
+                "v": key,
+                "e": f"keys[{position}] is {key}, one of {selection}.",
+            }
+        if position not in drawn:
+            cell["m"] = True
+        return cell
+
+    def value_cell(position: int) -> dict:
+        value = TOPK_VALUES[position]
+        start = f"values[{position}] is {value}, the value of keys[{position}]"
+        if position in drawn:
+            return {
+                "v": value,
+                "e": f"{start}. It goes into the result with its key.",
+            }
+        return {"v": value, "m": True, "e": f"{start}, which is not selected."}
+
+    only = (
+        "Only result[0] holds a selected key."
+        if count == 1
+        else f"Only the first {count} positions hold selected keys."
+    )
+
+    def result_cell(index: int) -> dict:
+        if index >= count:
+            return {
+                "v": "?",
+                "m": True,
+                "c": TOPK_UNDEFINED_COLOR,
+                "e": f"result[{index}] is undefined. {only}",
+            }
+        position = drawn[index]
+        sentence = (
+            f"result[{index}] is {keys[position]}, from keys[{position}]."
+        )
+        if position == kept:
+            sentence += (
+                f" keys[{left_out}] is also {keys[position]}, and the call "
+                "may select either."
+            )
+        return {"v": keys[position], "f": ["keys", position], "e": sentence}
+
+    def result_value_cell(index: int) -> dict:
+        if index >= count:
+            return {
+                "v": "?",
+                "m": True,
+                "c": TOPK_UNDEFINED_COLOR,
+                "e": (
+                    f"result_values[{index}] is undefined, as "
+                    f"result[{index}] is."
+                ),
+            }
+        position = drawn[index]
+        return {
+            "v": TOPK_VALUES[position],
+            "f": ["values", position],
+            "e": (
+                f"result_values[{index}] is {TOPK_VALUES[position]}, from "
+                f"values[{position}]. It is the value of result[{index}]."
+            ),
+        }
+
+    positions = range(len(keys))
+    layout = {"count": len(keys), "align": "start"}
+    names = ["keys", "result"]
+    cells = {
+        "keys": [key_cell(position) for position in positions],
+        "result": [result_cell(index) for index in positions],
+    }
+    if pairs:
+        names = ["keys", "values", "result", "result_values"]
+        cells["values"] = [value_cell(position) for position in positions]
+        cells["result_values"] = [
+            result_value_cell(index) for index in positions
+        ]
+    summary = " ".join(
+        f"{name}: {', '.join(str(cell['v']) for cell in cells[name])}."
+        for name in names
+        if name.startswith("result")
+    )
+    case = {
+        "rows": [{"id": name, "label": name, **layout} for name in names],
+        "frames": [
+            {
+                "label": "Result",
+                "description": "Select a result to see the key it came from.",
+                "cells": cells,
+            }
+        ],
+        "detail": _topk_detail(k, largest, valid, pairs),
+        "summary": summary,
+        "call": _topk_calls(function, k, valid, pairs),
+        "selected": "result:0",
+    }
+    if left_out is not None:
+        first, second = sorted((kept, left_out))
+        case["notes"] = [
+            f"keys[{first}] and keys[{second}] are both {keys[kept]}, and "
+            "only one of them fits. The call may select either."
+        ]
+    return case
+
+
+def topk_table() -> dict:
+    table = {
+        "family": "topk",
+        "title": "Select keys from a tile",
+        "eyebrow": "The k largest or smallest keys, alone or with values",
+        "default_function": "topk_max_pairs",
+        "reference": list(TOPK_FUNCTIONS),
+        "functions": [
+            {
+                "id": "topk_max_keys",
+                "label": "topk_max_keys",
+                "tag": "The k largest keys",
+            },
+            {
+                "id": "topk_min_keys",
+                "label": "topk_min_keys",
+                "tag": "The k smallest keys",
+            },
+            {
+                "id": "topk_max_pairs",
+                "label": "topk_max_pairs",
+                "tag": "The k largest keys, each with its value",
+            },
+            {
+                "id": "topk_min_pairs",
+                "label": "topk_min_pairs",
+                "tag": "The k smallest keys, each with its value",
+            },
+        ],
+        "controls": [
+            {
+                "id": "k",
+                "label": "k (number or runtime value)",
+                "default": "3",
+                "choices": [_choice(1), _choice(3), _choice(5)],
+            },
+            {
+                "id": "valid_items",
+                "label": "valid_items (number or runtime value)",
+                "default": NOT_PASSED,
+                "choices": [
+                    _choice(NOT_PASSED, "not passed: every key"),
+                    _choice(5),
+                    _choice(3),
+                ],
+            },
+            {
+                "id": "keys",
+                "label": "Keys (example data)",
+                "default": "distinct",
+                "choices": [
+                    _choice("distinct", "Eight different keys"),
+                    _choice("repeats", "Keys that repeat"),
+                ],
+            },
+        ],
+        "caption": TOPK_CAPTION,
+        "cases": {},
+    }
+    for function in TOPK_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _topk_case(
+                function, settings
+            )
+    return table
+
+
+def _topk_kernel(calls: list[str]) -> str:
+    """A kernel that makes each TopK call on tiles of 256 ``int``."""
+    lines = [
+        "// The calls of the TopK explorer, each on tiles of 256 int. A call",
+        "// that returns keys and values stores both.",
+        "__tile_global__ void topk_calls(const int* key_source, "
+        "const int* value_source, int* results)",
+        "{",
+        "  auto key_span     = ct::tensor_span{key_source, ct::shape<256>{}};",
+        "  auto value_span   = ct::tensor_span{value_source, "
+        "ct::shape<256>{}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{len(calls) * 512}>{{}}}};",
+        "  auto output       = ct::partition_view{results_span, "
+        "ct::shape<256>{}};",
+        "  const auto keys   = ct::partition_view{key_span, "
+        "ct::shape<256>{}}.load(0);",
+        "  const auto values = ct::partition_view{value_span, "
+        "ct::shape<256>{}}.load(0);",
+    ]
+    for index, call in enumerate(calls):
+        lines += [
+            "  {",
+            f"    {call}",
+            f"    output.store(result, {2 * index});",
+        ]
+        if "result_values" in call:
+            lines.append(f"    output.store(result_values, {2 * index + 1});")
+        lines.append("  }")
+    return "\n".join([*lines, "}"])
+
+
 # -- Files --------------------------------------------------------------------
 
-TABLES = {"scan": scan_table, "reduce": reduce_table}
-CPP_KERNELS = {"scan": _scan_kernel, "reduce": _reduce_kernel}
+TABLES = {"scan": scan_table, "reduce": reduce_table, "topk": topk_table}
+CPP_KERNELS = {
+    "scan": _scan_kernel,
+    "reduce": _reduce_kernel,
+    "topk": _topk_kernel,
+}
 
 CPP_HEADER = """\
 // Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
