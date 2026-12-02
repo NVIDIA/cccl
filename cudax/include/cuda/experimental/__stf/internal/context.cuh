@@ -890,6 +890,35 @@ public:
     };
   }
 
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  _CCCL_HOST_API bool allows_blocking_resources() const
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[](auto& self) {
+      return self.allows_blocking_resources();
+    };
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  _CCCL_HOST_API void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[allowed_by_receiver](auto& self) {
+      self.forward_blocking_resources(allowed_by_receiver);
+    };
+  }
+
+  //! Take the blocking resources of \p other (e.g. a scope that must not block) and merge them
+  //! into this context; the other resources stay in \p other.
+  _CCCL_HOST_API void import_blocking_resources_from(context& other)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    auto blocking = other.payload->*[](auto& self) {
+      return self.export_blocking_resources();
+    };
+    import_resources(::cuda::std::move(blocking));
+  }
+
   //! Take all resources from \p other (e.g. a nested context) and merge them into this context.
   //! \p other will have no resources after this call.
   _CCCL_HOST_API void import_resources_from(context& other)
