@@ -88,10 +88,9 @@ Can Run Length Decode be called from Python?
 
 Use ``coop.run_length_decode(run_values, run_lengths, decoded_items=256)``
 to return 256 decoded positions. For each value's offset within its run,
-use ``coop.run_length_decode_with_offsets``. The references illustrate a
-window that starts partway through a run in
-:doc:`Python </tile/python/primitives/run_length_decode>` and
-:doc:`C++ </tile/cpp/primitives/run_length_decode>`.
+use ``coop.run_length_decode_with_offsets``. The
+:doc:`Run-length decode page </tile/primitives/run_length_decode>`
+illustrates a window that starts partway through a run.
 
 How do Tile calls compare with CUB block primitives?
 ----------------------------------------------------

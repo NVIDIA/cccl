@@ -2018,7 +2018,600 @@ CPP_KERNELS["histogram"] = _histogram_kernel
 
 # -- Run-length decode --------------------------------------------------------
 
-# The run_length_decode section goes here.
+# The explorer draws the shapes of the first kernel on the page: tiles of 128
+# runs and a result of 256 positions.
+RUN_LENGTH_DECODE_RUN_ITEMS = 128
+RUN_LENGTH_DECODE_ITEMS = 256
+# The drawn run lengths are uint32. A position that holds no item gets the
+# largest uint32 as its offset, which is too long to draw in a cell.
+RUN_LENGTH_DECODE_LENGTH_BITS = 32
+RUN_LENGTH_DECODE_HIGHEST = 2**RUN_LENGTH_DECODE_LENGTH_BITS - 1
+RUN_LENGTH_DECODE_HIGHEST_LABEL = "max"
+# The first runs of each choice of example data. The other runs of a tile
+# have length 0 and the value 0.
+RUN_LENGTH_DECODE_RUNS = {
+    "three": ([7, 4, 9], [3, 1, 2]),
+    # Two neighboring runs of one value, and a run whose value is 0.
+    "repeats": ([5, 5, 0], [2, 3, 1]),
+    # 259 items, three more than a result holds.
+    "long": ([3, 8], [255, 4]),
+}
+# For each function: whether it returns the offsets as well.
+RUN_LENGTH_DECODE_FUNCTIONS = {
+    "run_length_decode": False,
+    "run_length_decode_with_offsets": True,
+}
+# A tile is drawn as its first six positions, a gap and its last position.
+# A sequence of up to nine items is drawn whole. A longer one is drawn as two
+# rows that are no wider than a tile, so that the picture fits a narrow
+# screen: its first eight items and a gap, then its last four items. Those
+# are the items the drawn positions of a result hold.
+RUN_LENGTH_DECODE_TILE_ENDS = (6, 1)
+RUN_LENGTH_DECODE_SEQUENCE_ENDS = (8, 4)
+RUN_LENGTH_DECODE_SEQUENCE_END_LABEL = "sequence, last items"
+# A run of length zero and a position without an item are drawn in the
+# explorer's gray, so they do not take the color of a run.
+RUN_LENGTH_DECODE_GRAY = 7
+RUN_LENGTH_DECODE_CAPTION = (
+    "The run tiles hold 128 runs and a result has 256 positions, as in the "
+    "first kernel below. Each is drawn as its first six positions and its "
+    "last. The sequence is what the runs stand for, and a call returns one "
+    "window of it. Select a value to inspect it. Arrow keys move between "
+    "values."
+)
+
+
+def _rld_options(settings: dict[str, str]):
+    """The run tiles and the offset of one setting of the controls.
+
+    The offset is ``None`` when the call does not pass it.
+    """
+    values, lengths = RUN_LENGTH_DECODE_RUNS[settings["runs"]]
+    empty = [0] * (RUN_LENGTH_DECODE_RUN_ITEMS - len(values))
+    offset = settings["decoded_window_offset"]
+    return (
+        [*values, *empty],
+        [*lengths, *empty],
+        None if offset == NOT_PASSED else int(offset),
+    )
+
+
+def _rld_drawn(count: int, ends: tuple[int, int]) -> list[int | None]:
+    """The positions of a row that are drawn, with ``None`` for a gap."""
+    head, tail = ends
+    if count <= head + tail + 1:
+        return list(range(count))
+    return [*range(head), None, *range(count - tail, count)]
+
+
+def _rld_row(name: str, drawn: list[int | None], label: str = "") -> dict:
+    return {
+        "id": name,
+        "label": label or name,
+        "count": len(drawn),
+        "align": "start",
+        "addresses": ["..." if at is None else at for at in drawn],
+    }
+
+
+def _rld_sequence_rows(total: int) -> list[tuple[str, str, list[int | None]]]:
+    """The rows that draw a sequence of ``total`` items: the id of each, its
+    label and the items it draws, with ``None`` for a gap."""
+    head, tail = RUN_LENGTH_DECODE_SEQUENCE_ENDS
+    if total <= head + 1:
+        return [("sequence", "sequence", list(range(total)))]
+    last = list(range(max(head, total - tail), total))
+    gap = [None] if last[0] > head else []
+    return [
+        ("sequence", "sequence", [*range(head), *gap]),
+        ("sequence_end", RUN_LENGTH_DECODE_SEQUENCE_END_LABEL, last),
+    ]
+
+
+def _rld_count(number: int, noun: str) -> str:
+    return f"one {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def _rld_listed(values: list) -> str:
+    """A list in words: a stretch of eight or more that repeats or counts is
+    named."""
+    parts = []
+    index = 0
+    while index < len(values):
+        same = counting = index + 1
+        while same < len(values) and values[same] == values[index]:
+            same += 1
+        while (
+            counting < len(values)
+            and isinstance(values[index], int)
+            and values[counting] == values[index] + counting - index
+        ):
+            counting += 1
+        if same - index >= 8:
+            parts.append(f"{values[index]} repeated {same - index} times")
+            index = same
+        elif counting - index >= 8:
+            parts.append(f"{values[index]} to {values[counting - 1]}")
+            index = counting
+        else:
+            parts.append(str(values[index]))
+            index += 1
+    return ", ".join(parts)
+
+
+def _rld_detail(run_values, run_lengths, offset, with_offsets) -> str:
+    items = RUN_LENGTH_DECODE_ITEMS
+    total = tile_reference.run_length_starts(run_lengths)[-1]
+    runs = [(value, n) for value, n in zip(run_values, run_lengths) if n]
+    if total <= RUN_LENGTH_DECODE_SEQUENCE_ENDS[0]:
+        listed = ", ".join(str(value) for value, n in runs for _ in range(n))
+    else:
+        listed = ", then ".join(
+            f"{value} once" if n == 1 else f"{value} repeated {n} times"
+            for value, n in runs
+        )
+    detail = f"The runs expand to a sequence of {total} items: {listed}."
+    start = 0 if offset is None else offset
+    held = min(items, max(total - start, 0))
+    if not held:
+        return detail + (
+            f" decoded_window_offset={offset} starts the result past the "
+            f"last item, sequence[{total - 1}], so all {items} positions of "
+            "the result hold 0."
+            + (
+                f" Every offset is {RUN_LENGTH_DECODE_HIGHEST}, the largest "
+                "uint32, drawn as max."
+                if with_offsets
+                else ""
+            )
+        )
+    if offset is None:
+        detail += (
+            " decoded_window_offset is not passed, so the result starts at "
+            "sequence[0]."
+        )
+    else:
+        detail += (
+            f" decoded_window_offset={offset} starts the result at "
+            f"sequence[{offset}]."
+        )
+    detail += f" decoded_items={items} gives the result {items} positions"
+    left = total - start - items
+    if left > 0:
+        after = (
+            "The item after that is"
+            if left == 1
+            else f"The {left} items after that are"
+        )
+        them = "it" if left == 1 else "them"
+        detail += (
+            f", so it ends at sequence[{start + items - 1}]. {after} left "
+            f"out: a call with decoded_window_offset={start + items} "
+            f"returns {them}."
+        )
+    elif held == items:
+        detail += ", one for each item."
+    else:
+        first = "sequence[0]" if offset is None else f"sequence[{offset}]"
+        filled = "position 0" if held == 1 else f"positions 0 to {held - 1}"
+        fill = "fills" if held == 1 else "fill"
+        detail += (
+            f": the {_rld_count(held, 'item')} from {first} on {fill} "
+            f"{filled}, and the other {items - held} hold 0."
+        )
+    if with_offsets:
+        detail += (
+            " offsets holds how far each item is from the first item of "
+            "its run."
+        )
+        if held < items:
+            detail += (
+                " A position without an item gets "
+                f"{RUN_LENGTH_DECODE_HIGHEST}, the largest uint32, drawn as "
+                "max."
+            )
+    return detail
+
+
+def _rld_calls(function, offset, with_offsets) -> list[dict[str, str]]:
+    items = RUN_LENGTH_DECODE_ITEMS
+    python = ["run_values", "run_lengths", f"decoded_items={items}"]
+    cpp = ["run_values", "run_lengths"]
+    if offset is not None:
+        python.append(f"decoded_window_offset={offset}")
+        cpp.append(str(offset))
+    names = "values, offsets" if with_offsets else "values"
+    declared = "auto [values, offsets]" if with_offsets else "auto values"
+    return [
+        {
+            "language": "Python",
+            "text": f"{names} = coop.{function}({', '.join(python)})",
+        },
+        {
+            "language": "C++",
+            "text": (
+                f"{declared} = coop::{function}<{items}>({', '.join(cpp)});"
+            ),
+        },
+    ]
+
+
+def _rld_case(function: str, settings: dict[str, str]) -> dict:
+    with_offsets = RUN_LENGTH_DECODE_FUNCTIONS[function]
+    run_values, run_lengths, offset = _rld_options(settings)
+    start = 0 if offset is None else offset
+    items = RUN_LENGTH_DECODE_ITEMS
+    starts = tile_reference.run_length_starts(run_lengths)
+    total = starts[-1]
+    # The whole sequence with the offset of each item, then the result.
+    sequence, places = tile_reference.run_length_decode_with_offsets(
+        run_values, run_lengths, decoded_items=total
+    )
+    values, offsets = tile_reference.run_length_decode_with_offsets(
+        run_values,
+        run_lengths,
+        decoded_items=items,
+        decoded_window_offset=start,
+        length_bits=RUN_LENGTH_DECODE_LENGTH_BITS,
+    )
+    run_of = [run for run, n in enumerate(run_lengths) for _ in range(n)]
+
+    run_drawn = _rld_drawn(len(run_values), RUN_LENGTH_DECODE_TILE_ENDS)
+    result_drawn = _rld_drawn(items, RUN_LENGTH_DECODE_TILE_ENDS)
+    sequence_rows = _rld_sequence_rows(total)
+    # Where a run and an item are drawn, the item as its row and its place
+    # in that row. A lookup fails when a value that is drawn comes from one
+    # that is not.
+    run_at = {run: at for at, run in enumerate(run_drawn) if run is not None}
+    item_at = {
+        item: (row, at)
+        for row, _, drawn in sequence_rows
+        for at, item in enumerate(drawn)
+        if item is not None
+    }
+
+    def run_value_cell(run: int) -> dict:
+        value, length = run_values[run], run_lengths[run]
+        if not length:
+            return {
+                "v": value,
+                "m": True,
+                "c": RUN_LENGTH_DECODE_GRAY,
+                "e": (
+                    f"run_values[{run}] is {value}. Run {run} has length "
+                    "0, so this value is not in the sequence."
+                ),
+            }
+        return {
+            "v": value,
+            "c": run,
+            "e": (
+                f"run_values[{run}] is {value}, the value of run {run}. "
+                f"The run has {_rld_count(length, 'item')}."
+            ),
+        }
+
+    def run_length_cell(run: int) -> dict:
+        length = run_lengths[run]
+        if not length:
+            return {
+                "v": 0,
+                "m": True,
+                "c": RUN_LENGTH_DECODE_GRAY,
+                "e": (
+                    f"run_lengths[{run}] is 0: run {run} adds nothing to "
+                    "the sequence."
+                ),
+            }
+        first = starts[run]
+        span = f"sequence[{first}]"
+        if length > 1:
+            span += f" to sequence[{first + length - 1}]"
+        return {
+            "v": length,
+            "c": run,
+            "e": (
+                f"run_lengths[{run}] is {length}: run {run} fills {span} "
+                f"with run_values[{run}]."
+            ),
+        }
+
+    def item_cell(item: int) -> dict:
+        run = run_of[item]
+        length = run_lengths[run]
+        copies = (
+            "the one copy" if length == 1 else f"one of the {length} copies"
+        )
+        sentence = (
+            f"sequence[{item}] is {sequence[item]}, {copies} of "
+            f"run_values[{run}] that run_lengths[{run}] asks for."
+        )
+        if with_offsets and places[item]:
+            sentence += (
+                f" Run {run} starts at sequence[{starts[run]}], so its "
+                f"offset is {places[item]}."
+            )
+        elif with_offsets:
+            sentence += (
+                f" It is the first item of run {run}, so its offset is 0."
+            )
+        position = item - start
+        cell = {
+            "v": sequence[item],
+            "c": run,
+            "u": [["run_values", run_at[run]], ["run_lengths", run_at[run]]],
+        }
+        if position < 0:
+            cell["m"] = True
+            sentence += (
+                f" The result starts at sequence[{start}], so this item is "
+                "left out."
+            )
+        elif position >= items:
+            cell["m"] = True
+            sentence += (
+                f" The result ends at sequence[{start + items - 1}], so "
+                "this item is left out."
+            )
+        elif with_offsets:
+            sentence += (
+                f" It goes to values[{position}], and its offset to "
+                f"offsets[{position}]."
+            )
+        else:
+            sentence += f" It goes to values[{position}]."
+        return {**cell, "e": sentence}
+
+    def value_cell(position: int) -> dict:
+        item = start + position
+        if item >= total:
+            return {
+                "v": 0,
+                "c": RUN_LENGTH_DECODE_GRAY,
+                "e": (
+                    f"values[{position}] is 0: sequence[{item}] is past the "
+                    "end of the sequence, which has "
+                    f"{_rld_count(total, 'item')}."
+                ),
+            }
+        value = values[position]
+        sentence = f"values[{position}] is {value}, from sequence[{item}]"
+        if offset is None:
+            sentence += "."
+        else:
+            sentence += (
+                f": position {position} holds item {offset} + {position}."
+            )
+        if value == 0:
+            sentence += f" This 0 is the value of run {run_of[item]}."
+        return {
+            "v": value,
+            "c": run_of[item],
+            "f": list(item_at[item]),
+            "e": sentence,
+        }
+
+    def offset_cell(position: int) -> dict:
+        item = start + position
+        if item >= total:
+            return {
+                "v": RUN_LENGTH_DECODE_HIGHEST_LABEL,
+                "c": RUN_LENGTH_DECODE_GRAY,
+                "e": (
+                    f"offsets[{position}] is {RUN_LENGTH_DECODE_HIGHEST}, "
+                    f"drawn as {RUN_LENGTH_DECODE_HIGHEST_LABEL}. It is the "
+                    "largest uint32 and marks a position that holds no item."
+                ),
+            }
+        run = run_of[item]
+        first = starts[run]
+        if item == first:
+            why = f"sequence[{item}], where run {run} starts."
+            used = [item]
+        else:
+            why = (
+                f"sequence[{item}], and run {run} starts at sequence[{first}]."
+            )
+            used = [first, item]
+        return {
+            "v": offsets[position],
+            "c": run,
+            "u": [list(item_at[index]) for index in used],
+            "e": (
+                f"offsets[{position}] is {offsets[position]}: "
+                f"values[{position}] is {why}"
+            ),
+        }
+
+    def cells(drawn, build) -> list:
+        return [None if at is None else build(at) for at in drawn]
+
+    frame = {
+        "run_values": cells(run_drawn, run_value_cell),
+        "run_lengths": cells(run_drawn, run_length_cell),
+        **{row: cells(drawn, item_cell) for row, _, drawn in sequence_rows},
+        "values": cells(result_drawn, value_cell),
+    }
+    rows = [
+        _rld_row("run_values", run_drawn),
+        _rld_row("run_lengths", run_drawn),
+        *(_rld_row(row, drawn, label) for row, label, drawn in sequence_rows),
+        _rld_row("values", result_drawn),
+    ]
+    summary = f"values: {_rld_listed(values)}."
+    if with_offsets:
+        frame["offsets"] = cells(result_drawn, offset_cell)
+        rows.append(_rld_row("offsets", result_drawn))
+        summary += f" offsets: {_rld_listed(offsets)}."
+
+    case = {
+        "rows": rows,
+        "frames": [
+            {
+                "label": "Result",
+                "description": (
+                    "Select a result to see the item it holds, or an item "
+                    "to see its run."
+                ),
+                "cells": frame,
+            }
+        ],
+        "detail": _rld_detail(run_values, run_lengths, offset, with_offsets),
+        "summary": summary,
+        "call": _rld_calls(function, offset, with_offsets),
+        # The first selection shows where the result starts in the sequence.
+        "selected": "values:0",
+    }
+    notes = _rld_notes(
+        run_lengths, values, offsets, start, with_offsets, result_drawn
+    )
+    if notes:
+        case["notes"] = notes
+    return case
+
+
+def _rld_notes(
+    run_lengths, values, offsets, start, with_offsets, drawn
+) -> list[str]:
+    """What the example data shows that the drawing alone does not say.
+
+    ``drawn`` lists the positions of the result that are drawn.
+    """
+    starts = tile_reference.run_length_starts(run_lengths)
+    total = starts[-1]
+    held = min(len(values), max(total - start, 0))
+    notes = []
+    # Two neighboring runs of one value, both in the result.
+    if with_offsets and held and start == 0:
+        for run in range(1, len(run_lengths)):
+            first = starts[run]
+            if (
+                run_lengths[run]
+                and first < held
+                and values[first] == values[first - 1]
+            ):
+                notes.append(
+                    f"Runs {run - 1} and {run} hold the same value and stay "
+                    "two runs: the offsets start again from 0 at position "
+                    f"{first}."
+                )
+    # A run value of 0 next to a position that holds no item, both drawn.
+    last = held - 1
+    after = [at for at in drawn if at is not None and at >= held]
+    if after and last in drawn and values[last] == 0:
+        empty = after[0]
+        if with_offsets:
+            notes.append(
+                f"values[{last}] and values[{empty}] are both 0. "
+                f"offsets[{last}] is {offsets[last]} and offsets[{empty}] "
+                f"is {RUN_LENGTH_DECODE_HIGHEST_LABEL}, so values[{last}] "
+                f"holds an item and values[{empty}] holds none."
+            )
+        else:
+            notes.append(
+                f"values[{last}] is a run value of 0, and values[{empty}] "
+                "is 0 because it holds no item. "
+                "run_length_decode_with_offsets tells the two apart."
+            )
+    return notes
+
+
+def run_length_decode_table() -> dict:
+    table = {
+        "family": "run_length_decode",
+        "title": "Decode runs",
+        "eyebrow": "A window of the values that runs stand for",
+        "default_function": "run_length_decode",
+        "reference": list(RUN_LENGTH_DECODE_FUNCTIONS),
+        "functions": [
+            {
+                "id": "run_length_decode",
+                "label": "run_length_decode",
+                "tag": "The values of a window",
+            },
+            {
+                "id": "run_length_decode_with_offsets",
+                "label": "run_length_decode_with_offsets",
+                "tag": "The values, and how far each is into its run",
+            },
+        ],
+        "controls": [
+            {
+                "id": "decoded_window_offset",
+                "label": "decoded_window_offset (number or runtime value)",
+                "default": "2",
+                "choices": [
+                    _choice(NOT_PASSED, "not passed: from the first item"),
+                    _choice(2),
+                    _choice(RUN_LENGTH_DECODE_ITEMS),
+                ],
+            },
+            {
+                "id": "runs",
+                "label": "Runs (example data)",
+                "default": "three",
+                "choices": [
+                    _choice("three", "Three runs"),
+                    _choice("repeats", "Runs with the values 5, 5 and 0"),
+                    _choice("long", "259 items, more than a result holds"),
+                ],
+            },
+        ],
+        "caption": RUN_LENGTH_DECODE_CAPTION,
+        "cases": {},
+    }
+    for function in RUN_LENGTH_DECODE_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _rld_case(
+                function, settings
+            )
+    return table
+
+
+def _run_length_decode_kernel(calls: list[str]) -> str:
+    """A kernel that makes each Run-length decode call on tiles of 128 runs."""
+    runs = RUN_LENGTH_DECODE_RUN_ITEMS
+    items = RUN_LENGTH_DECODE_ITEMS
+    lines = [
+        "// The calls of the Run-length decode explorer, each on 128 runs of "
+        "int",
+        "// with unsigned int lengths. A call that returns offsets stores "
+        "them too.",
+        "__tile_global__ void run_length_decode_calls(",
+        "  const int* value_source, const unsigned int* length_source, "
+        "int* results, unsigned int* result_offsets)",
+        "{",
+        "  auto value_span   = ct::tensor_span{value_source, "
+        f"ct::shape<{runs}>{{}}}};",
+        "  auto length_span  = ct::tensor_span{length_source, "
+        f"ct::shape<{runs}>{{}}}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{len(calls) * items}>{{}}}};",
+        "  auto offsets_span = ct::tensor_span{result_offsets, "
+        f"ct::shape<{len(calls) * items}>{{}}}};",
+        "  auto output       = ct::partition_view{results_span, "
+        f"ct::shape<{items}>{{}}}};",
+        "  auto offsets_out  = ct::partition_view{offsets_span, "
+        f"ct::shape<{items}>{{}}}};",
+        "  const auto run_values  = ct::partition_view{value_span, "
+        f"ct::shape<{runs}>{{}}}}.load(0);",
+        "  const auto run_lengths = ct::partition_view{length_span, "
+        f"ct::shape<{runs}>{{}}}}.load(0);",
+    ]
+    for index, call in enumerate(calls):
+        lines += [
+            "  {",
+            f"    {call}",
+            f"    output.store(values, {index});",
+        ]
+        if "offsets" in call:
+            lines.append(f"    offsets_out.store(offsets, {index});")
+        lines.append("  }")
+    return "\n".join([*lines, "}"])
+
+
+TABLES["run_length_decode"] = run_length_decode_table
+CPP_KERNELS["run_length_decode"] = _run_length_decode_kernel
 
 
 # -- Merge sort ---------------------------------------------------------------

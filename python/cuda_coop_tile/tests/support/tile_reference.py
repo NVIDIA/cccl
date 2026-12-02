@@ -239,7 +239,87 @@ def histogram_256(samples: Sequence[int]) -> list[int]:
 
 # -- Run-length decode --------------------------------------------------------
 
-# The run_length_decode model goes here.
+
+def run_length_starts(run_lengths: Sequence[int]) -> list[int]:
+    """Return where each run starts in the expanded sequence, then its length.
+
+    The runs expand in order: ``run_lengths[0]`` items, then
+    ``run_lengths[1]`` and so on. Entry ``k`` is the index of the first item
+    of run ``k``, and the last entry is the number of items in the sequence.
+    """
+    return list(itertools.accumulate(run_lengths, initial=0))
+
+
+def run_length_decode_with_offsets(
+    run_values: Sequence[Number],
+    run_lengths: Sequence[int],
+    *,
+    decoded_items: int,
+    decoded_window_offset: int = 0,
+    length_bits: int = 32,
+) -> tuple[list[Number], list[int]]:
+    """Return one window of the expanded runs: its values and its offsets.
+
+    The sequence is ``run_values[0]`` repeated ``run_lengths[0]`` times, then
+    ``run_values[1]`` repeated ``run_lengths[1]`` times and so on. Position
+    ``p`` of the window holds item ``decoded_window_offset + p`` of that
+    sequence: its value, and its offset, which is its place in its own run
+    counted from 0. A position past the end of the sequence holds the value 0
+    and the largest offset the length type holds, ``2**length_bits - 1``.
+
+    The model describes valid runs only. A run of length zero may only come
+    after every longer run, and the lengths must add up to a value of the
+    length type. A kernel checks neither and returns other values for such
+    runs, so the model raises ``ValueError`` for them.
+    """
+    maximum = 2**length_bits - 1
+    starts = run_length_starts(run_lengths)
+    total = starts[-1]
+    if any(length < 0 for length in run_lengths) or total > maximum:
+        raise ValueError(f"the run lengths must add up to at most {maximum}")
+    positive = [length > 0 for length in run_lengths]
+    if positive != sorted(positive, reverse=True):
+        raise ValueError("a run of length zero comes before a longer run")
+    if not 0 <= decoded_window_offset <= maximum:
+        raise ValueError(f"the offset must be from 0 to {maximum}")
+    values: list[Number] = []
+    offsets = []
+    run = 0
+    for index in range(
+        decoded_window_offset, decoded_window_offset + decoded_items
+    ):
+        if index >= total:
+            values.append(0)
+            offsets.append(maximum)
+            continue
+        while index >= starts[run + 1]:
+            run += 1
+        values.append(run_values[run])
+        offsets.append(index - starts[run])
+    return values, offsets
+
+
+def run_length_decode(
+    run_values: Sequence[Number],
+    run_lengths: Sequence[int],
+    *,
+    decoded_items: int,
+    decoded_window_offset: int = 0,
+    length_bits: int = 32,
+) -> list[Number]:
+    """Return the values of one window of the expanded runs.
+
+    They are the values that ``run_length_decode_with_offsets`` returns for
+    the same runs and offset.
+    """
+    values, _ = run_length_decode_with_offsets(
+        run_values,
+        run_lengths,
+        decoded_items=decoded_items,
+        decoded_window_offset=decoded_window_offset,
+        length_bits=length_bits,
+    )
+    return values
 
 
 # -- Merge sort ---------------------------------------------------------------

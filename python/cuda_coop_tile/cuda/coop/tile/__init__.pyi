@@ -1113,49 +1113,123 @@ def run_length_decode(
     decoded_window_offset: int | _Tile = 0,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Expand runs into a fixed-capacity window of decoded values.
+    """Decode a window of the sequence that runs of values stand for.
+
+    Run ``i`` is the value ``run_values[i]`` repeated ``run_lengths[i]``
+    times, and the runs follow one another in the order of the tiles: the
+    values ``[7, 4, 9]`` with the lengths ``[3, 1, 2]`` stand for
+    ``7, 7, 7, 4, 9, 9``. The result has ``decoded_items`` positions and
+    holds that sequence from item ``decoded_window_offset`` on.
+    :func:`~cuda.coop.tile.run_length_decode_with_offsets` also returns the
+    offset of each item in its run.
 
     Parameters
     ----------
     run_values : Tile
-        Numeric values of shape ``(RunN,)``. Inputs are unchanged.
+        A one-dimensional tile of ``N`` values, one for each run, in any of
+        the twelve numeric element types of :mod:`cuda.coop.tile`.
     run_lengths : Tile
-        Matching ``uint32`` or ``uint64`` lengths. Positive runs may be
-        followed by trailing zero-length runs. A zero-length run must not
-        precede a positive run. The sum must fit the length dtype.
+        How many times each value repeats: a tile with the shape of
+        ``run_values`` and the element type ``uint32`` or ``uint64``. A run
+        of length 0 adds nothing to the sequence, so a tile with fewer runs
+        than positions ends with runs of length 0. Two rules are not
+        checked: runs of length 0 come after every other run, and the
+        lengths add up to a number that fits their element type.
     decoded_items : int
-        Required compile-time output extent, independent of ``RunN``.
-        Both extents must be powers of two, at least 32, and admit a
-        common worker count.
-    decoded_window_offset : int or Tile
-        Starting position in the expanded sequence, defaulting to zero.
-        A constant, runtime integral scalar, or single-element integer Tile
-        converts to the run-length dtype. The offset must be nonnegative
-        and representable in that dtype.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The length of the result: a Python integer, fixed when the kernel
+        is compiled, that is a power of two and at least 32. It can be
+        smaller or larger than ``N``.
+
+        ``N`` and ``decoded_items`` are both multiples of the kernel's
+        thread count, as for :func:`~cuda.coop.tile.scan`. With CUDA 13.5,
+        lengths of 128 or more need no worker hint. When either length is
+        64 the kernel needs ``num_worker_warps=2`` or
+        ``num_worker_warps=1``, and when either is 32 it needs
+        ``num_worker_warps=1``. With ``int32`` values and ``uint32``
+        lengths, tiles of 4096 runs compile and tiles of 16384 runs do
+        not. A result of 16384 positions compiles.
+    decoded_window_offset : int or Tile, optional
+        The item of the sequence that position 0 of the result holds,
+        counted from 0. The default, 0, is the first item. It takes three
+        forms:
+
+        * A Python integer from 0 to the largest value of the element type
+          of ``run_lengths``, checked when the kernel is compiled. ``True``
+          and ``False`` are rejected.
+        * A runtime integer scalar, which the kernel computes or receives
+          as an argument. It is converted to the element type of
+          ``run_lengths``, and its value is not checked.
+        * A runtime tile of one element with an integer element type,
+          converted the same way. An offset too large for a signed 32-bit
+          integer is passed in an array and loaded as such a tile, because
+          ``ct.launch`` raises ``OverflowError`` for a Python integer of
+          that size.
+
+        With a runtime offset, one compiled kernel decodes a different
+        window at each launch.
+    methods : tuple, optional
+        The family has no options to pass this way. Leave it out, or pass
+        ``None`` or ``()``.
 
     Returns
     -------
     Tile
-        Shape ``(decoded_items,)`` with the run-value dtype. Positions past
-        the expanded sequence are zero, including an entirely out-of-range
-        window or an input with all zero lengths.
+        A new tile of shape ``(decoded_items,)`` with the element type of
+        ``run_values``. Position ``p`` holds item
+        ``decoded_window_offset + p`` of the sequence. A position past the
+        last item holds 0, so the whole result is zeros when the window
+        starts after the last item or when every run has length 0. Every
+        position is defined, and both inputs keep their values.
 
-    Examples
-    --------
-    Decode a 256-element window from loaded run Tiles:
+    Notes
+    -----
+    With a run of length 0 before a longer run, or with lengths that add up
+    to more than their element type holds, the kernel still runs, and the
+    values of its result are not specified.
 
-    .. code-block:: python
+    No offset stops the kernel. A runtime offset of -1 becomes the largest
+    value of the element type of ``run_lengths``, and the result is zeros.
 
-        values = coop.run_length_decode(
-            run_values, run_lengths, decoded_items=256,
-            decoded_window_offset=7,
-        )
+    A decoded value is a copy of its run's value, so a NaN or a ``-0.0``
+    comes out unchanged. A 0 in the result is either such a copy or a
+    position past the last item, and the result does not say which.
+    :func:`~cuda.coop.tile.run_length_decode_with_offsets` marks the
+    positions past the last item.
+
+    Calls with the offsets 0, ``decoded_items``, ``2 * decoded_items`` and
+    so on return consecutive pieces of the sequence. Each block decodes the
+    tiles it loaded, and nothing carries over from one block to the next.
+
+    A length that is not a power of two of at least 32, in the run tiles or
+    in ``decoded_items``, is rejected when the kernel is compiled, with a
+    message that says ``run and decoded extents``. A length that is not a
+    multiple of the kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and that message does not name the call.
 
     See Also
     --------
-    run_length_decode_with_offsets
+    :cpp:class:`cub::BlockRunLengthDecode`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``run_values`` and ``run_lengths`` are tiles of 128 runs loaded in a
+    ``cuda.tile`` kernel, and ``window`` is the index of the block,
+    ``ct.bid(0)``. ``first`` holds items 0 to 255 of the sequence, and
+    ``piece`` holds the 256 items of the block's own window:
+
+    .. code-block:: python
+
+        first = coop.run_length_decode(
+            run_values, run_lengths, decoded_items=256
+        )
+        piece = coop.run_length_decode(
+            run_values,
+            run_lengths,
+            decoded_items=256,
+            decoded_window_offset=window * 256,
+        )
     """
 
 def run_length_decode_with_offsets(
@@ -1167,51 +1241,69 @@ def run_length_decode_with_offsets(
     decoded_window_offset: int | _Tile = 0,
     methods: _Methods | None = None,
 ) -> tuple[_Tile, _Tile]:
-    """Expand runs and return values followed by offsets within each run.
+    """Decode a window of the sequence, with each item's offset in its run.
+
+    The same as :func:`~cuda.coop.tile.run_length_decode`, with a second
+    result: the offset of each item, which counts the items of its run that
+    come before it. The values ``[7, 4, 9]`` with the lengths ``[3, 1, 2]``
+    stand for ``7, 7, 7, 4, 9, 9``, whose offsets are ``0, 1, 2, 0, 0, 1``.
 
     Parameters
     ----------
     run_values : Tile
-        Numeric values of shape ``(RunN,)``. Inputs are unchanged.
+        The tile with the value of each run.
     run_lengths : Tile
-        Matching ``uint32`` or ``uint64`` lengths. Positive runs may be
-        followed by trailing zero-length runs. A zero-length run must not
-        precede a positive run. The sum must fit the length dtype.
+        A tile with the shape of ``run_values`` that holds the length of
+        each run, as ``uint32`` or ``uint64``.
     decoded_items : int
-        Required compile-time output extent, independent of ``RunN``.
-        Both extents must be powers of two, at least 32, and admit a
-        common worker count.
-    decoded_window_offset : int or Tile
-        Starting position in the expanded sequence, defaulting to zero.
-        A constant, runtime integral scalar, or single-element integer Tile
-        converts to the run-length dtype. The offset must be nonnegative
-        and representable in that dtype.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The length of each result, a Python integer.
+    decoded_window_offset : int or Tile, optional
+        The item of the sequence that position 0 of each result holds. The
+        first item by default.
+    methods : tuple, optional
+        Leave it out, or pass ``None`` or ``()``.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(values, relative_offsets)``, both of shape ``(decoded_items,)``.
-        Values retain the value dtype; offsets retain the length dtype and
-        count from the start of the original run, including for a window
-        starting inside a run. Padded values are zero and padded offsets
-        are the maximum value of the length dtype.
+        The decoded values, then their offsets: two new tiles of shape
+        ``(decoded_items,)``. The values are those that
+        :func:`~cuda.coop.tile.run_length_decode` returns. The offsets have
+        the element type of ``run_lengths``. An offset counts from the first
+        item of the run, also when the window starts inside that run. A
+        position past the last item holds the value 0 and, as its offset,
+        the largest value of that element type: 4294967295 for ``uint32``
+        and 18446744073709551615 for ``uint64``. Both inputs keep their
+        values.
+
+    Notes
+    -----
+    :func:`~cuda.coop.tile.run_length_decode` has the rules for each
+    parameter.
+
+    No item has the largest value as its offset. The number of items in a
+    result is therefore the position of the first such offset, and a result
+    without one holds an item at every position.
+
+    Two neighboring runs with the same value stay two runs, and the offsets
+    start again at 0 at the second.
 
     Examples
     --------
-    Decode a 256-element window from loaded run Tiles:
+    ``run_values`` and ``run_lengths`` are tiles of 128 runs loaded in a
+    ``cuda.tile`` kernel. They begin with the values ``7, 4, 9`` and the
+    ``uint32`` lengths ``3, 1, 2``, and every other run has length 0:
 
     .. code-block:: python
 
         values, offsets = coop.run_length_decode_with_offsets(
-            run_values, run_lengths, decoded_items=256,
-            decoded_window_offset=7,
+            run_values, run_lengths, decoded_items=256, decoded_window_offset=2
         )
 
-    See Also
-    --------
-    run_length_decode
+    The window starts at the third 7. ``values`` begins ``7, 4, 9, 9`` and
+    ``offsets`` begins ``2, 0, 0, 1``. The other 252 positions of ``values``
+    hold 0, and those of ``offsets`` hold 4294967295, the largest
+    ``uint32``.
     """
 
 def discontinuity_flag_heads(
