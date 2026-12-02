@@ -254,3 +254,27 @@ def test_extent_includes_second_warp():
 
     with pytest.raises(Exception, match="(?i)(extent|elements|size)"):
         cute.compile[(GPUArch("sm_80"),)](launch, _pointer(), 2)
+
+
+def test_permuted_layout_fails():
+    """Reject a row-major tensor, whose elements CUB would read out of order.
+
+    Each of the two warps reads a 32-item tile from the same 64-element
+    tensor. Its strides are compact, but in row-major order.
+    """
+
+    @cute.kernel
+    def kernel(memory: cute.Pointer):
+        layout = cute.make_layout((8, 8), stride=(8, 1))
+        coop.load(
+            coop.this_warp(),
+            cute.make_tensor(memory, layout),
+            items_per_thread=1,
+        )
+
+    @cute.jit
+    def launch(memory: cute.Pointer):
+        kernel(memory).launch(grid=1, block=64)
+
+    with pytest.raises(Exception, match="other than column-major"):
+        cute.compile[(GPUArch("sm_80"),)](launch, _pointer())
