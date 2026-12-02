@@ -183,7 +183,22 @@ the two functions share.
 
 .. autofunction:: merge_sort_pairs
 
-.. The Radix sort and rank section goes here.
+.. _tile-python-radix-sort-rank:
+
+Radix sort and rank
+-------------------
+
+A radix sort returns the keys of a tile in order, alone or each with a value,
+and a radix rank returns the position each key has in that order. The
+:doc:`Radix sort and rank page </tile/primitives/radix_sort_rank>` shows them
+in an explorer and in tested kernels. ``radix_sort_keys`` has the rules that
+the three functions share.
+
+.. autofunction:: radix_sort_keys
+
+.. autofunction:: radix_sort_pairs
+
+.. autofunction:: radix_rank_keys
 
 .. _tile-python-topk:
 
