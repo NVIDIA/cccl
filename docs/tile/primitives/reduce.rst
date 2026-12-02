@@ -60,9 +60,16 @@ becomes zero:
          :prepend: #include <cuda/coop/tile.cuh>
 
 Each block loads the tile at its own coordinate, reduces it to its smallest
-value and subtracts that value at every position. When ``source`` counts up
-from -19, the result begins ``0, 1, 2, 3``. A reduction covers one tile, so
-each tile is shifted by its own minimum.
+value and subtracts that value at every position. In Python ``minimum`` is
+one value. In C++ ``coop::reduce(values, cuda::minimum<>{})`` returns a tile
+of 256 with the minimum at every position. When ``source`` counts up from
+-19, the result begins ``0, 1, 2, 3``. A reduction covers one tile, so each
+tile is shifted by its own minimum.
+
+:download:`reduce.py <../../../python/cuda_coop_tile/examples/reduce.py>` and
+:download:`reduce.cu <../../../tile/cpp/examples/primitives/reduce.cu>` are
+the complete programs. Each runs the kernels on this page and checks their
+results.
 
 Sums, rows and repeated results
 -------------------------------
@@ -97,8 +104,12 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
   up with the rows, so ``matrix - row_minimum`` subtracts each row's minimum
   from that row.
 
-The two row reductions pass the raking algorithm, which the
-:ref:`C++ calls need with CUDA 13.5 <tile-multirow-reduction-workaround>`.
+The two row reductions pass the raking algorithm. The
+:ref:`C++ calls need it with CUDA 13.5 <tile-multirow-reduction-workaround>`,
+and the Python calls pass it so that the two programs make the same calls.
+In the complete programs, Python loads ``matrix`` as a tile of shape
+``(8, 128)``, and C++ loads 1024 values and gives them that shape with
+``ct::reshape``.
 
 The result
 ----------
@@ -106,7 +117,9 @@ The result
 A reduction returns a new tile, and the input keeps its values. Every
 position of the result is defined. The result is computed in the element
 type of the input, so a tile of ``uint8`` values gives a ``uint8`` sum.
-Choose an element type wide enough for the largest result.
+Choose an element type wide enough for the largest result. The one exception
+is a Python sum of a ``bool`` tile, which counts the true values as
+``int32``.
 
 The shape of the result is where the two languages differ. Python drops each
 axis it combines, unless ``keepdims=True`` keeps it with extent one. A C++
@@ -128,23 +141,34 @@ call that names an axis keeps it with extent one:
    * - Each row of an 8 by 128 matrix
      - ``coop.sum(matrix, axis=1)`` has shape ``(8,)``, and ``(8, 1)`` with
        ``keepdims=True``
-     - ``coop::sum<1>(matrix)`` has ``ct::shape<8, 1>``
+     - ``coop::sum<1>(matrix, raking)`` has ``ct::shape<8, 1>``
    * - Each column
      - ``coop.sum(matrix, axis=0)`` has shape ``(128,)``, and ``(1, 128)``
        with ``keepdims=True``
      - ``coop::sum<0>(matrix)`` has ``ct::shape<1, 128>``
    * - The whole matrix
      - ``coop.sum(matrix)`` has shape ``()``
-     - ``coop::sum<0>(coop::sum<1>(matrix))`` has ``ct::shape<1, 1>``
+     - ``coop::sum<0>(coop::sum<1>(matrix, raking))`` has
+       ``ct::shape<1, 1>``
+
+In the C++ column ``raking`` is the policy object of the calls above.
 
 A result with an extent of one combines with the tile it came from, which is
 how ``matrix - row_minimum`` works in both languages.
 
-``ct.min`` or ``coop.reduce``
------------------------------
+Shorter tiles
+-------------
 
-cuTile has reductions of its own. This line does the shift of the first
-kernel with cuTile's minimum:
+A reduction's tile can be shorter than the kernel's thread count. With CUDA
+13.5 a scan of 32 values needs a
+:ref:`worker hint <tile-scan-shorter-tile>`, and a reduction of 32 values
+needs none.
+
+Reductions in cuTile and ``cuda::tiles``
+----------------------------------------
+
+cuTile in Python and ``cuda::tiles`` in C++ have reductions of their own.
+This line does the shift of the first kernel with their minimum:
 
 .. tab-set::
    :sync-group: lang
@@ -167,11 +191,11 @@ kernel with cuTile's minimum:
          :end-before: // tile-reduce-native-end
          :dedent: 2
 
-Both kinds return tiles, and a kernel can use them together. The cooperative
-reductions add the repeated result and a choice of CUB algorithm. cuTile's
-own add rounding and NaN options. On a floating-point tile the two can differ
-in the last bits of a sum. When either one fits, time the whole kernel with
-each.
+Both kinds return tiles, and a kernel can use them together. The ``coop``
+reductions add the repeated result and a choice of CUB algorithm. Those of
+cuTile and ``cuda::tiles`` add rounding and NaN options. On a floating-point
+tile the two can differ in the last bits of a sum. When either one fits, time
+the whole kernel with each.
 
 .. _tile-multirow-reduction-workaround:
 
@@ -184,7 +208,8 @@ and the results were correct in every run. Pass
 ``coop::reduce_policy<coop::reduce_algorithm::raking>{}`` to a call that
 reduces the rows of a matrix, as the example above does. The
 :ref:`C++ reference <tile-cpp-reduce>` lists the shapes where this was seen.
-The same row reductions from Python were clean.
+From Python, Compute Sanitizer reported nothing for row reductions of an 8
+by 128 matrix with the default algorithm.
 
 Python and C++
 --------------
@@ -201,12 +226,13 @@ Python and C++
      - A function object: ``cuda::minimum<>{}``
    * - What is combined
      - ``axis``: the whole tile by default, one axis or several
-     - One axis as a template argument, ``sum<1>(matrix)``, or the whole of
-       a one-dimensional tile
+     - One axis as a template argument, as in ``sum<1>``, or the whole of a
+       one-dimensional tile
    * - A repeated result
      - ``broadcast=True``, for any axis
      - ``sum(values)`` and ``reduce(values, operation)``, for a
-       one-dimensional tile
+       one-dimensional tile. For a matrix, ``ct::broadcast`` repeats a
+       result across it
    * - A tile of ``bool``
      - ``sum`` counts the true values as ``int32``
      - Rejected

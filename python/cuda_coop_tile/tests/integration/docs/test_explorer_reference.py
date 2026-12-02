@@ -142,8 +142,7 @@ def _reduce_cases():
 
     ``sum`` runs every setting. ``reduce`` runs each operation on each tile
     and axis with ``keepdims`` and ``broadcast`` off, because those two shape
-    a result the same way for every operation. All 100 cases passed when
-    this test was written.
+    a result the same way for every operation.
     """
     table = cases.reduce_table()
     chosen = []
@@ -157,10 +156,20 @@ def _reduce_cases():
 
 
 def _reduce_kernel(
-    ct, coop, function, shape, axis, keepdims, broadcast, binary_op, stored
+    ct,
+    coop,
+    function,
+    shape,
+    axis,
+    keepdims,
+    broadcast,
+    binary_op,
+    result_shape,
+    stored,
 ):
-    """A kernel that makes one Reduce call and stores its result at
-    ``stored``. Every option is a value fixed when the kernel compiles."""
+    """A kernel that makes one Reduce call, checks that its result has
+    ``result_shape`` and stores it at ``stored``. Every option is a value
+    fixed when the kernel compiles."""
     origin = (0,) * len(shape)
 
     if function == "sum":
@@ -171,6 +180,7 @@ def _reduce_kernel(
             reduced = coop.sum(
                 values, axis=axis, keepdims=keepdims, broadcast=broadcast
             )
+            ct.static_assert(reduced.shape == result_shape)
             ct.store(result, index=stored, tile=reduced)
 
     else:
@@ -185,6 +195,7 @@ def _reduce_kernel(
                 binary_op=binary_op,
                 broadcast=broadcast,
             )
+            ct.static_assert(reduced.shape == result_shape)
             ct.store(result, index=stored, tile=reduced)
 
     return kernel
@@ -213,7 +224,8 @@ def test_reduce_kernel_matches_reference(
     ).reshape(shape)
     # A result with no axes is one value, which a store writes to one
     # position of an array. The array has a second position that the store
-    # leaves alone.
+    # leaves alone. A store also takes a result of shape (1,) there, so the
+    # kernel asserts the shape of its result.
     stored_shape = result_shape or (2,)
     result = torch.full(stored_shape, -1, dtype=torch.int32, device="cuda")
     kernel = _reduce_kernel(
@@ -225,6 +237,7 @@ def test_reduce_kernel_matches_reference(
         keepdims,
         broadcast,
         binary_op,
+        result_shape,
         (0,) * len(stored_shape),
     )
     ct.launch(torch.cuda.current_stream(), (1, 1, 1), kernel, (source, result))

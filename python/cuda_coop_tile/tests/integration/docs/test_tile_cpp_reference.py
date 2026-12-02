@@ -145,6 +145,8 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
 
     The page leaves out a declaration's ``requires`` clause, which names
     helpers of the header, and states the condition in the entry's text.
+    A policy, an enumeration or an alias on the page is one the header
+    declares with the same parameters, defaults and enumerators.
     Covers the sections rewritten so far. A rewritten section carries the
     label ``tile-cpp-<family>`` under its ``-declarations`` label, and it
     runs to the next family's label.
@@ -157,6 +159,7 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
         public + "\n" + _macro_declarations(public),
     )
     header = _without_requires_clauses(re.sub(r"\s+", "", header))
+    plain = re.sub(r"\s+", "", public)
     rewritten = re.findall(
         r"^\.\. _(tile-cpp-[a-z-]+)-declarations:\n\.\. _\1:$",
         page,
@@ -189,6 +192,37 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
             # its own body or semicolon follows it.
             whole = r"(?:^|[;}/])" + re.escape(shown) + r"[{;]"
             assert re.search(whole, header), entry
+        # The other entries of a section name what the header declares.
+        kinds = set(re.findall(r"^ *\.\. cpp:([a-z-]+)::", body, re.MULTILINE))
+        assert kinds <= {
+            "function",
+            "struct",
+            "type",
+            "enum-class",
+            "enumerator",
+        }, (first, kinds)
+        enum = None
+        others = re.findall(
+            r"^ *\.\. cpp:(struct|type|enum-class|enumerator):: (.*)$",
+            body,
+            re.MULTILINE,
+        )
+        for kind, entry in others:
+            if kind == "struct":
+                head, _, name = entry.rpartition(" ")
+                declared = re.sub(r"\s+", "", head) + f"struct{name}{{"
+            elif kind == "type":
+                head, _, alias = entry.partition("> ")
+                declared = re.sub(r"\s+", "", f"{head}>using{alias};")
+            elif kind == "enum-class":
+                enum = entry.strip()
+                declared = f"enumclass{enum}{{"
+            else:
+                # An enumerator is one of the enumeration entered before it.
+                names = re.search(rf"enumclass{enum}\{{([^}}]*)\}}", plain)
+                assert names and entry.strip() in names[1].split(","), entry
+                continue
+            assert declared in plain, entry
 
 
 def test_the_patterns_find_each_way_a_function_is_declared() -> None:
@@ -201,8 +235,20 @@ def test_the_patterns_find_each_way_a_function_is_declared() -> None:
     # A macro that declares overloads is expanded for each function it names.
     expanded = _macro_declarations(header)
     assert "_Name" not in expanded and "\\" not in expanded
-    for name in ("topk_max_keys", "topk_min_keys", "topk_max_pairs"):
-        assert len(re.findall(rf"\b{name}\(", expanded)) == 4, name
+    # The expansion declares a named function once for each declaration in
+    # the body of its macro.
+    overloads = {}
+    for macro, parameters, body in _MACRO.findall(header):
+        if parameters.split(",")[0].strip() == "_Name":
+            uses = re.findall(rf"^{macro}\(({_NAME}),", header, re.MULTILINE)
+            for name in uses:
+                overloads[name] = len(re.findall(r"\b_Name\(", body))
+    assert {"topk_max_keys", "topk_min_keys", "topk_max_pairs"} <= set(
+        overloads
+    )
+    for name, count in overloads.items():
+        assert count, name
+        assert len(re.findall(rf"\b{name}\(", expanded)) == count, name
     assert (
         _without_requires_clauses("a>requires(b<c&&(d||e()))f(g)requires(h)i")
         == "a>f(g)i"

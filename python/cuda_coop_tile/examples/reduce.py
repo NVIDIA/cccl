@@ -67,9 +67,9 @@ def main():
     ct.launch(stream, (2, 1, 1), native_shift_kernel, (source, native))
     torch.testing.assert_close(native, shifted)
 
-    table = (
-        torch.arange(8 * 128, device="cuda", dtype=torch.int32) % 11
-    ).reshape(8, 128)
+    index = torch.arange(8 * 128, device="cuda", dtype=torch.int32)
+    # The smallest value of row r is r.
+    table = (index % 11 + index // 128).reshape(8, 128)
     totals = torch.full((2,), -1, device="cuda", dtype=torch.int32)
     repeated = torch.empty(TILE_ITEMS, device="cuda", dtype=torch.int32)
     row_sums = torch.empty(8, device="cuda", dtype=torch.int32)

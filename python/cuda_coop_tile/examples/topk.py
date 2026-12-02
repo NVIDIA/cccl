@@ -56,8 +56,9 @@ def main():
 
     stream = torch.cuda.current_stream()
     ids = torch.arange(TILE_ITEMS, device="cuda", dtype=torch.int32)
-    # Every score from 0 to 255 once, in a scattered order.
-    scores = (ids * 73) % TILE_ITEMS
+    # Every score from 0 to 255 once, in a scattered order. The nine largest
+    # are at positions 193 and later.
+    scores = (ids * 183) % TILE_ITEMS
     best = torch.empty(32, device="cuda", dtype=torch.int32)
     ct.launch(stream, (1, 1, 1), topk_kernel, (scores, ids, best))
     best_scores, best_ids = best.reshape(2, 16)

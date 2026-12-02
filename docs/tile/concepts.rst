@@ -115,7 +115,7 @@ Results
 -------
 
 Every result is a new tile, and the primitive decides its shape. A scan
-returns a value for each position of its input. A reduction returns one
+returns a value for each position of its input. A reduction computes one
 value, which this kernel subtracts from the tile it came from:
 
 .. tab-set::
@@ -152,14 +152,15 @@ value, which this kernel subtracts from the tile it came from:
   and the subtraction applies it at every position.
 * In C++ ``coop::reduce(values, cuda::minimum<>{})`` returns a tile of 256
   with the minimum at every position.
-* ``values`` keeps its contents, so the kernel uses it again after the call.
+* ``values`` keeps its values, so the kernel uses it again after the call.
 
 A result has one of four shapes:
 
 * The shape of the input: scans, exchanges and shuffles, differences and
-  flags, sorts, ranks and TopK.
-* One value for the tile, or one for each row or column of a matrix:
-  reductions.
+  flags, sorts, ranks and TopK, and a reduction that repeats its result at
+  every position.
+* One value for the tile, or one for each row or column of a matrix: the
+  other reductions.
 * One count for each bin: histograms.
 * A length that the call names: run-length decode.
 
@@ -174,8 +175,8 @@ first positions and leaves the rest undefined. The
 Workers
 -------
 
-The compiler chooses the threads that run a kernel, and a call leaves them
-unnamed. An exchange is the exception. It regroups a tile for a number of
+The compiler chooses the threads that run a kernel, and a call says nothing
+about them. An exchange is the exception. It regroups a tile for a number of
 threads, so the call states that number:
 
 .. tab-set::
@@ -212,8 +213,8 @@ threads, so the call states that number:
   ``0, 128, 1, 129``.
 * ``exchange_blocked_to_striped`` with the same number puts the values back.
 * The number is the kernel's thread count, the number of threads that run
-  each block. With CUDA 13.5 that count is 128 unless the kernel carries a
-  worker hint.
+  each block. With CUDA 13.5 that count is 128 by default, which is four
+  worker warps of 32 threads each.
 
 A worker hint on the kernel sets the count.
 :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows one,
@@ -234,19 +235,28 @@ Some choices are made when the kernel is compiled and others when it runs:
   scan starts from, or the number of keys a TopK selects. The kernel
   receives it as an argument or computes it.
 
-The reductions take tiles of any rank. Every other primitive takes a
-one-dimensional tile whose length is a multiple of 32. Each entry of the API
-reference gives the lengths it takes.
+The reductions take tiles with one axis or more. Every other primitive takes
+a one-dimensional tile whose length is a multiple of 32. Most of them also
+need a length that is a multiple of the kernel's thread count, so with CUDA
+13.5 a scan or a TopK of 32 or 64 values needs a worker hint. Each entry of
+the API reference gives the lengths it takes.
 
 The last tile of an array can be partly filled. Load it with padding that
-leaves the result right. Zeros suit a sum, and in a histogram they would add
-to the count of bin 0. Merge sort and TopK take ``valid_items``, the number
-of positions that hold data. Each guide has a program with a partly filled
-tile: :ref:`Python <tile-python-partial-tile>` and
+leaves the result right. Zeros leave a sum as it is. In a histogram they add
+to the count of bin 0, so subtract the number of padded positions from that
+count. TopK takes ``valid_items``, the number of positions that hold data,
+and merge sort takes it together with ``oob_default``, the key for the other
+positions. Each guide has a program with a partly filled tile and names the
+other paddings: :ref:`Python <tile-python-partial-tile>` and
 :ref:`C++ <tile-cpp-partial-tile>`.
 
-Python and C++ differ in how a call is written and, for a reduction, in the
-shape of the result:
+.. _tile-concepts-languages:
+
+Python and C++
+--------------
+
+Python and C++ differ in how a call is written, in the shape a reduction
+returns and in whether a sum takes a tile of ``bool``:
 
 .. list-table::
    :header-rows: 1
@@ -256,12 +266,16 @@ shape of the result:
      - Python
      - C++
    * - The operation of a scan or a reduction
-     - A name: ``scan_op="max"``
+     - A name: ``scan_op="max"`` for a scan, ``binary_op="max"`` for a
+       reduction
      - A function object: ``cuda::maximum<>{}``
-   * - Options
-     - Keywords after the tiles: ``k=16``
-     - Arguments after the tiles: ``topk_max_keys(keys, 16)``. A policy
-       type, passed last, picks an algorithm
+   * - A value set at each launch
+     - A keyword after the tiles: ``k=count``
+     - An argument after the tiles: ``topk_max_keys(keys, count)``
+   * - An option fixed at compile time
+     - Also a keyword: ``bins=128``, ``block_threads=128``
+     - A template argument, as in ``histogram<128>(samples)``, or a policy
+       object passed last, as in ``exchange_policy<128>{}``
    * - The reduction of a whole tile
      - One value, a tile of shape ``()``
      - ``sum<0>(values)`` keeps the axis with extent one, and

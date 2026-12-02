@@ -15,10 +15,10 @@ PYTHON = {
     "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
     "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
-    "reduce": "[0, 1, 2, 3] 27776 [626, 642, 647]",
+    "reduce": "[0, 1, 2, 3] 27776 [626, 770, 903]",
     "run_ids": "[1, 1, 1, 1, 2, 2] 64",
     "scan": "[0, 0, 1, 3, 6, 10]",
-    "topk": "[240, 241, 242, 243] [251, 252, 253, 254, 255] [255, 254, 253]",
+    "topk": "[240, 241, 242, 243] [242, 243, 244, 245, 246] [255, 254, 253]",
 }
 
 # tile/cpp/examples/**/<name>.cu
@@ -29,16 +29,25 @@ CPP = {
         "PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10"
     ),
     "reduce": (
-        "PASS: shifted begins 0 1 2 3, total 27776, row sums begin 626 642 647"
+        "PASS: shifted begins 0 1 2 3, total 27776, row sums begin 626 770 903"
     ),
     "run_ids": "PASS: run ids begin 1 1 1 1 2 2 and end at 64",
     "scan": "PASS: offsets begin 0 0 1 3 6 10",
     "topk": (
         "PASS: best begin 240 241 242 243, "
-        "largest of the first 193 251 252 253 254 255, "
+        "largest of the first 193 242 243 244 245 246, "
         "ranked begin 255 254 253"
     ),
 }
+
+# The first six run ids, which both guides quote, and the first four values
+# of the blocked tile, which the Concepts page quotes.
+_RUN_IDS = "``" + PYTHON["run_ids"].partition("]")[0].strip("[") + "``"
+_BLOCKED = (
+    "``"
+    + ", ".join(PYTHON["exchange_shuffle"].strip("[]").split(", ")[:4])
+    + "``"
+)
 
 # Text on a page under docs/tile that shows what a program printed. The Scan
 # and Reduce pages give the first numbers of their programs in prose, and the
@@ -46,6 +55,9 @@ CPP = {
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
+    ("python/index.rst", _RUN_IDS),
+    ("cpp/index.rst", _RUN_IDS),
+    ("concepts.rst", _BLOCKED),
     ("primitives/scan.rst", "``" + PYTHON["scan"].strip("[]") + "``"),
     (
         "primitives/reduce.rst",
