@@ -63,10 +63,10 @@ list every argument of every function.
 
    scan
    reduce
+   exchange_shuffle
    adjacent_discontinuity
    histogram
-   merge_sort
    run_length_decode
-   exchange_shuffle
+   merge_sort
    radix_sort_rank
    topk

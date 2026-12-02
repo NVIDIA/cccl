@@ -111,6 +111,7 @@ the :doc:`primitives table </tile/primitives/index>` lists the nine
 families, the :doc:`API reference <api>` documents every function, and
 :doc:`Composing Tile operations </tile/composition>` covers worker hints
 and algorithms.
+:doc:`Examples </tile/examples>` lists every program and links each file.
 
 .. toctree::
    :hidden:

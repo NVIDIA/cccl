@@ -20,6 +20,7 @@ _HEADER = REPO_ROOT / "tile" / "cpp" / "include" / "cuda" / "coop" / "tile.cuh"
 _CI_SCRIPT = REPO_ROOT / "ci" / "test_cuda_coop_tile.sh"
 _EXAMPLES = REPO_ROOT / "tile" / "cpp" / "examples"
 _SUPPORT = REPO_ROOT / "tile" / "cpp" / "test" / "support"
+_FAMILY_PAGES = REPO_ROOT / "docs" / "tile" / "primitives"
 
 _NAME = r"[a-z_][a-z_0-9]*"
 _ENTRY = re.compile(rf"^\.\. cpp:function::.*?\b({_NAME})\(", re.MULTILINE)
@@ -92,6 +93,30 @@ def _page_functions() -> list[str]:
     return _ENTRY.findall(_PAGE.read_text(encoding="utf-8"))
 
 
+def _family_sections() -> dict[str, str]:
+    """The section of each family, by its label ``tile-cpp-<family>``.
+
+    A section runs from its label to the next family's label, and the last
+    one to the end of the page.
+    """
+    page = _PAGE.read_text(encoding="utf-8")
+    families = sorted(
+        path.stem
+        for path in _FAMILY_PAGES.glob("*.rst")
+        if path.stem != "index"
+    )
+    assert len(families) == 9, families
+    sections = {}
+    for family in families:
+        label = f"tile-cpp-{family.replace('_', '-')}"
+        first = f"\n.. _{label}:\n"
+        assert page.count(first) == 1, label
+        start = page.index(first) + 1
+        end = page.find("\n.. _tile-cpp-", start)
+        sections[label] = page[start : end if end != -1 else len(page)]
+    return sections
+
+
 def _compiled_sources() -> list:
     """The C++ files that the frontend stage and the example tests compile."""
     script = _CI_SCRIPT.read_text(encoding="utf-8")
@@ -158,19 +183,17 @@ def _without_extent_checks(text: str) -> str:
     return text
 
 
-def test_converted_entries_show_declarations_from_the_header() -> None:
+def test_entries_show_declarations_from_the_header() -> None:
     """A signature on the page is a whole declaration of the header.
 
     The page leaves out a declaration's ``requires`` clause, which names
     helpers of the header, and states the condition in the entry's text.
     A policy, an enumeration or an alias on the page is one the header
     declares with the same parameters, defaults and enumerators.
-    Covers the sections rewritten so far. A rewritten section carries the
-    label ``tile-cpp-<family>`` under its ``-declarations`` label, and it
-    runs to the next family's label. An extent that a helper of the header
-    checks is compared as the extent itself.
+    Covers the nine family sections, which hold every entry of the page.
+    An extent that a helper of the header checks is compared as the extent
+    itself.
     """
-    page = _PAGE.read_text(encoding="utf-8")
     public = _without_extent_checks(_public_header())
     header = re.sub(
         r"\[\[nodiscard\]\]|_CCCL_COOP_TILE_API|\binline\b",
@@ -179,20 +202,13 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
     )
     header = _without_requires_clauses(re.sub(r"\s+", "", header))
     plain = re.sub(r"\s+", "", public)
-    rewritten = re.findall(
-        r"^\.\. _(tile-cpp-[a-z-]+)-declarations:\n\.\. _\1:$",
-        page,
-        re.MULTILINE,
-    )
-    assert {"tile-cpp-scan", "tile-cpp-reduce", "tile-cpp-topk"} <= set(
-        rewritten
-    )
-    for label in rewritten:
-        first = f".. _{label}:"
-        start = page.index(first)
-        # The last family's section runs to the end of the page.
-        end = page.find("\n.. _tile-cpp-", start + 1)
-        body = page[start : end if end != -1 else len(page)]
+    sections = _family_sections()
+    # No entry sits outside the nine sections.
+    documented = re.compile(r"^ *\.\. cpp:(?!namespace::)", re.MULTILINE)
+    assert sum(
+        len(documented.findall(body)) for body in sections.values()
+    ) == len(documented.findall(_PAGE.read_text(encoding="utf-8")))
+    for first, body in sections.items():
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
         assert entries, first
         # A directive holds one signature, so none goes unchecked.

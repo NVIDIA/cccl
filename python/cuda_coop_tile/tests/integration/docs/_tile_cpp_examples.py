@@ -2,305 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Numerical consumers for the C++ examples in the Tile documentation."""
+"""The C++ example programs that the Tile documentation includes or links."""
 
 from __future__ import annotations
 
-import json
-
 from ...support import example_output
-from ._tile_examples import code_blocks as blocks
-
-HEADER = (
-    "//===--------------------------------------------------------------"
-    "--------===//\n"
-    "//\n"
-    "// Part of the CUDA Core Compute Libraries, under the Apache "
-    "License v2.0 with\n"
-    "// LLVM Exceptions.\n"
-    "// See https://llvm.org/LICENSE.txt for license information.\n"
-    "// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\n"
-    "// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & "
-    "AFFILIATES.\n"
-    "//\n"
-    "//===--------------------------------------------------------------"
-    "--------===//\n"
-    "#include <cuda/coop/tile.cuh>\n"
-    "#include <cuda_runtime.h>\n"
-    "#include <cstdlib>\n"
-    "#include <iostream>\n"
-    "#include <stdexcept>\n"
-    "#include <vector>\n"
-    "namespace ct = cuda::tiles;\n"
-    "namespace coop = cuda::coop::tile;\n"
-    "\n"
-    "void checked(cudaError_t status) {\n"
-    "  if (status != cudaSuccess) throw "
-    "std::runtime_error(cudaGetErrorString(status));\n"
-    "}\n"
-    "template<class T> struct buffer {\n"
-    "  T* data = nullptr;\n"
-    "  size_t size;\n"
-    "  explicit buffer(const std::vector<T>& input): size(input.size()) "
-    "{\n"
-    "    checked(cudaMalloc(&data, size * sizeof(T)));\n"
-    "    checked(cudaMemcpy(data, input.data(), size * sizeof(T), "
-    "cudaMemcpyHostToDevice));\n"
-    "  }\n"
-    "  ~buffer() { cudaFree(data); }\n"
-    "  void print(const char* name) const {\n"
-    "    std::vector<T> output(size);\n"
-    "    checked(cudaMemcpy(output.data(), data, size * sizeof(T), "
-    "cudaMemcpyDeviceToHost));\n"
-    '    std::cout << "DATA " << name;\n'
-    "    for (T value: output) std::cout << ' ' << +value;\n"
-    "    std::cout << '\\n';\n"
-    "  }\n"
-    "};\n"
-)
-
-
-def marked(block):
-    """Attribute compiler diagnostics to the documented source block."""
-
-    return (
-        f"#line {block['line']} {json.dumps(block['path'])}\n"
-        + block["code"]
-        + '\n#line 1 "documentation_consumer_scaffolding"\n'
-    )
-
-
-def numbers(values):
-    return "{" + ",".join(str(value) for value in values) + "}"
-
-
-def loads(name, size, type_name="int"):
-    return (
-        f"auto {name}_span = ct::tensor_span{{{name}_data, "
-        f"ct::shape<{size}>{{}}}};\n"
-        f"auto {name}_view = ct::partition_view{{{name}_span, "
-        f"ct::shape<{size}>{{}}}};\n"
-        f"auto {name} = {name}_view.load(0);\n"
-    )
-
-
-def consumer(block_list, inputs, outputs, *, launch_count=1):
-    """Wrap documented expressions in an executable kernel and host check.
-
-    ``inputs`` maps each name to its C++ element type and host values.
-    ``outputs`` maps each result name to its capacity. The generated program
-    prints outputs so ``verify`` can check numerical results.
-    Source-line directives keep diagnostics attached to the original
-    documentation.
-    """
-
-    params = [
-        f"const {kind}* {name}_data" for name, (kind, values) in inputs.items()
-    ]
-    params += [f"int* out_{name}" for name, count in outputs.items()]
-    code = (
-        HEADER + "\n__tile_global__ void example(" + ",".join(params) + ") {\n"
-    )
-    code += "\n".join(
-        loads(name, len(values)) for name, (_, values) in inputs.items()
-    )
-    code += "\n" + "\n".join(marked(block) for block in block_list)
-    for name, count in outputs.items():
-        code += (
-            f"auto output_span_{name} = ct::tensor_span{{out_{name}, "
-            f"ct::shape<{count}>{{}}}};\n"
-            f"auto output_view_{name} = "
-            f"ct::partition_view{{output_span_{name}, "
-            f"ct::shape<{count}>{{}}}};\n"
-            f"output_view_{name}.store({name}, 0);\n"
-        )
-    code += "}\nint main() { try {\n"
-    for name, (kind, values) in inputs.items():
-        code += (
-            f"buffer<{kind}> {name}(std::vector<{kind}>{numbers(values)});\n"
-        )
-    for name, count in outputs.items():
-        code += (
-            f"buffer<int> result_{name}(std::vector<int>({count}, -7654321));\n"
-        )
-    args = [f"{name}.data" for name in inputs] + [
-        f"result_{name}.data" for name in outputs
-    ]
-    code += f"example<<<{launch_count},1>>>(" + ",".join(args) + ");\n"
-    code += "checked(cudaGetLastError()); checked(cudaDeviceSynchronize());\n"
-    for name in outputs:
-        code += f'result_{name}.print("{name}");\n'
-    code += (
-        "return 0; } catch(const std::exception& e) { std::cerr << e.what() "
-        '<< "\\n"; return 1; } }\n'
-    )
-    return code
-
-
-def primitive_case(name, block):
-    data = [(i // 3) % 17 - 8 for i in range(256)]
-    keys = [(i * 73) % 1021 for i in range(256)]
-    values = [1000 + i for i in range(256)]
-    inputs = {"input": ("int", data)}
-    expected = {}
-    pairs = []
-    sets = []
-    if name == "exchange_shuffle":
-        inputs["input128"] = ("int", [3 * i - 5 for i in range(128)])
-        expected = {
-            "blocked": [data[(i % 2) * 128 + i // 2] for i in range(256)],
-            "original": data,
-            "previous": [data[0]] + data[:-1],
-            "rotated": [
-                inputs["input128"][1][(i + 3) % 128] for i in range(128)
-            ],
-        }
-    elif name == "adjacent_discontinuity":
-        expected = {
-            "left": [data[0]] + [data[i] - data[i - 1] for i in range(1, 256)],
-            "right": [data[i] - data[i + 1] for i in range(255)] + [data[-1]],
-            "heads": [1] + [int(data[i] != data[i - 1]) for i in range(1, 256)],
-            "tails": [int(data[i] != data[i + 1]) for i in range(255)] + [1],
-        }
-    elif name == "histogram":
-        samples = [(i * 13 + i // 7) % 79 for i in range(256)]
-        inputs = {"samples": ("unsigned char", samples)}
-        counts = [samples.count(i) for i in range(256)]
-        expected = {"counts": counts, "same_counts": counts}
-    elif name == "merge_sort":
-        inputs = {"keys": ("int", keys), "values": ("int", values)}
-        expected = {
-            "ascending": sorted(keys),
-            "ordered_keys": sorted(keys, reverse=True),
-            "partial": sorted(keys[:193]) + [2147483647] * 63,
-        }
-        pairs = [("ordered_keys", "ordered_values", 256, 256)]
-    elif name == "radix_sort_rank":
-        inputs = {"keys": ("int", keys), "values": ("int", values)}
-        order = sorted(range(256), key=lambda i: keys[i] & 15)
-        ranks = [0] * 256
-        for rank, i in enumerate(order):
-            ranks[i] = rank
-        expected = {
-            "ordered": sorted(keys, key=lambda x: x & 255),
-            "ordered_keys": sorted(keys),
-            "ranks": ranks,
-        }
-        pairs = [("ordered_keys", "ordered_values", 256, 256)]
-    else:
-        raise ValueError(name)
-    outputs = {key: len(value) for key, value in expected.items()}
-    for key, _ in sets:
-        outputs[key] = 256
-    for key, payload, _, _ in pairs:
-        outputs[key] = 256
-        outputs[payload] = 256
-    return {
-        "name": name,
-        "blocks": [block],
-        "source": consumer([block], inputs, outputs),
-        "inputs": inputs,
-        "expected": expected,
-        "pairs": pairs,
-        "sets": sets,
-    }
-
-
-def rld_case(block):
-    values = [7, 4, 9] + [0] * 125
-    lengths = [3, 1, 2] + [0] * 125
-    code = HEADER + marked(block)
-    code += (
-        "int main() { try {\n"
-        f"  buffer<int> values(std::vector<int>{numbers(values)});\n"
-        "  buffer<unsigned int> lengths(std::vector<unsigned int>"
-        f"{numbers(lengths)});\n"
-        "  buffer<int> decoded(std::vector<int>(256, -7654321));\n"
-        "  buffer<unsigned int> relative("
-        "std::vector<unsigned int>(256, 12345));\n"
-        "  decode_window<<<1,1>>>(values.data, lengths.data, decoded.data, "
-        "relative.data, 2);\n"
-        "  checked(cudaGetLastError()); checked(cudaDeviceSynchronize());\n"
-        '  decoded.print("decoded"); relative.print("relative");\n'
-        "  return 0;\n"
-        "} catch(const std::exception& e) { std::cerr << e.what() "
-        '<< "\\n"; return 1; } }\n'
-    )
-    return {
-        "name": "run_length_decode",
-        "blocks": [block],
-        "source": code,
-        "inputs": {
-            "values": ("int", values),
-            "lengths": ("unsigned int", lengths),
-        },
-        "expected": {
-            "decoded": [7, 4, 9, 9] + [0] * 252,
-            "relative": [2, 0, 0, 1] + [2**32 - 1] * 252,
-        },
-        "pairs": [],
-        "sets": [],
-    }
-
-
-def verify(case, stdout):
-    if case.get("complete_program"):
-        printed = stdout.splitlines()
-        if not printed or printed[-1] != case["prints"]:
-            raise AssertionError(
-                f"{case['name']} printed {printed[-1:]}, not {case['prints']!r}"
-            )
-        return
-    actual = {}
-    for line in stdout.splitlines():
-        if line.startswith("DATA "):
-            _, name, *values = line.split()
-            if name in actual:
-                raise AssertionError(f"duplicate output {name}")
-            actual[name] = [int(value) for value in values]
-    expected = dict(case["expected"])
-    for name, values in expected.items():
-        if actual.get(name) != values:
-            raise AssertionError(
-                f"{case['name']}: incorrect {name}: "
-                f"{actual.get(name)} != {values}"
-            )
-    for name, expected_prefix in case["sets"]:
-        if len(actual.get(name, [])) != 256 or sorted(
-            actual[name][: len(expected_prefix)]
-        ) != sorted(expected_prefix):
-            raise AssertionError(
-                f"{case['name']}: incorrect selected prefix {name}"
-            )
-    for key_name, payload_name, count, valid in case["pairs"]:
-        got_keys = actual.get(key_name, [])
-        payloads = actual.get(payload_name, [])
-        if len(got_keys) != 256 or len(payloads) != 256:
-            raise AssertionError("missing pair output")
-        input_keys = case["inputs"]["keys"][1]
-        input_values = case["inputs"]["values"][1]
-        for key, value in zip(got_keys[:count], payloads[:count]):
-            if (
-                value not in input_values[:valid]
-                or input_keys[input_values.index(value)] != key
-            ):
-                raise AssertionError(
-                    f"invalid key/payload association: {key}, {value}"
-                )
-    checked_names = set(expected) | {name for name, _ in case["sets"]}
-    checked_names |= {
-        name for keys, values, _, _ in case["pairs"] for name in (keys, values)
-    }
-    if checked_names != actual.keys():
-        raise AssertionError(
-            f"unchecked or absent outputs: {checked_names ^ actual.keys()}"
-        )
-
-
-# Families whose C++ example is still written inline on the primitive page
-# under docs/tile/cpp. A family leaves this tuple in the commit that moves its
-# example into a program under tile/cpp/examples.
-PAGE_EXAMPLES = ("radix_sort_rank",)
 
 
 def example_programs(repo):
@@ -313,71 +19,30 @@ def example_programs(repo):
     return sorted(examples.glob("*.cu")) + sorted(examples.glob("*/*.cu"))
 
 
-def documented_cases(repo, docs, *, primitive_names=PAGE_EXAMPLES):
-    cases = []
-    covered = set()
-    exclusions = []
-    assert len(set(primitive_names)) == len(primitive_names)
-    assert set(primitive_names) <= set(PAGE_EXAMPLES)
-    # A family's page is gone once its shared page replaces it.
-    primitive_names = [
-        name
-        for name in primitive_names
-        if (docs / "primitives" / f"{name}.rst").is_file()
-    ]
-    for name in primitive_names:
-        page = docs / "primitives" / f"{name}.rst"
-        found = blocks(page)
-        if page.stem == "run_length_decode":
-            assert (
-                len(found) == 2
-                and "__tile_global__ void decode_window" in found[1]["code"]
-            )
-            cases.append(rld_case(found[1]))
-            exclusions.append(
-                {
-                    **found[0],
-                    "reason": (
-                        "overload signatures with template placeholders, "
-                        "not executable code"
-                    ),
-                }
-            )
-        else:
-            assert len(found) == 1, page
-            cases.append(primitive_case(page.stem, found[0]))
-        covered.add(page.resolve())
-    assert len(cases) == len(primitive_names), (
-        "every selected primitive needs a case"
-    )
+def example_cases(repo):
+    """One case for each program: its name, its source and its last line."""
 
-    # The pages include these complete programs or offer them for download.
     programs = example_programs(repo)
-    assert programs, "no C++ example programs found"
-    for program in programs:
-        cases.append(
-            {
-                "name": f"{program.stem}_example",
-                "source": program.read_text(encoding="utf-8"),
-                "complete_program": True,
-                "prints": example_output.CPP[program.stem],
-            }
+    stems = {program.stem for program in programs}
+    assert stems == example_output.CPP.keys(), (
+        "tile/cpp/examples and example_output.CPP differ: "
+        f"{sorted(stems ^ example_output.CPP.keys())}"
+    )
+    return [
+        {
+            "name": f"{program.stem}_example",
+            "source": program.read_text(encoding="utf-8"),
+            "prints": example_output.CPP[program.stem],
+        }
+        for program in programs
+    ]
+
+
+def verify(case, stdout):
+    """The program's last line is the one recorded for it."""
+
+    printed = stdout.splitlines()
+    if not printed or printed[-1] != case["prints"]:
+        raise AssertionError(
+            f"{case['name']} printed {printed[-1:]}, not {case['prints']!r}"
         )
-    excluded_pages = {
-        (docs / "primitives" / f"{name}.rst").resolve()
-        for name in set(PAGE_EXAMPLES) - set(primitive_names)
-    }
-    reference = docs / "api.rst"
-    if reference.is_file():
-        exclusions.extend(
-            {
-                **block,
-                "reason": "API declarations, not executable kernel examples",
-            }
-            for block in blocks(reference)
-        )
-        covered.add(reference.resolve())
-    for page in docs.rglob("*.rst"):
-        if page.resolve() not in covered | excluded_pages and blocks(page):
-            raise AssertionError(f"unmapped documentation C++ code in {page}")
-    return cases, exclusions

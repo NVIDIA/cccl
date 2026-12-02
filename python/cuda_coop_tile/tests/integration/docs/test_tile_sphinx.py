@@ -87,15 +87,13 @@ def _literal_sources():
             yield page, _resolve(page, target.strip()), options
 
 
-def _hand_written_signatures() -> dict[str, str]:
-    """Signatures typed into the primitive pages that are not yet converted."""
-    documented = {}
-    for page in (TILE_DOCS / "python" / "primitives").glob("*.rst"):
-        for signature, _ in _directives(page, "py:function"):
-            function = ast.parse(f"def {signature.strip()}:\n    ...\n").body[0]
-            assert function.name not in documented, function.name
-            documented[function.name] = _parameters(function)
-    return documented
+def _hand_written_entries() -> list[str]:
+    """Functions that a page documents by hand, with the page of each."""
+    return [
+        f"{page.relative_to(TILE_DOCS).as_posix()}: {signature.strip()}"
+        for page in sorted(TILE_DOCS.rglob("*.rst"))
+        for signature, _ in _directives(page, "py:function")
+    ]
 
 
 def _rendered_from_docstrings() -> list[str]:
@@ -144,7 +142,6 @@ def test_rendered_docstrings_document_the_parameters_of_the_signature():
 
 
 def test_tile_sphinx_reference_documents_each_export_once():
-    hand_written = _hand_written_signatures()
     rendered = _rendered_from_docstrings()
     exports = _exports()
 
@@ -152,16 +149,14 @@ def test_tile_sphinx_reference_documents_each_export_once():
         name for name in set(rendered) if rendered.count(name) > 1
     )
     assert not repeated, repeated
-    both = sorted(hand_written.keys() & set(rendered))
-    assert not both, f"documented by hand and from the docstring: {both}"
-    assert hand_written.keys() | (set(rendered) & exports) == exports
+    assert exports <= set(rendered), sorted(exports - set(rendered))
+    # A docstring is the one place that states a function's rules.
+    assert not _hand_written_entries()
 
     runtime = _functions(TILE_SOURCE / "_api.py")
     stubs = _functions(TILE_SOURCE / "__init__.pyi")
     for name in sorted(exports):
         assert _parameters(runtime[name]) == _parameters(stubs[name]), name
-        if name in hand_written:
-            assert hand_written[name] == _parameters(runtime[name]), name
 
 
 def test_stub_docstrings_match_runtime_docstrings():

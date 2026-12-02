@@ -109,10 +109,13 @@ _BLOCKED = (
 # differences of both tiles. The page on composing gives the line of the
 # matrix program and how each regrouped tile begins, and the FAQ where each
 # tile of the whole-array scan starts and how the second tile's offsets
-# begin.
+# begin. The Examples page gives the line of the scan program in each
+# language.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
+    ("examples.rst", "$ python scan.py\n   " + PYTHON["scan"] + "\n"),
+    ("examples.rst", CPP["scan"]),
     ("composition.rst", PYTHON["mma_topk"]),
     ("composition.rst", "``" + PYTHON["worker_hint"].split("] [")[2] + "``"),
     (

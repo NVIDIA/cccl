@@ -44,6 +44,8 @@ A longer array takes a larger ``tile_count``, which sets both ``size`` and the
 number of blocks. :ref:`Tiles <tile-concepts-tiles>` on the Concepts page
 draws this program.
 
+.. _tile-cpp-build:
+
 Build and run
 -------------
 
@@ -149,6 +151,7 @@ the :doc:`primitives table </tile/primitives/index>` lists the nine
 families, the :doc:`API reference <api>` documents every function, and
 :doc:`Composing Tile operations </tile/composition>` covers worker hints
 and algorithms.
+:doc:`Examples </tile/examples>` lists every program and links each file.
 
 .. toctree::
    :hidden:

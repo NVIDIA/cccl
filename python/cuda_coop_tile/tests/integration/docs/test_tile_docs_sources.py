@@ -11,8 +11,9 @@ the module of every entry below it until ``currentmodule`` restores the public
 one.
 
 Every kernel a page shows comes from a file that a test compiles or runs.
-Pages that still carry inline code are listed in ``_INLINE_CODE_PAGES``. The
-list only shrinks: converting a page removes its entry.
+A page holds no inline Python or C++ code block. ``_INLINE_CODE`` names the
+exceptions and gives the reason for each. The Examples page links every
+example program, and each of its rows names the primitives its programs call.
 
 These tests read the RST pages and the package docstrings as text. They never
 import the package or touch a GPU.
@@ -32,6 +33,7 @@ import pytest
 
 from ...support import example_output
 from ...support.paths import PACKAGE_ROOT, REPO_ROOT
+from ._tile_cpp_examples import example_programs
 from ._tile_examples import code_blocks
 
 _SPHINX_ROOT = REPO_ROOT / "docs"
@@ -55,39 +57,28 @@ _PUBLIC_MODULE = ".. currentmodule:: cuda.coop.tile"
 _DOCUMENTED = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 _DIRECTIVE = re.compile(r"^(\s*)\.\. ([\w:-]+)::\s*(.*)$")
 
-# Included code comes from a tree that a test compiles or runs. The MLIR
-# interface is the one exception, shown on the contributor page.
+# Included code comes from an example program, which a test compiles or runs.
+# The MLIR interface is the one exception, shown on the contributor page.
 _CODE_ROOTS = (
     "python/cuda_coop_tile/examples",
-    "python/cuda_coop_tile/tests",
     "tile/cpp/examples",
-    "tile/cpp/test/support",
     "tile/cpp/tilelib/interface",
 )
 
-# Pages that still carry inline Python or C++ code blocks, relative to
-# ``docs/tile``. A primitive page under ``cpp`` or ``python`` leaves this set
-# when the family's shared page replaces it. Remove any other page here in
-# the commit that moves its code into a tested file.
-_INLINE_CODE_PAGES = frozenset(
-    {
-        "python/installation.rst",
-    }
-)
+# The pages with an inline Python or C++ code block, relative to
+# ``docs/tile``. Each has one such block, named by its first line, and the
+# reason says why that block is in no tested file.
+_INLINE_CODE = {
+    "python/installation.rst": (
+        "from importlib.metadata import version",
+        "A script that prints the installed versions and paths. It has no "
+        "kernel, and a reader runs it outside the checkout.",
+    ),
+}
 
-# Primitives whose docstring examples are not yet lines of a tested kernel.
-# The commit that rewrites a family's docstrings removes its names and leaves
-# the comment that heads them.
-_UNTESTED_DOCSTRING_EXAMPLES = frozenset(
-    {
-        # exchange_shuffle
-        # adjacent_discontinuity
-        # histogram
-        # run_length_decode
-        # merge_sort
-        # radix_sort_rank
-    }
-)
+_EXAMPLES_PAGE = _DOCS_ROOT / "examples.rst"
+_DOWNLOAD = re.compile(r":download:`(?:[^`<]*<([^`<>]+)>|([^`<>]+))`")
+_PRIMITIVE_ROLE = re.compile(r":func:`~cuda\.coop\.tile\.(\w+)`")
 
 _LANGUAGE_TABS = {"Python": "python", "C++": "cpp"}
 _SYNC_GROUP = "lang"
@@ -389,6 +380,61 @@ def _inline_code_pages(docs_root: Path) -> set[str]:
     }
 
 
+def _example_programs() -> set[Path]:
+    """Every example program, in Python and in C++."""
+    python = (PACKAGE_ROOT / "examples").rglob("*.py")
+    cpp = (REPO_ROOT / "tile" / "cpp" / "examples").rglob("*.cu")
+    return {path for path in (*python, *cpp) if path.name != "__init__.py"}
+
+
+def _downloads(text: str, directory: Path) -> list[Path]:
+    """The file of each ``:download:`` role in RST ``text``."""
+    return [
+        _target_path((explicit or bare).strip(), directory)
+        for explicit, bare in _DOWNLOAD.findall(text)
+    ]
+
+
+def _program_link_problems(
+    text: str, directory: Path, programs: set[Path]
+) -> list[str]:
+    """Links to files that do not exist, and programs with no link."""
+    linked = _downloads(text, directory)
+    problems = [
+        f"links a file that does not exist: {path}"
+        for path in linked
+        if not path.is_file()
+    ]
+    problems += [
+        f"no link to {path}" for path in sorted(programs - set(linked))
+    ]
+    return problems
+
+
+def _row_primitive_problems(
+    text: str, directory: Path, public: set[str]
+) -> list[str]:
+    """Table rows whose ``:func:`` roles differ from their programs' calls.
+
+    A program names a primitive as ``coop.name`` in Python and as
+    ``coop::name`` in C++.
+    """
+    problems = []
+    for row in re.split(r"^ +\* - ", text, flags=re.MULTILINE)[1:]:
+        named = set(_PRIMITIVE_ROLE.findall(row))
+        for program in _downloads(row, directory):
+            if not program.is_file():
+                continue
+            source = program.read_text(encoding="utf-8")
+            calls = set(re.findall(r"\bcoop(?:\.|::)(\w+)", source)) & public
+            if calls != named:
+                problems.append(
+                    f"{program.name} calls {sorted(calls)}, "
+                    f"and its row names {sorted(named)}"
+                )
+    return problems
+
+
 def _python_blocks(text: str) -> list[str]:
     """Return the body of each ``code-block:: python`` in RST ``text``."""
     lines = text.expandtabs().splitlines()
@@ -546,36 +592,31 @@ def test_included_code_comes_from_a_tested_tree(include: _Include) -> None:
     )
 
 
-def test_inline_code_only_on_pages_not_yet_converted() -> None:
+def test_inline_code_is_only_on_the_listed_pages() -> None:
     found = _inline_code_pages(_DOCS_ROOT)
-    new = sorted(found - _INLINE_CODE_PAGES)
+    new = sorted(found - _INLINE_CODE.keys())
     assert not new, (
         "move this code into a tested file and include it with "
         f"literalinclude: {new}"
     )
-    converted = sorted(
-        page
-        for page in _INLINE_CODE_PAGES - found
-        if (_DOCS_ROOT / page).is_file()
-    )
-    assert not converted, f"remove from _INLINE_CODE_PAGES: {converted}"
+    stale = sorted(_INLINE_CODE.keys() - found)
+    assert not stale, f"remove from _INLINE_CODE: {stale}"
+    for page, (first_line, reason) in _INLINE_CODE.items():
+        blocks = [
+            block["code"].splitlines()[0]
+            for language in ("python", "cpp")
+            for block in code_blocks(_DOCS_ROOT / page, language)
+        ]
+        assert blocks == [first_line], (
+            f"{page}: only the listed block is exempt, found {blocks}"
+        )
+        assert reason.strip(), page
 
 
 def test_docstring_examples_are_lines_of_tested_kernels() -> None:
-    documented = _documented_statements()
-    stale = sorted(_UNTESTED_DOCSTRING_EXAMPLES - documented.keys())
-    assert not stale, f"not a primitive: {stale}"
     tested = _tested_statements()
-    done = sorted(
-        name
-        for name in _UNTESTED_DOCSTRING_EXAMPLES
-        if documented[name] and documented[name] <= tested
-    )
-    assert not done, f"remove from _UNTESTED_DOCSTRING_EXAMPLES: {done}"
     reports = []
-    for name, statements in sorted(documented.items()):
-        if name in _UNTESTED_DOCSTRING_EXAMPLES:
-            continue
+    for name, statements in sorted(_documented_statements().items()):
         if not statements:
             reports.append(f"{name}: the docstring shows no call")
         for statement in sorted(statements - tested):
@@ -621,6 +662,65 @@ def test_primitives_index_names_every_function_once() -> None:
     public = [name for name in _public_docstrings() if "." not in name]
     assert len(public) >= 31, public
     assert sorted(named) == sorted(public)
+
+
+def test_families_are_listed_in_one_order() -> None:
+    """The family table, its toctree and both references use one order.
+
+    The sections of the Python reference set it.
+    """
+    index = _DOCS_ROOT / "primitives" / "index.rst"
+    families = {
+        page.stem.replace("_", "-"): page.stem
+        for page in index.parent.glob("*.rst")
+        if page != index
+    }
+    orders = {}
+    for language in ("python", "cpp"):
+        page = (_DOCS_ROOT / language / "api.rst").read_text(encoding="utf-8")
+        labels = re.findall(
+            rf"^\.\. _tile-{language}-([a-z-]+):$", page, re.MULTILINE
+        )
+        orders[language] = [
+            families[label] for label in labels if label in families
+        ]
+    order = orders["python"]
+    assert sorted(order) == sorted(families.values()) and len(order) == 9
+    assert orders["cpp"] == order
+    text = index.read_text(encoding="utf-8")
+    rows = re.findall(r"^ +\* - :doc:`[^<`]+<(\w+)>`$", text, re.MULTILINE)
+    assert rows == order
+    (toctree,) = _parse_directives(text, ("toctree",))
+    listed = [line.strip() for _, line in toctree.body if line.strip()]
+    assert [name for name in listed if not name.startswith(":")] == order
+
+
+def test_examples_page_links_every_program() -> None:
+    programs = _example_programs()
+    assert len(programs) >= 31, sorted(programs)
+    # The example tests take the same files.
+    run = {
+        path
+        for path in (PACKAGE_ROOT / "examples").glob("*.py")
+        if path.name != "__init__.py"
+    } | set(example_programs(REPO_ROOT))
+    assert programs == run, sorted(programs ^ run)
+    problems = _program_link_problems(
+        _EXAMPLES_PAGE.read_text(encoding="utf-8"),
+        _EXAMPLES_PAGE.parent,
+        programs,
+    )
+    assert not problems, "\n".join(problems)
+
+
+def test_examples_page_names_the_primitives_each_program_calls() -> None:
+    public = {name for name in _public_docstrings() if "." not in name}
+    problems = _row_primitive_problems(
+        _EXAMPLES_PAGE.read_text(encoding="utf-8"),
+        _EXAMPLES_PAGE.parent,
+        public,
+    )
+    assert not problems, "\n".join(problems)
 
 
 def test_code_directives_name_a_known_language() -> None:
@@ -970,3 +1070,42 @@ def test_inline_code_finder(tmp_path: Path) -> None:
         "short.rst",
         "source.rst",
     }
+
+
+def test_examples_page_checkers(tmp_path: Path) -> None:
+    scan = tmp_path / "scan.py"
+    scan.write_text(
+        "import cuda.coop.tile as coop\nsums = coop.exclusive_sum(values)\n",
+        encoding="utf-8",
+    )
+    twin = tmp_path / "scan.cu"
+    twin.write_text(
+        "const auto sums = coop::inclusive_sum(values);\n", encoding="utf-8"
+    )
+    topk = tmp_path / "topk.py"
+    topk.write_text("top = coop.topk_max_keys(keys, k=3)\n", encoding="utf-8")
+    page = """\
+.. list-table::
+
+   * - Program
+   * - :download:`scan.py`,
+       :download:`scan.cu
+       <scan.cu>`
+
+       A running sum
+
+       :func:`~cuda.coop.tile.exclusive_sum`
+   * - :download:`absent.py <absent.py>`
+
+       A program that was deleted
+
+       :func:`~cuda.coop.tile.topk_max_keys`
+"""
+    assert _program_link_problems(page, tmp_path, {scan, twin, topk}) == [
+        f"links a file that does not exist: {tmp_path / 'absent.py'}",
+        f"no link to {topk}",
+    ]
+    public = {"exclusive_sum", "inclusive_sum", "topk_max_keys"}
+    assert _row_primitive_problems(page, tmp_path, public) == [
+        "scan.cu calls ['inclusive_sum'], and its row names ['exclusive_sum']"
+    ]

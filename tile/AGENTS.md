@@ -95,6 +95,7 @@ Each fact has one home, and other pages link to it.
 | A Python function's rules | Its docstring in `python/cuda_coop_tile/cuda/coop/tile/_api.py`, which `autofunction` renders in `docs/tile/python/api.rst` |
 | A C++ function's rules | Its hand-written `cpp:function` entry in `docs/tile/cpp/api.rst` |
 | What every kernel meets: tiles, calls, results, workers | `docs/tile/concepts.rst` |
+| How to run the example programs, and the list of them | `docs/tile/examples.rst` |
 | A setting a user can change: an environment variable or a CMake variable | `docs/tile/configuration.rst` |
 | How the provider works, and the variables for work on the package | `docs/tile/development.rst` |
 
@@ -121,18 +122,23 @@ disappears from the built page while the Sphinx build passes.
   Each marker text must match exactly one line of the file, which
   `test_tile_docs_sources.py` checks.
 - An included file is under `python/cuda_coop_tile/examples`,
-  `python/cuda_coop_tile/tests`, `tile/cpp/examples`, `tile/cpp/test/support`,
-  or `tile/cpp/tilelib/interface`.
-- A page has no inline `code-block:: python` or `code-block:: cpp`. The pages
-  named in `_INLINE_CODE_PAGES` of that test are the exceptions, and the list
-  only shrinks.
+  `tile/cpp/examples`, or `tile/cpp/tilelib/interface`.
+- A page has no inline `code-block:: python` or `code-block:: cpp`.
+  `_INLINE_CODE` in that test names each exception by its page and the first
+  line of its block, and gives the reason for it.
 - A docstring example is a `code-block:: python`. Each `coop.` call and each
   whole `@ct.kernel` in it is a statement of `examples/*.py` or of a
   `tests/integration/docs/test_*_documentation.py`, compared as syntax trees.
-  A function leaves `_UNTESTED_DOCSTRING_EXAMPLES` when its examples pass.
+  The package docstring and each primitive's docstring show at least one.
 - When a page quotes what an example prints, add the page and the line to
   `QUOTED` in `tests/support/example_output.py`. The example tests compare
   the same lines with what each program prints.
+- `docs/tile/examples.rst` links every program under
+  `python/cuda_coop_tile/examples` and `tile/cpp/examples` with `:download:`,
+  and each row names the primitives its programs call with `:func:`. Add a
+  row with each new program. The example tests run the `.py` files of the
+  first directory and the `.cu` files of the second and of its
+  subdirectories. A program anywhere deeper fails the page's test.
 - A code block on a page is a `code-block::` with `bash`, `console`, `cpp`,
   `powershell`, `python`, or `text`. A tab set with a Python or a C++ tab
   holds both, with `:sync-group: lang` and `:sync: python` or `:sync: cpp`.
@@ -154,7 +160,8 @@ disappears from the built page while the Sphinx build passes.
   (explorer name to case file), `_TILE_API_PAGES` (function to family page),
   and `_TILE_PAGE_TITLES` (family page to title).
 - `test_tile_explorers.py` requires that:
-  - every table is registered and the file on disk equals the generator's
+  - the registered explorers, the case tables, and the family pages are the
+    same nine names, and each case file on disk equals the generator's
     output,
   - each function and each combination of its controls has a case with a
     Python and a C++ call line, and every drawn cell has its own sentence,
@@ -178,15 +185,20 @@ disappears from the built page while the Sphinx build passes.
 - `python/cuda_coop_tile/cuda/coop/tile/__init__.pyi` carries the same
   docstring and parameters as `_api.py` for every primitive, and the same
   module docstring as `__init__.py`. Edit both files together.
-- Each primitive is documented once: by `autofunction` in
-  `docs/tile/python/api.rst`, or by a `py:function` entry on a page under
-  `docs/tile/python/primitives` that is not yet converted. The Parameters
-  section of a rendered docstring lists the signature's parameters in order.
+- Each primitive is documented once, by `autofunction` in
+  `docs/tile/python/api.rst`. No page has a `py:function` entry. The
+  Parameters section of a rendered docstring lists the signature's parameters
+  in order.
 - `docs/tile/cpp/api.rst` has a `cpp:function` entry for each public function
   of `tile/cpp/include/cuda/coop/tile.cuh` and for no other name. A compiled
-  `.cu` file calls each one. A signature in a converted section is the
-  header's declaration without `requires(...)`, `[[nodiscard]]`, the API
-  macro, and `inline`.
+  `.cu` file calls each one. A family's section starts at its label
+  `tile-cpp-<family>`, with the family's underscores written as hyphens, and
+  every entry is in one of the nine sections. A signature is the header's
+  declaration without `requires(...)`, `[[nodiscard]]`, the API macro, and
+  `inline`.
+- The table of `docs/tile/primitives/index.rst`, its toctree, and both
+  references list the nine families in one order, that of the sections of
+  the Python reference.
 
 ### Prose
 
