@@ -71,26 +71,28 @@ runs:
 
     - name: Count artifacts
       id: artifacts
+      continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
-        gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=1" \
-          --jq '"count=\(.total_count)"' >> "${GITHUB_OUTPUT}"
+        count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=1" \
+          --jq '.total_count')
+        echo "count=${count}" >> "${GITHUB_OUTPUT}"
 
     # Fast path: starts all downloads at the same time, but lists at most 1000 artifacts.
     - name: Download job artifacts
-      if: ${{ steps.artifacts.outputs.count <= 1000 }}
-      continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
+      if: ${{ steps.artifacts.outcome == 'success' && steps.artifacts.outputs.count <= 1000 }}
+      continue-on-error: true # The checks below catch missing artifacts.
       uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
       with:
         path: jobs
         pattern: zz_jobs-*
         merge-multiple: true
 
-    # Slow path for more than 1000 artifacts: no limit, but one download at a time.
-    - name: Download job artifacts (more than 1000)
-      if: ${{ steps.artifacts.outputs.count > 1000 }}
+    # Slow path for more than 1000 artifacts or a failed count: no limit, but one download at a time.
+    - name: Download job artifacts (gh run download)
+      if: ${{ steps.artifacts.outcome != 'success' || steps.artifacts.outputs.count > 1000 }}
       continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
       env:
         GH_TOKEN: ${{ github.token }}
