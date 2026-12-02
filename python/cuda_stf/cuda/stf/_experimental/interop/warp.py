@@ -134,7 +134,10 @@ def _import_warp():
 # streams and arrays
 # ---------------------------------------------------------------------------
 
-_wp_stream_cache = {}
+_wp_stream_cache = (
+    weakref.WeakValueDictionary()
+)  # (device, raw stream) -> its live wrapper
+_TaskStream = None  # wp.Stream subclass, made on first use (Warp is imported lazily)
 
 
 def _keep_graph_handle(ctx, graph):
@@ -159,15 +162,59 @@ def _device_cache_key(device):
     return getattr(device, "ordinal", str(device))
 
 
+def _task_stream_class():
+    global _TaskStream
+    if _TaskStream is None:
+        wp = _import_warp()
+
+        class TaskStream(wp.Stream):
+            """``wp.Stream`` over a raw STF task stream. Warp keeps every stream
+            it knows in a table and queries all of them during captures, so the
+            wrapper must leave that table before STF destroys or reuses the raw
+            stream: ``_close()`` unregisters it, and it is unusable afterwards."""
+
+            _closed = False
+
+            # Warp stores the handle as a plain attribute; shadow it with a property
+            @property
+            def cuda_stream(self):
+                if self._closed:
+                    raise RuntimeError(
+                        "this wp.Stream wrapped the stream of a cuda.stf task that has ended"
+                    )
+                return self.__dict__.get("_cs")
+
+            @cuda_stream.setter
+            def cuda_stream(self, v):
+                self.__dict__["_cs"] = v
+
+            def _close(self):
+                if not self._closed:
+                    wp.Stream.__del__(
+                        self
+                    )  # unregisters: Warp does not own the raw stream
+                    self._closed = True
+
+            def __del__(self):
+                if not self._closed:
+                    wp.Stream.__del__(self)
+
+        _TaskStream = TaskStream
+    return _TaskStream
+
+
 def wrap_stream(raw_ptr, device=None):
-    """Return the cached ``wp.Stream`` wrapping raw ``cudaStream_t`` ``raw_ptr``
-    (registering the same raw stream twice corrupts Warp's stream bookkeeping)."""
+    """Return the ``wp.Stream`` wrapping raw ``cudaStream_t`` ``raw_ptr``: the
+    same object for as long as one is alive (registering the same raw stream
+    twice corrupts Warp's stream bookkeeping). The wrapper is unregistered
+    from Warp when :func:`warp_task` ends its task, or, for a wrapper you
+    asked for yourself, when you drop it: do not keep it beyond the task."""
     wp = _import_warp()
     device = wp.get_device(device) if device is not None else wp.get_cuda_device()
     key = (_device_cache_key(device), int(raw_ptr))
     s = _wp_stream_cache.get(key)
-    if s is None:
-        s = wp.Stream(device, cuda_stream=int(raw_ptr))
+    if s is None or s._closed:
+        s = _task_stream_class()(device, cuda_stream=int(raw_ptr))
         _wp_stream_cache[key] = s
     return s
 
@@ -618,6 +665,13 @@ class _Task:
             sc, self._wp_scope = self._wp_scope, None
             try:
                 sc.__exit__(exc_type, exc_val, exc_tb)
+            except BaseException as e:  # noqa: BLE001
+                errors.append(e)
+        if self.stream is not None:
+            # out of Warp's stream table while the raw stream is still the task's
+            st, self.stream = self.stream, None
+            try:
+                st._close()
             except BaseException as e:  # noqa: BLE001
                 errors.append(e)
         if self._task is not None:

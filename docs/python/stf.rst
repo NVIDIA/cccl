@@ -229,8 +229,8 @@ device allocator hook in current Warp releases and still allocate on the capturi
 stream, so a scope nested inside another scope records only if its body does not sort or
 rebuild a BVH, until Warp routes those temporaries through the hook as well.
 ``get_arg_warp(task, index)`` and ``warp_arguments(task)`` convert one or all task
-arguments if you manage the task block yourself, and ``wrap_stream`` returns a cached
-``wp.Stream`` for a raw task stream. See ``tests/stf/interop/test_warp_adapter.py`` for
+arguments if you manage the task block yourself, and ``wrap_stream`` returns the
+``wp.Stream`` of a raw task stream, valid until the task ends. See ``tests/stf/interop/test_warp_adapter.py`` for
 complete programs.
 
 **Numba** (``cuda.stf._experimental.interop.numba``) -- ``numba_task`` opens a task and

@@ -561,3 +561,34 @@ def test_graph_handles_follow_the_context():
     del ctx, frame, handles
     gc.collect()
     assert key not in adapter._ctx_graph_handles
+
+
+def test_task_stream_leaves_warp_when_the_task_ends(capfd):
+    """Warp queries every stream it knows during a capture, so the wrapper of
+    a task stream must not outlive the task: it is unregistered at the end of
+    ``warp_task`` and unusable afterwards. A plain Warp capture that frees an
+    array after the context is finalized then meets no dead stream (Warp
+    reported "invalid resource handle" on it, or worse)."""
+    n = 16
+    x = wp.ones(n, dtype=float, device="cuda:0")
+    y = wp.zeros(n, dtype=float, device="cuda:0")
+    ctx = stf.stackable_context()
+    kept = []
+    with scope(ctx, launchable=True) as frame:
+        with warp_task(scope_token().rw()) as (s, _):
+            kept.append(s)
+            wp.launch(axpy, dim=n, inputs=[2.0, x, y])
+        frame.launch()
+        wp.synchronize()
+    ctx.finalize()
+    assert kept[0]._closed
+    with pytest.raises(RuntimeError, match="has ended"):
+        kept[0].cuda_stream
+
+    with wp.ScopedCapture(device="cuda:0") as capture:
+        tmp = wp.zeros(n, dtype=float, device="cuda:0")
+        wp.launch(axpy, dim=n, inputs=[1.0, x, tmp])
+        del tmp
+    wp.capture_launch(capture.graph)
+    wp.synchronize()
+    assert "invalid resource handle" not in capfd.readouterr().err
