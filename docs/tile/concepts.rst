@@ -48,6 +48,7 @@ kernel is compiled.
          The offsets of the first group begin 0, 0, 1, 3 and those of the
          second begin 0, 256, 513, 771.
    :width: 100%
+   :figclass: tile-wide-figure
 
    The kernel launched with two blocks over 512 counts.
 
@@ -98,6 +99,7 @@ equal values in a tile with two calls:
          inclusive_sum leads to the third row, run_ids: 1, 1, 1, 1, 2, 2, 2,
          2, up to 64 in the last cell.
    :width: 100%
+   :figclass: tile-wide-figure
 
    Labels in runs of four, the flag at the start of each run, and the
    running sum of the flags.
@@ -145,6 +147,7 @@ value, which this kernel subtracts from the tile it came from:
          named values - minimum leads to a row named shifted that counts
          from 0 to 255.
    :width: 100%
+   :figclass: tile-wide-figure
 
    A tile that counts up from -19, its smallest value and the difference.
 
@@ -205,6 +208,7 @@ a number of threads, so the call states that number:
          127. Lines join values 0 and 128 to thread 0, 1 and 129 to thread 1,
          and 2 and 130 to thread 2. Thread 127 holds 127 and 255.
    :width: 100%
+   :figclass: tile-wide-figure
 
    256 values regrouped for 128 threads.
 
