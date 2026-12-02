@@ -23,10 +23,13 @@ def _validate_output_region(output: Any, *, name: str) -> None:
         block = ir.InsertionPoint.current.block
     except ValueError:
         return
-    if block == output._creation_block:
-        return
-    owner = block.owner
-    while owner is not None:
+    while True:
+        if (
+            output._creation_region is not None
+            and block.region == output._creation_region
+        ):
+            return
+        owner = block.owner.operation
         if owner.name.startswith("scf."):
             raise DSLUserCodeError(
                 f"{name} must be created inside the current runtime branch "
@@ -34,7 +37,9 @@ def _validate_output_region(output: Any, *, name: str) -> None:
                 "copy its items with an explicit subscript assignment to "
                 "carry them across runtime control flow."
             )
-        owner = owner.parent
+        if owner.parent is None:
+            return
+        block = owner.block
 
 
 @runtime_checkable
@@ -54,45 +59,17 @@ class _ReadableThreadDataLike(Protocol[_ItemT]):
     def __getitem__(self, index: int) -> _ItemT: ...
 
 
-@runtime_checkable
-class ThreadDataLike(_ReadableThreadDataLike[_ItemT], Protocol[_ItemT]):
-    """Mutable fixed-size per-thread payload understood by CUTLASS.
+def _is_dtype_selector(value: object) -> bool:
+    """Return whether a value names a dtype rather than holding a number.
 
-    See :class:`cuda.coop.cutlass.ThreadData` for construction, item access,
-    and dtype requirements.
+    Accept classes, such as ``cutlass.Int32``, ``np.int32``, and ``int``, and
+    ``np.dtype`` instances. Numeric values, strings, and other objects do not
+    select a dtype, even when a canonicalizer could map them to one.
     """
 
-    def __setitem__(self, index: int, value: _ItemT) -> None: ...
+    import numpy as np
 
-
-@runtime_checkable
-class TempStorageLike(Protocol):
-    """Explicit scratch descriptor understood by CUTLASS.
-
-    See :class:`cuda.coop.cutlass.TempStorage` for construction, allocation
-    sharing, and synchronization.
-    """
-
-    size_in_bytes: int | None
-    alignment: int | None
-    auto_sync: bool
-    sharing: str
-
-    def reserve(
-        self, num_elems: int, dtype: object, *, alignment: int | None = None
-    ) -> Any:
-        """Return a typed array that follows the descriptor's sharing policy."""
-        ...
-
-    def release(self, dtype: object | None = None) -> object:
-        """Consume the descriptor and return its complete native shared array.
-
-        An omitted dtype returns bytes. An explicit dtype must fit the
-        region's existing capacity and alignment. No allocation or barrier is
-        added. Every alias becomes unavailable for subsequent primitive,
-        reservation, or release calls on any reachable control-flow path.
-        """
-        ...
+    return isinstance(value, (type, np.dtype))
 
 
 def _normalize_alignment(alignment: SupportsIndex | None) -> int | None:
@@ -152,37 +129,19 @@ def _thread_data_extent(
     return normalized
 
 
-def _payload_dtype(
-    operation: str,
-    parameter: str,
-    value: _ReadableThreadDataLike[Any],
-) -> Any:
-    """Read a declared dtype, or infer one from populated payload items.
-
-    Trust an explicit dtype without reading the payload. Otherwise use
-    each item's dtype attribute or Python type, rejecting mixed normalized
-    names. Call this only when the items already hold values. An untyped
-    Load output is skipped instead, so the source array can set its dtype.
-    """
-
-    dtype = value.dtype
-    if dtype is None and len(value) > 0:
-        item = value[0]
+def _validate_item_dtypes(
+    operation: str, parameter: str, items: list[Any]
+) -> None:
+    """Check that an untyped payload's items agree on one element type."""
+    names = set()
+    for item in items:
         dtype = getattr(item, "dtype", None)
-        if dtype is None:
-            dtype = type(item)
-        dtype_name = _numeric_dtype_name(dtype)
-        for index in range(1, len(value)):
-            item = value[index]
-            item_dtype = getattr(item, "dtype", None)
-            if item_dtype is None:
-                item_dtype = type(item)
-            if _numeric_dtype_name(item_dtype) != dtype_name:
-                raise TypeError(
-                    f"cuda.coop.cutlass.{operation} {parameter} "
-                    "items must have one dtype"
-                )
-    return dtype
+        names.add(_numeric_dtype_name(type(item) if dtype is None else dtype))
+        if len(names) > 1:
+            raise TypeError(
+                f"cuda.coop.cutlass.{operation} {parameter} "
+                "items must have one dtype"
+            )
 
 
 def _numeric_dtype_name(dtype: Any) -> str:
@@ -233,41 +192,10 @@ def _numeric_dtype_name(dtype: Any) -> str:
 
 
 def _validate_temp_storage(operation: str, value: Any) -> None:
-    """Check the descriptor interface before planning its shared region."""
-    if not isinstance(value, TempStorageLike):
+    """Require the descriptor whose identity owns the shared allocation."""
+    from ._temp_storage import TempStorage
+
+    if not isinstance(value, TempStorage):
         raise TypeError(
-            f"cuda.coop.cutlass.{operation} temp_storage must satisfy "
-            "TempStorageLike; construct it with cuda.coop.cutlass.TempStorage()"
-        )
-
-
-def _validate_numeric_value(
-    operation: str,
-    parameter: str,
-    value: object,
-    *,
-    allow_untyped_thread_data: bool = False,
-    allow_readonly_thread_data: bool = False,
-    require_thread_data: bool = False,
-) -> None:
-    """Validate readable payload shape and homogeneous dtype metadata.
-
-    The consuming CUTLASS operation checks its supported scalar dtypes. This
-    check preserves structural readable payloads without imposing an extra
-    frontend dtype policy or importing a compiler during payload inspection.
-    """
-    protocol = (
-        _ReadableThreadDataLike
-        if allow_readonly_thread_data
-        else ThreadDataLike
-    )
-    if isinstance(value, protocol):
-        _thread_data_extent(operation, parameter, value)
-        if value.dtype is None and allow_untyped_thread_data:
-            return
-        _payload_dtype(operation, parameter, value)
-    elif require_thread_data:
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} requires a fixed-size "
-            f"ThreadData {parameter} payload"
+            f"cuda.coop.cutlass.{operation} temp_storage must be TempStorage"
         )
