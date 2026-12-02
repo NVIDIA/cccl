@@ -154,18 +154,22 @@ def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
         from cuda.coop.cutlass._compiler import _cache
 
         locking = msvcrt.locking
+        lock_events = []
 
         def report_timeout(descriptor, mode, size):
             try:
-                return locking(descriptor, mode, size)
+                locking(descriptor, mode, size)
             except OSError as exc:
                 if mode == msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
+                    lock_events.append("timeout")
                     Path(sys.argv[2]).touch()
                 raise
+            if mode == msvcrt.LK_LOCK:
+                lock_events.append("acquired")
 
         msvcrt.locking = report_timeout
         with _cache.artifact_lock(sys.argv[1], scope="test"):
-            pass
+            assert lock_events[-2:] == ["timeout", "acquired"], lock_events
         """
     )
     with lock_path.open("x+b") as holder:
@@ -536,9 +540,10 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         )
         with pytest.raises(RuntimeError, match="device link options"):
             missing_options.run(first.operation)
-        original = str(first)
-        user.write_bytes(b"replacement device image")
+        replacement = b"replacement device image"
+        user.write_bytes(replacement)
         _windows_pipeline.configure_device_link(
             dsl, first, "compute_120a", ("first.ltoir", str(user))
         )
-        assert dsl.get_module_hash(first) != original
+        module_key = dsl.get_module_hash(first)
+        assert hashlib.sha256(replacement).hexdigest() in module_key
