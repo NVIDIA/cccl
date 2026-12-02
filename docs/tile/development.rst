@@ -493,9 +493,10 @@ installed:
 
    ./docs/gen_docs.bash
 
-The first kernels in the Python and C++ guides come from the downloadable
-examples. Edit those sources when a call changes. The primitive references
-also contain executable examples. The tests in
+The kernels on the pages are excerpts of the example programs under
+``python/cuda_coop_tile/examples`` and ``tile/cpp/examples``. Edit those
+sources when a call changes, along with any docstring example that repeats
+the call. The tests in
 ``python/cuda_coop_tile/tests/integration/docs/`` check Python signatures
 against the frontend and its type stub, resolve source excerpts, and compile
 or run the examples with their language toolchains. ``tile/AGENTS.md`` lists

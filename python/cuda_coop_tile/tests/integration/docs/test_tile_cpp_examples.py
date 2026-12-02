@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Compile documented C++ examples and check their numerical outputs."""
+"""Build and run each C++ example program and check the line it prints."""
 
 import pytest
 
@@ -11,7 +11,7 @@ from ...backends.tile_cpp.support.frontend import (
     compile_and_run_frontend,
 )
 from ...support.paths import REPO_ROOT
-from ._tile_cpp_examples import documented_cases, verify
+from ._tile_cpp_examples import example_cases, verify
 
 pytestmark = [
     pytest.mark.backend_tile_cpp,
@@ -19,7 +19,7 @@ pytestmark = [
     pytest.mark.gpu,
 ]
 
-CASES, _ = documented_cases(REPO_ROOT, REPO_ROOT / "docs/tile/cpp")
+CASES = example_cases(REPO_ROOT)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])

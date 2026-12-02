@@ -69,6 +69,7 @@ Documentation
    concepts
    primitives/index
    composition
+   examples
    faq
    glossary
    configuration
