@@ -31,7 +31,6 @@ PRIMITIVES = tuple(
     for name in (
         "exchange_shuffle",
         "run_length_decode",
-        "merge_sort",
         "radix_sort_rank",
     )
     if (_PAGES / f"{name}.rst").is_file()
