@@ -180,20 +180,6 @@ __invoke(_Fp&& __f, _Args&&... __args) noexcept(noexcept(static_cast<_Fp&&>(__f)
 // extended lambda restriction 14
 
 template <class _Fp>
-_CCCL_CONCEPT __is_lambda_return_type_query_safe =
-#if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION()
-#  if _CCCL_CUDACC_BELOW(12, 3)
-  !__nv_is_extended_device_lambda_closure_type(remove_cvref_t<_Fp>);
-#  else // ^^^ _CCCL_CUDACC_BELOW(12, 3) ^^^ / vvv _CCCL_CUDACC_AT_LEAST(12, 3) vvv
-  !__nv_is_extended_device_lambda_closure_type(remove_cvref_t<_Fp>)
-  || __nv_is_extended_host_device_lambda_closure_type(remove_cvref_t<_Fp>)
-  || __nv_is_extended_device_lambda_with_preserved_return_type(remove_cvref_t<_Fp>);
-#  endif // _CCCL_CUDACC_AT_LEAST(12, 3)
-#else // ^^^ NVCC host compilation with extended lambdas ^^^ / vvv other compilers or device compilation vvv
-  true;
-#endif // ^^^ other compilers or device compilation ^^^
-
-template <class _Fp>
 _CCCL_CONCEPT __is_lambda_signature_query_safe =
 #if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION()
 #  if _CCCL_CUDACC_BELOW(12, 3)
@@ -204,6 +190,16 @@ _CCCL_CONCEPT __is_lambda_signature_query_safe =
 #  endif // _CCCL_CUDACC_AT_LEAST(12, 3)
 #else // ^^^ NVCC host compilation with extended lambdas ^^^ / vvv other compilers or device compilation vvv
   true;
+#endif // ^^^ other compilers or device compilation ^^^
+
+template <class _Fp>
+_CCCL_CONCEPT __is_lambda_return_type_query_safe =
+  __is_lambda_signature_query_safe<_Fp>
+#if _CCCL_CUDA_COMPILER(NVCC) && defined(__CUDACC_EXTENDED_LAMBDA__) && !_CCCL_DEVICE_COMPILATION() \
+  && _CCCL_CUDACC_AT_LEAST(12, 3)
+  || __nv_is_extended_device_lambda_with_preserved_return_type(remove_cvref_t<_Fp>);
+#else // ^^^ NVCC host compilation with extended lambdas ^^^ / vvv other compilers or device compilation vvv
+  ;
 #endif // ^^^ other compilers or device compilation ^^^
 
 // __is_invocable
@@ -248,7 +244,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT is_invocable : bool_constant<__is_invocable
 template <class _Ret, class _Fn, class... _Args>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT is_invocable_r : bool_constant<__is_invocable_r<_Ret, _Fn, _Args...>>
 {
-  static_assert(__is_lambda_return_type_query_safe<_Fn> && __is_lambda_signature_query_safe<_Fn>,
+  static_assert(__is_lambda_signature_query_safe<_Fn>,
                 "Attempt to use an extended __device__ lambda in a context "
                 "that requires checking if it's invocable with a set of arguments "
                 "in host code. Use a named function object or an extended "
