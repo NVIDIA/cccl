@@ -99,7 +99,7 @@ NVRTC file. Roots selecting different headers or runtime libraries are rejected.
 The Python distribution also bundles the C++ headers, TileLib, and CMake
 package. Applications using that distribution can locate its CMake package
 through the optional
-:doc:`Python host helpers </tile/python/host_api>`.
+:ref:`Python host helpers <tile-python-host-api>`.
 
 ``CUDA_COOP_TILE_LIBRARY_PATH`` can select an exact replacement TileLib.
 The selected file must match the frontend declarations and compiler ABI.
