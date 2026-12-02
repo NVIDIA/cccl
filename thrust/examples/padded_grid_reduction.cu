@@ -2,12 +2,16 @@
 #include <thrust/extrema.h>
 #include <thrust/functional.h>
 #include <thrust/host_vector.h>
+#include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/random.h>
 #include <thrust/transform_reduce.h>
 
+#include <cuda/std/tuple>
+
 #include <cfloat>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
 
@@ -78,7 +82,7 @@ int main()
   {
     for (int j = 0; j < n; j++)
     {
-      data[static_cast<std::size_t>(i) * n_padded + j] = dist(rng);
+      data[(static_cast<std::size_t>(i) * n_padded) + j] = dist(rng);
     }
   }
 

@@ -224,7 +224,7 @@ struct CommandLineArgs
   /**
    * The number of pairs parsed
    */
-  int ParsedArgc()
+  int ParsedArgc() const
   {
     return (int) keys.size();
   }
@@ -311,7 +311,7 @@ struct CommandLineArgs
           dev,
           deviceProp.name,
           ptx_version,
-          deviceProp.major * 100 + deviceProp.minor * 10,
+          (deviceProp.major * 100) + (deviceProp.minor * 10),
           deviceProp.multiProcessorCount,
           (unsigned long long) device_free_physmem / 1024 / 1024,
           (unsigned long long) device_total_physmem / 1024 / 1024,
@@ -602,16 +602,6 @@ InitValue(GenMode gen_mode, CUB_NS_QUALIFIER::KeyValuePair<KeyT, ValueT>& value,
 /******************************************************************************
  * Comparison and ostream operators
  ******************************************************************************/
-
-/**
- * KeyValuePair ostream operator
- */
-template <typename Key, typename Value>
-std::ostream& operator<<(std::ostream& os, const CUB_NS_QUALIFIER::KeyValuePair<Key, Value>& val)
-{
-  os << '(' << CoutCast(val.key) << ',' << CoutCast(val.value) << ')';
-  return os;
-}
 
 #if _CCCL_HAS_NVFP16()
 
@@ -1398,7 +1388,7 @@ struct CpuTimer
     getrusage(RUSAGE_SELF, &stop);
   }
 
-  float ElapsedMillis()
+  float ElapsedMillis() const
   {
     const float sec  = static_cast<float>(stop.ru_utime.tv_sec - start.ru_utime.tv_sec);
     const float usec = static_cast<float>(stop.ru_utime.tv_usec - start.ru_utime.tv_usec);
@@ -1426,17 +1416,17 @@ struct GpuTimer
     CubDebugExit(cudaEventDestroy(stop));
   }
 
-  void Start()
+  void Start() // NOLINT(readability-make-member-function-const)
   {
     CubDebugExit(cudaEventRecord(start, nullptr));
   }
 
-  void Stop()
+  void Stop() // NOLINT(readability-make-member-function-const)
   {
     CubDebugExit(cudaEventRecord(stop, nullptr));
   }
 
-  float ElapsedMillis()
+  float ElapsedMillis() const
   {
     float elapsed;
     CubDebugExit(cudaEventSynchronize(stop));

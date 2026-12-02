@@ -17,7 +17,7 @@
 #  endif // _CCCL_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -45,6 +45,7 @@
 #include <cuda/__execution/tune.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/invoke.h>
@@ -55,25 +56,6 @@
 #include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
-
-namespace detail
-{
-template <typename T>
-inline constexpr bool is_single_value_wrapper_v = false;
-
-template <typename ArgT, typename StaticBoundsT>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::immediate<ArgT, StaticBoundsT>> = true;
-
-template <auto Value, typename T>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::constant<Value, T>> = true;
-
-template <typename ArgT, typename StaticBoundsT>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::deferred<ArgT, StaticBoundsT>> = true;
-
-// Classify argument roles here; validate the wrapped count type after selecting the overload.
-template <typename NumItemsT>
-inline constexpr bool is_num_items_v = ::cuda::std::is_integral_v<NumItemsT> || is_single_value_wrapper_v<NumItemsT>;
-} // namespace detail
 
 //! @rst
 //! DeviceScan provides device-wide, parallel operations for computing a
@@ -186,7 +168,7 @@ inline constexpr bool is_num_items_v = ::cuda::std::is_integral_v<NumItemsT> || 
 //!      :start-after: example-begin exclusive-sum-tuning
 //!      :end-before: example-end exclusive-sum-tuning
 //!
-//! All ByKey algorithms in DeviceScan that accept an environment can be tuned by passing a custom :ref:`policy
+//! All ByKey algorithms in DeviceScan can be tuned by passing a custom :ref:`policy
 //! selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::ScanByKeyPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_scan_by_key_env_api.cu
@@ -2533,7 +2515,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2635,7 +2617,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2783,6 +2765,9 @@ public:
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -2805,15 +2790,14 @@ public:
   //!   Binary functor that defines the equality of keys.
   //!   Default is cuda::std::equal_to<>{}.
   //!
-  //! @param[in] stream
-  //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
-  //!   @endrst
+  //! @param[in] env
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeysInputIteratorT,
             typename ValuesInputIteratorT,
             typename ValuesOutputIteratorT,
             typename EqualityOpT = ::cuda::std::equal_to<>,
-            typename NumItemsT   = uint32_t>
+            typename NumItemsT   = uint32_t,
+            typename EnvT        = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t ExclusiveSumByKey(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -2822,22 +2806,29 @@ public:
     ValuesOutputIteratorT d_values_out,
     NumItemsT num_items,
     EqualityOpT equality_op = EqualityOpT(),
-    cudaStream_t stream     = nullptr)
+    const EnvT& env         = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceScan::ExclusiveSumByKey");
     using init_value_t = cub::detail::it_value_t<ValuesInputIteratorT>;
     const init_value_t init_value{};
-    return scan_by_key_impl<::cuda::std::execution::env<>>(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage,
       temp_storage_bytes,
-      d_keys_in,
-      d_values_in,
-      d_values_out,
-      equality_op,
-      ::cuda::std::plus<>{},
-      init_value,
-      num_items,
-      stream);
+      env,
+      [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, auto stream) {
+        using tuning_t = decltype(tuning);
+        return scan_by_key_impl<tuning_t>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_values_in,
+          d_values_out,
+          equality_op,
+          ::cuda::std::plus<>{},
+          init_value,
+          num_items,
+          stream);
+      });
   }
 
   //! @rst
@@ -2946,6 +2937,9 @@ public:
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!
   //!  @param[in] d_temp_storage
   //!    @devicestorage
   //!
@@ -2976,17 +2970,16 @@ public:
   //!    Binary functor that defines the equality of keys.
   //!    Default is cuda::std::equal_to<>{}.
   //!
-  //!  @param[in] stream
-  //!    @rst
-  //!    **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
-  //!    @endrst
+  //!  @param[in] env
+  //!    **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeysInputIteratorT,
             typename ValuesInputIteratorT,
             typename ValuesOutputIteratorT,
             typename ScanOpT,
             typename InitValueT,
             typename EqualityOpT = ::cuda::std::equal_to<>,
-            typename NumItemsT   = uint32_t>
+            typename NumItemsT   = uint32_t,
+            typename EnvT        = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t ExclusiveScanByKey(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -2997,20 +2990,18 @@ public:
     InitValueT init_value,
     NumItemsT num_items,
     EqualityOpT equality_op = EqualityOpT(),
-    cudaStream_t stream     = nullptr)
+    const EnvT& env         = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceScan::ExclusiveScanByKey");
-    return scan_by_key_impl<::cuda::std::execution::env<>>(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage,
       temp_storage_bytes,
-      d_keys_in,
-      d_values_in,
-      d_values_out,
-      equality_op,
-      scan_op,
-      init_value,
-      num_items,
-      stream);
+      env,
+      [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, auto stream) {
+        using tuning_t = decltype(tuning);
+        return scan_by_key_impl<tuning_t>(
+          storage, bytes, d_keys_in, d_values_in, d_values_out, equality_op, scan_op, init_value, num_items, stream);
+      });
   }
 
   //! @rst
@@ -3084,6 +3075,9 @@ public:
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!
   //!  @param[in] d_temp_storage
   //!    @devicestorage
   //!
@@ -3106,15 +3100,14 @@ public:
   //!    Binary functor that defines the equality of keys.
   //!    Default is cuda::std::equal_to<>{}.
   //!
-  //!  @param[in] stream
-  //!    @rst
-  //!    **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
-  //!    @endrst
+  //!  @param[in] env
+  //!    **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeysInputIteratorT,
             typename ValuesInputIteratorT,
             typename ValuesOutputIteratorT,
             typename EqualityOpT = ::cuda::std::equal_to<>,
-            typename NumItemsT   = uint32_t>
+            typename NumItemsT   = uint32_t,
+            typename EnvT        = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t InclusiveSumByKey(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -3123,20 +3116,27 @@ public:
     ValuesOutputIteratorT d_values_out,
     NumItemsT num_items,
     EqualityOpT equality_op = EqualityOpT(),
-    cudaStream_t stream     = nullptr)
+    const EnvT& env         = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceScan::InclusiveSumByKey");
-    return scan_by_key_impl<::cuda::std::execution::env<>>(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage,
       temp_storage_bytes,
-      d_keys_in,
-      d_values_in,
-      d_values_out,
-      equality_op,
-      ::cuda::std::plus<>{},
-      NullType{},
-      num_items,
-      stream);
+      env,
+      [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, auto stream) {
+        using tuning_t = decltype(tuning);
+        return scan_by_key_impl<tuning_t>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_values_in,
+          d_values_out,
+          equality_op,
+          ::cuda::std::plus<>{},
+          NullType{},
+          num_items,
+          stream);
+      });
   }
 
   //! @rst
@@ -3237,6 +3237,9 @@ public:
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!
   //!  @param[in] d_temp_storage
   //!    @devicestorage
   //!
@@ -3262,16 +3265,15 @@ public:
   //!    Binary functor that defines the equality of keys.
   //!    Default is cuda::std::equal_to<>{}.
   //!
-  //!  @param[in] stream
-  //!    @rst
-  //!    **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
-  //!    @endrst
+  //!  @param[in] env
+  //!    **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeysInputIteratorT,
             typename ValuesInputIteratorT,
             typename ValuesOutputIteratorT,
             typename ScanOpT,
             typename EqualityOpT = ::cuda::std::equal_to<>,
-            typename NumItemsT   = uint32_t>
+            typename NumItemsT   = uint32_t,
+            typename EnvT        = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t InclusiveScanByKey(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -3281,20 +3283,18 @@ public:
     ScanOpT scan_op,
     NumItemsT num_items,
     EqualityOpT equality_op = EqualityOpT(),
-    cudaStream_t stream     = nullptr)
+    const EnvT& env         = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceScan::InclusiveScanByKey");
-    return scan_by_key_impl<::cuda::std::execution::env<>>(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage,
       temp_storage_bytes,
-      d_keys_in,
-      d_values_in,
-      d_values_out,
-      equality_op,
-      scan_op,
-      NullType{},
-      num_items,
-      stream);
+      env,
+      [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, auto stream) {
+        using tuning_t = decltype(tuning);
+        return scan_by_key_impl<tuning_t>(
+          storage, bytes, d_keys_in, d_values_in, d_values_out, equality_op, scan_op, NullType{}, num_items, stream);
+      });
   }
 
   //! @rst
