@@ -16,29 +16,8 @@
 #include <cuda/std/limits>
 #include <cuda/std/random>
 
+#include "random_utilities/fixed_rng.h"
 #include "test_macros.h"
-
-struct fixed_rng
-{
-  using result_type = cuda::std::uint64_t;
-
-  result_type value;
-
-  TEST_HOST_DEVICE_FUNC static constexpr result_type min()
-  {
-    return 0;
-  }
-
-  TEST_HOST_DEVICE_FUNC static constexpr result_type max()
-  {
-    return (result_type{1} << 53) - 1;
-  }
-
-  TEST_HOST_DEVICE_FUNC result_type operator()()
-  {
-    return value;
-  }
-};
 
 template <class Int>
 TEST_HOST_DEVICE_FUNC void test()
