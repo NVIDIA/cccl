@@ -100,8 +100,8 @@ Unlike exchange, shuffle does not need a ``block_threads`` keyword.
 Behavior
 --------
 
-Exchange is precisely the following permutation, for ``0 <= t < B`` and
-``0 <= j < I``:
+With ``B = block_threads``, each thread owns ``I = N / B`` items. Exchange is
+the following permutation, for ``0 <= t < B`` and ``0 <= j < I``:
 
 .. code-block:: text
 

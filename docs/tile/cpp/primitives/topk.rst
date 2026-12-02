@@ -19,12 +19,11 @@ largest of the first 193 keys and moves the corresponding values with them.
 
    namespace coop = cuda::coop::tile;
    auto smallest = coop::topk_min_keys(keys, 16);
-   auto [best_keys, best_values] = coop::topk_max_pairs(
-     keys, values, 16, 193, 0, 32);
+   auto [best_keys, best_values] = coop::topk_max_pairs(keys, values, 16, 193);
    // Only positions [0, 16) of each result are defined.
 
-Keys and optional payloads are numeric Tiles with matching positive extent
-``N``; their element types may differ. The results retain capacity ``N`` and
+Keys and optional payloads are numeric Tiles with the same extent ``N``, a
+positive multiple of 32. Their element types may differ. The results retain capacity ``N`` and
 the respective input types. Require ``0 <= k <= N`` and
 ``0 <= valid_items <= N``; omitting ``valid_items`` selects the whole input. Keys and payloads beyond that input
 prefix are excluded. Bit bounds default to the whole key and must satisfy

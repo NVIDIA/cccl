@@ -40,8 +40,8 @@ scalar or a shape-one ``int`` Tile as distance.
 Behavior
 --------
 
-Exchange is precisely the following permutation, for ``0 <= t < B`` and
-``0 <= j < I``:
+With ``B`` block threads, each thread owns ``I = N / B`` items. Exchange is
+the following permutation, for ``0 <= t < B`` and ``0 <= j < I``:
 
 .. code-block:: text
 
