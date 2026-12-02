@@ -98,11 +98,15 @@ def test_runtime_uses_the_cpu_qualified_artifact(
 @pytest.mark.parametrize(
     "path",
     [
+        ".github/workflows/release-wheels.yml",
+        ".github/workflows/release-cuda-coop-cutlass.yml",
         "python/cuda_coop_cutlass/cuda/coop/cutlass/_compiler/_runtime.py",
         "python/cuda_coop_cutlass/pyproject.toml",
         "ci/test/test_cuda_coop_cutlass_ci.py",
         "ci/cuda_coop_cutlass_requirements.txt",
         "ci/test_cuda_coop_cutlass.sh",
+        "docs/python/coop_cutlass/cutlass_integration_example.py",
+        "docs/python/coop_cutlass/debugger_walkthrough.py",
         "ci/validate_cuda_coop_cutlass_artifacts.py",
         "ci/verify_cuda_coop_cutlass_index.py",
     ],
@@ -176,6 +180,22 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
         (None, "packaging<1", "Multiple base requirements for packaging"),
         ("numpy", "numpy; extra == 'test'", "Missing standalone dependencies.*numpy"),
         (None, "cuda-pathfinder>=1.3.4; extra == 'test'", None),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; extra == 'test'",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            None,
+            "cuda-pathfinder @ file:///wheels/cuda_pathfinder-1.6.0-py3-none-any.whl "
+            "; 'cu13' == extra",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; extra == 'test'",
+            "dependency on win32",
+        ),
         (None, "numpy; extra == 'cu13'", None),
         (
             "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
