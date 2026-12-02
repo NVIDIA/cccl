@@ -54,7 +54,8 @@ def extract_jobs(workflow):
 def get_sccache_stats(job_id):
     sccache_file = f"jobs/{job_id}/sccache_stats.json"
     if os.path.exists(sccache_file):
-        with open(sccache_file) as f:
+        # Binary: Windows jobs write UTF-16, and json.load finds the encoding of bytes.
+        with open(sccache_file, "rb") as f:
             return json.load(f)
     return None
 

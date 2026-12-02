@@ -34,31 +34,12 @@ runs:
         path: workflow/
 
     - name: Download job artifacts
-      continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
+      continue-on-error: true # A job whose artifact is not fetched has no success file and fails the check below.
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
-        artifact_dir=$(mktemp -d)
-        trap 'rm -rf "$artifact_dir"' EXIT
-
-        # actions/download-artifact truncates discovery at 1000 artifacts; gh follows all pages.
-        gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-          --pattern 'zz_jobs-*' --dir "$artifact_dir"
-
-        mkdir -p jobs
-        mv "$artifact_dir"/zz_jobs-*/* jobs/
-
-    - name: Clean up job artifacts
-      continue-on-error: true
-      shell: bash --noprofile --norc -euo pipefail {0}
-      run: |
-        # Fix artifacts written on windows:
-        echo "::group::Fixing line endings in job artifacts"
-        sudo apt-get update
-        sudo apt-get install -y dos2unix
-        find jobs -type f -exec dos2unix -v {} \;
-        echo "::endgroup::"
+        python3 "${GITHUB_ACTION_PATH}/download-job-artifacts.py"
 
     - name: Fetch workflow job info
       if: ${{ inputs.github_token != ''}}
@@ -78,7 +59,8 @@ runs:
             {
               owner: owner,
               repo: repo,
-              run_id: runId
+              run_id: runId,
+              per_page: 100
             }
           )
           .then(jobs => {
