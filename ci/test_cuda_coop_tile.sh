@@ -82,7 +82,7 @@ else
   for name in api_sm120 scan_reduce scan_prefix reduce_axes radix_sort_sm120 radix_rank_sm120 \
     radix_rank_workers adjacent_difference_workers frontend_abi_sm120 exchange_smoke histogram_smoke histogram_256_smoke \
     discontinuity_flags_smoke adjacent_shuffle_sm120 merge_sort merge_sort_keys_smoke \
-    run_length_decode_sm120 topk_sm120 topk_keys_smoke; do
+    run_length_decode_sm120 topk_sm120 topk_keys_smoke explorer_calls; do
     "$nvcc" --enable-tile --tile-preview=simt --tilebc -std=c++20 -arch=sm_120 \
       -I "$repo_root/tile/cpp/include" -I "$repo_root/libcudacxx/include" \
       "$repo_root/tile/cpp/test/support/tile_cpp_${name}.cu" -o "$output/$name.tilebc"

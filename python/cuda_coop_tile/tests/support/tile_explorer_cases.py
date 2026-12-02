@@ -18,6 +18,9 @@ A table describes one family:
 
 ``functions``
     The buttons. Each is a public function of the family.
+``reference``
+    Every function the family's page documents, buttons or not. Their API
+    entries link to the page.
 ``controls``
     The arguments a reader can change. ``choices`` is a list when the control
     applies to every function, or a mapping from function to list.
@@ -45,6 +48,16 @@ from . import tile_reference
 from .paths import REPO_ROOT
 
 STATIC = REPO_ROOT / "docs" / "tile" / "_static"
+# A kernel that makes every C++ call an explorer prints. The frontend stage
+# compiles it, so a call line that stops compiling fails CI.
+CPP_CALLS = (
+    REPO_ROOT
+    / "tile"
+    / "cpp"
+    / "test"
+    / "support"
+    / "tile_cpp_explorer_calls.cu"
+)
 
 HEADER = """\
 // Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
@@ -57,9 +70,9 @@ HEADER = """\
 """
 
 CAPTION = (
-    "Eight positions are drawn. A tile in a kernel holds a multiple of 32 "
-    "values, such as 256. Select a value to inspect it. Arrow keys move "
-    "between values."
+    "Eight positions are drawn to keep the picture small. The kernels on this "
+    "page scan tiles of 256 values. Select a value to inspect it. Arrow keys "
+    "move between values."
 )
 
 NOT_PASSED = "none"
@@ -123,7 +136,10 @@ def _scan_expression(scan_op: str, terms: list[int]) -> str:
     return SCAN_SYMBOLS[scan_op].join(map(str, terms))
 
 
-def _scan_cell(index, result, values, start, start_name, inclusive, scan_op):
+def _scan_cell(
+    index, result, values, start, start_name, inclusive, scan_op, where=""
+):
+    """One result. ``where`` names the block when two tiles are drawn."""
     used = values[: index + 1] if inclusive else values[:index]
     terms = ([] if start is None else [start]) + used
     sources = [["values", position] for position in range(len(used))]
@@ -138,7 +154,7 @@ def _scan_cell(index, result, values, start, start_name, inclusive, scan_op):
     return {
         "v": result,
         "u": sources,
-        "e": f"result[{index}] is {result}: {why}.",
+        "e": f"{where}result[{index}] is {result}: {why}.",
     }
 
 
@@ -203,7 +219,14 @@ def _scan_case(function: str, settings: dict[str, str]) -> dict:
         )
         for index, result in enumerate(results):
             cell = _scan_cell(
-                index, result, values, start, start_name, inclusive, scan_op
+                index,
+                result,
+                values,
+                start,
+                start_name,
+                inclusive,
+                scan_op,
+                where=f"In block {tile}, " if tiles > 1 else "",
             )
             # Positions restart in each tile, and so do the sources.
             cell["u"] = [[row, tile * size + pos] for row, pos in cell["u"]]
@@ -234,7 +257,8 @@ def _scan_case(function: str, settings: dict[str, str]) -> dict:
         "detail": _scan_detail(function, scan_op, start_name, start, tiles),
         "summary": "result: " + ", ".join(str(cell["v"]) for cell in cells),
         "call": _scan_calls(function, scan_op, start_name, start),
-        # The last position of the first tile, whichever layout is drawn.
+        # Position 3 combines the same values in both layouts. It is the last
+        # position of the first tile when two are drawn.
         "selected": "result:3",
     }
 
@@ -247,6 +271,13 @@ def scan_table() -> dict:
         "title": "Scan a tile",
         "eyebrow": "A running result at each position",
         "default_function": "exclusive_sum",
+        "reference": [
+            "exclusive_sum",
+            "inclusive_sum",
+            "scan",
+            "exclusive_scan",
+            "inclusive_scan",
+        ],
         "functions": [
             {
                 "id": "exclusive_sum",
@@ -261,12 +292,12 @@ def scan_table() -> dict:
             {
                 "id": "exclusive_scan",
                 "label": "exclusive_scan",
-                "tag": "Any operation over the values before each position",
+                "tag": "A named operation over the values before each position",
             },
             {
                 "id": "inclusive_scan",
                 "label": "inclusive_scan",
-                "tag": "Any operation up to and including each position",
+                "tag": "A named operation up to and including each position",
             },
         ],
         "controls": [
@@ -281,7 +312,7 @@ def scan_table() -> dict:
             },
             {
                 "id": "initial_value",
-                "label": "initial_value (runtime)",
+                "label": "initial_value (number or runtime value)",
                 "default": "0",
                 "choices": {
                     "exclusive_scan": [_choice(v) for v in (0, 1, 3, 10)]
@@ -289,7 +320,7 @@ def scan_table() -> dict:
             },
             {
                 "id": "prefix_value",
-                "label": "prefix_value (runtime)",
+                "label": "prefix_value (number or runtime value)",
                 "default": NOT_PASSED,
                 "choices": {
                     "exclusive_sum": optional,
@@ -318,9 +349,68 @@ def scan_table() -> dict:
     return table
 
 
+def _scan_kernel(calls: list[str]) -> str:
+    """A kernel that makes each Scan call on a tile of 256 ``int``."""
+    lines = [
+        "// The calls of the Scan explorer, each on a tile of 256 int.",
+        "__tile_global__ void scan_calls(const int* source, int* results)",
+        "{",
+        "  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{len(calls) * 256}>{{}}}};",
+        "  auto input  = ct::partition_view{source_span, ct::shape<256>{}};",
+        "  auto output = ct::partition_view{results_span, ct::shape<256>{}};",
+        "  const auto values = input.load(0);",
+    ]
+    for index, call in enumerate(calls):
+        lines += [
+            "  {",
+            f"    {call}",
+            f"    output.store(result, {index});",
+            "  }",
+        ]
+    return "\n".join([*lines, "}"])
+
+
 # -- Files --------------------------------------------------------------------
 
 TABLES = {"scan": scan_table}
+CPP_KERNELS = {"scan": _scan_kernel}
+
+CPP_HEADER = """\
+// Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Generated by python/cuda_coop_tile/tests/support/tile_explorer_cases.py:
+// every C++ call that a documentation explorer prints, once.
+// Do not edit: change the generator and rerun it.
+
+// clang-format off
+#include <cuda/coop/tile.cuh>
+
+namespace ct   = cuda::tiles;
+namespace coop = cuda::coop::tile;
+"""
+
+
+def cpp_calls(table: dict) -> list[str]:
+    """The distinct C++ call lines of ``table``, in the order of its cases."""
+    calls = []
+    for case in table["cases"].values():
+        text = case["call"][1]["text"]
+        if text not in calls:
+            calls.append(text)
+    return calls
+
+
+def render_cpp_calls() -> str:
+    """Return the source that compiles every explorer's C++ calls."""
+    kernels = [
+        CPP_KERNELS[family](cpp_calls(build()))
+        for family, build in TABLES.items()
+    ]
+    return CPP_HEADER + "\n" + "\n\n".join(kernels) + "\n"
 
 
 def path_of(family: str) -> Path:
@@ -370,9 +460,11 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     stale = []
-    for family, build in TABLES.items():
-        path = path_of(family)
-        text = render(build())
+    files = {
+        path_of(family): render(build()) for family, build in TABLES.items()
+    }
+    files[CPP_CALLS] = render_cpp_calls()
+    for path, text in files.items():
         if args.write:
             path.write_text(text, encoding="utf-8")
         elif not path.is_file() or path.read_text(encoding="utf-8") != text:
