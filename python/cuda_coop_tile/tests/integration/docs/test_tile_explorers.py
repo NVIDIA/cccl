@@ -1,0 +1,219 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Keep the Tile documentation explorers generated, complete and truthful.
+
+An explorer draws one case from a table that ``tile_explorer_cases`` writes
+from the reference model. These tests read the tables as text and data. They
+need no browser and no GPU. ``test_explorer_reference.py`` checks the model
+itself against kernels.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+
+import pytest
+
+from ...support import tile_explorer_cases as cases
+from ...support.paths import PACKAGE_ROOT, REPO_ROOT
+
+_EXTENSION = REPO_ROOT / "docs" / "_ext" / "coop_visualization.py"
+_HELPER = cases.STATIC / "coop-tile.js"
+
+# A Tile explorer shows values at positions. The compiler chooses how the
+# kernel's workers compute them, so an explorer does not describe that.
+# Argument names such as block_threads are single words and do not match.
+_PHYSICAL_WORDS = re.compile(
+    r"\b(threads?|lanes?|warps?|shared memory|barriers?|registers?)\b",
+    re.IGNORECASE,
+)
+
+_FAMILIES = sorted(cases.TABLES)
+
+
+def _table(family: str) -> dict:
+    return cases.TABLES[family]()
+
+
+def _strings(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return []
+
+
+def _extension_table(name: str) -> dict[str, str]:
+    tree = ast.parse(_EXTENSION.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name
+            for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{name} not found in the Sphinx extension")
+
+
+def _registered_explorers() -> dict[str, str]:
+    return _extension_table("_TILE_EXPLORERS")
+
+
+def _default_case(table: dict) -> dict:
+    """The case an explorer draws before the reader changes anything."""
+    function = table["default_function"]
+    settings = {}
+    for control in table["controls"]:
+        if not cases._shown(control, function):
+            continue
+        values = [c["value"] for c in cases._choices(control, function)]
+        default = control["default"]
+        settings[control["id"]] = default if default in values else values[0]
+    return table["cases"][cases.case_key(function, settings)]
+
+
+def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
+    """The primitive a statement calls and the keywords it passes."""
+    for node in ast.walk(ast.parse(statement)):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "coop"
+        ):
+            return node.func.attr, tuple(sorted(k.arg for k in node.keywords))
+    raise AssertionError(f"no primitive call in: {statement}")
+
+
+def _tested_call_shapes() -> set[tuple[str, tuple[str, ...]]]:
+    sources = sorted((PACKAGE_ROOT / "examples").glob("*.py"))
+    sources += sorted(
+        (PACKAGE_ROOT / "tests/integration/docs").glob(
+            "test_*_documentation.py"
+        )
+    )
+    shapes = set()
+    for source in sources:
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.Assign, ast.Expr)):
+                try:
+                    shapes.add(_call_shape(ast.unparse(node)))
+                except AssertionError:
+                    continue
+    return shapes
+
+
+def test_every_registered_explorer_has_a_table_and_the_reverse() -> None:
+    registered = _registered_explorers()
+    assert registered == {
+        f"tile-{family}": cases.path_of(family).name for family in _FAMILIES
+    }
+    assert _HELPER.is_file()
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_case_table_on_disk_is_current(family: str) -> None:
+    path = cases.path_of(family)
+    assert path.is_file(), path
+    assert path.read_text(encoding="utf-8") == cases.render(_table(family)), (
+        "regenerate with: python -m tests.support.tile_explorer_cases --write"
+    )
+    assert cases.parse(path.read_text(encoding="utf-8")) == _table(family)
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_every_setting_has_a_complete_case(family: str) -> None:
+    table = _table(family)
+    functions = [function["id"] for function in table["functions"]]
+    assert table["default_function"] in functions
+    assert table["caption"]
+    expected = {
+        cases.case_key(function, settings)
+        for function in functions
+        for settings in cases.settings_of(table, function)
+    }
+    assert table["cases"].keys() == expected
+    for key, case in table["cases"].items():
+        rows = {row["id"]: row for row in case["rows"]}
+        assert case["detail"] and case["summary"], key
+        assert [line["language"] for line in case["call"]] == ["Python", "C++"]
+        assert case["frames"], key
+        for frame in case["frames"]:
+            assert frame["label"] and frame["description"], key
+            assert frame["cells"].keys() <= rows.keys(), key
+            for name, cells in frame["cells"].items():
+                assert len(cells) == rows[name]["count"], (key, name)
+        for row in rows.values():
+            if "addresses" in row:
+                assert len(row["addresses"]) == row["count"], key
+        if "selected" in case:
+            name, _, index = case["selected"].partition(":")
+            assert int(index) < rows[name]["count"], key
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_control_defaults_are_choices(family: str) -> None:
+    table = _table(family)
+    for control in table["controls"]:
+        choices = control["choices"]
+        lists = [choices] if isinstance(choices, list) else choices.values()
+        for listed in lists:
+            values = [choice["value"] for choice in listed]
+            assert values, control["id"]
+            # The explorer falls back to the first choice of a function that
+            # does not list the control's default.
+            assert len(set(values)) == len(values), control["id"]
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_explorer_text_describes_values_not_workers(family: str) -> None:
+    found = sorted(
+        {
+            f"{match[0]!r} in: {text}"
+            for text in _strings(_table(family))
+            for match in [_PHYSICAL_WORDS.search(text)]
+            if match
+        }
+    )
+    assert not found, "\n".join(found)
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_default_call_matches_a_tested_kernel(family: str) -> None:
+    python = _default_case(_table(family))["call"][0]["text"]
+    assert _call_shape(python) in _tested_call_shapes(), python
+
+
+def test_reference_scan_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    values = [2, 1, 3, 2]
+    assert tile_reference.scan(values, inclusive=False) == [0, 2, 3, 6]
+    assert tile_reference.scan(values, inclusive=True) == [2, 3, 6, 8]
+    assert tile_reference.scan(values, inclusive=False, start=10) == [
+        10,
+        12,
+        13,
+        16,
+    ]
+    assert tile_reference.scan(values, inclusive=True, start=10) == [
+        12,
+        13,
+        16,
+        18,
+    ]
+    assert tile_reference.scan(
+        values, inclusive=False, scan_op="max", start=0
+    ) == [0, 2, 2, 3]
+    assert tile_reference.scan(values, inclusive=True, scan_op="*") == [
+        2,
+        2,
+        6,
+        12,
+    ]
+    with pytest.raises(ValueError):
+        tile_reference.scan(values, inclusive=False, scan_op="max")
