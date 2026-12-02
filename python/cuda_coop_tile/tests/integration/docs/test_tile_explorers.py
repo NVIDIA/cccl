@@ -370,15 +370,20 @@ def test_fallback_shows_the_default_case(family: str) -> None:
     rows = [line.split() for line in fallback[start + 1 :] if line]
     shown = {row[0]: row[1:] for row in rows}
     frame = case["frames"][-1]["cells"]
+    # A position that is not drawn is written as three dots.
     expected = {
         row["label"]: [
-            str(cell["v"] if isinstance(cell, dict) else cell)
+            "..."
+            if cell is None
+            else str(cell["v"] if isinstance(cell, dict) else cell)
             for cell in frame[row["id"]]
         ]
         for row in case["rows"]
     }
-    count = case["rows"][0]["count"]
-    expected["position"] = [str(index) for index in range(count)]
+    # The first row names the positions: its own labels when it has them.
+    first = case["rows"][0]
+    positions = first.get("addresses") or range(first["count"])
+    expected["position"] = [str(position) for position in positions]
     assert shown == expected
 
 
