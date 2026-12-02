@@ -1,0 +1,98 @@
+// Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Register one explorer for each Tile case table loaded before this script.
+//
+// A case table is generated from the Python reference model that the GPU
+// documentation tests also check, so this file holds no arithmetic. It looks
+// up the case for the current function and arguments and lays out its rows of
+// positions. Do not edit a *.cases.js file by hand: regenerate it.
+(() => {
+  "use strict";
+
+  const tables = window.CoopTileCases || {};
+
+  function choices(control, state) {
+    const listed = Array.isArray(control.choices) ? control.choices : control.choices[state.algorithm];
+    return listed || [{ value: control.default, label: control.default }];
+  }
+
+  function shown(control, state) {
+    return Array.isArray(control.choices) || state.algorithm in control.choices;
+  }
+
+  // The key names the function, then each argument shown for it, in order.
+  function case_key(table, state) {
+    const settings = table.controls.filter((control) => shown(control, state)).map((control) => `${control.id}=${state[control.id]}`);
+    return [state.algorithm, ...settings].join("|");
+  }
+
+  // A cell is a bare value, or an object with the value in "v" and any of:
+  // "m" muted, "f" the [row, index] the value moved from, "u" the positions
+  // it was computed from, "e" the sentence shown when it is selected, and "c"
+  // a color index.
+  function token(row, index, cell) {
+    const entry = cell !== null && typeof cell === "object" ? cell : { v: cell };
+    const moved = entry.f ? { row: entry.f[0], index: entry.f[1] } : null;
+    const uses = (entry.u || []).map(([source, position]) => ({ row: source, index: position }));
+    const address = row.addresses ? row.addresses[index] : index;
+    return {
+      id: `${row.id}:${index}`,
+      label: String(entry.v),
+      value: entry.v,
+      row: row.id,
+      index,
+      color: entry.c ?? (moved ? moved.index : index),
+      muted: Boolean(entry.m),
+      from: moved || undefined,
+      sources: moved ? [moved] : uses,
+      detail: entry.e || `${row.label}[${address}] is ${entry.v}.`,
+    };
+  }
+
+  function model(table, state) {
+    const entry = table.cases[case_key(table, state)];
+    const rows = entry.rows.map((row) => ({ ...row, count: row.count ?? row.addresses.length }));
+    const phases = entry.frames.map((frame) => ({
+      label: frame.label,
+      description: frame.description,
+      tokens: rows.flatMap((row) => (frame.cells[row.id] || [])
+        .map((cell, index) => cell === null ? null : token(row, index, cell))
+        .filter(Boolean)),
+    }));
+    return {
+      rows,
+      phases,
+      detail: entry.detail,
+      summary: entry.summary,
+      notes: entry.notes || [],
+      caption: entry.caption || table.caption,
+      call: entry.call,
+      selected: entry.selected,
+    };
+  }
+
+  for (const [family, table] of Object.entries(tables)) {
+    window.CoopExplorer.register(`tile-${family}`, {
+      layout: "tile",
+      title: table.title,
+      eyebrow: table.eyebrow,
+      labels: {
+        ".coop-load-options": "Function",
+        ".coop-load-phases": "Steps",
+        ".coop-load-scroll": "Tile diagram; scroll horizontally to see all positions",
+      },
+      defaultAlgorithm: table.default_function,
+      algorithms: table.functions,
+      controls: table.controls.map((control) => ({
+        id: control.id,
+        label: control.label,
+        value: control.default,
+        choices: (state) => choices(control, state),
+        hidden: (state) => !shown(control, state),
+      })),
+      build: (state) => model(table, state),
+    });
+  }
+})();
