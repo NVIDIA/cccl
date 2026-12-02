@@ -14,7 +14,6 @@ import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.specifiers import Specifier
 from packaging.utils import canonicalize_name
@@ -26,14 +25,14 @@ _LICENSES = {"LICENSE", "cub/LICENSE.TXT", "libcudacxx/LICENSE.TXT", "thrust/LIC
 # extra by itself contributes no requirement to the base install.
 _BASE_PLATFORMS = {
     None: ("linux", "win32"),
-    Marker('sys_platform == "linux"'): ("linux",),
-    Marker('os_name == "posix"'): ("linux",),
-    Marker('platform_system == "Linux"'): ("linux",),
-    Marker('sys_platform == "win32"'): ("win32",),
-    Marker('os_name == "nt"'): ("win32",),
-    Marker('platform_system == "Windows"'): ("win32",),
-    Marker('extra == "cu13"'): (),
-    Marker('extra == "test"'): (),
+    'sys_platform == "linux"': ("linux",),
+    'os_name == "posix"': ("linux",),
+    'platform_system == "Linux"': ("linux",),
+    'sys_platform == "win32"': ("win32",),
+    'os_name == "nt"': ("win32",),
+    'platform_system == "Windows"': ("win32",),
+    'extra == "cu13"': (),
+    'extra == "test"': (),
 }
 _REQUIRED = (
     {
@@ -113,9 +112,10 @@ def _base_dependencies(
         name = canonicalize_name(requirement.name)
         if name not in required:
             continue
-        if requirement.marker not in _BASE_PLATFORMS:
-            raise SystemExit(f"Unsupported marker for {name}: {requirement.marker}")
-        if platform not in _BASE_PLATFORMS[requirement.marker]:
+        marker = str(requirement.marker) if requirement.marker is not None else None
+        if marker not in _BASE_PLATFORMS:
+            raise SystemExit(f"Unsupported marker for {name}: {marker}")
+        if platform not in _BASE_PLATFORMS[marker]:
             continue
         if name == "cuda-pathfinder":
             pathfinder.append(requirement.specifier)

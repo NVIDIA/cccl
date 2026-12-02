@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from packaging.markers import Marker
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -178,8 +179,11 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
     ],
 )
 def test_artifact_requires_dependencies_on_both_platforms(
-    dependency, replacement, error
+    dependency, replacement, error, monkeypatch
 ):
+    # packaging 21.3 compares independently parsed markers by identity.
+    monkeypatch.setattr(Marker, "__eq__", object.__eq__)
+    monkeypatch.setattr(Marker, "__hash__", object.__hash__)
     validator = runpy.run_path(str(ROOT / "ci/validate_cuda_coop_cutlass_artifacts.py"))
     with (ROOT / "python/cuda_coop_cutlass/pyproject.toml").open("rb") as f:
         project = tomllib.load(f)["project"]
