@@ -34,6 +34,9 @@ Runtime environment variables
    contents, compiler options, target, and toolkit, so the directory needs
    no clearing after an upgrade. Processes can share it. Each file is
    written under a lock, and its size and hash are checked before reuse.
+   A worker waits for the compiler holding that entry to release the lock,
+   with no time limit. The operating system releases the lock if that process
+   exits. Workers compiling other entries use independent locks.
    On Windows, package versions that use different locking protocols keep
    separate entries in the same directory.
    See the :doc:`Developer Guide <developer_guide>` for cache validation and
