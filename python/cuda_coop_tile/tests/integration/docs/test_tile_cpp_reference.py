@@ -32,6 +32,13 @@ _DECLARED_BY_MACRO = re.compile(
     rf"^_CCCL_COOP_TILE_[A-Z_]+_OVERLOADS\(({_NAME}),", re.MULTILINE
 )
 _CALL = re.compile(rf"\b(?:coop|cuda::coop::tile)::({_NAME})\s*[(<]")
+# A macro that declares overloads: its name, its parameters and its body,
+# whose lines end in a backslash.
+_MACRO = re.compile(
+    r"^#\s*define (_CCCL_COOP_TILE_[A-Z_]+_OVERLOADS)\(([^)]*)\)"
+    r"((?:.*\\\n)*.*\n)",
+    re.MULTILINE,
+)
 
 
 def _public_header() -> str:
@@ -46,6 +53,27 @@ def _public_header() -> str:
         elif not inside:
             kept.append(line)
     return "\n".join(kept)
+
+
+def _macro_declarations(header: str) -> str:
+    """The declarations that the header's overload macros expand to.
+
+    Each use of a macro at the start of a line becomes the macro's body with
+    its parameters replaced by the arguments.
+    """
+    expanded = []
+    for name, parameters, body in _MACRO.findall(header):
+        names = [parameter.strip() for parameter in parameters.split(",")]
+        body = body.replace("\\\n", "\n")
+        uses = re.findall(rf"^{name}\(([^)]*)\)$", header, re.MULTILINE)
+        for use in uses:
+            arguments = [argument.strip() for argument in use.split(",")]
+            assert len(arguments) == len(names), (name, use)
+            text = body
+            for parameter, argument in zip(names, arguments):
+                text = re.sub(rf"\b{parameter}\b", argument, text)
+            expanded.append(text)
+    return "\n".join(expanded)
 
 
 def _header_functions() -> set[str]:
@@ -121,14 +149,16 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
     entries are rewritten.
     """
     page = _PAGE.read_text(encoding="utf-8")
+    public = _public_header()
     header = re.sub(
         r"\[\[nodiscard\]\]|_CCCL_COOP_TILE_API|\binline\b",
         "",
-        _public_header(),
+        public + "\n" + _macro_declarations(public),
     )
     header = _without_requires_clauses(re.sub(r"\s+", "", header))
     sections = [
-        (".. _tile-cpp-scan:", ".. _tile-cpp-exchange-shuffle-declarations:")
+        (".. _tile-cpp-scan:", ".. _tile-cpp-exchange-shuffle-declarations:"),
+        (".. _tile-cpp-topk:", "\nPair result types\n"),
     ]
     for first, last in sections:
         body = page[page.index(first) : page.index(last)]
@@ -157,6 +187,11 @@ def test_the_patterns_find_each_way_a_function_is_declared() -> None:
     assert "topk_max_keys" in _DECLARED_BY_MACRO.findall(header)
     # Helpers in the detail namespaces use the same macro and stay private.
     assert "topk_pairs_call" not in _header_functions()
+    # A macro that declares overloads is expanded for each function it names.
+    expanded = _macro_declarations(header)
+    assert "_Name" not in expanded and "\\" not in expanded
+    for name in ("topk_max_keys", "topk_min_keys", "topk_max_pairs"):
+        assert len(re.findall(rf"\b{name}\(", expanded)) == 4, name
     assert (
         _without_requires_clauses("a>requires(b<c&&(d||e()))f(g)requires(h)i")
         == "a>f(g)i"

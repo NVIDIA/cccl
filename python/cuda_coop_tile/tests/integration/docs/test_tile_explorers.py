@@ -465,3 +465,53 @@ def test_reference_reduce_matches_hand_computed_values() -> None:
         [8, 1, 6, 6],
         (4,),
     )
+
+
+def test_reference_topk_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    keys = [5, 2, 8, 1, 9, 3, 7, 4]
+    topk = tile_reference.topk
+    assert topk(keys, k=3, largest=True) == [7, 8, 9]
+    assert topk(keys, k=3, largest=False) == [1, 2, 3]
+    assert topk(keys, k=3, largest=True, valid_items=5) == [5, 8, 9]
+    assert topk(keys, k=5, largest=False, valid_items=3) == [2, 5, 8]
+    assert topk(keys, k=0, largest=True) == []
+    assert topk(keys, k=3, largest=True, valid_items=0) == []
+    # Equal keys at the cutoff: the result holds as many as fit.
+    assert topk([4, 7, 8, 1, 9, 4, 7, 2], k=3, largest=True) == [7, 8, 9]
+
+
+def test_topk_explorer_draws_a_result_the_model_permits() -> None:
+    """The selected positions hold the model's keys, each position once."""
+    table = cases.topk_table()
+    for function, (largest, pairs) in cases.TOPK_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            keys, k, valid = cases._topk_options(settings)
+            case = table["cases"][cases.case_key(function, settings)]
+            frame = case["frames"][0]["cells"]
+            defined = [cell for cell in frame["result"] if "f" in cell]
+            sources = [cell["f"][1] for cell in defined]
+            assert len(set(sources)) == len(sources), settings
+            assert all(source < (valid or len(keys)) for source in sources)
+            assert [cell["v"] for cell in defined] == [
+                keys[source] for source in sources
+            ]
+            expected = tile_reference_topk(keys, k, largest, valid)
+            assert sorted(cell["v"] for cell in defined) == expected
+            # The defined positions come first and the rest are undefined.
+            undefined = frame["result"][len(defined) :]
+            assert all(cell["v"] == "?" for cell in undefined), settings
+            if pairs:
+                for key, value in zip(frame["result"], frame["result_values"]):
+                    if "f" in key:
+                        assert value["f"] == ["values", key["f"][1]]
+                        assert value["v"] == cases.TOPK_VALUES[key["f"][1]]
+                    else:
+                        assert value["v"] == "?"
+
+
+def tile_reference_topk(keys, k, largest, valid):
+    from ...support import tile_reference
+
+    return tile_reference.topk(keys, k=k, largest=largest, valid_items=valid)

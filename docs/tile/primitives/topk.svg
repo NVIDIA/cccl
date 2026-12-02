@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 268" role="img" aria-labelledby="title desc">
+<title id="title">Select the three largest keys and their values</title>
+<desc id="desc">A tile named keys holds 5, 2, 8, 1, 9, 3, 7, 4, and a tile named values holds 10, 20, 30, 40, 50, 60, 70, 80. topk_max_pairs with k of 3 selects the keys 9, 7 and 8. The first three positions of result hold them, and the first three positions of result_values hold their values, 50, 70 and 30. The other five positions of both results are undefined.</desc>
+<rect width="760" height="268" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif">
+<text x="199.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">0</text>
+<text x="245.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">1</text>
+<text x="291.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">2</text>
+<text x="337.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">3</text>
+<text x="383.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">4</text>
+<text x="429.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">5</text>
+<text x="475.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">6</text>
+<text x="521.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">7</text>
+<text font-family="monospace" x="30" y="60" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">keys</text>
+<rect x="176" y="40" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="60" font-size="12.5" text-anchor="middle" fill="#44556b">5</text>
+<rect x="222" y="40" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="60" font-size="12.5" text-anchor="middle" fill="#44556b">2</text>
+<rect x="268" y="40" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">8</text>
+<rect x="314" y="40" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="60" font-size="12.5" text-anchor="middle" fill="#44556b">1</text>
+<rect x="360" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">9</text>
+<rect x="406" y="40" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="60" font-size="12.5" text-anchor="middle" fill="#44556b">3</text>
+<rect x="452" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">7</text>
+<rect x="498" y="40" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="60" font-size="12.5" text-anchor="middle" fill="#44556b">4</text>
+<text font-family="monospace" x="30" y="100" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">values</text>
+<rect x="176" y="80" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="100" font-size="12.5" text-anchor="middle" fill="#44556b">10</text>
+<rect x="222" y="80" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="100" font-size="12.5" text-anchor="middle" fill="#44556b">20</text>
+<rect x="268" y="80" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="100" font-size="12.5" text-anchor="middle" fill="#172b3a">30</text>
+<rect x="314" y="80" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="100" font-size="12.5" text-anchor="middle" fill="#44556b">40</text>
+<rect x="360" y="80" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="100" font-size="12.5" text-anchor="middle" fill="#172b3a">50</text>
+<rect x="406" y="80" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="100" font-size="12.5" text-anchor="middle" fill="#44556b">60</text>
+<rect x="452" y="80" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="100" font-size="12.5" text-anchor="middle" fill="#172b3a">70</text>
+<rect x="498" y="80" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="100" font-size="12.5" text-anchor="middle" fill="#44556b">80</text>
+<line x1="360" y1="116" x2="360" y2="164" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 355 158 L 360 166 L 365 158" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<text font-family="monospace" x="374" y="146" font-size="13" text-anchor="start" fill="#44556b">topk_max_pairs(keys, values, k=3)</text>
+<text font-family="monospace" x="30" y="194" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">result</text>
+<rect x="176" y="174" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="194" font-size="12.5" text-anchor="middle" fill="#172b3a">9</text>
+<rect x="222" y="174" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="194" font-size="12.5" text-anchor="middle" fill="#172b3a">7</text>
+<rect x="268" y="174" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="194" font-size="12.5" text-anchor="middle" fill="#172b3a">8</text>
+<rect x="314" y="174" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="194" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="360" y="174" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="194" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="406" y="174" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="194" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="452" y="174" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="194" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="498" y="174" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="194" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<text font-family="monospace" x="30" y="234" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">result_values</text>
+<rect x="176" y="214" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="234" font-size="12.5" text-anchor="middle" fill="#172b3a">50</text>
+<rect x="222" y="214" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="234" font-size="12.5" text-anchor="middle" fill="#172b3a">70</text>
+<rect x="268" y="214" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="234" font-size="12.5" text-anchor="middle" fill="#172b3a">30</text>
+<rect x="314" y="214" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="234" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="360" y="214" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="234" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="406" y="214" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="234" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="452" y="214" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="234" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<rect x="498" y="214" width="46" height="30" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="234" font-size="12.5" text-anchor="middle" fill="#44556b">?</text>
+<text x="558" y="214" font-size="13" text-anchor="start" fill="#44556b">? is undefined</text>
+</g>
+</svg>

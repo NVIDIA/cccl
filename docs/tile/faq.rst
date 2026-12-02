@@ -68,9 +68,8 @@ Does TopK return sorted results or resize the output?
 The result keeps its input capacity. Read the first
 ``min(k, valid_items)`` positions and treat them as an unordered selection.
 If the consumer needs ordered values, sort only that prefix or use a
-sort with a suitable padding key. See the
-:doc:`Python </tile/python/primitives/topk>` and
-:doc:`C++ </tile/cpp/primitives/topk>` references.
+sort with a suitable padding key. The :doc:`TopK page </tile/primitives/topk>`
+sorts a selection.
 
 Why does Python TopK reject a one-element Tile control?
 -------------------------------------------------------
@@ -78,7 +77,7 @@ Why does Python TopK reject a one-element Tile control?
 Use a scalar or a rank-zero Tile with shape ``()``. A shape-one Tile,
 ``(1,)``, has an axis and is rejected for these controls. Runtime ``k``,
 ``valid_items``, and bit bounds remain subject to the primitive's numerical
-constraints. See the :doc:`TopK reference </tile/python/primitives/topk>`.
+constraints. See the :ref:`TopK reference <tile-python-topk>`.
 
 Can Run Length Decode be called from Python?
 --------------------------------------------

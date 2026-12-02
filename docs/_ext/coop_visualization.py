@@ -80,6 +80,7 @@ _API_VISUALIZATIONS = {
 _TILE_EXPLORERS = {
     "tile-reduce": "coop-tile-reduce.cases.js",
     "tile-scan": "coop-tile-scan.cases.js",
+    "tile-topk": "coop-tile-topk.cases.js",
 }
 _TILE_HELPER = "coop-tile.js"
 
@@ -93,9 +94,13 @@ _TILE_API_PAGES = {
     "inclusive_sum": "scan",
     "reduce": "reduce",
     "sum": "reduce",
+    "topk_max_keys": "topk",
+    "topk_min_keys": "topk",
+    "topk_max_pairs": "topk",
+    "topk_min_pairs": "topk",
 }
 
-_TILE_PAGE_TITLES = {"reduce": "Reduce", "scan": "Scan"}
+_TILE_PAGE_TITLES = {"reduce": "Reduce", "scan": "Scan", "topk": "TopK"}
 
 # One entry per package whose API reference links to explorer pages.
 _PACKAGES = {
