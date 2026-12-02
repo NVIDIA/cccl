@@ -581,8 +581,10 @@ def test_task_stream_leaves_warp_when_the_task_ends(capfd):
         frame.launch()
         wp.synchronize()
     ctx.finalize()
-    assert kept[0]._closed
-    with pytest.raises(RuntimeError, match="has ended"):
+    from cuda.stf._experimental.interop import warp as adapter
+
+    assert adapter._stream_is_closed(kept[0])
+    with pytest.raises(RuntimeError, match="ended|closed"):
         kept[0].cuda_stream
 
     with wp.ScopedCapture(device="cuda:0") as capture:

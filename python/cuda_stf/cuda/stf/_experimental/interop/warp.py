@@ -162,10 +162,28 @@ def _device_cache_key(device):
     return getattr(device, "ordinal", str(device))
 
 
+def _close_stream(s):
+    """Unregister ``s`` from Warp now; it is unusable afterwards."""
+    if hasattr(s, "_close"):
+        s._close()
+    else:
+        s.close()  # a Warp whose wp.Stream has close()
+
+
+def _stream_is_closed(s):
+    return s._closed if hasattr(s, "_close") else s.is_closed
+
+
 def _task_stream_class():
+    """The class of the wrappers: ``wp.Stream`` itself when Warp can close a
+    stream (``wp.Stream.close()``), else a subclass that does the same with
+    what released Warp offers."""
     global _TaskStream
     if _TaskStream is None:
         wp = _import_warp()
+        if hasattr(wp.Stream, "close"):
+            _TaskStream = wp.Stream
+            return _TaskStream
 
         class TaskStream(wp.Stream):
             """``wp.Stream`` over a raw STF task stream. Warp keeps every stream
@@ -213,7 +231,7 @@ def wrap_stream(raw_ptr, device=None):
     device = wp.get_device(device) if device is not None else wp.get_cuda_device()
     key = (_device_cache_key(device), int(raw_ptr))
     s = _wp_stream_cache.get(key)
-    if s is None or s._closed:
+    if s is None or _stream_is_closed(s):
         s = _task_stream_class()(device, cuda_stream=int(raw_ptr))
         _wp_stream_cache[key] = s
     return s
@@ -671,7 +689,7 @@ class _Task:
             # out of Warp's stream table while the raw stream is still the task's
             st, self.stream = self.stream, None
             try:
-                st._close()
+                _close_stream(st)
             except BaseException as e:  # noqa: BLE001
                 errors.append(e)
         if self._task is not None:
