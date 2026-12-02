@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import ast
 import re
+from itertools import takewhile
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +24,8 @@ from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 
 _EXTENSION = REPO_ROOT / "docs" / "_ext" / "coop_visualization.py"
 _HELPER = cases.STATIC / "coop-tile.js"
+_DOCS_ROOT = REPO_ROOT / "docs" / "tile"
+_DIRECTIVE = ".. coop-visualization:: "
 
 # A Tile explorer shows values at positions. The compiler chooses how the
 # kernel's workers compute them, so an explorer does not describe that.
@@ -74,6 +78,24 @@ def _default_case(table: dict) -> dict:
         default = control["default"]
         settings[control["id"]] = default if default in values else values[0]
     return table["cases"][cases.case_key(function, settings)]
+
+
+def _fallbacks() -> dict[str, tuple[Path, list[str]]]:
+    """Each explorer under docs/tile: its page and its fallback lines."""
+    found: dict[str, tuple[Path, list[str]]] = {}
+    for page in sorted(_DOCS_ROOT.rglob("*.rst")):
+        lines = page.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines):
+            if not line.startswith(_DIRECTIVE):
+                continue
+            name = line.removeprefix(_DIRECTIVE).strip()
+            assert name not in found, f"{name} is on two pages"
+            body = takewhile(
+                lambda text: not text.strip() or text.startswith("   "),
+                lines[number + 1 :],
+            )
+            found[name] = (page, [text.strip() for text in body])
+    return found
 
 
 def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
@@ -186,6 +208,47 @@ def test_explorer_text_describes_values_not_workers(family: str) -> None:
 def test_default_call_matches_a_tested_kernel(family: str) -> None:
     python = _default_case(_table(family))["call"][0]["text"]
     assert _call_shape(python) in _tested_call_shapes(), python
+
+
+def test_every_explorer_is_on_its_family_page() -> None:
+    pages = {name: page for name, (page, _) in _fallbacks().items()}
+    assert pages == {
+        f"tile-{family}": _DOCS_ROOT / "primitives" / f"{family}.rst"
+        for family in _FAMILIES
+    }
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_fallback_shows_the_default_case(family: str) -> None:
+    """Without JavaScript a reader sees the same case as the explorer draws."""
+    _, fallback = _fallbacks()[f"tile-{family}"]
+    case = _default_case(_table(family))
+    text = " ".join(fallback)
+    for line in case["call"]:
+        assert f"``{line['text']}``" in text, line["text"]
+
+    start = fallback.index(".. code-block:: text")
+    rows = [line.split() for line in fallback[start + 1 :] if line]
+    shown = {row[0]: row[1:] for row in rows}
+    frame = case["frames"][-1]["cells"]
+    expected = {
+        row["label"]: [
+            str(cell["v"] if isinstance(cell, dict) else cell)
+            for cell in frame[row["id"]]
+        ]
+        for row in case["rows"]
+    }
+    count = case["rows"][0]["count"]
+    expected["position"] = [str(index) for index in range(count)]
+    assert shown == expected
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_api_entries_link_to_the_family_page(family: str) -> None:
+    pages = _extension_table("_TILE_API_PAGES")
+    assert set(pages.values()) <= set(_FAMILIES)
+    for function in _table(family)["functions"]:
+        assert pages.get(function["id"]) == family, function["id"]
 
 
 def test_reference_scan_matches_hand_computed_values() -> None:

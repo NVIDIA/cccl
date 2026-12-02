@@ -16,33 +16,9 @@
 
 .. currentmodule:: cuda.coop.tile
 
-Each family of primitives has a section below or, until it moves here, a page
-of its own:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 55 45
-
-   * - Result
-     - Primitive family
-   * - A running total or a prefix per element
-     - :ref:`Scan <tile-python-scan>`
-   * - An aggregate for a whole tile or for each row
-     - :doc:`primitives/reduce`
-   * - A new element order, a shift, or a rotation
-     - :doc:`primitives/exchange_shuffle`
-   * - Differences between neighbors or flags at run boundaries
-     - :doc:`primitives/adjacent_discontinuity`
-   * - A count for each byte value
-     - :doc:`primitives/histogram`
-   * - A window of expanded runs, optionally with the position within each run
-     - :doc:`primitives/run_length_decode`
-   * - Keys or key/value pairs ordered by comparison
-     - :doc:`primitives/merge_sort`
-   * - Keys ordered by radix bits, or a destination rank per input
-     - :doc:`primitives/radix_sort_rank`
-   * - The largest or smallest keys, optionally with their payloads
-     - :doc:`primitives/topk`
+The :doc:`primitives table </tile/primitives/index>` lists the nine families
+and what each returns. A family has a section below or, until it moves here, a
+page of its own.
 
 For Python helpers that locate the installed C++ headers, CMake package and
 TileLib, see :doc:`host_api`.
@@ -50,7 +26,6 @@ TileLib, see :doc:`host_api`.
 .. toctree::
    :hidden:
 
-   primitives/scan
    primitives/reduce
    primitives/exchange_shuffle
    primitives/adjacent_discontinuity
@@ -67,8 +42,9 @@ Scan
 ----
 
 A scan gives each position of a tile the running result of the positions
-before it. ``scan`` takes every choice as an argument, and the four other
-functions make some of the choices for you:
+before it. The :doc:`Scan page </tile/primitives/scan>` shows one in an
+explorer and in a tested kernel. ``scan`` takes every choice as an argument,
+and the four other functions make some of the choices for you:
 
 .. list-table::
    :header-rows: 1

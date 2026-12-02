@@ -85,7 +85,7 @@ An exclusive product can start at a runtime value:
 
 A typed functor must match the input element type. A transparent functor
 such as ``cuda::std::multiplies<>{}`` uses that type. See the
-:doc:`scan overloads <primitives/scan>` for supported operators, seeds, and
+:ref:`scan overloads <tile-cpp-scan>` for supported operators, seeds, and
 shape-one Tile controls.
 
 For a native Tile and cooperative reduction side by side, see

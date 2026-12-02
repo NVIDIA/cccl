@@ -288,7 +288,8 @@ against the frontend and its type stub, resolve source excerpts, and
 compile or run the examples with their language toolchains.
 
 When changing a result shape, update its language reference and the
-corresponding figure in ``docs/tile/visualizations/``. When changing how
+corresponding figure in ``docs/tile/primitives/`` or
+``docs/tile/visualizations/``. When changing how
 a sum reaches CUB, check the compiler diagram above against both frontends
 and the shared declaration. Inspect the built page to verify that its
 excerpts, downloads, and diagrams still show the relevant code.
