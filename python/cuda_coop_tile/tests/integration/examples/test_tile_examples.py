@@ -14,6 +14,7 @@ from ...backends.tile_python.support.e2e import (
     configure_e2e_environment,
     import_e2e_modules,
 )
+from ...support import example_output
 from ...support.paths import PACKAGE_ROOT
 
 pytestmark = [
@@ -29,12 +30,7 @@ EXAMPLES = sorted(
 )
 
 # The last line each program prints, after it has checked its own results.
-# The documentation quotes these lines.
-PRINTED = {
-    "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
-    "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
-    "scan": "[0, 0, 1, 3, 6, 10]",
-}
+PRINTED = example_output.PYTHON
 
 
 def test_every_example_has_an_expected_line():

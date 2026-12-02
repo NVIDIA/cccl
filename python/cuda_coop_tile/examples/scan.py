@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Turn the counts in each tile into starting offsets, then scan one tile
-four other ways."""
+"""Turn the counts in each tile into starting offsets, scan one tile four
+other ways, and scan a tile of 32 values."""
 
 from __future__ import annotations
 
@@ -39,6 +39,15 @@ def variants_kernel(counts, first_offset, results):
     ct.store(results, index=(3,), tile=largest_before)
 
 
+# tile-scan-small-begin
+@ct.kernel(num_worker_warps=1)
+def small_kernel(counts, offsets):
+    values = ct.load(counts, index=(0,), shape=(32,))
+    sums = coop.exclusive_sum(values)
+    ct.store(offsets, index=(0,), tile=sums)
+    # tile-scan-small-end
+
+
 def main():
     import torch
 
@@ -71,6 +80,11 @@ def main():
         )
     )
     torch.testing.assert_close(results.reshape(4, TILE_ITEMS), expected)
+
+    small_counts = counts[:32].clone()
+    small_offsets = torch.empty_like(small_counts)
+    ct.launch(stream, (1, 1, 1), small_kernel, (small_counts, small_offsets))
+    torch.testing.assert_close(small_offsets, exclusive[0, :32])
     print(offsets[:6].tolist())
 
 

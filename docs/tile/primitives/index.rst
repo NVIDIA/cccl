@@ -24,7 +24,7 @@ There are nine families:
    * - Reduce
        (:doc:`Python </tile/python/primitives/reduce>`,
        :doc:`C++ </tile/cpp/primitives/reduce>`)
-     - One result for a whole tile, or one for each row
+     - The sum, or another aggregate, of a whole tile or of each row
      - ``sum``, ``reduce``
    * - Exchange and shuffle
        (:doc:`Python </tile/python/primitives/exchange_shuffle>`,

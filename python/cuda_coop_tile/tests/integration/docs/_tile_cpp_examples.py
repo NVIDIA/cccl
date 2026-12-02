@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 
+from ...support import example_output
 from ._tile_examples import code_blocks as blocks
 
 HEADER = (
@@ -328,8 +329,11 @@ def worker_case(block):
 
 def verify(case, stdout):
     if case.get("complete_program"):
-        if "PASS:" not in stdout:
-            raise AssertionError("complete guide program did not report PASS")
+        printed = stdout.splitlines()
+        if not printed or printed[-1] != case["prints"]:
+            raise AssertionError(
+                f"{case['name']} printed {printed[-1:]}, not {case['prints']!r}"
+            )
         return
     actual = {}
     for line in stdout.splitlines():
@@ -471,6 +475,7 @@ def documented_cases(
                 "name": f"{program.stem}_example",
                 "source": program.read_text(encoding="utf-8"),
                 "complete_program": True,
+                "prints": example_output.CPP[program.stem],
             }
         )
     excluded_pages = {

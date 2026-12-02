@@ -39,6 +39,7 @@ kernel is compiled.
          :language: cpp
          :start-at: namespace ct
          :end-before: bool check
+         :prepend: #include <cuda/coop/tile.cuh>
 
 .. figure:: visualizations/concept-tiles.svg
    :alt: An array named counts with 512 cells in two groups of 256. An arrow

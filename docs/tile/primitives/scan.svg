@@ -40,11 +40,11 @@
 <text x="420.5" y="296" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">6</text>
 <rect x="462.0" y="268" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
 <text x="498.5" y="296" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">8</text>
-<text x="26" y="334" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">exclusive[i] = sum(values[:i]) and inclusive[i] = sum(values[:i + 1])</text>
+<text x="26" y="334" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">exclusive: the values before position i. inclusive: the values up to and including position i.</text>
 <path d="M26 371 H974" stroke="#cbd8e3"/>
-<text x="26" y="400" font-size="20" fill="#132c47" font-weight="600" text-anchor="start">A prefix value comes before the first value</text>
-<text x="26" y="423" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">prefix_value = 10</text>
-<text x="26" y="479" font-size="16" fill="#132c47" font-weight="600" text-anchor="start">exclusive, prefix 10</text>
+<text x="26" y="400" font-size="20" fill="#132c47" font-weight="600" text-anchor="start">A starting value comes before the first value</text>
+<text x="26" y="423" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">starting from 10</text>
+<text x="26" y="479" font-size="16" fill="#132c47" font-weight="600" text-anchor="start">exclusive, from 10</text>
 <rect x="228.0" y="450" width="73.0" height="43" rx="5" fill="#fff0c7" stroke="#7894af"/>
 <text x="264.5" y="478" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">10</text>
 <rect x="306.0" y="450" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
@@ -53,7 +53,7 @@
 <text x="420.5" y="478" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">13</text>
 <rect x="462.0" y="450" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
 <text x="498.5" y="478" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">16</text>
-<text x="26" y="537" font-size="16" fill="#132c47" font-weight="600" text-anchor="start">inclusive, prefix 10</text>
+<text x="26" y="537" font-size="16" fill="#132c47" font-weight="600" text-anchor="start">inclusive, from 10</text>
 <rect x="228.0" y="508" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
 <text x="264.5" y="536" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">12</text>
 <rect x="306.0" y="508" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
@@ -82,7 +82,7 @@
 <text x="420.5" y="716" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">3</text>
 <rect x="462.0" y="688" width="73.0" height="43" rx="5" fill="#e6f0fb" stroke="#7894af"/>
 <text x="498.5" y="716" font-size="16" fill="#142d46" font-weight="500" text-anchor="middle">3</text>
-<text x="26" y="754" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">exclusive_scan(values, scan_op=&quot;*&quot;, initial_value=1) and inclusive_scan(values, scan_op=&quot;max&quot;)</text>
-<text x="26" y="787" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">scan(values, mode=&quot;inclusive&quot;) is the same call as inclusive_sum(values).</text>
+<text x="26" y="754" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">An exclusive product that starts from 1, and an inclusive maximum.</text>
+<text x="26" y="787" font-size="15" fill="#29435a" font-weight="400" text-anchor="start">scan in inclusive mode with addition gives the inclusive sums.</text>
 </g>
 </svg>

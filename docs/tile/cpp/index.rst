@@ -22,12 +22,12 @@ The kernel
 * Each ``tensor_span`` describes a whole array of 512 ``int``, and each
   ``partition_view`` splits one into tiles of 256.
 * ``ct::bid().x`` is the index of the block that is running, 0 or 1 here.
-* ``input.load(tile_index)`` reads one tile of ``counts``. The index counts
-  tiles, so block 1 reads elements 256 to 511.
+* ``input.load(tile_index)`` reads one tile of ``counts``. ``tile_index`` is
+  the tile coordinate, so block 1 reads elements 256 to 511.
 * ``coop::exclusive_sum`` returns a new tile of the same shape and element
   type. Each position holds the sum of the values before it in this tile.
 * ``output.store(sums, tile_index)`` writes that tile to ``offsets`` at the
-  same coordinate.
+  same tile coordinate.
 
 The launch
 ----------
@@ -39,11 +39,16 @@ The first tile's counts begin ``0, 1, 2, 3`` and its offsets begin
 ``0, 0, 1, 3``. The second tile's counts begin ``256, 257, 258, 259``, and
 its offsets start again from zero: ``0, 256, 513, 771``.
 
+A longer array takes a larger ``tile_count``, which sets both ``size`` and the
+number of blocks.
+
 Build and run
 -------------
 
 After :doc:`installation`, run these commands from the repository root on
-Linux, for an SM120 GPU. To build outside the checkout, download
+Linux. ``/path/to/tile-install`` is the install prefix from the installation
+page, and ``120`` is the compute capability of the GPU, 12.0 here. To build
+outside the checkout, download
 :download:`block_scan.cu <../../../tile/cpp/examples/block_scan.cu>` and
 :download:`CMakeLists.txt <../../../tile/cpp/examples/CMakeLists.txt>` into
 one directory and pass it to ``cmake -S``.
@@ -71,8 +76,9 @@ The CMake project:
 
 ``cuda_coop_tile_link`` gives the target the include paths, C++20 and the two
 ``nvcc`` options a Tile kernel needs, ``--enable-tile --tile-preview=simt``.
-It also points the compiler at the installed TileLib and rebuilds the program
-when the TileLib changes.
+It also points the compiler at the installed TileLib, the file
+``cuda_coop_tile.tilelib`` that holds the primitives, and rebuilds the program
+when that file changes.
 
 :ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws this program.
 From here, the :doc:`programming guide <programming>` introduces the other

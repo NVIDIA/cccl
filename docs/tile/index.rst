@@ -8,9 +8,11 @@
 ===================================================
 
 ``cuda.coop.tile`` brings CUB's block primitives to Tile kernels, in Python
-with cuTile and in CUDA C++. A kernel loads a tile of an array, calls a
-primitive to scan, reduce, sort, select or rearrange it, and stores the tile
-that comes back.
+with `cuTile <https://docs.nvidia.com/cuda/cutile-python/>`__ and in CUDA
+C++. A kernel loads a tile of an array, calls a primitive to scan, reduce,
+sort, select or rearrange it, and stores the tile that comes back. The
+compiler chooses the threads that run the kernel and the scratch space each
+call needs.
 
 This kernel turns counts into starting offsets, 256 counts at a time:
 
@@ -32,6 +34,7 @@ This kernel turns counts into starting offsets, 256 counts at a time:
          :language: cpp
          :start-at: namespace ct
          :end-before: bool check
+         :prepend: #include <cuda/coop/tile.cuh>
 
 Counts that begin ``0, 1, 2, 3`` give offsets that begin ``0, 0, 1, 3``. Each
 block sums its own tile, so the offsets of the next tile start again from

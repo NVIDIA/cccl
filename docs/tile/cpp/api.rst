@@ -19,8 +19,8 @@ The examples work on Tiles returned by ``partition_view::load``. To try a
 call, start with :download:`block_scan.cu <../../../tile/cpp/examples/block_scan.cu>`
 and its :download:`CMakeLists.txt <../../../tile/cpp/examples/CMakeLists.txt>`.
 The :doc:`C++ guide <index>` gives the build and run commands.
-Inside the kernel, the loaded tile is named ``items``. The family examples
-use the following names for their inputs.
+In that kernel ``values`` is the loaded tile and ``input`` is its partition
+view. The family examples use their own names for their tiles.
 
 .. list-table::
    :header-rows: 1
@@ -39,9 +39,10 @@ use the following names for their inputs.
      - 256 unsigned bytes for the histogram.
 
 To try the inclusive sum, change the call in the downloaded kernel to
-``coop::inclusive_sum(items)``. In the host loop, move ``expected += index``
-above the comparison with ``data[index]``. Rebuild and run. The first
-partition now starts with 0, 1, 3, 6 and the second with 256, 513, 771, 1030.
+``coop::inclusive_sum(values)``. In ``offsets_match``, move
+``expected += counts[i]`` above the comparison with ``offsets[i]``. Rebuild
+and run. The program prints
+``PASS: offsets begin 0 1 3 6 and 256 513 771 1030``.
 
 For an operation with two inputs, load each from its own partition view.
 Store each result into a view matching its shape and element type, and
@@ -63,19 +64,23 @@ public header and lists the other ways to call the function. The
 :download:`header <../../../tile/cpp/include/cuda/coop/tile.cuh>` has every
 overload.
 
-A primitive takes a tile by value and returns a new one. The element type
+A primitive takes its tiles by value and returns a new tile, or a pair of
+tiles. The element type
 ``T`` is a signed or unsigned 8-, 16-, 32- or 64-bit integer, ``__half``,
 ``__nv_bfloat16``, ``float`` or ``double``. ``bool`` and class types are
-rejected when the kernel is compiled. Pair inputs have equal extents.
+rejected when the kernel is compiled. A call that takes keys and values
+takes two tiles of the same extent.
 
+A tile loaded from a ``partition_view`` has extents that are powers of two.
 Apart from the reductions, a primitive takes a tile whose extent ``N`` is a
-positive multiple of 32. A reduction combines 1, 2, 4, 8, 16 or a positive
+positive multiple of 32, and each entry gives the extents it takes. A
+reduction combines 1, 2, 4, 8, 16 or a positive
 multiple of 32 elements for each result: ``N`` for a call without an axis,
 and the extent of the reduced axis otherwise.
 
-A kernel has one number of worker threads, and every call in it must accept
-that number. Each entry says what it needs. :doc:`/tile/programming_model`
-explains how the compiler chooses the workers.
+A kernel has one thread count, and every call in it must accept that count.
+Each entry says what it needs. :doc:`/tile/programming_model` explains how
+the compiler chooses it.
 
 Policies and options
 --------------------
@@ -254,23 +259,23 @@ and the four other functions make some of the choices for you:
    * - ``scan``
      - ``Mode``, exclusive by default
      - A function object, addition by default
-     - An initial value in exclusive mode, a prefix in inclusive mode
+     - As ``exclusive_scan`` or ``inclusive_scan``, by ``Mode``
    * - ``exclusive_scan``
      - Exclusive
      - A function object, addition by default
-     - An initial value
+     - Zero for addition, otherwise a starting value
    * - ``inclusive_scan``
      - Inclusive
      - A function object, addition by default
-     - The first value, or a prefix
+     - The first value, or a starting value
    * - ``exclusive_sum``
      - Exclusive
      - Addition
-     - Zero, or a prefix
+     - Zero, or a starting value
    * - ``inclusive_sum``
      - Inclusive
      - Addition
-     - The first value, or a prefix
+     - The first value, or a starting value
 
 These four calls scan one tile of 256 counts. ``first_offset`` is an ``int``
 the kernel receives as an argument:
@@ -312,10 +317,12 @@ the kernel receives as an argument:
 
    **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
    of the number of threads in the kernel. With CUDA 13.5 a kernel has 128
-   threads, or 32 for each worker warp when it is declared with
-   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]``. So a tile of 256
-   values needs no hint, a tile of 64 needs a hint of 2 or 1, and a tile of
-   32 needs a hint of 1.
+   threads unless it carries a worker hint:
+   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]`` before the kernel
+   gives it ``W`` warps of 32 threads. So a tile of 256 values needs no hint,
+   a tile of 64 needs a hint of 2 or 1, and a tile of 32 needs a hint of 1.
+   :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows such
+   a kernel.
 
    **operation** is an object of ``cuda::std::plus``,
    ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
@@ -333,13 +340,16 @@ the kernel receives as an argument:
    position is defined. Each call starts again from its own starting value,
    so the scans of two tiles are independent.
 
-   Results are computed in ``T``, with no wider type along the way. On a
+   Results are computed in ``T``, with no wider type along the way, so
+   choose an element type wide enough for the largest result. On a
    floating-point tile the last bits of a result can differ from a
    sequential loop, between ``warp_scans`` and the two raking algorithms,
    and between kernels with different numbers of worker warps.
 
-   A tile whose extent does not fit the kernel's thread count stops ``nvcc``
-   with ``error: failed to compile Tile IR program``. The message does not
+   A tile of fewer than 32 values stops at a ``static_assert`` that says
+   ``scan expects a positive tile size divisible by 32``. A longer tile whose
+   extent does not fit the kernel's thread count stops ``nvcc`` with
+   ``error: failed to compile Tile IR program``, and that message does not
    name the call.
 
    .. seealso::
@@ -369,8 +379,7 @@ the kernel receives as an argument:
       * - ``exclusive_scan(input, cuda::std::plus<>{})``
         - Sums that start from zero.
       * - ``exclusive_scan(input, operation, value)``
-        - The operation, starting from ``value``. Every operation other than
-          addition needs the value.
+        - The operation, starting from ``value``.
 
    Every form takes a ``scan_policy`` as its last argument.
 
@@ -379,7 +388,7 @@ the kernel receives as an argument:
    Combine each value of a tile with the values before it.
 
    Position ``i`` combines the values at positions 0 to ``i``, after the
-   prefix when one is given. The same as ``scan`` in inclusive mode, with
+   starting value when one is given. The same as ``scan`` in inclusive mode, with
    the same rules for each argument.
 
    .. list-table::
@@ -390,12 +399,12 @@ the kernel receives as an argument:
         - What it computes
       * - ``inclusive_scan(input)``
         - Sums.
-      * - ``inclusive_scan(input, prefix)``
-        - Sums, with ``prefix`` added to each.
+      * - ``inclusive_scan(input, value)``
+        - Sums, with ``value`` added to each.
       * - ``inclusive_scan(input, operation)``
         - The operation.
-      * - ``inclusive_scan(input, operation, prefix)``
-        - The operation, with ``prefix`` combined in before the first value.
+      * - ``inclusive_scan(input, operation, value)``
+        - The operation, with ``value`` combined in before the first value.
 
    Every form takes a ``scan_policy`` as its last argument.
 
@@ -404,8 +413,8 @@ the kernel receives as an argument:
    Sum the values before each position of a tile.
 
    Position 0 holds zero. Position ``i`` holds the sum of the values at
-   positions 0 to ``i - 1``. ``exclusive_sum(input, prefix)`` starts from
-   ``prefix``. Both forms take a ``scan_policy`` as their last argument.
+   positions 0 to ``i - 1``. ``exclusive_sum(input, value)`` starts from
+   ``value``. Both forms take a ``scan_policy`` as their last argument.
    The rules for each argument are those of ``scan``.
 
 .. cpp:function:: template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking> ct::tile<T, ct::shape<N>> inclusive_sum(ct::tile<T, ct::shape<N>> input, scan_policy<Algorithm> = {}) noexcept
@@ -413,7 +422,7 @@ the kernel receives as an argument:
    Sum each value of a tile with the values before it.
 
    Position ``i`` holds the sum of the values at positions 0 to ``i``.
-   ``inclusive_sum(input, prefix)`` adds ``prefix`` to each sum. Both forms
+   ``inclusive_sum(input, value)`` adds ``value`` to each sum. Both forms
    take a ``scan_policy`` as their last argument. The rules for each
    argument are those of ``scan``.
 
