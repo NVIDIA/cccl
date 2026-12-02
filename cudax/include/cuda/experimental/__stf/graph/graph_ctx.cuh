@@ -17,7 +17,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,21 +25,51 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh> // for unit test!
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/graph/graph_task.cuh>
 #include <cuda/experimental/__stf/graph/interfaces/slice.cuh>
 #include <cuda/experimental/__stf/graph/interfaces/void_interface.cuh>
-#include <cuda/experimental/__stf/internal/acquire_release.cuh>
+#include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/acquire_release.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
 #include <cuda/experimental/__stf/internal/backend_allocator_setup.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh>
 #include <cuda/experimental/__stf/internal/cuda_kernel_scope.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
 #include <cuda/experimental/__stf/internal/host_launch_scope.cuh>
 #include <cuda/experimental/__stf/internal/launch.cuh>
 #include <cuda/experimental/__stf/internal/parallel_for_scope.cuh>
-#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cstdlib>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include <cuda.h>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/experimental/__stf/internal/data_interface.cuh>
+#  include <cuda/experimental/__stf/internal/slice.cuh>
+#  include <cuda/experimental/__stf/utility/memory.cuh>
+
+#  include <cmath>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -76,8 +106,7 @@ public:
       // free leaks it and is reported, it cannot become a second exception.
       SCOPE(fail)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaFreeHost>(result);
         };
       };
@@ -92,8 +121,7 @@ public:
         cuda_try(cudaMalloc(&result, s));
         SCOPE(fail)
         {
-          ON_THROW(notify)
-          {
+          sump::notify->*[&] {
             cuda_try<cudaFree>(result);
           };
         };
@@ -127,6 +155,12 @@ public:
       out = cuda_try<cudaGraphAddMemFreeNode>(graph, nodes.data(), nodes.size(), ptr);
     }
     reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
+  }
+
+  // Allocations are graph nodes: only work ordered after the node may use them.
+  _CCCL_HOST_API bool allocation_is_stream_ordered(backend_ctx_untyped&) const override
+  {
+    return false;
   }
 
   _CCCL_HOST_API ::std::string to_string() const override
@@ -302,6 +336,11 @@ class graph_ctx : public backend_ctx<graph_ctx>
     /* By default, the finalize operation is blocking, unless user provided
      * a stream when creating the context */
     bool blocking_finalize = true;
+
+    _CCCL_HOST_API bool finalize_is_blocking() const override
+    {
+      return blocking_finalize;
+    }
   };
 
 public:
@@ -383,9 +422,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)
@@ -589,7 +627,7 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[]() {};
+      host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
@@ -650,8 +688,7 @@ private:
     auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
       if (*pGraphExec)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphExecDestroy>(*pGraphExec);
         };
       }
@@ -678,8 +715,7 @@ private:
     auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
       if (*pGraph)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphDestroy>(*pGraph);
         };
       }

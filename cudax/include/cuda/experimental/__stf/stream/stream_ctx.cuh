@@ -16,10 +16,9 @@
 #pragma once
 
 #include <cuda/__cccl_config>
-#include <cuda/std/__memory/unique_ptr.h>
 #include <cuda/std/optional>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,22 +26,54 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh> // for unit test!
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/allocators/pooled_allocator.cuh>
-#include <cuda/experimental/__stf/internal/acquire_release.cuh>
+#include <cuda/experimental/__stf/internal/acquire_release.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
 #include <cuda/experimental/__stf/internal/backend_allocator_setup.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
 #include <cuda/experimental/__stf/internal/cuda_kernel_scope.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/internal/host_launch_scope.cuh>
 #include <cuda/experimental/__stf/internal/launch.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
 #include <cuda/experimental/__stf/internal/parallel_for_scope.cuh>
+#include <cuda/experimental/__stf/internal/reduction_base.cuh>
 #include <cuda/experimental/__stf/internal/reorderer.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/stream/interfaces/slice.cuh> // For implicit logical_data_untyped constructors
 #include <cuda/experimental/__stf/stream/interfaces/void_interface.cuh>
+#include <cuda/experimental/__stf/stream/internal/event_types.cuh>
 #include <cuda/experimental/__stf/stream/stream_task.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
-#include <cuda/experimental/__stf/utility/threads.cuh> // for reserved::counter
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <deque>
+#include <functional>
+#include <unordered_map>
+#include <vector>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/std/__memory/unique_ptr.h>
+
+#  include <cuda/experimental/__stf/internal/data_interface.cuh>
+#  include <cuda/experimental/__stf/internal/slice.cuh>
+
+#  include <nv/target>
+
+#  include <tuple>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -496,9 +527,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)
@@ -539,22 +569,19 @@ public:
     {
       if (startEvent)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(startEvent);
         };
       }
       if (stopEvent)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(stopEvent);
         };
       }
       if (prev_device != 0)
       {
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           cuda_try<cudaSetDevice>(prev_device);
         };
       }
@@ -716,6 +743,11 @@ private:
     /* By default, the finalize operation is blocking, unless user provided
      * a stream when creating the context */
     bool blocking_finalize = true;
+
+    _CCCL_HOST_API bool finalize_is_blocking() const override
+    {
+      return blocking_finalize;
+    }
   };
 
   _CCCL_HOST_API impl& state()
@@ -842,8 +874,7 @@ UNITTEST("logical_data_untyped moveable")
       // Unregister memory before owner deletes it on failure.
       SCOPE(fail)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaHostUnregister>(h_addr);
         };
       };

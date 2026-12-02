@@ -15,28 +15,61 @@
 
 #pragma once
 
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
+#include <cuda/std/__fwd/variant.h>
+#include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/std/variant>
 
-#include <cuda/experimental/__places/exec/cuda_stream.cuh>
-#include <cuda/experimental/__stf/allocators/adapters.cuh>
+#include <cuda/experimental/__places/exec/cuda_stream.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/allocators/buddy_allocator.cuh>
-#include <cuda/experimental/__stf/allocators/cached_allocator.cuh>
 #include <cuda/experimental/__stf/allocators/pooled_allocator.cuh>
-#include <cuda/experimental/__stf/allocators/uncached_allocator.cuh>
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/graph/graph_task.cuh>
+#include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/cuda_kernel_scope.cuh>
+#include <cuda/experimental/__stf/internal/dot.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
+#include <cuda/experimental/__stf/internal/execution_policy.cuh>
+#include <cuda/experimental/__stf/internal/frozen_logical_data.cuh>
+#include <cuda/experimental/__stf/internal/host_launch_scope.cuh>
 #include <cuda/experimental/__stf/internal/inner_shape.cuh>
-#include <cuda/experimental/__stf/internal/reducer.cuh>
+#include <cuda/experimental/__stf/internal/launch.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/parallel_for_scope.cuh>
+#include <cuda/experimental/__stf/internal/repeat.cuh>
 #include <cuda/experimental/__stf/internal/scalar_interface.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/stream/stream_task.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <map>
+#include <functional>
 #include <stdexcept>
-#include <variant>
+#include <string>
+#include <vector>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/experimental/__stf/internal/data_interface.cuh>
+#  include <cuda/experimental/__stf/internal/slice.cuh>
+#  include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#  include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#  include <cuda/experimental/__stf/utility/exception_policy.cuh>
+
+#  include <tuple>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -857,6 +890,35 @@ public:
     };
   }
 
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  _CCCL_HOST_API bool allows_blocking_resources() const
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[](auto& self) {
+      return self.allows_blocking_resources();
+    };
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  _CCCL_HOST_API void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[allowed_by_receiver](auto& self) {
+      self.forward_blocking_resources(allowed_by_receiver);
+    };
+  }
+
+  //! Take the blocking resources of \p other (e.g. a scope that must not block) and merge them
+  //! into this context; the other resources stay in \p other.
+  _CCCL_HOST_API void import_blocking_resources_from(context& other)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    auto blocking = other.payload->*[](auto& self) {
+      return self.export_blocking_resources();
+    };
+    import_resources(::cuda::std::move(blocking));
+  }
+
   //! Take all resources from \p other (e.g. a nested context) and merge them into this context.
   //! \p other will have no resources after this call.
   _CCCL_HOST_API void import_resources_from(context& other)
@@ -896,6 +958,26 @@ public:
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
       self.set_allocator(mv(custom_allocator));
+    };
+  }
+
+  //! Allocate `size` bytes on `where` through one of the context's allocators
+  //! (see `backend_ctx_untyped::allocate`)
+  _CCCL_HOST_API void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[&](auto& self) {
+      return self.allocate(size, cached, where);
+    };
+  }
+
+  //! Return a block obtained from `allocate()` (see `backend_ctx_untyped::deallocate`)
+  _CCCL_HOST_API void
+  deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[&](auto& self) {
+      self.deallocate(ptr, size, cached, where);
     };
   }
 
@@ -1043,7 +1125,7 @@ public:
     {
       return *ctx;
     }
-    _CCCL_THROW(::std::runtime_error, "Payload does not hold graph_ctx");
+    _CCCL_THROW_STD(runtime_error, "Payload does not hold graph_ctx");
   }
 
   /**

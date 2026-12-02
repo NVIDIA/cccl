@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 2244" role="img" aria-labelledby="cutlass-phases-classes-mobile-title cutlass-phases-classes-mobile-desc">
+  <title id="cutlass-phases-classes-mobile-title">Compiler phases: Python classes (mobile)</title>
+  <desc id="cutlass-phases-classes-mobile-desc">Vertical layout of Python classes, data records, and functions across all seven CUTLASS compilation phases.</desc>
+  <rect width="360" height="2244" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif">
+    <g data-node="1. Trace the kernel">
+      <rect x="10.0" y="14.0" width="340.0" height="131.5" rx="7" fill="#f1f7fd" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 16.0 14.6 H 15.5 Q 10.6 14.6 10.6 20.5 V 139.0 Q 10.6 144.9 15.5 144.9 H 16.0 Z" fill="#3b76b5"/>
+      <text x="23.0" y="32.0" font-size="10.8px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
+      <text x="23.0" y="49.0" font-size="13.2px" font-weight="bold" fill="#172b3a">1. Trace the kernel</text>
+      <rect x="22.0" y="58.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="73.5" font-size="10.5px" font-weight="bold" fill="#526577">Compiler class</text>
+      <text x="31.0" y="88.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">CuTeDSL</text>
+      <text x="31.0" y="104.0" font-size="11.5px" font-weight="normal" fill="#33475b">Trace staged Python with symbolic values</text>
+      <text x="31.0" y="119.5" font-size="11.5px" font-weight="normal" fill="#33475b">into typed MLIR.</text>
+    </g>
+    <line x1="180.0" y1="145.5" x2="180.0" y2="160.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,160.0 184.5,160.0 180.0,167.0" fill="#44556b"/>
+    <g data-node="2. Plan each call">
+      <rect x="10.0" y="167.5" width="340.0" height="329.5" rx="7" fill="#f3f9ed" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 16.0 168.1 H 15.5 Q 10.6 168.1 10.6 174.0 V 490.5 Q 10.6 496.4 15.5 496.4 H 16.0 Z" fill="#4f8433"/>
+      <text x="23.0" y="185.5" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="23.0" y="202.5" font-size="13.2px" font-weight="bold" fill="#172b3a">2. Plan each call</text>
+      <rect x="22.0" y="211.5" width="318.0" height="92.0" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="227.0" font-size="10.5px" font-weight="bold" fill="#526577">Planning function &amp; record</text>
+      <text x="31.0" y="242.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">plan_group_primitive() -&gt;</text>
+      <text x="31.0" y="257.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">GroupLoweringPlan</text>
+      <text x="31.0" y="273.0" font-size="11.5px" font-weight="normal" fill="#33475b">Select CUB implementation, participation,</text>
+      <text x="31.0" y="288.5" font-size="11.5px" font-weight="normal" fill="#33475b">and storage rules.</text>
+      <rect x="22.0" y="310.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="326.0" font-size="10.5px" font-weight="bold" fill="#526577">Launch metadata record</text>
+      <text x="31.0" y="341.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">LaunchFacts</text>
+      <text x="31.0" y="356.5" font-size="11.5px" font-weight="normal" fill="#33475b">Carry exact block, grid, cluster, and</text>
+      <text x="31.0" y="372.0" font-size="11.5px" font-weight="normal" fill="#33475b">launch-mode facts.</text>
+      <rect x="22.0" y="394.0" width="318.0" height="92.0" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="409.5" font-size="10.5px" font-weight="bold" fill="#526577">Provider request records</text>
+      <text x="31.0" y="424.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_CubLoadStoreRequest /</text>
+      <text x="31.0" y="440.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_CubScanRequest / ...</text>
+      <text x="31.0" y="455.5" font-size="11.5px" font-weight="normal" fill="#33475b">Bind plan to CuTe dtypes and derive</text>
+      <text x="31.0" y="471.0" font-size="11.5px" font-weight="normal" fill="#33475b">deterministic symbol + ABI.</text>
+    </g>
+    <line x1="180.0" y1="497.0" x2="180.0" y2="511.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,511.5 184.5,511.5 180.0,518.5" fill="#44556b"/>
+    <g data-node="3. Emit calls and collect requests">
+      <rect x="10.0" y="519.0" width="340.0" height="298.5" rx="7" fill="#f3f9ed" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 16.0 519.6 H 15.5 Q 10.6 519.6 10.6 525.5 V 811.0 Q 10.6 816.9 15.5 816.9 H 16.0 Z" fill="#4f8433"/>
+      <text x="23.0" y="537.0" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="23.0" y="554.0" font-size="13.2px" font-weight="bold" fill="#172b3a">3. Emit calls and collect requests</text>
+      <rect x="22.0" y="563.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="578.5" font-size="10.5px" font-weight="bold" fill="#526577">Per-trace session</text>
+      <text x="31.0" y="593.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">BundleSession.add()</text>
+      <text x="31.0" y="609.0" font-size="11.5px" font-weight="normal" fill="#33475b">Deduplicate equivalent provider requests</text>
+      <text x="31.0" y="624.5" font-size="11.5px" font-weight="normal" fill="#33475b">within one trace module.</text>
+      <rect x="22.0" y="646.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="662.0" font-size="10.5px" font-weight="bold" fill="#526577">Deferred scratch tracking</text>
+      <text x="31.0" y="677.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">DeferredTempStorageEvent</text>
+      <text x="31.0" y="692.5" font-size="11.5px" font-weight="normal" fill="#33475b">Record ordered scratch uses with IR</text>
+      <text x="31.0" y="708.0" font-size="11.5px" font-weight="normal" fill="#33475b">address and size placeholders.</text>
+      <rect x="22.0" y="730.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="745.5" font-size="10.5px" font-weight="bold" fill="#526577">External call emission</text>
+      <text x="31.0" y="760.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">cute.ffi() / FFI.__call__()</text>
+      <text x="31.0" y="776.0" font-size="11.5px" font-weight="normal" fill="#33475b">Declare external prototype and emit</text>
+      <text x="31.0" y="791.5" font-size="11.5px" font-weight="normal" fill="#33475b">func.call by provider symbol.</text>
+    </g>
+    <line x1="180.0" y1="817.5" x2="180.0" y2="821.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,821.0 184.5,821.0 180.0,828.0" fill="#44556b"/>
+    <rect x="24.0" y="828.5" width="312.0" height="32.0" rx="10" fill="#edf3f8" stroke="#9fb2c4" stroke-width="1"/>
+    <text x="180.0" y="842.0" text-anchor="middle" font-size="11px" font-weight="bold" fill="#2c4257">Tracing complete</text>
+    <text x="180.0" y="855.0" text-anchor="middle" font-size="10.8px" font-weight="normal" fill="#44556b">_trace_finalize_hook() runs</text>
+    <line x1="180.0" y1="860.5" x2="180.0" y2="864.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,864.0 184.5,864.0 180.0,871.0" fill="#44556b"/>
+    <g data-node="4. Finalize the provider bundle">
+      <rect x="10.0" y="871.5" width="340.0" height="382.0" rx="7" fill="#f3f9ed" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 16.0 872.1 H 15.5 Q 10.6 872.1 10.6 878.0 V 1247.0 Q 10.6 1252.9 15.5 1252.9 H 16.0 Z" fill="#4f8433"/>
+      <text x="23.0" y="889.5" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass + NVRTC</text>
+      <text x="23.0" y="906.5" font-size="13.2px" font-weight="bold" fill="#172b3a">4. Finalize the provider bundle</text>
+      <rect x="22.0" y="915.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="931.0" font-size="10.5px" font-weight="bold" fill="#526577">Finalization hook</text>
+      <text x="31.0" y="946.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_trace_finalize_hook()</text>
+      <text x="31.0" y="961.5" font-size="11.5px" font-weight="normal" fill="#33475b">Pop the trace module's session and</text>
+      <text x="31.0" y="977.0" font-size="11.5px" font-weight="normal" fill="#33475b">validate TempStorage lifetimes.</text>
+      <rect x="22.0" y="999.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1014.5" font-size="10.5px" font-weight="bold" fill="#526577">C++ wrapper renderer</text>
+      <text x="31.0" y="1029.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">render_bundle_source()</text>
+      <text x="31.0" y="1045.0" font-size="11.5px" font-weight="normal" fill="#33475b">Invoke BundleRenderer callbacks to emit</text>
+      <text x="31.0" y="1060.5" font-size="11.5px" font-weight="normal" fill="#33475b">one C++ translation unit.</text>
+      <rect x="22.0" y="1082.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1098.0" font-size="10.5px" font-weight="bold" fill="#526577">Layout probe collector</text>
+      <text x="31.0" y="1113.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">bundle_scratch_layout_probes()</text>
+      <text x="31.0" y="1128.5" font-size="11.5px" font-weight="normal" fill="#33475b">Register sizeof/alignof ScratchLayoutProbe</text>
+      <text x="31.0" y="1144.0" font-size="11.5px" font-weight="normal" fill="#33475b">expressions for NVRTC.</text>
+      <rect x="22.0" y="1166.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1181.5" font-size="10.5px" font-weight="bold" fill="#526577">Compilation result record</text>
+      <text x="31.0" y="1196.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">BundleCompilation</text>
+      <text x="31.0" y="1212.0" font-size="11.5px" font-weight="normal" fill="#33475b">Return cached or fresh LTO-IR path plus</text>
+      <text x="31.0" y="1227.5" font-size="11.5px" font-weight="normal" fill="#33475b">resolved ScratchLayout map.</text>
+    </g>
+    <line x1="180.0" y1="1253.5" x2="180.0" y2="1268.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,1268.0 184.5,1268.0 180.0,1275.0" fill="#44556b"/>
+    <g data-node="5. Resolve deferred scratch and link inputs">
+      <rect x="10.0" y="1275.5" width="340.0" height="382.0" rx="7" fill="#f3f9ed" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 16.0 1276.1 H 15.5 Q 10.6 1276.1 10.6 1282.0 V 1651.0 Q 10.6 1656.9 15.5 1656.9 H 16.0 Z" fill="#4f8433"/>
+      <text x="23.0" y="1293.5" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="23.0" y="1310.5" font-size="13.2px" font-weight="bold" fill="#172b3a">5. Resolve deferred scratch and link inputs</text>
+      <rect x="22.0" y="1319.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1335.0" font-size="10.5px" font-weight="bold" fill="#526577">Storage layout records</text>
+      <text x="31.0" y="1350.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">DeferredTempStoragePlan + Binding</text>
+      <text x="31.0" y="1365.5" font-size="11.5px" font-weight="normal" fill="#33475b">Compute shared or exclusive byte offsets</text>
+      <text x="31.0" y="1381.0" font-size="11.5px" font-weight="normal" fill="#33475b">from C++ layouts.</text>
+      <rect x="22.0" y="1403.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1418.5" font-size="10.5px" font-weight="bold" fill="#526577">Shared-memory allocator</text>
+      <text x="31.0" y="1433.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">SmemAllocator.allocate()</text>
+      <text x="31.0" y="1449.0" font-size="11.5px" font-weight="normal" fill="#33475b">Insert entry-block allocation and replace</text>
+      <text x="31.0" y="1464.5" font-size="11.5px" font-weight="normal" fill="#33475b">placeholder IR operands.</text>
+      <rect x="22.0" y="1486.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1502.0" font-size="10.5px" font-weight="bold" fill="#526577">Convergence rewrite</text>
+      <text x="31.0" y="1517.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
+      <text x="31.0" y="1532.5" font-size="11.5px" font-weight="normal" fill="#33475b">Replace provider func.func / func.call</text>
+      <text x="31.0" y="1548.0" font-size="11.5px" font-weight="normal" fill="#33475b">with convergent llvm.call.</text>
+      <rect x="22.0" y="1570.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1585.5" font-size="10.5px" font-weight="bold" fill="#526577">Link attribute attachment</text>
+      <text x="31.0" y="1600.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">append_link_library_attr()</text>
+      <text x="31.0" y="1616.0" font-size="11.5px" font-weight="normal" fill="#33475b">Attach bundle and DeviceOperator LTO-IR</text>
+      <text x="31.0" y="1631.5" font-size="11.5px" font-weight="normal" fill="#33475b">paths to gpu.module.</text>
+    </g>
+    <line x1="180.0" y1="1657.5" x2="180.0" y2="1672.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,1672.0 184.5,1672.0 180.0,1679.0" fill="#44556b"/>
+    <g data-node="6. Compile and link the kernel">
+      <rect x="10.0" y="1679.5" width="340.0" height="382.0" rx="7" fill="#f1f7fd" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 16.0 1680.1 H 15.5 Q 10.6 1680.1 10.6 1686.0 V 2055.0 Q 10.6 2060.9 15.5 2060.9 H 16.0 Z" fill="#3b76b5"/>
+      <text x="23.0" y="1697.5" font-size="10.8px" font-weight="bold" fill="#1e4f82">CuTe Compiler + nvJitLink</text>
+      <text x="23.0" y="1714.5" font-size="13.2px" font-weight="bold" fill="#172b3a">6. Compile and link the kernel</text>
+      <rect x="22.0" y="1723.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1739.0" font-size="10.5px" font-weight="bold" fill="#526577">Module hash &amp; lowering</text>
+      <text x="31.0" y="1754.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">CuTeDSL.generate_original_ir()</text>
+      <text x="31.0" y="1769.5" font-size="11.5px" font-weight="normal" fill="#33475b">Hash finalized module after hook and run</text>
+      <text x="31.0" y="1785.0" font-size="11.5px" font-weight="normal" fill="#33475b">CuTe MLIR lowering.</text>
+      <rect x="22.0" y="1807.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1822.5" font-size="10.5px" font-weight="bold" fill="#526577">Link option merge</text>
+      <text x="31.0" y="1837.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_merge_gpu_link_libraries()</text>
+      <text x="31.0" y="1853.0" font-size="11.5px" font-weight="normal" fill="#33475b">Copy gpu.module link-libraries paths into</text>
+      <text x="31.0" y="1868.5" font-size="11.5px" font-weight="normal" fill="#33475b">LinkLibraries option.</text>
+      <rect x="22.0" y="1890.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1906.0" font-size="10.5px" font-weight="bold" fill="#526577">Kernel compilation</text>
+      <text x="31.0" y="1921.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">compile_and_cache()</text>
+      <text x="31.0" y="1936.5" font-size="11.5px" font-weight="normal" fill="#33475b">Lower completed kernel IR to device</text>
+      <text x="31.0" y="1952.0" font-size="11.5px" font-weight="normal" fill="#33475b">LTO-IR.</text>
+      <rect x="22.0" y="1974.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="1989.5" font-size="10.5px" font-weight="bold" fill="#526577">Whole-program device link</text>
+      <text x="31.0" y="2004.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">nvJitLink</text>
+      <text x="31.0" y="2020.0" font-size="11.5px" font-weight="normal" fill="#33475b">Link kernel + provider LTO-IR into cubin</text>
+      <text x="31.0" y="2035.5" font-size="11.5px" font-weight="normal" fill="#33475b">and inline CUB wrappers.</text>
+    </g>
+    <line x1="180.0" y1="2061.5" x2="180.0" y2="2076.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="175.5,2076.0 184.5,2076.0 180.0,2083.0" fill="#44556b"/>
+    <g data-node="7. Load and launch">
+      <rect x="10.0" y="2083.5" width="340.0" height="147.0" rx="7" fill="#f1f7fd" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 16.0 2084.1 H 15.5 Q 10.6 2084.1 10.6 2090.0 V 2224.0 Q 10.6 2229.9 15.5 2229.9 H 16.0 Z" fill="#3b76b5"/>
+      <text x="23.0" y="2101.5" font-size="10.8px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
+      <text x="23.0" y="2118.5" font-size="13.2px" font-weight="bold" fill="#172b3a">7. Load and launch</text>
+      <rect x="22.0" y="2127.5" width="318.0" height="92.0" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
+      <text x="31.0" y="2143.0" font-size="10.5px" font-weight="bold" fill="#526577">Compiled callable &amp; handle</text>
+      <text x="31.0" y="2158.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">JitCompiledFunction -&gt;</text>
+      <text x="31.0" y="2173.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">CudaModuleAndKernel</text>
+      <text x="31.0" y="2189.0" font-size="11.5px" font-weight="normal" fill="#33475b">Load cubin, resolve kernel entry, and</text>
+      <text x="31.0" y="2204.5" font-size="11.5px" font-weight="normal" fill="#33475b">reuse across launches.</text>
+    </g>
+  </g>
+</svg>

@@ -21,7 +21,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,14 +29,31 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh> // graph_task<> has-a backend_ctx_untyped
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/internal/frozen_logical_data.cuh>
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/handle.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <functional>
 #include <mutex>
+#include <tuple>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -55,13 +72,12 @@ namespace reserved
  * destroyed for the same reason. Without `owns_graph`, EndCapture returns the context's own
  * graph, which is left alone.
  *
- * Runs under `ON_THROW(abort)`: a failing status query must not be mistaken for "not capturing",
+ * Runs under `sump::abort`: a failing status query must not be mistaken for "not capturing",
  * and with an exception already in flight a second failure has nowhere to go.
  */
 inline void abandon_capture(cudaStream_t stream, bool owns_graph, cudaGraph_t leftover = nullptr) noexcept
 {
-  ON_THROW(abort)
-  {
+  sump::abort->*[&] {
     if (cuda_try<cudaStreamIsCapturing>(stream) != cudaStreamCaptureStatusNone)
     {
       cudaGraph_t discarded = cuda_try<cudaStreamEndCapture>(stream);
@@ -163,8 +179,7 @@ public:
 
     // DOT tracing and set_ready_prereqs must not throw after capture has begun,
     // or the stream would be left capturing. Abort instead.
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       if (dot.is_tracing())
       {
         dot.template add_vertex<task, logical_data_untyped>(*this);
@@ -187,8 +202,7 @@ public:
   //! construction is unusable. Report and abort.
   graph_task<>& end_uncleared() noexcept
   {
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
 #if _CCCL_CTK_AT_LEAST(12, 3)
       // On the capture path, graph_mutex was acquired in start() and lives in
       // capture_lock_. Move it into a local unique_lock so RAII releases it at

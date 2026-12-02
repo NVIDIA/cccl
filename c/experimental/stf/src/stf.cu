@@ -1214,6 +1214,23 @@ stf_data_place_handle stf_data_place_composite_cute(stf_exec_place_handle grid, 
   };
 }
 
+void* stf_ctx_allocate(stf_ctx_handle ctx, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&]() -> void* {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    return from_opaque(ctx)->allocate(size, cached != 0, *from_opaque(where));
+  };
+}
+
+stf_error_t stf_ctx_deallocate(stf_ctx_handle ctx, void* ptr, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    from_opaque(ctx)->deallocate(ptr, size, cached != 0, *from_opaque(where));
+    return STF_SUCCESS;
+  };
+}
+
 stf_ctx_handle stf_ctx_create(void)
 {
   return stf_boundary->*[&] {
@@ -2427,6 +2444,34 @@ stf_logical_data_handle stf_stackable_logical_data_no_export_empty(stf_ctx_handl
     auto* w    = new stackable_ld_opaque{false, inner.get()};
     inner.release();
     return to_opaque_sld(w);
+  };
+}
+
+stf_error_t stf_stackable_set_scope_symbol(stf_ctx_handle ctx, const char* symbol)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr, "stackable context handle must not be null");
+    _CCCL_ASSERT(symbol != nullptr, "symbol must not be null");
+    auto* sctx = from_opaque_sctx(ctx);
+    sctx->get_node(sctx->get_head_offset())->ctx.get_dot()->set_ctx_symbol(::std::string(symbol));
+    return STF_SUCCESS;
+  };
+}
+
+void* stf_stackable_allocate(stf_ctx_handle ctx, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&]() -> void* {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    return from_opaque_sctx(ctx)->allocate(size, cached != 0, *from_opaque(where));
+  };
+}
+
+stf_error_t stf_stackable_deallocate(stf_ctx_handle ctx, void* ptr, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    from_opaque_sctx(ctx)->deallocate(ptr, size, cached != 0, *from_opaque(where));
+    return STF_SUCCESS;
   };
 }
 
