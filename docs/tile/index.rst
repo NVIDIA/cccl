@@ -70,5 +70,5 @@ Documentation
    primitives/index
    faq
    glossary
-   interop
+   configuration
    development
