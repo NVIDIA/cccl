@@ -164,8 +164,6 @@ projects:
   python:
     name: "Python"
     matrix_project: "python"
-    # Python has no rows in `pull_request_lite`: it runs only when its own files, c.parallel or
-    # c.stf change. A header change further upstream marks it lite, which runs no jobs.
     lite_dependencies: []
     full_dependencies: [cccl_c_parallel_public, cccl_c_stf]
     include_regexes:
