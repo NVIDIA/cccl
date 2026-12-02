@@ -101,13 +101,17 @@ def test_warp_prefix_contracts(width, mode):
     )
     request = _scan._CubScanRequest(plan, "sum", cutlass.Int32)
     assert plan.target is GroupLoweringTarget.CUB_WARP
-    assert _scan._warp_instances(plan) == (64 // width, width)
+    assert plan.topology.instances == 64 // width
+    assert plan.temp_storage.ownership is StorageOwnership.NONE
     assert plan.participation.argument_preconditions[0].minimum == 1
     assert plan.participation.argument_preconditions[0].maximum == width
     assert plan.result.has_aggregate
     assert (
-        plan.synchronization.storage_reuse_barrier is SynchronizationScope.WARP
+        plan.synchronization.storage_reuse_barrier is SynchronizationScope.NONE
     )
+    source = "\n".join(_scan._render_cub_scan(request))
+    assert "__shared__" not in source
+    assert "__syncwarp" not in source
     assert not _rendering.bundle_scratch_layout_probes([request])
     if mode == "exclusive":
         assert isinstance(request.operation.initial_value, CxxFunction)
@@ -289,3 +293,28 @@ def test_prefix_type_error(value):
         TypeError, match=r"cutlass\.scan valid_items must be an integer"
     ):
         _plan(this_warp(), valid_items=value)
+
+
+def test_host_created_output_in_function_and_scf_region():
+    from cutlass._mlir import ir
+    from cutlass._mlir.dialects import func, scf
+    from cutlass.base_dsl.common import DSLUserCodeError
+
+    from cuda.coop.cutlass._validation import _validate_output_region
+
+    output = ThreadData(1)
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            function = func.FuncOp("test", ([], []))
+            with ir.InsertionPoint(function.add_entry_block()):
+                _validate_output_region(output, name="aggregate_output")
+                region = scf.ExecuteRegionOp([]).regions[0]
+                with ir.InsertionPoint(region.blocks.append()):
+                    with pytest.raises(
+                        DSLUserCodeError, match="must be created"
+                    ):
+                        _validate_output_region(output, name="aggregate_output")
+                    scf.YieldOp([])
+                func.ReturnOp([])
+        assert module.operation.verify()
