@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,6 +30,7 @@
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__functional/operations.h>
+#  include <cuda/std/__fwd/span.h>
 #  include <cuda/std/__memory/unique_ptr.h>
 #  include <cuda/std/span>
 
@@ -198,6 +199,64 @@ public:
   _CCCL_HOST_API void clear_async(::cuda::stream_ref __stream)
   {
     __impl_->clear_async(__stream);
+  }
+
+  //! @brief Reinserts every stored key into new storage of the same capacity.
+  //!
+  //! @note Synchronizes the supplied stream. For asynchronous execution use `rehash_async`.
+  //! @note Requires exclusive access. Refs and storage pointers obtained earlier are invalidated.
+  //! @throws cuda_error if allocation, the operation, or stream synchronization fails
+  //! @param[in] __stream Stream used for rehashing
+  _CCCL_HOST_API void rehash(::cuda::stream_ref __stream)
+  {
+    rehash_async(__stream);
+    __stream.sync();
+  }
+
+  //! @brief Reinserts every stored key into new storage of at least `__capacity` slots.
+  //!
+  //! The new capacity is the smallest valid slot count not less than `__capacity`.
+  //! @pre `__capacity` is large enough to hold every stored key.
+  //! @note Synchronizes the supplied stream. For asynchronous execution use `rehash_async`.
+  //! @note Requires exclusive access. Refs and storage pointers obtained earlier are invalidated.
+  //! @note Only available for sets with dynamic capacity.
+  //! @throws cuda_error if allocation, the operation, or stream synchronization fails
+  //! @throws std::logic_error if a valid capacity cannot be represented
+  //! @param[in] __stream Stream used for rehashing
+  //! @param[in] __capacity Requested minimum number of slots
+  _CCCL_TEMPLATE(::cuda::std::size_t _C = _Capacity)
+  _CCCL_REQUIRES((_C == _Capacity) _CCCL_AND(_C == ::cuda::std::dynamic_extent))
+  _CCCL_HOST_API void rehash(::cuda::stream_ref __stream, size_type __capacity)
+  {
+    rehash_async(__stream, __capacity);
+    __stream.sync();
+  }
+
+  //! @brief Asynchronously reinserts every stored key into new storage of the same capacity.
+  //!
+  //! @note Requires exclusive access. Refs and storage pointers obtained earlier are invalidated.
+  //! @throws cuda_error if allocation or the operation fails to launch
+  //! @param[in] __stream Stream used for rehashing
+  _CCCL_HOST_API void rehash_async(::cuda::stream_ref __stream)
+  {
+    __impl_->rehash_async(__stream, *this);
+  }
+
+  //! @brief Asynchronously reinserts every stored key into new storage of at least `__capacity` slots.
+  //!
+  //! The new capacity is the smallest valid slot count not less than `__capacity`.
+  //! @pre `__capacity` is large enough to hold every stored key.
+  //! @note Requires exclusive access. Refs and storage pointers obtained earlier are invalidated.
+  //! @note Only available for sets with dynamic capacity.
+  //! @throws cuda_error if allocation or the operation fails to launch
+  //! @throws std::logic_error if a valid capacity cannot be represented
+  //! @param[in] __stream Stream used for rehashing
+  //! @param[in] __capacity Requested minimum number of slots
+  _CCCL_TEMPLATE(::cuda::std::size_t _C = _Capacity)
+  _CCCL_REQUIRES((_C == _Capacity) _CCCL_AND(_C == ::cuda::std::dynamic_extent))
+  _CCCL_HOST_API void rehash_async(::cuda::stream_ref __stream, size_type __capacity)
+  {
+    __impl_->rehash_async(__stream, __capacity, *this);
   }
 
   //! @brief Inserts keys and returns the number of new keys inserted.
@@ -419,6 +478,22 @@ public:
   for_each_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _CallbackOp __callback_op) const
   {
     __impl_->for_each_async(__stream, __first, __last, __callback_op, ref());
+  }
+
+  //! @brief Copies every stored key to the output range.
+  //!
+  //! @pre The output range can hold every stored key.
+  //! @note Synchronizes the supplied stream.
+  //! @note The output order is implementation-defined and may differ between calls.
+  //! @throws cuda_error if the operation or stream synchronization fails
+  //! @tparam _OutputIt Device-accessible random-access iterator assignable from `key_type`
+  //! @param[in] __stream Stream used for retrieval
+  //! @param[out] __output_begin Beginning of the output range
+  //! @return Iterator past the last written key
+  template <class _OutputIt>
+  [[nodiscard]] _CCCL_HOST_API _OutputIt retrieve_all(::cuda::stream_ref __stream, _OutputIt __output_begin) const
+  {
+    return __impl_->retrieve_all(__stream, __output_begin);
   }
 
   //! @brief Returns the total number of slots.
