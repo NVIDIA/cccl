@@ -112,6 +112,11 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
         body = page[page.index(first) : page.index(last)]
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
         assert entries, first
+        # A directive holds one signature, so none goes unchecked.
+        lines = body.splitlines()
+        for number, line in enumerate(lines[:-1]):
+            if line.startswith(".. cpp:function::"):
+                assert not lines[number + 1].strip(), line
         for entry in entries:
             shown = re.sub(r"\s+", "", entry)
             assert shown.startswith("template<"), entry

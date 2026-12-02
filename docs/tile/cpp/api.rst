@@ -349,9 +349,9 @@ the kernel receives as an argument:
    sequential loop, between ``warp_scans`` and the two raking algorithms,
    and between kernels with different numbers of worker warps.
 
-   A tile of fewer than 32 values stops at a ``static_assert`` that says
-   ``scan expects a positive tile size divisible by 32``. A tile of 32 values
-   or more whose extent is not a multiple of the kernel's thread count stops
+   A tile whose extent is not a multiple of 32 stops at a ``static_assert``
+   that says ``scan expects a positive tile size divisible by 32``. A
+   multiple of 32 that is not a multiple of the kernel's thread count stops
    ``nvcc`` with ``error: failed to compile Tile IR program``, and that
    message does not name the call.
 
