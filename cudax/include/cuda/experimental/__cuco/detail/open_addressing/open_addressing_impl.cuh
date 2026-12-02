@@ -384,21 +384,21 @@ public:
     }
   }
 
-  //! @brief Asynchronously inserts each element and returns its mapped value and insertion status.
+  //! @brief Asynchronously inserts each element and returns its mapped value or key and insertion status.
   //!
   //! @throws cuda_error if the insert operation fails to launch
   //!
   //! @tparam _InputIt Device accessible random access input iterator
-  //! @tparam _FoundIt Device accessible output iterator assignable from the mapped type
+  //! @tparam _FoundIt Device accessible output iterator assignable from the mapped or key type
   //! @tparam _InsertedIt Device accessible output iterator assignable from bool
-  //! @tparam _Ref Device reference to the map
+  //! @tparam _Ref Device reference to the container
   //!
   //! @param[in] __stream CUDA stream used for insertion
   //! @param[in] __first Beginning of the input sequence
   //! @param[in] __last End of the input sequence
-  //! @param[out] __found_begin Beginning of the mapped-value output sequence
+  //! @param[out] __found_begin Beginning of the mapped-value or key output sequence
   //! @param[out] __inserted_begin Beginning of the insertion-status output sequence
-  //! @param[in,out] __container_ref Map in which to insert the input pairs
+  //! @param[in,out] __container_ref Container in which to insert the input elements
   template <class _InputIt, class _FoundIt, class _InsertedIt, class _Ref>
   _CCCL_HOST_API void insert_and_find_async(
     ::cuda::stream_ref __stream,
