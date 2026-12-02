@@ -12,15 +12,16 @@ wrappers omit scratch and barriers; unused storage controls do not change
 request identity.
 """
 
-import errno
 import hashlib
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
@@ -140,46 +141,52 @@ def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path))
     path = _cache.artifact_path("provider", scope="test")
     lock_path = Path(f"{path}.lock")
-    hold_lock = (
-        "import msvcrt, sys\n"
-        "with open(sys.argv[1], 'x+b') as lock:\n"
-        "    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)\n"
-        "    print('locked', flush=True)\n"
-        "    sys.stdin.buffer.read(1)\n"
-    )
-    with (
-        subprocess.Popen(
-            [sys.executable, "-I", "-S", "-c", hold_lock, str(lock_path)],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        ) as holder,
-        ThreadPoolExecutor(max_workers=1) as executor,
-    ):
-        locking = _cache.msvcrt.locking
+    contended = tmp_path / "contended"
+    acquire = dedent(
+        """
+        import errno
+        import msvcrt
+        import sys
+        from pathlib import Path
 
-        def release_on_timeout(descriptor, mode, size):
+        # Use the same source checkout or installed wheel as pytest.
+        sys.path[:] = sys.argv[3:]
+        from cuda.coop.cutlass._compiler import _cache
+
+        locking = msvcrt.locking
+
+        def report_timeout(descriptor, mode, size):
             try:
                 return locking(descriptor, mode, size)
             except OSError as exc:
-                if mode == _cache.msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
-                    # The holder releases only after the real CRT wait expires.
-                    holder.stdin.close()
+                if mode == msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
+                    Path(sys.argv[2]).touch()
                 raise
 
-        def acquire():
-            assert holder.stdout.readline().strip() == b"locked"
-            with _cache.artifact_lock(path, scope="test"):
-                assert holder.stdin.closed
-                # A worker using the old protocol can initialize its own lock.
-                (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
-                assert lock_path.stat().st_size == 0
-
-        monkeypatch.setattr(_cache.msvcrt, "locking", release_on_timeout)
+        msvcrt.locking = report_timeout
+        with _cache.artifact_lock(sys.argv[1], scope="test"):
+            pass
+        """
+    )
+    with lock_path.open("x+b") as holder:
+        _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_NBLCK, 1)
+        worker = subprocess.Popen(
+            [sys.executable, "-I", "-c", acquire, path, contended, *sys.path]
+        )
         try:
-            executor.submit(acquire).result(timeout=45)
-            assert holder.wait(timeout=5) == 0
+            deadline = time.monotonic() + 45
+            while not contended.exists():
+                assert worker.poll() is None, "contender exited early"
+                assert time.monotonic() < deadline, "no CRT timeout signal"
+                time.sleep(0.05)
+            # A worker using the old protocol can initialize its own lock.
+            (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
+            assert lock_path.stat().st_size == 0
+            _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_UNLCK, 1)
+            assert worker.wait(timeout=15) == 0
         finally:
-            holder.kill()
+            worker.kill()
+            worker.wait(timeout=5)
 
 
 def test_compilation_failure_does_not_poison_retry(compilation, monkeypatch):
