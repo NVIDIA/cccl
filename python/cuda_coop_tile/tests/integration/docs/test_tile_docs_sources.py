@@ -66,8 +66,9 @@ _CODE_ROOTS = (
 )
 
 # Pages that still carry inline Python or C++ code blocks, relative to
-# ``docs/tile``. Remove a page here in the commit that moves its code into a
-# tested file.
+# ``docs/tile``. A primitive page under ``cpp`` or ``python`` leaves this set
+# when the family's shared page replaces it. Remove any other page here in
+# the commit that moves its code into a tested file.
 _INLINE_CODE_PAGES = frozenset(
     {
         "cpp/advanced.rst",
@@ -89,27 +90,34 @@ _INLINE_CODE_PAGES = frozenset(
 )
 
 # Primitives whose docstring examples are not yet lines of a tested kernel.
-# Remove a name here in the commit that rewrites its docstring.
+# The commit that rewrites a family's docstrings removes its names and leaves
+# the comment that heads them.
 _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
     {
-        "adjacent_difference_subtract_left",
-        "adjacent_difference_subtract_right",
-        "discontinuity_flag_heads_and_tails",
-        "discontinuity_flag_tails",
+        # exchange_shuffle
         "exchange_blocked_to_striped",
-        "histogram",
-        "histogram_256",
-        "merge_sort_keys",
-        "merge_sort_pairs",
-        "radix_rank_keys",
-        "radix_sort_keys",
-        "radix_sort_pairs",
-        "run_length_decode",
-        "run_length_decode_with_offsets",
         "shuffle_down",
         "shuffle_offset",
         "shuffle_rotate",
         "shuffle_up",
+        # adjacent_discontinuity
+        "adjacent_difference_subtract_left",
+        "adjacent_difference_subtract_right",
+        "discontinuity_flag_heads_and_tails",
+        "discontinuity_flag_tails",
+        # histogram
+        "histogram",
+        "histogram_256",
+        # run_length_decode
+        "run_length_decode",
+        "run_length_decode_with_offsets",
+        # merge_sort
+        "merge_sort_keys",
+        "merge_sort_pairs",
+        # radix_sort_rank
+        "radix_rank_keys",
+        "radix_sort_keys",
+        "radix_sort_pairs",
     }
 )
 
@@ -577,7 +585,11 @@ def test_inline_code_only_on_pages_not_yet_converted() -> None:
         "move this code into a tested file and include it with "
         f"literalinclude: {new}"
     )
-    converted = sorted(_INLINE_CODE_PAGES - found)
+    converted = sorted(
+        page
+        for page in _INLINE_CODE_PAGES - found
+        if (_DOCS_ROOT / page).is_file()
+    )
     assert not converted, f"remove from _INLINE_CODE_PAGES: {converted}"
 
 

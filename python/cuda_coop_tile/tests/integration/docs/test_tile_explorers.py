@@ -183,11 +183,15 @@ def _tested_call_shapes() -> set[tuple[str, tuple[str, ...]]]:
     return shapes
 
 
-def test_every_registered_explorer_has_a_table_and_the_reverse() -> None:
+def test_every_explorer_table_is_registered() -> None:
     registered = _registered_explorers()
-    assert registered == {
-        f"tile-{family}": cases.path_of(family).name for family in _FAMILIES
+    tables = {
+        cases.explorer_of(family): cases.path_of(family).name
+        for family in _FAMILIES
     }
+    # The extension lists all nine families. A family has a table from the
+    # commit that adds its page.
+    assert tables.items() <= registered.items()
     assert _HELPER.is_file()
 
 
@@ -348,7 +352,7 @@ def test_cpp_calls_are_generated_and_compiled() -> None:
 def test_every_explorer_is_on_its_family_page() -> None:
     pages = {name: page for name, (page, _) in _fallbacks().items()}
     assert pages == {
-        f"tile-{family}": _DOCS_ROOT / "primitives" / f"{family}.rst"
+        cases.explorer_of(family): _DOCS_ROOT / "primitives" / f"{family}.rst"
         for family in _FAMILIES
     }
 
@@ -356,7 +360,7 @@ def test_every_explorer_is_on_its_family_page() -> None:
 @pytest.mark.parametrize("family", _FAMILIES)
 def test_fallback_shows_the_default_case(family: str) -> None:
     """Without JavaScript a reader sees the same case as the explorer draws."""
-    _, fallback = _fallbacks()[f"tile-{family}"]
+    _, fallback = _fallbacks()[cases.explorer_of(family)]
     case = _default_case(_table(family))
     text = " ".join(fallback)
     for line in case["call"]:
@@ -381,8 +385,8 @@ def test_fallback_shows_the_default_case(family: str) -> None:
 @pytest.mark.parametrize("family", _FAMILIES)
 def test_api_entries_link_to_the_family_page(family: str) -> None:
     pages = _extension_table("_TILE_API_PAGES")
-    assert set(pages.values()) <= set(_FAMILIES)
-    assert set(pages.values()) <= _extension_table("_TILE_PAGE_TITLES").keys()
+    assert set(_FAMILIES) <= set(pages.values())
+    assert set(pages.values()) == _extension_table("_TILE_PAGE_TITLES").keys()
     table = _table(family)
     documented = table["reference"]
     assert {function["id"] for function in table["functions"]} <= set(
@@ -515,3 +519,33 @@ def tile_reference_topk(keys, k, largest, valid):
     from ...support import tile_reference
 
     return tile_reference.topk(keys, k=k, largest=largest, valid_items=valid)
+
+
+# -- Exchange and shuffle -----------------------------------------------------
+
+# The exchange_shuffle model tests go here.
+
+
+# -- Adjacent difference and discontinuity ------------------------------------
+
+# The adjacent_discontinuity model tests go here.
+
+
+# -- Histogram ----------------------------------------------------------------
+
+# The histogram model tests go here.
+
+
+# -- Run-length decode --------------------------------------------------------
+
+# The run_length_decode model tests go here.
+
+
+# -- Merge sort ---------------------------------------------------------------
+
+# The merge_sort model tests go here.
+
+
+# -- Radix sort and rank ------------------------------------------------------
+
+# The radix_sort_rank model tests go here.

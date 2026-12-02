@@ -86,6 +86,11 @@ REDUCE_CAPTION = (
 
 NOT_PASSED = "none"
 
+# Each family's section adds its table builder here, and the function that
+# writes the kernel which compiles its C++ calls.
+TABLES: dict = {}
+CPP_KERNELS: dict = {}
+
 
 def case_key(function: str, settings: dict[str, str]) -> str:
     """The key coop-tile.js builds from the explorer's state."""
@@ -405,6 +410,10 @@ def _scan_kernel(calls: list[str]) -> str:
             "  }",
         ]
     return "\n".join([*lines, "}"])
+
+
+TABLES["scan"] = scan_table
+CPP_KERNELS["scan"] = _scan_kernel
 
 
 # -- Reduce -------------------------------------------------------------------
@@ -778,6 +787,10 @@ def _reduce_kernel(calls: list[str]) -> str:
             "  }",
         ]
     return "\n".join([*lines, "}"])
+
+
+TABLES["reduce"] = reduce_table
+CPP_KERNELS["reduce"] = _reduce_kernel
 
 
 # -- TopK ---------------------------------------------------------------------
@@ -1157,14 +1170,41 @@ def _topk_kernel(calls: list[str]) -> str:
     return "\n".join([*lines, "}"])
 
 
-# -- Files --------------------------------------------------------------------
+TABLES["topk"] = topk_table
+CPP_KERNELS["topk"] = _topk_kernel
 
-TABLES = {"scan": scan_table, "reduce": reduce_table, "topk": topk_table}
-CPP_KERNELS = {
-    "scan": _scan_kernel,
-    "reduce": _reduce_kernel,
-    "topk": _topk_kernel,
-}
+
+# -- Exchange and shuffle -----------------------------------------------------
+
+# The exchange_shuffle section goes here.
+
+
+# -- Adjacent difference and discontinuity ------------------------------------
+
+# The adjacent_discontinuity section goes here.
+
+
+# -- Histogram ----------------------------------------------------------------
+
+# The histogram section goes here.
+
+
+# -- Run-length decode --------------------------------------------------------
+
+# The run_length_decode section goes here.
+
+
+# -- Merge sort ---------------------------------------------------------------
+
+# The merge_sort section goes here.
+
+
+# -- Radix sort and rank ------------------------------------------------------
+
+# The radix_sort_rank section goes here.
+
+
+# -- Files --------------------------------------------------------------------
 
 CPP_HEADER = """\
 // Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
@@ -1202,8 +1242,13 @@ def render_cpp_calls() -> str:
     return CPP_HEADER + "\n" + "\n\n".join(kernels) + "\n"
 
 
+def explorer_of(family: str) -> str:
+    """The name a page gives the explorer directive."""
+    return "tile-" + family.replace("_", "-")
+
+
 def path_of(family: str) -> Path:
-    return STATIC / f"coop-tile-{family}.cases.js"
+    return STATIC / f"coop-{explorer_of(family)}.cases.js"
 
 
 def render(table: dict) -> str:

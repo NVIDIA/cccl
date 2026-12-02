@@ -145,8 +145,9 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
 
     The page leaves out a declaration's ``requires`` clause, which names
     helpers of the header, and states the condition in the entry's text.
-    Covers the sections rewritten so far. Add a label pair when a family's
-    entries are rewritten.
+    Covers the sections rewritten so far. A rewritten section carries the
+    label ``tile-cpp-<family>`` under its ``-declarations`` label, and it
+    runs to the next family's label.
     """
     page = _PAGE.read_text(encoding="utf-8")
     public = _public_header()
@@ -156,12 +157,22 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
         public + "\n" + _macro_declarations(public),
     )
     header = _without_requires_clauses(re.sub(r"\s+", "", header))
-    sections = [
-        (".. _tile-cpp-scan:", ".. _tile-cpp-exchange-shuffle-declarations:"),
-        (".. _tile-cpp-topk:", "\nPair result types\n"),
-    ]
-    for first, last in sections:
-        body = page[page.index(first) : page.index(last)]
+    rewritten = re.findall(
+        r"^\.\. _(tile-cpp-[a-z-]+)-declarations:\n\.\. _\1:$",
+        page,
+        re.MULTILINE,
+    )
+    assert {"tile-cpp-scan", "tile-cpp-reduce", "tile-cpp-topk"} <= set(
+        rewritten
+    )
+    for label in rewritten:
+        first = f".. _{label}:"
+        start = page.index(first)
+        ends = [
+            page.find(marker, start + 1)
+            for marker in ("\n.. _tile-cpp-", "\n.. toctree::")
+        ]
+        body = page[start : min(end for end in ends if end != -1)]
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
         assert entries, first
         # A directive holds one signature, so none goes unchecked.

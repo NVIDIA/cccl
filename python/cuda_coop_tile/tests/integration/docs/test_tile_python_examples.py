@@ -25,13 +25,18 @@ pytestmark = [
 # Families whose Python example is still written inline on the primitive page.
 # A family leaves this tuple in the commit that moves its example into a
 # program under examples/, which tests/integration/examples then runs.
-PRIMITIVES = (
-    "exchange_shuffle",
-    "adjacent_discontinuity",
-    "histogram",
-    "run_length_decode",
-    "merge_sort",
-    "radix_sort_rank",
+_PAGES = REPO_ROOT / "docs/tile/python/primitives"
+PRIMITIVES = tuple(
+    name
+    for name in (
+        "exchange_shuffle",
+        "adjacent_discontinuity",
+        "histogram",
+        "run_length_decode",
+        "merge_sort",
+        "radix_sort_rank",
+    )
+    if (_PAGES / f"{name}.rst").is_file()
 )
 
 
@@ -47,7 +52,7 @@ def _load_example(source, name, monkeypatch):
 def test_tile_python_documentation_examples(primitive, tmp_path, monkeypatch):
     configure_e2e_environment(monkeypatch)
     torch, _, _ = import_e2e_modules()
-    page = REPO_ROOT / "docs/tile/python/primitives" / f"{primitive}.rst"
+    page = _PAGES / f"{primitive}.rst"
     examples = code_blocks(page, "python")
     assert len(examples) == 1, page
     complete = [block for block in examples if "@ct.kernel" in block["code"]]
