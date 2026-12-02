@@ -8,6 +8,10 @@
 
 #include <cstddef>
 
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _CCCL_HAS_NVFP16()
+
 #include <unittest/unittest.h>
 
 template <typename ExecutionPolicy, typename Iterator, typename T, typename Iterator2>
@@ -118,3 +122,13 @@ TEST_CASE("TestReduceLargeInput", "[reduce]")
   REQUIRE(num_items == d_result[0]);
 }
 #endif
+
+#if _CCCL_HAS_NVFP16()
+TEST_CASE("TestReduceHalfProxyToFloat", "[reduce]")
+{
+  thrust::device_vector<__half> input(8193, __float2half_rn(1.0f));
+
+  REQUIRE(thrust::reduce(input.begin(), input.end(), 0.0f) == 8193.0f);
+  REQUIRE(thrust::reduce(input.rbegin(), input.rend(), 0.0f) == 8193.0f);
+}
+#endif // _CCCL_HAS_NVFP16()
