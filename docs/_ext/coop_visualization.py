@@ -182,17 +182,19 @@ def add_api_visualization_link(app, what, name, obj, options, lines):
         link = package["link"].format(title=title)
         target = package["doc"].format(page=page)
         entry = f":doc:`{link} <{target}>`"
-        if "about" in package and _join_see_also(lines, entry, package["about"]):
+        about = package.get("about")
+        if about and _join_see_also(lines, entry, about):
             return
-        lines.extend(
-            [
-                "",
-                ".. seealso::",
-                "",
-                f"   {entry}",
-                "",
-            ]
-        )
+        box = [".. seealso::", "", f"   {entry}"]
+        if about:
+            box.append(f"       {about}")
+        box.append("")
+        # Where napoleon puts a See Also section: before the Examples.
+        for number, line in enumerate(lines):
+            if about and line.strip() == ".. rubric:: Examples":
+                lines[number:number] = box
+                return
+        lines.extend(["", *box])
 
 
 class CoopVisualization(SphinxDirective):
@@ -223,6 +225,8 @@ def add_visualization_assets(app, pagename, templatename, context, doctree):
     """Load styles and scripts for the explorers recorded on this page."""
     if pagename == "python/coop_cutlass/api":
         app.add_css_file("coop-api.css")
+    if pagename.startswith("tile/"):
+        app.add_css_file("coop-tile-pages.css")
     if doctree is None:
         return
     explorers = {

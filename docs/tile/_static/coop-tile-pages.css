@@ -1,0 +1,28 @@
+/* Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+/* "On this page" breaks a function name that is wider than the sidebar. */
+.bd-sidebar-secondary .toc-entry a code.literal .pre { white-space: normal; overflow-wrap: anywhere; }
+
+/* A control is at most as wide as its explorer. */
+.coop-load[data-layout="tile"] .coop-load-settings label { max-width: 100%; grid-template-columns: minmax(0, 1fr); }
+.coop-load[data-layout="tile"] .coop-load-settings select { max-width: 100%; }
+
+/* Tile pages on a narrow screen. */
+@media (max-width: 540px) {
+  /* A wide figure keeps a readable size and scrolls inside its own box. */
+  figure.tile-wide-figure > a.image-reference { display: block; overflow-x: auto; }
+  figure.tile-wide-figure img { min-width: 680px; }
+  /* A literal or a signature name wider than the text column breaks. */
+  .bd-article code.literal .pre,
+  .bd-article dt.sig .sig-name .pre,
+  .prev-next-area .prev-next-title code,
+  .prev-next-area .prev-next-title code .pre { white-space: normal; overflow-wrap: anywhere; }
+  /* A signature breaks after the module name before it breaks inside a name. */
+  .bd-article dt.sig .sig-prename::after { content: "\200b"; }
+  .bd-article table code.literal .pre { white-space: nowrap; overflow-wrap: normal; }
+  /* A literal in a heading wraps with the heading's words. */
+  .bd-main .bd-content .bd-article-container .bd-article :is(h2, h3) > code.literal { display: inline; }
+}
