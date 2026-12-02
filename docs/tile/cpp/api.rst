@@ -170,7 +170,8 @@ the kernel receives as an argument:
    gives it ``W`` warps of 32 threads. So a tile of 256 values needs no hint,
    a tile of 64 needs a hint of 2 or 1, and a tile of 32 needs a hint of 1.
    :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows such
-   a kernel, and :doc:`advanced` explains the hint's first argument.
+   a kernel, and :doc:`Composing Tile operations </tile/composition>` says
+   what a hint accepts.
 
    **operation** is an object of ``cuda::std::plus``,
    ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
@@ -1682,10 +1683,3 @@ receives as an argument:
 
    What ``topk_max_pairs`` and ``topk_min_pairs`` return: the selected keys,
    then their values.
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-   :glob:
-
-   primitives/*

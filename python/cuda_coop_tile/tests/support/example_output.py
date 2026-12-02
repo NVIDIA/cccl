@@ -12,6 +12,7 @@ the same line.
 # python/cuda_coop_tile/examples/<name>.py
 PYTHON = {
     "adjacent_discontinuity": "[[10, 0, 0, 2], [10, 0, 2, 0]] [86, 86]",
+    "algorithms": "[0, -1, 0, 1] [7, -7, -7, -7] 84 1",
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
     "exchange_shuffle": (
         "[0, 128, 1, 129, 2, 130] [0, 2, 4, 6] "
@@ -32,12 +33,18 @@ PYTHON = {
     ),
     "scan": "[0, 0, 1, 3, 6, 10]",
     "topk": "[240, 241, 242, 243] [242, 243, 244, 245, 246] [255, 254, 253]",
+    "whole_array_scan": "[0, 510, 1021, 1533] [510, 511, 513, 516]",
+    "worker_hint": "[0, 0, 1, 3] [0, 1, 3, 6] [0, 64, 128] [0, 256, 1]",
 }
 
 # tile/cpp/examples/**/<name>.cu
 CPP = {
     "adjacent_discontinuity": (
         "PASS: differences begin 10 0 0 2 and 10 0 2 0, runs 86 and 86"
+    ),
+    "algorithms": (
+        "PASS: sums begin 0 -1 0 1, products begin 7 -7 -7 -7, "
+        "total 84, largest 1"
     ),
     "block_scan": "PASS: offsets begin 0 0 1 3 and 0 256 513 771",
     "exchange_shuffle": (
@@ -76,6 +83,14 @@ CPP = {
         "largest of the first 193 242 243 244 245 246, "
         "ranked begin 255 254 253"
     ),
+    "whole_array_scan": (
+        "PASS: tiles start at 0 510 1021 1533, "
+        "the second tile's offsets begin 510 511 513 516"
+    ),
+    "worker_hint": (
+        "PASS: offsets begin 0 0 1 3 and 0 1 3 6, "
+        "regrouped for 64 threads 0 64 128, for 256 threads 0 256 1"
+    ),
 }
 
 # The first six run ids, which both guides quote, and the first four values
@@ -87,25 +102,31 @@ _BLOCKED = (
     + "``"
 )
 
-# Text on a page under docs/tile that shows what a program printed. The Scan
-# and Reduce pages give the first numbers of their programs in prose, and the
-# TopK page the first numbers of the sorted selection. The Adjacent
-# difference and discontinuity page gives the first differences of each of
-# its program's two tiles.
-# Text on a page under docs/tile that shows what a program printed. The Scan,
-# Reduce and Run-length decode pages give the first numbers of their programs
-# in prose, and the TopK page the first numbers of the sorted selection. The
-# Run-length decode page also gives the last numbers, the offsets of the
-# window at 500.
-# and Reduce pages give the first numbers of their programs in prose, the
-# TopK page the first numbers of the sorted selection, and the Exchange and
-# shuffle page each of the four lists its program prints.
-# and Reduce pages give the first numbers of their programs in prose, the
-# TopK page the first numbers of the sorted selection, and the Radix sort and
-# rank page the first keys of the first sorted tile.
+# Text on a page under docs/tile that shows what a program printed. A family
+# page gives the first numbers of its program in prose, and some give more:
+# Run-length decode the offsets of the window at 500, Exchange and shuffle
+# each of the four lists, Adjacent difference and discontinuity the first
+# differences of both tiles. The page on composing gives the line of the
+# matrix program and how each regrouped tile begins, and the FAQ where each
+# tile of the whole-array scan starts and how the second tile's offsets
+# begin.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
+    ("composition.rst", PYTHON["mma_topk"]),
+    ("composition.rst", "``" + PYTHON["worker_hint"].split("] [")[2] + "``"),
+    (
+        "composition.rst",
+        "``" + PYTHON["worker_hint"].split("] [")[3].strip("]") + "``",
+    ),
+    (
+        "faq.rst",
+        "``" + PYTHON["whole_array_scan"].partition("]")[0].strip("[") + "``",
+    ),
+    (
+        "faq.rst",
+        "``" + PYTHON["whole_array_scan"].rpartition("[")[2].strip("]") + "``",
+    ),
     ("python/index.rst", _RUN_IDS),
     ("cpp/index.rst", _RUN_IDS),
     ("concepts.rst", _BLOCKED),
