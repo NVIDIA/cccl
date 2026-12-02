@@ -847,3 +847,20 @@ jobs:
             ${{ needs.analyze-failures.result != 'skipped' && (needs.analyze-failures.outputs.github_comment || '**AI failure analysis unavailable.** See the workflow run for details.') || '' }}
           hide_and_recreate: true
           hide_classify: "OUTDATED"
+
+  # TEMPORARY: copy of the nightly job in ci-workflow-nightly.yml. Remove before merging.
+  build-vllm:
+    name: Build vLLM
+    if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+    runs-on: linux-amd64-cpu16m
+    container:
+      image: pytorch/manylinux2_28-builder:cuda13.2
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build vLLM
+        run: ./ci/vllm/build_vllm.sh
