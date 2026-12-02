@@ -29,7 +29,7 @@ Importing ``cuda.coop.tile`` loads the host helpers. Accessing a primitive
 loads the cuTile integration. Compiling the kernel also requires the
 matching frontend packages, compiler, and TileLib. Check the package paths
 in :doc:`/tile/python/installation`, then run the :doc:`first Python kernel
-</tile/python/programming>` in that environment.
+</tile/python/index>` in that environment.
 
 Which compiler and frontend packages do I need?
 -----------------------------------------------
@@ -116,7 +116,7 @@ Why does CMake find the package but use the wrong compiler?
 The imported target supplies headers and Tile compilation options. Select
 CUDA 13.5's compiler with ``CMAKE_CUDA_COMPILER`` when configuring a
 fresh build directory. ``cuda_coop_tile_link(target)`` does not install or
-choose ``nvcc``. The :doc:`C++ guide </tile/cpp/programming>` gives a complete consumer.
+choose ``nvcc``. The :doc:`C++ guide </tile/cpp/index>` gives a complete consumer.
 
 If a replaced TileLib does not rebuild the CUDA source, call the helper
 after adding that target's CUDA sources. Each consuming target needs the

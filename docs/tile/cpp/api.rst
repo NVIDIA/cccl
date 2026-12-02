@@ -6,7 +6,7 @@ C++ API reference
 =================
 
 Include ``<cuda/coop/tile.cuh>`` to call these functions in a
-``__tile_global__`` kernel. The :doc:`programming guide <programming>`
+``__tile_global__`` kernel. The :doc:`C++ guide <index>`
 shows how to compile and launch one.
 
 The :doc:`primitives table </tile/primitives/index>` lists the nine families
@@ -18,7 +18,7 @@ Using the operation examples
 The examples work on Tiles returned by ``partition_view::load``. To try a
 call, start with :download:`block_scan.cu <../../../tile/cpp/examples/block_scan.cu>`
 and its :download:`CMakeLists.txt <../../../tile/cpp/examples/CMakeLists.txt>`.
-The :doc:`programming guide <programming>` gives the build and run commands.
+The :doc:`C++ guide <index>` gives the build and run commands.
 Inside the kernel, the loaded tile is named ``items``. The family examples
 use the following names for their inputs.
 

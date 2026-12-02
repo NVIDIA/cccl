@@ -125,9 +125,6 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
     }
 )
 
-# Pages whose Python and C++ tabs do not yet follow the reader's choice of
-# language from page to page.
-_UNSYNCED_TAB_PAGES = frozenset({"index.rst"})
 _LANGUAGE_TABS = {"Python": "python", "C++": "cpp"}
 _SYNC_GROUP = "lang"
 
@@ -580,9 +577,7 @@ def test_language_tabs_hold_both_languages_and_are_synchronized() -> None:
     for page in _pages():
         name = page.relative_to(_DOCS_ROOT).as_posix()
         problems = _tab_problems(page.read_text(encoding="utf-8"))
-        if name in _UNSYNCED_TAB_PAGES:
-            assert problems, f"remove from _UNSYNCED_TAB_PAGES: {name}"
-        elif problems:
+        if problems:
             reports.append("\n  ".join([name, *problems]))
     assert not reports, "\n".join(reports)
 
