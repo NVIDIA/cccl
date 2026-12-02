@@ -937,9 +937,9 @@ struct when : basic_sink<when<_Pred>>
 /**
  * @brief Boundary translation. `translate<To>` replaces every failure by a `To` built from it;
  * `translate<From, To>` does so only for a `From` (catch-clause rules: same or publicly
- * derived) and forwards anything else untouched. `nest<To>` is `translate<To>` with the original
- * failure kept as the `To`'s cause, through `std::throw_with_nested`; `std::rethrow_if_nested`
- * recovers it.
+ * derived) and forwards anything else untouched. `nest<To>` and `nest<From, To>` are the same
+ * with the original failure kept as the `To`'s cause, through `std::throw_with_nested`;
+ * `std::rethrow_if_nested` recovers it.
  *
  * `To` is a `std::exception` derivative, constructed from the caught exception when such a
  * constructor exists, from its `what()` otherwise, default-constructed failing both. The
@@ -956,19 +956,19 @@ struct when : basic_sink<when<_Pred>>
  * from both `To` and `std::nested_exception`, so a following `if_isa<To>` matches it and
  * `if_monomorphic<To>` does not, unless `To` itself derives from `std::nested_exception`; and a
  * `final` `To` is thrown as is, without the cause.
+ *
+ * The template arguments are `<To>` or `<From, To>`, then `_Nested`, then `_Stored`: `_To` for
+ * the argument forms, which throw a copy of it, and `void` for the forms that build the `To`
+ * from the failure.
  */
-template <class... _Ts>
-struct translate_t
+template <class _A, class _B = void, bool _Nested = false, class _Stored = void>
+struct translate_t : basic_sink<translate_t<_A, _B, _Nested, _Stored>>
 {
-  static_assert(sizeof...(_Ts) == 2, "translate<From, To> names two types; translate<To> is a translate_to_t");
-};
+  static constexpr bool __any = ::cuda::std::is_void_v<_B>; // one-type form: every failure is replaced
+  using _To                   = ::cuda::std::conditional_t<__any, _A, _B>;
 
-//! The one-type form: `translate<To>` and, with `_Nested`, `nest<To>`. `_Stored` is `_To` for
-//! the argument forms, which throw a copy of it, and `void` for the forms that build the `To`
-//! from the failure.
-template <class _To, bool _Nested = false, class _Stored = void>
-struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
-{
+  // The target must be a std::exception: the rest of the algebra reports through what(), and so
+  // does _CCCL_THROW in a build without exceptions.
   static_assert(::cuda::std::is_base_of_v<::std::exception, _To>,
                 "translate: the target type must derive from std::exception");
 
@@ -977,21 +977,29 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
   _CCCL_NO_UNIQUE_ADDRESS ::cuda::std::conditional_t<::cuda::std::is_void_v<_Stored>, ::cuda::std::false_type, _Stored>
     __stored_;
 
-  //! Everything is claimed; the funnel pointer, null or not, says how to build the `_To`.
-  _CCCL_HOST_API __claim __claims(const ::std::exception*) const noexcept
+  // The one-type form claims everything. The two-type form lets the funnel pointer decide for
+  // std-derived exceptions; a non-std exception is re-observed by the hook.
+  _CCCL_HOST_API __claim __claims(const ::std::exception* __e) const noexcept
   {
-    return __claim::__yes;
+    if constexpr (__any)
+    {
+      return __claim::__yes;
+    }
+    else
+    {
+      if (__e)
+      {
+        return dynamic_cast<const _A*>(__e) != nullptr ? __claim::__yes : __claim::__no;
+      }
+      return __claim::__unknown;
+    }
   }
 
   template <class _Fn>
   [[noreturn]] _CCCL_HOST_API nullval
   __claimed(const ::std::exception* __e, const ::cuda::std::source_location, _Fn&) const
   {
-    if constexpr (!::cuda::std::is_void_v<_Stored>)
-    {
-      __throw(__stored_);
-    }
-    else
+    if constexpr (__any)
     {
       if (__e)
       {
@@ -999,15 +1007,45 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
       }
       __throw_translated();
     }
-    _CCCL_UNREACHABLE();
+    else
+    {
+      // The claim was answered yes, so the cast holds.
+      __throw_translated(*dynamic_cast<const _A*>(__e));
+    }
+    _CCCL_UNREACHABLE(); // nvcc's front end does not propagate [[noreturn]] through the calls above
   }
 
   template <class _Fn>
   [[noreturn]] _CCCL_HOST_API nullval
   on_thrown(const ::std::exception* __e, const ::cuda::std::source_location __loc, _Fn& __fn) const
   {
-    __claimed(__e, __loc, __fn);
-    _CCCL_UNREACHABLE(); // nvcc's front end does not propagate [[noreturn]] through the call above
+    if constexpr (__any)
+    {
+      __claimed(__e, __loc, __fn);
+    }
+    else
+    {
+      if (__e)
+      {
+        // The funnel pointer decides for std-derived exceptions, no rethrow needed.
+        if (const auto* __from = dynamic_cast<const _A*>(__e))
+        {
+          __throw_translated(*__from);
+        }
+        _CCCL_RETHROW; // decline: a std exception that is not a _From
+      }
+      // A non-std exception: re-observe at _From.
+      _CCCL_TRY
+      {
+        _CCCL_RETHROW;
+      }
+      _CCCL_CATCH (const _A& __from)
+      {
+        __throw_translated(__from);
+      }
+      _CCCL_CATCH_FALLTHROUGH // decline: not a _From either
+    }
+    _CCCL_UNREACHABLE();
   }
 
   //! @brief `translate<To>(args...)` / `nest<To>(args...)`: replace every failure by `To(args...)`.
@@ -1016,7 +1054,7 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
             ::cuda::std::enable_if_t<::cuda::std::is_void_v<_Stored> && (sizeof...(_Args) > 0)
                                        && ::cuda::std::is_constructible_v<_To, _Args&&...>,
                                      int> = 0>
-  _CCCL_HOST_API translate_to_t<_To, _Nested, _To> operator()(_Args&&... __args) const
+  _CCCL_HOST_API translate_t<_A, _B, _Nested, _To> operator()(_Args&&... __args) const
   {
     static_assert(::cuda::std::is_copy_constructible_v<_To>,
                   "translate<To>(args...) and nest<To>(args...) require a copyable exception object");
@@ -1038,12 +1076,16 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
     _CCCL_UNREACHABLE(); // NVHPC's front end does not see the throw above as terminating
   }
 
-  // Builds and throws the `_To`: from the caught `_From` when such a constructor exists, from
-  // its `what()` otherwise, default-constructed failing both. Shared with `translate_t<_From, _To>`.
+  // Throws the stored `_To`, or builds one: from the caught `_From` when such a constructor
+  // exists, from its `what()` otherwise, default-constructed failing both.
   template <class _From>
-  [[noreturn]] _CCCL_HOST_API static void __throw_translated(const _From& __from)
+  [[noreturn]] _CCCL_HOST_API void __throw_translated(const _From& __from) const
   {
-    if constexpr (::cuda::std::is_constructible_v<_To, const _From&>)
+    if constexpr (!::cuda::std::is_void_v<_Stored>)
+    {
+      __throw(__stored_);
+    }
+    else if constexpr (::cuda::std::is_constructible_v<_To, const _From&>)
     {
       __throw(__from);
     }
@@ -1064,9 +1106,13 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
 
   // The `_To` for a non-standard exception, which offers nothing to build from: say so when
   // `_To` takes a message, default-construct otherwise.
-  [[noreturn]] _CCCL_HOST_API static void __throw_translated()
+  [[noreturn]] _CCCL_HOST_API void __throw_translated() const
   {
-    if constexpr (::cuda::std::is_constructible_v<_To, const char*>)
+    if constexpr (!::cuda::std::is_void_v<_Stored>)
+    {
+      __throw(__stored_);
+    }
+    else if constexpr (::cuda::std::is_constructible_v<_To, const char*>)
     {
       __throw("non-standard exception");
     }
@@ -1081,75 +1127,15 @@ struct translate_to_t : basic_sink<translate_to_t<_To, _Nested, _Stored>>
   }
 };
 
-template <class _From, class _To>
-struct translate_t<_From, _To> : basic_sink<translate_t<_From, _To>>
-{
-  // The target must be a std::exception: the rest of the algebra reports through what(), and so
-  // does _CCCL_THROW in a build without exceptions.
-  static_assert(::cuda::std::is_base_of_v<::std::exception, _To>,
-                "translate: the target type must derive from std::exception");
-
-  using __pure_claim_tag _CCCL_NODEBUG = void;
-
-  // The funnel pointer decides the claim for std-derived exceptions; a non-std exception is
-  // re-observed by the hook.
-  _CCCL_HOST_API __claim __claims(const ::std::exception* __e) const noexcept
-  {
-    if (__e)
-    {
-      return dynamic_cast<const _From*>(__e) != nullptr ? __claim::__yes : __claim::__no;
-    }
-    return __claim::__unknown;
-  }
-
-  template <class _Fn>
-  [[noreturn]] _CCCL_HOST_API nullval
-  __claimed(const ::std::exception* __e, const ::cuda::std::source_location, _Fn&) const
-  {
-    // The claim was answered yes, so the cast holds.
-    translate_to_t<_To>::__throw_translated(*dynamic_cast<const _From*>(__e));
-    _CCCL_UNREACHABLE(); // nvcc's front end does not propagate [[noreturn]] through the call above
-  }
-
-  template <class _Fn>
-  [[noreturn]] _CCCL_HOST_API nullval
-  on_thrown(const ::std::exception* __e, const ::cuda::std::source_location, _Fn&) const
-  {
-    if (__e)
-    {
-      // The funnel pointer decides for std-derived exceptions, no rethrow needed.
-      if (const auto* __from = dynamic_cast<const _From*>(__e))
-      {
-        translate_to_t<_To>::__throw_translated(*__from);
-      }
-      _CCCL_RETHROW; // decline: a std exception that is not a _From
-    }
-    // A non-std exception: re-observe at _From.
-    _CCCL_TRY
-    {
-      _CCCL_RETHROW;
-    }
-    _CCCL_CATCH (const _From& __from)
-    {
-      translate_to_t<_To>::__throw_translated(__from);
-    }
-    _CCCL_CATCH_FALLTHROUGH // decline: not a _From either
-    _CCCL_UNREACHABLE();
-  }
-};
-
 //! @brief Translates: `translate<To>` replaces every exception by a `To` built from it;
 //! `translate<From, To>` replaces a `From` and forwards anything else. See @ref translate_t.
-template <class... _Ts>
-inline constexpr translate_t<_Ts...> translate{};
-
-template <class _To>
-inline constexpr translate_to_t<_To> translate<_To>{};
+template <class _A, class _B = void>
+inline constexpr translate_t<_A, _B> translate{};
 
 //! @brief Nests: `nest<To>` replaces every exception by a `To` built from it and carrying it as
 //! the cause; `nest<To>(args...)` does so with `To(args...)`. See @ref translate_t.
-template <class _To>
-inline constexpr translate_to_t<_To, true> nest{};
+template <class _A, class _B = void>
+inline constexpr translate_t<_A, _B, true> nest{};
 
 /**
  * @brief Effect policy that sleeps before the next element of an `&` sequence.
@@ -5800,7 +5786,7 @@ UNITTEST("selecting arms decline by return")
 
   // The one-type form replaces every exception, a non-standard one included; a selector
   // restricts the source.
-  static_assert(::cuda::std::is_same_v<decltype(translate<boom>), const translate_to_t<boom>>);
+  static_assert(::cuda::std::is_same_v<decltype(translate<boom>), const translate_t<boom>>);
   static_assert(__has_pure_claim<decltype(translate<boom>)>);
   EXPECT(((translate<boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_key) == 5);
   EXPECT(((translate<boom> | if_isa<boom>(subst(5)) | subst(0))->*throw_other) == 5);
@@ -6348,7 +6334,8 @@ UNITTEST("guard translate delay backoff remember")
   // Nest keeps the original exception as the translated exception's cause. The cause is read
   // back through std::rethrow_if_nested; a translation has no cause to read.
   {
-    static_assert(::cuda::std::is_same_v<decltype(nest<__ut_high_error>), const translate_to_t<__ut_high_error, true>>);
+    static_assert(
+      ::cuda::std::is_same_v<decltype(nest<__ut_high_error>), const translate_t<__ut_high_error, void, true>>);
     static_assert(__has_pure_claim<decltype(nest<__ut_high_error>)>);
     static_assert(__has_pure_claim<decltype(nest<__ut_high_error>("context"))>);
     static_assert(__has_pure_claim<decltype(translate<__ut_high_error>("context"))>);
@@ -6400,6 +6387,10 @@ UNITTEST("guard translate delay backoff remember")
                    throw 42;
                  })
            == "non-standard exception+nested+cause");
+    // The two-type forms nest and take arguments as well.
+    EXPECT(probe(nest<__ut_low_error, __ut_high_error>, throw_low) == "cause+nested+cause");
+    EXPECT(probe(nest<__ut_low_error, __ut_high_error>("context"), throw_low) == "context+nested+cause");
+    EXPECT(probe(translate<__ut_low_error, __ut_high_error>("context"), throw_low) == "context");
 
     // The nested object's dynamic type derives from the target: if_isa sees it, if_monomorphic does not.
     EXPECT(((nest<__ut_high_error> | if_isa<__ut_high_error>(subst(1)) | subst(2))->*[]() -> int {
