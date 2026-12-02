@@ -167,6 +167,12 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "numpy<2; platform_machine == 'aarch64'",
             "Unsupported marker for numpy",
         ),
+        (
+            None,
+            "cuda-pathfinder @ file:///wheels/cuda_pathfinder-1.6.0-py3-none-any.whl "
+            "; sys_platform == 'win32'",
+            "Direct cuda-pathfinder reference on win32",
+        ),
         (None, "packaging<1", "Multiple base requirements for packaging"),
         ("numpy", "numpy; extra == 'test'", "Missing standalone dependencies.*numpy"),
         (None, "cuda-pathfinder>=1.3.4; extra == 'test'", None),

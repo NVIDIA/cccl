@@ -118,6 +118,8 @@ def _base_dependencies(
         if platform not in _BASE_PLATFORMS[marker]:
             continue
         if name == "cuda-pathfinder":
+            if requirement.url is not None:
+                raise SystemExit(f"Direct cuda-pathfinder reference on {platform}")
             pathfinder.append(requirement.specifier)
         elif name in base:
             raise SystemExit(f"Multiple base requirements for {name} on {platform}")
