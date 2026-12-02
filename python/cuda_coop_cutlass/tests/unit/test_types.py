@@ -249,3 +249,38 @@ def test_numpy_literals_retain_declared_dtype(value, dtype):
         )
         is _types._NOT_PLAIN_SCALAR
     )
+
+
+class _PythonInt(int):
+    pass
+
+
+@pytest.mark.parametrize(
+    "value,dtype",
+    [
+        (np.int64(1 << 40), typing.Int32),
+        (np.uint32(0xFFFFFFFF), typing.Int32),
+        (_PythonInt(-1), typing.Uint8),
+        (np.float64(3.5), typing.Int32),
+        (True, typing.Uint8),
+        (np.bool_(True), typing.Uint8),
+    ],
+)
+def test_provider_scalar_rejects_unchecked_host_numbers(value, dtype):
+    with pytest.raises(
+        TypeError, match=rf"item host scalar .* does not match {dtype.__name__}"
+    ):
+        _types.as_provider_scalar(value, dtype, name="item")
+
+
+def test_provider_scalar_preserves_declared_raw_ir_dtype():
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            raw = typing.Uint32(0xFFFFFFFF).ir_value()
+            data = ThreadData.from_values(raw, dtype=typing.Uint32)
+            dtype, (item,) = data._dynamic_values(feature="test")
+            assert dtype is typing.Uint32
+            assert isinstance(item, typing.Uint32)
+            assert ir.Value.__eq__(item.ir_value(), raw)
+        assert module.operation.verify()
