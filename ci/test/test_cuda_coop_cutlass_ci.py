@@ -98,6 +98,8 @@ def test_runtime_uses_the_cpu_qualified_artifact(
 @pytest.mark.parametrize(
     "path",
     [
+        ".github/workflows/release-wheels.yml",
+        ".github/workflows/release-cuda-coop-cutlass.yml",
         "python/cuda_coop_cutlass/cuda/coop/cutlass/_compiler/_runtime.py",
         "python/cuda_coop_cutlass/pyproject.toml",
         "ci/test/test_cuda_coop_cutlass_ci.py",

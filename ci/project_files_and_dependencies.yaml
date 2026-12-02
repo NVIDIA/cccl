@@ -178,6 +178,7 @@ projects:
     lite_dependencies: [libcudacxx_public, cub_public, thrust_public]
     full_dependencies: []
     include_regexes:
+      - '^\.github/workflows/release-(wheels|cuda-coop-cutlass)\.yml$'
       - 'python/cuda_coop_cutlass/'
       - '^docs/python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$'
       - 'ci/(build|test)_cuda_coop_cutlass\.sh$'
@@ -300,7 +301,8 @@ ignore_regexes:
   - '\.github/workflows/git-bisect\.yml'
   - '^\.github/workflows/new-version-tagging\.yml$'
   - '\.github/workflows/project_automation.*\.yml'
-  - '\.github/workflows/release.*\.yml'
+  # The CUTLASS compile job tests the wheel uploader and its release builder.
+  - '\.github/workflows/release(?!-(wheels|cuda-coop-cutlass)\.yml$).*\.yml'
   - '^\.github/workflows/secret-scan-pulse\.yml$'
   - '\.github/workflows/triage_rotation\.yml'
   - '^\.github/workflows/update-branch-version\.yml$'
