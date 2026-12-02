@@ -40,6 +40,7 @@ runs:
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
       with:
         github-token: ${{ inputs.github_token }}
+        retries: 3
         script: |
           const fs = require('fs');
 
@@ -77,6 +78,7 @@ runs:
         gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=1" \
           --jq '"count=\(.total_count)"' >> "${GITHUB_OUTPUT}"
 
+    # Fast path: starts all downloads at the same time, but lists at most 1000 artifacts.
     - name: Download job artifacts
       if: ${{ steps.artifacts.outputs.count <= 1000 }}
       continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
@@ -86,6 +88,7 @@ runs:
         pattern: zz_jobs-*
         merge-multiple: true
 
+    # Slow path for more than 1000 artifacts: no limit, but one download at a time.
     - name: Download job artifacts (more than 1000)
       if: ${{ steps.artifacts.outputs.count > 1000 }}
       continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
@@ -96,7 +99,6 @@ runs:
         artifact_dir=$(mktemp -d)
         trap 'rm -rf "$artifact_dir"' EXIT
 
-        # actions/download-artifact lists at most 1000 artifacts; gh follows all pages, one download at a time.
         gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
           --pattern 'zz_jobs-*' --dir "$artifact_dir"
 
