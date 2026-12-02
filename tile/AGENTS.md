@@ -114,6 +114,13 @@ No test checks the table above or the prose rules. `docs/conf.py` suppresses
 docutils warnings, so a `literalinclude` with a missing file or marker
 disappears from the built page while the Sphinx build passes.
 
+`docs/tile/glossary.rst` is a definition list under `rst-class:: glossary`,
+in alphabetical order. Sphinx keeps one table of glossary terms for the whole
+site, and the docs build fails when two pages declare the same term with the
+`glossary` directive. The `cuda.coop.cutlass` glossary declares tile,
+primitive, run, and key-value pair. `:term:` finds declared terms only, so
+link the page that explains a Tile term with `:ref:`.
+
 ### Code on a page
 
 - Every kernel on a page comes from a tested file by `literalinclude`. Put the

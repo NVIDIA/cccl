@@ -371,6 +371,49 @@ def _figure_problems(text: str, directory: Path) -> list[str]:
     return problems
 
 
+def _first_level(directive: _Directive) -> list[str]:
+    """Return the least indented lines of a directive's content."""
+    lines = [
+        line
+        for _, line in directive.body
+        if line.strip() and not _OPTION.fullmatch(line.strip())
+    ]
+    if not lines:
+        return []
+    indent = min(len(line) - len(line.lstrip()) for line in lines)
+    return [
+        line.strip()
+        for line in lines
+        if len(line) - len(line.lstrip()) == indent
+    ]
+
+
+def _glossary_terms(text: str) -> list[str]:
+    """Return the terms that the ``glossary`` directives of a page declare."""
+    return [
+        term
+        for directive in _parse_directives(text, ("glossary",))
+        for term in _first_level(directive)
+    ]
+
+
+def _shared_glossary_terms(sphinx_root: Path, section: str) -> list[str]:
+    """Report terms that a page of ``section`` and another page declare."""
+    declared: dict[str, list[str]] = {}
+    for page in sorted(sphinx_root.rglob("*.rst")):
+        name = page.relative_to(sphinx_root).as_posix()
+        if any(part.startswith("_") for part in Path(name).parts):
+            continue
+        for term in _glossary_terms(page.read_text(encoding="utf-8")):
+            declared.setdefault(term, []).append(name)
+    return [
+        f"{term}: {', '.join(pages)}"
+        for term, pages in sorted(declared.items())
+        if len(pages) > 1
+        and any(page.startswith(f"{section}/") for page in pages)
+    ]
+
+
 def _inline_code_pages(docs_root: Path) -> set[str]:
     """Pages under ``docs_root`` with an inline Python or C++ code block."""
     return {
@@ -773,6 +816,28 @@ def test_figures_exist_and_have_alt_text() -> None:
     assert not reports, "\n".join(reports)
 
 
+def test_glossary_terms_are_declared_once_in_the_site() -> None:
+    # Sphinx keeps one table of glossary terms for the whole site, and the
+    # docs build fails when two pages declare the same term. The cutlass
+    # glossary declares "tile", "primitive", "run" and "key-value pair", so
+    # the Tile glossary is a definition list with the glossary's class.
+    shared = _shared_glossary_terms(_SPHINX_ROOT, "tile")
+    assert not shared, "\n  ".join(["declared on two pages:", *shared])
+
+
+def test_tile_glossary_is_in_alphabetical_order() -> None:
+    text = (_DOCS_ROOT / "glossary.rst").read_text(encoding="utf-8")
+    listings = [
+        directive
+        for directive in _parse_directives(text, ("rst-class",))
+        if directive.argument == "glossary"
+    ]
+    assert len(listings) == 1
+    terms = _first_level(listings[0])
+    assert len(terms) >= 20
+    assert terms == sorted(terms, key=str.casefold)
+
+
 def test_api_automodules_restore_public_module() -> None:
     missing = _automodules_without_reset(_API_PAGE.read_text(encoding="utf-8"))
     page = _API_PAGE.relative_to(REPO_ROOT).as_posix()
@@ -1046,6 +1111,28 @@ Summary.
     statements = _primitive_statements(block)
     assert len(statements) == 1
     assert statements == _primitive_statements(kernel)
+
+
+def test_glossary_checker_reports_a_term_on_two_pages(tmp_path: Path) -> None:
+    glossary = ".. glossary::\n   :sorted:\n\n   {}\n      Text.\n"
+    (tmp_path / "tile").mkdir()
+    (tmp_path / "other").mkdir()
+    (tmp_path / "_build").mkdir()
+    (tmp_path / "tile" / "glossary.rst").write_text(
+        glossary.format("tile") + "\n   block\n      Text.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "other" / "glossary.rst").write_text(
+        glossary.format("tile") + "\n   group\n      Text.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "_build" / "copy.rst").write_text(
+        glossary.format("block"), encoding="utf-8"
+    )
+    assert _shared_glossary_terms(tmp_path, "tile") == [
+        "tile: other/glossary.rst, tile/glossary.rst"
+    ]
+    assert _shared_glossary_terms(tmp_path, "python") == []
 
 
 def test_inline_code_finder(tmp_path: Path) -> None:
