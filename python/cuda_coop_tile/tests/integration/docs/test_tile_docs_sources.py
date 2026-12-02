@@ -85,7 +85,6 @@ _INLINE_CODE_PAGES = frozenset(
         "python/primitives/merge_sort.rst",
         "python/primitives/radix_sort_rank.rst",
         "python/primitives/run_length_decode.rst",
-        "python/programming.rst",
     }
 )
 

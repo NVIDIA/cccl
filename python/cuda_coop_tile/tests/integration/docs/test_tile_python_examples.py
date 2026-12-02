@@ -6,7 +6,6 @@
 
 import importlib.util
 import sys
-from textwrap import indent
 
 import pytest
 
@@ -58,47 +57,3 @@ def test_tile_python_documentation_examples(primitive, tmp_path, monkeypatch):
     name = f"_coop_tile_documentation_{primitive}"
     _load_example(source, name, monkeypatch)
     torch.cuda.synchronize()
-
-
-def test_tile_python_guide_scan_controls(tmp_path, monkeypatch):
-    configure_e2e_environment(monkeypatch)
-    torch, ct, _ = import_e2e_modules()
-    page = REPO_ROOT / "docs/tile/python/programming.rst"
-    examples = [
-        block
-        for block in code_blocks(page, "python")
-        if "exclusive = coop.exclusive_sum" in block["code"]
-    ]
-    assert len(examples) == 1, page
-    source = tmp_path / "guide_scan_controls.py"
-    source.write_text(
-        "import cuda.coop.tile as coop\nimport cuda.tile as ct\n\n"
-        "@ct.kernel\n"
-        "def scan_controls(input, exclusive_out, maximum_out, product_out, "
-        "block_prefix):\n"
-        "    values = ct.load(input, (0,), shape=(256,))\n"
-        + indent(examples[0]["code"], "    ")
-        + "\n    ct.store(exclusive_out, (0,), exclusive)\n"
-        "    ct.store(maximum_out, (0,), maximum)\n"
-        "    ct.store(product_out, (0,), product)\n",
-        encoding="utf-8",
-    )
-    module = _load_example(source, "_coop_tile_guide_controls", monkeypatch)
-    # Keep products bounded while making each scan's result distinct.
-    data = torch.ones(256, device="cuda", dtype=torch.int32)
-    data[:4] = torch.tensor([2, 3, 1, -1], device="cuda", dtype=torch.int32)
-    outputs = [torch.empty_like(data) for _ in range(3)]
-    for prefix in (-7, 19):
-        ct.launch(
-            torch.cuda.current_stream(),
-            (1, 1, 1),
-            module.scan_controls,
-            (data, *outputs, prefix),
-        )
-        torch.cuda.synchronize()
-        expected_product = torch.cat(
-            (torch.ones_like(data[:1]), torch.cumprod(data[:-1], 0))
-        )
-        assert torch.equal(outputs[0], torch.cumsum(data, 0) - data + prefix)
-        assert torch.equal(outputs[1], torch.cummax(data, 0).values)
-        assert torch.equal(outputs[2], expected_product)

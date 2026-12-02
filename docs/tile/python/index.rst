@@ -113,7 +113,6 @@ algorithms.
 .. toctree::
    :hidden:
 
-   programming
    installation
    api
    advanced
