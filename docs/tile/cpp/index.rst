@@ -41,7 +41,8 @@ The first tile's counts begin ``0, 1, 2, 3`` and its offsets begin
 its offsets start again from zero: ``0, 256, 513, 771``.
 
 A longer array takes a larger ``tile_count``, which sets both ``size`` and the
-number of blocks.
+number of blocks. :ref:`Tiles <tile-concepts-tiles>` on the Concepts page
+draws this program.
 
 Build and run
 -------------
@@ -81,9 +82,62 @@ It also points the compiler at the installed TileLib, the file
 ``cuda_coop_tile.tilelib`` that holds the primitives, and rebuilds the program
 when that file changes.
 
-:ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws this program.
-From here, the :doc:`programming guide <programming>` introduces the other
-primitives, the :doc:`API reference <api>` documents every function, and
+A partly filled last tile
+-------------------------
+
+An array of 456 counts fills one tile of 256 and 200 positions of a second.
+This kernel also takes the array's length when it runs:
+
+.. literalinclude:: ../../../tile/cpp/examples/guide/partial_tile.cu
+   :language: cpp
+   :start-at: __tile_global__ void offsets_kernel
+   :end-before: bool check
+
+* ``ct::extents<int, ct::dynamic_extent>{size}`` describes an array whose
+  length is known when the kernel runs. The shape of a tile stays a
+  ``ct::shape``, fixed when the kernel is compiled.
+* ``load_masked`` fills the positions past the end of ``counts`` with zeros,
+  which leave a sum as it is.
+* ``store_masked`` writes the 200 positions that lie inside ``offsets`` and
+  nothing past its end.
+* The launch takes two blocks. The partly filled tile needs one too.
+
+:download:`partial_tile.cu <../../../tile/cpp/examples/guide/partial_tile.cu>`
+runs this kernel and checks both tiles. Its
+:download:`CMakeLists.txt <../../../tile/cpp/examples/guide/CMakeLists.txt>`
+builds it and the next program the way the first one is built.
+
+Zeros suit a sum. For another primitive, choose padding that leaves its
+result right. Merge sort and TopK take a count of the positions that hold
+data.
+
+Two calls in one kernel
+-----------------------
+
+The result of a primitive is a tile, so it can be the input of the next one.
+This kernel numbers the runs of equal values in a tile:
+
+.. literalinclude:: ../../../tile/cpp/examples/guide/run_ids.cu
+   :language: cpp
+   :start-at: __tile_global__ void run_ids_kernel
+   :end-before: bool check
+
+``heads`` holds a 1 where a run begins, and the running sum of those flags
+numbers the runs. Labels ``7, 7, 7, 7, 8, 8`` give ``1, 1, 1, 1, 2, 2``.
+:download:`run_ids.cu <../../../tile/cpp/examples/guide/run_ids.cu>` checks
+all 64 runs, and :ref:`Calls <tile-concepts-calls>` on the Concepts page
+draws them.
+
+Checking a result
+-----------------
+
+Each program computes the same result on the host and compares the two, as
+``offsets_match`` does in ``block_scan.cu``. Integer results match exactly. A
+floating-point sum can differ from a sequential loop in its last bits, so
+compare those with a tolerance.
+
+From here, the :doc:`primitives table </tile/primitives/index>` lists the
+nine families, the :doc:`API reference <api>` documents every function, and
 :doc:`C++ algorithms and worker warps <advanced>` covers policies and worker
 hints.
 
