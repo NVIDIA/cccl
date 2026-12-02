@@ -550,3 +550,42 @@ __tile_global__ void topk_calls(const int* key_source, const int* value_source, 
     output.store(result_values, 71);
   }
 }
+
+// The calls of the Adjacent difference and discontinuity explorer,
+// each on a tile of 256 int. Every result is stored.
+__tile_global__ void adjacent_discontinuity_calls(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<2048>{}};
+  auto input  = ct::partition_view{source_span, ct::shape<256>{}};
+  auto output = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto values = input.load(0);
+  {
+    auto differences = coop::adjacent_difference_subtract_left(values);
+    output.store(differences, 0);
+  }
+  {
+    auto differences = coop::adjacent_difference_subtract_right(values);
+    output.store(differences, 1);
+  }
+  {
+    auto heads = coop::discontinuity_flag_heads(values);
+    output.store(heads, 2);
+  }
+  {
+    // The explorer prints these two calls on two lines.
+    auto heads = coop::discontinuity_flag_heads(values);
+auto run_ids = coop::inclusive_sum(heads);
+    output.store(heads, 3);
+    output.store(run_ids, 4);
+  }
+  {
+    auto tails = coop::discontinuity_flag_tails(values);
+    output.store(tails, 5);
+  }
+  {
+    auto [heads, tails] = coop::discontinuity_flag_heads_and_tails(values);
+    output.store(heads, 6);
+    output.store(tails, 7);
+  }
+}

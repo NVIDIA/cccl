@@ -32,9 +32,7 @@ There are nine families:
      - ``exchange_striped_to_blocked``, ``exchange_blocked_to_striped``,
        ``shuffle_up``, ``shuffle_down``, ``shuffle_offset``,
        ``shuffle_rotate``
-   * - Adjacent difference and discontinuity
-       (:doc:`Python </tile/python/primitives/adjacent_discontinuity>`,
-       :doc:`C++ </tile/cpp/primitives/adjacent_discontinuity>`)
+   * - :doc:`Adjacent difference and discontinuity <adjacent_discontinuity>`
      - Differences between neighbors, or flags where runs begin and end
      - ``adjacent_difference_subtract_left``,
        ``adjacent_difference_subtract_right``,
@@ -74,4 +72,5 @@ list every argument of every function.
 
    scan
    reduce
+   adjacent_discontinuity
    topk

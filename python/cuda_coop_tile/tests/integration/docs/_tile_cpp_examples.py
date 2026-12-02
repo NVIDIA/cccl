@@ -365,7 +365,6 @@ def verify(case, stdout):
 # under docs/tile/cpp. A family leaves this tuple in the commit that moves its
 # example into a program under tile/cpp/examples.
 PAGE_EXAMPLES = (
-    "adjacent_discontinuity",
     "exchange_shuffle",
     "histogram",
     "merge_sort",
