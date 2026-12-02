@@ -83,8 +83,8 @@ from ._typing import (
     IntegralScalar,
     NumericScalar,
     ReadableThreadDataLike,
-    TempStorageLike,
 )
+from ._validation import _validate_temp_storage
 
 _LengthT = TypeVar("_LengthT", bound=IntegralScalar)
 
@@ -117,8 +117,8 @@ def _decode(
         raise NotImplementedError(
             f"{primitive} requires a complete this_block() group"
         )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(f"{primitive} temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     values = _snapshot_readable_payload(
         run_values, name="run_values", primitive=primitive
     )
@@ -158,7 +158,7 @@ def run_length_decode(
     *,
     decoded_items_per_thread: int,
     decoded_window_offset: IntegralScalar = 0,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Decode one window of a block's runs into a payload.
 
@@ -306,7 +306,7 @@ def run_length_decode_into(
     *,
     decoded_items_per_thread: int,
     destination_offset: IntegralScalar = 0,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> CompilerIntegerLike:
     """Decode all of a block's runs into a tensor in global memory.
 
@@ -330,8 +330,9 @@ def run_length_decode_into(
     destination : cute.Tensor
         The memory that receives the stream: a tensor in global memory with
         one dimension, stride 1 and the element type of ``run_values``,
-        such as ``cute.make_tensor(pointer, cute.make_layout(n))``. For
-        unsigned ``run_values``, pass a ``cute.recast_tensor`` view of that
+        such as ``cute.make_tensor(pointer, cute.make_layout(n))``. Use a
+        plain layout and an unswizzled pointer aligned to the element size.
+        For unsigned ``run_values``, pass a ``cute.recast_tensor`` view of that
         tensor with the unsigned type, because a ``cute.make_tensor`` view
         is signed. The number of elements, ``n`` here, is a Python integer
         or a CuTe integer. A pointer has no size and is rejected when the
