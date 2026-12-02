@@ -148,7 +148,63 @@ def topk(
 
 # -- Adjacent difference and discontinuity ------------------------------------
 
-# The adjacent_discontinuity model goes here.
+
+def adjacent_difference_subtract_left(values: Sequence[Number]) -> list[Number]:
+    """Return each value of one tile minus the value before it.
+
+    Position 0 has no value before it and keeps its own value.
+    """
+    return [
+        value if index == 0 else value - values[index - 1]
+        for index, value in enumerate(values)
+    ]
+
+
+def adjacent_difference_subtract_right(
+    values: Sequence[Number],
+) -> list[Number]:
+    """Return each value of one tile minus the value after it.
+
+    The last position has no value after it and keeps its own value.
+    """
+    last = len(values) - 1
+    return [
+        value if index == last else value - values[index + 1]
+        for index, value in enumerate(values)
+    ]
+
+
+def discontinuity_flag_heads(values: Sequence[Number]) -> list[int]:
+    """Return 1 where a run of equal values begins in one tile, 0 elsewhere.
+
+    Position 0 always begins a run. Any other position begins one when its
+    value differs from the value before it. Values are compared with ``!=``,
+    so a NaN differs from every value, itself included.
+    """
+    return [
+        1 if index == 0 else int(value != values[index - 1])
+        for index, value in enumerate(values)
+    ]
+
+
+def discontinuity_flag_tails(values: Sequence[Number]) -> list[int]:
+    """Return 1 where a run of equal values ends in one tile, 0 elsewhere.
+
+    The last position always ends a run. Any other position ends one when
+    its value differs from the value after it.
+    """
+    last = len(values) - 1
+    return [
+        1 if index == last else int(value != values[index + 1])
+        for index, value in enumerate(values)
+    ]
+
+
+def discontinuity_flag_heads_and_tails(
+    values: Sequence[Number],
+) -> tuple[list[int], list[int]]:
+    """Return the head flags of one tile, then its tail flags."""
+    return discontinuity_flag_heads(values), discontinuity_flag_tails(values)
 
 
 # -- Histogram ----------------------------------------------------------------

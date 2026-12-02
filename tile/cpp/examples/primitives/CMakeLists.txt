@@ -8,7 +8,11 @@ project(tile_primitive_examples LANGUAGES CXX CUDA)
 find_package(cuda-coop-tile CONFIG REQUIRED)
 
 # One program for each primitive family. Each checks its own results.
-foreach (example IN ITEMS exchange_shuffle reduce scan topk)
+foreach (
+  example
+  IN
+  ITEMS adjacent_discontinuity exchange_shuffle reduce scan topk
+)
   add_executable(${example} ${example}.cu)
   cuda_coop_tile_link(${example})
 endforeach()

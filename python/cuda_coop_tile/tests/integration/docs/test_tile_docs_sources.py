@@ -73,14 +73,12 @@ _INLINE_CODE_PAGES = frozenset(
     {
         "cpp/advanced.rst",
         "cpp/api.rst",
-        "cpp/primitives/adjacent_discontinuity.rst",
         "cpp/primitives/exchange_shuffle.rst",
         "cpp/primitives/histogram.rst",
         "cpp/primitives/merge_sort.rst",
         "cpp/primitives/radix_sort_rank.rst",
         "cpp/primitives/run_length_decode.rst",
         "python/installation.rst",
-        "python/primitives/adjacent_discontinuity.rst",
         "python/primitives/exchange_shuffle.rst",
         "python/primitives/histogram.rst",
         "python/primitives/merge_sort.rst",
@@ -101,10 +99,6 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
         "shuffle_rotate",
         "shuffle_up",
         # adjacent_discontinuity
-        "adjacent_difference_subtract_left",
-        "adjacent_difference_subtract_right",
-        "discontinuity_flag_heads_and_tails",
-        "discontinuity_flag_tails",
         # histogram
         "histogram",
         "histogram_256",
