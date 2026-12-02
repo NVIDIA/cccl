@@ -225,7 +225,7 @@ _CCCL_DEVICE_API void __bulk_load_unaligned_precise(
   }
   if (__thread_rank < __tail_units)
   {
-    __tail_value = __src[(__bytes - __tail_bytes) / _CopyUnit + __thread_rank];
+    __tail_value = __src[((__bytes - __tail_bytes) / _CopyUnit) + __thread_rank];
   }
   if (__thread_rank < __head_units)
   {
@@ -233,7 +233,7 @@ _CCCL_DEVICE_API void __bulk_load_unaligned_precise(
   }
   if (__thread_rank < __tail_units)
   {
-    __dst[(__bytes - __tail_bytes) / _CopyUnit + __thread_rank] = __tail_value;
+    __dst[((__bytes - __tail_bytes) / _CopyUnit) + __thread_rank] = __tail_value;
   }
 }
 
