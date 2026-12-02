@@ -16,8 +16,12 @@ from cutlass import cute
 from cutlass.base_dsl.common import DSLRuntimeError
 
 import cuda.coop.cutlass as coop
-from cuda.coop.cutlass._compiler import _finalize, _nvrtc, _windows_lto
-from cuda.coop.cutlass._compiler._windows_pipeline import configure_device_link
+from cuda.coop.cutlass._compiler import (
+    _finalize,
+    _nvrtc,
+    _windows_lto,
+    _windows_pipeline,
+)
 from tests.runtime_support import device_array
 from tests.support.paths import TESTS_ROOT
 
@@ -60,11 +64,18 @@ def _check(launch, offset, expected):
 def _run_sequence():
     if sys.platform != "win32":
         # Exercise the Windows link path on Linux GPU CI as well.
-        _finalize._attach_link_inputs = configure_device_link
+        _finalize._attach_link_inputs = _windows_pipeline.configure_device_link
 
     lanes = np.arange(32, dtype=np.int32)
     native_link = _windows_lto.link_lto
-    with patch.object(_windows_lto, "link_lto", wraps=native_link) as link:
+    with (
+        patch.object(_windows_lto, "link_lto", wraps=native_link) as link,
+        patch.object(
+            _windows_pipeline,
+            "lower_and_link",
+            wraps=_windows_pipeline.lower_and_link,
+        ) as lower,
+    ):
         _check(_plain, 1, lanes + 1)
         assert link.call_count == 0
         for _ in range(2):
@@ -81,11 +92,13 @@ def _run_sequence():
         with pytest.raises(DSLRuntimeError, match="nvJitLink could not"):
             _check(_scan, 2, np.cumsum(lanes + 2))
         assert link.call_count == 2
+        failed_module = lower.call_args.args[0].operation
         _check(_plain, 3, lanes + 3)
         assert link.call_count == 2
         link.side_effect = None
         _check(_scan, 2, np.cumsum(lanes + 2))
         assert link.call_count == 3
+        assert lower.call_args.args[0].operation != failed_module
 
 
 def test_plain_and_cooperative_compiles_share_one_process(tmp_path):
