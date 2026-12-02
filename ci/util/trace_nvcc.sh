@@ -24,4 +24,4 @@ if ! $compile || [[ "$output" == /dev/null ]]; then
 fi
 
 "$@" --fdevice-time-trace=-
-zstd -q --rm "$output.json"
+zstd -q -f --rm "$output.json"
