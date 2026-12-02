@@ -7,6 +7,7 @@
 import hashlib
 import io
 import json
+import os
 import runpy
 import shlex
 import subprocess
@@ -15,6 +16,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -118,6 +120,136 @@ def test_standalone_changes_select_only_standalone_project(path):
 def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
     workflow = _generate(tmp_path, ["cuda_coop_cutlass"], workflow="python-wheels")
     assert not workflow
+
+
+@pytest.mark.parametrize(
+    "version,source,release_line,moved_tag,allowed",
+    [
+        ("0.1.0rc0", "main", None, False, True),
+        ("1.0.0", "main", None, False, True),
+        ("0.1.0rc1", "backport", "0.1", False, True),
+        ("0.1.0", "backport", "0.1", False, True),
+        ("0.1.1", "backport", "0.1", False, True),
+        ("0.1.2", "backport", "0.1", False, True),
+        ("0.1.3", "backport", "0.1", False, True),
+        ("0.2.0rc1", "backport", "0.2", False, True),
+        ("0.2.0", "backport", "0.2", False, True),
+        ("0.2.1", "backport", "0.2", False, True),
+        ("12.10.34rc12", "backport", "12.10", False, True),
+        ("0.1.0rc1", "backport", None, False, False),
+        ("0.1.3", "backport", "0.2", False, False),
+        ("0.2.0rc1", "backport", "0.1", False, False),
+        ("0.10.0", "backport", "0.1", False, False),
+        ("0.1.00", "backport", "0.1", False, False),
+        ("0.1.1", "other", "0.1", False, False),
+        ("0.1.1", "backport", "0.1", True, False),
+    ],
+)
+def test_cutlass_release_source(
+    tmp_path, version, source, release_line, moved_tag, allowed
+):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path,
+            input="",
+            text=True,
+        ).strip()
+
+    git("init", "--quiet")
+    tree = git("mktree")
+    root = git("commit-tree", tree, "-m", "root")
+    commits = {
+        name: git("commit-tree", tree, "-p", root, "-m", name)
+        for name in ("main", "backport", "other")
+    }
+    branches = {"main": commits["main"]}
+    release_branch = f"cuda-coop-cutlass-{release_line or version.rsplit('.', 1)[0]}.x"
+    if release_line is not None:
+        branches[release_branch] = git(
+            "commit-tree", tree, "-p", commits["backport"], "-m", "next backport"
+        )
+    for name, tip in branches.items():
+        git("update-ref", f"refs/heads/{name}", tip)
+        git("update-ref", f"refs/remotes/origin/{name}", tip)
+    tag = f"cuda-coop-cutlass-v{version}"
+    git(
+        "tag",
+        "--no-sign",
+        "-a",
+        "-m",
+        tag,
+        tag,
+        commits["other" if moved_tag else source],
+    )
+
+    # Run the workflow steps against the same Git graph. The gh stand-in serves
+    # the source run and L4 job and resolves tag and comparison API requests.
+    gh = r"""
+gh() {
+  case "$2" in
+    */actions/runs/1) jq -nc --arg tag "$TAG" --arg sha "$GITHUB_SHA" \
+      '{path:".github/workflows/release-cuda-coop-cutlass.yml",event:"push",
+        conclusion:"success",head_branch:$tag,head_sha:$sha,run_attempt:1}' ;;
+    */commits/refs/tags/*) git rev-parse "${2#*/commits/}^{commit}" ;;
+    */git/ref/heads/*) git show-ref --verify --hash "refs/${2#*/git/ref/}" ;;
+    */compare/*) local cmp=${2#*/compare/}; git merge-base "${cmp%...*}" "${cmp#*...}" ;;
+    */attempts/1/jobs) jq -nc --arg sha "$DIGEST" \
+      '{jobs:[{conclusion:"success", name:("Test CUTLASS wheel "+$sha+" on L4")}]}' ;;
+    *) return 2 ;;
+  esac
+}
+"""
+
+    def workflow_step(filename, job, name):
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text())
+        return next(
+            step["run"]
+            for step in workflow["jobs"][job]["steps"]
+            if step.get("name") == name
+        )
+
+    build = workflow_step(
+        "release-cuda-coop-cutlass.yml",
+        "distributions",
+        "Check the release tag and source branch",
+    )
+    publish = workflow_step(
+        "release-wheels.yml",
+        "source",
+        "Identify the source run and its qualified CUTLASS wheel",
+    )
+    output = tmp_path / "output"
+    digest = "a" * 64
+    env = dict(
+        os.environ,
+        TAG=tag,
+        GITHUB_SHA=commits[source],
+        RUN_ID="1",
+        GITHUB_REPOSITORY="NVIDIA/cccl",
+        GITHUB_OUTPUT=str(output),
+        DIGEST=digest,
+    )
+    for script, ref, expected in (
+        (build, f"refs/tags/{tag}", allowed),
+        (gh + publish, "refs/heads/main", allowed),
+        (gh + publish, f"refs/heads/{release_branch}", False),
+    ):
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            cwd=tmp_path,
+            env=dict(env, GITHUB_REF=ref),
+            capture_output=True,
+            text=True,
+        )
+        assert (result.returncode == 0) == expected, result.stderr
+    if allowed:
+        assert output.read_text().splitlines() == [
+            f"version={version}",
+            f"sha256={digest}",
+        ]
+    else:
+        assert not output.exists()
 
 
 @pytest.mark.parametrize(
