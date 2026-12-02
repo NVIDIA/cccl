@@ -7,30 +7,30 @@
 <rect width="760" height="426" rx="12" fill="#f7f9fc"/>
 <g font-family="sans-serif">
 <rect x="30.0" y="22.0" width="122.4" height="48.0" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
-<text x="91.2" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="600">grid</text>
-<text x="91.2" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a"><tspan font-family="monospace">this_grid()</tspan></text>
+<text x="91.2" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="bold">grid</text>
+<text font-family="monospace" x="91.2" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a">this_grid()</text>
 <rect x="174.4" y="22.0" width="122.4" height="48.0" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
-<text x="235.6" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="600">cluster</text>
-<text x="235.6" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a"><tspan font-family="monospace">this_cluster()</tspan></text>
+<text x="235.6" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="bold">cluster</text>
+<text font-family="monospace" x="235.6" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a">this_cluster()</text>
 <text x="163.4" y="51.0" font-size="18" text-anchor="middle" fill="#44556b">›</text>
 <rect x="318.8" y="22.0" width="122.4" height="48.0" rx="6" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
-<text x="380.0" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="600">block</text>
-<text x="380.0" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a"><tspan font-family="monospace">this_block()</tspan></text>
+<text x="380.0" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="bold">block</text>
+<text font-family="monospace" x="380.0" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a">this_block()</text>
 <text x="307.8" y="51.0" font-size="18" text-anchor="middle" fill="#44556b">›</text>
 <rect x="463.2" y="22.0" width="122.4" height="48.0" rx="6" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
-<text x="524.4" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="600">warp</text>
-<text x="524.4" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a"><tspan font-family="monospace">this_warp()</tspan></text>
+<text x="524.4" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="bold">warp</text>
+<text font-family="monospace" x="524.4" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a">this_warp()</text>
 <text x="452.2" y="51.0" font-size="18" text-anchor="middle" fill="#44556b">›</text>
 <rect x="607.6" y="22.0" width="122.4" height="48.0" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
-<text x="668.8" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="600">thread</text>
-<text x="668.8" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a"><tspan font-family="monospace">this_thread()</tspan></text>
+<text x="668.8" y="42.0" font-size="14" text-anchor="middle" fill="#172b3a" font-weight="bold">thread</text>
+<text font-family="monospace" x="668.8" y="60.0" font-size="12.5" text-anchor="middle" fill="#172b3a">this_thread()</text>
 <text x="596.6" y="51.0" font-size="18" text-anchor="middle" fill="#44556b">›</text>
 <text x="30.0" y="92.0" font-size="13" text-anchor="start" fill="#44556b">Each level contains the next. Primitives take a block, a warp, or a group of lanes in a warp.</text>
-<text x="30.0" y="134.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="600"><tspan font-family="monospace">this_block()</tspan></text>
+<text font-family="monospace" x="30.0" y="134.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">this_block()</text>
 <text x="730.0" y="134.0" font-size="13" text-anchor="end" fill="#44556b">128 threads · one result</text>
 <rect x="33.0" y="146.0" width="694.0" height="26.0" rx="4" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
 <circle cx="42.0" cy="159.0" r="3.5" fill="#172b3a"/>
-<text x="30.0" y="204.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="600"><tspan font-family="monospace">this_warp()</tspan></text>
+<text font-family="monospace" x="30.0" y="204.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">this_warp()</text>
 <text x="730.0" y="204.0" font-size="13" text-anchor="end" fill="#44556b">32 threads each · four results</text>
 <rect x="33.0" y="216.0" width="169.0" height="26.0" rx="4" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
 <circle cx="42.0" cy="229.0" r="3.5" fill="#172b3a"/>
@@ -40,7 +40,7 @@
 <circle cx="392.0" cy="229.0" r="3.5" fill="#172b3a"/>
 <rect x="558.0" y="216.0" width="169.0" height="26.0" rx="4" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
 <circle cx="567.0" cy="229.0" r="3.5" fill="#172b3a"/>
-<text x="30.0" y="274.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="600"><tspan font-family="monospace">this_warp().group_by(8)</tspan></text>
+<text font-family="monospace" x="30.0" y="274.0" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">this_warp().group_by(8)</text>
 <text x="730.0" y="274.0" font-size="13" text-anchor="end" fill="#44556b">8 threads each · sixteen results</text>
 <rect x="33.0" y="286.0" width="37.8" height="26.0" rx="4" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
 <circle cx="42.0" cy="299.0" r="3.5" fill="#172b3a"/>
