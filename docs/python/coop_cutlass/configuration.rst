@@ -34,6 +34,8 @@ Runtime environment variables
    contents, compiler options, target, and toolkit, so the directory needs
    no clearing after an upgrade. Processes can share it. Each file is
    written under a lock, and its size and hash are checked before reuse.
+   On Windows, package versions that use different locking protocols keep
+   separate entries in the same directory.
    See the :doc:`Developer Guide <developer_guide>` for cache validation and
    file lifetime.
 

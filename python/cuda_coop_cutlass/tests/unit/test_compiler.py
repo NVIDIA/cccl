@@ -135,7 +135,8 @@ def test_concurrent_compilation_publishes_one_artifact(compilation):
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows CRT byte-range lock")
 def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
-    path = str(tmp_path / "provider")
+    monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path))
+    path = _cache.artifact_path("provider", scope="test")
     locking = _cache.msvcrt.locking
     calls = []
 
@@ -147,6 +148,8 @@ def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_cache.msvcrt, "locking", lock_after_timeout)
     with _cache.artifact_lock(path, scope="test"):
+        # An older worker can initialize its own lock while this one is held.
+        (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
         assert Path(f"{path}.lock").stat().st_size == 0
     assert calls == [_cache.msvcrt.LK_LOCK] * 2 + [_cache.msvcrt.LK_UNLCK]
 

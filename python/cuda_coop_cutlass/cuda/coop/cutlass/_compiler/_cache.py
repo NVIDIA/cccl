@@ -264,6 +264,13 @@ def ensure_cache_dir(scope: str) -> str:
     return cache_dir
 
 
+def artifact_path(stem: str, *, scope: str) -> str:
+    # Older Windows workers write byte zero before taking their lock. Keep
+    # their artifacts and locks separate during an upgrade or rollback.
+    suffix = ".v2.ltoir" if os.name == "nt" else ".ltoir"
+    return os.path.join(ensure_cache_dir(scope), stem + suffix)
+
+
 def write_binary_atomic(
     path: str, blob: bytes | bytearray, *, scope: str
 ) -> None:
