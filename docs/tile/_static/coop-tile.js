@@ -37,6 +37,9 @@
     const moved = entry.f ? { row: entry.f[0], index: entry.f[1] } : null;
     const uses = (entry.u || []).map(([source, position]) => ({ row: source, index: position }));
     const address = row.addresses ? row.addresses[index] : index;
+    // Positions restart in each group, so the sentence names the group.
+    const group = (row.groups || []).find((entry) => index >= entry.start && index < entry.start + entry.count);
+    const where = group ? `In ${group.label}, ` : "";
     return {
       id: `${row.id}:${index}`,
       label: String(entry.v),
@@ -47,7 +50,7 @@
       muted: Boolean(entry.m),
       from: moved || undefined,
       sources: moved ? [moved] : uses,
-      detail: entry.e || `${row.label}[${address}] is ${entry.v}.`,
+      detail: entry.e || `${where}${row.label}[${address}] is ${entry.v}.`,
     };
   }
 

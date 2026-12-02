@@ -92,7 +92,7 @@ _TILE_API_PAGES = {
     "inclusive_sum": "scan",
 }
 
-_TILE_PAGE_TITLES = {}
+_TILE_PAGE_TITLES = {"scan": "Scan"}
 
 # One entry per package whose API reference links to explorer pages.
 _PACKAGES = {
@@ -102,13 +102,29 @@ _PACKAGES = {
         "link": "{title} visualization",
         "doc": "/python/coop_cutlass/visualizations/{page}",
     },
+    # A Tile entry has its own See Also section, which takes the link.
     "cuda.coop.tile": {
         "pages": _TILE_API_PAGES,
         "titles": _TILE_PAGE_TITLES,
-        "link": "{title} explorer and example kernel",
+        "link": "{title}",
         "doc": "/tile/primitives/{page}",
+        "about": "The explorer and a tested kernel.",
     },
 }
+
+
+def _join_see_also(lines, entry, about):
+    """Put ``entry`` first in the See Also box napoleon wrote, if there is one."""
+    for number, line in enumerate(lines):
+        if line.strip() != ".. seealso::":
+            continue
+        for body in range(number + 1, len(lines)):
+            if lines[body].strip():
+                text = lines[body]
+                indent = text[: len(text) - len(text.lstrip())]
+                lines[body:body] = [f"{indent}{entry}", f"{indent}    {about}"]
+                return True
+    return False
 
 
 def add_api_visualization_link(app, what, name, obj, options, lines):
@@ -122,12 +138,15 @@ def add_api_visualization_link(app, what, name, obj, options, lines):
         title = package["titles"].get(page, page.title())
         link = package["link"].format(title=title)
         target = package["doc"].format(page=page)
+        entry = f":doc:`{link} <{target}>`"
+        if "about" in package and _join_see_also(lines, entry, package["about"]):
+            return
         lines.extend(
             [
                 "",
                 ".. seealso::",
                 "",
-                f"   :doc:`{link} <{target}>`",
+                f"   {entry}",
                 "",
             ]
         )

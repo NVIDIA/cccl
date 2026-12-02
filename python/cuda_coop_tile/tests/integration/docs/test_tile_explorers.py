@@ -23,6 +23,8 @@ from ...support import tile_explorer_cases as cases
 from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 
 _EXTENSION = REPO_ROOT / "docs" / "_ext" / "coop_visualization.py"
+_API = PACKAGE_ROOT / "cuda" / "coop" / "tile" / "_api.py"
+_CI_SCRIPT = REPO_ROOT / "ci" / "test_cuda_coop_tile.sh"
 _HELPER = cases.STATIC / "coop-tile.js"
 _DOCS_ROOT = REPO_ROOT / "docs" / "tile"
 _DIRECTIVE = ".. coop-visualization:: "
@@ -98,6 +100,23 @@ def _fallbacks() -> dict[str, tuple[Path, list[str]]]:
     return found
 
 
+def _api_parameters() -> dict[str, set[str]]:
+    """The parameter names of each public function."""
+    tree = ast.parse(_API.read_text(encoding="utf-8"))
+    return {
+        node.name: {
+            argument.arg
+            for argument in (
+                *node.args.posonlyargs,
+                *node.args.args,
+                *node.args.kwonlyargs,
+            )
+        }
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+
+
 def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
     """The primitive a statement calls and the keywords it passes."""
     for node in ast.walk(ast.parse(statement)):
@@ -169,12 +188,29 @@ def test_every_setting_has_a_complete_case(family: str) -> None:
             assert frame["cells"].keys() <= rows.keys(), key
             for name, cells in frame["cells"].items():
                 assert len(cells) == rows[name]["count"], (key, name)
+            # A cell may point at the positions its value came from.
+            sentences = []
+            for cells in frame["cells"].values():
+                for cell in cells:
+                    if not isinstance(cell, dict):
+                        continue
+                    sources = [
+                        *cell.get("u", []),
+                        *filter(None, [cell.get("f")]),
+                    ]
+                    for name, position in sources:
+                        assert 0 <= position < rows[name]["count"], key
+                    if "e" in cell:
+                        sentences.append(cell["e"])
+            # A sentence is a value's accessible name, so no two are alike.
+            assert len(set(sentences)) == len(sentences), key
         for row in rows.values():
             if "addresses" in row:
                 assert len(row["addresses"]) == row["count"], key
         if "selected" in case:
             name, _, index = case["selected"].partition(":")
-            assert int(index) < rows[name]["count"], key
+            first = case["frames"][0]["cells"][name]
+            assert first[int(index)] is not None, key
 
 
 @pytest.mark.parametrize("family", _FAMILIES)
@@ -183,12 +219,16 @@ def test_control_defaults_are_choices(family: str) -> None:
     for control in table["controls"]:
         choices = control["choices"]
         lists = [choices] if isinstance(choices, list) else choices.values()
+        offered = set()
         for listed in lists:
             values = [choice["value"] for choice in listed]
             assert values, control["id"]
-            # The explorer falls back to the first choice of a function that
-            # does not list the control's default.
             assert len(set(values)) == len(values), control["id"]
+            offered.update(values)
+        # The explorer falls back to the first choice of a function that
+        # does not list the default, so the default need only be offered
+        # somewhere.
+        assert control["default"] in offered, control["id"]
 
 
 @pytest.mark.parametrize("family", _FAMILIES)
@@ -208,6 +248,38 @@ def test_explorer_text_describes_values_not_workers(family: str) -> None:
 def test_default_call_matches_a_tested_kernel(family: str) -> None:
     python = _default_case(_table(family))["call"][0]["text"]
     assert _call_shape(python) in _tested_call_shapes(), python
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
+def test_every_call_line_is_a_real_call(family: str) -> None:
+    """Each printed call names the case's function and real parameters."""
+    parameters = _api_parameters()
+    for key, case in _table(family)["cases"].items():
+        function = key.partition("|")[0]
+        python, cpp = (line["text"] for line in case["call"])
+        name, keywords = _call_shape(python)
+        assert name == function, key
+        assert set(keywords) <= parameters[function], key
+        assert f"coop::{function}(" in cpp, key
+
+
+def test_cpp_calls_are_generated_and_compiled() -> None:
+    """The frontend stage compiles every C++ call an explorer prints."""
+    path = cases.CPP_CALLS
+    assert path.is_file(), path
+    assert path.read_text(encoding="utf-8") == cases.render_cpp_calls(), (
+        "regenerate with: python -m tests.support.tile_explorer_cases --write"
+    )
+    for family in _FAMILIES:
+        for call in cases.cpp_calls(_table(family)):
+            assert call in path.read_text(encoding="utf-8"), call
+    script = _CI_SCRIPT.read_text(encoding="utf-8")
+    start = script.index("for name in ")
+    compiled = script[start : script.index("; do", start)].split()
+    name = path.stem.removeprefix("tile_cpp_")
+    assert name in compiled, (
+        f"{name} is not in the frontend loop of the CI script"
+    )
 
 
 def test_every_explorer_is_on_its_family_page() -> None:
@@ -247,8 +319,18 @@ def test_fallback_shows_the_default_case(family: str) -> None:
 def test_api_entries_link_to_the_family_page(family: str) -> None:
     pages = _extension_table("_TILE_API_PAGES")
     assert set(pages.values()) <= set(_FAMILIES)
-    for function in _table(family)["functions"]:
-        assert pages.get(function["id"]) == family, function["id"]
+    assert set(pages.values()) <= _extension_table("_TILE_PAGE_TITLES").keys()
+    table = _table(family)
+    documented = table["reference"]
+    assert {function["id"] for function in table["functions"]} <= set(
+        documented
+    )
+    assert set(documented) <= _api_parameters().keys()
+    for name in documented:
+        assert pages.get(name) == family, name
+    assert sorted(n for n, page in pages.items() if page == family) == sorted(
+        documented
+    )
 
 
 def test_reference_scan_matches_hand_computed_values() -> None:
