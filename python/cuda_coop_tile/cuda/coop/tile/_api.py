@@ -1156,35 +1156,45 @@ def histogram_256(
     *,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Count byte values in one Tile into all 256 bins.
+    """Count how many samples of a tile hold each of the 256 byte values.
+
+    Position ``b`` of the result is the number of samples equal to ``b``.
+    The call is the same as :func:`~cuda.coop.tile.histogram` with
+    ``bins=256``.
 
     Parameters
     ----------
     samples : Tile
-        ``uint8`` input of shape ``(N,)``. The implementation's worker width
-        must divide both ``N`` and 256.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``uint8`` samples. Every position is a
+        sample.
+    methods : tuple, optional
+        ``None`` or ``()``. A histogram has no option to pass here.
 
     Returns
     -------
     Tile
-        ``int32`` counts of shape ``(256,)``. Bin ``b`` counts input values
-        equal to ``b``. Unused bins are zero, and counts sum to ``N``.
-        Each call starts a new histogram.
+        A new tile of 256 counts of element type ``int32``. Every position
+        is defined, and the counts add up to the length of ``samples``.
+        ``samples`` keeps its values.
 
-    Examples
-    --------
-    For a loaded byte Tile in a ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        counts = coop.histogram_256(samples)
+    Notes
+    -----
+    :func:`~cuda.coop.tile.histogram` has the rules for each parameter,
+    including the tile lengths a histogram takes.
 
     See Also
     --------
-    histogram
+    :cpp:class:`cub::BlockHistogram`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``first`` is a tile of 256 characters loaded in a ``cuda.tile`` kernel.
+    The result has one count for each value a byte can hold:
+
+    .. code-block:: python
+
+        every_byte = coop.histogram_256(first)
     """
 
     return samples
@@ -1198,40 +1208,101 @@ def histogram(
     bins: int = 256,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Count byte values in one Tile into a fixed number of bins.
+    """Count how many samples of a tile hold each value.
+
+    Position ``b`` of the result is the number of samples equal to ``b``.
+    The result has one position for each bin, so its length is ``bins``
+    whatever the length of ``samples``.
+    :func:`~cuda.coop.tile.histogram_256` is the same call with 256 bins.
 
     Parameters
     ----------
     samples : Tile
-        ``uint8`` input of shape ``(N,)``. Every sample must be below
-        ``bins``. Out-of-range values cause undefined behavior.
-        ``N`` must be a positive multiple of 32.
-    bins : int
-        Compile-time number of bins: 32, 64, 128, or 256 (default).
-        The result extent must be a power of two. A supported worker width
-        must divide both ``N`` and ``bins``. For 128 workers, use 128 or
-        256 bins and an input extent divisible by 128.
-    methods : tuple or None
-        Must be ``None`` or ``()``. There is no algorithm selector.
+        A one-dimensional tile of ``N`` samples of element type ``uint8``.
+        Every position is a sample, and no argument leaves positions out.
+        Each sample must be less than ``bins``.
+    bins : int, optional
+        The number of bins: 32, 64, 128 or 256, the default. A Python
+        integer, fixed when the kernel is compiled.
+    methods : tuple, optional
+        ``None`` or ``()``. A histogram has no option to pass here.
 
     Returns
     -------
     Tile
-        ``int32`` counts of shape ``(bins,)``. Bin ``b`` counts input values
-        equal to ``b``. Each call starts at zero; it does not accumulate into
-        an existing histogram. Counts sum to ``N`` for valid input.
+        A new tile of ``bins`` counts of element type ``int32``. When every
+        sample is less than ``bins``, every position is defined: a value
+        that no sample holds has a count of 0, and the counts add up to
+        ``N``. ``samples`` keeps its values.
 
-    Examples
-    --------
-    For a loaded byte Tile in a kernel admitting 128 workers:
+    Notes
+    -----
+    With 256 bins every sample has a bin. With fewer, a sample of ``bins``
+    or more has no bin. Nothing checks the samples, and a kernel that
+    passes such a sample has undefined behavior.
 
-    .. code-block:: python
+    Each call starts from zero and counts one tile. To count several tiles
+    together, add their results.
 
-        counts = coop.histogram(samples, bins=256)
+    In a partly filled tile the padding is counted too. Load the tile with
+    ``padding_mode=ct.PaddingMode.ZERO``, and each padded position adds one
+    to bin 0. With the default padding of ``ct.load`` those positions hold
+    undetermined values.
+
+    Both ``N`` and ``bins`` are multiples of the kernel's thread count, the
+    number of threads that run each block. With CUDA 13.5 that count is 128
+    unless the kernel carries a worker hint:
+    ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32 threads.
+
+    ====================  =======  ================  ==============
+    ``num_worker_warps``  Threads  ``bins``          Smallest ``N``
+    ====================  =======  ================  ==============
+    Left out              128      128, 256          128
+    1                     32       32, 64, 128, 256  32
+    2                     64       64, 128, 256      64
+    4                     128      128, 256          128
+    8                     256      256               256
+    ====================  =======  ================  ==============
+
+    A kernel with 16 or 32 worker warps can hold no histogram. Every call in
+    a kernel runs with the kernel's one thread count, so a histogram of 32
+    bins beside a :func:`~cuda.coop.tile.histogram_256` needs
+    ``num_worker_warps=1``. A call whose ``N`` or ``bins`` is not a
+    multiple of the kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and that message does not name the call.
+
+    The other mistakes are rejected when the kernel is compiled. Another
+    number of bins gets ``coop.histogram bins must be 32, 64, 128, or
+    256``, a number computed while the kernel runs gets ``bins must be a
+    compile-time constant``, another element type gets
+    ``coop.histogram expects uint8 input``, and a tile of fewer than 32
+    samples gets a message that begins ``coop.histogram requires a
+    block-thread count``.
 
     See Also
     --------
-    histogram_256
+    :cpp:class:`cub::BlockHistogram`
+        The CUB class behind the call. A histogram uses its
+        ``BLOCK_HISTO_ATOMIC`` algorithm, and no option selects another.
+
+    Examples
+    --------
+    ``samples`` is a tile of 256 characters loaded in a ``cuda.tile``
+    kernel. The result has 128 counts, one for each character code below
+    128:
+
+    .. code-block:: python
+
+        counts = coop.histogram(samples, bins=128)
+
+    ``first`` and ``second`` are two such tiles, and ``total`` counts both:
+
+    .. code-block:: python
+
+        total = (
+            coop.histogram(first, bins=128) + coop.histogram(second, bins=128)
+        )
     """
 
     return samples
