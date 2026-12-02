@@ -684,6 +684,21 @@ def test_pages_quote_what_the_examples_print() -> None:
     blocked = example_output.PYTHON["exchange_shuffle"].strip("[]")
     first_four = " ".join(blocked.split(", ")[:4])
     assert f"begins {first_four} " in example_output.CPP["exchange_shuffle"]
+    # The C++ line of every program holds the numbers of its Python line, in
+    # the same order. ``in`` advances the iterator, which keeps the order.
+    for name, cpp in example_output.CPP.items():
+        printed = iter(re.findall(r"-?\d+", cpp))
+        for number in re.findall(r"-?\d+", example_output.PYTHON[name]):
+            assert number in printed, f"{name}: C++ does not print {number}"
+
+
+def test_every_python_example_has_a_recorded_line() -> None:
+    programs = {
+        path.stem
+        for path in (PACKAGE_ROOT / "examples").glob("*.py")
+        if path.name != "__init__.py"
+    }
+    assert programs == example_output.PYTHON.keys()
 
 
 def test_primitives_index_names_every_function_once() -> None:

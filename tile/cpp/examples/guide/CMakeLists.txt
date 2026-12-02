@@ -8,7 +8,7 @@ project(tile_guide_examples LANGUAGES CXX CUDA)
 find_package(cuda-coop-tile CONFIG REQUIRED)
 
 # The programs the C++ guide walks through after the first one, those of the
-# page on composing Tile operations, and the whole-array scan of the FAQ. Each
+# page on composing primitives, and the whole-array scan of the FAQ. Each
 # checks its own results. A program whose source is not in this directory is
 # skipped, so the file builds whichever of them are downloaded beside it.
 foreach (

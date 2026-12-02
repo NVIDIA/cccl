@@ -106,8 +106,8 @@ equal values in a tile with two calls:
   and 0 elsewhere.
 * ``inclusive_sum`` takes that tile as it would take one loaded from an
   array, and its running sum numbers the runs from 1 to 64.
-* The kernel declares no scratch space and places no barrier between the two
-  calls. The compiler provides what each call needs.
+* The kernel declares no scratch space and synchronizes nothing between the
+  two calls. The compiler provides what each call needs.
 
 .. _tile-concepts-results:
 
@@ -175,9 +175,9 @@ first positions and leaves the rest undefined. The
 Workers
 -------
 
-The compiler chooses the threads that run a kernel, and a call says nothing
-about them. An exchange is the exception. It regroups a tile for a number of
-threads, so the call states that number:
+The compiler chooses the threads that run a kernel, its workers, and a call
+says nothing about them. An exchange is the exception. It regroups a tile for
+a number of threads, so the call states that number:
 
 .. tab-set::
    :sync-group: lang
@@ -218,8 +218,8 @@ threads, so the call states that number:
 
 A worker hint on the kernel sets the count.
 :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows one,
-and :doc:`Composing Tile operations <composition>` covers kernels with
-several calls.
+and :doc:`Composing primitives <composition>` covers kernels with several
+calls.
 
 .. _tile-concepts-rules:
 

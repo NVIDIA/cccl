@@ -9,7 +9,7 @@ Histogram
 
 A histogram counts how many samples of a tile hold each value. A tile that
 begins ``4, 1, 4, 0, 1, 4`` and holds 2 in its other 250 positions has one 0,
-two 1s and three 4s, so its counts begin ``1, 2, 250, 0, 3``.
+two 1s, 250 2s, no 3 and three 4s, so its counts begin ``1, 2, 250, 0, 3``.
 
 .. coop-visualization:: tile-histogram
 
@@ -72,8 +72,9 @@ after each copy, the letter
 :download:`histogram.py <../../../python/cuda_coop_tile/examples/histogram.py>`
 and
 :download:`histogram.cu <../../../tile/cpp/examples/primitives/histogram.cu>`
-are the complete programs. Each runs the kernels on this page and checks
-their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
+results.
 
 The result
 ----------
@@ -164,7 +165,7 @@ Fewer bins and shorter tiles
 With CUDA 13.5 a histogram of 32 or 64 bins, or of a tile of fewer than 128
 samples, needs a worker hint on the kernel, as
 :ref:`a scan of a shorter tile <tile-scan-shorter-tile>` does. This kernel
-asks for one worker warp, which is 32 threads, and counts 32 samples in 32
+carries a hint of 1, which gives it 32 threads, and counts 32 samples in 32
 bins:
 
 .. tab-set::

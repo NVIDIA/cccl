@@ -73,7 +73,8 @@ The kernel changes in one place, the load:
 * The launch takes two blocks. The partly filled tile needs one too.
 
 :download:`partial_tile.py <../../../python/cuda_coop_tile/examples/partial_tile.py>`
-runs this kernel and checks both tiles.
+runs this kernel, checks both tiles and prints the number of blocks and the
+first six offsets of the last tile: ``2 [0, 1, 3, 6, 10, 10]``.
 
 For another primitive, choose padding that leaves its result right.
 ``ct.PaddingMode`` also has ``NEG_ZERO``, ``NAN``, ``POS_INF`` and
@@ -95,8 +96,9 @@ This kernel numbers the runs of equal values in a tile:
 ``heads`` holds a 1 where a run begins, and the running sum of those flags
 numbers the runs. Labels ``7, 7, 7, 7, 8, 8`` give ``1, 1, 1, 1, 2, 2``.
 :download:`run_ids.py <../../../python/cuda_coop_tile/examples/run_ids.py>`
-checks all 64 runs, and :ref:`Calls <tile-concepts-calls>` on the Concepts
-page draws them.
+numbers 256 labels in runs of four, checks all 64 runs and prints the first
+six ids and the last: ``[1, 1, 1, 1, 2, 2] 64``.
+:ref:`Calls <tile-concepts-calls>` on the Concepts page draws the runs.
 
 Checking a result
 -----------------
@@ -109,7 +111,7 @@ compare those with a tolerance.
 From here, :doc:`Concepts </tile/concepts>` explains results and workers,
 the :doc:`primitives table </tile/primitives/index>` lists the nine
 families, the :doc:`API reference <api>` documents every function, and
-:doc:`Composing Tile operations </tile/composition>` covers worker hints
+:doc:`Composing primitives </tile/composition>` covers worker hints
 and algorithms.
 :doc:`Examples </tile/examples>` lists every program and links each file.
 

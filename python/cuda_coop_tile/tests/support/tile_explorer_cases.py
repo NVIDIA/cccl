@@ -104,6 +104,16 @@ def _choice(value, label=None) -> dict[str, str]:
     }
 
 
+def _button_label(function: str) -> str:
+    """The name on a function's button.
+
+    A long name is wider than a button on a narrow screen, and a browser
+    would break it in the middle of a word. A zero-width space after each
+    underscore lets it break there instead.
+    """
+    return function.replace("_", "_\u200b")
+
+
 def _selector(control: dict, function: str, settings: dict[str, str]) -> str:
     """What picks a control's choices: an earlier control, or the function."""
     return settings[control["by"]] if "by" in control else function
@@ -1496,32 +1506,32 @@ def exchange_shuffle_table() -> dict:
         "functions": [
             {
                 "id": "exchange_striped_to_blocked",
-                "label": "exchange_striped_to_blocked",
+                "label": _button_label("exchange_striped_to_blocked"),
                 "tag": "Values block_threads apart become neighbors",
             },
             {
                 "id": "exchange_blocked_to_striped",
-                "label": "exchange_blocked_to_striped",
+                "label": _button_label("exchange_blocked_to_striped"),
                 "tag": "Neighbors end up block_threads apart",
             },
             {
                 "id": "shuffle_up",
-                "label": "shuffle_up",
+                "label": _button_label("shuffle_up"),
                 "tag": "Each position takes the value before it",
             },
             {
                 "id": "shuffle_down",
-                "label": "shuffle_down",
+                "label": _button_label("shuffle_down"),
                 "tag": "Each position takes the value after it",
             },
             {
                 "id": "shuffle_offset",
-                "label": "shuffle_offset",
+                "label": _button_label("shuffle_offset"),
                 "tag": "Each position takes the value a distance away",
             },
             {
                 "id": "shuffle_rotate",
-                "label": "shuffle_rotate",
+                "label": _button_label("shuffle_rotate"),
                 "tag": (
                     "The value a distance away, with the two ends of the "
                     "tile joined"
@@ -1950,16 +1960,6 @@ ADJACENT_DISCONTINUITY_TAGS = {
 }
 
 
-def _adjacent_discontinuity_label(function: str) -> str:
-    """The name on a function's button.
-
-    These names are wider than a button, and a browser would break them in
-    the middle of a word. A zero-width space after each underscore lets it
-    break there instead.
-    """
-    return function.replace("_", "_\u200b")
-
-
 def adjacent_discontinuity_table() -> dict:
     table = {
         "family": "adjacent_discontinuity",
@@ -1971,7 +1971,7 @@ def adjacent_discontinuity_table() -> dict:
         "functions": [
             {
                 "id": function,
-                "label": _adjacent_discontinuity_label(function),
+                "label": _button_label(function),
                 "tag": tag,
             }
             for function, tag in ADJACENT_DISCONTINUITY_TAGS.items()
@@ -2399,10 +2399,7 @@ def histogram_table() -> dict:
                     _choice(
                         "largest", "Positions 6 to 255 hold the largest sample"
                     ),
-                    _choice(
-                        "padding",
-                        "A partly filled tile: positions 6 to 255 are padding",
-                    ),
+                    _choice("padding", "Positions 6 to 255 are padding"),
                 ],
             },
         ],
@@ -2964,12 +2961,12 @@ def run_length_decode_table() -> dict:
         "functions": [
             {
                 "id": "run_length_decode",
-                "label": "run_length_decode",
+                "label": _button_label("run_length_decode"),
                 "tag": "The values of a window",
             },
             {
                 "id": "run_length_decode_with_offsets",
-                "label": "run_length_decode_with_offsets",
+                "label": _button_label("run_length_decode_with_offsets"),
                 "tag": "The values, and how far each is into its run",
             },
         ],

@@ -64,8 +64,9 @@ offsets begin ``0, 0, 1, 3, 6, 10``. A scan covers one tile, so the offsets
 of the next tile start again from zero.
 
 :download:`scan.py <../../../python/cuda_coop_tile/examples/scan.py>` and
-:download:`scan.cu <../../../tile/cpp/examples/primitives/scan.cu>` are the
-complete programs. Each runs the kernels on this page and checks their
+:download:`scan.cu <../../../tile/cpp/examples/primitives/scan.cu>`
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
 results.
 
 The other scans
@@ -115,7 +116,7 @@ A shorter tile
 --------------
 
 With CUDA 13.5 a scan of fewer than 128 values needs a worker hint on the
-kernel. This kernel asks for one worker warp, which is 32 threads, and scans
+kernel. This kernel carries a hint of 1, which gives it 32 threads, and scans
 a tile of 32 values:
 
 .. tab-set::
@@ -141,7 +142,8 @@ a tile of 32 values:
 The lengths a scan takes are under ``value`` in the
 :ref:`Python reference <tile-python-scan>` and ``input`` in the
 :ref:`C++ reference <tile-cpp-scan>`.
-:doc:`Composing Tile operations </tile/composition>` covers the hint.
+:doc:`Composing primitives </tile/composition>` covers the hint and the
+algorithms.
 
 Python and C++
 --------------
@@ -169,4 +171,4 @@ Python and C++
 
 Every argument and rule is in the API reference:
 :ref:`Scan in Python <tile-python-scan>` and
-:ref:`Scans in C++ <tile-cpp-scan>`.
+:ref:`Scan in C++ <tile-cpp-scan>`.

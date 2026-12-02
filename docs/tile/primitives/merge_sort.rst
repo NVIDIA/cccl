@@ -75,8 +75,9 @@ ids begin ``0, 253, 246, 239``.
 :download:`merge_sort.py <../../../python/cuda_coop_tile/examples/merge_sort.py>`
 and
 :download:`merge_sort.cu <../../../tile/cpp/examples/primitives/merge_sort.cu>`
-are the complete programs. Each runs the kernels on this page and checks
-their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
+results.
 
 Sort keys alone
 ---------------
@@ -146,8 +147,9 @@ later position, and returns all 256 in order. With a ``count`` of 193:
 * ``first`` holds the 193 scores from the smallest to the largest, then
   2147483647 at its last 63 positions.
 * ``ranked`` holds the 193 scores from the largest to the smallest, then -1
-  at its last 63 positions. ``ranked_ids`` holds the id of each score, then
-  0. A position read as ``oob_default`` has the value 0.
+  at its last 63 positions. ``ranked_ids`` holds the id of each score, then 0
+  at its last 63 positions. The sort gives each ``oob_default`` key the
+  value 0.
 
 Both calls pass an ``oob_default`` that sorts after every score. 2147483647
 is larger than every score, so it comes last in a sort from the smallest,

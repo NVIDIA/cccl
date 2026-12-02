@@ -12,7 +12,7 @@ window.CoopTileCases["run_length_decode"] = {
 "eyebrow": "A window of the values that runs stand for",
 "default_function": "run_length_decode",
 "reference": ["run_length_decode", "run_length_decode_with_offsets"],
-"functions": [{"id": "run_length_decode", "label": "run_length_decode", "tag": "The values of a window"}, {"id": "run_length_decode_with_offsets", "label": "run_length_decode_with_offsets", "tag": "The values, and how far each is into its run"}],
+"functions": [{"id": "run_length_decode", "label": "run_\u200blength_\u200bdecode", "tag": "The values of a window"}, {"id": "run_length_decode_with_offsets", "label": "run_\u200blength_\u200bdecode_\u200bwith_\u200boffsets", "tag": "The values, and how far each is into its run"}],
 "controls": [{"id": "decoded_window_offset", "label": "decoded_window_offset (number or runtime value)", "default": "2", "choices": [{"value": "none", "label": "not passed: from the first item"}, {"value": "2", "label": "2"}, {"value": "256", "label": "256"}]}, {"id": "runs", "label": "Runs (example data)", "default": "three", "choices": [{"value": "three", "label": "Three runs"}, {"value": "repeats", "label": "Runs with the values 5, 5 and 0"}, {"value": "long", "label": "259 items, more than a result holds"}]}],
 "caption": "The run tiles hold 128 runs and a result has 256 positions, as in the first kernel below. Each is drawn as its first six positions and its last. The sequence is what the runs stand for, and a call returns one window of it. Select a value to inspect it. Arrow keys move between values.",
 "cases": {

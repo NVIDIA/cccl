@@ -71,8 +71,9 @@ takes those 16 positions of each for the stores. When the scores are 0 to
 order, then the id of each.
 
 :download:`topk.py <../../../python/cuda_coop_tile/examples/topk.py>` and
-:download:`topk.cu <../../../tile/cpp/examples/primitives/topk.cu>` are the
-complete programs. Each runs the kernels on this page and checks their
+:download:`topk.cu <../../../tile/cpp/examples/primitives/topk.cu>`
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
 results.
 
 Other selections
@@ -172,8 +173,8 @@ Several tiles
 A TopK covers one tile. To select the ``k`` best of an array of several
 tiles, store the ``k`` best of each tile, then select ``k`` from the stored
 keys in a second kernel. The
-:ref:`MMA and TopK example <tile-python-mma-topk>` does this for the rows of
-a matrix product.
+:ref:`matrix product and TopK example <tile-python-mma-topk>` does this for
+each row of the product.
 
 Python and C++
 --------------

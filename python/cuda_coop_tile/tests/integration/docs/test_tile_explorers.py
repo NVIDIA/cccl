@@ -221,6 +221,10 @@ def test_every_setting_has_a_complete_case(family: str) -> None:
     functions = [function["id"] for function in table["functions"]]
     assert table["default_function"] in functions
     assert table["caption"]
+    # A button shows the whole name of its function. The name may only hold
+    # zero-width spaces, where a narrow button breaks the line.
+    for function in table["functions"]:
+        assert function["label"].replace("\u200b", "") == function["id"]
     expected = {
         cases.case_key(function, settings)
         for function in functions
@@ -1152,11 +1156,6 @@ def test_adjacent_discontinuity_explorer_draws_what_the_model_returns() -> None:
             )
             assert python[1:] + cpp[1:] == second, settings
     assert seen == reference.keys()
-
-    # A button shows the whole name of its function. The name may only hold
-    # zero-width spaces, where a narrow button breaks the line.
-    for function in table["functions"]:
-        assert function["label"].replace("\u200b", "") == function["id"]
 
 
 # -- Histogram ----------------------------------------------------------------

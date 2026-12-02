@@ -26,15 +26,14 @@ kernel:
 Every primitive is called the same way:
 
 * The tiles it reads are passed by position.
-* Its options follow by keyword.
+* Its other arguments follow by keyword.
 * It returns a new tile, or a pair of tiles, and its inputs keep their values.
 
 A primitive takes the shape and the element type from the tile it is given,
 and both are fixed when the kernel is compiled. ``ct.load`` takes shapes whose
 extents are powers of two. The reductions take tiles of any rank. Every other
-primitive takes one-dimensional tiles whose length is a multiple of 32, and
-each entry gives the lengths it takes, which can depend on the kernel's
-thread count.
+primitive takes one-dimensional tiles whose length is a multiple of 32. The
+lengths a primitive takes can depend on the kernel's thread count.
 
 The compiler chooses the threads that run the kernel and provides the scratch
 space each call needs. Only the two exchanges pass a thread count,
@@ -42,7 +41,7 @@ space each call needs. Only the two exchanges pass a thread count,
 
 The numeric element types are ``int8``, ``uint8``, ``int16``, ``uint16``,
 ``int32``, ``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``,
-``float32`` and ``float64``. Each entry says which element types it takes.
+``float32`` and ``float64``.
 
 Options that select code are Python values, fixed when the kernel is
 compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
@@ -50,9 +49,9 @@ compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 ``block_threads``. An unsupported value is rejected when the kernel is
 compiled.
 
-Options that hold a value of the tile, such as a scan's ``prefix_value``, can
+Keywords that hold a value of the tile, such as a scan's ``prefix_value``, can
 also be runtime values, which the kernel computes or receives as an argument.
-Such an option takes one of three forms:
+Such a keyword takes one of three forms:
 
 * A Python number. It is checked when the kernel is compiled, and ``True`` and
   ``False`` are rejected. For a tile of integers it must be an integer that
@@ -67,9 +66,8 @@ Counts, distances and bit positions, such as ``valid_items``, ``k``,
 ``distance`` and ``begin_bit``, are integers: a Python integer, or a runtime
 value with an integer type, which is converted to a signed 32-bit integer.
 
-Each entry says which forms its options take and the range a runtime value
-must stay in. Where a primitive checks that range in the kernel, a value
-outside it stops the kernel with a trap.
+Where a primitive checks the range of a runtime value in the kernel, a value
+outside that range stops the kernel with a trap.
 
 ``methods`` passes options as a flat tuple of names and values. The tuple is a
 Python value, fixed when the kernel is compiled:
@@ -82,7 +80,11 @@ Keywords are the form to prefer. A keyword that is a Python value other than
 ``None`` takes precedence over the same name in ``methods``. A runtime value
 is passed by keyword, because the tuple holds only Python values, and the same
 name in ``methods`` is then an error. A name the function does not take is an
-error too. Each entry lists the names it takes.
+error too.
+
+The documentation of each function gives the tile lengths and the element
+types it takes. It also gives the forms each keyword takes, the range a
+runtime value must stay in, and the names it takes in ``methods``.
 
 cuTile is loaded at the first use of a primitive. The functions that locate
 the installed C++ files, such as ``get_cpp_config``, run without it. Compiling
@@ -236,8 +238,8 @@ def scan(
         element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
         kernel's thread count, the number of threads that run each block.
         With CUDA 13.5 that count is 128 unless the kernel carries a worker
-        hint: ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
-        threads. So a tile of 256 values needs no hint, a tile of 64 needs
+        hint: ``@ct.kernel(num_worker_warps=W)`` makes it ``32 * W``. So a
+        tile of 256 values needs no hint, a tile of 64 needs
         ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile of 32
         needs ``num_worker_warps=1``.
     mode : str, optional
@@ -261,11 +263,10 @@ def scan(
         A value that comes before the first value of the tile. In exclusive
         mode it is the result at position 0, as ``initial_value`` is, and a
         call passes at most one of the two. In inclusive mode the result at
-        position 0 combines it with the first value.
-
-        Either starting value is a Python number, a runtime scalar or a
-        runtime tile of one element.
-        :mod:`cuda.coop.tile` says how each form is checked and converted.
+        position 0 combines it with the first value. Either starting value
+        is a Python number, a runtime scalar or a runtime tile of one
+        element. :mod:`cuda.coop.tile` says how each form is checked and
+        converted.
     algorithm : str, optional
         ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``:
         the three algorithms of ``cub::BlockScan``. A Python string, fixed
@@ -289,9 +290,9 @@ def scan(
     largest result.
 
     On a floating-point tile the last bits of a result can differ from a
-    sequential loop, between ``"warp_scans"`` and the two raking algorithms,
-    between kernels with different numbers of worker warps, and between
-    ``initial_value`` and ``prefix_value``.
+    sequential loop. They can also differ between ``"warp_scans"`` and the
+    two raking algorithms, between kernels with different thread counts, and
+    between ``initial_value`` and ``prefix_value``.
 
     A tile whose length is not a multiple of 32 is rejected when the kernel
     is compiled, with a message that says ``does not support tile size``. A
@@ -445,7 +446,7 @@ def reduce(
     methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> _Tile:
-    """Combine the values of a tile into one result, or one result for each row.
+    """Combine the values of a tile, or of each row or column, into one result.
 
     ``binary_op`` names the operation, a sum by default. ``axis`` chooses
     what is combined: the whole tile by default, or the values along one or
@@ -477,12 +478,13 @@ def reduce(
         operations. Pass it by keyword: the second positional argument is
         ``axis``.
     algorithm : str, optional
-        ``"warp_reductions"``, the default, computes each result on one warp
-        with ``cub::WarpReduce``. For ``float64``, an even number of results
-        of 2, 4, 8 or 16 values each is computed in pairs with
-        ``cub::WarpReduceBatched``. ``"raking"`` uses ``cub::BlockReduce`` on
-        all the threads of the kernel, and ``"raking_commutative_only"`` is
-        the variant of it that CUB offers for commutative operations.
+        ``"warp_reductions"``, the default, computes each result on 32 of
+        the kernel's threads with ``cub::WarpReduce``. For ``float64``, an
+        even number of results of 2, 4, 8 or 16 values each is computed in
+        pairs with ``cub::WarpReduceBatched``. ``"raking"`` uses
+        ``cub::BlockReduce`` on all the threads of the kernel, and
+        ``"raking_commutative_only"`` is the variant of it that CUB offers
+        for commutative operations.
     methods : tuple, optional
         ``binary_op`` and ``algorithm`` as a tuple of names and values.
     broadcast : bool, optional
@@ -563,7 +565,7 @@ def sum(
     methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> _Tile:
-    """Sum the values of a tile, or of each row.
+    """Sum the values of a tile, or of each row or column.
 
     The same as :func:`~cuda.coop.tile.reduce` with addition: one sum for the
     whole tile by default, or a sum along the axes that ``axis`` names.
@@ -648,8 +650,8 @@ def merge_sort_keys(
         of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``. The
         longest tile a sort takes depends on the size of its keys in bytes.
         A tile whose keys take 65536 bytes compiles, which is 8192 ``int64``
-        keys or 16384 ``int32`` keys. A tile of twice that size is rejected
-        when the kernel is compiled, with the message
+        keys or 16384 ``int32`` keys. A tile of twice that size stops
+        ``ct.launch`` with a ``CompilerExecutionError`` that says
         ``failed to compile Tile IR program``.
     descending : bool, optional
         ``True`` sorts from the largest key to the smallest. ``False`` and
@@ -693,9 +695,9 @@ def merge_sort_keys(
     rejected when the kernel is compiled, and so is a Python integer
     ``valid_items`` outside 0 to ``N``. A runtime ``valid_items`` outside
     that range stops the kernel with a trap. The program sees
-    ``unspecified launch failure`` the next time it waits for the kernel,
-    such as when it reads a result, and every later launch in the same
-    process fails.
+    ``unspecified launch failure`` when it next waits for the kernel, as it
+    does to read a result, and every later launch in the same process
+    fails.
 
     Floating-point keys are compared in numeric order, with ``-0.0`` equal
     to ``+0.0``. Negative infinity is smaller than every other key, and
@@ -788,7 +790,7 @@ def merge_sort_pairs(
     to keep the zeros apart from the values that came with keys.
 
     The size limit of ``keys`` holds for ``values`` as well. A tile of 16384
-    ``int32`` keys compiles with ``int32`` values and is rejected with
+    ``int32`` keys compiles with ``int32`` values and does not compile with
     ``int64`` values.
 
     See Also
@@ -845,20 +847,21 @@ def radix_sort_keys(
         kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
         CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64
         needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
-        of 32 needs ``num_worker_warps=1``. A tile of 8192 ``int64`` keys
-        compiles, and a tile of 16384 ``int64`` keys does not.
+        of 32 needs ``num_worker_warps=1``. How long a tile can be depends
+        on the key type. With CUDA 13.5 and no worker hint, 8192 ``int64``
+        keys, 16384 ``int32`` keys and 32768 ``int16`` keys compile, and
+        16384 ``int64`` keys and 32768 ``int32`` keys do not.
     begin_bit : int or Tile, optional
         The lowest bit to sort by, counting from the lowest bit of the key.
         The default is 0.
     end_bit : int or Tile, optional
         The bit after the highest one to sort by. The default is the width
         of the key type, so a call with neither bound sorts by whole keys.
-
         ``begin_bit`` is at least 0 and at most ``end_bit``, and ``end_bit``
         is at most the width of the key type. Either can be passed without
         the other. Each is a Python integer, a runtime integer scalar, or a
-        runtime tile of one element with an integer element type, of rank
-        zero or of shape ``(1,)``.
+        runtime tile with an integer element type that holds one value: a
+        tile of rank zero or of shape ``(1,)``.
     descending : bool, optional
         ``True`` sorts from the largest key down. ``False`` and ``None``,
         the default, sort from the smallest up. A Python value, fixed when
@@ -866,15 +869,14 @@ def radix_sort_keys(
     radix_bits : int, optional
         How many bits the sort handles in each pass over the keys, from 1
         to 8. The default is 4. The sort makes as many passes as the range
-        of bits needs.
-
-        The scratch space a call needs doubles with each added bit and
-        grows with the kernel's thread count. With CUDA 13.5 a sort of 128
-        keys with no worker hint compiles with 8. A sort of 256 keys under
-        ``num_worker_warps=8`` compiles with 7 and fails with 8, and a sort
-        of 1024 keys under ``num_worker_warps=32`` compiles with 5 and
-        fails with 6. The failure is a ``CompilerExecutionError`` from
-        ``ct.launch`` that says ``failed to compile Tile IR program``.
+        of bits needs. The scratch space a call needs about doubles with
+        each added bit and grows with the kernel's thread count. With CUDA
+        13.5 a sort of 128 keys with no worker hint compiles with 8. A sort
+        of 256 keys under ``num_worker_warps=8`` compiles with 7 and fails
+        with 8, and a sort of 1024 keys under ``num_worker_warps=32``
+        compiles with 5 and fails with 6. The failure is a
+        ``CompilerExecutionError`` from ``ct.launch`` that says
+        ``failed to compile Tile IR program``.
     memoize_outer_scan : bool, optional
         ``True``, the default, or ``False``: the ``MemoizeOuterScan``
         parameter of ``cub::BlockRadixSort``.
@@ -887,7 +889,7 @@ def radix_sort_keys(
         ``"default"``, ``"4"`` and ``4`` also select four bytes, and
         ``"8"`` and ``8`` select eight.
     methods : tuple, optional
-        The seven options above as a tuple of names and values.
+        The seven keywords above as a tuple of names and values.
 
     Returns
     -------
@@ -917,8 +919,9 @@ def radix_sort_keys(
 
     A Python integer outside the range of a bound is rejected when the
     kernel is compiled. A runtime value outside its range stops the kernel
-    with a trap: the launch fails with ``unspecified launch failure``, and
-    so does every later launch in the same process.
+    with a trap. The program sees ``unspecified launch failure`` when it
+    next waits for the kernel, as it does to read a result, and every later
+    launch in the same process fails.
 
     ``radix_bits``, ``memoize_outer_scan``, ``inner_scan_algorithm`` and
     ``smem_config`` choose how CUB does the work. The result is the same
@@ -992,7 +995,7 @@ def radix_sort_pairs(
     smem_config : str or int, optional
         The width of the words that CUB packs its digit counters into.
     methods : tuple, optional
-        The seven options above as a tuple of names and values.
+        The seven keywords above as a tuple of names and values.
 
     Returns
     -------
@@ -1122,10 +1125,8 @@ def histogram(
     to bin 0. With the default padding of ``ct.load`` those positions hold
     undetermined values.
 
-    Both ``N`` and ``bins`` are multiples of the kernel's thread count, the
-    number of threads that run each block. With CUDA 13.5 that count is 128
-    unless the kernel carries a worker hint:
-    ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32 threads.
+    Both ``N`` and ``bins`` are multiples of the kernel's thread count, as
+    for :func:`~cuda.coop.tile.scan`.
 
     ====================  =======  ================  ==============
     ``num_worker_warps``  Threads  ``bins``          Smallest ``N``
@@ -1137,21 +1138,24 @@ def histogram(
     8                     256      256               256
     ====================  =======  ================  ==============
 
-    A kernel with 16 or 32 worker warps can hold no histogram. Every call in
-    a kernel runs with the kernel's one thread count, so a histogram of 32
-    bins beside a :func:`~cuda.coop.tile.histogram_256` needs
-    ``num_worker_warps=1``. A call whose ``N`` or ``bins`` is not a
-    multiple of the kernel's thread count stops ``ct.launch`` with a
-    ``CompilerExecutionError`` that says ``failed to compile Tile IR
-    program``, and that message does not name the call.
+    A kernel with ``num_worker_warps=16`` or ``num_worker_warps=32`` can
+    hold no histogram. Every call in a kernel runs with the kernel's one
+    thread count, so a histogram of 32 bins beside a
+    :func:`~cuda.coop.tile.histogram_256` needs ``num_worker_warps=1``. A
+    call whose ``N`` or ``bins`` is not a multiple of the kernel's thread
+    count stops ``ct.launch`` with a ``CompilerExecutionError`` that says
+    ``failed to compile Tile IR program``. That message does not name the
+    call.
 
-    The other mistakes are rejected when the kernel is compiled. Another
-    number of bins gets ``coop.histogram bins must be 32, 64, 128, or
-    256``, a number computed while the kernel runs gets ``bins must be a
-    compile-time constant``, another element type gets
-    ``coop.histogram expects uint8 input``, and a tile of fewer than 32
-    samples gets a message that begins ``coop.histogram requires a
-    block-thread count``.
+    The other mistakes are rejected when the kernel is compiled:
+
+    * Another number of bins:
+      ``coop.histogram bins must be 32, 64, 128, or 256``.
+    * A number of bins computed while the kernel runs:
+      ``bins must be a compile-time constant``.
+    * Another element type: ``coop.histogram expects uint8 input``.
+    * A tile of fewer than 32 samples: a message that begins
+      ``coop.histogram requires a block-thread count``.
 
     See Also
     --------
@@ -1190,7 +1194,7 @@ def run_length_decode(
     """Decode a window of the sequence that runs of values stand for.
 
     Run ``i`` is the value ``run_values[i]`` repeated ``run_lengths[i]``
-    times, and the runs follow one another in the order of the tiles: the
+    times, and the runs follow one another in the order of the tiles. The
     values ``[7, 4, 9]`` with the lengths ``[3, 1, 2]`` stand for
     ``7, 7, 7, 4, 9, 9``. The result has ``decoded_items`` positions and
     holds that sequence from item ``decoded_window_offset`` on.
@@ -1212,19 +1216,17 @@ def run_length_decode(
     decoded_items : int
         The length of the result: a Python integer, fixed when the kernel
         is compiled, that is a power of two and at least 32. It can be
-        smaller or larger than ``N``.
-
-        ``N`` and ``decoded_items`` are both multiples of the kernel's
-        thread count, as for :func:`~cuda.coop.tile.scan`. With CUDA 13.5,
-        lengths of 128 or more need no worker hint. When either length is
-        64 the kernel needs ``num_worker_warps=2`` or
-        ``num_worker_warps=1``, and when either is 32 it needs
-        ``num_worker_warps=1``. The longest run tiles depend on the sizes
-        of the two element types. With ``int32`` values and ``uint32``
-        lengths, tiles of 8192 runs compile and tiles of 16384 runs do
-        not. With ``float64`` values and ``uint64`` lengths, tiles of 4096
-        runs compile and tiles of 8192 runs do not. A result of 16384
-        positions compiles.
+        smaller or larger than ``N``. ``N`` and ``decoded_items`` are both
+        multiples of the kernel's thread count, as for
+        :func:`~cuda.coop.tile.scan`. With CUDA 13.5, lengths of 128 or
+        more need no worker hint. When either length is 64 the kernel needs
+        ``num_worker_warps=2`` or ``num_worker_warps=1``, and when either
+        is 32 it needs ``num_worker_warps=1``. The longest run tiles depend
+        on the sizes of the two element types. With ``int32`` values and
+        ``uint32`` lengths, tiles of 8192 runs compile and tiles of 16384
+        runs do not. With ``float64`` values and ``uint64`` lengths, tiles
+        of 4096 runs compile and tiles of 8192 runs do not. A result of
+        16384 positions compiles.
     decoded_window_offset : int or Tile, optional
         The item of the sequence that position 0 of the result holds,
         counted from 0. The default, 0, is the first item. It takes three
@@ -1260,9 +1262,9 @@ def run_length_decode(
 
     Notes
     -----
-    With a run of length 0 before a longer run, or with lengths that add up
-    to more than their element type holds, the kernel still runs, and the
-    values of its result are not specified.
+    The kernel still runs when a run of length 0 comes before a longer run,
+    or when the lengths add up to more than their element type holds. The
+    values of its result are then not specified.
 
     No offset stops the kernel. A runtime offset of -1 becomes the largest
     value of the element type of ``run_lengths``, and the result is zeros.
@@ -1277,12 +1279,13 @@ def run_length_decode(
     so on return consecutive pieces of the sequence. Each block decodes the
     tiles it loaded, and nothing carries over from one block to the next.
 
-    A length that is not a power of two of at least 32, in the run tiles or
-    in ``decoded_items``, is rejected when the kernel is compiled, with a
-    message that says ``run and decoded extents``. A length that is not a
-    multiple of the kernel's thread count stops ``ct.launch`` with a
+    A run tile length or a ``decoded_items`` that is not a power of two of
+    at least 32 is rejected when the kernel is compiled. The message says
+    ``run and decoded extents``. A length that is not a multiple of the
+    kernel's thread count stops ``ct.launch`` with a
     ``CompilerExecutionError`` that says ``failed to compile Tile IR
-    program``, and that message does not name the call.
+    program``, and so do run tiles that are too long. That message does not
+    name the call.
 
     See Also
     --------
@@ -1365,6 +1368,11 @@ def run_length_decode_with_offsets(
     Two neighboring runs with the same value stay two runs, and the offsets
     start again at 0 at the second.
 
+    See Also
+    --------
+    :cpp:class:`cub::BlockRunLengthDecode`
+        The CUB class behind the call.
+
     Examples
     --------
     ``run_values`` and ``run_lengths`` are tiles of 128 runs loaded in a
@@ -1436,8 +1444,8 @@ def discontinuity_flag_heads(
 
     A tile of another rank, a tile of fewer than 32 values, a ``bool`` tile
     and a ``methods`` tuple that is not empty are each rejected when the
-    kernel is compiled, with a message that names the function. The message
-    for a length that the kernel cannot take is that of
+    kernel is compiled. Each message names the function. The message for a
+    length that the kernel cannot take is that of
     :func:`~cuda.coop.tile.scan`.
 
     See Also
@@ -1600,7 +1608,7 @@ def adjacent_difference_subtract_left(
 
     A tile of another rank, a tile of fewer than 32 values, a ``bool`` tile
     and a ``methods`` tuple that is not empty are each rejected when the
-    kernel is compiled, with a message that names the function.
+    kernel is compiled. Each message names the function.
 
     See Also
     --------
@@ -1933,9 +1941,10 @@ def shuffle_offset(
     distance : int or Tile, optional
         How far away each value comes from, 1 by default, with
         ``-N < distance < N``. A Python integer, a runtime integer scalar,
-        or a runtime tile of one element with an integer element type. The
-        tile has rank zero or shape ``(1,)``. With a runtime ``distance``,
-        one compiled kernel shifts by a different distance at each launch.
+        or a runtime tile with an integer element type that holds one value:
+        a tile of rank zero or of shape ``(1,)``. With a runtime
+        ``distance``, one compiled kernel shifts by a different distance at
+        each launch.
     methods : tuple, optional
         This call takes no option in ``methods``. Leave it out or pass
         ``()``. Any other tuple is rejected when the kernel is compiled.
@@ -1961,13 +1970,14 @@ def shuffle_offset(
     A Python integer outside the range is rejected when the kernel is
     compiled, and so is a ``distance`` that is not an integer, such as
     ``True`` or ``1.0``. A runtime value outside the range stops the kernel
-    with a trap: the launch fails with ``unspecified launch failure``, and
-    so does every later launch in the same process.
+    with a trap. The program sees ``unspecified launch failure`` when it
+    next waits for the kernel, as it does to read a result, and every later
+    launch in the same process fails.
 
     A length that is not a multiple of 32 from 32 to 1024 is rejected when
-    the kernel is compiled, with a message that says ``tile size must be a
-    multiple of 32 in [32, 1024]``. Any other length that is not the
-    kernel's thread count stops ``ct.launch`` with a
+    the kernel is compiled. The message says
+    ``tile size must be a multiple of 32 in [32, 1024]``. Any other length
+    that is not the kernel's thread count stops ``ct.launch`` with a
     ``CompilerExecutionError`` that says ``failed to compile Tile IR
     program``, and that message does not name the call.
 
@@ -2073,24 +2083,23 @@ def radix_rank_keys(
         A tile of 32 or 64 keys runs with any worker hint and with none. A
         longer tile is a multiple of the kernel's thread count and holds at
         most 65535 keys, as for :func:`~cuda.coop.tile.radix_sort_keys`.
+        With CUDA 13.5 and no worker hint, a rank of 32768 ``int64`` keys
+        compiles.
     begin_bit : int or Tile, optional
         The lowest bit to compare, counting from the lowest bit of the key.
         The default is 0.
     end_bit : int or Tile, optional
         The bit after the highest one to compare. The default is
         ``begin_bit + radix_bits``, or the width of the key type when that
-        is smaller.
-
-        ``begin_bit`` is at least 0 and less than ``end_bit``, ``end_bit``
-        is at most the width of the key type, and the two are at most
-        ``radix_bits`` apart. Each bound takes the forms that the bounds of
-        :func:`~cuda.coop.tile.radix_sort_keys` take.
+        is smaller. ``begin_bit`` is at least 0 and less than ``end_bit``,
+        ``end_bit`` is at most the width of the key type, and the two are
+        at most ``radix_bits`` apart. Each bound takes the forms that the
+        bounds of :func:`~cuda.coop.tile.radix_sort_keys` take.
     radix_bits : int, optional
         The largest number of bits a call can compare, from 1 to 16. The
         default is 4. A Python integer, fixed when the kernel is compiled.
-
-        The scratch space a rank of more than 64 keys needs doubles with
-        each added bit. With CUDA 13.5 and no worker hint, a rank of 128
+        The scratch space a rank of more than 64 keys needs about doubles
+        with each added bit. With CUDA 13.5 and no worker hint, a rank of 128
         keys compiles with 8 and fails with 9, and a rank of 32 or 64 keys
         compiles with 16. The failure is a ``CompilerExecutionError`` from
         ``ct.launch`` that says ``failed to compile Tile IR program``.
@@ -2186,8 +2195,8 @@ def topk_max_keys(
         of 32 needs ``num_worker_warps=1``. The longest tile a TopK takes
         depends on the size of its keys in bytes. A tile whose keys
         take 65536 bytes compiles, which is 8192 ``int64`` keys or 16384
-        ``int32`` keys. A tile of twice that size is rejected when the
-        kernel is compiled, with the message
+        ``int32`` keys. A tile of twice that size stops ``ct.launch`` with a
+        ``CompilerExecutionError`` that says
         ``failed to compile Tile IR program``.
     k : int or Tile
         How many keys to select, from 0 to ``N``. A Python integer, a
@@ -2341,7 +2350,7 @@ def topk_max_pairs(
         element types of :mod:`cuda.coop.tile`. Its element type can differ
         from that of ``keys``. The size limit of ``keys`` holds for
         ``values`` as well. A tile of 16384 ``int32`` keys compiles with
-        ``int32`` values and is rejected with ``int64`` values.
+        ``int32`` values and does not compile with ``int64`` values.
     k : int or Tile
         How many keys to select, from 0 to the length of ``keys``.
     valid_items : int or Tile, optional
