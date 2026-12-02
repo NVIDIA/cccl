@@ -1362,40 +1362,71 @@ def discontinuity_flag_heads(
     *,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Mark the first element of each equal-value run in a Tile.
+    """Flag where each run of equal values begins in a tile.
+
+    A flag is 1 at position 0 and wherever a value differs from the value
+    before it, and 0 elsewhere.
+    :func:`~cuda.coop.tile.discontinuity_flag_tails` flags where each run
+    ends, and :func:`~cuda.coop.tile.discontinuity_flag_heads_and_tails`
+    returns both sets of flags.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
+        CUDA 13.5 a tile of 256 values needs no worker hint, a tile of 64
+        needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
+        of 32 needs ``num_worker_warps=1``.
+    methods : tuple, optional
+        Takes no option. Leave it out, or pass ``None`` or ``()``.
 
     Returns
     -------
     Tile
-        ``int32`` flags of shape ``(N,)``. Position zero is 1; every other
-        flag is 1 when its value differs from the preceding value, else 0.
-        A matching value in another Tile does not extend this Tile's run.
+        A new tile of ``int32`` flags with the shape of ``value``, whatever
+        the element type of ``value``. Every position holds 0 or 1, and
+        ``value`` keeps its values.
 
     Notes
     -----
-    Comparison uses numeric inequality, so NaNs flag run boundaries.
-    There is no custom predicate or predecessor argument.
+    The call sees one tile. Position 0 is flagged whatever the tile before
+    it in the array holds, so no run continues from one tile into the next.
+
+    Two values are in one run when they compare equal. ``-0.0`` equals
+    ``0.0``. A NaN equals no value, another NaN included, so each NaN is a
+    run of its own.
+
+    The sum of the flags is the number of runs in the tile, and their
+    running sum numbers the runs from 1.
+
+    The comparison is fixed. The call takes no predicate and no value to
+    compare position 0 with.
+
+    ``ct.store`` writes the flags to an ``int32`` or ``int64`` array. It
+    rejects a ``uint8`` or ``bool`` array.
+
+    A tile of another rank, a tile of fewer than 32 values, a ``bool`` tile
+    and a ``methods`` tuple that is not empty are each rejected when the
+    kernel is compiled, with a message that names the function. The message
+    for a length that the kernel cannot take is that of
+    :func:`~cuda.coop.tile.scan`.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockDiscontinuity`
+        The CUB class behind the call.
 
     Examples
     --------
-    In a ``cuda.tile`` kernel, turn head flags into one-based run IDs:
+    ``values`` is a tile of 256 labels loaded in a ``cuda.tile`` kernel.
+    ``run_ids`` holds the number of the run each label is in:
 
     .. code-block:: python
 
         heads = coop.discontinuity_flag_heads(values)
         run_ids = coop.inclusive_sum(heads)
-
-    See Also
-    --------
-    discontinuity_flag_tails, discontinuity_flag_heads_and_tails
     """
 
     return value
@@ -1408,39 +1439,49 @@ def discontinuity_flag_tails(
     *,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Mark the last element of each equal-value run in a Tile.
+    """Flag where each run of equal values ends in a tile.
+
+    A flag is 1 at the last position and wherever a value differs from the
+    value after it, and 0 elsewhere. The same as
+    :func:`~cuda.coop.tile.discontinuity_flag_heads` with the value after
+    each position in place of the value before it.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The tile of values.
+    methods : tuple, optional
+        Takes no option.
 
     Returns
     -------
     Tile
-        ``int32`` flags of shape ``(N,)``. The last position is 1; every
-        other flag is 1 when its value differs from the next value, else 0.
-        Runs end at this Tile's boundary.
+        A new tile of ``int32`` flags with the shape of ``value``. Every
+        position holds 0 or 1, and ``value`` keeps its values.
 
     Notes
     -----
-    Numeric inequality flags NaNs as boundaries. There is no custom
-    predicate or successor argument.
+    :func:`~cuda.coop.tile.discontinuity_flag_heads` has the rules for the
+    tile, including the lengths a flag call takes, and for how values are
+    compared.
+
+    The last position is flagged whatever the next tile in the array holds.
+    When a tile is loaded past the end of its array, the padding takes part
+    like any value. The flag at the last position that holds data then
+    compares the value there with the first padding value.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockDiscontinuity`
+        The CUB class behind the call.
 
     Examples
     --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
+    ``values`` is a tile of 256 readings loaded in a ``cuda.tile`` kernel:
 
     .. code-block:: python
 
         tails = coop.discontinuity_flag_tails(values)
-
-    See Also
-    --------
-    discontinuity_flag_heads, discontinuity_flag_heads_and_tails
     """
 
     return value
@@ -1453,40 +1494,44 @@ def discontinuity_flag_heads_and_tails(
     *,
     methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
-    """Mark both ends of each equal-value run in a Tile.
+    """Flag where each run of equal values begins and where it ends.
+
+    One call returns the flags of
+    :func:`~cuda.coop.tile.discontinuity_flag_heads` and those of
+    :func:`~cuda.coop.tile.discontinuity_flag_tails`.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The tile of values.
+    methods : tuple, optional
+        Takes no option.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(heads, tails)``, two ``int32`` 0/1 Tiles of shape ``(N,)``.
-        Heads mark position zero and values unequal to their predecessor.
-        Tails mark the last position and values unequal to their successor.
-        Neighboring Tiles do not affect either boundary.
+        The head flags, then the tail flags: two new tiles of ``int32`` with
+        the shape of ``value``. Each holds what its own function returns for
+        the same tile. ``value`` keeps its values.
 
     Notes
     -----
-    Comparisons use numeric inequality, including for NaNs. Custom
-    predicates and external predecessor/successor values are unsupported.
+    :func:`~cuda.coop.tile.discontinuity_flag_heads` has the rules for the
+    tile, including the lengths a flag call takes, and for how values are
+    compared.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockDiscontinuity`
+        The CUB class behind the call.
 
     Examples
     --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
+    ``values`` is a tile of 256 readings loaded in a ``cuda.tile`` kernel:
 
     .. code-block:: python
 
         heads, tails = coop.discontinuity_flag_heads_and_tails(values)
-
-    See Also
-    --------
-    discontinuity_flag_heads, discontinuity_flag_tails
     """
 
     return value, value
@@ -1499,40 +1544,61 @@ def adjacent_difference_subtract_left(
     *,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Subtract each element's left neighbor, preserving the first input.
+    """Subtract from each value of a tile the value before it.
+
+    Position 0 has no value before it and holds ``value[0]``. Position ``i``
+    holds ``value[i] - value[i - 1]``.
+    :func:`~cuda.coop.tile.adjacent_difference_subtract_right` subtracts the
+    value after each position.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a power of two from
+        32 up. The kernel's worker hint does not limit it: a tile of 32
+        values compiles with no hint and with ``num_worker_warps=8``.
+    methods : tuple, optional
+        Takes no option. Leave it out, or pass ``None`` or ``()``.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position zero is ``value[0]``;
-        position ``i > 0`` is ``value[i] - value[i - 1]``. The input is
-        unchanged, and subtraction stays within this Tile.
+        A new tile with the shape and element type of ``value``. Every
+        position holds a result, and ``value`` keeps its values.
 
     Notes
     -----
-    Arithmetic uses the input dtype. Convert to a wider type first if the
-    difference can exceed its range. The boundary value is preserved, not
-    replaced with a zero difference.
+    The call sees one tile. Position 0 holds ``value[0]`` whatever the tile
+    before it in the array holds.
+
+    A difference is computed in the element type of ``value``, with no wider
+    type along the way. An unsigned difference wraps around: ``3 - 5`` is
+    254 in a tile of ``uint8``. A signed difference that does not fit the
+    element type has no defined value, so choose an element type wide enough
+    for the largest difference. A floating-point difference is rounded to
+    the element type. It is NaN when either value is NaN, and for infinity
+    minus infinity.
+
+    The subtraction is fixed. The call takes no other operation and no value
+    to subtract from position 0.
+
+    A tile of another rank, a tile of fewer than 32 values, a ``bool`` tile
+    and a ``methods`` tuple that is not empty are each rejected when the
+    kernel is compiled, with a message that names the function.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockAdjacentDifference`
+        The CUB class whose ``SubtractLeft`` gives the same result.
 
     Examples
     --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
+    ``values`` is a tile of 256 readings loaded in a ``cuda.tile`` kernel:
 
     .. code-block:: python
 
         differences = coop.adjacent_difference_subtract_left(values)
-
-    See Also
-    --------
-    adjacent_difference_subtract_right
     """
 
     return value
@@ -1545,40 +1611,48 @@ def adjacent_difference_subtract_right(
     *,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Subtract each element's right neighbor, preserving the last input.
+    """Subtract from each value of a tile the value after it.
+
+    Position ``i`` holds ``value[i] - value[i + 1]``. The last position has
+    no value after it and holds its own value. The same as
+    :func:`~cuda.coop.tile.adjacent_difference_subtract_left` with the value
+    after each position in place of the value before it.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The tile of values.
+    methods : tuple, optional
+        Takes no option.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i < N - 1`` is
-        ``value[i] - value[i + 1]``; the last result is ``value[N - 1]``.
-        The input is unchanged, and subtraction stays within this Tile.
+        A new tile with the shape and element type of ``value``. Every
+        position holds a result, and ``value`` keeps its values.
 
     Notes
     -----
-    Arithmetic uses the input dtype. Convert to a wider type first if the
-    difference can exceed its range. No successor value is accepted for
-    the last position.
+    :func:`~cuda.coop.tile.adjacent_difference_subtract_left` has the rules
+    for the tile and for how a difference is computed.
 
-    Examples
-    --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        differences = coop.adjacent_difference_subtract_right(values)
+    The last position holds its own value whatever the next tile in the
+    array holds. When a tile is loaded past the end of its array, the
+    padding takes part like any value. The result at the last position that
+    holds data is then its value minus the first padding value.
 
     See Also
     --------
-    adjacent_difference_subtract_left
+    :cpp:class:`cub::BlockAdjacentDifference`
+        The CUB class whose ``SubtractRight`` gives the same result.
+
+    Examples
+    --------
+    ``values`` is a tile of 256 readings loaded in a ``cuda.tile`` kernel:
+
+    .. code-block:: python
+
+        right = coop.adjacent_difference_subtract_right(values)
     """
 
     return value

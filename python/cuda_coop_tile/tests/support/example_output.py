@@ -11,6 +11,7 @@ the same line.
 
 # python/cuda_coop_tile/examples/<name>.py
 PYTHON = {
+    "adjacent_discontinuity": "[[10, 0, 0, 2], [10, 0, 2, 0]] [86, 86]",
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
     "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
@@ -23,6 +24,9 @@ PYTHON = {
 
 # tile/cpp/examples/**/<name>.cu
 CPP = {
+    "adjacent_discontinuity": (
+        "PASS: differences begin 10 0 0 2 and 10 0 2 0, runs 86 and 86"
+    ),
     "block_scan": "PASS: offsets begin 0 0 1 3 and 0 256 513 771",
     "exchange_shuffle": "PASS: blocked begins 0 128 1 129 2 130",
     "partial_tile": (
@@ -51,7 +55,9 @@ _BLOCKED = (
 
 # Text on a page under docs/tile that shows what a program printed. The Scan
 # and Reduce pages give the first numbers of their programs in prose, and the
-# TopK page the first numbers of the sorted selection.
+# TopK page the first numbers of the sorted selection. The Adjacent
+# difference and discontinuity page gives the first differences of each of
+# its program's two tiles.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
@@ -66,5 +72,12 @@ QUOTED = [
     (
         "primitives/topk.rst",
         "``" + PYTHON["topk"].rpartition("[")[2].strip("]") + "``",
+    ),
+    *(
+        ("primitives/adjacent_discontinuity.rst", "``" + first + "``")
+        for first in PYTHON["adjacent_discontinuity"]
+        .partition("]]")[0]
+        .strip("[")
+        .split("], [")
     ),
 ]

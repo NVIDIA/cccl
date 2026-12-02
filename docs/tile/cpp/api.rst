@@ -545,109 +545,164 @@ An empty policy. Use ``shuffle_policy<>``; supplying any option is a compile-tim
 error.
 
 .. _tile-cpp-adjacent-discontinuity-declarations:
+.. _tile-cpp-adjacent-discontinuity:
 
 Adjacent difference and discontinuity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+An adjacent difference subtracts from each value of a tile the value before
+or after it, and a discontinuity flag is 1 where a run of equal values begins
+or ends. The
+:doc:`Adjacent difference and discontinuity page </tile/primitives/adjacent_discontinuity>`
+shows them in an explorer and in a tested kernel.
+``adjacent_difference_subtract_left`` has the rules that the two differences
+share, and ``discontinuity_flag_heads`` those of the three flag functions.
+
+These three calls take one tile of 256 readings:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/adjacent_discontinuity.cu
+   :language: cpp
+   :start-after: tile-adjacent_discontinuity-calls-begin
+   :end-before: tile-adjacent_discontinuity-calls-end
+   :dedent: 2
+
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> adjacent_difference_subtract_left(ct::tile<T, ct::shape<N>> input, adjacent_difference_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Subtract from each value of a tile the value before it.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> adjacent_difference_subtract_left(
-       ct::tile<T, ct::shape<N>> input,
-       adjacent_difference_policy<> = {}) noexcept;
+   Position 0 has no value before it and holds ``input[0]``. Position ``i``
+   holds ``input[i] - input[i - 1]``.
 
-Return the current value minus its predecessor; preserve the first input value.
-Shape and dtype are unchanged. No custom operation or external predecessor is
-accepted.
+   The call takes the tile and, optionally, an
+   ``adjacent_difference_policy<>{}``, which changes nothing.
+
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is a power of
+   two from 32 up. The kernel's worker hint does not limit it: a tile of 32
+   or 64 values compiles with no hint and with a hint of 4.
+
+   The result has the element type and extent of ``input``, and every
+   position holds a result. ``input`` keeps its values.
+
+   The call sees one tile. Position 0 holds ``input[0]`` whatever the tile
+   before it in the array holds.
+
+   A difference is computed in ``T``, with no wider type along the way. An
+   unsigned difference wraps around: with ``unsigned int``, ``3 - 5`` is
+   4294967294. A signed difference that does not fit ``T`` has no defined
+   value, so choose an element type wide enough for the largest difference.
+   A floating-point difference is rounded to ``T``. It is NaN when either
+   value is NaN, and for infinity minus infinity.
+
+   The subtraction is fixed. No overload takes a function object or a value
+   to subtract from position 0.
+
+   A tile of fewer than 32 values fails a ``static_assert``:
+   ``cuda::coop::tile Adjacent Difference expects a positive tile size
+   divisible by 32``.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockAdjacentDifference`
+         The CUB class whose ``SubtractLeft`` gives the same result.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> adjacent_difference_subtract_right(ct::tile<T, ct::shape<N>> input, adjacent_difference_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Subtract from each value of a tile the value after it.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> adjacent_difference_subtract_right(
-       ct::tile<T, ct::shape<N>> input,
-       adjacent_difference_policy<> = {}) noexcept;
+   Position ``i`` holds ``input[i] - input[i + 1]``. The last position has
+   no value after it and holds its own value. The same as
+   ``adjacent_difference_subtract_left`` with the value after each position
+   in place of the value before it.
 
-Return the current value minus its successor; preserve the last input value. Shape
-and dtype are unchanged. No custom operation or external successor is accepted.
+   The last position holds its own value whatever the next tile in the
+   array holds. When a tile is loaded past the end of its array, the padding
+   takes part like any value. The result at the last position that holds
+   data is then its value minus the first padding value.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<int, ct::shape<N>> discontinuity_flag_heads(ct::tile<T, ct::shape<N>> input, discontinuity_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Flag where each run of equal values begins in a tile.
 
-   template <typename T, size_t N>
-   ct::tile<int, ct::shape<N>>
-   discontinuity_flag_heads(ct::tile<T, ct::shape<N>> input,
-                            discontinuity_policy<> = {}) noexcept;
+   A flag is 1 at position 0 and wherever a value differs from the value
+   before it, and 0 elsewhere.
 
-Return an ``int`` flag Tile: one at the first position and where a value differs
-from its predecessor; zero elsewhere.
+   The call takes the tile and, optionally, a ``discontinuity_policy<>{}``,
+   which changes nothing.
+
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
+   of the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
+   CUDA 13.5 a tile of 256 values needs no worker hint, a tile of 64 needs a
+   hint of 2 or 1, and a tile of 32 needs a hint of 1.
+
+   The result is a ``ct::tile<int, ct::shape<N>>`` whatever ``T`` is. Every
+   position holds 0 or 1, and ``input`` keeps its values.
+
+   The call sees one tile. Position 0 is flagged whatever the tile before it
+   in the array holds, so no run continues from one tile into the next.
+
+   Two values are in one run when they compare equal. ``-0.0`` equals
+   ``0.0``. A NaN equals no value, another NaN included, so each NaN is a
+   run of its own.
+
+   The sum of the flags is the number of runs in the tile, and
+   ``inclusive_sum`` of the flags numbers the runs from 1.
+
+   The comparison is fixed. No overload takes a function object or a value
+   to compare position 0 with.
+
+   A tile of fewer than 32 values fails a ``static_assert``:
+   ``cuda::coop::tile Discontinuity expects a positive tile size divisible
+   by 32``. A multiple of 32 that is not a multiple of the kernel's thread
+   count stops ``nvcc`` with ``error: failed to compile Tile IR program``,
+   and that message does not name the call.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockDiscontinuity`
+         The CUB class behind the call.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<int, ct::shape<N>> discontinuity_flag_tails(ct::tile<T, ct::shape<N>> input, discontinuity_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Flag where each run of equal values ends in a tile.
 
-   template <typename T, size_t N>
-   ct::tile<int, ct::shape<N>>
-   discontinuity_flag_tails(ct::tile<T, ct::shape<N>> input,
-                            discontinuity_policy<> = {}) noexcept;
+   A flag is 1 at the last position and wherever a value differs from the
+   value after it, and 0 elsewhere. The same as ``discontinuity_flag_heads``
+   with the value after each position in place of the value before it.
 
-Return an ``int`` flag Tile: one at the last position and where a value differs
-from its successor; zero elsewhere.
+   The last position is flagged whatever the next tile in the array holds.
+   When a tile is loaded past the end of its array, the padding takes part
+   like any value. The flag at the last position that holds data then
+   compares the value there with the first padding value.
 
 .. cpp:function:: template <typename T, size_t N> discontinuity_pair_result<N> discontinuity_flag_heads_and_tails(ct::tile<T, ct::shape<N>> input, discontinuity_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Flag where each run of equal values begins and where it ends.
 
-   template <typename T, size_t N>
-   discontinuity_pair_result<N>
-   discontinuity_flag_heads_and_tails(ct::tile<T, ct::shape<N>> input,
-                                      discontinuity_policy<> = {}) noexcept;
+   One call returns the flags of ``discontinuity_flag_heads`` and those of
+   ``discontinuity_flag_tails``, under the rules of
+   ``discontinuity_flag_heads``.
 
-Return two ``int`` flag Tiles, heads first and tails second. Use a structured
-binding. All run boundaries are local to the input Tile.
-
-See :doc:`/tile/cpp/primitives/exchange_shuffle` and
-:doc:`/tile/cpp/primitives/adjacent_discontinuity` for examples and boundaries.
-
-.. cpp:struct:: template<typename... Options> discontinuity_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct discontinuity_policy;
-
-An empty policy. Use ``discontinuity_policy<>``; supplying any option is a compile-time error.
+   The result holds two tiles, the head flags and then the tail flags, and a
+   structured binding names them:
+   ``auto [heads, tails] = discontinuity_flag_heads_and_tails(input);``.
+   Each holds what its own function returns for the same tile.
 
 .. cpp:struct:: template<typename... Options> adjacent_difference_policy
-   :no-typesetting:
 
-.. code-block:: cpp
+   An empty policy, written ``adjacent_difference_policy<>``. It has no
+   options, and a difference is the same with or without it. A policy
+   written with a template argument does not compile.
 
-   template <typename... Options> struct adjacent_difference_policy;
+.. cpp:struct:: template<typename... Options> discontinuity_policy
 
-An empty policy. Use ``adjacent_difference_policy<>``; supplying any option is a
-compile-time error.
+   An empty policy, written ``discontinuity_policy<>``. It has no options,
+   and the flags are the same with or without it. A policy written with a
+   template argument does not compile.
 
 .. cpp:type:: template<size_t N> discontinuity_pair_result = cte::multi_outputs<ct::tile<int, ct::shape<N>>, ct::tile<int, ct::shape<N>>>
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <size_t N>
-   using discontinuity_pair_result =
-       cte::multi_outputs<ct::tile<int, ct::shape<N>>,
-                          ct::tile<int, ct::shape<N>>>;
-
-Head flags, then tail flags.
+   What ``discontinuity_flag_heads_and_tails`` returns: the head flags, then
+   the tail flags.
 
 Histogram and decoding
 ----------------------

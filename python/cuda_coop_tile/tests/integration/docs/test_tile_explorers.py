@@ -730,7 +730,249 @@ def tile_reference_topk(keys, k, largest, valid):
 
 # -- Adjacent difference and discontinuity ------------------------------------
 
-# The adjacent_discontinuity model tests go here.
+
+def test_reference_adjacent_discontinuity_matches_hand_computed_values() -> (
+    None
+):
+    from ...support import tile_reference
+
+    left = tile_reference.adjacent_difference_subtract_left
+    right = tile_reference.adjacent_difference_subtract_right
+    heads = tile_reference.discontinuity_flag_heads
+    tails = tile_reference.discontinuity_flag_tails
+    both = tile_reference.discontinuity_flag_heads_and_tails
+
+    runs = [2, 2, 5, 5, 5, 1, 4, 4]
+    assert left(runs) == [2, 0, 3, 0, 0, -4, 3, 0]
+    assert right(runs) == [0, -3, 0, 0, 4, -3, 0, 4]
+    assert heads(runs) == [1, 0, 1, 0, 0, 1, 1, 0]
+    assert tails(runs) == [0, 1, 0, 0, 1, 1, 0, 1]
+    assert both(runs) == (heads(runs), tails(runs))
+    # The running sum of the head flags numbers the runs from 1.
+    run_ids = tile_reference.scan(heads(runs), inclusive=True)
+    assert run_ids == [1, 1, 2, 2, 2, 3, 4, 4]
+
+    distinct = [3, 1, 4, 1, 5, 9, 2, 6]
+    assert left(distinct) == [3, -2, 3, -3, 4, 4, -7, 4]
+    assert right(distinct) == [2, -3, 3, -4, -4, 7, -4, 6]
+    assert both(distinct) == ([1] * 8, [1] * 8)
+
+    # A tile is taken on its own. These are the halves of ``runs``, which
+    # split its three 5s.
+    assert left(runs[4:]) == [5, -4, 3, 0]
+    assert right(runs[:4]) == [0, -3, 0, 5]
+    assert heads(runs[4:]) == [1, 1, 1, 0]
+    assert tails(runs[:4]) == [0, 1, 0, 1]
+
+    # One run: only its ends are flagged, and each difference keeps the
+    # value at one end.
+    same = [7, 7, 7, 7]
+    assert left(same) == [7, 0, 0, 0]
+    assert right(same) == [0, 0, 0, 7]
+    assert both(same) == ([1, 0, 0, 0], [0, 0, 0, 1])
+    assert left([9]) == right([9]) == [9]
+    assert both([9]) == ([1], [1])
+
+    # A NaN differs from every value, itself included, and -0.0 equals 0.0.
+    nan, inf = float("nan"), float("inf")
+    floats = [0.0, -0.0, nan, nan, 1.0, 1.0, inf, inf, -inf, 2.0]
+    assert heads(floats) == [1, 0, 1, 1, 1, 0, 1, 0, 1, 1]
+    assert tails(floats) == [0, 1, 1, 1, 0, 1, 0, 1, 1, 1]
+    assert [str(difference) for difference in left(floats)] == [
+        "0.0",
+        "-0.0",
+        "nan",
+        "nan",
+        "nan",
+        "0.0",
+        "inf",
+        "nan",
+        "-inf",
+        "inf",
+    ]
+
+
+def _check_neighbor_cell(
+    cell, row, function, index, tile, tiles, size, frame
+) -> None:
+    """One result cell of the Adjacent difference and discontinuity explorer.
+
+    Its sources are the positions it was computed from, in its own tile, and
+    its sentence states the numbers drawn at those positions.
+    """
+    start = tile * size
+    drawn = [value["v"] for value in frame["values"]]
+    where = f"In block {tile}, " if tiles > 1 else ""
+    own = f"{where}{row}[{index}] is {cell['v']}: "
+    assert cell["e"].startswith(own), cell["e"]
+    said = cell["e"].removeprefix(own)
+    sources = [tuple(source) for source in cell.get("u", [])]
+    # Every row draws a position in the color of the value above it.
+    assert cell["c"] == frame["values"][start + index]["c"]
+
+    if row == "run_ids":
+        flags = [frame["heads"][start + p]["v"] for p in range(index + 1)]
+        assert sources == [("heads", start + p) for p in range(index + 1)]
+        assert cell["v"] == sum(flags)
+        if index:
+            assert said.startswith(" + ".join(map(str, flags)) + ", "), said
+            assert f"Position {index} is in run {cell['v']} of" in said, said
+        else:
+            assert said.startswith("heads[0]. ") and "first run" in said, said
+        return
+
+    # A difference and a head flag look at the value before a position.
+    before = row == "heads" or function.endswith("_left")
+    neighbor = index - 1 if before else index + 1
+    flag = row != "differences"
+    if flag:
+        assert ("begins" if row == "heads" else "ends") in said, said
+        # Only a zero is muted.
+        assert cell.get("m", False) == (cell["v"] == 0)
+    if 0 <= neighbor < size:
+        value, other = drawn[start + index], drawn[start + neighbor]
+        assert sources == sorted(
+            [("values", start + index), ("values", start + neighbor)]
+        )
+        if not flag:
+            assert cell["v"] == value - other
+            assert said == (
+                f"values[{index}] - values[{neighbor}] = {value} - {other}."
+            )
+        elif cell["v"]:
+            assert value != other
+            assert said.startswith(
+                f"values[{index}] is {value} and values[{neighbor}] is {other},"
+            ), said
+            assert said.endswith(f"at position {index}."), said
+        else:
+            assert value == other
+            assert said.startswith(
+                f"values[{index}] and values[{neighbor}] are both {value}, "
+                "so no run "
+            ), said
+            assert said.endswith(f"at position {index}."), said
+        return
+
+    # The first or the last position of a tile: nothing in the tile to
+    # subtract or compare.
+    if flag:
+        assert cell["v"] == 1 and not sources
+    else:
+        assert cell["v"] == drawn[start + index]
+        assert sources == [("values", start + index)]
+        assert said.startswith(f"values[{index}] itself. "), said
+    beside = start + neighbor
+    if 0 <= beside < len(drawn):
+        # The neighboring tile holds a value there, and the sentence names it.
+        meets = "ends" if before else "begins"
+        other_tile = tile - 1 if before else tile + 1
+        assert (
+            f"The value {drawn[beside]} that {meets} block {other_tile} is in "
+            "another tile" in said
+        ), said
+    else:
+        word = "before" if before else "after"
+        assert f"o value comes {word} position {index}" in said, said
+
+
+def test_adjacent_discontinuity_explorer_draws_what_the_model_returns() -> None:
+    """Every case draws the model's results for each tile on its own."""
+    from ...support import tile_reference
+
+    reference = {
+        (
+            "adjacent_difference_subtract_left",
+            "differences",
+        ): tile_reference.adjacent_difference_subtract_left,
+        (
+            "adjacent_difference_subtract_right",
+            "differences",
+        ): tile_reference.adjacent_difference_subtract_right,
+        (
+            "discontinuity_flag_heads",
+            "heads",
+        ): tile_reference.discontinuity_flag_heads,
+        ("discontinuity_flag_heads", "run_ids"): lambda part: (
+            tile_reference.scan(
+                tile_reference.discontinuity_flag_heads(part), inclusive=True
+            )
+        ),
+        (
+            "discontinuity_flag_tails",
+            "tails",
+        ): tile_reference.discontinuity_flag_tails,
+        ("discontinuity_flag_heads_and_tails", "heads"): lambda part: (
+            tile_reference.discontinuity_flag_heads_and_tails(part)[0]
+        ),
+        ("discontinuity_flag_heads_and_tails", "tails"): lambda part: (
+            tile_reference.discontinuity_flag_heads_and_tails(part)[1]
+        ),
+    }
+    table = cases.adjacent_discontinuity_table()
+    seen = set()
+    for function in cases.ADJACENT_DISCONTINUITY_FUNCTIONS:
+        for settings in cases.settings_of(table, function):
+            values, tiles, rows = cases._adjacent_discontinuity_options(
+                function, settings
+            )
+            case = table["cases"][cases.case_key(function, settings)]
+            frame = case["frames"][0]["cells"]
+            assert [row["id"] for row in case["rows"]] == ["values", *rows]
+            assert [cell["v"] for cell in frame["values"]] == values
+            size = len(values) // tiles
+            for row in case["rows"]:
+                if tiles == 1:
+                    assert "addresses" not in row and "groups" not in row
+                    continue
+                assert row["addresses"] == [*range(size)] * tiles
+                assert [group["label"] for group in row["groups"]] == [
+                    f"block {tile}" for tile in range(tiles)
+                ]
+            runs = 0
+            for tile in range(tiles):
+                start = tile * size
+                part = values[start : start + size]
+                # A new color starts with each run of each tile.
+                heads = tile_reference.discontinuity_flag_heads(part)
+                for index, head in enumerate(heads):
+                    runs += head
+                    color = frame["values"][start + index]["c"]
+                    assert color == (runs - 1) % 8
+                for row in rows:
+                    expected = reference[function, row](part)
+                    for index in range(size):
+                        cell = frame[row][start + index]
+                        assert cell["v"] == expected[index], (settings, row)
+                        _check_neighbor_cell(
+                            cell, row, function, index, tile, tiles, size, frame
+                        )
+                    seen.add((function, row))
+            for row in rows:
+                drawn = ", ".join(str(cell["v"]) for cell in frame[row])
+                assert f"{row}: {drawn}." in case["summary"], settings
+            # The call lines declare the rows that are drawn.
+            names = [row for row in rows if row != "run_ids"]
+            declared = f"[{', '.join(names)}]" if len(names) > 1 else names[0]
+            python, cpp = (line["text"].split("\n") for line in case["call"])
+            assert python[0] == f"{', '.join(names)} = coop.{function}(values)"
+            assert cpp[0] == f"auto {declared} = coop::{function}(values);"
+            # Numbering the runs is a second call, on a second line.
+            second = (
+                [
+                    "run_ids = coop.inclusive_sum(heads)",
+                    "auto run_ids = coop::inclusive_sum(heads);",
+                ]
+                if "run_ids" in rows
+                else []
+            )
+            assert python[1:] + cpp[1:] == second, settings
+    assert seen == reference.keys()
+
+    # A button shows the whole name of its function. The name may only hold
+    # zero-width spaces, where a narrow button breaks the line.
+    for function in table["functions"]:
+        assert function["label"].replace("\u200b", "") == function["id"]
 
 
 # -- Histogram ----------------------------------------------------------------
