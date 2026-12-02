@@ -77,7 +77,9 @@ _API_VISUALIZATIONS = {
 
 # Tile explorers draw logical positions and values. Each name maps to its
 # generated case table. One helper script registers every table on the page.
-_TILE_EXPLORERS = {}
+_TILE_EXPLORERS = {
+    "tile-scan": "coop-tile-scan.cases.js",
+}
 _TILE_HELPER = "coop-tile.js"
 
 # The primitive page that shows each cuda.coop.tile function. A family is
