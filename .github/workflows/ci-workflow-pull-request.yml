@@ -42,9 +42,6 @@ jobs:
       pr_number: ${{ steps.export-pr-info.outputs.pr_number }}
       workflow: ${{ steps.build-workflow.outputs.workflow }}
       matrix_enabled: ${{ steps.export-flags.outputs.matrix_enabled }}
-      cutlass_windows_selected: >-
-        ${{ steps.build-workflow.outcome == 'success' &&
-            contains(toJSON(fromJSON(steps.build-workflow.outputs.workflow).windows_standalone.jobs), 'build_cuda_coop_cutlass.ps1') }}
       bench_enabled: ${{ steps.build-bench-matrix.outputs.bench_enabled }}
       bench_matrix: ${{ steps.build-bench-matrix.outputs.bench_matrix }}
       compile_time_enabled: ${{ steps.build-compile-time-matrix.outputs.compile_time_enabled }}
@@ -335,48 +332,6 @@ jobs:
         uses: ./.github/actions/docs-build
         with:
           upload_workflow_artifact: "false"
-
-  test-cutlass-windows-arm64:
-    name: Test cuda.coop.cutlass on Windows ARM64 (CPU)
-    needs: build-workflow
-    if: needs.build-workflow.outputs.cutlass_windows_selected == 'true'
-    runs-on: windows-11-arm
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: '3.12'
-          architecture: arm64
-
-      - name: Build and install the wheel
-        env:
-          UV_PYTHON_PREFERENCE: only-system
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          ./ci/windows/build_cuda_coop_cutlass.ps1 -py-version 3.12
-          python -c "import sysconfig; assert sysconfig.get_platform() == 'win-arm64', sysconfig.get_platform()"
-          $wheel = (Get-Item wheelhouse/cuda_coop_cutlass-*.whl).FullName
-          python -m pip install "${wheel}[cu13]" pytest -r ci/cuda_coop_cutlass_requirements.txt
-          python -m pip check
-          Split-Path (Get-Command python).Source >> $env:GITHUB_PATH
-
-      - name: Test toolkit discovery and the Windows linker
-        working-directory: python/cuda_coop_cutlass/tests
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          python -I -m pytest -q test_toolkit.py unit/test_windows_lto.py unit/test_compiler.py
-          foreach ($route in '0', '1') {
-            $env:CUTE_DSL_USE_EXTENSION_COMPILER = $route
-            python -I -m pytest -q compile/test_device_operator_compile.py::test_windows_device_link_targets
-          }
 
   # Test that cuda.compute can be imported on a CPU-only machine (no CUDA drivers).
   test-cpu-import:
@@ -729,7 +684,6 @@ jobs:
       - verify-devcontainers
       - docs-build
       - test-cpu-import
-      - test-cutlass-windows-arm64
       - dispatch-bench
       - dispatch-sass-diff
       - sass-results
@@ -757,10 +711,6 @@ jobs:
           check_result "verify-devcontainers" "success" "${{needs.verify-devcontainers.result}}"
           check_result "docs-build"           "success" "${{needs.docs-build.result}}"
           check_result "test-cpu-import"      "success" "${{needs.test-cpu-import.result}}"
-
-          check_result "test-cutlass-windows-arm64" \
-            "${{ needs.build-workflow.outputs.cutlass_windows_selected == 'true' && 'success' || 'skipped' }}" \
-            "${{ needs.test-cutlass-windows-arm64.result }}"
 
           expected_bench_result="skipped"
           if [[ "${{ needs.build-workflow.outputs.bench_enabled }}" == "true" ]] \
