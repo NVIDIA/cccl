@@ -84,16 +84,19 @@ Build-time CMake variables
 
 ``CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE``
    Defaults to ``ON``. Installs the private CCCL header and CMake-package
-   bundle into the wheel.
+   bundle into the wheel. Source distributions always include the bundle
+   inputs and their source revision.
 
 ``CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE``
    Defaults to ``OFF``. Allows a Git-worktree bundle when selected inputs are
-   changed or ``git status`` cannot verify them, and records its source
-   revision as ``unknown``.
+   modified or Git cannot verify them, and records its source revision as
+   ``unknown``. Git cannot verify the contents behind tracked symbolic links
+   or inputs marked ``assume-unchanged`` or ``skip-worktree``.
 
 ``CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION``
-   Defaults to empty. Supplies the revision token recorded instead of deriving
-   it from Git. A dirty or unverifiable Git worktree still records ``unknown``.
+   Defaults to empty. In a Git checkout, an explicit value must match the
+   full ``HEAD`` commit. For source archives, it supplies the revision token
+   to record. Allowing a dirty or unverifiable checkout records ``unknown``.
 
 Compilation and headers
 -----------------------
