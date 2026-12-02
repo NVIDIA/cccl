@@ -14,20 +14,9 @@ language references. Links to CUB describe the underlying primitives.
 Prefixes and reduction
 ----------------------
 
-The :doc:`Scan page </tile/primitives/scan>` has the scan figure and an
+The :doc:`Scan page </tile/primitives/scan>` and the
+:doc:`Reduce page </tile/primitives/reduce>` each have a figure and an
 explorer.
-
-.. figure:: reduce.svg
-   :alt: Sum, minimum, maximum, and product broadcast over the entire output.
-
-   Python ``broadcast=True`` and C++ reductions without an axis repeat the
-   aggregate at every input position. Python reductions return only the
-   aggregates by default; C++ axis overloads preserve rank with an extent of
-   one on the reduced axis. See :doc:`Python </tile/python/primitives/reduce>` and
-   :doc:`C++ </tile/cpp/primitives/reduce>`.
-   Depending on the reduction shape, the provider can use
-   :cpp:class:`cub::WarpReduceBatched`, :cpp:class:`cub::WarpReduce`,
-   or :cpp:class:`cub::BlockReduce`.
 
 Movement and neighbors
 ----------------------

@@ -384,65 +384,105 @@ def reduce(
     methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> Tile:
-    """Reduce Tile axes with a built-in CUB operation.
+    """Combine the values of a tile into one result, or one result for each row.
+
+    ``binary_op`` names the operation, a sum by default. ``axis`` chooses
+    what is combined: the whole tile by default, or the values along one or
+    more axes, which leaves a result for each position of the other axes.
+    :func:`~cuda.coop.tile.sum` is the same call with addition. Every option
+    is a Python value, fixed when the kernel is compiled.
 
     Parameters
     ----------
     value : Tile
-        Numeric input Tile. Boolean addition accumulates in ``int32``.
+        A tile of any rank, in any of the twelve numeric element types of
+        :mod:`cuda.coop.tile`. Addition also takes a tile of ``bool`` and
+        counts its true values as ``int32``. The size of the tile is
+        independent of the kernel's thread count.
     axis : int or tuple of int, optional
-        Compile-time axes to reduce. ``None`` reduces all elements; negative
-        axes count from the end. An empty tuple leaves the values unchanged.
-    keepdims : bool
-        Retain reduced axes with extent one. Defaults to ``False``.
-    binary_op : str
-        Compile-time ``"+"`` (default) or ``"sum"`` for addition, ``"*"``,
-        ``"min"``, ``"max"``,
-        ``"&"``, ``"|"``, or ``"^"``. Bitwise operations require integers;
-        Python callbacks are unsupported.
-    algorithm : str
-        Compile-time ``"raking_commutative_only"``, ``"raking"``, or
-        ``"warp_reductions"``. The first requires a commutative operation.
-        Defaults to ``"warp_reductions"``.
-    methods : tuple or None
-        Compile-time options for ``binary_op`` and ``algorithm``.
-    broadcast : bool
-        Broadcast aggregates back to the input shape when ``True``.
-        Defaults to ``False``.
+        The axis or axes to combine along. Left out or ``None``, the whole
+        tile is combined. A negative axis counts from the last one. An empty
+        tuple combines nothing and returns the values of ``value``.
+    keepdims : bool, optional
+        ``True`` keeps each combined axis in the result, with extent one.
+        ``False``, the default, drops it.
+    binary_op : str, optional
+        ``"+"`` (the default), ``"*"``, ``"min"``, ``"max"``, ``"&"``,
+        ``"|"`` or ``"^"``. The three bitwise operations need an integer
+        element type. ``"sum"``, ``"mul"``, ``"multiplies"``, ``"bit_and"``,
+        ``"bit_or"`` and ``"bit_xor"`` are longer names for the same
+        operations. Pass it by keyword: the second positional argument is
+        ``axis``.
+    algorithm : str, optional
+        ``"warp_reductions"``, the default, computes each result on one warp
+        with ``cub::WarpReduce``. ``"raking"`` and
+        ``"raking_commutative_only"`` use ``cub::BlockReduce`` on all the
+        threads of the kernel.
+    methods : tuple, optional
+        ``binary_op`` and ``algorithm`` as a tuple of names and values.
+    broadcast : bool, optional
+        ``True`` returns a tile with the shape of ``value`` that repeats each
+        result along the combined axes. ``keepdims`` then changes nothing.
 
     Returns
     -------
     Tile
-        The reduced shape, or the retained dimensions when ``keepdims=True``.
-        An all-element reduction returns a rank-zero Tile, not shape ``(1,)``.
-        Accumulation and output preserve the input dtype except boolean sums,
-        which use ``int32``.
+        A new tile with the element type of ``value``, or ``int32`` for a sum
+        of ``bool``. Every position is defined, and ``value`` keeps its
+        values. For a tile of shape ``(8, 128)``:
+
+        ========================================  ============
+        Call                                      Result shape
+        ========================================  ============
+        ``reduce(value)``                         ``()``
+        ``reduce(value, keepdims=True)``          ``(1, 1)``
+        ``reduce(value, axis=1)``                 ``(8,)``
+        ``reduce(value, axis=1, keepdims=True)``  ``(8, 1)``
+        ``reduce(value, axis=0)``                 ``(128,)``
+        ``reduce(value, axis=0, keepdims=True)``  ``(1, 128)``
+        Any of these with ``broadcast=True``      ``(8, 128)``
+        ========================================  ============
+
+        A result of shape ``()`` is one value. ``ct.store`` writes it to one
+        position of an array, and in an expression it combines with every
+        value of another tile.
 
     Notes
     -----
-    For valid Tile shapes, the number of elements reduced into each result
-    must be 1, 2, 4, 8, 16 or a positive multiple of 32.
-    Independent rows are batched through native provider invocations.
-    ``warp_reductions`` uses CUB WarpReduce or WarpReduceBatched; explicit
-    raking algorithms use CUB BlockReduce. Floating-point evaluation order
-    can differ from ``cuda.tile.sum``; bitwise equality is not guaranteed.
-    Rounding-mode and flush-to-zero options are unsupported.
-    Min/max preserve CUB comparison behavior, including operand-order-sensitive
-    NaN and signed-zero ties; they do not implement ``cuda.tile.min``/``max``
-    NaN controls.
+    Results are computed in the element type of ``value``. No wider type is
+    used along the way, so choose an element type wide enough for the
+    largest result.
+
+    On a floating-point tile the last bits of a sum or a product can differ
+    from a sequential loop, from ``ct.sum`` and between algorithms. A sum
+    follows floating-point addition, so a NaN in the tile gives NaN.
+    ``"min"`` and ``"max"`` compare two values at a time and keep the first
+    when neither is smaller. The result for a tile that holds a NaN, or both
+    ``+0.0`` and ``-0.0``, therefore depends on where those values are.
+
+    ``axis`` and ``keepdims`` mean what they mean for ``ct.sum``, and both
+    functions sum ``bool`` as ``int32``. The rounding and NaN options of
+    ``ct.sum``, ``ct.min`` and ``ct.max`` (``rounding_mode``,
+    ``flush_to_zero`` and ``propagate_nan``) have no counterpart here.
+
+    See Also
+    --------
+    :cpp:class:`cub::WarpReduce`
+        The CUB class behind the default algorithm.
+    :cpp:class:`cub::BlockReduce`
+        The CUB class behind the two raking algorithms.
 
     Examples
     --------
-    Shift values using their reduced minimum in a ``cuda.tile`` kernel:
+    ``values`` is a tile loaded in a ``cuda.tile`` kernel, and ``matrix`` is
+    a tile of shape ``(8, 128)``:
 
     .. code-block:: python
 
         minimum = coop.reduce(values, binary_op="min")
-        shifted = values - minimum
-
-    See Also
-    --------
-    sum
+        row_minimum = coop.reduce(
+            matrix, axis=1, keepdims=True, binary_op="min", algorithm="raking"
+        )
     """
 
     return value
@@ -459,56 +499,60 @@ def sum(
     methods: _Methods | None = None,
     broadcast: bool = False,
 ) -> Tile:
-    """Sum Tile axes with native CUB reductions.
+    """Sum the values of a tile, or of each row.
+
+    The same as :func:`~cuda.coop.tile.reduce` with addition: one sum for the
+    whole tile by default, or a sum along the axes that ``axis`` names.
 
     Parameters
     ----------
     value : Tile
-        Numeric input Tile. Boolean addition accumulates in ``int32``.
+        The tile to sum, of any rank. A tile of ``bool`` is summed as
+        ``int32``.
     axis : int or tuple of int, optional
-        Compile-time axes to reduce. ``None`` reduces all elements; negative
-        axes count from the end. An empty tuple leaves the values unchanged.
-    keepdims : bool
-        Retain reduced axes with extent one. Defaults to ``False``.
-    algorithm : str
-        Compile-time ``"raking_commutative_only"``, ``"raking"``, or
-        ``"warp_reductions"``. Defaults to ``"warp_reductions"``.
-    methods : tuple or None
-        Compile-time ``algorithm`` option.
-    broadcast : bool
-        Broadcast aggregates back to the input shape when ``True``.
-        Defaults to ``False``.
+        The axis or axes to sum along. Left out or ``None``, the whole tile
+        is summed.
+    keepdims : bool, optional
+        ``True`` keeps each summed axis in the result, with extent one.
+    algorithm : str, optional
+        ``"warp_reductions"``, the default, ``"raking"`` or
+        ``"raking_commutative_only"``.
+    methods : tuple, optional
+        ``algorithm`` as a tuple of a name and a value.
+    broadcast : bool, optional
+        ``True`` returns a tile with the shape of ``value`` that repeats each
+        sum along the summed axes.
 
     Returns
     -------
     Tile
-        The reduced shape, or the retained dimensions when ``keepdims=True``.
-        An all-element reduction returns a rank-zero Tile, not shape ``(1,)``.
-        Accumulation and output preserve the input dtype except boolean sums,
-        which use ``int32``.
+        A new tile with the element type of ``value``, or ``int32`` for a
+        tile of ``bool``. Summing the whole tile gives one value, a tile of
+        shape ``()``. Every position is defined, and ``value`` keeps its
+        values.
 
     Notes
     -----
-    For valid Tile shapes, the number of elements reduced into each result
-    must be 1, 2, 4, 8, 16 or a positive multiple of 32.
-    Independent rows are batched through native provider invocations.
-    ``warp_reductions`` uses CUB WarpReduce or WarpReduceBatched; explicit
-    raking algorithms use CUB BlockReduce. Floating-point evaluation order
-    can differ from ``cuda.tile.sum``; bitwise equality is not guaranteed.
-    Rounding-mode and flush-to-zero options are unsupported.
-
-    Examples
-    --------
-    For a floating-point Tile ``values`` with a nonzero sum in a
-    ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        normalized = values / coop.sum(values)
+    :func:`~cuda.coop.tile.reduce` has the rules for each parameter and the
+    shape of every result.
 
     See Also
     --------
-    reduce, inclusive_sum
+    :cpp:class:`cub::WarpReduce`
+        The CUB class behind the default algorithm.
+    :cpp:class:`cub::BlockReduce`
+        The CUB class behind the two raking algorithms.
+
+    Examples
+    --------
+    ``values`` is a tile loaded in a ``cuda.tile`` kernel, and ``matrix`` is
+    a tile of shape ``(8, 128)``:
+
+    .. code-block:: python
+
+        total = coop.sum(values)
+        repeated = coop.sum(values, broadcast=True)
+        row_sums = coop.sum(matrix, axis=1, algorithm="raking")
     """
 
     return value

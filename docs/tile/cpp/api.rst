@@ -29,12 +29,11 @@ view. The family examples use their own names for their tiles.
    * - Variable
      - Contents in the family examples
    * - ``input``
-     - 256 integers for reductions, neighbor comparisons, and Exchange.
+     - 256 integers for neighbor comparisons and Exchange.
    * - ``input128``
      - 128 integers for the rotation in the shuffle example.
    * - ``keys``, ``values``
      - 256 integer keys and 256 associated integer values for sorting or selection.
-       The native reduction example uses ``values`` alone.
    * - ``samples``
      - 256 unsigned bytes for the histogram.
 
@@ -71,12 +70,9 @@ tiles. The element type
 rejected when the kernel is compiled. A call that takes keys and values
 takes two tiles of the same extent.
 
-A tile loaded from a ``partition_view`` has extents that are powers of two.
-Apart from the reductions, a primitive takes a tile whose extent ``N`` is a
-positive multiple of 32, and each entry gives the extents it takes. A
-reduction combines 1, 2, 4, 8, 16 or a positive
-multiple of 32 elements for each result: ``N`` for a call without an axis,
-and the extent of the reduced axis otherwise.
+Every ``ct::tile`` has extents that are powers of two. The reductions take
+tiles of any rank. Every other primitive takes a one-dimensional tile whose
+extent ``N`` is a multiple of 32, and each entry gives the extents it takes.
 
 A kernel has one thread count, and every call in it must accept that count.
 Each entry says what it needs. :doc:`/tile/programming_model` explains how
@@ -86,23 +82,10 @@ Policies and options
 --------------------
 
 ``scan_policy``, ``scan_algorithm`` and ``scan_mode`` are under
-:ref:`Scans <tile-cpp-scan>`.
+:ref:`Scans <tile-cpp-scan>`, and ``reduce_policy`` and ``reduce_algorithm``
+under :ref:`Reductions <tile-cpp-reduce>`.
 
 .. cpp:namespace:: cuda::coop::tile
-
-.. cpp:enum-class:: reduce_algorithm
-
-   .. cpp:enumerator:: raking_commutative_only
-
-      Raking reduction for a commutative operation.
-
-   .. cpp:enumerator:: raking
-
-      Raking reduction.
-
-   .. cpp:enumerator:: warp_reductions
-
-      Warp reduction composition.
 
 .. cpp:enum-class:: radix_smem_config
 
@@ -113,16 +96,6 @@ Policies and options
    .. cpp:enumerator:: eight_byte
 
       Eight-byte shared-memory banks.
-
-.. cpp:struct:: template<reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> reduce_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
-   struct reduce_policy;
-
-Select the reduction algorithm. The default is ``warp_reductions``.
 
 .. cpp:struct:: template<size_t BlockThreads> exchange_policy
    :no-typesetting:
@@ -461,87 +434,126 @@ the kernel receives as an argument:
    ``exclusive_sum(input, scan_policy<scan_algorithm::warp_scans>{})``.
 
 .. _tile-cpp-reduce-declarations:
+.. _tile-cpp-reduce:
 
 Reductions
 ~~~~~~~~~~
 
-.. cpp:function:: template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::tile<T, ct::shape<N>> sum(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> = {}) noexcept
-   :no-typesetting:
+A reduction combines the values of a tile into one result, or into one result
+for each row. The :doc:`Reduce page </tile/primitives/reduce>` shows one in
+an explorer and in a tested kernel. ``sum`` adds, and ``reduce`` takes the
+operation as an argument.
 
-.. code-block:: cpp
+These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
-   template <typename T, size_t N,
-             reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
-   ct::tile<T, ct::shape<N>> sum(ct::tile<T, ct::shape<N>> input,
-                                 reduce_policy<Algorithm> = {}) noexcept;
-
-Return the sum repeated across the input shape, using the input dtype for
-accumulation. ``T`` must be a supported numeric type.
-
-.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::reduction_result_t<ct::tile<T, Shape>, Axis> sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <size_t Axis, typename T, typename Shape,
-             reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
-   ct::reduction_result_t<ct::tile<T, Shape>, Axis>
-   sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept;
-
-Sum along one compile-time axis and retain that dimension with extent one,
-following native C++ Tile conventions. ``Axis`` must be less than the input
-rank. For shape ``ct::shape<8, 128>``, ``sum<1>(input)`` returns shape
-``ct::shape<8, 1>``. A one-dimensional ``sum<0>(input)`` returns shape
-``ct::shape<1>``. Compose calls to reduce several axes; retained dimensions
-keep subsequent axis indices unchanged. Accumulation and output keep ``T``;
-boolean inputs are unsupported.
-
-.. cpp:function:: template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::tile<T, ct::shape<N>> reduce(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> policy = {}) noexcept
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename T, size_t N,
-             reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
-   ct::tile<T, ct::shape<N>>
-   reduce(ct::tile<T, ct::shape<N>> input,
-          reduce_policy<Algorithm> policy = {}) noexcept;
-
-Repeat the aggregate across the input shape. Omitting the operation selects
-addition; otherwise an operation follows ``input``. ``T`` must be numeric and a
-typed operation must match it. Integer bitwise operations additionally require
-integral ``T``.
+.. literalinclude:: ../../../tile/cpp/examples/primitives/reduce.cu
+   :language: cpp
+   :start-after: tile-reduce-calls-begin
+   :end-before: tile-reduce-calls-end
+   :dedent: 2
 
 .. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::reduction_result_t<ct::tile<T, Shape>, Axis> reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Combine the values of a tile along one axis, or the whole of a
+   one-dimensional tile.
 
-   template <size_t Axis, typename T, typename Shape,
-             reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
-   ct::reduction_result_t<ct::tile<T, Shape>, Axis>
-   reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept;
+   .. list-table::
+      :header-rows: 1
+      :widths: 42 58
 
-Reduce along ``Axis`` with the same retained-dimension result as ``sum<Axis>``.
-An optional operation follows ``input``; for example,
-``reduce<1>(input, cuda::minimum<>{})`` computes one minimum per row.
-Axes are nonnegative compile-time indices. Tuple axes and Python's ``keepdims``
-and ``broadcast`` arguments are not C++ parameters.
+      * - Call
+        - What it returns
+      * - ``reduce<Axis>(input, operation)``
+        - One result for each position of the other axes. The result keeps
+          axis ``Axis`` with extent one: for a ``ct::shape<8, 128>`` tile,
+          ``reduce<1>`` returns ``ct::shape<8, 1>`` and ``reduce<0>`` returns
+          ``ct::shape<1, 128>``.
+      * - ``reduce(input, operation)``
+        - For a one-dimensional tile, the result of the whole tile at every
+          position of a tile with the shape of ``input``.
+      * - ``reduce<Axis>(input)``, ``reduce(input)``
+        - Sums: the same as ``sum``.
 
-Both axis and one-dimensional broadcast overloads use the batched provider.
-A 128-element reduction supports four, eight, and sixteen kernel worker warps
-without changing the input shape. Floating evaluation order can change with
-the selected implementation; bitwise equality is not guaranteed.
+   Every form takes a ``reduce_policy`` as its last argument.
 
-Scan and reduction operation overloads accept ``cuda::std::plus<OpT>``,
-``cuda::std::multiplies<OpT>``, ``cuda::minimum<OpT>``,
-``cuda::maximum<OpT>``, ``cuda::std::bit_and<OpT>``,
-``cuda::std::bit_or<OpT>``, and ``cuda::std::bit_xor<OpT>``.
-``OpT`` must be ``void`` or exactly the input element type; bitwise
-operations require integral elements. These are concrete overloads for
-those functors, not an arbitrary callable interface. The optional policy
-is always the last argument. Accumulation stays in the input dtype.
-See :ref:`Scans <tile-cpp-scan>` and :doc:`/tile/cpp/primitives/reduce` for numerical behavior.
+   **input** is a tile of any rank in the forms with an axis, and a
+   one-dimensional tile in the forms without. Its size is independent of
+   the kernel's thread count.
+
+   **Axis** is the first template argument, from 0 to one less than the rank
+   of ``input``. A call reduces one axis. Reduce a result again to reduce
+   another: ``sum<0>(sum<1>(matrix))`` has ``ct::shape<1, 1>``.
+
+   **operation** is an object of ``cuda::std::plus``,
+   ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
+   ``cuda::std::bit_and``, ``cuda::std::bit_or`` or ``cuda::std::bit_xor``,
+   written either as ``cuda::minimum<>{}`` or with the element type, as
+   ``cuda::minimum<T>{}``. Its type selects the operation, and the object is
+   never called. The three bitwise operations need an integer element type.
+
+   The result has the element type of ``input``, and every position is
+   defined. A result with an extent of one combines with the tile it came
+   from, so ``matrix - reduce<1>(matrix, cuda::minimum<>{})`` subtracts each
+   row's minimum from that row.
+
+   Results are computed in ``T``, with no wider type along the way, so
+   choose an element type wide enough for the largest result. On a
+   floating-point tile the last bits of a sum or a product can differ from a
+   sequential loop, from ``ct::sum`` and between algorithms. A sum follows
+   floating-point addition, so a NaN in the tile gives NaN. A minimum or
+   maximum compares two values at a time and keeps the first when neither is
+   smaller. The result for a tile that holds a NaN, or both ``+0.0`` and
+   ``-0.0``, therefore depends on where those values are.
+
+   With CUDA 13.5.37 on SM120, ``sum<1>`` of a tile with eight rows of 64,
+   128 or 256 values, called with the default policy in a kernel with no
+   worker hint, stores outside the kernel's shared memory. Compute Sanitizer
+   reports the stores, and the sums were correct in every run. No store was
+   reported with ``reduce_policy<reduce_algorithm::raking>``, for tiles of
+   2, 4 or 16 rows, or for the 8 by 128 tile with a worker hint of 1 or 8.
+   Pass the raking policy to a call that reduces the rows of a matrix.
+
+   A tile of ``bool``, and an operation other than the seven above, match no
+   overload, and the compiler reports ``no matching function``.
+
+   .. seealso::
+
+      :cpp:class:`cub::WarpReduce`
+         The CUB class behind the default policy.
+
+      :cpp:class:`cub::BlockReduce`
+         The CUB class behind the two raking policies.
+
+.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::reduction_result_t<ct::tile<T, Shape>, Axis> sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
+
+   Sum the values of a tile along one axis, or the whole of a
+   one-dimensional tile.
+
+   ``sum<Axis>(input)`` returns one sum for each position of the other axes
+   and keeps axis ``Axis`` with extent one. ``sum(input)`` takes a
+   one-dimensional tile and returns its sum at every position of a tile with
+   the shape of ``input``. Both forms take a ``reduce_policy`` as their last
+   argument. The rules for each argument are those of ``reduce``.
+
+.. cpp:enum-class:: reduce_algorithm
+
+   .. cpp:enumerator:: warp_reductions
+
+      The default. Each result is computed on one warp with
+      ``cub::WarpReduce``.
+
+   .. cpp:enumerator:: raking
+
+      ``cub::BlockReduce`` on all the threads of the kernel.
+
+   .. cpp:enumerator:: raking_commutative_only
+
+      The variant of ``raking`` that CUB offers for commutative operations.
+
+.. cpp:struct:: template<reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> reduce_policy
+
+   Selects the algorithm of a reduction. Pass one as the last argument:
+   ``sum<1>(matrix, reduce_policy<reduce_algorithm::raking>{})``.
 
 Movement and neighbors
 ----------------------
@@ -1069,7 +1081,6 @@ Decoded values, then relative offsets within their runs.
    :hidden:
    :maxdepth: 1
 
-   primitives/reduce
    primitives/exchange_shuffle
    primitives/adjacent_discontinuity
    primitives/histogram

@@ -13,13 +13,18 @@
 
   const tables = window.CoopTileCases || {};
 
+  // A control's choices follow the function, or the earlier control it names in "by".
+  function selector(control, state) {
+    return control.by ? state[control.by] : state.algorithm;
+  }
+
   function choices(control, state) {
-    const listed = Array.isArray(control.choices) ? control.choices : control.choices[state.algorithm];
+    const listed = Array.isArray(control.choices) ? control.choices : control.choices[selector(control, state)];
     return listed || [{ value: control.default, label: control.default }];
   }
 
   function shown(control, state) {
-    return Array.isArray(control.choices) || state.algorithm in control.choices;
+    return Array.isArray(control.choices) || selector(control, state) in control.choices;
   }
 
   // The key names the function, then each argument shown for it, in order.

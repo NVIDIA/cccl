@@ -16,9 +16,9 @@ elements. Cooperative sum also accepts ``broadcast=True`` to repeat the
 aggregate across the input shape. For a row minimum, retaining the reduced
 axis lets you subtract the minimum from every element in that row.
 
-The :doc:`Python </tile/python/primitives/reduce>` and
-:doc:`C++ </tile/cpp/primitives/reduce>` references compare cooperative
-and native reductions, including precision and NaN handling.
+The :doc:`Reduce page </tile/primitives/reduce>` shows a cooperative and a
+native reduction side by side, and the API references cover precision and
+NaN handling.
 When either operation meets those requirements, time the complete
 kernel on the target GPU.
 

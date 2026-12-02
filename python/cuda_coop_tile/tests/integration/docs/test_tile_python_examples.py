@@ -27,7 +27,6 @@ pytestmark = [
 # A family leaves this tuple in the commit that moves its example into a
 # program under examples/, which tests/integration/examples then runs.
 PRIMITIVES = (
-    "reduce",
     "exchange_shuffle",
     "adjacent_discontinuity",
     "histogram",
@@ -52,7 +51,7 @@ def test_tile_python_documentation_examples(primitive, tmp_path, monkeypatch):
     torch, _, _ = import_e2e_modules()
     page = REPO_ROOT / "docs/tile/python/primitives" / f"{primitive}.rst"
     examples = code_blocks(page, "python")
-    assert len(examples) == (3 if primitive == "reduce" else 1), page
+    assert len(examples) == 1, page
     complete = [block for block in examples if "@ct.kernel" in block["code"]]
     assert len(complete) == 1, page
     source = tmp_path / f"{primitive}_example.py"
@@ -60,58 +59,6 @@ def test_tile_python_documentation_examples(primitive, tmp_path, monkeypatch):
     name = f"_coop_tile_documentation_{primitive}"
     _load_example(source, name, monkeypatch)
     torch.cuda.synchronize()
-
-
-def test_native_reduction_shapes(tmp_path, monkeypatch):
-    configure_e2e_environment(monkeypatch)
-    torch, ct, _ = import_e2e_modules()
-    page = REPO_ROOT / "docs/tile/python/primitives/reduce.rst"
-    examples = [
-        block
-        for block in code_blocks(page, "python")
-        if "total_1d = ct.sum(values, keepdims=True)" in block["code"]
-    ]
-    assert len(examples) == 1, page
-    lines = examples[0]["code"].splitlines()
-    imports = "\n".join(line for line in lines if line.startswith("import "))
-    body = "\n".join(line for line in lines if not line.startswith("import "))
-    source = tmp_path / "native_reduce.py"
-    source.write_text(
-        "# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. "
-        "ALL RIGHTS RESERVED.\n"
-        "# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception\n"
-        + imports
-        + "\n\n@ct.kernel(num_worker_warps=4)\n"
-        "def native_reduce(source, total_out, total_1d_out, repeated_out, "
-        "shifted_out):\n"
-        "    values = ct.load(source, (0,), shape=(256,))\n"
-        + indent(body, "    ")
-        + "\n    ct.store(total_out, (0,), ct.reshape(total, (1,)))\n"
-        "    ct.store(total_1d_out, (0,), total_1d)\n"
-        "    ct.store(repeated_out, (0,), repeated)\n"
-        "    ct.store(shifted_out, (0,), shifted)\n",
-        encoding="utf-8",
-    )
-    module = _load_example(source, "_coop_tile_native_reduce", monkeypatch)
-    data = [(index // 3) % 17 - 8 for index in range(256)]
-    values = torch.tensor(data, dtype=torch.int32, device="cuda")
-    outputs = [
-        torch.empty(size, dtype=torch.int32, device="cuda")
-        for size in (1, 1, 256, 256)
-    ]
-    ct.launch(
-        torch.cuda.current_stream(),
-        (1, 1, 1),
-        module.native_reduce,
-        (values, *outputs),
-    )
-    torch.cuda.synchronize()
-    assert [output.cpu().tolist() for output in outputs] == [
-        [sum(data)],
-        [sum(data)],
-        [sum(data)] * 256,
-        [value - max(data) for value in data],
-    ]
 
 
 def test_tile_python_guide_scan_controls(tmp_path, monkeypatch):

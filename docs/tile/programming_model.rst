@@ -56,29 +56,14 @@ result shape that fits the next operation:
 To subtract each row's sum from its inputs, retain the reduced axis so
 the column lines up with the rows during subtraction. The reduction
 references cover accepted axes, dtype promotion, and floating-point
-behavior in :doc:`Python </tile/python/primitives/reduce>` and
-:doc:`C++ </tile/cpp/primitives/reduce>`.
+behavior in :ref:`Python <tile-python-reduce>` and
+:ref:`C++ <tile-cpp-reduce>`.
 
 Other operations take one-dimensional inputs. Pair sorting returns keys and
 payloads in corresponding positions. Histogram returns one counter per bin.
 Run Length Decode returns the requested number of decoded positions. Its
 input run count and output capacity can differ. The
 :doc:`data-flow diagrams </tile/visualizations/index>` illustrate each result.
-
-.. _tile-multirow-reduction-workaround:
-
-CUDA 13.5 multirow reductions
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-On SM120, CUDA 13.5.37 can generate an out-of-bounds shared-memory store
-when it lays out the results of a multirow warp reduction. This occurs, for
-example, when summing the rows of an ``8 × 128`` float32 tile in C++.
-Compute Sanitizer reports the invalid store even when the kernel returns
-the expected sums in an ordinary run.
-
-For affected row sums, use ``coop.sum(matrix, axis=1, algorithm="raking")``
-in Python. In C++, pass ``coop::reduce_policy<coop::reduce_algorithm::raking>{}``
-as the second argument to ``coop::sum<1>``.
 
 Compile-time choices and runtime controls
 -----------------------------------------

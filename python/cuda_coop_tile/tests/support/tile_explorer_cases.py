@@ -23,13 +23,16 @@ A table describes one family:
     entries link to the page.
 ``controls``
     The arguments a reader can change. ``choices`` is a list when the control
-    applies to every function, or a mapping from function to list.
+    applies to every function, or a mapping from function to list. A control
+    with ``by`` names an earlier control, and its mapping is from that
+    control's value to list.
 ``cases``
     One entry for each function and each combination of the controls shown
     for it. The key joins the function and ``name=value`` pairs with ``|``.
 
-A case lists its ``rows`` of positions and one or more ``frames``, and may
-name the cell that is ``selected`` when the explorer opens. A cell of a frame
+A case lists its ``rows`` of positions and one or more ``frames``. It may
+name the cell that is ``selected`` when the explorer opens and give ``notes``,
+sentences shown under the result. A cell of a frame
 is ``None`` for a position that is not drawn, or a mapping with the value in
 ``v``, the sentence shown when it is selected in ``e``, and any of ``u`` (the
 positions it was computed from), ``f`` (the position it moved from), ``m``
@@ -41,6 +44,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -69,10 +73,15 @@ HEADER = """\
 // Do not edit: change the generator and rerun it.
 """
 
-CAPTION = (
+SCAN_CAPTION = (
     "Eight positions are drawn to keep the picture small. The first kernel "
     "below scans tiles of 256 values. Select a value to inspect it. Arrow "
     "keys move between values."
+)
+REDUCE_CAPTION = (
+    "Eight values are drawn to keep the picture small, and a matrix is drawn "
+    "one row after the other. The first kernel below reduces tiles of 256 "
+    "values. Select a value to inspect it. Arrow keys move between values."
 )
 
 NOT_PASSED = "none"
@@ -90,25 +99,44 @@ def _choice(value, label=None) -> dict[str, str]:
     }
 
 
-def _shown(control: dict, function: str) -> bool:
+def _selector(control: dict, function: str, settings: dict[str, str]) -> str:
+    """What picks a control's choices: an earlier control, or the function."""
+    return settings[control["by"]] if "by" in control else function
+
+
+def _shown(control: dict, function: str, settings: dict[str, str]) -> bool:
+    choices = control["choices"]
     return (
-        isinstance(control["choices"], list) or function in control["choices"]
+        isinstance(choices, list)
+        or _selector(control, function, settings) in choices
     )
 
 
-def _choices(control: dict, function: str) -> list[dict[str, str]]:
+def _choices(
+    control: dict, function: str, settings: dict[str, str]
+) -> list[dict[str, str]]:
     choices = control["choices"]
-    return choices if isinstance(choices, list) else choices[function]
+    if isinstance(choices, list):
+        return choices
+    return choices[_selector(control, function, settings)]
 
 
 def settings_of(table: dict, function: str):
     """Yield every combination of the controls shown for ``function``."""
-    shown = [c for c in table["controls"] if _shown(c, function)]
-    values = [
-        [choice["value"] for choice in _choices(c, function)] for c in shown
-    ]
-    for combination in itertools.product(*values):
-        yield dict(zip((c["id"] for c in shown), combination))
+
+    def extend(settings, remaining):
+        if not remaining:
+            yield settings
+            return
+        control, *rest = remaining
+        if not _shown(control, function, settings):
+            yield from extend(settings, rest)
+            return
+        for choice in _choices(control, function, settings):
+            chosen = {**settings, control["id"]: choice["value"]}
+            yield from extend(chosen, rest)
+
+    yield from extend({}, table["controls"])
 
 
 # -- Scan ---------------------------------------------------------------------
@@ -345,7 +373,7 @@ def scan_table() -> dict:
                 ],
             },
         ],
-        "caption": CAPTION,
+        "caption": SCAN_CAPTION,
         "cases": {},
     }
     for function in SCAN_FUNCTIONS:
@@ -379,10 +407,383 @@ def _scan_kernel(calls: list[str]) -> str:
     return "\n".join([*lines, "}"])
 
 
+# -- Reduce -------------------------------------------------------------------
+
+REDUCE_VALUES = SCAN_VALUES
+REDUCE_SHAPES = {"8": (8,), "2x4": (2, 4)}
+REDUCE_FUNCTIONS = ("sum", "reduce")
+REDUCE_PHRASES = {
+    "+": "sum",
+    "*": "product",
+    "min": "smallest value",
+    "max": "largest value",
+}
+
+
+def _shape_text(shape: tuple[int, ...]) -> str:
+    """A shape as Python writes it: (), (8,) or (2, 4)."""
+    return repr(tuple(shape))
+
+
+def _cpp_shape(shape: tuple[int, ...]) -> str:
+    return f"ct::shape<{', '.join(map(str, shape))}>"
+
+
+def _reduce_options(function: str, settings: dict[str, str]):
+    """The Python values of one setting of the Reduce controls."""
+    shape = REDUCE_SHAPES[settings["shape"]]
+    axis = None if settings["axis"] == NOT_PASSED else int(settings["axis"])
+    return (
+        shape,
+        axis,
+        settings["keepdims"] == "True",
+        settings["broadcast"] == "True",
+        settings.get("binary_op", "+"),
+    )
+
+
+def _reduce_cpp(function: str, settings: dict[str, str]):
+    """The C++ expression for a setting and the shape of its result.
+
+    A C++ call reduces one axis and keeps it with extent one, or repeats the
+    result of a one-dimensional tile. Two axes take two calls, and
+    ``ct::broadcast`` repeats a result across a matrix.
+    """
+    shape, axis, _, broadcast, binary_op = _reduce_options(function, settings)
+    operation = [] if function == "sum" else [SCAN_CPP[binary_op]]
+
+    def call(argument: str, reduced: int | None = None) -> str:
+        template = "" if reduced is None else f"<{reduced}>"
+        arguments = ", ".join([argument, *operation])
+        return f"coop::{function}{template}({arguments})"
+
+    if len(shape) == 1:
+        if broadcast:
+            return call("values"), shape
+        return call("values", 0), (1,)
+    text = "matrix"
+    result = list(shape)
+    for reduced in (1, 0) if axis is None else (axis,):
+        text = call(text, reduced)
+        result[reduced] = 1
+    if broadcast:
+        return f"ct::broadcast({text}, {_cpp_shape(shape)}{{}})", shape
+    return text, tuple(result)
+
+
+def _reduce_calls(function, settings) -> list[dict[str, str]]:
+    shape, axis, keepdims, broadcast, binary_op = _reduce_options(
+        function, settings
+    )
+    python = ["values" if len(shape) == 1 else "matrix"]
+    if axis is not None:
+        python.append(f"axis={axis}")
+    if keepdims:
+        python.append("keepdims=True")
+    if function == "reduce":
+        python.append(f'binary_op="{binary_op}"')
+    if broadcast:
+        python.append("broadcast=True")
+    cpp, _ = _reduce_cpp(function, settings)
+    return [
+        {
+            "language": "Python",
+            "text": f"result = coop.{function}({', '.join(python)})",
+        },
+        {"language": "C++", "text": f"auto result = {cpp};"},
+    ]
+
+
+def _reduce_row(row_id: str, label: str, shape: tuple[int, ...]) -> dict:
+    """One row of positions for a tile of ``shape``.
+
+    A matrix is drawn one row after the other, each in a card. A value with
+    no axes is one position without a number.
+    """
+    row = {
+        "id": row_id,
+        "label": label,
+        "count": math.prod(shape),
+        "align": "start",
+    }
+    if not shape:
+        row["addresses"] = [""]
+    elif len(shape) == 2:
+        rows, columns = shape
+        row["addresses"] = [index % columns for index in range(rows * columns)]
+        row["groups"] = [
+            {"start": r * columns, "count": columns, "label": f"row {r}"}
+            for r in range(rows)
+        ]
+    return row
+
+
+def _cell_name(label: str, index: tuple[int, ...]) -> str:
+    return label + (f"[{', '.join(map(str, index))}]" if index else "")
+
+
+def _reduce_sources(shape, axes, result_shape, full_rank) -> list[list[int]]:
+    """For each result position, the input positions it combines."""
+    kept = [d for d in range(len(shape)) if d not in axes]
+    positions = list(itertools.product(*map(range, shape)))
+    sources = []
+    for index in itertools.product(*map(range, result_shape)):
+        key = tuple(index[d] for d in kept) if full_rank else index
+        sources.append(
+            [
+                flat
+                for flat, position in enumerate(positions)
+                if tuple(position[d] for d in kept) == key
+            ]
+        )
+    return sources
+
+
+def _reduce_detail(shape, axis, keepdims, broadcast, binary_op, result_shape):
+    phrase = REDUCE_PHRASES[binary_op]
+    whole = axis is None or len(shape) == 1
+    if whole:
+        detail = f"The result is the {phrase} of the whole tile."
+        where = "at every position"
+    elif axis == 1:
+        detail = f"Each result is the {phrase} of one row."
+        where = "along its row"
+    else:
+        detail = f"Each result is the {phrase} of one column."
+        where = "down its column"
+    result = _shape_text(result_shape)
+    if broadcast:
+        detail += (
+            f" broadcast=True repeats it {where}, so the result has the "
+            f"shape of the tile, {result}."
+        )
+        if keepdims:
+            detail += " keepdims then changes nothing."
+    elif keepdims:
+        axes = (
+            "both combined axes"
+            if whole and len(shape) == 2
+            else ("the combined axis")
+        )
+        detail += (
+            f" keepdims=True keeps {axes} with extent one, so the result "
+            f"has shape {result}."
+        )
+    elif not result_shape:
+        detail += " It has shape (): one value and no axes."
+    else:
+        detail += f" The result has shape {result}."
+    return detail
+
+
+def _reduce_notes(function, settings, result_shape) -> list[str]:
+    """What a C++ reader needs to know about the C++ call line."""
+    shape, axis, _, broadcast, _ = _reduce_options(function, settings)
+    _, cpp_shape = _reduce_cpp(function, settings)
+    notes = []
+    if len(shape) == 2 and axis is None:
+        notes.append(
+            "A C++ call reduces one axis, so a whole matrix takes two."
+        )
+    if len(shape) == 2 and broadcast:
+        notes.append(
+            "C++ has no broadcast argument: ct::broadcast repeats the "
+            "result across the matrix."
+        )
+    if cpp_shape != result_shape:
+        notes.append(
+            f"The C++ call returns {_cpp_shape(cpp_shape)}: C++ keeps a "
+            "combined axis with extent one."
+        )
+    return notes
+
+
+def _reduce_case(function: str, settings: dict[str, str]) -> dict:
+    shape, axis, keepdims, broadcast, binary_op = _reduce_options(
+        function, settings
+    )
+    results, result_shape = tile_reference.reduce(
+        REDUCE_VALUES,
+        shape,
+        axis=axis,
+        keepdims=keepdims,
+        broadcast=broadcast,
+        binary_op=binary_op,
+    )
+    axes = tuple(range(len(shape))) if axis is None else (axis,)
+    sources = _reduce_sources(shape, axes, result_shape, keepdims or broadcast)
+    name = "values" if len(shape) == 1 else "matrix"
+    inputs = [
+        {"v": value, "e": f"{_cell_name(name, index)} is {value}."}
+        for value, index in zip(
+            REDUCE_VALUES, itertools.product(*map(range, shape))
+        )
+    ]
+    cells = []
+    for index, result, used in zip(
+        itertools.product(*map(range, result_shape)), results, sources
+    ):
+        terms = [REDUCE_VALUES[position] for position in used]
+        cells.append(
+            {
+                "v": result,
+                "u": [["values", position] for position in used],
+                "e": (
+                    f"{_cell_name('result', index)} is {result}: "
+                    f"{_scan_expression(binary_op, terms)}."
+                ),
+            }
+        )
+    case = {
+        "rows": [
+            _reduce_row("values", name, shape),
+            _reduce_row("result", "result", result_shape),
+        ],
+        "frames": [
+            {
+                "label": "Result",
+                "description": "Select a result to see the values it combines.",
+                "cells": {"values": inputs, "result": cells},
+            }
+        ],
+        "detail": _reduce_detail(
+            shape, axis, keepdims, broadcast, binary_op, result_shape
+        ),
+        "summary": (
+            f"result, shape {_shape_text(result_shape)}: "
+            + ", ".join(str(result) for result in results)
+        ),
+        "call": _reduce_calls(function, settings),
+        "selected": "result:0",
+    }
+    notes = _reduce_notes(function, settings, result_shape)
+    if notes:
+        case["notes"] = notes
+    return case
+
+
+def reduce_table() -> dict:
+    operations = [_choice(name) for name in ("+", "*", "min", "max")]
+    every_axis = _choice(NOT_PASSED, "not passed: the whole tile")
+    switch = [_choice("False"), _choice("True")]
+    table = {
+        "family": "reduce",
+        "title": "Reduce a tile",
+        "eyebrow": "One result for a tile, a row or a column",
+        "default_function": "sum",
+        "reference": ["reduce", "sum"],
+        "functions": [
+            {
+                "id": "sum",
+                "label": "sum",
+                "tag": "The sum of a tile, of each row or of each column",
+            },
+            {
+                "id": "reduce",
+                "label": "reduce",
+                "tag": "A named operation over a tile, a row or a column",
+            },
+        ],
+        "controls": [
+            {
+                "id": "binary_op",
+                "label": "binary_op (compile time)",
+                "default": "min",
+                "choices": {"reduce": operations},
+            },
+            {
+                "id": "shape",
+                "label": "Tile (example data)",
+                "default": "8",
+                "choices": [
+                    _choice("8", "8 values, shape (8,)"),
+                    _choice("2x4", "2 rows of 4 values, shape (2, 4)"),
+                ],
+            },
+            {
+                "id": "axis",
+                "label": "axis (compile time)",
+                "default": NOT_PASSED,
+                "by": "shape",
+                "choices": {
+                    "8": [every_axis, _choice(0)],
+                    "2x4": [
+                        every_axis,
+                        _choice(0, "0: down each column"),
+                        _choice(1, "1: along each row"),
+                    ],
+                },
+            },
+            {
+                "id": "keepdims",
+                "label": "keepdims (compile time)",
+                "default": "False",
+                "choices": switch,
+            },
+            {
+                "id": "broadcast",
+                "label": "broadcast (compile time)",
+                "default": "False",
+                "choices": switch,
+            },
+        ],
+        "caption": REDUCE_CAPTION,
+        "cases": {},
+    }
+    for function in REDUCE_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _reduce_case(
+                function, settings
+            )
+    return table
+
+
+def _reduce_kernel(calls: list[str]) -> str:
+    """A kernel that makes each Reduce call and checks its result shape."""
+    table = reduce_table()
+    shapes = {}
+    for function in REDUCE_FUNCTIONS:
+        for settings in settings_of(table, function):
+            text, shape = _reduce_cpp(function, settings)
+            shapes[f"auto result = {text};"] = shape
+    lines = [
+        "// Store a tile of any shape at the start of an array.",
+        "template <typename T, typename Shape>",
+        "__tile__ void store_flat(ct::tile<T, Shape> value, T* output)",
+        "{",
+        "  using flat = ct::shape<ct::tile_size_v<ct::tile<T, Shape>>>;",
+        "  auto view  = ct::partition_view{ct::tensor_span{output, flat{}}, "
+        "flat{}};",
+        "  view.store(ct::reshape(value, flat{}), 0);",
+        "}",
+        "",
+        "// The calls of the Reduce explorer, on a tile of 8 int and on the",
+        "// same values as a matrix of 2 rows. Each result has the shape the",
+        "// explorer states.",
+        "__tile_global__ void reduce_calls(const int* source, int* results)",
+        "{",
+        "  auto source_span  = ct::tensor_span{source, ct::shape<8>{}};",
+        "  const auto values = ct::partition_view{source_span, "
+        "ct::shape<8>{}}.load(0);",
+        "  const auto matrix = ct::reshape(values, ct::shape<2, 4>{});",
+    ]
+    for index, call in enumerate(calls):
+        expected = f"ct::tile<int, {_cpp_shape(shapes[call])}>"
+        lines += [
+            "  {",
+            f"    {call}",
+            "    static_assert(::cuda::std::is_same_v<decltype(result), "
+            f"{expected}>);",
+            f"    store_flat(result, results + {index * 8});",
+            "  }",
+        ]
+    return "\n".join([*lines, "}"])
+
+
 # -- Files --------------------------------------------------------------------
 
-TABLES = {"scan": scan_table}
-CPP_KERNELS = {"scan": _scan_kernel}
+TABLES = {"scan": scan_table, "reduce": reduce_table}
+CPP_KERNELS = {"scan": _scan_kernel, "reduce": _reduce_kernel}
 
 CPP_HEADER = """\
 // Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
