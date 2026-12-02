@@ -77,18 +77,24 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
-    for platform, floor in (("linux", "1.2.3"), ("win32", "1.6.1")):
-        _base_dependencies(requirements, platform, floor)
+    for platform, os_name, system, floor in (
+        ("linux", "posix", "Linux", "1.2.3"),
+        ("win32", "nt", "Windows", "1.6.1"),
+    ):
+        environment = {
+            "extra": "",
+            "sys_platform": platform,
+            "os_name": os_name,
+            "platform_system": system,
+        }
+        _base_dependencies(requirements, environment, floor)
 
 
 def _base_dependencies(
-    requirements: list[Requirement], platform: str, floor: str
+    requirements: list[Requirement], environment: dict[str, str], floor: str
 ) -> None:
     active = [
-        r
-        for r in requirements
-        if r.marker is None
-        or r.marker.evaluate({"extra": "", "sys_platform": platform})
+        r for r in requirements if r.marker is None or r.marker.evaluate(environment)
     ]
     if sum(canonicalize_name(r.name) == "nvidia-cutlass-dsl" for r in active) != 1:
         raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
@@ -100,7 +106,7 @@ def _base_dependencies(
     # marker-qualified requirements contribute to the effective range.
     if Specifier(f">={floor}") not in set(pathfinder) or floor not in pathfinder:
         raise SystemExit(
-            f"cuda-pathfinder dependency on {platform} must require >={floor}"
+            f"cuda-pathfinder dependency on {environment['sys_platform']} must require >={floor}"
         )
     base = {canonicalize_name(r.name): r for r in active}
     required = {

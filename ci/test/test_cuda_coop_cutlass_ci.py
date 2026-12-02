@@ -17,7 +17,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from packaging.requirements import Requirement
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -123,15 +127,42 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
     assert not workflow
 
 
-def test_windows_pathfinder_floor_rejects_a_single_exclusion():
+@pytest.mark.parametrize(
+    "dependency,replacement,error",
+    [
+        ("cuda-pathfinder>=1.6.1", "cuda-pathfinder!=1.6.0", "dependency on win32"),
+        (
+            "numpy",
+            "numpy; os_name == 'posix'",
+            "Missing standalone dependencies.*numpy",
+        ),
+        (
+            "numpy",
+            "numpy; platform_system == 'Linux'",
+            "Missing standalone dependencies.*numpy",
+        ),
+    ],
+)
+def test_artifact_requires_dependencies_on_both_platforms(
+    dependency, replacement, error
+):
     validator = runpy.run_path(str(ROOT / "ci/validate_cuda_coop_cutlass_artifacts.py"))
-    requirements = [
-        Requirement("nvidia-cutlass-dsl"),
-        Requirement("cuda-pathfinder>=1.2.3"),
-        Requirement("cuda-pathfinder!=1.6.0; sys_platform == 'win32'"),
+    with (ROOT / "python/cuda_coop_cutlass/pyproject.toml").open("rb") as f:
+        project = tomllib.load(f)["project"]
+    fields = [
+        f"Name: {project['name']}",
+        f"Requires-Python: {project['requires-python']}",
+        *(f"Provides-Extra: {extra}" for extra in project["optional-dependencies"]),
+        *(f"Requires-Dist: {req}" for req in project["dependencies"]),
     ]
-    with pytest.raises(SystemExit, match=r"cuda-pathfinder dependency on win32"):
-        validator["_base_dependencies"](requirements, "win32", "1.6.1")
+    metadata = "\n".join(fields)
+    validator["_metadata"](metadata.encode(), None)
+    assert metadata.count(f"Requires-Dist: {dependency}") == 1
+    invalid = metadata.replace(
+        f"Requires-Dist: {dependency}", f"Requires-Dist: {replacement}"
+    )
+    with pytest.raises(SystemExit, match=error):
+        validator["_metadata"](invalid.encode(), None)
 
 
 @pytest.mark.parametrize(
