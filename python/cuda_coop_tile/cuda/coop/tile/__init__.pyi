@@ -13,68 +13,80 @@ kernel:
 
     import cuda.coop.tile as coop
 
+    TILE_ITEMS = 256
+
 
     @ct.kernel
     def offsets_kernel(counts, offsets):
-        tile = ct.bid(0)
-        values = ct.load(counts, index=(tile,), shape=(256,))
+        tile_index = ct.bid(0)
+        values = ct.load(counts, index=(tile_index,), shape=(TILE_ITEMS,))
         sums = coop.exclusive_sum(values)
-        ct.store(offsets, index=(tile,), tile=sums)
+        ct.store(offsets, index=(tile_index,), tile=sums)
 
 Every primitive is called the same way:
 
 * The tiles it reads are passed by position.
-* Its controls follow by keyword.
+* Its options follow by keyword.
 * It returns a new tile, or a pair of tiles, and its inputs keep their values.
 
 A primitive takes the shape and the element type from the tile it is given,
-and both are fixed when the kernel is compiled. The reductions take tiles of
-any rank. Every other primitive takes one-dimensional tiles whose length is a
-multiple of 32. The compiler chooses the threads that run the kernel and
-provides the scratch space each call needs, so a call names neither.
+and both are fixed when the kernel is compiled. ``ct.load`` takes shapes whose
+extents are powers of two. The reductions take tiles of any rank. Every other
+primitive takes one-dimensional tiles whose length is a multiple of 32, and
+each entry gives the lengths it takes, which can depend on the number of
+threads in the kernel.
 
-The element types are ``int8``, ``uint8``, ``int16``, ``uint16``, ``int32``,
-``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``, ``float32`` and
-``float64``. Each entry says which of them it takes.
+The compiler chooses the threads that run the kernel and provides the scratch
+space each call needs. Only the two exchanges pass a thread count,
+``block_threads``.
 
-Controls that select code are Python values, fixed when the kernel is
+The numeric element types are ``int8``, ``uint8``, ``int16``, ``uint16``,
+``int32``, ``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``,
+``float32`` and ``float64``. Each entry says which element types it takes.
+
+Options that select code are Python values, fixed when the kernel is
 compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 ``descending``, and sizes such as ``bins``, ``decoded_items`` and
-``block_threads``. A value such a control cannot take is rejected when the
-kernel is compiled.
+``block_threads``. An unsupported value is rejected when the kernel is
+compiled.
 
-Controls that describe data can also be computed while the kernel runs: a
-scan's ``prefix_value``, ``valid_items`` and ``k`` are examples. Such a
-control takes one of three forms:
+Options that hold a value of the tile, such as a scan's ``prefix_value``, can
+also be computed while the kernel runs. Such an option takes one of three
+forms:
 
-* A Python number. It is checked when the kernel is compiled. For a tile of
-  integers it must be an integer that fits the element type, so ``1.0`` and
-  ``True`` are rejected. For a floating-point tile it can be an integer or a
-  float, and a finite number too large for the element type is rejected.
+* A Python number. It is checked when the kernel is compiled, and ``True`` and
+  ``False`` are rejected. For a tile of integers it must be an integer that
+  fits the element type, so ``1.0`` is rejected. For a floating-point tile it
+  can be an integer or a float, and a finite number too large for the element
+  type is rejected.
 * A value the kernel computes or receives as an argument. It is converted to
-  the type the control needs, without a check.
+  the element type of the tile, and its value is not checked.
 * A tile of one element, converted the same way.
 
-Each entry says which forms its controls take, and what a runtime value
-outside the range it gives does.
+Counts and positions, such as ``valid_items``, ``k`` and ``begin_bit``, are
+integers in every form: a Python integer, or a runtime value with an integer
+type, which is converted to a signed 32-bit integer.
 
-``methods`` passes controls as a flat tuple of names and values. The tuple
-is a Python value, fixed when the kernel is compiled:
+Each entry says which forms its options take and the range a runtime value
+must stay in. Where a primitive checks that range in the kernel, a value
+outside it stops the kernel with a trap.
+
+``methods`` passes options as a flat tuple of names and values. The tuple is a
+Python value, fixed when the kernel is compiled:
 
 .. code-block:: python
 
     largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
 
-A keyword argument other than ``None`` takes precedence over the same name in
-``methods``, and a name the function does not take is an error. A value
-computed while the kernel runs is passed by keyword, because the tuple holds
-only Python values. Each entry lists the names it takes.
+Keywords are the form to prefer. A keyword that is a Python value other than
+``None`` takes precedence over the same name in ``methods``. A value computed
+while the kernel runs is passed by keyword, because the tuple holds only
+Python values, and the same name in ``methods`` is then an error. A name the
+function does not take is an error too. Each entry lists the names it takes.
 
-Importing the package does not load cuTile. The first use of a primitive
-does, and registers the primitives with the cuTile compiler. The functions
-that locate the C++ headers and the TileLib work without cuTile. Compiling a
-kernel needs ``cuda-tile`` and ``cuda-tile-preview`` in versions that match
-this package.
+cuTile is loaded at the first use of a primitive. The functions that locate
+the C++ headers and the TileLib run without it. Compiling a kernel needs
+``cuda-tile`` and ``cuda-tile-preview`` in versions that match this package.
 """
 
 from typing import TypeAlias
@@ -219,13 +231,14 @@ def scan(
     Parameters
     ----------
     value : Tile
-        A one-dimensional tile of ``N`` values, in any of the twelve element
-        types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the number of
-        threads in the kernel. With CUDA 13.5 a kernel has 128 threads, or
-        32 for each worker warp when it is declared with
-        ``num_worker_warps``. So a tile of 256 values needs no declaration,
-        a tile of 64 needs ``@ct.kernel(num_worker_warps=2)`` or ``1``, and
-        a tile of 32 needs ``@ct.kernel(num_worker_warps=1)``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        number of threads in the kernel. With CUDA 13.5 a kernel has 128
+        threads unless it carries a worker hint:
+        ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
+        threads. So a tile of 256 values needs no hint, a tile of 64 needs
+        ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile of 32
+        needs ``num_worker_warps=1``.
     mode : str, optional
         ``"exclusive"``, the default, or ``"inclusive"``. A Python string,
         fixed when the kernel is compiled.
@@ -239,10 +252,10 @@ def scan(
     initial_value : int, float or Tile, optional
         The value an exclusive scan starts from. It is the result at
         position 0, and every later result includes it: with ``"max"`` and
-        an initial value of 10, every result is at least 10. Addition starts
-        from zero when no starting value is given. Every other operation
-        needs ``initial_value`` or ``prefix_value``. Inclusive mode takes
-        ``None``.
+        an initial value of 10, every result is at least 10. An exclusive
+        sum starts from zero when no starting value is given. An exclusive
+        scan with any other operation needs ``initial_value`` or
+        ``prefix_value``. Leave ``initial_value`` out in inclusive mode.
     prefix_value : int, float or Tile, optional
         A value that comes before the first value of the tile. In exclusive
         mode it is the result at position 0, as ``initial_value`` is, and a
@@ -271,15 +284,19 @@ def scan(
     Notes
     -----
     Results are computed in the element type of ``value``. No wider type is
-    used along the way.
+    used along the way, so choose an element type wide enough for the
+    largest result.
 
     On a floating-point tile the last bits of a result can differ from a
     sequential loop, between ``"warp_scans"`` and the two raking algorithms,
-    and between kernels with different numbers of worker warps.
+    between kernels with different numbers of worker warps, and between
+    ``initial_value`` and ``prefix_value``.
 
-    A tile whose length does not fit the kernel's thread count stops
-    ``ct.launch`` with a ``CompilerExecutionError`` that says ``failed to
-    compile Tile IR program``. The message does not name the call.
+    A tile of fewer than 32 values is rejected when the kernel is compiled,
+    with a message that names the function. A longer tile whose length does
+    not fit the kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and that message does not name the call.
 
     See Also
     --------
@@ -319,8 +336,7 @@ def exclusive_scan(
     scan_op : str, optional
         The operation, ``"+"`` by default.
     initial_value : int, float or Tile, optional
-        The starting value. Addition starts from zero without one, and
-        every other operation needs it or ``prefix_value``.
+        The starting value.
     prefix_value : int, float or Tile, optional
         Another way to give the starting value. A call passes at most one
         of the two.

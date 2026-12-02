@@ -23,7 +23,7 @@ loaded integer tile, with ``block_prefix`` supplied by the caller.
 
 The :ref:`Scan reference <tile-python-scan>` describes starting values,
 operation names and algorithms, and the :doc:`Scan page </tile/primitives/scan>`
-shows them in an explorer.
+shows the starting values and operations in an explorer.
 
 **One result per row.** On an ``(8, 128)`` matrix,
 ``coop.sum(matrix, axis=1)`` returns eight sums in a tile of shape ``(8,)``.

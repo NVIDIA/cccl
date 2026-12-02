@@ -19,12 +19,15 @@ def code_blocks(path, language="cpp"):
     """
 
     lines = path.read_text(encoding="utf-8").splitlines()
-    languages = (
-        r"(?:cpp|c\+\+|cuda)" if language == "cpp" else re.escape(language)
-    )
+    languages = {
+        "cpp": r"(?:cpp|c\+\+|cuda)",
+        "python": r"(?:python3?|py)",
+    }.get(language, re.escape(language))
     found = []
     for index, line in enumerate(lines):
-        match = re.fullmatch(rf"( *)\.\. code-block:: {languages}\s*", line)
+        match = re.fullmatch(
+            rf"( *)\.\. (?:code-block|code|sourcecode):: {languages}\s*", line
+        )
         if not match:
             continue
         depth = len(match[1])
