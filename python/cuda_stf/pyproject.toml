@@ -176,6 +176,9 @@ known-first-party = [
 # Make tests/ importable regardless of the invocation directory (matches
 # cuda_cccl; test_examples.py imports examples by dotted module name).
 pythonpath = ["tests"]
+# Fail a test that runs this many seconds, after printing every thread's stack.
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true
 markers = [
   "large: tests requiring large device memory allocations",
 ]

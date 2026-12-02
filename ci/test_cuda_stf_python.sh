@@ -83,5 +83,10 @@ python -m pip install \
 # Run STF tests and examples. Fixed -n 6 (not auto): bound the number of
 # concurrent CUDA contexts on shared runners, matching the other GPU lanes.
 cd "/home/coder/cccl/python/cuda_stf/tests/"
-python -m pytest -n 6 -v stf/
-python -m pytest -n 6 -v test_examples.py
+# Backstop for a hang outside a test. CI only: timeout swallows Ctrl-C.
+limit=()
+if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+  limit=(timeout --verbose 15m)
+fi
+"${limit[@]}" python -m pytest -n 6 -v stf/
+"${limit[@]}" python -m pytest -n 6 -v test_examples.py
