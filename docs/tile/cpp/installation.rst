@@ -2,36 +2,36 @@
 ..
 .. SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+.. _tile-cpp-installation:
+
 Installation
 ============
 
-The C++ frontend consists of ``<cuda/coop/tile.cuh>`` and the shared
-``cuda_coop_tile.tilelib`` provider. Build and install them with CMake;
-a Python package installation is not required.
+The C++ interface is one header, ``<cuda/coop/tile.cuh>``, and the TileLib,
+the file ``cuda_coop_tile.tilelib`` that holds the primitives. CMake builds
+and installs both from the CCCL source tree. No Python package is needed.
 
-Build inputs
+.. _tile-cpp-requirements:
+
+Requirements
 ------------
 
-Use CMake 3.25.2 or newer for C++ consumer and test builds. Building the
-provider or Python package requires CMake 3.21 or newer.
+* A CUDA 13.5 toolkit.
+* CMake 3.21 or later to build and install, and CMake 3.25.2 or later for a
+  project that builds against the installation.
+* A C and a C++ compiler, and Ninja for the commands on this page.
+* The Tile/SIMT interoperation SDK, which is supplied separately.
+* ``cuda-tile-translate``, built from the public `CUDA Tile v13.5.0 release
+  <https://github.com/NVIDIA/cuda-tile/releases/tag/v13.5.0>`_.
 
-Use CUDA 13.5 with Tile/SIMT interoperation support and the separately supplied
-Tile/SIMT interoperation SDK headers and sources. Build ``cuda-tile-translate``
-from the public `CUDA Tile v13.5.0 release
-<https://github.com/NVIDIA/cuda-tile/releases/tag/v13.5.0>`_ matching CUDA 13.5;
-the declaration build requires TileIR bytecode version 13.5.
-Keep these inputs outside this checkout.
-See :doc:`/tile/development` for the native source and declaration build.
+Keep the SDK and ``cuda-tile-translate`` outside the CCCL checkout. A project
+that builds against the installation needs neither.
 
-Relative SDK and translator paths are resolved against the CMake build
-directory first, then against the directory where CMake was invoked.
-CMake caches the absolute path for an explicit ``-D`` setting until you change
-it or remove it with ``-U``. For each input without a cache setting, CMake
-reads the corresponding environment variable on each configure. Use absolute
-paths in the environment so automatic reconfiguration from the build directory
-finds the same inputs.
+Build and install
+-----------------
 
-From the repository root:
+On Windows, do the :ref:`Windows toolkit setup <tile-windows-toolkit-setup>`
+first. Then, from the root of the CCCL repository:
 
 .. code-block:: bash
 
@@ -44,24 +44,15 @@ From the repository root:
    cmake --build build/tile --target cuda_coop_tile_library
    cmake --install build/tile
 
-The SDK inputs are required for building the provider, not for compiling an
-application against the installed headers and TileLib. Keep the installed
-provider and consumer compiler compatible.
+The SDK and the translator can also be named in the environment.
+:ref:`Configuration <tile-configuration-cmake>` lists every variable of the
+build and how a relative path is resolved.
 
-Consume the installation
-------------------------
+Select the toolkit
+------------------
 
-The :doc:`C++ guide <index>` includes a complete CMake consumer. Pass the installation
-prefix through ``CMAKE_PREFIX_PATH`` and select CUDA 13.5's ``nvcc`` explicitly.
-The package exports ``cuda-coop-tile::tile`` and
-``cuda_coop_tile_link(target)``. The helper supplies include paths and Tile
-compiler flags and tracks the TileLib as a compilation dependency.
-
-On Linux, select the CUDA 13.5 toolkit in the shell where you build the
-application. If ``CUDA_COOP_TILE_CUDA_ROOT``, ``CUDA_HOME``, ``CUDA_PATH``,
-or ``CUDA_TOOLKIT_PATH`` names a different toolkit, unset it in that shell.
-The compiler uses ``tileiras`` from the toolkit and loads its ``libnvrtc``
-library when compiling the Tile kernel.
+On Linux, select the CUDA 13.5 toolkit in the shell where you build your
+application:
 
 .. code-block:: bash
 
@@ -69,12 +60,19 @@ library when compiling the Tile kernel.
    export PATH="$CUDA_ROOT/bin:$PATH"
    export LD_LIBRARY_PATH="$CUDA_ROOT/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
+``CUDA_ROOT`` names the toolkit. ``PATH`` puts its ``nvcc`` and its Tile
+compiler, ``tileiras``, first, and ``LD_LIBRARY_PATH`` lets ``tileiras`` load
+the toolkit's NVRTC library. If ``CUDA_COOP_TILE_CUDA_ROOT``, ``CUDA_HOME``,
+``CUDA_PATH`` or ``CUDA_TOOLKIT_PATH`` names another toolkit, unset it in
+that shell. :ref:`Configuration <tile-configuration-toolkit>` explains the
+five variables and what happens when they name different toolkits.
+
 .. _tile-windows-toolkit-setup:
 
-On Windows, add the toolkit's native DLL directory to ``PATH`` before starting
-the build. TileIRAS needs this directory to load the provider's NVRTC dependency
-and its builtins. For a CUDA 13.5 x64 toolkit, use the same PowerShell session
-for setup and compilation:
+On Windows, add the directory of the toolkit's DLLs to ``PATH`` before each
+build, of the TileLib and of your application. The compiler loads NVRTC and
+its builtins from there. For an x64 toolkit, in the PowerShell session that
+runs the build:
 
 .. code-block:: powershell
 
@@ -86,43 +84,30 @@ for setup and compilation:
    $env:PATH = "$cudaDllDir;$env:CUDA_ROOT\bin;$env:PATH"
    & "$env:CUDA_ROOT\bin\nvcc.exe" --version
 
-For native Windows ARM64, use ``bin\arm64`` instead of ``bin\x64``. Keep any
-``CUDA_COOP_TILE_CUDA_ROOT`` override aligned with this selection. Pass the
-same ``nvcc.exe`` path as ``CMAKE_CUDA_COMPILER`` when configuring the consumer
-build; selecting a compiler in CMake does not configure its DLL search path.
-This setup also applies before building the provider from source.
+* On Windows ARM64, use ``bin\arm64`` in place of ``bin\x64``.
+* If ``CUDA_COOP_TILE_CUDA_ROOT`` is set, it must name the same toolkit.
+* Pass the same ``nvcc.exe`` as ``CMAKE_CUDA_COMPILER`` when you configure
+  your project. That choice does not add the DLL directory to ``PATH``, so
+  the block above is still needed.
 
-In the compiler process, the native provider accepts a compiler-created
-toolkit mirror when it refers to the same CUDA include directories and loaded
-NVRTC file. Roots selecting different headers or runtime libraries are rejected.
+Build against the installation
+------------------------------
 
-The Python distribution also bundles the C++ headers, TileLib, and CMake
-package. Applications using that distribution can locate its CMake package
-through the optional
-:ref:`Python host helpers <tile-python-host-api>`.
+The :ref:`C++ guide <tile-cpp-guide>` builds and runs a first program
+against the installation, which is also the check that the installation
+works.
 
-``CUDA_COOP_TILE_LIBRARY_PATH`` can select an exact replacement TileLib.
-The selected file must match the frontend declarations and compiler ABI.
-See :doc:`/tile/interop` for artifact identity and rebuild behavior.
+The package defines the target ``cuda-coop-tile::tile`` and the function
+``cuda_coop_tile_link(target)``, which the guide's CMake project calls. Call
+it on every target that compiles a Tile kernel, after the target has its
+CUDA sources. A target that only links ``cuda-coop-tile::tile`` is not
+recompiled when the TileLib changes.
 
-The provider uses its installed CCCL header bundle by default. To override the
-headers used for its generated CUB implementations, prefer
-``CUDA_COOP_CCCL_ROOT``. Its header resolver uses the first nonempty environment
-variable among ``CUDA_COOP_CCCL_ROOT``, ``CCCL_ROOT``, and ``CCCL_DIR``. Each
-must name a complete CCCL source checkout or a complete header bundle with
-``cub``, ``thrust``, and ``cuda`` directories, directly or under ``include``.
-The provider checks the root markers and reports any missing CCCL header that
-the selected implementation includes directly. If the toolkit include directory
-also contains CCCL, NVRTC can read a missing transitive dependency from that
-directory when an explicit checkout or bundle is incomplete.
+The Python wheel holds the same header, TileLib and CMake package.
+:func:`cuda.coop.tile.get_cmake_dir` returns the directory to pass as
+``cuda-coop-tile_DIR``.
 
-For a conventional CMake installation, ``CCCL_DIR`` can also name
-``<prefix>/lib/cmake/cccl`` (or its ``lib64`` or ``share`` equivalent).
-The provider finds the matching headers under that prefix. The CMake target
-supplies the C++ frontend's include paths separately.
-
-For a top-level CCCL installation, choose a prefix whose include directory
-is separate from the CUDA Toolkit headers. The provider looks for
-``cuda_runtime.h`` and NVRTC in the selected toolkit. If a system prefix
-already mixes toolkit and CCCL headers, set ``CUDA_COOP_CCCL_ROOT`` to a
-separate CCCL checkout or header bundle.
+To build against another TileLib or to compile the primitives with other
+CCCL headers, set the variables under :ref:`The TileLib
+<tile-configuration-tilelib>` and :ref:`The CCCL headers
+<tile-configuration-cccl>` on the Configuration page.
