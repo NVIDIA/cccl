@@ -1154,8 +1154,7 @@ public:
     // pair to tear the node down cleanly. finalize_after_launch handles
     // the no-launch case correctly. This function is noexcept and runs from the destructor, so
     // a failure in either step is reported and the program ends.
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       ensure_prepared_();
     };
     ctx_.pop_epilogue(sump::abort);
@@ -1316,9 +1315,8 @@ private:
         , handle(mv(h))
     {}
 
-    // As in release(), a failing pop_epilogue() is not recoverable, so terminating is the
-    // intended outcome.
-    // NOLINTNEXTLINE(bugprone-exception-escape)
+    // As in release(), a failing pop_epilogue() is not recoverable: it is reported and the
+    // program ends.
     _CCCL_HOST_API ~state()
     {
       // Guard against users who manually called pop_epilogue() on the ctx
@@ -1326,7 +1324,7 @@ private:
       // and pop_epilogue has already run, so we must not call it again.
       if (handle.valid())
       {
-        ctx.pop_epilogue();
+        ctx.pop_epilogue(sump::abort);
       }
     }
 
