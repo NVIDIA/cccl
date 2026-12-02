@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,6 +30,7 @@
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__functional/operations.h>
+#  include <cuda/std/__fwd/span.h>
 #  include <cuda/std/__memory/unique_ptr.h>
 #  include <cuda/std/span>
 
@@ -477,6 +478,22 @@ public:
   for_each_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _CallbackOp __callback_op) const
   {
     __impl_->for_each_async(__stream, __first, __last, __callback_op, ref());
+  }
+
+  //! @brief Copies every stored key to the output range.
+  //!
+  //! @pre The output range can hold every stored key.
+  //! @note Synchronizes the supplied stream.
+  //! @note The output order is implementation-defined and may differ between calls.
+  //! @throws cuda_error if the operation or stream synchronization fails
+  //! @tparam _OutputIt Device-accessible random-access iterator assignable from `key_type`
+  //! @param[in] __stream Stream used for retrieval
+  //! @param[out] __output_begin Beginning of the output range
+  //! @return Iterator past the last written key
+  template <class _OutputIt>
+  [[nodiscard]] _CCCL_HOST_API _OutputIt retrieve_all(::cuda::stream_ref __stream, _OutputIt __output_begin) const
+  {
+    return __impl_->retrieve_all(__stream, __output_begin);
   }
 
   //! @brief Returns the total number of slots.

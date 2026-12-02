@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,6 +25,7 @@
 #include <cub/device/device_reduce.cuh>
 #include <cub/device/device_select.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__cmath/pow2.h>
@@ -38,8 +39,12 @@
 #include <cuda/__launch/launch.h>
 #include <cuda/__memory_resource/allocation_alignment.h>
 #include <cuda/__runtime/api_wrapper.h>
+#include <cuda/__stream/stream_ref.h>
 #include <cuda/__type_traits/is_bitwise_comparable.h>
-#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/__utility/no_init.h>
+#include <cuda/std/__atomic/scopes.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/operations.h>
@@ -53,6 +58,7 @@
 #include <cuda/experimental/__cuco/detail/open_addressing/functors.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/kernels.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/slot_storage_ref.cuh>
+#include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
 #include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 
@@ -248,7 +254,7 @@ public:
   {
     if (empty_key_sentinel() == erased_key_sentinel())
     {
-      _CCCL_THROW(::std::invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
+      _CCCL_THROW_STD(invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
     }
     clear_async(__stream);
   }

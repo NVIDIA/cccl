@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,6 +16,8 @@
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/sort.h>
 #include <thrust/system/detail/generic/select_system.h>
+
+#include <cuda/__nvtx/nvtx.h>
 
 // Include all active backend system implementations (generic, sequential, host and device)
 // IWYU pragma: begin_keep
