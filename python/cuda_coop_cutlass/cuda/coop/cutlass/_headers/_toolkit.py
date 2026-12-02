@@ -225,51 +225,62 @@ def _windows_dll_path(raw_path: str | None, kind: str, root: Path) -> Path:
 
 
 def _validated_windows_dll(
-    raw_path: str | None, name: str, root: Path, headers: tuple[int, int]
-) -> str:
-    path = str(_windows_dll_path(raw_path, name, root))
+    group: tuple[str, ...], name: str, root: Path, headers: tuple[int, int]
+) -> tuple[str, ...]:
+    path = str(_windows_dll_path(group[0], name, root))
     handle = ctypes.CDLL(path)
     if name == "nvrtc":
         _check_nvrtc_header_version(path, headers, _nvrtc_version(path, handle))
-        builtins = Path(path).with_name(
-            f"nvrtc-builtins64_{headers[0]}{headers[1]}.dll"
+        builtins = str(_windows_dll_path(group[1], "NVRTC builtins", root))
+        ctypes.CDLL(builtins)
+        return path, builtins
+    major, minor = _nvjitlink_version(path, handle)
+    if major != 13 or minor < 4:
+        raise RuntimeError(
+            f"CuTe caller LTO-IR requires nvJitLink 13.4 or later "
+            f"in the CUDA 13 series, but {path} reports {major}.{minor}"
         )
-        builtins = _windows_dll_path(str(builtins), "NVRTC builtins", root)
-        ctypes.CDLL(str(builtins))
-    else:
-        major, minor = _nvjitlink_version(path, handle)
-        if major != 13 or minor < 4:
-            raise RuntimeError(
-                f"CuTe caller LTO-IR requires nvJitLink 13.4 or later "
-                f"in the CUDA 13 series, but {path} reports {major}.{minor}"
-            )
-        _check_nvjitlink_header_version(path, headers, (major, minor))
-    return path
+    _check_nvjitlink_header_version(path, headers, (major, minor))
+    return (path,)
 
 
 def _find_windows_compiler_dll(
     name: str,
     root: Path,
     headers: tuple[int, int],
-    candidates: list[str],
+    candidates: list[tuple[str, ...]],
     *,
     exact: bool = False,
-) -> str:
+) -> tuple[str, ...]:
+    groups = [tuple(group) for group in candidates]
     if exact:
-        (path,) = candidates
-        return _validated_windows_dll(path, name, root, headers)
+        (group,) = groups
+        return _validated_windows_dll(group, name, root, headers)
 
     from cuda.pathfinder import load_nvidia_dynamic_lib
 
     try:
-        paths = [load_nvidia_dynamic_lib(name).abs_path, *candidates]
+        raw_path = load_nvidia_dynamic_lib(name).abs_path
+        preferred = _windows_dll_path(raw_path, name, root)
+        # Pathfinder may report a symlink target. Its builtins belong to the
+        # installation directory where we found the pair.
+        group = next(
+            (entry for entry in groups if Path(entry[0]) == preferred), None
+        )
+        if group is None:
+            group = (str(preferred),)
+            if name == "nvrtc":
+                builtins = Path(raw_path).with_name(
+                    f"nvrtc-builtins64_{headers[0]}{headers[1]}.dll"
+                )
+                group += (str(builtins),)
+        groups.insert(0, group)
     except (OSError, RuntimeError):
-        if not candidates:
+        if not groups:
             raise
-        paths = candidates
-    for path in dict.fromkeys(paths):
+    for group in dict.fromkeys(groups):
         try:
-            return _validated_windows_dll(path, name, root, headers)
+            return _validated_windows_dll(group, name, root, headers)
         except (OSError, RuntimeError) as exc:
             failure = exc
     raise failure
@@ -294,12 +305,12 @@ def _probe_windows_compiler_paths() -> None:
 
 def _windows_compiler_paths(
     toolkit_root: Path,
-    candidates: dict[str, list[str]],
+    candidates: dict[str, list[tuple[str, ...]]],
     headers: tuple[int, int],
     wheel_site: Path | None = None,
     *,
     exact: bool = False,
-) -> list[str]:
+) -> list[list[str]]:
     """Scope Pathfinder discovery to the selected installation."""
 
     import cuda.pathfinder
@@ -355,18 +366,18 @@ def _windows_compiler_paths(
 
 def _rooted_windows_candidates(
     root: Path, groups: Iterable[tuple[Path, ...]]
-) -> list[str]:
+) -> list[tuple[str, ...]]:
     """Keep candidate libraries and builtins belonging to this root."""
 
     paths = []
     failure = None
     for group in groups:
         try:
-            library, *_ = [_exact_candidate_path(path, root) for path in group]
+            rooted = tuple(_exact_candidate_path(path, root) for path in group)
         except RuntimeError as exc:
             failure = exc
         else:
-            paths.append(library)
+            paths.append(rooted)
     if not paths and failure is not None:
         raise failure
     return paths
@@ -404,20 +415,17 @@ def _windows_toolkit_candidates(
         selected_nvrtc, selected_linker = _windows_compiler_paths(
             root, {"nvrtc": nvrtc, "nvJitLink": linkers}, headers, wheel_site
         )
-    library = _windows_dll_path(selected_nvrtc, "NVRTC", nvrtc_root)
-    linker = _windows_dll_path(selected_linker, "nvJitLink", linker_root)
-    (builtins_name,) = _nvrtc_builtins_names(*headers)
-    builtins = _windows_dll_path(
-        str(library.with_name(builtins_name)), "NVRTC builtins", nvrtc_root
+    library, builtins = selected_nvrtc
+    pair = (
+        _windows_dll_path(library, "NVRTC", nvrtc_root),
+        _windows_dll_path(builtins, "NVRTC builtins", nvrtc_root),
     )
-    pairs = [(library, builtins)]
-    for path in map(Path, nvrtc):
-        if path != library:
-            pairs.append((path, path.with_name(builtins_name)))
+    (raw_linker,) = selected_linker
+    linker = _windows_dll_path(raw_linker, "nvJitLink", linker_root)
+    pairs = [pair, *((Path(lib), Path(builtins)) for lib, builtins in nvrtc)]
+    ordered_linkers = [linker, *(Path(path) for (path,) in linkers)]
     return _ToolkitRootCandidates(
-        root,
-        tuple(pairs),
-        (linker, *(path for path in map(Path, linkers) if path != linker)),
+        root, tuple(dict.fromkeys(pairs)), tuple(dict.fromkeys(ordered_linkers))
     )
 
 
@@ -463,13 +471,9 @@ def _toolkit_root_candidates(
 
     if claimed is not None:
         ((library, builtins),) = claimed.nvrtc_pairs
-        (builtins_name,) = _nvrtc_builtins_names(major, minor)
-        adjacent = library.with_name(builtins_name)
-        if (
-            not library.is_file()
-            or library.resolve() != library
-            or not adjacent.is_file()
-            or adjacent.resolve() != builtins
+        if any(
+            not path.is_file() or path.resolve() != path
+            for path in (library, builtins)
         ):
             return None, (
                 "previously claimed Windows NVRTC pair is unavailable: "
@@ -592,7 +596,7 @@ def _load_exact_candidate(candidate: Path, *, toolkit_root: Path) -> str:
 
 
 def _can_try_fallback(
-    path: Path,
+    group: tuple[Path, ...],
     component_root: Path,
     name: str,
     version: tuple[int, int],
@@ -603,10 +607,13 @@ def _can_try_fallback(
     if os.name == "nt" and failures:
         try:
             _windows_compiler_paths(
-                component_root, {name: [str(path)]}, version, exact=True
+                component_root,
+                {name: [tuple(map(str, group))]},
+                version,
+                exact=True,
             )
         except RuntimeError as exc:
-            failures.append((path, exc))
+            failures.append((group[0], exc))
             return False
     return True
 
@@ -643,7 +650,7 @@ def _preload_toolkit_root(
     selected_nvrtc: tuple[str, str] | None = None
     for nvrtc, builtins in candidates.nvrtc_pairs:
         if not _can_try_fallback(
-            nvrtc, nvrtc_root, "nvrtc", version, builtins_failures
+            (nvrtc, builtins), nvrtc_root, "nvrtc", version, builtins_failures
         ):
             continue
         try:
@@ -682,7 +689,7 @@ def _preload_toolkit_root(
     nvjitlink_failures: list[tuple[Path, OSError | RuntimeError]] = []
     for nvjitlink in candidates.nvjitlink:
         if not _can_try_fallback(
-            nvjitlink, linker_root, "nvJitLink", version, nvjitlink_failures
+            (nvjitlink,), linker_root, "nvJitLink", version, nvjitlink_failures
         ):
             continue
         try:
