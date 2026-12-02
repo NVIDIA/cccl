@@ -11,12 +11,14 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/hierarchy.cuh>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <bool V>
 struct Is1D_t : cuda::std::bool_constant<V>
