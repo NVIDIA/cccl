@@ -14,8 +14,9 @@ import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from packaging.markers import Marker
 from packaging.requirements import Requirement
-from packaging.specifiers import Specifier, SpecifierSet
+from packaging.specifiers import Specifier
 from packaging.utils import canonicalize_name
 
 _PACKAGE = "cuda/coop/cutlass/"
@@ -98,13 +99,21 @@ def _base_dependencies(
     ]
     if sum(canonicalize_name(r.name) == "nvidia-cutlass-dsl" for r in active) != 1:
         raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
-    pathfinder = SpecifierSet()
-    for req in active:
-        if canonicalize_name(req.name) == "cuda-pathfinder":
-            pathfinder &= req.specifier
-    # The metadata must declare the platform minimum, even when several
-    # marker-qualified requirements contribute to the effective range.
-    if Specifier(f">={floor}") not in set(pathfinder) or floor not in pathfinder:
+    pathfinder = [r for r in active if canonicalize_name(r.name) == "cuda-pathfinder"]
+    platform_markers = {
+        Marker(f'{key} == "{value}"')
+        for key, value in environment.items()
+        if key != "extra"
+    }
+    # A floor qualified by the validator's Python version or architecture
+    # cannot establish the minimum for the whole target platform.
+    minimum = Specifier(f">={floor}")
+    declares_floor = any(
+        (r.marker is None or r.marker in platform_markers)
+        and minimum in set(r.specifier)
+        for r in pathfinder
+    )
+    if not declares_floor or any(floor not in r.specifier for r in pathfinder):
         raise SystemExit(
             f"cuda-pathfinder dependency on {environment['sys_platform']} must require >={floor}"
         )
