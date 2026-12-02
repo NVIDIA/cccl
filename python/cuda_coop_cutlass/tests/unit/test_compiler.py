@@ -390,9 +390,14 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
     options = SimpleNamespace(
         options={LinkLibraries: libraries, PtxasOptions: PtxasOptions("-v")},
         full_cubin_path="final.cubin",
+        warnings_as_errors=True,
     )
     compiler = SimpleNamespace(passmanager=passmanager)
-    dsl = SimpleNamespace(compile_options=options, compiler_provider=compiler)
+    dsl = SimpleNamespace(
+        compile_options=options,
+        compiler_provider=compiler,
+        get_module_hash=str,
+    )
     linked = []
 
     def record(
@@ -404,7 +409,9 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
         cubin_path,
         ptxas_options,
         enable_verifier,
+        warnings_as_errors,
     ):
+        assert warnings_as_errors
         assert libraries.serialize() not in pipeline
         assert str(bitcode) not in pipeline
         (snapshot,) = tmp_path.glob("cuda-coop-bitcode-*/*.bc")
@@ -430,12 +437,22 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
             _windows_pipeline.configure_device_link(
                 dsl, module, "compute_120a", (provider, str(user))
             )
+            dsl.get_module_hash(module)
         passes = "cubin-chip=sm_120a " + libraries.serialize()
         pipeline = compiler.passmanager.PassManager.parse(
             f"builtin.module(cute-to-nvvm{{{passes}}})"
         )
         pipeline.enable_verifier(False)
         user_input = (str(user), hashlib.sha256(user.read_bytes()).hexdigest())
+        comma_temp = tmp_path / "build, inc"
+        comma_temp.mkdir()
+        with monkeypatch.context() as patch:
+            patch.setattr(tempfile, "tempdir", str(comma_temp))
+            with pytest.raises(
+                RuntimeError, match="temporary directory without commas"
+            ):
+                pipeline.run(second.operation)
+        assert not list(comma_temp.iterdir())
         pipeline.run(second.operation)
         assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
         with pytest.raises(
@@ -460,4 +477,4 @@ def test_windows_link_plan_belongs_to_the_traced_module(monkeypatch, tmp_path):
         _windows_pipeline.configure_device_link(
             dsl, first, "compute_120a", ("first.ltoir", str(user))
         )
-        assert str(first) != original
+        assert dsl.get_module_hash(first) != original

@@ -13,6 +13,7 @@ import cutlass
 import numpy as np
 import pytest
 from cutlass import cute
+from cutlass.base_dsl.common import DSLRuntimeError
 
 import cuda.coop.cutlass as coop
 from cuda.coop.cutlass._compiler import _finalize, _nvrtc, _windows_lto
@@ -77,11 +78,14 @@ def _run_sequence():
             return native_link(b"invalid caller LTO-IR", *args, **kwargs)
 
         link.side_effect = reject_caller
-        with pytest.raises(Exception, match="nvJitLink could not"):
+        with pytest.raises(DSLRuntimeError, match="nvJitLink could not"):
             _check(_scan, 2, np.cumsum(lanes + 2))
         assert link.call_count == 2
         _check(_plain, 3, lanes + 3)
         assert link.call_count == 2
+        link.side_effect = None
+        _check(_scan, 2, np.cumsum(lanes + 2))
+        assert link.call_count == 3
 
 
 def test_plain_and_cooperative_compiles_share_one_process(tmp_path):

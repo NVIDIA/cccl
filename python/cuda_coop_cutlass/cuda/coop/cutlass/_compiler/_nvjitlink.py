@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import shlex
 from pathlib import Path
 
@@ -25,6 +26,7 @@ def link_lto(
     arch: str,
     *,
     ptxas_options: str = "",
+    warnings_as_errors: bool = False,
 ) -> bytes:
     """Link the caller and the ordered device libraries for the target SM."""
 
@@ -60,6 +62,9 @@ def link_lto(
         flags.commenters = ""
         flags.escape = ""  # Backslashes in Windows paths are literal.
         options.extend(f"-Xptxas={flag}" for flag in flags)
+    if warnings_as_errors:
+        # Cached assembler output omits its register-usage report.
+        options.extend(("-no-cache", "-verbose"))
     try:
         handle = nvjitlink.create(len(options), options)
     except nvjitlink.nvJitLinkError as exc:
@@ -91,6 +96,34 @@ def link_lto(
 
         operation = f"link device code for {arch}"
         nvjitlink.complete(handle)
+        if warnings_as_errors:
+            from cutlass.base_dsl.compiler import CompilerDiagnosticError
+            from cutlass.base_dsl.diagnostics import (
+                CompilerDiagnostic,
+                format_compiler_diagnostics,
+            )
+
+            operation = "read the ptxas resource report"
+            log = bytearray(nvjitlink.get_info_log_size(handle))
+            nvjitlink.get_info_log(handle, log)
+            report = log.rstrip(b"\0").decode("utf-8", errors="replace")
+            if any(
+                int(stores) or int(loads)
+                for stores, loads in re.findall(
+                    r"(\d+) bytes spill stores, (\d+) bytes spill loads", report
+                )
+            ):
+                diagnostic = CompilerDiagnostic(
+                    severity="error",
+                    namespace="ptxas",
+                    code="spill",
+                    name="PtxasPerfRegisterSpill",
+                    message="Registers are spilled to local memory",
+                    reason=report,
+                )
+                raise CompilerDiagnosticError(
+                    format_compiler_diagnostics([diagnostic])
+                )
         operation = "retrieve the linked cubin"
         cubin = bytearray(nvjitlink.get_linked_cubin_size(handle))
         nvjitlink.get_linked_cubin(handle, cubin)

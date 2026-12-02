@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 from contextlib import ExitStack
+from functools import wraps
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -39,7 +40,8 @@ class _DeviceLinkPipeline:
         if _LINK_PLAN not in operation.attributes:
             return self.native.run(operation, *args, **kwargs)
 
-        plan = ir.DictAttr(operation.attributes[_LINK_PLAN])
+        # CuTe skips the module hash for uncached compilations.
+        plan = _capture_link_inputs(self.dsl, operation.opview)
         hashes = {
             entry.name: entry.attr.value for entry in plan["user_input_hashes"]
         }
@@ -67,6 +69,11 @@ class _DeviceLinkPipeline:
                 scratch = stack.enter_context(
                     TemporaryDirectory(prefix="cuda-coop-bitcode-")
                 )
+                if "," in scratch:
+                    raise RuntimeError(
+                        "CuTe link-libraries requires a temporary directory "
+                        f"without commas: {scratch}"
+                    )
                 for i, path in enumerate(bitcode):
                     data = read_link_input(Path(path.value), hashes[path.value])
                     copy = Path(scratch, f"{i}.bc")
@@ -86,6 +93,7 @@ class _DeviceLinkPipeline:
                 cubin_path=options.full_cubin_path,
                 ptxas_options=options.options[PtxasOptions].value,
                 enable_verifier=self.verify_passes,
+                warnings_as_errors=options.warnings_as_errors,
             )
 
 
@@ -135,8 +143,11 @@ class _PassManagers:
         return _DeviceLinkPipeline(manager, pipeline, self.dsl)
 
 
-def configure_device_link(dsl, module, arch, paths):
-    """Record this trace's inputs before CuTe computes the module cache key."""
+def _capture_link_inputs(dsl, module):
+    """Freeze all user inputs once, after persistent and scoped trace hooks."""
+    plan = ir.DictAttr(module.operation.attributes[_LINK_PLAN])
+    if "user_input_hashes" in plan:
+        return plan
     options = dsl.compile_options.options[LinkLibraries]
     inputs = [path for path in options.value.split(",") if path]
     for op in module.body.operations:
@@ -161,10 +172,10 @@ def configure_device_link(dsl, module, arch, paths):
             bitcode.append(ir.StringAttr.get(path))
         else:
             device_files.append(path)
-    device_files.extend(paths)
-    module.operation.attributes[_LINK_PLAN] = ir.DictAttr.get(
+    device_files.extend(path.value for path in plan["libraries"])
+    complete = ir.DictAttr.get(
         {
-            "arch": ir.StringAttr.get("sm_" + arch.removeprefix("compute_")),
+            "arch": plan["arch"],
             "bitcode": ir.ArrayAttr.get(bitcode),
             "user_input_hashes": ir.DictAttr.get(hashes),
             "libraries": ir.ArrayAttr.get(
@@ -175,6 +186,29 @@ def configure_device_link(dsl, module, arch, paths):
             ),
         }
     )
+    module.operation.attributes[_LINK_PLAN] = complete
+    return complete
+
+
+def configure_device_link(dsl, module, arch, paths):
+    """Attach the provider inputs that belong to this cooperative trace."""
+    module.operation.attributes[_LINK_PLAN] = ir.DictAttr.get(
+        {
+            "arch": ir.StringAttr.get("sm_" + arch.removeprefix("compute_")),
+            "libraries": ir.ArrayAttr.get(
+                [ir.StringAttr.get(p) for p in paths]
+            ),
+        }
+    )
     compiler = dsl.compiler_provider
     if not isinstance(compiler.passmanager, _PassManagers):
         compiler.passmanager = _PassManagers(compiler.passmanager, dsl)
+        get_module_hash = dsl.get_module_hash
+
+        @wraps(get_module_hash)
+        def hash_with_link_inputs(module, *args, **kwargs):
+            if _LINK_PLAN in module.operation.attributes:
+                _capture_link_inputs(dsl, module)
+            return get_module_hash(module, *args, **kwargs)
+
+        dsl.get_module_hash = hash_with_link_inputs

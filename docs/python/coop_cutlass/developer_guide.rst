@@ -290,10 +290,12 @@ Loading that cubin makes the kernel available to launch.
 
 On Linux, CuTe reads the link inputs from the GPU module's
 ``link-libraries`` attribute. On Windows, the hook records the target
-architecture, input paths, and user library digests on the traced module
-before CuTe hashes it. On a cache miss, the linker verifies the user
-library bytes against those digests. CuTe receives a private copy of each
-raw LLVM bitcode input and lowers the kernel to LTO-IR.
+architecture and provider paths on the traced module. After all trace
+hooks run, the package records user library digests before CuTe hashes
+the module. Uncached compilations record them at the start of lowering.
+The linker verifies the user library bytes against those digests. CuTe
+receives a private copy of each raw LLVM bitcode input and lowers the
+kernel to LTO-IR.
 ``cuda.coop.cutlass`` calls nvJitLink with the kernel and its device
 libraries, then places the cubin in the ``cuda.binary`` operation. CuTe
 lowers the host launcher and loads the kernel as usual. A CuTe JIT cache hit

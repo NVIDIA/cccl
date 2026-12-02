@@ -499,9 +499,9 @@ What we deliberately avoid
 pipeline, and does not generate CuTe IR for the CUB algorithms themselves.
 The integration surface is the trace-time Python call, the launch facts,
 the FFI, the finalize hook, the link attribute, the shared-memory
-allocator, and the target architecture setting. Keeping to those means a
-CUTLASS release can change its internal lowering without affecting the
-generated CUB code. Inside the hook the
+allocator, and the target architecture setting. On Windows, the package
+also uses CuTe's module hash and pass manager for
+:ref:`device linking <cuda.coop.cutlass.windows_device_link>`. Inside the hook the
 package also rewrites two things CuTe traced. Wrapper calls become
 ``llvm.call`` operations marked ``convergent``. Each launch of a kernel with
 deferred scratch requests at least the size that ``cute.kernel_smem_size``
@@ -541,6 +541,11 @@ and ``llvm.CallOp``. No capability check covers those three:
   checks these at import.
   ``python/cuda_coop_cutlass/tests/compile/test_storage.py`` reads the
   shared-memory size from the lowered launch.
+* On Windows, ``CuTeDSL.get_module_hash`` captures library identities after
+  all trace hooks run. The package wraps
+  ``compiler_provider.passmanager.PassManager.parse``, reads the expanded
+  ``cute-to-nvvm`` passes, and replaces the serialized ``LinkLibraries``
+  option with verified bitcode paths.
 * For ``compile_operator``: ``cute.compile_to`` and, in
   ``cutlass.compiler``, ``CuteCompiler``, ``ArtifactType``, ``TargetKind``,
   ``Var``, and ``DType``. ``compile_operator`` checks for them when it is

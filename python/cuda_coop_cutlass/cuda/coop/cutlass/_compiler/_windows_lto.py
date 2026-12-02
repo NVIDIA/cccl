@@ -106,6 +106,7 @@ def lower_and_link(
     cubin_path: str | Path | None = None,
     ptxas_options: str = "",
     enable_verifier: bool = True,
+    warnings_as_errors: bool = False,
 ) -> ir.Module:
     """Lower a CuTe launch and embed its fully linked device image."""
     llvm_only, device_options, host_pipeline = _pipeline_stages(pipeline)
@@ -150,7 +151,13 @@ def lower_and_link(
         binary = _caller_binary(module, symbol, lto_targets)
         caller = Path(scratch, f"caller.{arch}.ltoir").read_bytes()
 
-    cubin = link_lto(caller, paths, arch, ptxas_options=ptxas_options)
+    cubin = link_lto(
+        caller,
+        paths,
+        arch,
+        ptxas_options=ptxas_options,
+        warnings_as_errors=warnings_as_errors,
+    )
     image_type = ir.VectorType.get([len(cubin)], ir.IntegerType.get_signless(8))
     binary.attributes["binary"] = ir.DenseResourceElementsAttr.get_from_buffer(
         cubin, "linked_cubin", image_type, alignment=8
