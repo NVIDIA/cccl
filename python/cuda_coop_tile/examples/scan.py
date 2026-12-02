@@ -7,6 +7,7 @@ four other ways."""
 
 from __future__ import annotations
 
+# tile-scan-kernel-begin
 import cuda.tile as ct
 
 import cuda.coop.tile as coop
@@ -14,13 +15,12 @@ import cuda.coop.tile as coop
 TILE_ITEMS = 256
 
 
-# tile-scan-kernel-begin
 @ct.kernel
 def offsets_kernel(counts, offsets):
-    tile = ct.bid(0)
-    values = ct.load(counts, index=(tile,), shape=(TILE_ITEMS,))
+    tile_index = ct.bid(0)
+    values = ct.load(counts, index=(tile_index,), shape=(TILE_ITEMS,))
     sums = coop.exclusive_sum(values)
-    ct.store(offsets, index=(tile,), tile=sums)
+    ct.store(offsets, index=(tile_index,), tile=sums)
     # tile-scan-kernel-end
 
 

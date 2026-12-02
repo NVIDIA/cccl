@@ -84,7 +84,13 @@ _TILE_HELPER = "coop-tile.js"
 
 # The primitive page that shows each cuda.coop.tile function. A family is
 # added here in the commit that creates its page under docs/tile/primitives.
-_TILE_API_PAGES = {}
+_TILE_API_PAGES = {
+    "scan": "scan",
+    "exclusive_scan": "scan",
+    "inclusive_scan": "scan",
+    "exclusive_sum": "scan",
+    "inclusive_sum": "scan",
+}
 
 _TILE_PAGE_TITLES = {}
 

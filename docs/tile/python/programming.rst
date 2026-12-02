@@ -66,8 +66,9 @@ loaded integer tile, with ``block_prefix`` supplied by the caller.
    maximum = coop.inclusive_scan(values, scan_op="max")
    product = coop.exclusive_scan(values, scan_op="*", initial_value=1)
 
-The :doc:`scan reference <primitives/scan>` describes seeds, operation
-names and algorithms.
+The :ref:`Scan reference <tile-python-scan>` describes starting values,
+operation names and algorithms, and the :doc:`Scan page </tile/primitives/scan>`
+shows them in an explorer.
 
 **One result per row.** On an ``(8, 128)`` matrix,
 ``coop.sum(matrix, axis=1)`` returns eight sums in a tile of shape ``(8,)``.
