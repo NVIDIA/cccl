@@ -1,0 +1,103 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Keep the C++ reference page and the header naming the same functions.
+
+``docs/tile/cpp/api.rst`` is written by hand: nothing renders it from
+``tile.cuh``. These tests read the page, the header and the C++ sources as
+text. They need no compiler and no GPU.
+"""
+
+from __future__ import annotations
+
+import re
+
+from ...support.paths import REPO_ROOT
+
+_PAGE = REPO_ROOT / "docs" / "tile" / "cpp" / "api.rst"
+_HEADER = REPO_ROOT / "tile" / "cpp" / "include" / "cuda" / "coop" / "tile.cuh"
+_CI_SCRIPT = REPO_ROOT / "ci" / "test_cuda_coop_tile.sh"
+_EXAMPLES = REPO_ROOT / "tile" / "cpp" / "examples"
+_SUPPORT = REPO_ROOT / "tile" / "cpp" / "test" / "support"
+
+_NAME = r"[a-z_][a-z_0-9]*"
+_ENTRY = re.compile(rf"^\.\. cpp:function::.*?\b({_NAME})\(", re.MULTILINE)
+# A public function is declared with the API macro, or by a macro that takes
+# the function's name and declares its overloads.
+_DECLARED = re.compile(
+    rf"_CCCL_COOP_TILE_API\s+inline\s+[^;{{()]*?\b({_NAME})\("
+)
+_DECLARED_BY_MACRO = re.compile(
+    rf"^_CCCL_COOP_TILE_[A-Z_]+_OVERLOADS\(({_NAME}),", re.MULTILINE
+)
+_CALL = re.compile(rf"\b(?:coop|cuda::coop::tile)::({_NAME})\s*[(<]")
+
+
+def _public_header() -> str:
+    """The header without its ``detail`` namespaces."""
+    kept = []
+    inside = False
+    for line in _HEADER.read_text(encoding="utf-8").splitlines():
+        if line == "namespace detail":
+            inside = True
+        elif line == "} // namespace detail":
+            inside = False
+        elif not inside:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _header_functions() -> set[str]:
+    header = _public_header()
+    return set(_DECLARED.findall(header)) | set(
+        _DECLARED_BY_MACRO.findall(header)
+    )
+
+
+def _page_functions() -> list[str]:
+    return _ENTRY.findall(_PAGE.read_text(encoding="utf-8"))
+
+
+def _compiled_sources() -> list:
+    """The C++ files that the frontend stage and the example tests compile."""
+    script = _CI_SCRIPT.read_text(encoding="utf-8")
+    start = script.index("for name in ")
+    listed = script[start : script.index("; do", start)]
+    names = listed.removeprefix("for name in ").replace("\\", " ").split()
+    sources = [_SUPPORT / f"tile_cpp_{name}.cu" for name in names]
+    sources += sorted(_EXAMPLES.glob("*.cu"))
+    sources += sorted(_EXAMPLES.glob("*/*.cu"))
+    return sources
+
+
+def test_page_and_header_name_the_same_functions() -> None:
+    documented = set(_page_functions())
+    declared = _header_functions()
+    assert len(declared) >= 31, sorted(declared)
+    assert documented == declared, (
+        f"only on the page: {sorted(documented - declared)}, "
+        f"only in the header: {sorted(declared - documented)}"
+    )
+
+
+def test_every_documented_function_is_called_in_a_compiled_file() -> None:
+    sources = _compiled_sources()
+    missing = [source for source in sources if not source.is_file()]
+    assert not missing, missing
+    called = {
+        name
+        for source in sources
+        for name in _CALL.findall(source.read_text(encoding="utf-8"))
+    }
+    uncalled = sorted(set(_page_functions()) - called)
+    assert not uncalled, uncalled
+
+
+def test_the_patterns_find_each_way_a_function_is_declared() -> None:
+    header = _public_header()
+    assert "exclusive_sum" in _DECLARED.findall(header)
+    assert "merge_sort_pairs" in _DECLARED.findall(header)
+    assert "topk_max_keys" in _DECLARED_BY_MACRO.findall(header)
+    # Helpers in the detail namespaces use the same macro and stay private.
+    assert "topk_pairs_call" not in _header_functions()
