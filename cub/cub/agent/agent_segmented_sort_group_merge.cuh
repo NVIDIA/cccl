@@ -27,8 +27,8 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/integer_sequence.h>
 
 CUB_NAMESPACE_BEGIN
@@ -153,8 +153,9 @@ struct agent_group_merge
 
     const bool active               = segment_idx != ~0u;
     const unsigned input_segment_id = active ? bins.segment_ids[segment_idx] : 0;
-    const auto begin =
-      active ? begins[input_segment_id] : ::cuda::std::remove_cvref_t<decltype(begins[input_segment_id])>{};
+    // Read the offset by value: begins may yield a proxy reference.
+    using offset_t         = ::cuda::std::iter_value_t<BeginIterator>;
+    const offset_t begin   = active ? static_cast<offset_t>(begins[input_segment_id]) : offset_t{};
     const int segment_size = active ? static_cast<int>(ends[input_segment_id] - begin) : 0;
 
     Key keys[ItemsPerThread];
