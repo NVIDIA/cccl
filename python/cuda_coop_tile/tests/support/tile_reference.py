@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import math
 import operator
 from collections.abc import Callable, Sequence
 
@@ -79,14 +80,21 @@ def reduce(
     result. ``axis`` is ``None`` for every axis, one axis or a tuple of axes,
     and a negative axis counts from the last. The result drops the reduced
     axes, keeps them with extent one for ``keepdims``, or repeats each result
-    along them for ``broadcast``.
+    along them for ``broadcast``. An axis that the tile does not have, or
+    that is named twice, is an error, as it is in a kernel.
     """
     rank = len(shape)
+    if len(values) != math.prod(shape):
+        raise ValueError(f"{len(values)} values do not fill shape {shape}")
     if axis is None:
         axes = tuple(range(rank))
     else:
         listed = (axis,) if isinstance(axis, int) else tuple(axis)
+        if any(not -rank <= one < rank for one in listed):
+            raise ValueError(f"axis {axis} is out of range for rank {rank}")
         axes = tuple(one % rank for one in listed)
+        if len(set(axes)) != len(axes):
+            raise ValueError(f"axis {axis} names an axis twice")
     combine = REDUCE_OPERATIONS[binary_op]
 
     def kept(index: tuple[int, ...]) -> tuple[int, ...]:
@@ -124,8 +132,11 @@ def topk(
     ``min(k, valid_items)`` keys. The primitive may return them in any order,
     and among equal keys at the cutoff it may pick any of the positions, so
     a kernel's defined prefix is compared with this list after sorting.
+    ``k`` and ``valid_items`` are from 0 to the number of keys.
     """
     valid = len(keys) if valid_items is None else valid_items
+    if not (0 <= k <= len(keys) and 0 <= valid <= len(keys)):
+        raise ValueError("k and valid_items are from 0 to the number of keys")
     ordered = sorted(keys[:valid], reverse=largest)
     return sorted(ordered[: min(k, valid)])
 

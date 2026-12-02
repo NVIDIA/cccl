@@ -63,6 +63,11 @@ result at the same coordinate. When ``counts`` repeats ``0, 1, 2, 3, 4``, the
 offsets begin ``0, 0, 1, 3, 6, 10``. A scan covers one tile, so the offsets
 of the next tile start again from zero.
 
+:download:`scan.py <../../../python/cuda_coop_tile/examples/scan.py>` and
+:download:`scan.cu <../../../tile/cpp/examples/primitives/scan.cu>` are the
+complete programs. Each runs the kernels on this page and checks their
+results.
+
 The other scans
 ---------------
 

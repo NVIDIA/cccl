@@ -13,8 +13,9 @@ itself against kernels.
 from __future__ import annotations
 
 import ast
+import functools
 import re
-from itertools import takewhile
+from itertools import dropwhile, takewhile
 from pathlib import Path
 
 import pytest
@@ -330,6 +331,189 @@ def test_every_call_line_is_a_real_call(family: str) -> None:
         assert re.search(rf"\bcoop::{function}[(<]", cpp), key
 
 
+# The function object of each operation in C++, written out so that a wrong
+# table in the generator fails here.
+_CPP_FUNCTORS = {
+    "+": "cuda::std::plus<>{}",
+    "*": "cuda::std::multiplies<>{}",
+    "min": "cuda::minimum<>{}",
+    "max": "cuda::maximum<>{}",
+}
+
+
+def _api_defaults(function: str) -> dict[str, object]:
+    """The default of each parameter of a public function that has one."""
+    tree = ast.parse(_API.read_text(encoding="utf-8"))
+    (node,) = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == function
+    ]
+    args = node.args
+    positional = [*args.posonlyargs, *args.args]
+    with_default = positional[len(positional) - len(args.defaults) :]
+    pairs = [
+        *zip(with_default, args.defaults),
+        *zip(args.kwonlyargs, args.kw_defaults),
+    ]
+    return {
+        argument.arg: ast.literal_eval(default)
+        for argument, default in pairs
+        if default is not None
+    }
+
+
+def _numbers(text: str) -> list[int]:
+    return [int(number) for number in re.findall(r"\d+", text)]
+
+
+def test_scan_explorer_text_matches_its_setting() -> None:
+    """Each result is the model's and combines the start with the positions
+    it names, its sentence gives those numbers, and both call lines make the
+    call of the setting."""
+    from ...support import tile_reference
+
+    table = cases.scan_table()
+    for function, (inclusive, start_name) in cases.SCAN_FUNCTIONS.items():
+        named_operation = function.endswith("_scan")
+        for settings in cases.settings_of(table, function):
+            key = cases.case_key(function, settings)
+            case = table["cases"][key]
+            scan_op = settings.get("scan_op", "+")
+            start = None
+            if settings[start_name] != cases.NOT_PASSED:
+                start = int(settings[start_name])
+            size = len(cases.SCAN_VALUES) // int(settings["tiles"])
+            results = case["frames"][0]["cells"]["result"]
+            combine = tile_reference.SCAN_OPERATIONS[scan_op]
+            for first in range(0, len(cases.SCAN_VALUES), size):
+                values = cases.SCAN_VALUES[first : first + size]
+                expected = tile_reference.scan(
+                    values, inclusive=inclusive, scan_op=scan_op, start=start
+                )
+                for index, cell in enumerate(results[first : first + size]):
+                    assert cell["v"] == expected[index], key
+                    # A result names the positions of its own tile.
+                    last = first + index + (1 if inclusive else 0)
+                    used = [position for _, position in cell["u"]]
+                    assert used == list(range(first, last)), key
+                    terms = [] if start is None else [start]
+                    terms += [cases.SCAN_VALUES[position] for position in used]
+                    named, _, combined = cell["e"].partition(": ")
+                    assert named.endswith(f"result[{index}] is {cell['v']}"), (
+                        key
+                    )
+                    # A sum with nothing before it is zero.
+                    value = functools.reduce(combine, terms) if terms else 0
+                    assert value == cell["v"], key
+                    if len(terms) > 1:
+                        assert _numbers(combined) == terms, key
+
+            python, cpp = (line["text"] for line in case["call"])
+            setting = {}
+            arguments = ["values"]
+            if named_operation:
+                setting["scan_op"] = scan_op
+                arguments.append(_CPP_FUNCTORS[scan_op])
+            if start is not None:
+                setting[start_name] = start
+                arguments.append(str(start))
+            assert _keyword_values(python) == setting, key
+            assert f"coop::{function}({', '.join(arguments)});" in cpp, key
+            assert ("up to and including" in case["detail"]) == inclusive, key
+
+
+def test_reduce_explorer_text_matches_its_setting() -> None:
+    """Each result is the model's and combines the positions it names, its
+    sentence gives those numbers, both call lines make the call of the
+    setting, and the detail names the row or the column."""
+    from ...support import tile_reference
+
+    table = cases.reduce_table()
+    for function in cases.REDUCE_FUNCTIONS:
+        for settings in cases.settings_of(table, function):
+            key = cases.case_key(function, settings)
+            case = table["cases"][key]
+            options = cases._reduce_options(function, settings)
+            shape, axis, keepdims, broadcast, binary_op = options
+            expected, result_shape = tile_reference.reduce(
+                cases.REDUCE_VALUES,
+                shape,
+                axis=axis,
+                keepdims=keepdims,
+                broadcast=broadcast,
+                binary_op=binary_op,
+            )
+            results = case["frames"][0]["cells"]["result"]
+            assert [cell["v"] for cell in results] == expected, key
+            assert case["summary"] == (
+                f"result, shape {result_shape!r}: "
+                + ", ".join(map(str, expected))
+            ), key
+            combine = tile_reference.REDUCE_OPERATIONS[binary_op]
+            for cell in results:
+                used = [cases.REDUCE_VALUES[index] for _, index in cell["u"]]
+                assert functools.reduce(combine, used) == cell["v"], key
+                named, _, combined = cell["e"].partition(": ")
+                assert named.endswith(f" is {cell['v']}"), key
+                assert _numbers(combined) == used, key
+
+            python, cpp = (line["text"] for line in case["call"])
+            passed = {**_api_defaults(function), **_keyword_values(python)}
+            setting = {
+                "axis": axis,
+                "keepdims": keepdims,
+                "broadcast": broadcast,
+            }
+            if function == "reduce":
+                setting["binary_op"] = binary_op
+            assert {name: passed[name] for name in setting} == setting, key
+            reduced = sorted(
+                int(one) for one in re.findall(rf"coop::{function}<(\d)>", cpp)
+            )
+            if len(shape) == 1:
+                assert reduced == ([] if broadcast else [0]), key
+            else:
+                assert reduced == ([0, 1] if axis is None else [axis]), key
+            if function == "reduce":
+                calls = cpp.count("coop::reduce")
+                assert cpp.count(_CPP_FUNCTORS[binary_op]) == calls, key
+
+            along = axis if len(shape) == 2 else None
+            named = {1: {"row"}, 0: {"column"}}.get(along, set())
+            words = set(re.findall(r"\b(row|column)\b", case["detail"]))
+            assert words == named, key
+
+
+def test_topk_explorer_text_matches_its_setting() -> None:
+    """Both call lines pass the counts of the setting, the detail names the
+    end of the order the function selects from, and each result's sentence
+    gives its position, its key and where the key came from."""
+    table = cases.topk_table()
+    for function, (largest, pairs) in cases.TOPK_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            key = cases.case_key(function, settings)
+            case = table["cases"][key]
+            _, k, valid = cases._topk_options(settings)
+            python, cpp = (line["text"] for line in case["call"])
+            passed = {**_api_defaults(function), **_keyword_values(python)}
+            assert (passed["k"], passed["valid_items"]) == (k, valid), key
+            counts = [k] if valid is None else [k, valid]
+            tiles = ["keys", "values"] if pairs else ["keys"]
+            arguments = ", ".join([*tiles, *map(str, counts)])
+            assert f"coop::{function}({arguments});" in cpp, key
+            words = set(re.findall(r"\b(largest|smallest)\b", case["detail"]))
+            assert words <= {"largest" if largest else "smallest"}, key
+
+            frame = case["frames"][0]["cells"]
+            for name in ("result", "result_values")[: 2 if pairs else 1]:
+                for index, cell in enumerate(frame[name]):
+                    if "f" not in cell:
+                        continue
+                    source = [index, cell["v"], cell["f"][1]]
+                    assert _numbers(cell["e"])[:3] == source, key
+
+
 def test_cpp_calls_are_generated_and_compiled() -> None:
     """The frontend stage compiles every C++ call an explorer prints."""
     path = cases.CPP_CALLS
@@ -367,7 +551,9 @@ def test_fallback_shows_the_default_case(family: str) -> None:
         assert f"``{line['text']}``" in text, line["text"]
 
     start = fallback.index(".. code-block:: text")
-    rows = [line.split() for line in fallback[start + 1 :] if line]
+    # The table is the first block of lines under the directive.
+    table = dropwhile(lambda line: not line, fallback[start + 1 :])
+    rows = [line.split() for line in takewhile(bool, table)]
     shown = {row[0]: row[1:] for row in rows}
     frame = case["frames"][-1]["cells"]
     # A position that is not drawn is written as three dots.
@@ -474,6 +660,12 @@ def test_reference_reduce_matches_hand_computed_values() -> None:
         [8, 1, 6, 6],
         (4,),
     )
+    # The model rejects what a kernel rejects.
+    for axis in (2, -3, (1, 1), (1, -1)):
+        with pytest.raises(ValueError):
+            reduce(values, (2, 4), axis=axis)
+    with pytest.raises(ValueError):
+        reduce(values[:5], (2, 4))
 
 
 def test_reference_topk_matches_hand_computed_values() -> None:
@@ -487,8 +679,13 @@ def test_reference_topk_matches_hand_computed_values() -> None:
     assert topk(keys, k=5, largest=False, valid_items=3) == [2, 5, 8]
     assert topk(keys, k=0, largest=True) == []
     assert topk(keys, k=3, largest=True, valid_items=0) == []
+    assert topk(keys, k=8, largest=True, valid_items=8) == sorted(keys)
     # Equal keys at the cutoff: the result holds as many as fit.
     assert topk([4, 7, 8, 1, 9, 4, 7, 2], k=3, largest=True) == [7, 8, 9]
+    # The model rejects what a kernel rejects.
+    for k, valid_items in ((-1, None), (9, None), (3, -1), (3, 9)):
+        with pytest.raises(ValueError):
+            topk(keys, k=k, largest=True, valid_items=valid_items)
 
 
 def test_topk_explorer_draws_a_result_the_model_permits() -> None:

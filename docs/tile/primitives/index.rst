@@ -22,12 +22,13 @@ There are nine families:
      - ``exclusive_sum``, ``inclusive_sum``, ``exclusive_scan``,
        ``inclusive_scan``, ``scan``
    * - :doc:`Reduce <reduce>`
-     - The sum, or another aggregate, of a whole tile or of each row
+     - One result for a whole tile, or one for each row or column, such as
+       the sum or the smallest value
      - ``sum``, ``reduce``
    * - Exchange and shuffle
        (:doc:`Python </tile/python/primitives/exchange_shuffle>`,
        :doc:`C++ </tile/cpp/primitives/exchange_shuffle>`)
-     - The same values in a new order, shifted or rotated
+     - The values regrouped for a number of threads, shifted or rotated
      - ``exchange_striped_to_blocked``, ``exchange_blocked_to_striped``,
        ``shuffle_up``, ``shuffle_down``, ``shuffle_offset``,
        ``shuffle_rotate``

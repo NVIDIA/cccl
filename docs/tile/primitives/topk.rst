@@ -70,6 +70,11 @@ takes those 16 positions of each for the stores. When the scores are 0 to
 255 in a scattered order, ``best`` receives the scores 240 to 255 in some
 order, then the id of each.
 
+:download:`topk.py <../../../python/cuda_coop_tile/examples/topk.py>` and
+:download:`topk.cu <../../../tile/cpp/examples/primitives/topk.cu>` are the
+complete programs. Each runs the kernels on this page and checks their
+results.
+
 Other selections
 ----------------
 
@@ -102,9 +107,10 @@ kernel receives as an argument:
   One compiled kernel selects a different number of keys at each launch.
 
 ``count`` can be anything from 0 to 256, the length of the tile. A value
-outside that range stops the kernel: the launch fails with
-``unspecified launch failure``, and so does every later launch in the same
-process. Check a count on the host before the launch.
+outside that range stops the kernel. The program sees
+``unspecified launch failure`` when it next waits for the kernel, and every
+later launch in the same process fails too. Check a count on the host before
+the launch.
 
 The result
 ----------
@@ -115,14 +121,14 @@ element type, and its inputs keep their values. Only the first
 the others as ``?``.
 
 The selected keys come in no particular order, and the order changes with
-the kernel's worker hint. When two equal keys compete for the last place,
+the kernel's thread count. When two equal keys compete for the last place,
 either may be selected. Each selected key comes with its own value.
 
 Sort the selection
 ------------------
 
 To get the selected keys in order, sort them. A merge sort takes the number
-of positions to sort and a key to put in the others:
+of positions that hold keys and a key to put in the others:
 
 .. tab-set::
    :sync-group: lang
@@ -147,20 +153,25 @@ of positions to sort and a key to put in the others:
 
 The sort reads positions 16 to 255 of ``top`` as -1, which is smaller than
 every score, and sorts from the largest down. ``ordered`` then begins
-``255, 254, 253``.
+``255, 254, 253``. The rule for choosing that key is in the merge sort
+reference: :func:`~cuda.coop.tile.merge_sort_keys` in Python and
+:cpp:func:`~cuda::coop::tile::merge_sort_keys` in C++.
 
 Shorter tiles
 -------------
 
-A selection takes the tile lengths that a scan takes. With CUDA 13.5 a tile
-of fewer than 128 keys needs
-:ref:`a worker hint on the kernel <tile-scan-shorter-tile>`.
+With CUDA 13.5 a tile of fewer than 128 keys needs
+:ref:`a worker hint on the kernel <tile-scan-shorter-tile>`, as a scan does.
+The lengths a TopK takes are under ``keys`` in the
+:ref:`Python reference <tile-python-topk>` and the
+:ref:`C++ reference <tile-cpp-topk>`.
 
 Several tiles
 -------------
 
-A selection covers one tile. To select from an array of several tiles,
-select from each tile, then select again from what was kept. The
+A TopK covers one tile. To select the ``k`` best of an array of several
+tiles, store the ``k`` best of each tile, then select ``k`` from the stored
+keys in a second kernel. The
 :ref:`MMA and TopK example <tile-python-mma-topk>` does this for the rows of
 a matrix product.
 

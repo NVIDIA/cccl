@@ -107,11 +107,17 @@ This kernel also takes the array's length when it runs:
 :download:`partial_tile.cu <../../../tile/cpp/examples/guide/partial_tile.cu>`
 runs this kernel and checks both tiles. Its
 :download:`CMakeLists.txt <../../../tile/cpp/examples/guide/CMakeLists.txt>`
-builds it and the next program the way the first one is built.
+builds it and the program of the next section, ``run_ids.cu``. From the
+repository root, give ``cmake -S`` the directory ``tile/cpp/examples/guide``
+and ``-B`` a new build directory. To build outside the checkout, download
+the three files into a new directory.
 
-Zeros suit a sum. For another primitive, choose padding that leaves its
-result right. Merge sort and TopK take a count of the positions that hold
-data.
+For another primitive, choose padding that leaves its result right. A tile
+of floating-point values can also be padded with negative zero, an infinity
+or NaN: ``input.load_masked<ct::view_padding::positive_inf>(tile_index)``.
+A tile of integers takes zero only. TopK takes a count of the positions that
+hold data, and merge sort takes that count with a key for the other
+positions.
 
 Two calls in one kernel
 -----------------------

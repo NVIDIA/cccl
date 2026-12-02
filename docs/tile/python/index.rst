@@ -75,9 +75,11 @@ The kernel changes in one place, the load:
 :download:`partial_tile.py <../../../python/cuda_coop_tile/examples/partial_tile.py>`
 runs this kernel and checks both tiles.
 
-Zeros suit a sum. For another primitive, choose padding that leaves its
-result right. Merge sort and TopK take ``valid_items``, the number of
-positions that hold data.
+For another primitive, choose padding that leaves its result right.
+``ct.PaddingMode`` also has ``NEG_ZERO``, ``NAN``, ``POS_INF`` and
+``NEG_INF``. TopK takes ``valid_items``, the number of positions that hold
+data, and merge sort takes it together with ``oob_default``, the key for the
+other positions.
 
 Two calls in one kernel
 -----------------------
@@ -99,7 +101,7 @@ page draws them.
 Checking a result
 -----------------
 
-Each program computes the same result on the host and compares the two, as
+Each program computes the same result with PyTorch and compares the two, as
 ``block_scan.py`` does with ``cumsum``. Integer results match exactly. A
 floating-point sum can differ from a sequential loop in its last bits, so
 compare those with a tolerance.
