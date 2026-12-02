@@ -53,7 +53,6 @@ inlined there.
 from __future__ import annotations
 
 import hashlib
-import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -120,7 +119,7 @@ class DeviceOperator:
 
         scope = "cuda.coop.cutlass.compile_operator"
         key = hashlib.sha256(self._ltoir).hexdigest()
-        path = os.path.join(_cache.ensure_cache_dir(scope), f"op_{key}.ltoir")
+        path = _cache.artifact_path(f"op_{key}", scope=scope)
         with _cache.artifact_lock(path, scope=scope):
             if _cache.load_bundle(path, key) is None:
                 _cache.publish_bundle(path, key, self._ltoir)

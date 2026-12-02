@@ -12,11 +12,17 @@ wrappers omit scratch and barriers; unused storage controls do not change
 request identity.
 """
 
+import errno
 import hashlib
+import os
+import subprocess
+import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
@@ -129,6 +135,87 @@ def test_concurrent_compilation_publishes_one_artifact(compilation):
         paths = list(executor.map(lambda _: _compile(), range(12)))
     assert len(set(paths)) == 1
     assert len(compilation.calls) == 1
+
+
+def test_artifact_lock_closes_interrupted_acquisition(tmp_path, monkeypatch):
+    attempts = []
+
+    def interrupt(descriptor, *args):
+        attempts.append(descriptor)
+        if os.name == "nt" and len(attempts) == 1:
+            raise OSError(errno.EDEADLK, "CRT contention timeout")
+        raise KeyboardInterrupt
+
+    if os.name == "nt":
+        monkeypatch.setattr(_cache.msvcrt, "locking", interrupt)
+    else:
+        monkeypatch.setattr(_cache.fcntl, "flock", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        with _cache.artifact_lock(str(tmp_path / "provider"), scope="test"):
+            pytest.fail("acquisition was interrupted")
+
+    (descriptor,) = set(attempts)
+    assert descriptor not in _cache._ACTIVE_ARTIFACT_LOCK_FDS
+    with pytest.raises(OSError) as error:
+        os.fstat(descriptor)
+    assert error.value.errno == errno.EBADF
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows CRT byte-range lock")
+def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
+    monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path))
+    path = _cache.artifact_path("provider", scope="test")
+    lock_path = Path(f"{path}.lock")
+    contended = tmp_path / "contended"
+    acquire = dedent(
+        """
+        import errno
+        import msvcrt
+        import sys
+        from pathlib import Path
+
+        # Use the same source checkout or installed wheel as pytest.
+        sys.path[:] = sys.argv[3:]
+        from cuda.coop.cutlass._compiler import _cache
+
+        locking = msvcrt.locking
+        lock_events = []
+
+        def report_timeout(descriptor, mode, size):
+            try:
+                locking(descriptor, mode, size)
+            except OSError as exc:
+                if mode == msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
+                    lock_events.append("timeout")
+                    Path(sys.argv[2]).touch()
+                raise
+            if mode == msvcrt.LK_LOCK:
+                lock_events.append("acquired")
+
+        msvcrt.locking = report_timeout
+        with _cache.artifact_lock(sys.argv[1], scope="test"):
+            assert lock_events[-2:] == ["timeout", "acquired"], lock_events
+        """
+    )
+    with lock_path.open("x+b") as holder:
+        _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_NBLCK, 1)
+        worker = subprocess.Popen(
+            [sys.executable, "-I", "-c", acquire, path, contended, *sys.path]
+        )
+        try:
+            deadline = time.monotonic() + 45
+            while not contended.exists():
+                assert worker.poll() is None, "contender exited early"
+                assert time.monotonic() < deadline, "no CRT timeout signal"
+                time.sleep(0.05)
+            # A worker using the old protocol can initialize its own lock.
+            (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
+            assert lock_path.stat().st_size == 0
+            _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_UNLCK, 1)
+            assert worker.wait(timeout=15) == 0
+        finally:
+            worker.kill()
+            worker.wait(timeout=5)
 
 
 def test_compilation_failure_does_not_poison_retry(compilation, monkeypatch):
@@ -383,7 +470,9 @@ def test_windows_link_plan_belongs_to_the_traced_module(
 
     from cuda.coop.cutlass._compiler import _windows_pipeline
 
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
     user = tmp_path / "user library.ltoir"
     user.write_bytes(b"external device image")
     bitcode = tmp_path / "user bitcode.bc"
@@ -411,6 +500,7 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         paths,
         arch,
         *,
+        bitcode_paths,
         cubin_path,
         ptxas_options,
         enable_verifier,
@@ -419,8 +509,9 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         assert warnings_as_errors
         assert libraries.serialize() not in pipeline
         assert str(bitcode) not in pipeline
-        (snapshot,) = tmp_path.glob("cuda-coop-bitcode-*/*.bc")
-        assert LinkLibraries(snapshot.as_posix()).serialize() in pipeline
+        (snapshot,) = scratch.glob("cuda-coop-bitcode-*/*.bc")
+        assert bitcode_paths == (snapshot.as_posix(),)
+        assert snapshot.as_posix() not in pipeline
         bitcode.write_bytes(b"rebuilt bitcode")
         assert snapshot.read_bytes() == original_bitcode
         assert enable_verifier is False
@@ -450,22 +541,13 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         )
         pipeline.enable_verifier(False)
         user_input = (str(user), hashlib.sha256(user.read_bytes()).hexdigest())
-        comma_temp = tmp_path / "build, inc"
-        comma_temp.mkdir()
-        with monkeypatch.context() as patch:
-            patch.setattr(tempfile, "tempdir", str(comma_temp))
-            with pytest.raises(
-                RuntimeError, match="temporary directory without commas"
-            ):
-                pipeline.run(second.operation)
-        assert not list(comma_temp.iterdir())
         pipeline.run(second.operation)
-        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        assert not list(scratch.iterdir())
         with pytest.raises(
             RuntimeError, match=r"changed since tracing: .*user bitcode\.bc"
         ):
             pipeline.run(first.operation)
-        assert not list(tmp_path.glob("cuda-coop-bitcode-*"))
+        assert not list(scratch.iterdir())
         bitcode.write_bytes(original_bitcode)
         pipeline.run(first.operation)
         bitcode.write_bytes(original_bitcode)
@@ -478,9 +560,10 @@ def test_windows_link_plan_belongs_to_the_traced_module(
         )
         with pytest.raises(RuntimeError, match="device link options"):
             missing_options.run(first.operation)
-        original = str(first)
-        user.write_bytes(b"replacement device image")
+        replacement = b"replacement device image"
+        user.write_bytes(replacement)
         _windows_pipeline.configure_device_link(
             dsl, first, "compute_120a", ("first.ltoir", str(user))
         )
-        assert dsl.get_module_hash(first) != original
+        module_key = dsl.get_module_hash(first)
+        assert hashlib.sha256(replacement).hexdigest() in module_key
