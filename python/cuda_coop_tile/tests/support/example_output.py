@@ -97,7 +97,8 @@ CPP = {
 # the blocked tile, which Concepts, the FAQ, the glossary, the Exchange and
 # shuffle page and the C++ reference quote, and the first four of the striped
 # tile, which the C++ reference quotes. The first four offsets of each tile
-# of the first program, which the landing page and both guides give in prose.
+# of the first program, which both guides give in prose. The landing page
+# gives those of the first tile.
 _RUN_IDS = "``" + PYTHON["run_ids"].partition("]")[0].strip("[") + "``"
 _BLOCKED = (
     "``"
