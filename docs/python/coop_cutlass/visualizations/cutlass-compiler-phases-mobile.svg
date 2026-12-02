@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 1018" role="img" aria-labelledby="cutlass-phases-mobile-title cutlass-phases-mobile-desc">
   <title id="cutlass-phases-mobile-title">Compiler phases: overview (mobile)</title>
-  <desc id="cutlass-phases-mobile-desc">Vertical host compilation phases from CuTe symbolic tracing through provider bundle compilation, scratch materialization, LTO-IR linking, and GPU launch.</desc>
+  <desc id="cutlass-phases-mobile-desc">Vertical host compilation phases from CuTe symbolic tracing through provider bundle lookup or compilation, scratch materialization, LTO-IR linking, and GPU launch.</desc>
   <rect width="350" height="1018" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <g data-node="1. Trace Python kernel into typed IR">
@@ -44,14 +44,14 @@
     <text x="175.0" y="450.5" text-anchor="middle" font-size="11px" font-weight="normal" fill="#44556b">Finalize hook runs before linking</text>
     <line x1="175.0" y1="456.5" x2="175.0" y2="461.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,461.0 179.5,461.0 175.0,468.0" fill="#44556b"/>
-    <g data-node="4. Render and compile the C++ provider bundle">
+    <g data-node="4. Resolve the provider bundle">
       <rect x="12.0" y="468.5" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
       <path d="M 18.0 469.1 H 17.5 Q 12.6 469.1 12.6 475.0 V 579.5 Q 12.6 585.4 17.5 585.4 H 18.0 Z" fill="#4f8433"/>
       <text x="27.0" y="489.5" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass + NVRTC</text>
-      <text x="27.0" y="508.5" font-size="13.5px" font-weight="bold" fill="#172b3a">4. Compile Bundle</text>
-      <text x="27.0" y="527.0" font-size="12.2px" font-weight="normal" fill="#33475b">Render one C++ unit with layout</text>
-      <text x="27.0" y="544.5" font-size="12.2px" font-weight="normal" fill="#33475b">probes for the trace session.</text>
-      <text x="27.0" y="562.0" font-size="12.2px" font-weight="normal" fill="#33475b">NVRTC compiles LTO-IR + layouts.</text>
+      <text x="27.0" y="508.5" font-size="13.5px" font-weight="bold" fill="#172b3a">4. Resolve the provider bundle</text>
+      <text x="27.0" y="527.0" font-size="12.2px" font-weight="normal" fill="#33475b">Render one C++ unit with layout probes.</text>
+      <text x="27.0" y="544.5" font-size="12.2px" font-weight="normal" fill="#33475b">An AOT pack, cache entry or NVRTC supplies</text>
+      <text x="27.0" y="562.0" font-size="12.2px" font-weight="normal" fill="#33475b">provider LTO-IR and scratch layouts.</text>
     </g>
     <line x1="175.0" y1="586.0" x2="175.0" y2="600.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,600.5 179.5,600.5 175.0,607.5" fill="#44556b"/>
