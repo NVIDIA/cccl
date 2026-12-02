@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Shift each tile so its smallest value is zero, then reduce a tile and the
-rows of a matrix four other ways."""
+"""Shift each tile so its smallest value is zero, reduce a tile and the rows
+of a matrix four other ways, and repeat the shift with cuTile's own minimum."""
 
 from __future__ import annotations
 
@@ -22,6 +22,15 @@ def shift_kernel(source, shifted):
     minimum = coop.reduce(values, binary_op="min")
     ct.store(shifted, index=(tile_index,), tile=values - minimum)
     # tile-reduce-kernel-end
+
+
+@ct.kernel
+def native_shift_kernel(source, shifted):
+    tile_index = ct.bid(0)
+    values = ct.load(source, index=(tile_index,), shape=(TILE_ITEMS,))
+    # tile-reduce-native-begin
+    ct.store(shifted, index=(tile_index,), tile=values - ct.min(values))
+    # tile-reduce-native-end
 
 
 @ct.kernel
@@ -53,6 +62,10 @@ def main():
     rows = source.reshape(2, TILE_ITEMS)
     expected = rows - rows.min(dim=1, keepdim=True).values
     torch.testing.assert_close(shifted.reshape(2, TILE_ITEMS), expected)
+
+    native = torch.empty_like(source)
+    ct.launch(stream, (2, 1, 1), native_shift_kernel, (source, native))
+    torch.testing.assert_close(native, shifted)
 
     table = (
         torch.arange(8 * 128, device="cuda", dtype=torch.int32) % 11
