@@ -629,6 +629,48 @@ __tile_global__ void histogram_calls(const unsigned char* source, int* results)
   }
 }
 
+// The calls of the Run-length decode explorer, each on 128 runs of int
+// with unsigned int lengths. A call that returns offsets stores them too.
+__tile_global__ void run_length_decode_calls(
+  const int* value_source, const unsigned int* length_source, int* results, unsigned int* result_offsets)
+{
+  auto value_span   = ct::tensor_span{value_source, ct::shape<128>{}};
+  auto length_span  = ct::tensor_span{length_source, ct::shape<128>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<1536>{}};
+  auto offsets_span = ct::tensor_span{result_offsets, ct::shape<1536>{}};
+  auto output       = ct::partition_view{results_span, ct::shape<256>{}};
+  auto offsets_out  = ct::partition_view{offsets_span, ct::shape<256>{}};
+  const auto run_values  = ct::partition_view{value_span, ct::shape<128>{}}.load(0);
+  const auto run_lengths = ct::partition_view{length_span, ct::shape<128>{}}.load(0);
+  {
+    auto values = coop::run_length_decode<256>(run_values, run_lengths);
+    output.store(values, 0);
+  }
+  {
+    auto values = coop::run_length_decode<256>(run_values, run_lengths, 2);
+    output.store(values, 1);
+  }
+  {
+    auto values = coop::run_length_decode<256>(run_values, run_lengths, 256);
+    output.store(values, 2);
+  }
+  {
+    auto [values, offsets] = coop::run_length_decode_with_offsets<256>(run_values, run_lengths);
+    output.store(values, 3);
+    offsets_out.store(offsets, 3);
+  }
+  {
+    auto [values, offsets] = coop::run_length_decode_with_offsets<256>(run_values, run_lengths, 2);
+    output.store(values, 4);
+    offsets_out.store(offsets, 4);
+  }
+  {
+    auto [values, offsets] = coop::run_length_decode_with_offsets<256>(run_values, run_lengths, 256);
+    output.store(values, 5);
+    offsets_out.store(offsets, 5);
+  }
+}
+
 // The calls of the Merge sort explorer, each on tiles of 256 int. A
 // call that returns keys and values stores both.
 __tile_global__ void merge_sort_calls(const int* key_source, const int* value_source, int* results)

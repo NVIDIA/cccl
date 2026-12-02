@@ -20,6 +20,9 @@ PYTHON = {
     "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
     "reduce": "[0, 1, 2, 3] 27776 [626, 770, 903]",
     "run_ids": "[1, 1, 1, 1, 2, 2] 64",
+    "run_length_decode": (
+        "[1, 2, 2, 3, 3, 3] [102, 103, 103, 103, 103, 104] [2, 0, 1, 2, 3, 0]"
+    ),
     "scan": "[0, 0, 1, 3, 6, 10]",
     "topk": "[240, 241, 242, 243] [242, 243, 244, 245, 246] [255, 254, 253]",
 }
@@ -46,6 +49,11 @@ CPP = {
         "PASS: shifted begins 0 1 2 3, total 27776, row sums begin 626 770 903"
     ),
     "run_ids": "PASS: run ids begin 1 1 1 1 2 2 and end at 64",
+    "run_length_decode": (
+        "PASS: decoded begins 1 2 2 3 3 3, "
+        "the window at 500 begins 102 103 103 103 103 104 "
+        "with offsets 2 0 1 2 3 0"
+    ),
     "scan": "PASS: offsets begin 0 0 1 3 6 10",
     "topk": (
         "PASS: best begin 240 241 242 243, "
@@ -68,6 +76,11 @@ _BLOCKED = (
 # TopK page the first numbers of the sorted selection. The Adjacent
 # difference and discontinuity page gives the first differences of each of
 # its program's two tiles.
+# Text on a page under docs/tile that shows what a program printed. The Scan,
+# Reduce and Run-length decode pages give the first numbers of their programs
+# in prose, and the TopK page the first numbers of the sorted selection. The
+# Run-length decode page also gives the last numbers, the offsets of the
+# window at 500.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
@@ -86,6 +99,14 @@ QUOTED = [
     (
         "primitives/merge_sort.rst",
         "``" + PYTHON["merge_sort"].split("] [")[1] + "``",
+    ),
+    (
+        "primitives/run_length_decode.rst",
+        "``" + PYTHON["run_length_decode"].partition("]")[0].strip("[") + "``",
+    ),
+    (
+        "primitives/run_length_decode.rst",
+        "``" + PYTHON["run_length_decode"].rpartition("[")[2].strip("]") + "``",
     ),
     (
         "primitives/topk.rst",

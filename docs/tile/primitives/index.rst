@@ -41,9 +41,7 @@ There are nine families:
    * - :doc:`Histogram <histogram>`
      - A count for each bin
      - ``histogram``, ``histogram_256``
-   * - Run-length decode
-       (:doc:`Python </tile/python/primitives/run_length_decode>`,
-       :doc:`C++ </tile/cpp/primitives/run_length_decode>`)
+   * - :doc:`Run-length decode <run_length_decode>`
      - A window of expanded runs, with or without the position inside each
        run
      - ``run_length_decode``, ``run_length_decode_with_offsets``
@@ -71,4 +69,5 @@ list every argument of every function.
    adjacent_discontinuity
    histogram
    merge_sort
+   run_length_decode
    topk

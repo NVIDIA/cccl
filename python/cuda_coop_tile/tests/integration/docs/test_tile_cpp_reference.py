@@ -281,7 +281,7 @@ def test_a_checked_extent_is_compared_as_the_extent() -> None:
             _HEADER.read_text(encoding="utf-8")
         )
     }
-    assert "histogram_bin_count" in names
+    assert {"histogram_bin_count", "decoded_tile_extent"} <= names
     shown = _without_extent_checks(
         "ct::tile<int, ct::shape<detail::histogram_bin_count<Bins>>>"
     )
