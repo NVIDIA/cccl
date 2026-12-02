@@ -69,7 +69,8 @@ class _ToolkitRootCandidates:
 
 
 # A successful Windows builtins load pins its NVRTC pair. The linker list
-# stays empty until the complete preload succeeds, so failed links can retry.
+# stays empty until the native linker loads. Later identity or version
+# failures must retry validation against those same resident handles.
 _PRELOADED_WINDOWS_CANDIDATES: _ToolkitRootCandidates | None = None
 
 
@@ -627,6 +628,13 @@ def _preload_toolkit_root(
 
     global _PRELOADED_WINDOWS_CANDIDATES
 
+    if candidates is _PRELOADED_WINDOWS_CANDIDATES:
+        # File preflight returns the cached object only for a complete set of
+        # resident handles. A retry still checks Pathfinder and their versions.
+        ((nvrtc, builtins),) = candidates.nvrtc_pairs
+        (linker,) = candidates.nvjitlink
+        return str(nvrtc), str(builtins), str(linker)
+
     nvrtc_root = linker_root = candidates.toolkit_root
     if os.name == "nt":
         nvrtc_root, linker_root = _component_roots(
@@ -685,6 +693,13 @@ def _preload_toolkit_root(
         except OSError as exc:
             nvjitlink_failures.append((nvjitlink, exc))
             continue
+        if os.name == "nt":
+            nvrtc_path, builtins_path = selected_nvrtc
+            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+                candidates.toolkit_root,
+                ((Path(nvrtc_path), Path(builtins_path)),),
+                (Path(nvjitlink_path),),
+            )
         return (*selected_nvrtc, nvjitlink_path)
 
     rendered = "; ".join(
@@ -699,13 +714,11 @@ def _preload_toolkit_root(
 def _exact_library_handle(path: str, *, kind: str) -> object:
     """Get the retained library handle without another loader search."""
 
-    exact_path = os.path.realpath(path)
     try:
-        return _EXACT_LIBRARY_HANDLES[exact_path]
+        return _EXACT_LIBRARY_HANDLES[path]
     except KeyError as exc:
         raise RuntimeError(
-            f"the exact {kind} handle was not retained for validation: "
-            f"{exact_path}"
+            f"the exact {kind} handle was not retained for validation: {path}"
         ) from exc
 
 
@@ -772,8 +785,6 @@ def preload_toolkit_compiler_libraries(
     when preparing or caching a provider, before linking the CuTe trace.
     Incompatible paths, versions, or later toolkit selections raise an error.
     """
-
-    global _PRELOADED_WINDOWS_CANDIDATES
 
     # Keep CUDA bindings out of root import. Pathfinder is loaded only once a
     # provider actually needs compiler libraries.
@@ -888,12 +899,6 @@ def preload_toolkit_compiler_libraries(
         )
         validate_nvrtc_version(libraries, nvrtc_version)
         validate_nvjitlink_version(libraries, nvjitlink_version)
-        if os.name == "nt":
-            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
-                candidate.toolkit_root,
-                ((Path(nvrtc_path), Path(builtins_path)),),
-                (Path(nvjitlink_path),),
-            )
         return libraries
 
 
