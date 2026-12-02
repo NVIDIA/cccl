@@ -438,14 +438,6 @@ public:
     protected:
       // If we want to keep the state of some logical data implementations until this node is popped
       ::std::vector<::std::shared_ptr<stackable_logical_data_impl_state_base>> retained_data;
-
-    public:
-      // Nested contexts do not clear their allocator because the memory they
-      // use needs to be valid until we have launched the graph.
-      ::std::vector<::std::shared_ptr<stream_adapter>> retained_adapters;
-
-      // Indicate if we need to clear the adapters or pass them to the parent
-      bool clear_adapters = true;
     };
 
     /*
@@ -490,8 +482,7 @@ public:
 
         if (parent_graph)
         {
-          nested_graph   = true;
-          clear_adapters = false;
+          nested_graph = true;
 #if _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION) && defined(__CUDACC__)
           if (config.conditional_handle != nullptr)
           {
@@ -511,8 +502,7 @@ public:
             {
               if (dummy_graph != nullptr)
               {
-                ON_THROW(notify)
-                {
+                sump::notify->*[&] {
                   cuda_try<cudaGraphDestroy>(dummy_graph);
                 };
               }
@@ -556,8 +546,7 @@ public:
         {
           if (graph_owned_by_us)
           {
-            ON_THROW(notify)
-            {
+            sump::notify->*[&] {
               cuda_try<cudaGraphDestroy>(graph);
             };
           }
@@ -640,6 +629,9 @@ public:
 
         // Set up context properties
         gctx.set_parent_ctx(parent_ctx);
+        // A scope does not block: resources whose release must wait for the graph to complete are
+        // handed to the parent (at the pop), which accepts them or not.
+        gctx.forward_blocking_resources(parent_ctx.allows_blocking_resources());
         gctx.get_dot()->set_ctx_symbol("graph[" + ::std::string(loc.file_name()) + ":" + ::std::to_string(loc.line())
                                        + "(" + loc.function_name() + ")]");
 
@@ -798,6 +790,17 @@ public:
         // race with the frozen-get events from the parent.
         ensure_prereqs_synced();
 
+        // The buffers of the scope allocator that are waiting to be freed become resources of
+        // this context.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
+
+        // Resources that can only be released once the graph has completed go to the parent,
+        // whose completion depends on this graph; the others are released behind the launch.
+        parent_ctx_node->ctx.import_blocking_resources_from(ctx);
+
         // Release context resources after graph execution
         ctx.release_resources(support_stream);
 
@@ -866,6 +869,14 @@ public:
 
         cudaGraph_t support_graph = parent_ctx.graph();
         size_t graph_stage        = parent_ctx.stage();
+
+        // The memory of the scope allocator must stay valid until the graph has been launched:
+        // the buffers waiting to be freed become resources of this context, which follow the
+        // others to the parent.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
 
         // Transfer resources from nested context to parent context
         // This works because the completion of the parent context depends on the completion of the nested context
@@ -1166,36 +1177,36 @@ public:
         }
       }
 
-      // Destroy the resources used in the wrapper allocator (if any)
-      if (current_node->clear_adapters)
+      // The buffers of the scope allocator became resources of the context when it was
+      // finalized. If that step did not run (an earlier failure), deal with them here. A nested
+      // graph is part of the parent graph, which has not run yet: its buffers go to the parent
+      // context, as they do when the finalization succeeds. Otherwise free them: clear()
+      // completes and then reports, like this function.
+      const auto* gnode              = dynamic_cast<const graph_ctx_node*>(current_node.get());
+      const bool is_nested_graph_ctx = gnode && gnode->is_nested();
+      if (current_node->alloc_adapters && !current_node->alloc_adapters->released())
       {
-        // clear() completes and then reports, like this function; a failing adapter is cleared
-        // (its unfreed buffers leak) and does not stop the others.
-        if (current_node->alloc_adapters)
-        {
-          err |= [&] {
+        err |= [&] {
+          if (is_nested_graph_ctx)
+          {
+            current_node->alloc_adapters->release_as_resources(parent_ctx);
+          }
+          else
+          {
             current_node->alloc_adapters->clear();
-          };
-        }
-
-        for (auto& a : current_node->retained_adapters)
-        {
-          err |= [&] {
-            a->clear();
-          };
-        }
+          }
+        };
       }
-      else
+
+      // Likewise for the other resources of a nested graph (the unpinning of host buffers for
+      // instance): if its finalization failed before they went to the parent, they go there now,
+      // or the destruction of the node below would drop them unreleased. The set is empty once
+      // they have been imported, so this does nothing when the finalization succeeded.
+      if (is_nested_graph_ctx)
       {
-        // Transmit adapters to the parent node
-        if (current_node->alloc_adapters)
-        {
-          parent_node->retained_adapters.push_back(current_node->alloc_adapters);
-        }
-        for (auto& a : current_node->retained_adapters)
-        {
-          parent_node->retained_adapters.push_back(a);
-        }
+        err |= [&] {
+          parent_ctx.import_resources_from(current_ctx);
+        };
       }
 
       // Destroy the current node
@@ -1261,7 +1272,7 @@ public:
       _pop_epilogue(finalize_prereqs, err);
       if (err)
       {
-        sump::sink(policy)->*[&] {
+        policy->*[&] {
           ::std::rethrow_exception(err);
         };
       }
@@ -1360,7 +1371,7 @@ public:
       pending_epilogue_node_offset_ = -1;
       if (err)
       {
-        sump::sink(policy)->*[&] {
+        policy->*[&] {
           ::std::rethrow_exception(err);
         };
       }
@@ -1692,6 +1703,34 @@ public:
     pimpl->set_head_offset(offset);
   }
 
+  /**
+   * @brief Allocate `size` bytes on `where` through an allocator of the current (innermost) scope
+   *
+   * At the root this is `context::allocate` on the root context. Inside a
+   * pushed scope the memory belongs to the scope: it is allocated on the
+   * scope's support stream, outside the capture, so no allocation node enters
+   * the scope's graph; it is usable by every task recorded in the scope and it
+   * is released when the scope is popped. This is what a library uses for the
+   * temporaries it creates while recording into a scope.
+   *
+   * `cached` selects the scope's current or uncached allocator as in
+   * `context::allocate`. While a scope records, nothing has executed yet, so a
+   * freed block is still in use: the scope's uncached allocator defers every
+   * release to the pop, whereas a recycling allocator hands the block to the
+   * next request at once, with no ordering between the two users. Use
+   * `cached = false` for temporaries freed while the scope records.
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    return get_ctx(get_head_offset()).allocate(size, cached, where);
+  }
+
+  //! Return a block obtained from `allocate()` to the current scope's allocator (same `cached` and `where`)
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    get_ctx(get_head_offset()).deallocate(ptr, size, cached, where);
+  }
+
   void push(const ::cuda::std::source_location loc = ::cuda::std::source_location::current())
   {
     pimpl->push(loc);
@@ -1720,10 +1759,14 @@ public:
   //! `policy` decides what happens to that first failure once the level is gone: the default,
   //! `fwd`, propagates it with its type intact; `abort` reports and ends the program, which
   //! is what the RAII scopes pass since they call pop() from a destructor; `notify` reports and
-  //! lets the program continue. See exception_policy.cuh for the full set.
+  //! lets the program continue. See exception_policy.cuh for the full set. `policy` is a sink:
+  //! a raw reaction is spelled `subst([] {})` or `thrown(callable)`, since the action handed to the
+  //! sink returns void.
   template <typename Policy = sump::fwd_t>
   void pop(Policy policy = {})
   {
+    static_assert(sump::__is_exception_sink_v<Policy>,
+                  "pop(policy): the policy must be a sink; spell a raw reaction as subst([] {}) or thrown(callable)");
     pimpl->pop(policy);
   }
 
@@ -1754,6 +1797,9 @@ public:
   template <typename Policy = sump::fwd_t>
   void pop_epilogue(Policy policy = {})
   {
+    static_assert(sump::__is_exception_sink_v<Policy>,
+                  "pop_epilogue(policy): the policy must be a sink; spell a raw reaction as subst([] {}) or "
+                  "thrown(callable)");
     pimpl->pop_epilogue_impl(policy);
   }
 
