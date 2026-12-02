@@ -29,9 +29,7 @@ view. The family examples use their own names for their tiles.
    * - Variable
      - Contents in the family examples
    * - ``input``
-     - 256 integers for neighbor comparisons and Exchange.
-   * - ``input128``
-     - 128 integers for the rotation in the shuffle example.
+     - 256 integers for neighbor comparisons.
    * - ``keys``, ``values``
      - 256 integer keys and 256 associated integer values for sorting or selection.
    * - ``samples``
@@ -440,109 +438,222 @@ Movement and neighbors
 ----------------------
 
 .. _tile-cpp-exchange-shuffle-declarations:
+.. _tile-cpp-exchange-shuffle:
 
 Exchange and shuffle
 ~~~~~~~~~~~~~~~~~~~~
 
+An exchange regroups the values of a tile, and a shuffle shifts or rotates
+them. The
+:doc:`Exchange and shuffle page </tile/primitives/exchange_shuffle>` shows
+each in an explorer and in tested kernels. ``exchange_striped_to_blocked``
+has the rules of both exchanges, ``shuffle_up`` those of a shift by one
+position, and ``shuffle_offset`` those of a ``distance``.
+
+These two calls regroup a tile of 256 values in a kernel with no worker
+hint:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/exchange_shuffle.cu
+   :language: cpp
+   :start-at: const auto blocked = coop::exchange_striped_to_blocked(values, coop::exchange_policy<128>
+   :end-at: const auto striped
+   :dedent: 2
+
+These four shift a tile of 128 values. ``distance`` is an ``int`` the kernel
+receives as an argument:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/exchange_shuffle.cu
+   :language: cpp
+   :start-after: tile-exchange_shuffle-calls-begin
+   :end-before: tile-exchange_shuffle-calls-end
+   :dedent: 2
+
 .. cpp:function:: template <typename T, size_t N, size_t BlockThreads> ct::tile<T, ct::shape<N>> exchange_striped_to_blocked(ct::tile<T, ct::shape<N>> input, exchange_policy<BlockThreads> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Regroup a tile so values ``BlockThreads`` apart become neighbors.
 
-   template <typename T, size_t N, size_t BlockThreads>
-   ct::tile<T, ct::shape<N>>
-   exchange_striped_to_blocked(ct::tile<T, ct::shape<N>> input,
-                               exchange_policy<BlockThreads> = {}) noexcept;
+   With ``B = BlockThreads`` the result holds ``B`` groups of ``N / B``
+   values. Group ``t`` holds the values from positions ``t``, ``t + B``,
+   ``t + 2 * B`` and so on. On a tile that holds 0 to 255,
+   ``exchange_policy<128>{}`` gives ``0, 128, 1, 129`` and so on.
+   ``exchange_blocked_to_striped`` does the opposite.
 
-For ``B = BlockThreads`` and ``I = N / B``, return ``output[t * I + i] = input[i *
-B + t]``. Supply ``exchange_policy<B>{}`` explicitly so ``B`` can be deduced. The
-default function argument does not supply a default width.
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
+   of ``B``. With ``exchange_policy<128>{}`` a tile of 8192 ``long long``
+   values compiles, and a tile of 16384 does not.
+
+   The policy carries ``B``, the kernel's thread count: the number of
+   threads that run each block. With CUDA 13.5 that count is 128 unless the
+   kernel carries a worker hint:
+   ``[[cutile::hint(0, num_worker_warps_per_cta = W)]]`` before the kernel
+   makes it ``32 * W``. Write the policy after the tile, as
+   ``exchange_policy<128>{}``. The parameter's default cannot supply ``B``,
+   so ``exchange_striped_to_blocked(input)`` matches no function.
+
+   The result has the shape and element type of ``input``. With
+   ``I = N / B``, position ``t * I + j`` holds ``input[j * B + t]`` for
+   ``t`` from 0 to ``B - 1`` and ``j`` from 0 to ``I - 1``. Every position
+   is defined, each value appears once, and ``input`` keeps its values.
+
+   ``B`` changes the result. On the same 256 values,
+   ``exchange_policy<64>{}`` in a kernel with a hint of 2 gives
+   ``0, 64, 128, 192, 1, 65`` and so on. When ``B`` is ``N``, the result
+   holds the values in their own order.
+
+   A ``B`` that does not divide ``N`` fails a ``static_assert``:
+   ``cuda::coop::tile Exchange tile extent must be divisible by the
+   requested block_threads``. A ``B`` that divides ``N`` and is not the
+   kernel's thread count stops ``nvcc`` with ``error: failed to compile
+   Tile IR program``, and so does a tile that is too long. That message
+   does not name the call.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockExchange`
+         The CUB class behind the call.
 
 .. cpp:function:: template <typename T, size_t N, size_t BlockThreads> ct::tile<T, ct::shape<N>> exchange_blocked_to_striped(ct::tile<T, ct::shape<N>> input, exchange_policy<BlockThreads> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Regroup a tile so neighbors end up ``BlockThreads`` apart.
 
-   template <typename T, size_t N, size_t BlockThreads>
-   ct::tile<T, ct::shape<N>>
-   exchange_blocked_to_striped(ct::tile<T, ct::shape<N>> input,
-                               exchange_policy<BlockThreads> = {}) noexcept;
+   The opposite of ``exchange_striped_to_blocked``: with the same policy
+   each of the two undoes the other. On a tile that holds 0 to 255,
+   ``exchange_policy<128>{}`` gives ``0, 2, 4, 6`` and so on, and position
+   128 holds 1.
 
-Return the inverse permutation, ``output[i * B + t] = input[t * I + i]``. Supply
-the same explicit ``exchange_policy<B>{}`` as the forward conversion.
+   With ``B = BlockThreads`` and ``I = N / B``, position ``j * B + t`` of
+   the result holds ``input[t * I + j]`` for ``t`` from 0 to ``B - 1`` and
+   ``j`` from 0 to ``I - 1``. The rules for each argument are those of
+   ``exchange_striped_to_blocked``.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> shuffle_up(ct::tile<T, ct::shape<N>> input, shuffle_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Give each position of a tile the value before it.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> shuffle_up(ct::tile<T, ct::shape<N>> input,
-                                        shuffle_policy<> = {}) noexcept;
+   Position 0 holds ``input[0]``, and position ``i`` holds
+   ``input[i - 1]``. The last value of the tile is not in the result, and
+   the first is in it twice.
 
-Read the preceding element and preserve the first input element. Shape and dtype
-are unchanged. Multiple items per physical worker are supported.
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
+   of the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
+   CUDA 13.5 a tile of 256 values needs no worker hint, a tile of 64 needs a
+   hint of 2 or 1, and a tile of 32 needs a hint of 1.
+
+   The call takes a ``shuffle_policy<>`` as its last argument, and the
+   policy changes nothing. Leave it out or write ``shuffle_policy<>{}``.
+
+   The result has the shape and element type of ``input``. Every position
+   is defined, and ``input`` keeps its values. A call shifts the values of
+   one tile. In a kernel that runs on several tiles, position 0 of each
+   tile keeps its own value.
+
+   A tile of fewer than 32 values fails a ``static_assert``:
+   ``cuda::coop::tile Shuffle expects a positive tile size divisible by
+   32``. A longer tile that is not a multiple of the kernel's thread count
+   stops ``nvcc`` with ``error: failed to compile Tile IR program``, and
+   that message does not name the call.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockShuffle`
+         The CUB class behind the call.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> shuffle_down(ct::tile<T, ct::shape<N>> input, shuffle_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Give each position of a tile the value after it.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> shuffle_down(ct::tile<T, ct::shape<N>> input,
-                                          shuffle_policy<> = {}) noexcept;
-
-Read the following element and preserve the last input element. Shape and dtype are
-unchanged. Multiple items per physical worker are supported.
+   Position ``i`` holds ``input[i + 1]``, and the last position holds the
+   last value. The first value of the tile is not in the result, and the
+   last is in it twice. The rules for each argument are those of
+   ``shuffle_up``.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> shuffle_offset(ct::tile<T, ct::shape<N>> input, int distance = 1, shuffle_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Give each position of a tile the value ``distance`` positions after it.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> shuffle_offset(ct::tile<T, ct::shape<N>> input,
-                                            int distance = 1,
-                                            shuffle_policy<> = {}) noexcept;
+   Position ``i`` holds ``input[i + distance]`` when
+   ``0 <= i + distance < N``, and ``input[i]`` otherwise, so nothing wraps
+   around. A negative ``distance`` takes the value that many positions
+   before.
 
-Return ``input[i + distance]`` when the source is in range; otherwise preserve
-``input[i]``. Require ``-N < distance < N`` and one physical worker per logical
-item. Another overload accepts ``ct::tile<int, ct::shape<1>>`` for ``distance``.
+   .. list-table::
+      :header-rows: 1
+      :widths: 46 54
+
+      * - Call
+        - The distance
+      * - ``shuffle_offset(input)``
+        - 1, the default.
+      * - ``shuffle_offset(input, distance)``
+        - An ``int``, written in the source or computed while the kernel
+          runs.
+      * - ``shuffle_offset(input, one)``
+        - The element of ``one``, a ``ct::tile<int, ct::shape<1>>``.
+
+   The two forms with a distance take a ``shuffle_policy<>`` after it, and
+   the policy changes nothing.
+
+   **input** is a one-dimensional tile of ``N`` values. ``N`` is the
+   kernel's thread count. With CUDA 13.5 a tile of 128 values needs no
+   worker hint, and a tile of 32, 64, 256, 512 or 1024 values needs a hint
+   of ``N / 32``.
+
+   **distance** is greater than ``-N`` and less than ``N``. With a
+   ``distance`` the kernel receives as an argument, one compiled kernel
+   shifts by a different distance at each launch.
+   ``ct::reshape(ct::tile{d}, ct::shape<1>{})`` makes the one-element tile
+   from an ``int`` ``d``.
+
+   The compiler does not check the distance: ``shuffle_offset(input, 300)``
+   on a tile of 128 values compiles. A distance outside its range stops the
+   kernel with a trap. ``cudaDeviceSynchronize`` then returns
+   ``unspecified launch failure``, and so does every later launch in the
+   same process.
+
+   A positive ``distance`` moves the values toward position 0 and a negative
+   one toward the end. A distance of 0 returns the values in their own
+   order. ``shuffle_offset(input, 1)`` gives the result of ``shuffle_down``
+   and ``shuffle_offset(input, -1)`` that of ``shuffle_up``. Those two take
+   more tile lengths.
+
+   The result has the shape and element type of ``input``. Every position
+   is defined, and ``input`` keeps its values.
+
+   A tile of fewer than 32 or more than 1024 values fails a
+   ``static_assert``:
+   ``cuda::coop::tile shuffle_offset and shuffle_rotate require one item
+   per thread and an extent that is a multiple of 32 in [32, 1024]``. A
+   tile of 32 to 1024 values whose length is not the kernel's thread count
+   stops ``nvcc`` with ``error: failed to compile Tile IR program``, and
+   that message does not name the call.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<T, ct::shape<N>> shuffle_rotate(ct::tile<T, ct::shape<N>> input, int distance = 1, shuffle_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Rotate the values of a tile by ``distance`` positions.
 
-   template <typename T, size_t N>
-   ct::tile<T, ct::shape<N>> shuffle_rotate(ct::tile<T, ct::shape<N>> input,
-                                            int distance = 1,
-                                            shuffle_policy<> = {}) noexcept;
+   Position ``i`` holds ``input[(i + distance) % N]``. After the last
+   position the count goes on from position 0, so every value stays in the
+   result.
 
-Return ``input[(i + distance) % N]``. Require ``0 <= distance < N`` and one
-physical worker per logical item. Another overload accepts ``ct::tile<int,
-ct::shape<1>>`` for ``distance``.
+   **distance** is at least 0 and less than ``N``, and 1 when left out. The
+   values move toward position 0, and no negative distance is in range. To
+   move them ``r`` positions toward the end, pass ``N - r``.
+
+   The call forms, the tile lengths and what a distance outside its range
+   does are those of ``shuffle_offset``.
 
 .. cpp:struct:: template<size_t BlockThreads> exchange_policy
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <size_t BlockThreads> struct exchange_policy;
-
-Select the width defining the Exchange permutation. ``BlockThreads`` must be a
-multiple of 32 in ``[32, 1024]`` and divide the input extent. The kernel must admit
-that width.
+   Carries the thread count of an exchange. Pass one after the tile:
+   ``exchange_striped_to_blocked(values, exchange_policy<128>{})``.
+   ``BlockThreads`` is a multiple of 32 from 32 to 1024. Any other number
+   fails a ``static_assert``: ``cuda::coop::tile Exchange requires explicit
+   block_threads that are a multiple of 32 in [32, 1024]``.
 
 .. cpp:struct:: template<typename... Options> shuffle_policy
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename... Options> struct shuffle_policy;
-
-An empty policy. Use ``shuffle_policy<>``; supplying any option is a compile-time
-error.
+   An empty policy, written ``shuffle_policy<>``. It has no options, and a
+   shuffle is the same with or without it.
 
 .. _tile-cpp-adjacent-discontinuity-declarations:
 .. _tile-cpp-adjacent-discontinuity:

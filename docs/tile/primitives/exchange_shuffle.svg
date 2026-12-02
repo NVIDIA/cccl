@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 222" role="img" aria-labelledby="title desc">
+<title id="title">Regroup a tile of 256 values with block_threads=128</title>
+<desc id="desc">A tile named values holds 0 to 255. Its first four positions hold 0, 1, 2 and 3, and its last four hold 252, 253, 254 and 255. exchange_striped_to_blocked with block_threads=128 returns a tile named result. Its first four positions hold 0, 128, 1 and 129, and its last four hold 126, 254, 127 and 255. Each pair of neighbors in the result holds one value from positions 0 to 127 and one from positions 128 to 255.</desc>
+<rect width="760" height="222" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif">
+<text x="199.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">0</text>
+<text x="245.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">1</text>
+<text x="291.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">2</text>
+<text x="337.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">3</text>
+<text x="383.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">4..251</text>
+<text x="429.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">252</text>
+<text x="475.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">253</text>
+<text x="521.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">254</text>
+<text x="567.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">255</text>
+<text font-family="monospace" x="30" y="60" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">values</text>
+<rect x="176" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="222" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="268" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<rect x="314" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">3</text>
+<text x="383.0" y="61" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="406" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">252</text>
+<rect x="452" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">253</text>
+<rect x="498" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">254</text>
+<rect x="544" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="567.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">255</text>
+<line x1="222" y1="76" x2="222" y2="124" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 217 118 L 222 126 L 227 118" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<text font-family="monospace" x="236" y="106" font-size="13" text-anchor="start" fill="#44556b">exchange_striped_to_blocked(values, block_threads=128)</text>
+<text font-family="monospace" x="30" y="154" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">result</text>
+<rect x="176" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="222" y="134" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">128</text>
+<rect x="268" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="314" y="134" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">129</text>
+<text x="383.0" y="155" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="406" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">126</text>
+<rect x="452" y="134" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">254</text>
+<rect x="498" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">127</text>
+<rect x="544" y="134" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="567.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">255</text>
+<rect x="176" y="184" width="14" height="14" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="198" y="196" font-size="13" text-anchor="start" fill="#44556b">from positions 0 to 127</text>
+<rect x="383" y="184" width="14" height="14" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="405" y="196" font-size="13" text-anchor="start" fill="#44556b">from positions 128 to 255</text>
+</g>
+</svg>
