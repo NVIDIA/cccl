@@ -86,9 +86,9 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
-    # # Linux x86
-    # - {cpu: amd64, jobs: ['build_nolid', 'build_lid0', 'build_lid1', 'build_lid2'], project: 'cub', std: 'minmax', ctk: '13.X', cxx: ['gcc', 'clang']}
-    # - {cpu: amd64, jobs: ['build'], project: ['libcudacxx', 'thrust', 'cudax'], std: 'minmax', ctk: '13.X', cxx: ['gcc', 'clang']}
+    # Linux x86
+    - {cpu: amd64, jobs: ['build_nolid', 'build_lid0', 'build_lid1', 'build_lid2'], project: 'cub', std: 'minmax', ctk: '13.X', cxx: ['gcc', 'clang']}
+    - {cpu: amd64, jobs: ['build'], project: ['libcudacxx', 'thrust', 'cudax'], std: 'minmax', ctk: '13.X', cxx: ['gcc', 'clang']}
     # Linux ARM
     - {cpu: 'arm64', jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: '20', cxx: 'gcc'}
     - {cpu: 'arm64', jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max', cxx: 'clang'}
