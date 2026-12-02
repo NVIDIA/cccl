@@ -49,6 +49,7 @@ if ($CMAKE_OPTIONS -match '-DCCCL_EXP=(\S+)') {
     if (-not ($exp -match '^J(\d+)T(\d+)(?:S(\d+))?(C)?(?:R\d+)?$')) {
         throw "Bad CCCL_EXP config: $exp"
     }
+    $script:PAR_SAMPLE = $true
     $script:PARALLEL_LEVEL = $matches[1]
     $exp_nvcc_flags = @()
     if ($matches[2] -ne "1") {
@@ -180,8 +181,25 @@ function build_preset {
 
     sccache -z >$null
 
+    # TEMPORARY (nvcc parallelism experiment): memory and CPU samples during the build. A sampler error must not fail the build.
+    if ($script:PAR_SAMPLE) {
+        try {
+            & "$PSScriptRoot\par_sampler.ps1" -Mode start
+        } catch {
+            Write-Host "PARSAMPLER start failed: $_"
+        }
+    }
+
     cmake --build --preset $PRESET -v
     $test_result = $LastExitCode
+
+    if ($script:PAR_SAMPLE) {
+        try {
+            & "$PSScriptRoot\par_sampler.ps1" -Mode stop
+        } catch {
+            Write-Host "PARSAMPLER stop failed: $_"
+        }
+    }
 
     $preset_dir = "${BUILD_DIR}/${PRESET}"
 
