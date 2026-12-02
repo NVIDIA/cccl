@@ -23,6 +23,8 @@ from operator import mul
 from types import GenericAlias
 from typing import Any, TypeVar
 
+_MAX_LAUNCH_DIMENSION = (1 << 32) - 1
+
 # Hierarchy levels are the coordinate spaces accepted by rank and count queries.
 THREAD_LEVELS = frozenset({"thread", "warp", "block", "cluster", "grid"})
 # Physical groups use CUDA's thread, warp, block, cluster, and grid levels.
@@ -82,6 +84,11 @@ def normalize_thread_dim(
             raise TypeError(f"{scope} {label} dimensions must be integers")
         if dim <= 0:
             raise ValueError(f"{scope} {label} dimensions must be positive")
+        if dim > _MAX_LAUNCH_DIMENSION:
+            raise ValueError(
+                f"{scope} {label} dimensions must fit "
+                "an unsigned 32-bit integer"
+            )
         normalized.append(dim)
 
     while len(normalized) < 3:

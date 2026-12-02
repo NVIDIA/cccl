@@ -5,7 +5,7 @@
 """Reject invalid hierarchy, payload, and storage calls through public stubs."""
 
 import numpy as np
-from cutlass import Float32
+from cutlass import Float32, Int32
 
 import cuda.coop.cutlass as coop
 
@@ -20,4 +20,23 @@ mapped.rank("grid")  # expected-error: [call-overload]
 mapped.sync()  # expected-error: [misc]
 coop.this_grid().sync_aligned()  # expected-error: [misc]
 coop.TempStorage(sharing="invalid")  # expected-error: [arg-type]
-coop.ThreadData(items_per_thread="two")  # expected-error: [arg-type]
+coop.ThreadData(items_per_thread="two")  # expected-error: [call-overload]
+coop.ThreadData.from_values(first=1)  # expected-error: [call-arg]
+selector = np.dtype(np.uint8)
+existing = coop.ThreadData(1, dtype=selector, values=[1])
+adapted = coop.ThreadData.from_payload(existing, dtype=selector)
+adapted[0].item()  # expected-error: [union-attr]
+coop.ThreadData.from_payload(  # expected-error: [call-overload]
+    existing, dtype=np.uint8(1)
+)
+
+
+def reject_numpy_only_methods(value: Int32) -> None:
+    item = coop.ThreadData.from_fn(
+        1, lambda _: value, dtype=np.dtype(np.int32)
+    )[0]
+    item.tobytes()  # expected-error: [union-attr]
+
+
+existing.to_tensor_ssa(dtype=1)  # expected-error: [arg-type]
+existing.to_register_tensor(dtype=1)  # expected-error: [arg-type]
