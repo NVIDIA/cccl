@@ -75,25 +75,51 @@ _API_VISUALIZATIONS = {
 }
 
 
+# Tile explorers draw logical positions and values. Each name maps to its
+# generated case table. One helper script registers every table on the page.
+_TILE_EXPLORERS = {}
+_TILE_HELPER = "coop-tile.js"
+
+# The primitive page that shows each cuda.coop.tile function. A family is
+# added here in the commit that creates its page under docs/tile/primitives.
+_TILE_API_PAGES = {}
+
+_TILE_PAGE_TITLES = {}
+
+# One entry per package whose API reference links to explorer pages.
+_PACKAGES = {
+    "cuda.coop.cutlass": {
+        "pages": _API_VISUALIZATIONS,
+        "titles": _VISUALIZATION_TITLES,
+        "link": "{title} visualization",
+        "doc": "/python/coop_cutlass/visualizations/{page}",
+    },
+    "cuda.coop.tile": {
+        "pages": _TILE_API_PAGES,
+        "titles": _TILE_PAGE_TITLES,
+        "link": "{title} explorer and example kernel",
+        "doc": "/tile/primitives/{page}",
+    },
+}
+
+
 def add_api_visualization_link(app, what, name, obj, options, lines):
-    """Append the matching explorer link to the CUTLASS API documentation."""
+    """Append the matching explorer link to an API reference entry."""
     module, _, function = name.rpartition(".")
-    if what != "function" or module not in {
-        "cuda.coop.cutlass",
-    }:
+    package = _PACKAGES.get(module)
+    if what != "function" or package is None:
         return
-    visualization = _API_VISUALIZATIONS.get(function)
-    if visualization is not None:
-        title = _VISUALIZATION_TITLES.get(visualization, visualization.title())
+    page = package["pages"].get(function)
+    if page is not None:
+        title = package["titles"].get(page, page.title())
+        link = package["link"].format(title=title)
+        target = package["doc"].format(page=page)
         lines.extend(
             [
                 "",
                 ".. seealso::",
                 "",
-                (
-                    f"   :doc:`{title} visualization "
-                    f"</python/coop_cutlass/visualizations/{visualization}>`"
-                ),
+                f"   :doc:`{link} <{target}>`",
                 "",
             ]
         )
@@ -108,7 +134,7 @@ class CoopVisualization(SphinxDirective):
     def run(self):
         """Validate the name and retain the fallback in the document tree."""
         name = self.arguments[0]
-        if name not in _EXPLORERS:
+        if name not in _EXPLORERS and name not in _TILE_EXPLORERS:
             raise self.error(f"Unknown cooperative visualization: {name!r}.")
         self.assert_has_content()
         container = nodes.container(classes=["coop-visualization"])
@@ -139,8 +165,15 @@ def add_visualization_assets(app, pagename, templatename, context, doctree):
         app.add_css_file("coop-load.css")
         if explorers - {"load"}:
             app.add_js_file("coop-explorer.js", defer="defer")
-        for script in sorted({_EXPLORERS[name] for name in explorers}):
+        tile = explorers & _TILE_EXPLORERS.keys()
+        for script in sorted({_EXPLORERS[name] for name in explorers - tile}):
             app.add_js_file(script, defer="defer")
+        # Deferred scripts run in document order, so every case table is in
+        # place before the helper registers the explorers.
+        for script in sorted(_TILE_EXPLORERS[name] for name in tile):
+            app.add_js_file(script, defer="defer")
+        if tile:
+            app.add_js_file(_TILE_HELPER, defer="defer")
 
 
 def setup(app):
