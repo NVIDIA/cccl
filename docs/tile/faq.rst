@@ -5,138 +5,278 @@
 FAQs and troubleshooting
 ========================
 
-.. _coop-tile-native-or-cooperative:
+Arrays and tiles
+----------------
 
-When should I use ct.x() instead of coop.x()?
----------------------------------------------
+Does scanning each tile scan the whole array?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Choose the result shape and numerical behavior your next operation needs.
-For example, both Python sums return a scalar Tile when reducing all
-elements. Cooperative sum also accepts ``broadcast=True`` to repeat the
-aggregate across the input shape. For a row minimum, retaining the reduced
-axis lets you subtract the minimum from every element in that row.
+No, each block scans the tile it loads and sees nothing of the others, so
+the running result starts again in every tile.
+:ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws two tiles
+scanned this way. The next answer shows how to carry the sums from one tile
+to the next.
 
-The :doc:`Reduce page </tile/primitives/reduce>` shows a cooperative and a
-native reduction side by side, and the API references cover precision and
-NaN handling.
-When either operation meets those requirements, time the complete
-kernel on the target GPU.
+How do I scan a whole array?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Why does import succeed but the first primitive fails?
-------------------------------------------------------
+Use two kernels. The first stores the total of each tile, the exclusive sum
+of those totals says where each tile starts, and the second scans each tile
+from its start:
 
-Importing ``cuda.coop.tile`` loads the host helpers. Accessing a primitive
-loads the cuTile integration. Compiling the kernel also requires the
-matching frontend packages, compiler, and TileLib. Check the package paths
-in :doc:`/tile/python/installation`, then run the :doc:`first Python kernel
-</tile/python/index>` in that environment.
+.. tab-set::
+   :sync-group: lang
 
-Which compiler and frontend packages do I need?
------------------------------------------------
+   .. tab-item:: Python
+      :sync: python
 
-Use CUDA 13.5. Python needs the matching ``cuda-tile`` and
-``cuda-tile-preview`` versions in :doc:`/tile/python/installation`.
-Building the native provider also requires the separate Tile/SIMT SDK
-inputs listed in :doc:`/tile/cpp/installation`.
+      .. literalinclude:: ../../python/cuda_coop_tile/examples/whole_array_scan.py
+         :language: python
+         :start-after: # tile-whole-array-kernels-begin
+         :end-before: # tile-whole-array-kernels-end
 
-Does a 256-element tile need 256 physical threads?
---------------------------------------------------
+      .. literalinclude:: ../../python/cuda_coop_tile/examples/whole_array_scan.py
+         :language: python
+         :start-after: # tile-whole-array-launches-begin
+         :end-before: # tile-whole-array-launches-end
+         :dedent: 4
 
-A worker can process several elements. The extent counts logical values.
-The compiler selects workers for the kernel, taking any explicit worker
-hint into account. :ref:`Tiles <tile-concepts-tiles>` on the Concepts page
-shows how blocks and tile coordinates fit together.
+   .. tab-item:: C++
+      :sync: cpp
 
-Does Histogram keep counts between calls?
------------------------------------------
+      .. literalinclude:: ../../tile/cpp/examples/guide/whole_array_scan.cu
+         :language: cpp
+         :start-after: // tile-whole-array-kernels-begin
+         :end-before: // tile-whole-array-kernels-end
+         :prepend: #include <cuda/coop/tile.cuh>
 
-Each call returns counts for one input tile. Add the counter tiles to
-combine batches. Padding contributes samples too. See the
-:doc:`Histogram page </tile/primitives/histogram>`.
+      .. literalinclude:: ../../tile/cpp/examples/guide/whole_array_scan.cu
+         :language: cpp
+         :start-after: // tile-whole-array-launches-begin
+         :end-before: // tile-whole-array-launches-end
+         :dedent: 2
 
-Why do Exchange calls require ``block_threads``?
-------------------------------------------------
+* ``totals_kernel`` stores one sum for each tile of 256 counts.
+* The lines between the two launches take the exclusive sum of the totals.
+  When ``counts`` repeats ``0, 1, 2, 3, 4`` over four tiles, the tiles start
+  at ``0, 510, 1021, 1533``. In C++, ``launched`` waits for the first
+  kernel, and the host then reads ``totals``.
+* ``offsets_kernel`` loads its tile's start as a tile of one element and
+  passes it as the value the scan starts from. The second tile's offsets
+  begin ``510, 511, 513, 516``.
+* The totals and the starts have the element type of the array, so that
+  type has to hold the sum of the whole array.
 
-Changing the width changes which element lands at each position.
-For 256 values and 128 threads, striped-to-blocked sends input 128 to
-output 1. With 256 threads, input 1 stays at output 1.
-:ref:`Workers <tile-concepts-workers>` on the Concepts page draws the
-128-thread case. The
-:doc:`Exchange and shuffle page </tile/primitives/exchange_shuffle>` gives
-the permutation and its inverse.
+:download:`whole_array_scan.py <../../python/cuda_coop_tile/examples/whole_array_scan.py>`
+and :download:`whole_array_scan.cu <../../tile/cpp/examples/guide/whole_array_scan.cu>`
+are the complete programs. Each checks every offset against one scan of the
+whole array.
 
-Does TopK return sorted results or resize the output?
------------------------------------------------------
+Does sorting each tile sort the array?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The result keeps its input capacity. Read the first
-``min(k, valid_items)`` positions and treat them as an unordered selection.
-If the consumer needs ordered values, sort only that prefix or use a
-sort with a suitable padding key. The :doc:`TopK page </tile/primitives/topk>`
-sorts a selection.
+No, each block sorts its own tile. An array of several tiles comes back with
+each tile sorted and nothing ordered across tiles. This holds for
+:doc:`merge sort </tile/primitives/merge_sort>` and
+:doc:`radix sort </tile/primitives/radix_sort_rank>` alike.
 
-Why does Python TopK reject a one-element Tile control?
--------------------------------------------------------
+How do I handle a last partial tile?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Use a scalar or a rank-zero Tile with shape ``()``. A shape-one Tile,
-``(1,)``, has an axis and is rejected for these controls. Runtime ``k``,
-``valid_items``, and bit bounds remain subject to the primitive's numerical
-constraints. See the :ref:`TopK reference <tile-python-topk>`.
+Load it with padding and launch a block for it. Python passes
+``padding_mode=ct.PaddingMode.ZERO`` to ``ct.load``, and C++ calls
+``load_masked`` and ``store_masked``. Each guide has a program that scans
+456 counts in tiles of 256: :ref:`Python <tile-python-partial-tile>` and
+:ref:`C++ <tile-cpp-partial-tile>`.
 
-Can Run Length Decode be called from Python?
---------------------------------------------
+Zeros leave a sum as it is.
+:ref:`Rules every kernel follows <tile-concepts-rules>` on the Concepts page
+says what the other primitives need.
 
-Use ``coop.run_length_decode(run_values, run_lengths, decoded_items=256)``
-to return 256 decoded positions. For each value's offset within its run,
-use ``coop.run_length_decode_with_offsets``. The
-:doc:`Run-length decode page </tile/primitives/run_length_decode>`
-illustrates a window that starts partway through a run.
+Does a tile of 256 values need 256 threads?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-How do Tile calls compare with CUB block primitives?
-----------------------------------------------------
+No, a thread can own several values. With CUDA 13.5 a kernel has 128
+threads unless it carries a worker hint, so a scan of 256 values gives each
+thread two. ``shuffle_offset`` and ``shuffle_rotate`` are the exception.
+They take one value for each thread, so a tile of 256 values needs a hint
+of 8 worker warps, which is 256 threads.
+:doc:`Composing Tile operations </tile/composition>` lists the thread counts
+that each family accepts.
 
-A CUB block primitive operates on items owned by each thread. In Tile
-you supply the logical input value. The compiler and provider supply
-the physical implementation and scratch space. For example, Run Length
-Decode takes the *whole* decoded output capacity in Python's
-``decoded_items`` or C++'s ``DecodedN``. See
-:ref:`Results <tile-concepts-results>` on the Concepts page for result
-shapes and the :doc:`developer guide </tile/development>` for a CUB call's
-compiler path.
+Primitives
+----------
 
-Why does the resolver reject my development TileLib?
-----------------------------------------------------
+When should I call ``ct.sum`` and when ``coop.sum``?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Check that ``CUDA_COOP_TILE_LIBRARY_PATH`` names the intended file. If
-``provider-manifest.json`` accompanies it, the distribution, version,
-filename, and hash must agree. An unpackaged build needs a new
-``CUDA_COOP_TILE_LIBRARY_VERSION`` token when its contents change. See
-:doc:`/tile/configuration` for the identity and cache rules.
+Call the one that returns the result the next step needs. When both do,
+time the whole kernel with each. ``coop.sum`` and ``coop.reduce`` can repeat
+the result at every position and take a choice of algorithm. cuTile's own
+reductions, such as ``ct.sum`` and ``ct.min``, take rounding and NaN
+options. The :doc:`Reduce page </tile/primitives/reduce>` writes one kernel
+both ways.
 
-Why does CMake find the package but use the wrong compiler?
------------------------------------------------------------
+Does a histogram keep its counts between calls?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The imported target supplies headers and Tile compilation options. Select
-CUDA 13.5's compiler with ``CMAKE_CUDA_COMPILER`` when configuring a
-fresh build directory. ``cuda_coop_tile_link(target)`` does not install or
-choose ``nvcc``. The :doc:`C++ guide </tile/cpp/index>` gives a complete consumer.
+No, each call counts one tile, starting from zero. To count several tiles,
+add the results, which are tiles of counts. A histogram counts every
+position of its tile, so each zero that pads a partly filled tile adds one
+to bin 0. The :doc:`Histogram page </tile/primitives/histogram>` shows both.
 
-If a replaced TileLib does not rebuild the CUDA source, call the helper
-after adding that target's CUDA sources. Each consuming target needs the
-compilation dependency.
+Why does an exchange take a thread count?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Why do separately working calls fail when combined?
----------------------------------------------------
+Because the count decides where each value goes. An exchange regroups a tile
+for the threads of the kernel. On a tile that counts from 0 to 255,
+``exchange_striped_to_blocked`` for 128 threads begins ``0, 128, 1, 129``,
+and for 256 threads it returns the tile unchanged. Python passes the count
+as ``block_threads`` and C++ as ``coop::exchange_policy<128>{}``, and
+neither has a default.
 
-The combined kernel needs compatible physical participation and sufficient
-resources for every foreign call. An explicit Exchange width or a
-``num_worker_warps`` setting may eliminate the implementations accepted
-by another call. Calls from another provider also need a compatible ABI.
-Use the provider trace in :doc:`/tile/configuration` to inspect the resolved choices.
+The count has to equal the kernel's thread count, which is 128 with CUDA
+13.5 unless the kernel carries a worker hint. A kernel whose exchange passes
+256 needs a hint of 8 worker warps. :ref:`Workers <tile-concepts-workers>`
+on the Concepts page draws the 128-thread case, and
+:doc:`Exchange and shuffle </tile/primitives/exchange_shuffle>` shows a
+kernel with a hint.
 
-How is provider selection qualified on CUDA 13.5?
--------------------------------------------------
+Does TopK sort its result or make it shorter?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-On CUDA 13.5 the provider scores candidates in ``provide_impls``, before
-the compiler chooses the kernel's worker count. The :doc:`developer guide
-</tile/development>` describes how to check those scores against the
-implementation the compiler chose and the result the kernel produced.
+Neither: the result has the shape of the input. Its first
+``min(k, valid_items)`` positions hold the selected keys in no particular
+order, and the other positions are undefined. To get the keys in order, sort
+them, as "Sort the selection" on the :doc:`TopK page </tile/primitives/topk>`
+does.
+
+Why does Python TopK fail with ``k must be a scalar or rank-zero tile``?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Because ``k`` was a tile with an axis, such as one of shape ``(1,)``. ``k``
+takes a Python integer, an integer the kernel receives as an argument, or a
+tile of rank zero. Load the value with ``shape=()``, as in
+``ct.load(k_arr, (0,), shape=())``. ``valid_items``, ``begin_bit`` and
+``end_bit`` take the same forms, and the
+:ref:`TopK reference <tile-python-topk>` gives the range of each.
+
+In C++ the four are ``int`` values, and the
+:ref:`C++ TopK reference <tile-cpp-topk>` shows how to pass one that a tile
+holds.
+
+How long is the result of a run-length decode?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+As long as the call says.
+``coop.run_length_decode(run_values, run_lengths, decoded_items=256)`` in
+Python and ``coop::run_length_decode<256>(run_values, run_lengths)`` in C++
+return the first 256 items of the sequence that the runs stand for, and
+``run_length_decode_with_offsets`` also returns the place of each item in
+its run. :doc:`Run-length decode </tile/primitives/run_length_decode>` shows
+a window that starts later in the sequence.
+
+How do the primitives compare with CUB's block primitives?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A Tile primitive takes a whole tile and returns a new one. In CUB, every
+thread of the block calls the primitive with its own items, and the kernel
+declares the primitive's ``TempStorage``. In a Tile kernel the compiler
+provides the threads and the scratch space.
+
+Sizes differ in the same way. ``cub::BlockRunLengthDecode`` takes the number
+of decoded items per thread, and Tile's run-length decode takes the length
+of the whole result: ``decoded_items`` in Python and the template argument
+of ``coop::run_length_decode<256>`` in C++. The
+:doc:`developer guide </tile/development>` follows a sum from the call down
+to CUB.
+
+Setting up
+----------
+
+Which CUDA Toolkit and packages do I need?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+CUDA Toolkit 13.5 for both languages. Python also needs ``cuda-tile`` 1.8.0
+and ``cuda-tile-preview`` 1.8.0, on Python 3.11 through 3.15. C++ needs the
+toolkit's ``nvcc`` and CMake 3.25.2 or later. Building ``cuda.coop.tile``
+from the CCCL source tree needs the Tile/SIMT interoperation SDK as well,
+which is supplied separately. The :doc:`Python </tile/python/installation>`
+and :doc:`C++ </tile/cpp/installation>` installation pages have the steps.
+
+Why does ``import cuda.coop.tile`` succeed when my first kernel fails?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Because the import does not load cuTile or compile anything. The first use
+of a primitive loads cuTile, and the first launch of a kernel compiles it,
+which needs the CUDA 13.5 compiler and the :term:`TileLib`. When cuTile is
+missing, the first use of a primitive raises ``ImportError`` and names the
+packages to install. Run the check on the
+:ref:`installation page <tile-python-installation-check>`, then the
+:doc:`first Python program </tile/python/index>` in the same environment.
+
+Why does my C++ build use the wrong ``nvcc``?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The package does not choose a compiler. Pass the ``nvcc`` of CUDA 13.5 as
+``CMAKE_CUDA_COMPILER`` when you configure a new build directory, as the
+commands in the :doc:`C++ guide </tile/cpp/index>` do.
+
+Why is my C++ program not rebuilt when the TileLib changes?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Only a target that calls ``cuda_coop_tile_link`` depends on the TileLib
+file. A target that links ``cuda-coop-tile::tile`` without the call is not
+rebuilt. Call the function on every target that compiles a Tile kernel,
+after the target has its sources. A call on a target that has no CUDA source
+yet stops CMake with ``cuda_coop_tile_link: <target> has no CUDA sources``.
+
+Why is the file I set in ``CUDA_COOP_TILE_LIBRARY_PATH`` rejected?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The path is missing or names a directory, the file does not match the
+``provider-manifest.json`` beside it, or the file has no manifest and Python
+has no ``CUDA_COOP_TILE_LIBRARY_VERSION``. The installed TileLib is not
+tried in its place.
+
+A TileLib rebuilt beside the manifest of an earlier build no longer matches
+it. Without a manifest, give ``CUDA_COOP_TILE_LIBRARY_VERSION`` a new value
+after each rebuild. Under the old value, a kernel compiled before the
+rebuild is used again.
+
+Python raises ``RuntimeError``, or ``TileTypeError`` when the check runs
+while a kernel is compiled. CMake checks the path and the manifest when
+``find_package(cuda-coop-tile)`` runs and reports the package as not found.
+:ref:`Configuration <tile-configuration-tilelib>` says what the manifest
+check compares.
+
+When a kernel fails
+-------------------
+
+Why does a kernel fail with ``failed to compile Tile IR program``?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The message names neither a call nor a reason, so start with the kernel's
+thread count. With CUDA 13.5 a kernel has 128 threads unless it carries a
+worker hint. A scan of 64 values accepts 32 or 64 threads, so it needs a
+hint.
+
+Calls that compile on their own can fail together for the same reason. An
+exchange with ``block_threads=128`` accepts 128 threads, so no kernel holds
+it and the scan of 64 values.
+:doc:`Composing Tile operations </tile/composition>` lists the thread counts
+that each family accepts and shows a worker hint that serves two calls.
+:ref:`Configuration <tile-configuration-tracing>` shows how to record a
+trace, which lists the thread counts each call can be compiled for.
+
+A tile that is too long for a merge sort or a TopK gives the same message.
+The :doc:`Python </tile/python/api>` and :doc:`C++ </tile/cpp/api>`
+references give the longest tile each takes.
+
+What should a bug report include?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A program that shows the problem, the versions of ``cuda-coop-tile``,
+``cuda-tile`` and ``cuda-tile-preview``, the whole error message and a trace
+of the compilation. :ref:`Configuration <tile-configuration-bug-report>` has
+the full list and shows how to record a trace.
