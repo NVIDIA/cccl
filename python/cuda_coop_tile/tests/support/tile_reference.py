@@ -244,7 +244,98 @@ def histogram_256(samples: Sequence[int]) -> list[int]:
 
 # -- Merge sort ---------------------------------------------------------------
 
-# The merge_sort model goes here.
+
+def merge_sort_input(
+    keys: Sequence[Number],
+    *,
+    valid_items: int | None = None,
+    oob_default: Number | None = None,
+) -> list[Number]:
+    """Return the keys a merge sort reads.
+
+    Without ``valid_items`` they are the keys of the tile. With it, the first
+    ``valid_items`` positions keep their keys and every later position is
+    read as ``oob_default``. The two arguments come together, and
+    ``valid_items`` is from 0 to the length of the tile.
+    """
+    if (valid_items is None) != (oob_default is None):
+        raise ValueError("valid_items and oob_default are passed together")
+    if valid_items is None:
+        return list(keys)
+    if not 0 <= valid_items <= len(keys):
+        raise ValueError(f"valid_items must be from 0 to {len(keys)}")
+    return [*keys[:valid_items], *[oob_default] * (len(keys) - valid_items)]
+
+
+def merge_sort_order(
+    keys: Sequence[Number],
+    *,
+    descending: bool = False,
+    valid_items: int | None = None,
+    oob_default: Number | None = None,
+) -> list[int]:
+    """Return the position each position of a merge sort's result came from.
+
+    Positions that hold equal keys are listed in increasing order, which is
+    one of the orders the primitive may return them in.
+    """
+    read = merge_sort_input(
+        keys, valid_items=valid_items, oob_default=oob_default
+    )
+    # sorted() keeps equal keys in the order of their positions, also with
+    # reverse=True.
+    return sorted(range(len(read)), key=read.__getitem__, reverse=descending)
+
+
+def merge_sort_keys(
+    keys: Sequence[Number],
+    *,
+    descending: bool = False,
+    valid_items: int | None = None,
+    oob_default: Number | None = None,
+) -> list[Number]:
+    """Return what ``merge_sort_keys`` returns for one tile.
+
+    The result holds every key the sort reads (see ``merge_sort_input``),
+    from the smallest to the largest, or from the largest to the smallest
+    for ``descending``. Every position is defined.
+    """
+    read = merge_sort_input(
+        keys, valid_items=valid_items, oob_default=oob_default
+    )
+    return sorted(read, reverse=descending)
+
+
+def merge_sort_pairs(
+    keys: Sequence[Number],
+    values: Sequence[Number],
+    *,
+    descending: bool = False,
+    valid_items: int | None = None,
+    oob_default: Number | None = None,
+) -> tuple[list[Number], list[Number]]:
+    """Return the keys and the values that ``merge_sort_pairs`` returns.
+
+    The keys are those of ``merge_sort_keys``. Each value stays at the
+    position of its key, and a position read as ``oob_default`` has the
+    value 0. The primitive may return the values of equal keys in any order.
+    This returns them in the order of their positions, so compare a kernel's
+    keys with these keys, and its pairs with these pairs as sorted lists.
+    """
+    if len(values) != len(keys):
+        raise ValueError("keys and values have the same length")
+    read = merge_sort_input(
+        keys, valid_items=valid_items, oob_default=oob_default
+    )
+    valid = len(keys) if valid_items is None else valid_items
+    carried = [*values[:valid], *[0] * (len(keys) - valid)]
+    order = merge_sort_order(
+        keys,
+        descending=descending,
+        valid_items=valid_items,
+        oob_default=oob_default,
+    )
+    return [read[p] for p in order], [carried[p] for p in order]
 
 
 # -- Radix sort and rank ------------------------------------------------------

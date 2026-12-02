@@ -74,12 +74,10 @@ _INLINE_CODE_PAGES = frozenset(
         "cpp/advanced.rst",
         "cpp/api.rst",
         "cpp/primitives/exchange_shuffle.rst",
-        "cpp/primitives/merge_sort.rst",
         "cpp/primitives/radix_sort_rank.rst",
         "cpp/primitives/run_length_decode.rst",
         "python/installation.rst",
         "python/primitives/exchange_shuffle.rst",
-        "python/primitives/merge_sort.rst",
         "python/primitives/radix_sort_rank.rst",
         "python/primitives/run_length_decode.rst",
     }
@@ -102,8 +100,6 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
         "run_length_decode",
         "run_length_decode_with_offsets",
         # merge_sort
-        "merge_sort_keys",
-        "merge_sort_pairs",
         # radix_sort_rank
         "radix_rank_keys",
         "radix_sort_keys",

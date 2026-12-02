@@ -628,3 +628,105 @@ __tile_global__ void histogram_calls(const unsigned char* source, int* results)
     ct::partition_view{output, ct::shape<256>{}}.store(counts, 0);
   }
 }
+
+// The calls of the Merge sort explorer, each on tiles of 256 int. A
+// call that returns keys and values stores both.
+__tile_global__ void merge_sort_calls(const int* key_source, const int* value_source, int* results)
+{
+  auto key_span     = ct::tensor_span{key_source, ct::shape<256>{}};
+  auto value_span   = ct::tensor_span{value_source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<10240>{}};
+  auto output       = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto keys   = ct::partition_view{key_span, ct::shape<256>{}}.load(0);
+  const auto values = ct::partition_view{value_span, ct::shape<256>{}}.load(0);
+  {
+    auto result = coop::merge_sort_keys(keys);
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, 5, 99);
+    output.store(result, 2);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, 5, 0);
+    output.store(result, 4);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, 5, 6);
+    output.store(result, 6);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, 5, 8);
+    output.store(result, 8);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, cuda::std::greater<>{});
+    output.store(result, 10);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, cuda::std::greater<>{}, 5, 99);
+    output.store(result, 12);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, cuda::std::greater<>{}, 5, 0);
+    output.store(result, 14);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, cuda::std::greater<>{}, 5, 6);
+    output.store(result, 16);
+  }
+  {
+    auto result = coop::merge_sort_keys(keys, cuda::std::greater<>{}, 5, 8);
+    output.store(result, 18);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values);
+    output.store(result, 20);
+    output.store(result_values, 21);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, 5, 99);
+    output.store(result, 22);
+    output.store(result_values, 23);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, 5, 0);
+    output.store(result, 24);
+    output.store(result_values, 25);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, 5, 6);
+    output.store(result, 26);
+    output.store(result_values, 27);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, 5, 8);
+    output.store(result, 28);
+    output.store(result_values, 29);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, cuda::std::greater<>{});
+    output.store(result, 30);
+    output.store(result_values, 31);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, cuda::std::greater<>{}, 5, 99);
+    output.store(result, 32);
+    output.store(result_values, 33);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, cuda::std::greater<>{}, 5, 0);
+    output.store(result, 34);
+    output.store(result_values, 35);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, cuda::std::greater<>{}, 5, 6);
+    output.store(result, 36);
+    output.store(result_values, 37);
+  }
+  {
+    auto [result, result_values] = coop::merge_sort_pairs(keys, values, cuda::std::greater<>{}, 5, 8);
+    output.store(result, 38);
+    output.store(result_values, 39);
+  }
+}
