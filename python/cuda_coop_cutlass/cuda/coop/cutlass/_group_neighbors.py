@@ -99,8 +99,8 @@ from ._typing import (
     IntegerValue,
     NumericScalar,
     ReadableThreadDataLike,
-    TempStorageLike,
 )
+from ._validation import _validate_temp_storage
 
 _T = TypeVar("_T", bound=NumericScalar)
 
@@ -139,11 +139,8 @@ def _neighbors(
         predecessor=tile_predecessor_item is not None,
         successor=tile_successor_item is not None,
     )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} temp_storage must be "
-            "CUTLASS TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage(operation, temp_storage)
     values = _snapshot_readable_payload(
         values, name="values", primitive=operation
     )
@@ -174,7 +171,7 @@ def adjacent_difference(
     valid_items: IntegerValue | None = None,
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Subtract the neighboring item from each item of a block's tile.
 
@@ -304,7 +301,7 @@ def discontinuity(
     mode: Literal["heads", "tails", "heads_and_tails"] = "heads",
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData | tuple[ThreadData, ThreadData]:
     """Flag the items of a block's tile that differ from their neighbor.
 
