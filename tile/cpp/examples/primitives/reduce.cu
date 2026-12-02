@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Shift each tile so its smallest value is zero, then reduce a tile and the
-// rows of a matrix four other ways.
+// Shift each tile so its smallest value is zero, reduce a tile and the rows
+// of a matrix four other ways, and repeat the shift with the minimum of
+// cuda::tiles.
 
 #include <cuda/coop/tile.cuh>
 
@@ -35,6 +36,20 @@ __tile_global__ void shift_kernel(const int* source, int* shifted)
   output.store(values - minimum, tile_index);
 }
 // tile-reduce-kernel-end
+
+__tile_global__ void native_shift_kernel(const int* source, int* shifted)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<size>{}};
+  auto shifted_span = ct::tensor_span{shifted, ct::shape<size>{}};
+  auto input        = ct::partition_view{source_span, ct::shape<tile_items>{}};
+  auto output       = ct::partition_view{shifted_span, ct::shape<tile_items>{}};
+
+  const auto tile_index = ct::bid().x;
+  const auto values     = input.load(tile_index);
+  // tile-reduce-native-begin
+  output.store(values - ct::reduce_min<0>(values), tile_index);
+  // tile-reduce-native-end
+}
 
 constexpr int rows    = 8;
 constexpr int columns = 128;
@@ -108,12 +123,13 @@ int main()
 {
   int* source      = allocate(size);
   int* shifted     = allocate(size);
+  int* native      = allocate(size);
   int* table       = allocate(cells);
   int* totals      = allocate(2);
   int* repeated    = allocate(tile_items);
   int* row_sums    = allocate(rows);
   int* row_shifted = allocate(cells);
-  if (!source || !shifted || !table || !totals || !repeated || !row_sums || !row_shifted)
+  if (!source || !shifted || !native || !table || !totals || !repeated || !row_sums || !row_shifted)
   {
     return EXIT_FAILURE;
   }
@@ -130,6 +146,11 @@ int main()
 
   shift_kernel<<<tile_count, 1>>>(source, shifted);
   bool valid = launched();
+  if (valid)
+  {
+    native_shift_kernel<<<tile_count, 1>>>(source, native);
+    valid = launched();
+  }
   if (valid)
   {
     variants_kernel<<<1, 1>>>(source, table, totals, repeated, row_sums, row_shifted);
@@ -166,6 +187,7 @@ int main()
       }
     }
     valid = same("shifted", shifted, expected);
+    valid = valid && same("native", native, expected);
     valid = valid && same("totals", totals, {total, -1});
     valid = valid && same("repeated", repeated, std::vector<int>(tile_items, total));
     valid = valid && same("row_sums", row_sums, sums);
@@ -186,6 +208,7 @@ int main()
     std::cout << '\n';
   }
   bool freed = check(cudaFree(source)) && check(cudaFree(shifted));
+  freed      = check(cudaFree(native)) && freed;
   freed      = check(cudaFree(table)) && check(cudaFree(totals)) && freed;
   freed      = check(cudaFree(repeated)) && check(cudaFree(row_sums)) && freed;
   freed      = check(cudaFree(row_shifted)) && freed;
