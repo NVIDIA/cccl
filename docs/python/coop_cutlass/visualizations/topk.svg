@@ -1,146 +1,267 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" role="img" aria-labelledby="title desc">
-<title id="title">Block TopK selects an unordered prefix of key/value pairs</title>
-<desc id="desc">Eight threads each own two blocked items. The first twelve keys are valid. For k equal to four, one permitted maximum selection has keys 11, 14, 9, 12 and original positions 8, 6, 4, 2. Only the first four returned slots are defined; all remaining slots are unspecified. Inputs stay unchanged.</desc>
-<rect width="1100" height="560" rx="12" fill="#f7f9fc"/>
-<g font-family="sans-serif" fill="#203341">
-<text x="26" y="34" font-size="21" text-anchor="start" font-weight="600">Block TopK maximum pairs</text>
-<text x="26" y="60" font-size="14" text-anchor="start">8 threads · 2 items per thread · k = 4 · valid_items = 12 · defined output = min(4, 12) = 4</text>
-<text x="26" y="94" font-size="16" text-anchor="start" font-weight="600">Input payloads remain unchanged</text>
-<text x="87" y="118" font-size="13" text-anchor="middle" font-weight="600">T0</text>
-<rect x="28" y="129" width="54" height="67" rx="6" fill="#dceac1" stroke="#9facba"/>
-<text x="55" y="154" font-size="17" text-anchor="middle" font-weight="600">7</text>
-<text x="55" y="180" font-size="14" text-anchor="middle">0</text>
-<rect x="88" y="129" width="54" height="67" rx="6" fill="#dceac1" stroke="#9facba"/>
-<text x="115" y="154" font-size="17" text-anchor="middle" font-weight="600">2</text>
-<text x="115" y="180" font-size="14" text-anchor="middle">1</text>
-<text x="85" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="218" y="118" font-size="13" text-anchor="middle" font-weight="600">T1</text>
-<rect x="159" y="129" width="54" height="67" rx="6" fill="#c9eaf0" stroke="#9facba"/>
-<text x="186" y="154" font-size="17" text-anchor="middle" font-weight="600">12</text>
-<text x="186" y="180" font-size="14" text-anchor="middle">2</text>
-<rect x="219" y="129" width="54" height="67" rx="6" fill="#c9eaf0" stroke="#9facba"/>
-<text x="246" y="154" font-size="17" text-anchor="middle" font-weight="600">5</text>
-<text x="246" y="180" font-size="14" text-anchor="middle">3</text>
-<text x="216" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="349" y="118" font-size="13" text-anchor="middle" font-weight="600">T2</text>
-<rect x="290" y="129" width="54" height="67" rx="6" fill="#fff0bd" stroke="#9facba"/>
-<text x="317" y="154" font-size="17" text-anchor="middle" font-weight="600">9</text>
-<text x="317" y="180" font-size="14" text-anchor="middle">4</text>
-<rect x="350" y="129" width="54" height="67" rx="6" fill="#fff0bd" stroke="#9facba"/>
-<text x="377" y="154" font-size="17" text-anchor="middle" font-weight="600">1</text>
-<text x="377" y="180" font-size="14" text-anchor="middle">5</text>
-<text x="347" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="480" y="118" font-size="13" text-anchor="middle" font-weight="600">T3</text>
-<rect x="421" y="129" width="54" height="67" rx="6" fill="#f5d5e4" stroke="#9facba"/>
-<text x="448" y="154" font-size="17" text-anchor="middle" font-weight="600">14</text>
-<text x="448" y="180" font-size="14" text-anchor="middle">6</text>
-<rect x="481" y="129" width="54" height="67" rx="6" fill="#f5d5e4" stroke="#9facba"/>
-<text x="508" y="154" font-size="17" text-anchor="middle" font-weight="600">4</text>
-<text x="508" y="180" font-size="14" text-anchor="middle">7</text>
-<text x="478" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="611" y="118" font-size="13" text-anchor="middle" font-weight="600">T4</text>
-<rect x="552" y="129" width="54" height="67" rx="6" fill="#e8def7" stroke="#9facba"/>
-<text x="579" y="154" font-size="17" text-anchor="middle" font-weight="600">11</text>
-<text x="579" y="180" font-size="14" text-anchor="middle">8</text>
-<rect x="612" y="129" width="54" height="67" rx="6" fill="#e8def7" stroke="#9facba"/>
-<text x="639" y="154" font-size="17" text-anchor="middle" font-weight="600">3</text>
-<text x="639" y="180" font-size="14" text-anchor="middle">9</text>
-<text x="609" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="742" y="118" font-size="13" text-anchor="middle" font-weight="600">T5</text>
-<rect x="683" y="129" width="54" height="67" rx="6" fill="#fde2c9" stroke="#9facba"/>
-<text x="710" y="154" font-size="17" text-anchor="middle" font-weight="600">8</text>
-<text x="710" y="180" font-size="14" text-anchor="middle">10</text>
-<rect x="743" y="129" width="54" height="67" rx="6" fill="#fde2c9" stroke="#9facba"/>
-<text x="770" y="154" font-size="17" text-anchor="middle" font-weight="600">6</text>
-<text x="770" y="180" font-size="14" text-anchor="middle">11</text>
-<text x="740" y="218" font-size="12" text-anchor="middle">key / position</text>
-<text x="873" y="118" font-size="13" text-anchor="middle" font-weight="600">T6</text>
-<rect x="814" y="129" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="841" y="154" font-size="17" text-anchor="middle" font-weight="600">15</text>
-<text x="841" y="180" font-size="14" text-anchor="middle">12</text>
-<rect x="874" y="129" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="901" y="154" font-size="17" text-anchor="middle" font-weight="600">0</text>
-<text x="901" y="180" font-size="14" text-anchor="middle">13</text>
-<text x="871" y="218" font-size="12" text-anchor="middle">ignored</text>
-<text x="1004" y="118" font-size="13" text-anchor="middle" font-weight="600">T7</text>
-<rect x="945" y="129" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="972" y="154" font-size="17" text-anchor="middle" font-weight="600">10</text>
-<text x="972" y="180" font-size="14" text-anchor="middle">14</text>
-<rect x="1005" y="129" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="1032" y="154" font-size="17" text-anchor="middle" font-weight="600">13</text>
-<text x="1032" y="180" font-size="14" text-anchor="middle">15</text>
-<text x="1002" y="218" font-size="12" text-anchor="middle">ignored</text>
-<text x="26" y="334" font-size="16" text-anchor="start" font-weight="600">Returned payloads: one permitted unordered selection</text>
-<text x="87" y="358" font-size="13" text-anchor="middle" font-weight="600">T0</text>
-<rect x="28" y="369" width="54" height="67" rx="6" fill="#e8def7" stroke="#9facba"/>
-<text x="55" y="394" font-size="17" text-anchor="middle" font-weight="600">11</text>
-<text x="55" y="420" font-size="14" text-anchor="middle">8</text>
-<rect x="88" y="369" width="54" height="67" rx="6" fill="#f5d5e4" stroke="#9facba"/>
-<text x="115" y="394" font-size="17" text-anchor="middle" font-weight="600">14</text>
-<text x="115" y="420" font-size="14" text-anchor="middle">6</text>
-<text x="85" y="458" font-size="12" text-anchor="middle">key / position</text>
-<text x="218" y="358" font-size="13" text-anchor="middle" font-weight="600">T1</text>
-<rect x="159" y="369" width="54" height="67" rx="6" fill="#fff0bd" stroke="#9facba"/>
-<text x="186" y="394" font-size="17" text-anchor="middle" font-weight="600">9</text>
-<text x="186" y="420" font-size="14" text-anchor="middle">4</text>
-<rect x="219" y="369" width="54" height="67" rx="6" fill="#c9eaf0" stroke="#9facba"/>
-<text x="246" y="394" font-size="17" text-anchor="middle" font-weight="600">12</text>
-<text x="246" y="420" font-size="14" text-anchor="middle">2</text>
-<text x="216" y="458" font-size="12" text-anchor="middle">key / position</text>
-<text x="349" y="358" font-size="13" text-anchor="middle" font-weight="600">T2</text>
-<rect x="290" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="317" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="317" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="350" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="377" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="377" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="347" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="480" y="358" font-size="13" text-anchor="middle" font-weight="600">T3</text>
-<rect x="421" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="448" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="448" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="481" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="508" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="508" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="478" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="611" y="358" font-size="13" text-anchor="middle" font-weight="600">T4</text>
-<rect x="552" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="579" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="579" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="612" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="639" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="639" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="609" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="742" y="358" font-size="13" text-anchor="middle" font-weight="600">T5</text>
-<rect x="683" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="710" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="710" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="743" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="770" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="770" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="740" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="873" y="358" font-size="13" text-anchor="middle" font-weight="600">T6</text>
-<rect x="814" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="841" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="841" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="874" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="901" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="901" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="871" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="1004" y="358" font-size="13" text-anchor="middle" font-weight="600">T7</text>
-<rect x="945" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="972" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="972" y="420" font-size="14" text-anchor="middle">?</text>
-<rect x="1005" y="369" width="54" height="67" rx="6" fill="#e4e8ec" stroke="#9facba"/>
-<text x="1032" y="394" font-size="17" text-anchor="middle" font-weight="600">?</text>
-<text x="1032" y="420" font-size="14" text-anchor="middle">?</text>
-<text x="1002" y="458" font-size="12" text-anchor="middle">unspecified</text>
-<text x="26" y="254" font-size="14" text-anchor="start">Illustrative filtering: count digit buckets; retain better keys and refine the boundary bucket.</text>
-<text x="26" y="280" font-size="14" text-anchor="start">Gather four selected pairs into blocked positions 0–3. Tied-key choices and output order are unspecified.</text>
-<text x="26" y="505" font-size="15" text-anchor="start" font-weight="600">Read or store only the defined prefix. Every ? lies outside min(k, valid_items).</text>
-<text x="26" y="532" font-size="14" text-anchor="start">Teaching example of the selection contract; no full sort or exact CUB instruction trace is shown.</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 524" role="img" aria-labelledby="title desc">
+  <title id="title">Block TopK selects an unordered prefix of key/value pairs</title>
+  <desc id="desc">Eight threads each own two blocked items with a key above its tile position 0 to 15. valid_items = 12 excludes threads 6 and 7. For k = 4, the four largest valid keys (14, 12, 11, 9) gather into output positions 0 to 3 as 11:8, 14:6, 9:4, 12:2 while positions 4 to 15 in threads 2 to 7 are question marks.</desc>
+  <rect width="1220" height="524" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif" fill="#172b3a">
+    <text x="24" y="34" font-size="20px" font-weight="bold">Block TopK maximum pairs (topk_max_pairs)</text>
+    <text x="24" y="57" font-size="13.5px" fill="#42586c">8 threads · 2 items per thread · k = 4 · valid_items = 12 · defined output = min(4, 12) = 4</text>
+    <rect x="804" y="43" width="14" height="14" rx="3" fill="#ffffff" stroke="#2f6b1e" stroke-width="2.2"/>
+    <text x="824" y="55" font-size="12.2px" font-weight="bold" fill="#2f6b1e">Selected top-4 valid pair</text>
+    <rect x="990" y="43" width="14" height="14" rx="3" fill="#e9edf2" stroke="#aebbc8" stroke-width="1" stroke-dasharray="3 2"/>
+    <text x="1010" y="55" font-size="12.2px" fill="#5b6d7e">Outside valid / output prefix</text>
+    <text x="24" y="114.0" font-size="14.5px" font-weight="bold" fill="#172b3a">Input</text>
+    <text x="24" y="132.0" font-size="14.5px" font-weight="bold" fill="#172b3a">payloads</text>
+    <text x="24" y="150.0" font-size="12px" fill="#526577">Unchanged</text>
+    <text x="24" y="346.0" font-size="14.5px" font-weight="bold" fill="#172b3a">Returned</text>
+    <text x="24" y="364.0" font-size="14.5px" font-weight="bold" fill="#172b3a">payloads</text>
+    <text x="24" y="382.0" font-size="12px" fill="#526577">Unordered prefix</text>
+    <text x="156" y="141.0" text-anchor="end" font-size="11.8px" font-weight="bold" fill="#526577">key</text>
+    <text x="156" y="169.0" text-anchor="end" font-size="11.5px" fill="#647789">pos</text>
+    <text x="156" y="373.0" text-anchor="end" font-size="11.8px" font-weight="bold" fill="#526577">key</text>
+    <text x="156" y="401.0" text-anchor="end" font-size="11.5px" fill="#647789">pos</text>
+    <g data-thread="in-T0">
+      <rect x="166.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="224.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T0</text>
+      <rect x="172.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#dceac1" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 173.0 153.0 H 220.0 V 175.0 Q 220.0 180.0 215.0 180.0 H 178.0 Q 173.0 180.0 173.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="173.0" y1="153.0" x2="220.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="196.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">7</text>
+      <text x="196.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">0</text>
+      <rect x="227.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#dceac1" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 228.0 153.0 H 275.0 V 175.0 Q 275.0 180.0 270.0 180.0 H 233.0 Q 228.0 180.0 228.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="228.0" y1="153.0" x2="275.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="251.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">2</text>
+      <text x="251.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">1</text>
+    </g>
+    <g data-thread="in-T1">
+      <rect x="294.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="352.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T1</text>
+      <rect x="300.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#c9eaf0" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 301.0 153.0 H 348.0 V 175.0 Q 348.0 180.0 343.0 180.0 H 306.0 Q 301.0 180.0 301.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="301.0" y1="153.0" x2="348.0" y2="153.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="324.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">12</text>
+      <text x="324.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">2</text>
+      <rect x="355.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#c9eaf0" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 356.0 153.0 H 403.0 V 175.0 Q 403.0 180.0 398.0 180.0 H 361.0 Q 356.0 180.0 356.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="356.0" y1="153.0" x2="403.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="379.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">5</text>
+      <text x="379.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">3</text>
+    </g>
+    <g data-thread="in-T2">
+      <rect x="432.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="490.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T2</text>
+      <rect x="438.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#fff0bd" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 439.0 153.0 H 486.0 V 175.0 Q 486.0 180.0 481.0 180.0 H 444.0 Q 439.0 180.0 439.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="439.0" y1="153.0" x2="486.0" y2="153.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="462.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">9</text>
+      <text x="462.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">4</text>
+      <rect x="493.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#fff0bd" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 494.0 153.0 H 541.0 V 175.0 Q 541.0 180.0 536.0 180.0 H 499.0 Q 494.0 180.0 494.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="494.0" y1="153.0" x2="541.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="517.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">1</text>
+      <text x="517.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">5</text>
+    </g>
+    <g data-thread="in-T3">
+      <rect x="560.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="618.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T3</text>
+      <rect x="566.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#f5d5e4" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 567.0 153.0 H 614.0 V 175.0 Q 614.0 180.0 609.0 180.0 H 572.0 Q 567.0 180.0 567.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="567.0" y1="153.0" x2="614.0" y2="153.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="590.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">14</text>
+      <text x="590.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">6</text>
+      <rect x="621.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#f5d5e4" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 622.0 153.0 H 669.0 V 175.0 Q 669.0 180.0 664.0 180.0 H 627.0 Q 622.0 180.0 622.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="622.0" y1="153.0" x2="669.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="645.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">4</text>
+      <text x="645.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">7</text>
+    </g>
+    <g data-thread="in-T4">
+      <rect x="688.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="746.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T4</text>
+      <rect x="694.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e8def7" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 695.0 153.0 H 742.0 V 175.0 Q 742.0 180.0 737.0 180.0 H 700.0 Q 695.0 180.0 695.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="695.0" y1="153.0" x2="742.0" y2="153.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="718.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">11</text>
+      <text x="718.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">8</text>
+      <rect x="749.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e8def7" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 750.0 153.0 H 797.0 V 175.0 Q 797.0 180.0 792.0 180.0 H 755.0 Q 750.0 180.0 750.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="750.0" y1="153.0" x2="797.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="773.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">3</text>
+      <text x="773.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">9</text>
+    </g>
+    <g data-thread="in-T5">
+      <rect x="816.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="874.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#243849">T5</text>
+      <rect x="822.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#fde2c9" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 823.0 153.0 H 870.0 V 175.0 Q 870.0 180.0 865.0 180.0 H 828.0 Q 823.0 180.0 823.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="823.0" y1="153.0" x2="870.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="846.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">8</text>
+      <text x="846.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">10</text>
+      <rect x="877.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#fde2c9" stroke="#94a6b8" stroke-width="1.1"/>
+      <path d="M 878.0 153.0 H 925.0 V 175.0 Q 925.0 180.0 920.0 180.0 H 883.0 Q 878.0 180.0 878.0 175.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="878.0" y1="153.0" x2="925.0" y2="153.0" stroke="#94a6b8" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="901.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">6</text>
+      <text x="901.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">11</text>
+    </g>
+    <g data-thread="in-T6">
+      <rect x="954.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="1012.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#6b7c8d">T6 · ignored</text>
+      <rect x="960.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 961.0 153.0 H 1008.0 V 175.0 Q 1008.0 180.0 1003.0 180.0 H 966.0 Q 961.0 180.0 961.0 175.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="961.0" y1="153.0" x2="1008.0" y2="153.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="984.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">15</text>
+      <text x="984.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">12</text>
+      <rect x="1015.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1016.0 153.0 H 1063.0 V 175.0 Q 1063.0 180.0 1058.0 180.0 H 1021.0 Q 1016.0 180.0 1016.0 175.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1016.0" y1="153.0" x2="1063.0" y2="153.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1039.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">0</text>
+      <text x="1039.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">13</text>
+    </g>
+    <g data-thread="in-T7">
+      <rect x="1082.0" y="92.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="1140.0" y="110.5" text-anchor="middle" font-size="12.5px" font-weight="bold" fill="#6b7c8d">T7 · ignored</text>
+      <rect x="1088.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1089.0 153.0 H 1136.0 V 175.0 Q 1136.0 180.0 1131.0 180.0 H 1094.0 Q 1089.0 180.0 1089.0 175.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1089.0" y1="153.0" x2="1136.0" y2="153.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1112.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">10</text>
+      <text x="1112.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">14</text>
+      <rect x="1143.0" y="119.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1144.0 153.0 H 1191.0 V 175.0 Q 1191.0 180.0 1186.0 180.0 H 1149.0 Q 1144.0 180.0 1144.0 175.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1144.0" y1="153.0" x2="1191.0" y2="153.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1167.5" y="142.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">13</text>
+      <text x="1167.5" y="170.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">15</text>
+    </g>
+    <line x1="943.0" y1="82.0" x2="943.0" y2="214.0" stroke="#b85c1e" stroke-width="1.6" stroke-dasharray="5 3.5"/>
+    <rect x="877.6" y="203.0" width="130.8" height="22.0" rx="11" fill="#fff5ec" stroke="#d4844a" stroke-width="1"/>
+    <text x="943.0" y="218.2" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#8f3f09">valid_items = 12</text>
+    <path d="M 718.5 183.0 C 718.5 242.4, 196.5 259.6, 196.5 315.0" fill="none" stroke="#3f7324" stroke-width="1.8" stroke-opacity="0.82"/>
+    <polygon points="192.0,315.0 201.0,315.0 196.5,321.5" fill="#3f7324"/>
+    <path d="M 590.5 183.0 C 590.5 242.4, 251.5 259.6, 251.5 315.0" fill="none" stroke="#3f7324" stroke-width="1.8" stroke-opacity="0.82"/>
+    <polygon points="247.0,315.0 256.0,315.0 251.5,321.5" fill="#3f7324"/>
+    <path d="M 462.5 183.0 C 462.5 242.4, 324.5 259.6, 324.5 315.0" fill="none" stroke="#3f7324" stroke-width="1.8" stroke-opacity="0.82"/>
+    <polygon points="320.0,315.0 329.0,315.0 324.5,321.5" fill="#3f7324"/>
+    <path d="M 324.5 183.0 C 324.5 242.4, 379.5 259.6, 379.5 315.0" fill="none" stroke="#3f7324" stroke-width="1.8" stroke-opacity="0.82"/>
+    <polygon points="375.0,315.0 384.0,315.0 379.5,321.5" fill="#3f7324"/>
+    <rect x="465.4" y="251.0" width="553.2" height="22.0" rx="11" fill="#eef7e6" stroke="#73a159" stroke-width="1"/>
+    <text x="742.0" y="266.2" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#244a14">4 largest valid pairs (14, 12, 11, 9) pack into positions 0..3 in unspecified order</text>
+    <g data-thread="out-T0">
+      <rect x="166.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="224.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#243849">T0</text>
+      <rect x="172.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e8def7" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 173.0 385.0 H 220.0 V 407.0 Q 220.0 412.0 215.0 412.0 H 178.0 Q 173.0 412.0 173.0 407.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="173.0" y1="385.0" x2="220.0" y2="385.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="196.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">11</text>
+      <text x="196.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">8</text>
+      <rect x="227.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#f5d5e4" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 228.0 385.0 H 275.0 V 407.0 Q 275.0 412.0 270.0 412.0 H 233.0 Q 228.0 412.0 228.0 407.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="228.0" y1="385.0" x2="275.0" y2="385.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="251.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">14</text>
+      <text x="251.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">6</text>
+    </g>
+    <g data-thread="out-T1">
+      <rect x="294.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#ffffff" stroke="#cfdbe6" stroke-width="1.2"/>
+      <text x="352.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#243849">T1</text>
+      <rect x="300.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#fff0bd" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 301.0 385.0 H 348.0 V 407.0 Q 348.0 412.0 343.0 412.0 H 306.0 Q 301.0 412.0 301.0 407.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="301.0" y1="385.0" x2="348.0" y2="385.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="324.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">9</text>
+      <text x="324.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">4</text>
+      <rect x="355.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#c9eaf0" stroke="#2f6b1e" stroke-width="2.2"/>
+      <path d="M 356.0 385.0 H 403.0 V 407.0 Q 403.0 412.0 398.0 412.0 H 361.0 Q 356.0 412.0 356.0 407.0 Z" fill="#ffffff" fill-opacity="0.72"/>
+      <line x1="356.0" y1="385.0" x2="403.0" y2="385.0" stroke="#2f6b1e" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="379.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">12</text>
+      <text x="379.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#3d5266">2</text>
+    </g>
+    <g data-thread="out-T2">
+      <rect x="432.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="490.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T2 · unspecified</text>
+      <rect x="438.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 439.0 385.0 H 486.0 V 407.0 Q 486.0 412.0 481.0 412.0 H 444.0 Q 439.0 412.0 439.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="439.0" y1="385.0" x2="486.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="462.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="462.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="493.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 494.0 385.0 H 541.0 V 407.0 Q 541.0 412.0 536.0 412.0 H 499.0 Q 494.0 412.0 494.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="494.0" y1="385.0" x2="541.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="517.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="517.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <g data-thread="out-T3">
+      <rect x="560.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="618.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T3 · unspecified</text>
+      <rect x="566.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 567.0 385.0 H 614.0 V 407.0 Q 614.0 412.0 609.0 412.0 H 572.0 Q 567.0 412.0 567.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="567.0" y1="385.0" x2="614.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="590.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="590.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="621.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 622.0 385.0 H 669.0 V 407.0 Q 669.0 412.0 664.0 412.0 H 627.0 Q 622.0 412.0 622.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="622.0" y1="385.0" x2="669.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="645.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="645.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <g data-thread="out-T4">
+      <rect x="688.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="746.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T4 · unspecified</text>
+      <rect x="694.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 695.0 385.0 H 742.0 V 407.0 Q 742.0 412.0 737.0 412.0 H 700.0 Q 695.0 412.0 695.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="695.0" y1="385.0" x2="742.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="718.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="718.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="749.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 750.0 385.0 H 797.0 V 407.0 Q 797.0 412.0 792.0 412.0 H 755.0 Q 750.0 412.0 750.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="750.0" y1="385.0" x2="797.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="773.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="773.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <g data-thread="out-T5">
+      <rect x="816.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="874.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T5 · unspecified</text>
+      <rect x="822.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 823.0 385.0 H 870.0 V 407.0 Q 870.0 412.0 865.0 412.0 H 828.0 Q 823.0 412.0 823.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="823.0" y1="385.0" x2="870.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="846.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="846.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="877.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 878.0 385.0 H 925.0 V 407.0 Q 925.0 412.0 920.0 412.0 H 883.0 Q 878.0 412.0 878.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="878.0" y1="385.0" x2="925.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="901.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="901.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <g data-thread="out-T6">
+      <rect x="954.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="1012.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T6 · unspecified</text>
+      <rect x="960.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 961.0 385.0 H 1008.0 V 407.0 Q 1008.0 412.0 1003.0 412.0 H 966.0 Q 961.0 412.0 961.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="961.0" y1="385.0" x2="1008.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="984.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="984.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="1015.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1016.0 385.0 H 1063.0 V 407.0 Q 1063.0 412.0 1058.0 412.0 H 1021.0 Q 1016.0 412.0 1016.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1016.0" y1="385.0" x2="1063.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1039.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="1039.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <g data-thread="out-T7">
+      <rect x="1082.0" y="324.0" width="116.0" height="98.0" rx="8" fill="#f2f5f8" stroke="#c5d0dc" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="1140.0" y="342.5" text-anchor="middle" font-size="12.2px" font-weight="bold" fill="#6b7c8d">T7 · unspecified</text>
+      <rect x="1088.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1089.0 385.0 H 1136.0 V 407.0 Q 1136.0 412.0 1131.0 412.0 H 1094.0 Q 1089.0 412.0 1089.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1089.0" y1="385.0" x2="1136.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1112.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="1112.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+      <rect x="1143.0" y="351.0" width="49.0" height="62.0" rx="6" fill="#e9edf2" stroke="#b5c1cd" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+      <path d="M 1144.0 385.0 H 1191.0 V 407.0 Q 1191.0 412.0 1186.0 412.0 H 1149.0 Q 1144.0 412.0 1144.0 407.0 Z" fill="#f1f4f8" fill-opacity="0.72"/>
+      <line x1="1144.0" y1="385.0" x2="1191.0" y2="385.0" stroke="#b5c1cd" stroke-width="0.9" stroke-opacity="0.65"/>
+      <text x="1167.5" y="374.5" text-anchor="middle" font-size="16px" font-weight="bold" fill="#6b7c8d">?</text>
+      <text x="1167.5" y="402.5" text-anchor="middle" font-size="13px" font-weight="normal" fill="#788898">?</text>
+    </g>
+    <line x1="421.0" y1="314.0" x2="421.0" y2="446.0" stroke="#2f6b1e" stroke-width="1.6" stroke-dasharray="5 3.5"/>
+    <rect x="330.8" y="435.0" width="180.4" height="22.0" rx="11" fill="#eef7e6" stroke="#73a159" stroke-width="1"/>
+    <text x="421.0" y="450.2" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#244a14">defined = min(4, 12) = 4</text>
+    <text x="24" y="500" font-size="14.5px" font-weight="bold" fill="#172b3a">Read or store only the first four positions. Positions 4 to 15 hold no defined output.</text>
+  </g>
 </svg>

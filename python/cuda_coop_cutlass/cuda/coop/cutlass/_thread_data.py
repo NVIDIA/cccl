@@ -2,23 +2,117 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Represent a thread's fixed payload as CuTe scalar expressions.
+"""A ``ThreadData`` holds one thread's items, a fixed number of values.
 
-The Python container supports static indexing and in-place item replacement.
-Register conversion methods copy values. When a kernel changes a payload in
-a runtime ``if`` or loop, CuTe passes its items through the generated compiler
-IR region. The control-flow hooks split the payload into one IR scalar per
-item and rebuild it from the region results. Every item must be initialized
-first because an unset slot has no IR value to pass.
+:func:`~cuda.coop.cutlass.load` reads them from memory into registers and
+returns one payload in each thread of the group:
 
-Module helpers identify supported register payloads and convert native
-CuTe register tensors and vectors to ThreadData.
+.. figure:: visualizations/concept-thread-data.svg
+   :alt: An array named source with 512 numbered cells. An arrow leads from
+         each run of four cells to a card for one thread, from thread 0 to
+         thread 127. Each card holds those four numbers as items 0 to 3.
+   :width: 100%
 
-The snapshot helper copies readable payloads into new ThreadData before
-lowering, so the operation can leave its inputs unchanged. The copy only
-reads items, so these operations also accept read-only inputs. Lowerings
-allocate register outputs with the payload's alignment when one is set.
+   ``values = coop.load(block, source, items_per_thread=4)`` on a block of
+   128 threads.
+
+A block scan or a sort reads a payload and returns a new one, ``reduce`` and
+``sum`` return one value, and :func:`~cuda.coop.cutlass.store` writes a
+payload to memory. A kernel can also fill a payload with values it computes.
+This kernel squares the items it loaded and sums the squares over the block:
+
+`Full example and test on GitHub
+<https://github.com/NVIDIA/cccl/blob/6f19aae6219ec490a0a6a203d1f51947df25bc32/python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`__
+
+.. literalinclude::
+    ../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py
+    :language: python
+    :start-after: # cutlass-concept-thread-data-begin
+    :end-before: # cutlass-concept-thread-data-end
+
+* The number of items is fixed when the kernel is compiled. ``load`` takes
+  it from ``items_per_thread``, a Python integer or a kernel argument
+  declared ``cutlass.Constexpr``. Later calls take it from the payload, and
+  ``len(values)`` returns it.
+* An index is a Python integer or the variable of a
+  ``cutlass.range_constexpr`` loop. Negative indices count from the end.
+* ``ThreadData(n)`` starts with no values. Assign every item before a
+  primitive reads the payload.
+* A loaded payload has the element type of the memory it came from. For a
+  payload the kernel fills, a primitive takes the type from the items,
+  which must all have the same type. Wrap an expression in a CUTLASS type, as in
+  ``cutlass.Int32(x)``, to give an item that type.
+* A read-only input can supply its own payload. Give it
+  ``items_per_thread``, ``dtype``, ``__len__`` and integer indexing. Its
+  length must match its item count. The copy reads each item once, in order.
+  For an output written in place, pass a ``ThreadData``.
+* A primitive that returns a payload returns a new one and leaves its input
+  unchanged. Two arguments are written in place: ``aggregate_output`` of a
+  scan and ``exclusive_digit_prefix`` of ``radix_rank_keys``. ``store`` with
+  a transpose algorithm leaves the items of its payload undefined.
+
+Items can be ``Int8`` to ``Int64``, ``Uint8`` to ``Uint64``, ``Float32`` or
+``Float64``. Some primitives accept fewer types, and their entries say
+which. CuTe reports unsigned integers behind a ``cute.Pointer`` argument as
+signed. For those integers, pass ``dtype`` to
+:func:`~cuda.coop.cutlass.load` and :func:`~cuda.coop.cutlass.store`, or
+pass a ``cute.recast_tensor`` view of the memory.
+
+:meth:`~cuda.coop.cutlass.ThreadData.from_fn` fills a payload from a Python
+function of the index. It replaces the loop in the kernel above:
+
+`Full example and test on GitHub
+<https://github.com/NVIDIA/cccl/blob/6f19aae6219ec490a0a6a203d1f51947df25bc32/python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`__
+
+.. literalinclude::
+    ../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py
+    :language: python
+    :start-after: # cutlass-concept-thread-data-from-fn-begin
+    :end-before: # cutlass-concept-thread-data-from-fn-end
+    :dedent: 4
+
+A kernel can assign items inside a runtime ``if`` or loop, and the new
+values are visible afterwards. Every item of the payload must have a value
+before the ``if`` or loop begins, and every path must leave the payload
+with the same element type and alignment.
+
+A primitive that takes one scalar per thread, such as a warp scan, needs the
+item itself. ``load`` returns a payload even when ``items_per_thread`` is 1,
+so pass ``values[0]``.
+
+CuTe has two register forms of its own, and the methods below copy items to
+and from both:
+
+* A register tensor, made with ``cute.make_rmem_tensor``:
+  ``from_register_tensor`` and ``to_register_tensor``.
+* An immutable ``TensorSSA``, such as the result of ``tensor.load()``:
+  ``from_vector`` and ``to_tensor_ssa``.
+
+Each conversion copies, so a later write to one side leaves the other as it
+was. To write a payload into a register tensor that already exists, use
+``tensor.store(values.to_tensor_ssa(like=tensor))``. Primitives other than
+``load`` and ``store`` also take either CuTe form directly where they read
+a payload. :doc:`tensor_memory_topk` is a complete kernel that moves a
+Tensor Core accumulator through a payload.
 """
+
+# Implementation notes.
+#
+# The Python container supports static indexing and in-place item
+# replacement. Register conversion methods copy values. When a kernel
+# changes a payload in a runtime ``if`` or loop, CuTe passes its items
+# through the generated compiler IR region. The control-flow hooks split the
+# payload into one IR scalar per item and rebuild it from the region
+# results. Every item must be initialized first because an unset slot has
+# no IR value to pass.
+#
+# Module helpers identify supported register payloads and convert native
+# CuTe register tensors and vectors to ThreadData.
+#
+# The snapshot helper copies readable payloads into new ThreadData before
+# lowering, so the operation can leave its inputs unchanged. The copy only
+# reads items, so these operations also accept read-only inputs. Lowerings
+# allocate register outputs with the payload's alignment when one is set.
 
 from __future__ import annotations
 
@@ -28,10 +122,19 @@ from collections.abc import Callable, Iterator
 from copy import deepcopy as _deepcopy
 from typing import Any, Protocol, TypeVar
 
-from cuda.coop.cutlass._validation import _normalize_alignment
+from cuda.coop.cutlass._planning.block._common import checked_tile_size
+from cuda.coop.cutlass._validation import (
+    _is_dtype_selector,
+    _normalize_alignment,
+    _ReadableThreadDataLike,
+    _thread_data_extent,
+    _validate_item_dtypes,
+)
+
+_SourceT_co = TypeVar("_SourceT_co", covariant=True)
 
 
-class CutlassTensorSample(Protocol):
+class CutlassTensorSample(Protocol[_SourceT_co]):
     """Describe the attributes read from a mutable CuTe tensor.
 
     Each operation checks whether register or global memory is required.
@@ -43,7 +146,7 @@ class CutlassTensorSample(Protocol):
     def shape(self) -> object: ...
     @property
     def memspace(self) -> object: ...
-    def __getitem__(self, index: int, /) -> Any: ...
+    def __getitem__(self, index: int, /) -> _SourceT_co: ...
     def load(self) -> object: ...
 
 
@@ -62,10 +165,9 @@ _ProducerT = TypeVar("_ProducerT")
 
 
 class ThreadDataLoadSource(Protocol[_ProducerT]):
-    """Producer capability that loads one payload into per-thread registers.
+    """An object with the ``__cuda_coop_thread_data_load__`` hook.
 
-    Implementations own the storage-specific copy policy and expose it through
-    this trace-time hook.
+    ``ThreadData.load`` calls the hook while the kernel is compiled.
     """
 
     def __cuda_coop_thread_data_load__(self) -> Any:
@@ -74,7 +176,10 @@ class ThreadDataLoadSource(Protocol[_ProducerT]):
 
 
 class ThreadDataTensorMetadata(Protocol):
-    """Static shape and dtype used to reconstruct a CuTe ``TensorSSA``."""
+    """An object with the ``shape`` and ``dtype`` that ``to_tensor_ssa`` reads.
+
+    Pass it as ``like``.
+    """
 
     @property
     def shape(self) -> Any:
@@ -92,7 +197,7 @@ class ThreadDataSource(
     ThreadDataTensorMetadata,
     Protocol[_ProducerT],
 ):
-    """Producer source that supports loading and TensorSSA reconstruction."""
+    """An object with the hook and with ``shape`` and ``dtype``."""
 
 
 _ROOT_SCOPE = "cuda.coop.cutlass"
@@ -396,6 +501,70 @@ def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
     return issubclass(dtype, np.generic)
 
 
+def _reject_scalar_dtype(dtype: Any) -> None:
+    """Keep producer metadata opaque while rejecting values used as types."""
+    if dtype is None or isinstance(dtype, type):
+        return
+
+    from numbers import Number
+
+    import numpy as np
+
+    from cutlass import Numeric
+
+    if isinstance(dtype, (Number, np.generic, Numeric)):
+        raise TypeError("ThreadData dtype must be a scalar type")
+
+
+def _require_dtype_selector(dtype: Any) -> None:
+    """Accept only None, a scalar type, or an ``np.dtype`` as a dtype request.
+
+    Check before invoking a producer so a rejected request cannot consume a
+    single-use source.
+    """
+    if dtype is not None and not _is_dtype_selector(dtype):
+        raise TypeError(
+            "ThreadData.load dtype must be a scalar type, a numpy dtype, "
+            "or None"
+        )
+
+
+def _check_host_cast(
+    value: Any,
+    dtype: type,
+    *,
+    source: str,
+    index: int,
+    declared_dtype: Any = None,
+) -> None:
+    """Check representability before a host constructor narrows the value."""
+    import numpy as np
+
+    if isinstance(value, np.generic):
+        value = value.item()
+    if not isinstance(value, (int, float, complex, np.inexact)):
+        return
+    # NumPy real constructors discard the imaginary part of NumPy scalars.
+    # Preserve the original constructor's handling of complex inputs below.
+    real = value.real
+    if isinstance(real, (float, np.floating)) and not np.isfinite(real):
+        fits = dtype.is_float
+    elif dtype.is_integer:
+        fits = dtype.min <= int(real) <= dtype.max
+    else:
+        limit = float(np.finfo(dtype.numpy_dtype).max)
+        fits = -limit <= real <= limit
+    if not fits:
+        message = (
+            f"{source} payload item {index} is not representable "
+            f"in {dtype.__name__}"
+        )
+        if declared_dtype is not None:
+            name = getattr(declared_dtype, "__name__", declared_dtype)
+            message += f" (payload declares {name})"
+        raise ValueError(message)
+
+
 def _coerce_payload_values_to_dtype(
     values: tuple[Any, ...],
     dtype: Any,
@@ -419,23 +588,27 @@ def _coerce_payload_values_to_dtype(
     ):
         return values
 
+    resolved = canonical_dsl_type(dtype)
     coerced = []
     for idx, value in enumerate(values):
         if value is _UNSET:
             coerced.append(value)
             continue
+        host_value = value.item() if isinstance(value, np.generic) else value
+        if resolved in ALL_PROVIDER_TYPES:
+            _check_host_cast(host_value, resolved, source=source, index=idx)
         try:
             # Host constructors cannot consume traced CuTe values. Resolve
             # their dtype spelling before casting a device expression.
             cast_dtype = scalar_dtype
-            if not isinstance(value, (bool, int, float, complex, np.generic)):
-                resolved = canonical_dsl_type(dtype)
-                if resolved in ALL_PROVIDER_TYPES:
-                    cast_dtype = resolved
+            if resolved in ALL_PROVIDER_TYPES and not isinstance(
+                value, (bool, int, float, complex, np.generic)
+            ):
+                cast_dtype = resolved
             if _is_cutlass_dsl_dtype(cast_dtype) and isinstance(
                 value, np.generic
             ):
-                value = value.item()
+                value = host_value
             if type(value) is cast_dtype:
                 coerced.append(value)
             else:
@@ -530,6 +703,8 @@ def _resolve_export_dtype(dtype: Any, *, fallback: Any, source: str) -> Any:
         )
     from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
+    if not _is_dtype_selector(dtype):
+        raise TypeError(f"{source} dtype must be a supported numeric type")
     resolved = canonical_dsl_type(dtype)
     if resolved not in ALL_PROVIDER_TYPES:
         raise TypeError(f"{source} dtype must be a supported numeric type")
@@ -537,41 +712,47 @@ def _resolve_export_dtype(dtype: Any, *, fallback: Any, source: str) -> Any:
 
 
 class ThreadData:
-    """Hold a fixed number of items per thread inside a CuTe kernel.
-
-    Primitives infer the item count from the payload. Indexing uses
-    compile-time integers; initialize each item before reading it or passing
-    it to an operation that reads the payload.
-
-    The conversion methods below copy values between this payload and CuTe
-    registers. Use :func:`cuda.coop.cutlass.load` and
-    :func:`cuda.coop.cutlass.store` to move data to or from global or shared
-    memory. See :ref:`coop-cutlass-register-payloads`
-    for the distinction between mutable register tensors and ``TensorSSA``.
+    """One thread's items inside a CuTe kernel.
 
     Parameters
     ----------
     items_per_thread : int
-        Positive compile-time item count.
+        Number of items, a positive Python integer.
     dtype : type, optional
-        Optional numeric element-type metadata. Load supplies the memory
-        element type; consuming primitives can infer it from homogeneous
-        initialized values. Advanced interop may need explicit metadata
-        when a raw integer IR value has no signedness. See
-        :ref:`coop-cutlass-dtype-inference`. The constructor does not cast
-        entries supplied in ``values``.
+        Element type, usually left out. Name it with a CUTLASS type such as
+        ``cutlass.Int32``, a NumPy type, or Python ``int`` or ``float``,
+        which mean ``Int32`` and ``Float32``. Python numbers among the items
+        take this type if it can hold them. Items that already have a CuTe
+        type are not converted and must have exactly this type. Pass
+        ``dtype`` when the items are raw MLIR integers, which have a width
+        and no sign.
     values : tuple or list, optional
-        Initial values, with exactly ``items_per_thread`` entries. When
-        omitted, the items remain uninitialized until assigned or loaded.
+        Initial values, exactly ``items_per_thread`` of them. Without this
+        argument the items have no value until they are assigned.
     alignment : int, optional
-        Minimum byte alignment for materialized storage. Must be a positive
-        power of two. The backend may select a larger alignment.
+        Smallest byte alignment, a power of two, for register storage made
+        from this payload. That storage is aligned to at least 32 bytes in
+        any case, so only larger values change it. A payload that a
+        primitive returns keeps the alignment of its input.
+
+    Attributes
+    ----------
+    items_per_thread : int
+        Number of items. ``len(payload)`` returns the same number.
+    dtype : type or None
+        Element type. ``None`` until the constructor, ``load``, a
+        conversion or a primitive sets it.
+    alignment : int or None
+        Requested byte alignment.
 
     Examples
     --------
-    Convert a CuTe register tensor to a payload, change one item, and export
-    both immutable and mutable register results. The original tensor retains
-    its values:
+    Copy a CuTe register tensor into a payload, change one item, and copy
+    the payload out as an immutable value and as a new register tensor. The
+    original tensor keeps its values:
+
+    `Full example and test on GitHub
+    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_payload_documentation.py>`__
 
     .. literalinclude::
        ../../../python/cuda_coop_cutlass/tests/runtime/test_payload_documentation.py
@@ -602,6 +783,7 @@ class ThreadData:
 
         self.alignment = _normalize_alignment(alignment)
         self.items_per_thread = items_per_thread
+        _reject_scalar_dtype(dtype)
         self.dtype = dtype
         self._values = (
             list(values)
@@ -611,9 +793,9 @@ class ThreadData:
         from cutlass._mlir import ir
 
         try:
-            self._creation_block = ir.InsertionPoint.current.block
+            self._creation_region = ir.InsertionPoint.current.block.region
         except ValueError:
-            self._creation_block = None
+            self._creation_region = None
 
     @classmethod
     def from_values(cls, *values: Any, dtype: Any = None) -> ThreadData:
@@ -645,24 +827,48 @@ class ThreadData:
         *,
         dtype: Any = None,
     ) -> ThreadData:
-        """Initialize each item with a compile-time Python callable.
+        """Build a payload by calling a Python function for each index.
 
         Parameters
         ----------
         items_per_thread : int
-            Positive compile-time item count.
+            Number of items, a positive Python integer.
         fn : callable
-            Called once for each integer index from zero to
-            ``items_per_thread - 1`` while tracing the kernel. It may build
-            CuTe scalar expressions; it is not a device callback.
+            Called with each index from 0 to ``items_per_thread - 1``, in
+            order, while the kernel is compiled. It returns the item for
+            that index and may build it from CuTe values.
         dtype : type, optional
-            Dtype for the generated values. An explicit CUTLASS numeric type
-            casts each item to that type.
+            Element type. Each item is cast to it, which makes ``from_fn``
+            the way to change a payload's element type. For signed and
+            unsigned 8-, 16-, 32-, and 64-bit integers, ``Float32``, and
+            ``Float64``, Python and NumPy numbers returned by ``fn`` must fit
+            the selected type after any truncation to integer, even when
+            read from a payload with a different dtype. Other numeric
+            types use their constructor's conversion rules.
+            Typed CuTe scalars use CuTe casts even when built from a
+            Python constant. For example, casting
+            ``cutlass.Int32(300)`` to ``cutlass.Uint8`` gives 44.
 
         Returns
         -------
         ThreadData
-            A new initialized payload in increasing item-index order.
+            A new payload with every item assigned. A NumPy dtype produces
+            NumPy scalars for host numbers and the matching CUTLASS scalar
+            for CuTe expressions.
+
+        Examples
+        --------
+        Square each item of a loaded payload:
+
+        `Full example and test on GitHub
+        <https://github.com/NVIDIA/cccl/blob/6f19aae6219ec490a0a6a203d1f51947df25bc32/python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`__
+
+        .. literalinclude::
+            ../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py
+            :language: python
+            :start-after: # cutlass-concept-thread-data-from-fn-begin
+            :end-before: # cutlass-concept-thread-data-from-fn-end
+            :dedent: 4
         """
         items_per_thread = _validate_items_per_thread(items_per_thread)
         if not callable(fn):
@@ -703,8 +909,8 @@ class ThreadData:
             tensor shape when available. An explicit count must match the
             inferred count; it is required when inference is unavailable.
         dtype : type, optional
-            Defaults to ``fragment.element_type``. An explicit CUTLASS
-            numeric type casts each extracted item.
+            Defaults to ``fragment.element_type``. An explicit type casts
+            each extracted item.
 
         Returns
         -------
@@ -768,8 +974,8 @@ class ThreadData:
             ``numel()`` or a static one-dimensional shape. An explicit count
             must match any inferred count.
         dtype : type, optional
-            Defaults to the value's dtype metadata. An explicit CUTLASS
-            numeric type casts each extracted item.
+            Defaults to the value's dtype metadata. An explicit type casts
+            each extracted item.
 
         Returns
         -------
@@ -842,7 +1048,8 @@ class ThreadData:
         dtype : type, optional
             Dtype for conversion. For an existing ``ThreadData`` with dtype
             metadata, this must match that dtype; this method does not recast
-            an already typed payload.
+            an already typed payload. Items in a ``ThreadData`` without
+            dtype metadata follow the cast rules of :meth:`from_fn`.
 
         Returns
         -------
@@ -862,6 +1069,8 @@ class ThreadData:
                     )
             from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
+            if dtype is not None and not _is_dtype_selector(dtype):
+                raise TypeError("ThreadData dtype must be a scalar type")
             if dtype is None or payload.dtype == dtype:
                 return payload
             if (
@@ -916,22 +1125,29 @@ class ThreadData:
         The source must explicitly implement the private
         ``__cuda_coop_thread_data_load__`` tracing hook. The producer owns any
         required tensor-memory-to-register copy, including its copy atom,
-        thread partition, readiness, and lifetime. The hook must return either
-        ``ThreadData`` or a statically sized per-thread register payload
-        accepted by :meth:`from_payload`. The hook is invoked exactly once by
-        each call during DSL tracing; a single-use producer source is
-        responsible for rejecting a second call.
+        thread partition, readiness, and lifetime. The hook must return a
+        ``ThreadData`` or register values that :meth:`from_payload` takes. The
+        item count must be known when the kernel is compiled, from the result
+        or from ``items_per_thread``. The hook is invoked exactly once by each
+        call during DSL tracing; a single-use producer source is responsible
+        for rejecting a second call.
 
         Bare memory-backed tensors are intentionally not interpreted here:
         their address space and shape do not provide enough information to
         safely select or schedule a register load.
 
-        ``items_per_thread`` and ``dtype`` are optional static constraints on
-        the returned register payload, matching :meth:`from_payload`.
+        ``items_per_thread`` and ``dtype`` are optional and work as they do
+        for :meth:`from_payload`. ``dtype`` must be a scalar type, a NumPy
+        dtype, or ``None``; any other value raises ``TypeError`` before the
+        hook is called.
+
+        :ref:`Producer-owned register loads <coop-cutlass-producer-interop>`
+        in Advanced topics has a tested producer and the rules for the hook.
         """
 
         if items_per_thread is not None:
             items_per_thread = _validate_items_per_thread(items_per_thread)
+        _require_dtype_selector(dtype)
         source_type = type(source).__name__
         try:
             _inspect.getattr_static(source, _THREAD_DATA_LOAD_ATTR)
@@ -1003,17 +1219,26 @@ class ThreadData:
         Parameters
         ----------
         dtype : type, optional
-            Supported CUTLASS or NumPy numeric dtype. Defaults to this
-            payload's dtype; required if the payload has no dtype metadata.
+            Element type of the result, given as a CUTLASS or NumPy type.
+            Supported types are signed and unsigned 8-, 16-, 32-, and
+            64-bit integers, ``Float32``, and ``Float64``. Other output
+            types raise ``TypeError``.
+            Left out, it is ``like.dtype`` when ``like`` is given and this
+            payload's ``dtype`` otherwise. Items stored as Python or NumPy
+            numbers must fit the output type even when the payload declares
+            a different dtype. Typed CuTe scalars use CuTe casts even when
+            built from a Python constant. A payload with no ``dtype`` needs
+            ``dtype`` or ``like``.
         shape : int or tuple, optional
-            Defaults to ``(items_per_thread,)``. May be nested, but every
-            extent must be a positive compile-time integer and the total
-            number of elements must equal ``items_per_thread``.
-
+            Shape of the result. It is made of positive Python integers,
+            may be nested, and holds exactly ``items_per_thread`` items.
+            Left out, it is ``like.shape`` when ``like`` is given and
+            ``(items_per_thread,)`` otherwise.
         like : ThreadDataTensorMetadata, optional
-            Supplies missing shape and dtype metadata. Explicit arguments take
-            precedence. Flat item order is preserved; producer-specific lane
-            ownership is not reconstructed by this metadata.
+            An object whose ``shape`` and ``dtype`` give the shape and the
+            element type of the result. A ``shape`` or ``dtype`` argument
+            takes precedence. The items keep their flat order, and the
+            kernel keeps track of which thread owns which element.
 
         Returns
         -------
@@ -1042,9 +1267,18 @@ class ThreadData:
         # Validate the original declaration before applying an explicit export
         # conversion. Vector.from_elements receives already typed values so
         # its signless IR casts cannot change unsigned numeric semantics.
-        if self.dtype is None:
-            values = self.values(source)
-        else:
+        values = self.values(source)
+        if self.dtype is not None:
+            # Check host literals before the declared dtype turns them into
+            # CuTe scalars. Device casts still use the declared source type.
+            for index, value in enumerate(values):
+                _check_host_cast(
+                    value,
+                    dtype,
+                    source=source,
+                    index=index,
+                    declared_dtype=self.dtype,
+                )
             _, values = self._dynamic_values(feature=source)
         values = _coerce_payload_values_to_dtype(values, dtype, source=source)
 
@@ -1140,21 +1374,12 @@ class ThreadData:
             scope=_ROOT_SCOPE,
             resolve_type=resolve_type,
         )
-        converted = []
-        for value in values:
-            plain = _types.coerce_plain_scalar(
-                value,
-                value_type,
-                name=f"{feature} value",
-                scope=_ROOT_SCOPE,
-                allow_nonfinite=True,
+        return value_type, tuple(
+            _types.as_provider_scalar(
+                value, value_type, name=f"{feature} value"
             )
-            converted.append(
-                value_type(value)
-                if plain is _types._NOT_PLAIN_SCALAR
-                else plain
-            )
-        return value_type, tuple(converted)
+            for value in values
+        )
 
     def _control_flow_metadata(self, value_type: type) -> Any:
         """Keep dtype signedness and alignment in the control-flow type.
@@ -1238,6 +1463,8 @@ class ThreadData:
             values=[value_type(value) for value in values[1:]],
             alignment=self.alignment,
         )
+        # A loop-carried SSA value still represents the original payload.
+        result._creation_region = self._creation_region
         return result
 
     def __copy__(self) -> ThreadData:
@@ -1330,10 +1557,22 @@ def _coerce_thread_payload(
     scope: str,
     primitive_name: str,
     arg_name: str,
+    group_width: int | None = None,
 ) -> Any:
     """Adapt supported register containers, retaining existing payloads."""
 
-    if isinstance(value, ThreadData) or not _is_thread_payload_candidate(value):
+    if isinstance(value, ThreadData):
+        return value
+    if isinstance(value, _ReadableThreadDataLike) and (
+        not _is_memory_backed_payload(value) or _is_register_fragment(value)
+    ):
+        return _copy_readable_payload(
+            value,
+            name=arg_name,
+            primitive=primitive_name,
+            group_width=group_width,
+        )
+    if not _is_thread_payload_candidate(value):
         return value
     try:
         return ThreadData.from_payload(value)
@@ -1342,6 +1581,31 @@ def _coerce_thread_payload(
             f"{scope}.{primitive_name} could not auto-convert "
             f"'{arg_name}' payload to ThreadData: {exc}"
         ) from exc
+
+
+def _copy_readable_payload(value, *, name, primitive, group_width=None):
+    """Read the items and metadata of a structural payload into ThreadData."""
+    extent = _thread_data_extent(primitive, name, value)
+    if group_width is not None:
+        checked_tile_size((group_width,), extent)
+    dtype = value.dtype
+    values = []
+    for index in range(extent):
+        try:
+            values.append(value[index])
+        except Exception as exc:
+            raise TypeError(
+                f"{_ROOT_SCOPE}.{primitive} {name} could not read item "
+                f"{index}: {exc}"
+            ) from exc
+    if dtype is None:
+        _validate_item_dtypes(primitive, name, values)
+    return ThreadData(
+        extent,
+        dtype=dtype,
+        values=values,
+        alignment=getattr(value, "alignment", None),
+    )
 
 
 def _snapshot_readable_payload(value, *, name, primitive, allow_scalar=False):
@@ -1354,25 +1618,8 @@ def _snapshot_readable_payload(value, *, name, primitive, allow_scalar=False):
     reads items and the operation writes fresh results.
     """
 
-    from cuda.coop.cutlass._validation import (
-        _ReadableThreadDataLike,
-        _validate_numeric_value,
-    )
-
-    if isinstance(value, _ReadableThreadDataLike):
-        _validate_numeric_value(
-            primitive,
-            name,
-            value,
-            require_thread_data=True,
-            allow_readonly_thread_data=True,
-        )
-        return ThreadData(
-            value.items_per_thread,
-            dtype=value.dtype,
-            values=[value[index] for index in range(value.items_per_thread)],
-            alignment=getattr(value, "alignment", None),
-        )
+    if isinstance(value, ThreadData):
+        return _copy_readable_payload(value, name=name, primitive=primitive)
     value = _coerce_thread_payload(
         value, scope=_ROOT_SCOPE, primitive_name=primitive, arg_name=name
     )
@@ -1415,8 +1662,8 @@ def _make_rmem_tensor(
 __all__ = [
     "ThreadData",
     "ThreadDataLoadSource",
-    "ThreadDataTensorMetadata",
     "ThreadDataSource",
+    "ThreadDataTensorMetadata",
     "_coerce_thread_payload",
     "_make_rmem_tensor",
     "_snapshot_readable_payload",
