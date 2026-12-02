@@ -178,6 +178,22 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
         (None, "packaging<1", "Multiple base requirements for packaging"),
         ("numpy", "numpy; extra == 'test'", "Missing standalone dependencies.*numpy"),
         (None, "cuda-pathfinder>=1.3.4; extra == 'test'", None),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; extra == 'test'",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            None,
+            "cuda-pathfinder @ file:///wheels/cuda_pathfinder-1.6.0-py3-none-any.whl "
+            "; 'cu13' == extra",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; extra == 'test'",
+            "dependency on win32",
+        ),
         (None, "numpy; extra == 'cu13'", None),
         (
             "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
