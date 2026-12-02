@@ -1167,7 +1167,313 @@ def test_histogram_explorer_draws_what_the_model_counts() -> None:
 
 # -- Run-length decode --------------------------------------------------------
 
-# The run_length_decode model tests go here.
+
+def test_reference_run_length_decode_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    decode = tile_reference.run_length_decode
+    with_offsets = tile_reference.run_length_decode_with_offsets
+    highest = 2**32 - 1
+    # The sequence is 7, 7, 7, 4, 9, 9.
+    values, lengths = [7, 4, 9], [3, 1, 2]
+    assert tile_reference.run_length_starts(lengths) == [0, 3, 4, 6]
+    assert with_offsets(values, lengths, decoded_items=8) == (
+        [7, 7, 7, 4, 9, 9, 0, 0],
+        [0, 1, 2, 0, 0, 1, highest, highest],
+    )
+    # A window that starts inside a run: the offset still counts from the
+    # start of the run.
+    assert with_offsets(
+        values, lengths, decoded_items=8, decoded_window_offset=2
+    ) == ([7, 4, 9, 9, 0, 0, 0, 0], [2, 0, 0, 1] + [highest] * 4)
+    assert decode(
+        values, lengths, decoded_items=8, decoded_window_offset=2
+    ) == [
+        7,
+        4,
+        9,
+        9,
+        0,
+        0,
+        0,
+        0,
+    ]
+    # The last item alone, then a window at the end and one past it.
+    assert with_offsets(
+        values, lengths, decoded_items=4, decoded_window_offset=5
+    ) == ([9, 0, 0, 0], [1, highest, highest, highest])
+    for start in (6, 100, highest):
+        assert with_offsets(
+            values, lengths, decoded_items=4, decoded_window_offset=start
+        ) == ([0] * 4, [highest] * 4)
+
+    # A result shorter than the sequence 3, 3, 3, 3, 3, 8, 8, 8, 8 holds a
+    # part of it, and consecutive windows hold consecutive parts.
+    long_values, long_lengths = [3, 8], [5, 4]
+    windows = [
+        with_offsets(
+            long_values, long_lengths, decoded_items=4, decoded_window_offset=at
+        )
+        for at in (0, 4, 8)
+    ]
+    assert windows == [
+        ([3, 3, 3, 3], [0, 1, 2, 3]),
+        ([3, 8, 8, 8], [4, 0, 1, 2]),
+        ([8, 0, 0, 0], [3, highest, highest, highest]),
+    ]
+
+    # Two neighboring runs with one value stay two runs.
+    assert with_offsets([7, 7, 9], [2, 3, 1], decoded_items=8) == (
+        [7, 7, 7, 7, 7, 9, 0, 0],
+        [0, 1, 0, 1, 2, 0, highest, highest],
+    )
+    # Runs of length zero after the others add nothing, whatever their value.
+    assert with_offsets([7, 4, 5, 6], [2, 1, 0, 0], decoded_items=4) == (
+        [7, 7, 4, 0],
+        [0, 1, 0, highest],
+    )
+    assert with_offsets([5, 6], [0, 0], decoded_items=2) == (
+        [0, 0],
+        [highest, highest],
+    )
+    # A run value of 0 and padding differ only in the offset.
+    assert with_offsets([0, 6], [2, 1], decoded_items=4) == (
+        [0, 0, 6, 0],
+        [0, 1, 0, highest],
+    )
+    # The padding offset is the largest value of the length type.
+    assert with_offsets([7], [1], decoded_items=2, length_bits=64) == (
+        [7, 0],
+        [0, 2**64 - 1],
+    )
+    # One run of 2**32 - 1 items: the last item is at position 1.
+    assert with_offsets(
+        [9], [highest], decoded_items=3, decoded_window_offset=highest - 2
+    ) == ([9, 9, 0], [highest - 2, highest - 1, highest])
+
+
+@pytest.mark.parametrize(
+    "lengths,offset",
+    [
+        # A run of length zero before a longer run.
+        ([1, 0, 3], 0),
+        ([0, 3, 2], 0),
+        # Lengths that add up to more than a uint32 holds.
+        ([2**31, 2**31], 0),
+        # An offset that is not a value of the length type.
+        ([3, 1, 2], -1),
+        ([3, 1, 2], 2**32),
+    ],
+)
+def test_reference_run_length_decode_rejects_what_it_does_not_model(
+    lengths, offset
+) -> None:
+    from ...support import tile_reference
+
+    values = [5, 6, 7][: len(lengths)]
+    with pytest.raises(ValueError):
+        tile_reference.run_length_decode_with_offsets(
+            values, lengths, decoded_items=4, decoded_window_offset=offset
+        )
+    with pytest.raises(ValueError):
+        tile_reference.run_length_decode(
+            values, lengths, decoded_items=4, decoded_window_offset=offset
+        )
+
+
+def _run_length_decode_listed(listed: str) -> list[int]:
+    """A list that a Run-length decode text states, written out."""
+    stated = []
+    for entry in listed.replace(", then ", ", ").split(", "):
+        if " repeated " in entry:
+            value, _, count = entry.removesuffix(" times").partition(
+                " repeated "
+            )
+            stated += [int(value)] * int(count)
+        elif entry.endswith(" once"):
+            stated.append(int(entry.removesuffix(" once")))
+        elif " to " in entry:
+            first, _, last = entry.partition(" to ")
+            stated += range(int(first), int(last) + 1)
+        else:
+            stated.append(int(entry))
+    return stated
+
+
+def _run_length_decode_summary(summary: str) -> dict[str, list[int]]:
+    """The lists that a Run-length decode summary states, written out."""
+    stated = {}
+    for part in summary.removesuffix(".").split(". "):
+        name, _, listed = part.partition(": ")
+        stated[name] = _run_length_decode_listed(listed)
+    return stated
+
+
+def test_run_length_decode_explorer_draws_what_the_model_returns() -> None:
+    """Every case: the values drawn, where each came from and its sentence."""
+    from ...support import tile_reference
+
+    table = cases.run_length_decode_table()
+    items = cases.RUN_LENGTH_DECODE_ITEMS
+    # A position without an item holds the largest uint32, drawn as a word.
+    highest = 4294967295
+    for function, with_offsets in cases.RUN_LENGTH_DECODE_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            run_values, run_lengths, offset = cases._rld_options(settings)
+            start = offset or 0
+            # The sequence written out, and the run of each of its items.
+            pairs = list(zip(run_values, run_lengths))
+            sequence = [value for value, n in pairs for _ in range(n)]
+            run_of = [run for run, (_, n) in enumerate(pairs) for _ in range(n)]
+            values, offsets = tile_reference.run_length_decode_with_offsets(
+                run_values,
+                run_lengths,
+                decoded_items=items,
+                decoded_window_offset=start,
+            )
+            assert values == tile_reference.run_length_decode(
+                run_values,
+                run_lengths,
+                decoded_items=items,
+                decoded_window_offset=start,
+            )
+            held = {
+                "run_values": run_values,
+                "run_lengths": run_lengths,
+                "sequence": sequence,
+                "values": values,
+                "offsets": offsets,
+            }
+            results = ["values", "offsets"] if with_offsets else ["values"]
+            # A sequence of more than nine items is drawn as two rows, its
+            # first eight items and a gap, then its last four, so that no
+            # row is wider than a tile. A sentence names an item of either
+            # row as sequence[i].
+            drawn_as = {"sequence_end": "sequence"}
+            long = len(sequence) > 9
+            names = ["run_values", "run_lengths", "sequence"]
+            names += ["sequence_end"] if long else []
+            names += results
+
+            case = table["cases"][cases.case_key(function, settings)]
+            rows = {row["id"]: row for row in case["rows"]}
+            assert list(rows) == names, settings
+            assert all(row["count"] <= 9 for row in case["rows"]), settings
+            if long:
+                assert rows["sequence"]["addresses"] == [*range(8), "..."]
+                assert rows["sequence_end"]["addresses"] == list(
+                    range(len(sequence) - 4, len(sequence))
+                )
+                assert rows["sequence_end"]["label"] == "sequence, last items"
+            else:
+                assert rows["sequence"]["addresses"] == list(
+                    range(len(sequence))
+                )
+            # One frame draws the runs, the sequence and the result.
+            (frame,) = case["frames"]
+            last = frame["cells"]
+            assert list(last) == names, settings
+
+            def address(name: str, index: int):
+                return rows[name]["addresses"][index]
+
+            def pointed_at(source: str, position: int):
+                """What a cell points at: the list it is in and its place."""
+                return drawn_as.get(source, source), address(source, position)
+
+            for row_name in names:
+                name = drawn_as.get(row_name, row_name)
+                for index, cell in enumerate(last[row_name]):
+                    at = address(row_name, index)
+                    where = (settings, row_name, at)
+                    # A gap is drawn where the row skips positions.
+                    assert (cell is None) == (at == "..."), where
+                    if cell is None:
+                        continue
+                    number = held[name][at]
+                    assert cell["v"] == ("max" if number == highest else number)
+                    # The sentence opens with the cell and the number it
+                    # holds, and names every cell that this one points at.
+                    opening = rf"{name}\[{at}\] is {number}\b"
+                    assert re.match(opening, cell["e"]), where
+                    sources = [
+                        *cell.get("u", []),
+                        *filter(None, [cell.get("f")]),
+                    ]
+                    for source, position in sources:
+                        listed, place = pointed_at(source, position)
+                        assert f"{listed}[{place}]" in cell["e"], where
+
+                    item = start + at
+                    if name in ("run_values", "run_lengths"):
+                        # A run of length zero is drawn muted.
+                        assert cell.get("m", False) == (run_lengths[at] == 0)
+                    elif name == "sequence":
+                        run = run_of[at]
+                        pointed = [pointed_at(s, i) for s, i in cell["u"]]
+                        assert pointed == [
+                            ("run_values", run),
+                            ("run_lengths", run),
+                        ], where
+                        # An item outside the window is muted and says so.
+                        inside = start <= at < start + items
+                        assert cell.get("m", False) == (not inside), where
+                        goes = f"values[{at - start}]" if inside else "left out"
+                        assert goes in cell["e"], where
+                    elif item >= len(sequence):
+                        # Past the end of the sequence nothing is pointed at.
+                        assert not sources, where
+                        assert f"sequence[{item}]" in cell["e"] or (
+                            name == "offsets" and "no item" in cell["e"]
+                        ), where
+                    elif name == "values":
+                        source, position = cell["f"]
+                        assert pointed_at(source, position) == (
+                            "sequence",
+                            item,
+                        ), where
+                        assert last[source][position]["v"] == cell["v"], where
+                    else:
+                        # An offset points at the first item of its run and
+                        # at its own item, and is the distance between them.
+                        start_of_run = run_of.index(run_of[item])
+                        pointed = [pointed_at(s, i) for s, i in cell["u"]]
+                        assert pointed == [
+                            ("sequence", at)
+                            for at in sorted({start_of_run, item})
+                        ], where
+                        assert cell["v"] == item - start_of_run, where
+
+            # The summary states every position of the result.
+            stated = _run_length_decode_summary(case["summary"])
+            assert stated == {name: held[name] for name in results}, settings
+            # The detail lists the sequence, run by run when it is long.
+            detail = case["detail"]
+            assert f"a sequence of {len(sequence)} items: " in detail, settings
+            listed = detail.partition(" items: ")[2].partition(".")[0]
+            assert _run_length_decode_listed(listed) == sequence, settings
+            # Any text that states what a position holds states the model's
+            # value.
+            for text in _strings(case):
+                for name, at, number in re.findall(
+                    r"\b(\w+)\[(\d+)\] is (\d+|max)\b", text
+                ):
+                    expected = held[name][int(at)]
+                    assert number == (
+                        "max" if expected == highest else str(expected)
+                    ) or (number, expected) == (str(highest), highest), text
+
+            # The calls pass the settings, and the first selection is the
+            # first position of the result.
+            python, cpp = (line["text"] for line in case["call"])
+            passed = {"decoded_items": items}
+            arguments = "run_values, run_lengths"
+            if offset is not None:
+                passed["decoded_window_offset"] = offset
+                arguments += f", {offset}"
+            assert _keyword_values(python) == passed, settings
+            assert cpp.endswith(f"coop::{function}<{items}>({arguments});")
+            assert case["selected"] == "values:0", settings
 
 
 # -- Merge sort ---------------------------------------------------------------

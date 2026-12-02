@@ -132,7 +132,20 @@ share.
 
 .. autofunction:: histogram_256
 
-.. The Run-length decode section goes here.
+.. _tile-python-run-length-decode:
+
+Run-length decode
+-----------------
+
+A run-length decode expands runs, each a value and the number of times it
+repeats, and returns a window of the sequence they stand for. The
+:doc:`Run-length decode page </tile/primitives/run_length_decode>` shows one
+in an explorer and in a tested kernel. ``run_length_decode`` has the rules
+that the two functions share.
+
+.. autofunction:: run_length_decode
+
+.. autofunction:: run_length_decode_with_offsets
 
 .. _tile-python-merge-sort:
 
