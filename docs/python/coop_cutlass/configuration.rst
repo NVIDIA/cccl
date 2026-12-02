@@ -111,6 +111,11 @@ A mismatch raises an error before any CUB code is compiled.
 On Windows, the device linker also requires nvJitLink 13.4 or later in the
 CUDA 13 series to read the kernel LTO-IR emitted by CuTe DSL 4.9.0.dev1.
 
+Windows DLL discovery uses the installed CUDA toolkit and Python environment.
+Pathfinder locates a DLL by loading it in a helper process running under the
+current account. The compiler process checks the reported path against the
+toolkit selected by the headers before loading that DLL itself.
+
 Keep headers and the toolkit installation unchanged while compilation is in
 progress. Recompile kernels after changing those inputs. Follow the
 compilation path in the :doc:`Developer Guide <developer_guide>`.

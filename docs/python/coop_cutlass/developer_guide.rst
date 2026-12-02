@@ -471,7 +471,9 @@ trace cannot link an earlier bundle by mistake.
 
 Failed emission restores the queued requests and pending scratch uses saved in
 the provider-session snapshot. Emitted IR and payload changes stay in place.
-Finalization removes only its own session. Lifecycle tests exercise failed
+Finalization removes only its own session. Retrying the same cooperative
+specialization through CuTe after a Windows link failure traces a fresh MLIR
+module. Lifecycle tests exercise failed
 compilation or linking followed by a successful retry, as well as repeated and
 nested compilation. These checks matter because one Python process can compile
 many kernels through the same CuTe DSL.
