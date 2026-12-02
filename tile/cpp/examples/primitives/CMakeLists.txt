@@ -17,6 +17,7 @@ foreach (
     histogram
     merge_sort
     reduce
+    run_length_decode
     scan
     topk
 )

@@ -367,7 +367,6 @@ def verify(case, stdout):
 PAGE_EXAMPLES = (
     "exchange_shuffle",
     "radix_sort_rank",
-    "run_length_decode",
 )
 
 

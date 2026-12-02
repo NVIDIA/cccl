@@ -843,72 +843,151 @@ equal tiles. The third counts two tiles in 128 bins and adds the results:
    accepts no options``.
 
 .. _tile-cpp-run-length-decode-declarations:
+.. _tile-cpp-run-length-decode:
 
 Run-length decode
 ~~~~~~~~~~~~~~~~~
 
-.. cpp:function:: template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN> ct::tile<ValueT, ct::shape<DecodedN>> run_length_decode( ct::tile<ValueT, ct::shape<ValueRunN>> run_values, ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths, run_length_decode_policy<> = {}) noexcept
-   :no-typesetting:
+A run-length decode expands runs, each a value and the number of times it
+repeats, and returns a window of the sequence they stand for. The
+:doc:`Run-length decode page </tile/primitives/run_length_decode>` shows one
+in an explorer and in a tested kernel. ``run_length_decode`` has the rules
+that the two functions share.
 
-.. code-block:: cpp
+These two calls decode the same 128 runs into 256 values each. ``start`` is
+an ``unsigned int`` the kernel receives as an argument:
 
-   template <size_t DecodedN, typename ValueT, typename LengthT,
-             size_t ValueRunN, size_t LengthRunN>
-   ct::tile<ValueT, ct::shape<DecodedN>>
-   run_length_decode(ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
-                     ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
-                     run_length_decode_policy<> = {}) noexcept;
+.. literalinclude:: ../../../tile/cpp/examples/primitives/run_length_decode.cu
+   :language: cpp
+   :start-after: tile-run_length_decode-calls-begin
+   :end-before: tile-run_length_decode-calls-end
+   :dedent: 2
 
-Expand runs into a value Tile of extent ``DecodedN``, a power of two of at least
-32 that fits in an ``int``. Input extents must match.
-``LengthT`` is ``unsigned int``, ``unsigned long``, or ``unsigned long long``; run-length sums must fit that type. An overload accepts ``decoded_window_offset``
-between ``run_lengths`` and the policy: an integral scalar convertible to
-``LengthT`` or ``ct::tile<LengthT, ct::shape<1>>``. The default offset is zero. Use
-a nonnegative representable offset. Zero-length runs may only follow all positive
-runs. Output beyond the expanded sequence is zero.
+.. cpp:function:: template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN> ct::tile<ValueT, ct::shape<DecodedN>> run_length_decode(ct::tile<ValueT, ct::shape<ValueRunN>> run_values, ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths, run_length_decode_policy<> = {}) noexcept
+
+   Decode a window of the sequence that runs of values stand for.
+
+   Run ``i`` is the value ``run_values[i]`` repeated ``run_lengths[i]``
+   times, and the runs follow one another in the order of the tiles: the
+   values 7, 4, 9 with the lengths 3, 1, 2 stand for 7, 7, 7, 4, 9, 9. The
+   result has ``DecodedN`` positions and holds that sequence from the start
+   of the window on.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 66 34
+
+      * - Call
+        - Where the result starts
+      * - ``run_length_decode<DecodedN>(run_values, run_lengths)``
+        - At the first item.
+      * - ``run_length_decode<DecodedN>(run_values, run_lengths,
+          decoded_window_offset)``
+        - At item ``decoded_window_offset``.
+
+   Both forms take a ``run_length_decode_policy<>`` as their last argument,
+   and the policy changes nothing.
+
+   **DecodedN** is the length of the result. It is the first template
+   argument, and every call writes it:
+   ``run_length_decode<256>(run_values, run_lengths)``. It is a power of
+   two, at least 32, and it can be smaller or larger than the extent of the
+   run tiles. A call with any other number matches no declaration.
+
+   **run_values** is a one-dimensional tile of ``N`` values, one for each
+   run.
+
+   **run_lengths** is a tile of the same extent that holds how many times
+   each value repeats. Its element type ``LengthT`` is ``unsigned int``,
+   ``unsigned long`` or ``unsigned long long``. A run of length 0 adds
+   nothing to the sequence, so a tile with fewer runs than positions ends
+   with runs of length 0. Two rules are not checked: runs of length 0 come
+   after every other run, and the lengths add up to a number that fits
+   ``LengthT``.
+
+   ``N`` and ``DecodedN`` are both multiples of the kernel's thread count,
+   as for :ref:`a scan <tile-cpp-scan>`. With CUDA 13.5, extents of 128 or
+   more need no worker hint. When either extent is 64 the kernel needs a
+   hint of 2 or 1, and when either is 32 it needs a hint of 1. The longest
+   run tiles depend on the sizes of ``ValueT`` and ``LengthT``. With ``int``
+   values and ``unsigned int`` lengths, tiles of 8192 runs compile and tiles
+   of 16384 runs do not. With ``double`` values and ``unsigned long long``
+   lengths, tiles of 4096 runs compile and tiles of 8192 runs do not. A
+   ``DecodedN`` of 16384 compiles.
+
+   **decoded_window_offset** is the item of the sequence that position 0 of
+   the result holds, counted from 0. It is an integer of any type, or a
+   ``ct::tile<LengthT, ct::shape<1>>``. It can be computed while the kernel
+   runs: with an offset the kernel receives as an argument, one compiled
+   kernel decodes a different window at each launch. An integer is converted
+   to ``LengthT`` with ``static_cast`` and nothing checks its value, so
+   ``-1`` becomes the largest value of ``LengthT``. A floating-point number,
+   a tile of rank zero and a tile of another element type match no
+   declaration.
+
+   The result has the element type of ``run_values``. Position ``p`` holds
+   item ``decoded_window_offset + p`` of the sequence. A position past the
+   last item holds 0, so the whole result is zeros when the window starts
+   after the last item or when every run has length 0. Every position is
+   defined, and both inputs keep their values.
+
+   With a run of length 0 before a longer run, or with lengths that add up
+   to more than ``LengthT`` holds, the kernel still runs, and the values of
+   its result are not specified. No offset stops the kernel.
+
+   Calls with the offsets 0, ``DecodedN``, ``2 * DecodedN`` and so on return
+   consecutive pieces of the sequence. Each block decodes the tiles it
+   loaded, and nothing carries over from one block to the next.
+
+   Run tiles of two different extents fail a ``static_assert``:
+   ``cuda::coop::tile Run-Length Decode value and length tiles must have
+   matching extents``. Run tiles of fewer than 32 runs fail
+   ``cuda::coop::tile Run-Length Decode expects a positive run tile size
+   divisible by 32``, and lengths of another element type fail
+   ``cuda::coop::tile Run-Length Decode length dtype must be u32 or u64``.
+   An extent that is not a multiple of the kernel's thread count stops
+   ``nvcc`` with ``error: failed to compile Tile IR program``, and that
+   message does not name the call. Run tiles that are too long stop it with
+   the same message.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockRunLengthDecode`
+         The CUB class behind the call.
 
 .. cpp:function:: template <size_t DecodedN, typename ValueT, typename LengthT, size_t ValueRunN, size_t LengthRunN> run_length_decode_with_offsets_result<ValueT, LengthT, DecodedN> run_length_decode_with_offsets(ct::tile<ValueT, ct::shape<ValueRunN>> run_values, ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths, run_length_decode_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Decode a window of the sequence, with each item's offset in its run.
 
-   template <size_t DecodedN, typename ValueT, typename LengthT,
-             size_t ValueRunN, size_t LengthRunN>
-   run_length_decode_with_offsets_result<ValueT, LengthT, DecodedN>
-   run_length_decode_with_offsets(
-       ct::tile<ValueT, ct::shape<ValueRunN>> run_values,
-       ct::tile<LengthT, ct::shape<LengthRunN>> run_lengths,
-       run_length_decode_policy<> = {}) noexcept;
+   The same as ``run_length_decode``, in the same two forms, with a second
+   result: the offset of each item, which counts the items of its run that
+   come before it. The values 7, 4, 9 with the lengths 3, 1, 2 stand for
+   7, 7, 7, 4, 9, 9, whose offsets are 0, 1, 2, 0, 0, 1.
 
-Return decoded values and relative offsets within their runs, in that order. The
-inputs, window-offset overload, and capacity follow ``run_length_decode``. Offsets
-have element type ``LengthT``; padded positions contain its maximum value. Both
-input and output extents must admit a common worker count.
+   The result holds two tiles of extent ``DecodedN``, the decoded values and
+   then their offsets, and a structured binding names them:
+   ``auto [values, offsets] = run_length_decode_with_offsets<256>(run_values,
+   run_lengths);``. The values are those that ``run_length_decode`` returns.
+   The offsets have the element type ``LengthT``. An offset counts from the
+   first item of the run, also when the window starts inside that run. A
+   position past the last item holds the value 0 and, as its offset, the
+   largest value of ``LengthT``: 4294967295 for ``unsigned int`` and
+   18446744073709551615 for ``unsigned long long``.
 
-See :doc:`/tile/cpp/primitives/run_length_decode`
-for complete dtype, extent, and padding contracts.
+   No item has that offset. The number of items in a result is therefore the
+   position of the first such offset, and a result without one holds an item
+   at every position. Two neighboring runs with the same value stay two
+   runs, and the offsets start again at 0 at the second.
 
 .. cpp:struct:: template<typename... Options> run_length_decode_policy
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename... Options> struct run_length_decode_policy;
-
-An empty policy. Use ``run_length_decode_policy<>``; supplying any option is a
-compile-time error.
+   An empty policy, written ``run_length_decode_policy<>``. It has no
+   options, and a call is the same with or without it.
 
 .. cpp:type:: template<typename ValueT, typename LengthT, size_t N> run_length_decode_with_offsets_result = cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>, ct::tile<LengthT, ct::shape<N>>>
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename ValueT, typename LengthT, size_t N>
-   using run_length_decode_with_offsets_result =
-       cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>,
-                          ct::tile<LengthT, ct::shape<N>>>;
-
-Decoded values, then relative offsets within their runs.
+   What ``run_length_decode_with_offsets`` returns: the decoded values, then
+   their offsets.
 
 Ordering and selection
 ----------------------
