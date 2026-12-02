@@ -68,7 +68,6 @@ Documentation
    cpp/index
    concepts
    primitives/index
-   visualizations/index
    faq
    glossary
    interop

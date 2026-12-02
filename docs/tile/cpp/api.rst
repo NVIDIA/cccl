@@ -48,9 +48,7 @@ Store each result through a view of its own shape and element type, and check
 its defined positions against the same calculation on the host.
 :download:`A complete scan and reduction program
 <../../../tile/cpp/test/support/tile_cpp_scan_reduce.cu>` shows three
-results stored and checked separately. The :doc:`run-length decode
-example <primitives/run_length_decode>` includes its own kernel with
-different input and output shapes.
+results stored and checked separately.
 
 .. _tile-cpp-conventions:
 
@@ -74,140 +72,16 @@ Every ``ct::tile`` has extents that are powers of two. The reductions take
 tiles of any rank. Every other primitive takes a one-dimensional tile whose
 extent ``N`` is a multiple of 32, and each entry gives the extents it takes.
 
+Most calls end with a policy, a type whose template arguments select
+options that are fixed when the kernel is compiled. Each family's section
+documents its policy. A call that returns two tiles returns a
+``cte::multi_outputs``, which a structured binding takes apart.
+
 A kernel has one thread count, and every call in it must accept that count.
 Each entry says what it needs. :ref:`Workers <tile-concepts-workers>` on
 the Concepts page introduces it.
 
-Policies and options
---------------------
-
-``scan_policy``, ``scan_algorithm`` and ``scan_mode`` are under
-:ref:`Scans <tile-cpp-scan>`, and ``reduce_policy`` and ``reduce_algorithm``
-under :ref:`Reductions <tile-cpp-reduce>`.
-
 .. cpp:namespace:: cuda::coop::tile
-
-.. cpp:enum-class:: radix_smem_config
-
-   .. cpp:enumerator:: four_byte
-
-      Four-byte shared-memory banks.
-
-   .. cpp:enumerator:: eight_byte
-
-      Eight-byte shared-memory banks.
-
-.. cpp:struct:: template<size_t BlockThreads> exchange_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <size_t BlockThreads> struct exchange_policy;
-
-Select the width defining the Exchange permutation. ``BlockThreads`` must be a
-multiple of 32 in ``[32, 1024]`` and divide the input extent. The kernel must admit
-that width.
-
-.. cpp:struct:: template<size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <size_t RadixBits = 4, bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   struct radix_sort_policy;
-
-Select bits per sorting pass, outer-scan memoization, inner-scan algorithm, and
-shared-memory bank width. ``RadixBits`` is in ``[1, 8]``; it does not limit the
-total sorted bit interval.
-See :ref:`tile-radix-capacity` for resource limits on usable values.
-
-.. cpp:struct:: template<size_t RadixBits = 4, bool Descending = false, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_rank_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <size_t RadixBits = 4, bool Descending = false,
-             bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   struct radix_rank_policy;
-
-Select radix-digit capacity and direction, plus scan and bank settings.
-``RadixBits`` is in ``[1, 16]`` and must cover the requested digit. Ascending rank
-is the default.
-See :ref:`tile-radix-capacity` for resource limits on usable values.
-
-.. _tile-radix-capacity:
-
-.. rubric:: Radix scratch capacity
-
-Radix sort and rank use scratch space that grows exponentially with
-``RadixBits`` (``radix_bits`` in Python). A bit count in the accepted range
-can need more memory than the kernel's thread count or the GPU allows. A
-smaller bit count needs less.
-
-.. cpp:struct:: template<typename... Options> histogram_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct histogram_policy;
-
-An empty policy. Use ``histogram_policy<>``; supplying any option is a compile-time
-error.
-
-.. cpp:struct:: template<typename... Options> run_length_decode_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct run_length_decode_policy;
-
-An empty policy. Use ``run_length_decode_policy<>``; supplying any option is a
-compile-time error.
-
-.. cpp:struct:: template<typename... Options> discontinuity_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct discontinuity_policy;
-
-An empty policy. Use ``discontinuity_policy<>``; supplying any option is a compile-time error.
-
-.. cpp:struct:: template<typename... Options> adjacent_difference_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct adjacent_difference_policy;
-
-An empty policy. Use ``adjacent_difference_policy<>``; supplying any option is a
-compile-time error.
-
-.. cpp:struct:: template<typename... Options> shuffle_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct shuffle_policy;
-
-An empty policy. Use ``shuffle_policy<>``; supplying any option is a compile-time
-error.
-
-.. cpp:struct:: template<typename... Options> merge_sort_policy
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename... Options> struct merge_sort_policy;
-
-An empty policy. Use ``merge_sort_policy<>``; supplying any option is a compile-time error.
-
-Policies select compile-time options and allocate no scratch storage.
-Except for Exchange, they contain no physical thread-count parameter.
 
 Scan and reduction
 ------------------
@@ -641,6 +515,27 @@ Return ``input[(i + distance) % N]``. Require ``0 <= distance < N`` and one
 physical worker per logical item. Another overload accepts ``ct::tile<int,
 ct::shape<1>>`` for ``distance``.
 
+.. cpp:struct:: template<size_t BlockThreads> exchange_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <size_t BlockThreads> struct exchange_policy;
+
+Select the width defining the Exchange permutation. ``BlockThreads`` must be a
+multiple of 32 in ``[32, 1024]`` and divide the input extent. The kernel must admit
+that width.
+
+.. cpp:struct:: template<typename... Options> shuffle_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct shuffle_policy;
+
+An empty policy. Use ``shuffle_policy<>``; supplying any option is a compile-time
+error.
+
 .. _tile-cpp-adjacent-discontinuity-declarations:
 
 Adjacent difference and discontinuity
@@ -715,6 +610,37 @@ binding. All run boundaries are local to the input Tile.
 See :doc:`/tile/cpp/primitives/exchange_shuffle` and
 :doc:`/tile/cpp/primitives/adjacent_discontinuity` for examples and boundaries.
 
+.. cpp:struct:: template<typename... Options> discontinuity_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct discontinuity_policy;
+
+An empty policy. Use ``discontinuity_policy<>``; supplying any option is a compile-time error.
+
+.. cpp:struct:: template<typename... Options> adjacent_difference_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct adjacent_difference_policy;
+
+An empty policy. Use ``adjacent_difference_policy<>``; supplying any option is a
+compile-time error.
+
+.. cpp:type:: template<size_t N> discontinuity_pair_result = cte::multi_outputs<ct::tile<int, ct::shape<N>>, ct::tile<int, ct::shape<N>>>
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <size_t N>
+   using discontinuity_pair_result =
+       cte::multi_outputs<ct::tile<int, ct::shape<N>>,
+                          ct::tile<int, ct::shape<N>>>;
+
+Head flags, then tail flags.
+
 Histogram and decoding
 ----------------------
 
@@ -749,6 +675,16 @@ both ``N`` and ``Bins``. Counts start at zero for each call.
 
 Count unsigned-byte samples into all 256 bins. This is the fixed-bin counterpart of
 ``histogram<256>`` with the same input and result contract.
+
+.. cpp:struct:: template<typename... Options> histogram_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct histogram_policy;
+
+An empty policy. Use ``histogram_policy<>``; supplying any option is a compile-time
+error.
 
 .. _tile-cpp-run-length-decode-declarations:
 
@@ -796,6 +732,28 @@ input and output extents must admit a common worker count.
 See :doc:`/tile/cpp/primitives/histogram` and :doc:`/tile/cpp/primitives/run_length_decode`
 for complete dtype, extent, and padding contracts.
 
+.. cpp:struct:: template<typename... Options> run_length_decode_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct run_length_decode_policy;
+
+An empty policy. Use ``run_length_decode_policy<>``; supplying any option is a
+compile-time error.
+
+.. cpp:type:: template<typename ValueT, typename LengthT, size_t N> run_length_decode_with_offsets_result = cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>, ct::tile<LengthT, ct::shape<N>>>
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename ValueT, typename LengthT, size_t N>
+   using run_length_decode_with_offsets_result =
+       cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>,
+                          ct::tile<LengthT, ct::shape<N>>>;
+
+Decoded values, then relative offsets within their runs.
+
 Ordering and selection
 ----------------------
 
@@ -834,6 +792,36 @@ Sort keys and associated payloads, returning keys first. The overload forms matc
 ``merge_sort_keys``, with ``values`` immediately after ``keys``. Key and value
 extents must match; dtypes may differ. Partial sorting zeroes padded payloads.
 Equal keys have no stability guarantee.
+
+For comparison sorting, ``CompareT`` is ``void`` or exactly the key type.
+The valid prefix must satisfy ``0 <= valid_items <= N``. Supply both
+``valid_items`` and ``oob_default`` together. The scalar forms are ``int``
+and a value convertible to the key dtype. Either or both may instead be
+shape-one Tiles: ``ct::tile<int, ct::shape<1>>`` for the count and a Tile
+of exactly the key dtype for the padding key. Choose a strict high sentinel
+for ascending sort or a strict low sentinel for descending sort when
+consuming the valid prefix. See :doc:`/tile/cpp/primitives/merge_sort`.
+
+.. cpp:struct:: template<typename... Options> merge_sort_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename... Options> struct merge_sort_policy;
+
+An empty policy. Use ``merge_sort_policy<>``; supplying any option is a compile-time error.
+
+.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> merge_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename KeyT, typename ValueT, size_t N>
+   using merge_sort_pair_result =
+       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
+                          ct::tile<ValueT, ct::shape<N>>>;
+
+Sorted keys, then their associated payloads.
 
 .. _tile-cpp-radix-sort-rank-declarations:
 
@@ -903,18 +891,6 @@ begin_bit + RadixBits)``. Signed keys have their sign bit flipped before
 extraction, matching CUB's radix sort ordering.
 Unsigned keys use their original bits.
 
-Sorting controls
-~~~~~~~~~~~~~~~~
-
-For comparison sorting, ``CompareT`` is ``void`` or exactly the key type.
-The valid prefix must satisfy ``0 <= valid_items <= N``. Supply both
-``valid_items`` and ``oob_default`` together. The scalar forms are ``int``
-and a value convertible to the key dtype. Either or both may instead be
-shape-one Tiles: ``ct::tile<int, ct::shape<1>>`` for the count and a Tile
-of exactly the key dtype for the padding key. Choose a strict high sentinel
-for ascending sort or a strict low sentinel for descending sort when
-consuming the valid prefix. See :doc:`/tile/cpp/primitives/merge_sort`.
-
 Radix sort requires ``N <= 65535`` and
 ``0 <= begin_bit <= end_bit <= key_bits``; an empty interval compares
 all keys equally. Radix rank has the same extent bound and requires
@@ -924,6 +900,68 @@ all keys equally. Radix rank has the same extent bound and requires
 bounds. Policies follow all controls. See :doc:`/tile/cpp/primitives/radix_sort_rank`
 for signed and floating-point ordering and the distinction between rank
 and sort.
+
+.. cpp:enum-class:: radix_smem_config
+
+   .. cpp:enumerator:: four_byte
+
+      Four-byte shared-memory banks.
+
+   .. cpp:enumerator:: eight_byte
+
+      Eight-byte shared-memory banks.
+
+.. cpp:struct:: template<size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <size_t RadixBits = 4, bool MemoizeOuterScan = true,
+             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
+             radix_smem_config SmemConfig = radix_smem_config::four_byte>
+   struct radix_sort_policy;
+
+Select bits per sorting pass, outer-scan memoization, inner-scan algorithm, and
+shared-memory bank width. ``RadixBits`` is in ``[1, 8]``; it does not limit the
+total sorted bit interval.
+See :ref:`tile-radix-capacity` for resource limits on usable values.
+
+.. cpp:struct:: template<size_t RadixBits = 4, bool Descending = false, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_rank_policy
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <size_t RadixBits = 4, bool Descending = false,
+             bool MemoizeOuterScan = true,
+             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
+             radix_smem_config SmemConfig = radix_smem_config::four_byte>
+   struct radix_rank_policy;
+
+Select radix-digit capacity and direction, plus scan and bank settings.
+``RadixBits`` is in ``[1, 16]`` and must cover the requested digit. Ascending rank
+is the default.
+See :ref:`tile-radix-capacity` for resource limits on usable values.
+
+.. _tile-radix-capacity:
+
+.. rubric:: Radix scratch capacity
+
+Radix sort and rank use scratch space that grows exponentially with
+``RadixBits`` (``radix_bits`` in Python). A bit count in the accepted range
+can need more memory than the kernel's thread count or the GPU allows. A
+smaller bit count needs less.
+
+.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> radix_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
+   :no-typesetting:
+
+.. code-block:: cpp
+
+   template <typename KeyT, typename ValueT, size_t N>
+   using radix_sort_pair_result =
+       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
+                          ct::tile<ValueT, ct::shape<N>>>;
+
+Radix-sorted keys, then their associated payloads.
 
 .. _tile-cpp-topk-declarations:
 .. _tile-cpp-topk:
@@ -1072,67 +1110,9 @@ receives as an argument:
    What ``topk_max_pairs`` and ``topk_min_pairs`` return: the selected keys,
    then their values.
 
-Pair result types
------------------
-
-These aliases use ``cte::multi_outputs`` and support structured bindings.
-They describe returned Tile values; they do not allocate output arrays.
-
-.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> merge_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N>
-   using merge_sort_pair_result =
-       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
-                          ct::tile<ValueT, ct::shape<N>>>;
-
-Sorted keys, then their associated payloads.
-
-.. cpp:type:: template<typename KeyT, typename ValueT, size_t N> radix_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N>
-   using radix_sort_pair_result =
-       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
-                          ct::tile<ValueT, ct::shape<N>>>;
-
-Radix-sorted keys, then their associated payloads.
-
-.. cpp:type:: template<size_t N> discontinuity_pair_result = cte::multi_outputs<ct::tile<int, ct::shape<N>>, ct::tile<int, ct::shape<N>>>
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <size_t N>
-   using discontinuity_pair_result =
-       cte::multi_outputs<ct::tile<int, ct::shape<N>>,
-                          ct::tile<int, ct::shape<N>>>;
-
-Head flags, then tail flags.
-
-.. cpp:type:: template<typename ValueT, typename LengthT, size_t N> run_length_decode_with_offsets_result = cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>, ct::tile<LengthT, ct::shape<N>>>
-   :no-typesetting:
-
-.. code-block:: cpp
-
-   template <typename ValueT, typename LengthT, size_t N>
-   using run_length_decode_with_offsets_result =
-       cte::multi_outputs<ct::tile<ValueT, ct::shape<N>>,
-                          ct::tile<LengthT, ct::shape<N>>>;
-
-Decoded values, then relative offsets within their runs.
-
 .. toctree::
    :hidden:
    :maxdepth: 1
+   :glob:
 
-   primitives/exchange_shuffle
-   primitives/adjacent_discontinuity
-   primitives/histogram
-   primitives/run_length_decode
-   primitives/merge_sort
-   primitives/radix_sort_rank
+   primitives/*
