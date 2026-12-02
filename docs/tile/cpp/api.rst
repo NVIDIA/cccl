@@ -9,32 +9,8 @@ Include ``<cuda/coop/tile.cuh>`` to call these functions in a
 ``__tile_global__`` kernel. The :doc:`programming guide <programming>`
 shows how to compile and launch one.
 
-.. _operation-guides:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 54 46
-
-   * - What to compute
-     - Operation guide
-   * - Running results over the elements of a tile
-     - :doc:`primitives/scan`
-   * - An aggregate over a tile or along one axis
-     - :doc:`primitives/reduce`
-   * - A layout permutation or a shift
-     - :doc:`primitives/exchange_shuffle`
-   * - Differences or run boundaries between neighbors
-     - :doc:`primitives/adjacent_discontinuity`
-   * - A count for each integer bin
-     - :doc:`primitives/histogram`
-   * - A window of decoded runs, optionally with offsets
-     - :doc:`primitives/run_length_decode`
-   * - Keys or key/value pairs in comparison order
-     - :doc:`primitives/merge_sort`
-   * - Keys ordered by a bit range or ranked by one digit
-     - :doc:`primitives/radix_sort_rank`
-   * - The smallest or largest keys with optional payloads
-     - :doc:`primitives/topk`
+The :doc:`primitives table </tile/primitives/index>` lists the nine families
+and what each returns.
 
 Using the operation examples
 ----------------------------
@@ -263,8 +239,9 @@ Scans
 ~~~~~
 
 A scan gives each position of a tile the running result of the positions
-before it. ``scan`` takes every choice as an argument, and the four other
-functions make some of the choices for you:
+before it. The :doc:`Scan page </tile/primitives/scan>` shows one in an
+explorer and in a tested kernel. ``scan`` takes every choice as an argument,
+and the four other functions make some of the choices for you:
 
 .. list-table::
    :header-rows: 1
@@ -552,7 +529,7 @@ Scan and reduction operation overloads accept ``cuda::std::plus<OpT>``,
 operations require integral elements. These are concrete overloads for
 those functors, not an arbitrary callable interface. The optional policy
 is always the last argument. Accumulation stays in the input dtype.
-See :doc:`/tile/cpp/primitives/scan` and :doc:`/tile/cpp/primitives/reduce` for numerical behavior.
+See :ref:`Scans <tile-cpp-scan>` and :doc:`/tile/cpp/primitives/reduce` for numerical behavior.
 
 Movement and neighbors
 ----------------------
@@ -1080,7 +1057,6 @@ Decoded values, then relative offsets within their runs.
    :hidden:
    :maxdepth: 1
 
-   primitives/scan
    primitives/reduce
    primitives/exchange_shuffle
    primitives/adjacent_discontinuity

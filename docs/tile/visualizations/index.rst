@@ -14,13 +14,8 @@ language references. Links to CUB describe the underlying primitives.
 Prefixes and reduction
 ----------------------
 
-.. figure:: scan.svg
-   :alt: Exclusive and inclusive prefixes with seeds and different operations.
-
-   Each prefix has a different endpoint. An initial or prefix value supplies
-   the value before the first input. See :doc:`Python </tile/python/primitives/scan>` and
-   :doc:`C++ </tile/cpp/primitives/scan>`.
-   The block scan uses :cpp:class:`cub::BlockScan`.
+The :doc:`Scan page </tile/primitives/scan>` has the scan figure and an
+explorer.
 
 .. figure:: reduce.svg
    :alt: Sum, minimum, maximum, and product broadcast over the entire output.
