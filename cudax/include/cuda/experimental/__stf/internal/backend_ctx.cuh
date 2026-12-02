@@ -643,29 +643,99 @@ protected:
     // Resources associated to the context (e.g. allocator resources, host
     // callbacks argument buffers)
     ctx_resource_set ctx_resources;
+    ::std::mutex ctx_resources_mutex;
 
   public:
-    // Release context resources using the provided stream
-    void release_ctx_resources(cudaStream_t stream)
+    // Release context resources using the provided stream. A release that fails (the stream cannot
+    // be synchronized, the callback cannot be enqueued) is not something a caller can recover from:
+    // it aborts.
+    void release_ctx_resources(cudaStream_t stream) noexcept
     {
-      ctx_resources.release(stream);
+      // A blocking release waits for the work of the context, and that work (a host task) must
+      // not wait for the lock in turn: resources are only released outside the lock. Resources
+      // may be added in the meantime, so this repeats until none is left.
+      for (;;)
+      {
+        ctx_resource_set pending;
+        {
+          auto guard = ::std::scoped_lock(ctx_resources_mutex);
+          if (ctx_resources.empty())
+          {
+            // Nothing to release: this only marks the set of the context as released
+            sump::abort->*[&] {
+              ctx_resources.release(stream);
+            };
+            return;
+          }
+          pending = ctx_resources.export_resources();
+        }
+
+        sump::abort->*[&] {
+          pending.release(stream);
+        };
+      }
     }
 
     // Add a resource to be managed by the context
     void add_resource(::std::shared_ptr<ctx_resource> resource)
     {
+      if (resource->release_is_blocking() && !allows_blocking_resources())
+      {
+        _CCCL_THROW(::std::logic_error,
+                    "this context finalizes asynchronously and cannot hold a resource whose release must wait "
+                    "for its work to complete");
+      }
+      // Tasks submitted from several threads and logical data destroyed on any thread add resources
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       ctx_resources.add(mv(resource));
     }
 
+    // Export the blocking resources only, for the context this one depends on
+    ctx_resource_set export_blocking_resources()
+    {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
+      return ctx_resources.export_blocking_resources();
+    }
+
+    // Whether finalize() waits for the work of the context to complete. A context bound to a
+    // caller-provided stream does not.
+    virtual bool finalize_is_blocking() const
+    {
+      return true;
+    }
+
+    // Whether the context may hold blocking resources (ctx_resource::release_is_blocking): either
+    // it releases them itself in a blocking finalize(), or it hands them to a context that does
+    // (a scope of a stackable context, see forward_blocking_resources).
+    bool allows_blocking_resources() const
+    {
+      return blocking_resources_forwarded ? forwarded_blocking_resources_allowed : finalize_is_blocking();
+    }
+
+    // The blocking resources of this context will be exported to another context, which allows
+    // them or not
+    void forward_blocking_resources(bool allowed_by_receiver)
+    {
+      blocking_resources_forwarded         = true;
+      forwarded_blocking_resources_allowed = allowed_by_receiver;
+    }
+
+  private:
+    bool blocking_resources_forwarded         = false;
+    bool forwarded_blocking_resources_allowed = false;
+
+  public:
     // Export all resources by moving them to a new ctx_resource_set
     ctx_resource_set export_resources()
     {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       return ctx_resources.export_resources();
     }
 
     // Import all resources from another ctx_resource_set
     void import_resources(ctx_resource_set&& other)
     {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       ctx_resources.import_resources(mv(other));
     }
   };
@@ -748,6 +818,25 @@ public:
   void release_resources(cudaStream_t stream)
   {
     pimpl->release_ctx_resources(stream);
+  }
+
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  //! (ctx_resource::release_is_blocking). A context that finalizes asynchronously may not.
+  bool allows_blocking_resources() const
+  {
+    return pimpl->allows_blocking_resources();
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    pimpl->forward_blocking_resources(allowed_by_receiver);
+  }
+
+  //! Export the blocking resources only, leaving the others in this context
+  ctx_resource_set export_blocking_resources()
+  {
+    return pimpl->export_blocking_resources();
   }
 
   //! Add a resource to be managed by this context

@@ -23,6 +23,7 @@ from cutlass.base_dsl.typing import (
     Uint32,
 )
 
+from .._validation import _is_dtype_selector
 from ._state import _SESSION_SCOPE, BundleSession, active_bundle_session
 from ._types import (
     DeferredTempStorageBinding,
@@ -234,7 +235,7 @@ def reserve_temp_storage_tensor(
         )
     if count <= 0:
         raise ValueError("TempStorage.reserve num_elems must be positive.")
-    if not isinstance(dtype, (type, np.dtype)):
+    if not _is_dtype_selector(dtype):
         raise TypeError(
             "TempStorage.reserve dtype must be a compile-time scalar type."
         )
@@ -296,7 +297,7 @@ def release_temp_storage_tensor(temp_storage, dtype):
     if dtype is None:
         value_type = Uint8
     else:
-        if not isinstance(dtype, (type, np.dtype)):
+        if not _is_dtype_selector(dtype):
             raise TypeError(
                 "TempStorage.release dtype must be a compile-time scalar type."
             )
