@@ -95,7 +95,7 @@ def test_every_documented_function_is_called_in_a_compiled_file() -> None:
 
 
 def test_converted_entries_show_declarations_from_the_header() -> None:
-    """A signature on the page is one the header declares, token for token.
+    """A signature on the page is a whole declaration of the header.
 
     Covers the sections rewritten so far. Add a label pair when a family's
     entries are rewritten.
@@ -113,7 +113,13 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
         assert entries, first
         for entry in entries:
-            assert re.sub(r"\s+", "", entry) in header, entry
+            shown = re.sub(r"\s+", "", entry)
+            assert shown.startswith("template<"), entry
+            assert shown.endswith(")noexcept"), entry
+            # A declaration follows a comment, a body or a statement, and
+            # its own body or semicolon follows it.
+            whole = r"(?:^|[;}/])" + re.escape(shown) + r"[{;]"
+            assert re.search(whole, header), entry
 
 
 def test_the_patterns_find_each_way_a_function_is_declared() -> None:
