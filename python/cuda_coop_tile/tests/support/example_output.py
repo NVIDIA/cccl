@@ -22,8 +22,10 @@ CPP = {
     "scan": "PASS: offsets begin 0 0 1 3 6 10",
 }
 
-# Pages under docs/tile that show the output of a program.
-QUOTED = {
-    "python/index.rst": PYTHON["block_scan"],
-    "cpp/index.rst": CPP["block_scan"],
-}
+# Text on a page under docs/tile that shows what a program printed. The Scan
+# page gives the numbers of the Scan programs in prose.
+QUOTED = [
+    ("python/index.rst", PYTHON["block_scan"]),
+    ("cpp/index.rst", CPP["block_scan"]),
+    ("primitives/scan.rst", "``" + PYTHON["scan"].strip("[]") + "``"),
+]

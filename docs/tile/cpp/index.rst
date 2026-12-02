@@ -34,6 +34,7 @@ The launch
 
 ``offsets_kernel<<<tile_count, 1>>>(counts, offsets)`` starts two blocks, one
 for each tile. The second launch argument of a Tile kernel is always ``1``.
+The compiler chooses the threads that run each block.
 
 The first tile's counts begin ``0, 1, 2, 3`` and its offsets begin
 ``0, 0, 1, 3``. The second tile's counts begin ``256, 257, 258, 259``, and
