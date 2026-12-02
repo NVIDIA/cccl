@@ -126,17 +126,17 @@ value, which this kernel subtracts from the tile it came from:
 
       .. literalinclude:: ../../python/cuda_coop_tile/examples/reduce.py
          :language: python
-         :start-after: # tile-reduce-kernel-begin
+         :start-at: def shift_kernel
          :end-before: # tile-reduce-kernel-end
+         :prepend: @ct.kernel
 
    .. tab-item:: C++
       :sync: cpp
 
       .. literalinclude:: ../../tile/cpp/examples/primitives/reduce.cu
          :language: cpp
-         :start-after: // tile-reduce-kernel-begin
+         :start-at: __tile_global__ void shift_kernel
          :end-before: // tile-reduce-kernel-end
-         :prepend: #include <cuda/coop/tile.cuh>
 
 .. figure:: visualizations/concept-results.svg
    :alt: A row named values counts up from -19 to 236. An arrow named reduce
