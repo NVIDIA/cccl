@@ -17,18 +17,11 @@
 .. currentmodule:: cuda.coop.tile
 
 The :doc:`primitives table </tile/primitives/index>` lists the nine families
-and what each returns. A family has a section below or, until it moves here, a
-page of its own.
+and what each returns. Each family has a section below.
 
 The last section, :ref:`Locating the C++ files <tile-python-host-api>`, has
 the functions that return the paths of the installed C++ header, CMake
 package and TileLib.
-
-.. toctree::
-   :hidden:
-   :glob:
-
-   primitives/*
 
 .. _tile-python-scan:
 

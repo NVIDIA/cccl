@@ -71,7 +71,6 @@ _CODE_ROOTS = (
 # the commit that moves its code into a tested file.
 _INLINE_CODE_PAGES = frozenset(
     {
-        "cpp/advanced.rst",
         "python/installation.rst",
     }
 )
