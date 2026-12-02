@@ -12,10 +12,10 @@ shows how to compile and launch one.
 The :doc:`primitives table </tile/primitives/index>` lists the nine families
 and what each returns.
 
-Using the operation examples
-----------------------------
+Trying the examples
+-------------------
 
-The examples work on Tiles returned by ``partition_view::load``. To try a
+The examples work on tiles returned by ``partition_view::load``. To try a
 call, start with :download:`block_scan.cu <../../../tile/cpp/examples/block_scan.cu>`
 and its :download:`CMakeLists.txt <../../../tile/cpp/examples/CMakeLists.txt>`.
 The :doc:`C++ guide <index>` gives the build and run commands.
@@ -27,9 +27,9 @@ view. The family examples use their own names for their tiles.
    :widths: 28 72
 
    * - Variable
-     - Contents in the example
+     - Contents in the family examples
    * - ``input``
-     - 256 integers for scans, reductions, neighbor comparisons, and Exchange.
+     - 256 integers for reductions, neighbor comparisons, and Exchange.
    * - ``input128``
      - 128 integers for the rotation in the shuffle example.
    * - ``keys``, ``values``
@@ -44,9 +44,9 @@ To try the inclusive sum, change the call in the downloaded kernel to
 and run. The program prints
 ``PASS: offsets begin 0 1 3 6 and 256 513 771 1030``.
 
-For an operation with two inputs, load each from its own partition view.
-Store each result into a view matching its shape and element type, and
-compare the defined outputs with the corresponding host calculation.
+For a primitive with two inputs, load each tile from its own partition view.
+Store each result through a view of its own shape and element type, and check
+its defined positions against the same calculation on the host.
 :download:`A complete scan and reduction program
 <../../../tile/cpp/test/support/tile_cpp_scan_reduce.cu>` shows three
 results stored and checked separately. The :doc:`run-length decode
@@ -84,6 +84,9 @@ the compiler chooses it.
 
 Policies and options
 --------------------
+
+``scan_policy``, ``scan_algorithm`` and ``scan_mode`` are under
+:ref:`Scans <tile-cpp-scan>`.
 
 .. cpp:namespace:: cuda::coop::tile
 
@@ -263,7 +266,7 @@ and the four other functions make some of the choices for you:
    * - ``exclusive_scan``
      - Exclusive
      - A function object, addition by default
-     - Zero for addition, otherwise a starting value
+     - A starting value, zero by default for addition
    * - ``inclusive_scan``
      - Inclusive
      - A function object, addition by default
@@ -316,13 +319,13 @@ the kernel receives as an argument:
    Every form takes a ``scan_policy`` as its last argument.
 
    **input** is a one-dimensional tile of ``N`` values. ``N`` is a multiple
-   of the number of threads in the kernel. With CUDA 13.5 a kernel has 128
-   threads unless it carries a worker hint:
+   of the kernel's thread count, the number of threads that run each block.
+   With CUDA 13.5 that count is 128 unless the kernel carries a worker hint:
    ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]`` before the kernel
    gives it ``W`` warps of 32 threads. So a tile of 256 values needs no hint,
    a tile of 64 needs a hint of 2 or 1, and a tile of 32 needs a hint of 1.
    :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows such
-   a kernel.
+   a kernel, and :doc:`advanced` explains the hint's first argument.
 
    **operation** is an object of ``cuda::std::plus``,
    ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
@@ -347,10 +350,10 @@ the kernel receives as an argument:
    and between kernels with different numbers of worker warps.
 
    A tile of fewer than 32 values stops at a ``static_assert`` that says
-   ``scan expects a positive tile size divisible by 32``. A longer tile whose
-   extent does not fit the kernel's thread count stops ``nvcc`` with
-   ``error: failed to compile Tile IR program``, and that message does not
-   name the call.
+   ``scan expects a positive tile size divisible by 32``. A tile of 32 values
+   or more whose extent is not a multiple of the kernel's thread count stops
+   ``nvcc`` with ``error: failed to compile Tile IR program``, and that
+   message does not name the call.
 
    .. seealso::
 

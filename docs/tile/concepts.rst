@@ -51,8 +51,9 @@ kernel is compiled.
 
    The kernel launched with two blocks over 512 counts.
 
-* The shape, 256, is the length of one tile. Each extent of a shape is a
-  power of two: a tile of 100 values is rejected in both languages.
+* The shape, 256, is the length of one tile. Each extent of a shape, the
+  length along one axis, is a power of two: a tile of 100 values is rejected
+  in both languages.
 * The coordinate counts tiles. Block 1 loads coordinate 1, which is elements
   256 to 511.
 * The element type comes from the array. These counts are ``int32``, so the

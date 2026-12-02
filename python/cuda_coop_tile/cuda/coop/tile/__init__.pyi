@@ -51,21 +51,20 @@ compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 compiled.
 
 Options that hold a value of the tile, such as a scan's ``prefix_value``, can
-also be computed while the kernel runs. Such an option takes one of three
-forms:
+also be runtime values. Such an option takes one of three forms:
 
 * A Python number. It is checked when the kernel is compiled, and ``True`` and
   ``False`` are rejected. For a tile of integers it must be an integer that
   fits the element type, so ``1.0`` is rejected. For a floating-point tile it
   can be an integer or a float, and a finite number too large for the element
   type is rejected.
-* A value the kernel computes or receives as an argument. It is converted to
-  the element type of the tile, and its value is not checked.
+* A runtime value, which the kernel computes or receives as an argument. It
+  is converted to the element type of the tile, and its value is not checked.
 * A tile of one element, converted the same way.
 
-Counts and positions, such as ``valid_items``, ``k`` and ``begin_bit``, are
-integers in every form: a Python integer, or a runtime value with an integer
-type, which is converted to a signed 32-bit integer.
+Counts, distances and bit positions, such as ``valid_items``, ``k``,
+``distance`` and ``begin_bit``, are integers: a Python integer, or a runtime
+value with an integer type, which is converted to a signed 32-bit integer.
 
 Each entry says which forms its options take and the range a runtime value
 must stay in. Where a primitive checks that range in the kernel, a value
@@ -79,14 +78,15 @@ Python value, fixed when the kernel is compiled:
     largest = coop.inclusive_scan(values, methods=("scan_op", "max"))
 
 Keywords are the form to prefer. A keyword that is a Python value other than
-``None`` takes precedence over the same name in ``methods``. A value computed
-while the kernel runs is passed by keyword, because the tuple holds only
-Python values, and the same name in ``methods`` is then an error. A name the
-function does not take is an error too. Each entry lists the names it takes.
+``None`` takes precedence over the same name in ``methods``. A runtime value
+is passed by keyword, because the tuple holds only Python values, and the same
+name in ``methods`` is then an error. A name the function does not take is an
+error too. Each entry lists the names it takes.
 
 cuTile is loaded at the first use of a primitive. The functions that locate
-the C++ headers and the TileLib run without it. Compiling a kernel needs
-``cuda-tile`` and ``cuda-tile-preview`` in versions that match this package.
+the installed C++ files, such as ``get_cpp_config``, run without it. Compiling
+a kernel needs ``cuda-tile`` and ``cuda-tile-preview`` in versions that match
+this package.
 """
 
 from typing import TypeAlias
@@ -233,9 +233,9 @@ def scan(
     value : Tile
         A one-dimensional tile of ``N`` values, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
-        number of threads in the kernel. With CUDA 13.5 a kernel has 128
-        threads unless it carries a worker hint:
-        ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
+        kernel's thread count, the number of threads that run each block.
+        With CUDA 13.5 that count is 128 unless the kernel carries a worker
+        hint: ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
         threads. So a tile of 256 values needs no hint, a tile of 64 needs
         ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile of 32
         needs ``num_worker_warps=1``.
@@ -262,8 +262,8 @@ def scan(
         call passes at most one of the two. In inclusive mode the result at
         position 0 combines it with the first value.
 
-        Either starting value is a Python number, a value the kernel
-        computes or receives as an argument, or a tile of one element.
+        Either starting value is a Python number, a runtime value or a
+        tile of one element.
         :mod:`cuda.coop.tile` says how each form is checked and converted.
     algorithm : str, optional
         ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``:
@@ -293,10 +293,11 @@ def scan(
     ``initial_value`` and ``prefix_value``.
 
     A tile of fewer than 32 values is rejected when the kernel is compiled,
-    with a message that names the function. A longer tile whose length does
-    not fit the kernel's thread count stops ``ct.launch`` with a
-    ``CompilerExecutionError`` that says ``failed to compile Tile IR
-    program``, and that message does not name the call.
+    with a message that says ``does not support tile size``. A tile of 32
+    values or more whose length is not a multiple of the kernel's thread
+    count stops ``ct.launch`` with a ``CompilerExecutionError`` that says
+    ``failed to compile Tile IR program``, and that message does not name
+    the call.
 
     See Also
     --------
