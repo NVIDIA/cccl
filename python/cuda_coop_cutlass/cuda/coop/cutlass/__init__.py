@@ -109,7 +109,6 @@ from ._thread_group import (
     this_thread,
     this_warp,
 )
-from ._typing import TempStorageLike, ThreadDataLike
 
 __all__ = [
     "DeviceOperator",
@@ -148,8 +147,6 @@ __all__ = [
     "ThreadDataSource",
     "ThreadDataTensorMetadata",
     "TempStorage",
-    "TempStorageLike",
-    "ThreadDataLike",
     "this_block",
     "this_cluster",
     "this_grid",
