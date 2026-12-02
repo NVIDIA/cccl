@@ -411,7 +411,7 @@ _CCCL_HOST_API void __execute(
       __comm.all_to_all(__guard, __state.__counts_.data(), __state.__recv_counts_.data(), 1, __state.__counts_.stream());
     }
   }
-  for (auto&& [__state, __env] : ::cuda::std::ranges::views::zip(__states, __envs))
+  for (auto& __state : __states)
   {
     const auto __send = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__counts_);
     const auto __recv =
@@ -434,7 +434,6 @@ _CCCL_HOST_API void __execute(
     const auto __stream = __state.__input_.stream();
 
     __state.__work_buffer_1_.resize_discard(__stream, __received, ::cuda::no_init);
-    __state.__work_buffer_2_.resize_discard(__stream, __received, ::cuda::no_init);
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -456,8 +455,12 @@ _CCCL_HOST_API void __execute(
   }
   for (auto&& [__state, __env] : ::cuda::std::ranges::views::zip(__states, __envs))
   {
-    auto& __received = __state.__work_buffer_1_;
-    auto& __lrb      = __state.__work_buffer_2_;
+    const auto __stream = __state.__input_.stream();
+    auto& __received    = __state.__work_buffer_1_;
+    auto& __lrb         = __state.__work_buffer_2_;
+
+    // The exchange is now enqueued on this stream. Release its send storage before allocating reorder scratch.
+    __state.__packed_.destroy(__stream);
 
     if (__received.size() != 0)
     {
@@ -468,12 +471,14 @@ _CCCL_HOST_API void __execute(
       const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
       const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
 
+      __lrb.resize_discard(__stream, __received.size(), ::cuda::no_init);
       __state.__build(__received, __lrb, __lrb_bins, _LocalBin{__state.__start_, __width}, __env);
 
       // Both passes use the same stream, so the second can overwrite the first pass's input.
       auto& __ordered = __received;
 
       __state.__build(__lrb, __ordered, __local_buckets, _LocalBin{__state.__start_, 1}, __env);
+      __lrb.destroy(__stream);
     }
     // Announce the actual CSR lengths before restoring the requested output layout.
     __state.__fill_sizes(static_cast<_IndexT>(__received.size()));
