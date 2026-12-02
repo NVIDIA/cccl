@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+// Turn the counts in two tiles into starting offsets and check them.
+
 #include <cuda/coop/tile.cuh>
 
 #include <cstdlib>
@@ -17,13 +19,17 @@ constexpr int tile_items = 256;
 constexpr int tile_count = 2;
 constexpr int size       = tile_count * tile_items;
 
-__tile_global__ void block_scan(int* data)
+__tile_global__ void offsets_kernel(const int* counts, int* offsets)
 {
-  auto span        = ct::tensor_span{data, ct::shape<size>{}};
-  auto tiles       = ct::partition_view{span, ct::shape<tile_items>{}};
-  const auto index = ct::bid().x;
-  const auto items = tiles.load(index);
-  tiles.store(coop::exclusive_sum(items), index);
+  auto counts_span  = ct::tensor_span{counts, ct::shape<size>{}};
+  auto offsets_span = ct::tensor_span{offsets, ct::shape<size>{}};
+  auto input        = ct::partition_view{counts_span, ct::shape<tile_items>{}};
+  auto output       = ct::partition_view{offsets_span, ct::shape<tile_items>{}};
+
+  const auto tile_index = ct::bid().x;
+  const auto values     = input.load(tile_index);
+  const auto sums       = coop::exclusive_sum(values);
+  output.store(sums, tile_index);
 }
 
 bool check(cudaError_t status)
@@ -36,37 +42,57 @@ bool check(cudaError_t status)
   return true;
 }
 
-int main()
+int* allocate()
 {
   int* data = nullptr;
-  if (!check(cudaMallocManaged(&data, size * sizeof(int))))
+  return check(cudaMallocManaged(&data, size * sizeof(int))) ? data : nullptr;
+}
+
+// Every tile's offsets start again from zero.
+bool offsets_match(const int* counts, const int* offsets)
+{
+  for (int tile = 0; tile < tile_count; ++tile)
+  {
+    int expected = 0;
+    for (int i = tile * tile_items; i < (tile + 1) * tile_items; ++i)
+    {
+      if (offsets[i] != expected)
+      {
+        std::cerr << "offsets[" << i << "]: expected " << expected << '\n';
+        return false;
+      }
+      expected += counts[i];
+    }
+  }
+  return true;
+}
+
+int main()
+{
+  int* counts  = allocate();
+  int* offsets = allocate();
+  if (!counts || !offsets)
   {
     return EXIT_FAILURE;
   }
-  std::iota(data, data + size, 0);
-  block_scan<<<tile_count, 1>>>(data);
-  bool valid = check(cudaGetLastError()) && check(cudaDeviceSynchronize());
+  // Two tiles of counts: 0, 1, 2, ... and 256, 257, 258, ...
+  std::iota(counts, counts + size, 0);
+
+  // One block for each tile.
+  offsets_kernel<<<tile_count, 1>>>(counts, offsets);
+  const bool ran   = check(cudaGetLastError()) && check(cudaDeviceSynchronize());
+  const bool valid = ran && offsets_match(counts, offsets);
   if (valid)
   {
+    std::cout << "PASS: offsets begin";
     for (int tile = 0; tile < tile_count; ++tile)
     {
-      int expected = 0;
-      for (int i = 0; i < tile_items; ++i)
-      {
-        const int index = tile * tile_items + i;
-        if (data[index] != expected)
-        {
-          std::cerr << "Prefix at " << index << ": expected " << expected << ", got " << data[index] << '\n';
-          valid = false;
-          break;
-        }
-        expected += index;
-      }
+      const int* first = offsets + tile * tile_items;
+      std::cout << (tile == 0 ? " " : " and ");
+      std::cout << first[0] << ' ' << first[1] << ' ' << first[2] << ' ' << first[3];
     }
+    std::cout << '\n';
   }
-  if (valid)
-  {
-    std::cout << "PASS: both tiles matched all 256 prefix sums\n";
-  }
-  return check(cudaFree(data)) && valid ? EXIT_SUCCESS : EXIT_FAILURE;
+  const bool freed = check(cudaFree(counts)) && check(cudaFree(offsets));
+  return freed && valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }

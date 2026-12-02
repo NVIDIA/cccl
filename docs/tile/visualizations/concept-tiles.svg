@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 298" role="img" aria-labelledby="title desc">
+<title id="title">Two blocks, two tiles of one array</title>
+<desc id="desc">An array named counts holds 512 int32 values. Block 0 loads tile 0, elements 0 to 255, and block 1 loads tile 1, elements 256 to 511. Each block stores the exclusive sums of its tile at the same tile of an array named offsets: 0, 0, 1, 3 and so on for tile 0, and 0, 256, 513, 771 and so on for tile 1. The sums of each tile start again from zero.</desc>
+<rect width="760" height="298" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif">
+<text font-family="monospace" x="30" y="30" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">counts</text>
+<text x="730" y="30" font-size="13" text-anchor="end" fill="#44556b">512 int32 values in memory</text>
+<text font-family="monospace" x="30" y="280" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">offsets</text>
+<text x="730" y="280" font-size="13" text-anchor="end" fill="#44556b">each tile's sums start again from zero</text>
+<text x="195.0" y="54" font-size="13" text-anchor="middle" fill="#44556b">tile 0: elements 0 to 255</text>
+<rect x="30" y="62" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="55.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="80" y="62" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="105.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="130" y="62" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="155.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<rect x="180" y="62" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="205.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">3</text>
+<text x="270.0" y="83" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="310" y="62" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="335.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">255</text>
+<line x1="195.0" y1="96" x2="195.0" y2="122" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 190.0 116 L 195.0 124 L 200.0 116" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<rect x="30" y="126" width="330" height="62" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="195.0" y="151" font-size="13" text-anchor="middle" fill="#172b3a" font-weight="bold">block 0</text>
+<text x="195.0" y="172" font-size="12.5" text-anchor="middle" fill="#44556b">loads tile 0, sums it, stores tile 0</text>
+<line x1="195.0" y1="192" x2="195.0" y2="218" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 190.0 212 L 195.0 220 L 200.0 212" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<rect x="30" y="222" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="55.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="80" y="222" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="105.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="130" y="222" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="155.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="180" y="222" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="205.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">3</text>
+<text x="270.0" y="243" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="310" y="222" width="50" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="335.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">32385</text>
+<text x="565.0" y="54" font-size="13" text-anchor="middle" fill="#44556b">tile 1: elements 256 to 511</text>
+<rect x="400" y="62" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="425.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">256</text>
+<rect x="450" y="62" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">257</text>
+<rect x="500" y="62" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="525.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">258</text>
+<rect x="550" y="62" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="575.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">259</text>
+<text x="640.0" y="83" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="680" y="62" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="705.0" y="82" font-size="12.5" text-anchor="middle" fill="#172b3a">511</text>
+<line x1="565.0" y1="96" x2="565.0" y2="122" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 560.0 116 L 565.0 124 L 570.0 116" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<rect x="400" y="126" width="330" height="62" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="565.0" y="151" font-size="13" text-anchor="middle" fill="#172b3a" font-weight="bold">block 1</text>
+<text x="565.0" y="172" font-size="12.5" text-anchor="middle" fill="#44556b">loads tile 1, sums it, stores tile 1</text>
+<line x1="565.0" y1="192" x2="565.0" y2="218" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 560.0 212 L 565.0 220 L 570.0 212" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<rect x="400" y="222" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="425.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="450" y="222" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">256</text>
+<rect x="500" y="222" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="525.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">513</text>
+<rect x="550" y="222" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="575.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">771</text>
+<text x="640.0" y="243" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="680" y="222" width="50" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="705.0" y="242" font-size="12.5" text-anchor="middle" fill="#172b3a">97665</text>
+</g>
+</svg>

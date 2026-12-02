@@ -27,7 +27,7 @@ shapes, physical execution, and result ownership.
    tile coordinate
       An index into shaped array partitions. For a one-dimensional load
       with shape ``(256,)``, coordinate 1 selects elements 256 through 511.
-      It is not an element offset. See the :doc:`Python example </tile/python/programming>`.
+      It is not an element offset. See the :doc:`Python example </tile/python/index>`.
 
    tile extent
       The compile-time number of elements along an axis. The extent of a
