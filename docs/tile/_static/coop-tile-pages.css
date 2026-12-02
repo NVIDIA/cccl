@@ -20,11 +20,9 @@
   .bd-article dt.sig .sig-name .pre,
   .prev-next-area .prev-next-title code,
   .prev-next-area .prev-next-title code .pre { white-space: normal; overflow-wrap: anywhere; }
-  /* A word of a literal that fits on a line stays whole, and a wider one breaks inside its own box. */
-  .bd-article :is(p, li, dd):not(td *, th *) > code.literal > .pre { display: inline-block; max-width: calc(100% - 1.1em); line-height: 1.35; }
-  /* A bracket before a literal and the mark after it stay on the literal's line. */
-  .bd-article :is(p, li, dd):not(td *, th *) > code.literal::before,
-  .bd-article :is(p, li, dd):not(td *, th *) > code.literal::after { content: "\2060"; }
+  /* A literal in a paragraph is one box. It moves to the next line when it fits there,
+     with room for a period after it, and breaks inside the box when it is wider. */
+  .bd-article :is(p, li, dd):not(td *, th *) > code.literal { display: inline-block; max-width: calc(100% - 0.35em); line-height: 1.35; }
   /* A signature breaks after the module name before it breaks inside a name. */
   .bd-article dt.sig .sig-prename::after { content: "\200b"; }
   .bd-article table code.literal .pre { white-space: nowrap; overflow-wrap: normal; }
