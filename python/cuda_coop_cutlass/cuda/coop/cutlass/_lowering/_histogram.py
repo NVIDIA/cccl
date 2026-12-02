@@ -32,6 +32,7 @@ from cutlass.cute.ffi import ffi
 from .._compiler import _rendering, _state, _storage, _types
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
+from .._validation import _is_dtype_selector
 
 _SAMPLES = frozenset({Uint8, Int32, Uint32, Int64, Uint64})
 _COUNTERS = frozenset({Int32, Uint32, Int64, Uint64})
@@ -310,6 +311,8 @@ def provider_histogram(
     scratch uses. Emitted IR and the register tensor are not undone.
     """
 
+    if counter_dtype is not None and not _is_dtype_selector(counter_dtype):
+        raise TypeError("histogram counter_dtype must be a scalar type")
     sample_type, values = _types.resolve_thread_data_value_type(
         samples,
         allowed=_SAMPLES,
@@ -335,7 +338,10 @@ def provider_histogram(
             temp_storage=temp_storage,
         )
     )
-    arguments = [sample_type(value) for value in values]
+    arguments = [
+        _types.as_provider_scalar(value, sample_type, name="histogram sample")
+        for value in values
+    ]
     parameter_types = [sample_type] * len(values)
     tensor = _make_rmem_tensor(bins_per_thread, counter_type, samples.alignment)
     snapshot = _state.snapshot_active_session_state()
