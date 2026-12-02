@@ -21,9 +21,7 @@ There are nine families:
      - A running result at each position
      - ``exclusive_sum``, ``inclusive_sum``, ``exclusive_scan``,
        ``inclusive_scan``, ``scan``
-   * - Reduce
-       (:doc:`Python </tile/python/primitives/reduce>`,
-       :doc:`C++ </tile/cpp/primitives/reduce>`)
+   * - :doc:`Reduce <reduce>`
      - The sum, or another aggregate, of a whole tile or of each row
      - ``sum``, ``reduce``
    * - Exchange and shuffle
@@ -76,3 +74,4 @@ list every argument of every function.
    :hidden:
 
    scan
+   reduce
