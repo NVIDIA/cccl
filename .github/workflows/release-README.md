@@ -84,10 +84,13 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 
 ### Build, stage and promote
 
-1. Select a reviewed commit on `main`, or on `cuda-coop-cutlass-0.1.x` for
-   a 0.1 release. Create a package tag of the form
-   `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`. Pushing the
-   new tag builds the sdist and builds the wheel from that sdist. The build
+1. Tag a reviewed commit on `main` or `cuda-coop-cutlass-X.Y.x` with
+   `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`.
+   For example, `cuda-coop-cutlass-v0.1.0rc1`, `cuda-coop-cutlass-v0.1.0`
+   and `cuda-coop-cutlass-v0.1.3` all use the `cuda-coop-cutlass-0.1.x`
+   release branch. For `cuda-coop-cutlass-v0.2.0rc1`, the matching branch
+   is `cuda-coop-cutlass-0.2.x`.
+   Pushing the new tag builds the sdist and the wheel from that sdist. The build
    checks the tag version, bundled-header commit and archive contents, then
    stores the sdist as a CI artifact and the wheel as `wheel-cuda-coop-cutlass`.
    The L4 job installs the wheel with `[cu13]` and runs the scan example

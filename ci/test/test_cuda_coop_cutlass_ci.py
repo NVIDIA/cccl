@@ -123,21 +123,30 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "version,source,release_branch,moved_tag,allowed",
+    "version,source,release_line,moved_tag,allowed",
     [
-        ("0.1.0rc0", "main", False, False, True),
-        ("1.0.0", "main", False, False, True),
-        ("0.1.0rc1", "backport", True, False, True),
-        ("0.1.1", "backport", True, False, True),
-        ("0.1.0rc1", "backport", False, False, False),
-        ("0.10.0", "backport", True, False, False),
-        ("0.1.00", "backport", True, False, False),
-        ("0.1.1", "other", True, False, False),
-        ("0.1.1", "backport", True, True, False),
+        ("0.1.0rc0", "main", None, False, True),
+        ("1.0.0", "main", None, False, True),
+        ("0.1.0rc1", "backport", "0.1", False, True),
+        ("0.1.0", "backport", "0.1", False, True),
+        ("0.1.1", "backport", "0.1", False, True),
+        ("0.1.2", "backport", "0.1", False, True),
+        ("0.1.3", "backport", "0.1", False, True),
+        ("0.2.0rc1", "backport", "0.2", False, True),
+        ("0.2.0", "backport", "0.2", False, True),
+        ("0.2.1", "backport", "0.2", False, True),
+        ("12.10.34rc12", "backport", "12.10", False, True),
+        ("0.1.0rc1", "backport", None, False, False),
+        ("0.1.3", "backport", "0.2", False, False),
+        ("0.2.0rc1", "backport", "0.1", False, False),
+        ("0.10.0", "backport", "0.1", False, False),
+        ("0.1.00", "backport", "0.1", False, False),
+        ("0.1.1", "other", "0.1", False, False),
+        ("0.1.1", "backport", "0.1", True, False),
     ],
 )
 def test_cutlass_release_source(
-    tmp_path, version, source, release_branch, moved_tag, allowed
+    tmp_path, version, source, release_line, moved_tag, allowed
 ):
     def git(*args):
         return subprocess.check_output(
@@ -155,8 +164,9 @@ def test_cutlass_release_source(
         for name in ("main", "backport", "other")
     }
     branches = {"main": commits["main"]}
-    if release_branch:
-        branches["cuda-coop-cutlass-0.1.x"] = git(
+    release_branch = f"cuda-coop-cutlass-{release_line or version.rsplit('.', 1)[0]}.x"
+    if release_line is not None:
+        branches[release_branch] = git(
             "commit-tree", tree, "-p", commits["backport"], "-m", "next backport"
         )
     for name, tip in branches.items():
@@ -222,7 +232,7 @@ gh() {
     for script, ref, expected in (
         (build, f"refs/tags/{tag}", allowed),
         (gh + publish, "refs/heads/main", allowed),
-        (gh + publish, "refs/heads/cuda-coop-cutlass-0.1.x", False),
+        (gh + publish, f"refs/heads/{release_branch}", False),
     ):
         result = subprocess.run(
             ["bash", "-euo", "pipefail", "-c", script],

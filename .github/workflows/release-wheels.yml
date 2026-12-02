@@ -60,13 +60,13 @@ jobs:
           [[ "$GITHUB_REF" == refs/heads/main ]]
           tag=$(jq -er 'select(.event == "push" and .conclusion == "success") | .head_branch' <<< "$metadata")
           [[ "$tag" =~ ^cuda-coop-cutlass-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(rc(0|[1-9][0-9]*))?$ ]]
+          release_branch="cuda-coop-cutlass-${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
           source_sha=$(jq -er .head_sha <<< "$metadata")
           repo="repos/$GITHUB_REPOSITORY"
           test "$(gh api "$repo/commits/refs/tags/$tag" --jq .sha)" = "$source_sha"
           main_base=$(gh api "$repo/compare/$source_sha...refs/heads/main" --jq .merge_base_commit.sha)
           if [[ "$main_base" != "$source_sha" ]]; then
-            [[ "$tag" == cuda-coop-cutlass-v0.1.* ]]
-            test "$(gh api "$repo/compare/$source_sha...refs/heads/cuda-coop-cutlass-0.1.x" --jq .merge_base_commit.sha)" = "$source_sha"
+            test "$(gh api "$repo/compare/$source_sha...refs/heads/$release_branch" --jq .merge_base_commit.sha)" = "$source_sha"
           fi
           attempt=$(jq -er .run_attempt <<< "$metadata")
           sha=$(gh api "$run/attempts/$attempt/jobs" | jq -er '

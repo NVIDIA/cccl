@@ -31,10 +31,10 @@ jobs:
       - name: Check the release tag and source branch
         run: |
           [[ "$TAG" =~ ^cuda-coop-cutlass-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(rc(0|[1-9][0-9]*))?$ ]]
+          release_branch="cuda-coop-cutlass-${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
           test "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
           if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
-            [[ "$TAG" == cuda-coop-cutlass-v0.1.* ]]
-            git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/cuda-coop-cutlass-0.1.x
+            git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/$release_branch"
           fi
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
