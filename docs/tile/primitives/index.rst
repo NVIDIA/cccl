@@ -25,10 +25,8 @@ There are nine families:
      - One result for a whole tile, or one for each row or column, such as
        the sum or the smallest value
      - ``sum``, ``reduce``
-   * - Exchange and shuffle
-       (:doc:`Python </tile/python/primitives/exchange_shuffle>`,
-       :doc:`C++ </tile/cpp/primitives/exchange_shuffle>`)
-     - The values regrouped for a number of threads, shifted or rotated
+   * - :doc:`Exchange and shuffle <exchange_shuffle>`
+     - The values regrouped, shifted or rotated
      - ``exchange_striped_to_blocked``, ``exchange_blocked_to_striped``,
        ``shuffle_up``, ``shuffle_down``, ``shuffle_offset``,
        ``shuffle_rotate``
@@ -70,4 +68,5 @@ list every argument of every function.
    histogram
    merge_sort
    run_length_decode
+   exchange_shuffle
    topk

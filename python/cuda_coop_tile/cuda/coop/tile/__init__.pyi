@@ -1603,39 +1603,67 @@ def exchange_striped_to_blocked(
     block_threads: int,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Gather striped items into contiguous logical-thread segments.
+    """Regroup a tile so values ``block_threads`` apart become neighbors.
+
+    With ``B = block_threads`` the result holds ``B`` groups of ``N // B``
+    values. Group ``t`` holds the values from positions ``t``, ``t + B``,
+    ``t + 2 * B`` and so on. On a tile that holds 0 to 255,
+    ``block_threads=128`` gives ``0, 128, 1, 129`` and so on.
+    :func:`~cuda.coop.tile.exchange_blocked_to_striped` does the opposite.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of
+        ``block_threads``. With ``block_threads=128`` a tile of 8192
+        ``int64`` values compiles, and a tile of 16384 does not.
     block_threads : int
-        Required compile-time width ``B``: a multiple of 32 in
-        ``[32, 1024]`` that divides ``N``. The kernel must admit this width.
-        Changing it changes the permutation.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The kernel's thread count, the number of threads that run each
+        block. With CUDA 13.5 that count is 128 unless the kernel carries a
+        worker hint: ``@ct.kernel(num_worker_warps=W)`` makes it ``32 * W``.
+        A Python integer with no default, fixed when the kernel is compiled.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. With ``I = N // B``,
-        ``output[t * I + j] = value[j * B + t]`` for ``0 <= t < B`` and
-        ``0 <= j < I``. The input is unchanged.
+        A new tile with the shape and element type of ``value``. With
+        ``I = N // B``, position ``t * I + j`` holds ``value[j * B + t]``
+        for ``t`` from 0 to ``B - 1`` and ``j`` from 0 to ``I - 1``. Every
+        position is defined, each value appears once, and ``value`` keeps
+        its values.
+
+    Notes
+    -----
+    ``block_threads`` changes the result. On the same 256 values,
+    ``block_threads=64`` in a kernel with ``num_worker_warps=2`` gives
+    ``0, 64, 128, 192, 1, 65`` and so on. When ``block_threads`` is ``N``,
+    the result holds the values in their own order.
+
+    A ``block_threads`` that is not a Python integer multiple of 32 from 32
+    to 1024, or that does not divide ``N``, is rejected when the kernel is
+    compiled, with a message that names ``block_threads``. One that is not
+    the kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and so does a tile that is too long. That message does not
+    name the call.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockExchange`
+        The CUB class behind the call.
 
     Examples
     --------
-    In a ``cuda.tile`` kernel admitting 128 workers, permute 256 values
-    and restore them using the same width:
+    ``values`` is a tile of 256 values loaded in a ``cuda.tile`` kernel with
+    no worker hint:
 
     .. code-block:: python
 
         blocked = coop.exchange_striped_to_blocked(values, block_threads=128)
-        restored = coop.exchange_blocked_to_striped(blocked, block_threads=128)
-
-    See Also
-    --------
-    exchange_blocked_to_striped
     """
 
 def exchange_blocked_to_striped(
@@ -1645,39 +1673,58 @@ def exchange_blocked_to_striped(
     block_threads: int,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Interleave contiguous logical-thread segments into striped order.
+    """Regroup a tile so neighbors end up ``block_threads`` apart.
+
+    The opposite of :func:`~cuda.coop.tile.exchange_striped_to_blocked`: with
+    the same ``block_threads`` each of the two undoes the other. On a tile
+    that holds 0 to 255, ``block_threads=128`` gives ``0, 2, 4, 6`` and so
+    on, and position 128 holds 1.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``.
+        The tile to regroup. Its length is a multiple of ``block_threads``.
     block_threads : int
-        Required compile-time width ``B``: a multiple of 32 in
-        ``[32, 1024]`` that divides ``N``. The kernel must admit this width.
-        Use the same width as the forward exchange to invert it.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The kernel's thread count, a Python integer with no default.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. With ``I = N // B``,
-        ``output[j * B + t] = value[t * I + j]`` for ``0 <= t < B`` and
-        ``0 <= j < I``. The input is unchanged. With ``I == 1``, the
-        permutation is the identity.
+        A new tile with the shape and element type of ``value``. With
+        ``B = block_threads`` and ``I = N // B``, position ``j * B + t``
+        holds ``value[t * I + j]`` for ``t`` from 0 to ``B - 1`` and ``j``
+        from 0 to ``I - 1``. Every position is defined, each value appears
+        once, and ``value`` keeps its values.
+
+    Notes
+    -----
+    :func:`~cuda.coop.tile.exchange_striped_to_blocked` has the rules for
+    each parameter, including the tile lengths an exchange takes.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockExchange`
+        The CUB class behind the call.
 
     Examples
     --------
-    In a ``cuda.tile`` kernel admitting 128 workers, interleave a
-    256-element Tile:
+    ``values`` is a tile of 256 values loaded in a ``cuda.tile`` kernel with
+    no worker hint:
 
     .. code-block:: python
 
         striped = coop.exchange_blocked_to_striped(values, block_threads=128)
 
-    See Also
-    --------
-    exchange_striped_to_blocked
+    The second call below puts the values back, so ``restored`` equals
+    ``values``:
+
+    .. code-block:: python
+
+        blocked = coop.exchange_striped_to_blocked(values, block_threads=128)
+        restored = coop.exchange_blocked_to_striped(blocked, block_threads=128)
     """
 
 def shuffle_up(
@@ -1686,35 +1733,60 @@ def shuffle_up(
     *,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Read each element's predecessor, preserving the first element.
+    """Give each position of a tile the value before it.
+
+    Position 0 has no value before it and keeps its own.
+    :func:`~cuda.coop.tile.shuffle_down` takes the value after each position,
+    and :func:`~cuda.coop.tile.shuffle_offset` and
+    :func:`~cuda.coop.tile.shuffle_rotate` take a distance.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``. Multiple items per worker are
-        supported; the compiler selects a compatible implementation.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
+        CUDA 13.5 a tile of 256 values needs no worker hint, a tile of 64
+        needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
+        of 32 needs ``num_worker_warps=1``.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position zero is ``value[0]``;
-        position ``i > 0`` is ``value[i - 1]``. The shift stays within this
-        Tile and leaves the input unchanged.
+        A new tile with the shape and element type of ``value``. Position 0
+        holds ``value[0]``, and position ``i`` holds ``value[i - 1]``. Every
+        position is defined, and ``value`` keeps its values.
+
+    Notes
+    -----
+    The last value of the tile is not in the result, and the first is in it
+    twice.
+
+    A call shifts the values of one tile. In a kernel that runs on several
+    tiles, position 0 of each tile keeps its own value.
+
+    A tile whose length is not a multiple of 32 is rejected when the kernel
+    is compiled, with a message that says ``does not support tile size``. A
+    multiple of 32 that is not a multiple of the kernel's thread count stops
+    ``ct.launch`` with a ``CompilerExecutionError`` that says ``failed to
+    compile Tile IR program``, and that message does not name the call.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockShuffle`
+        The CUB class behind the call.
 
     Examples
     --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
+    ``values`` is a tile of 128 values loaded in a ``cuda.tile`` kernel.
+    When it holds 0 to 127, ``previous`` begins ``0, 0, 1, 2``:
 
     .. code-block:: python
 
         previous = coop.shuffle_up(values)
-
-    See Also
-    --------
-    shuffle_down, shuffle_offset, shuffle_rotate
     """
 
 def shuffle_down(
@@ -1723,35 +1795,48 @@ def shuffle_down(
     *,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Read each element's successor, preserving the last element.
+    """Give each position of a tile the value after it.
+
+    The last position has no value after it and keeps its own. The same as
+    :func:`~cuda.coop.tile.shuffle_up` in the other direction.
 
     Parameters
     ----------
     value : Tile
-        Numeric input of shape ``(N,)``. Multiple items per worker are
-        supported; the compiler selects a compatible implementation.
-        ``N`` must be a positive multiple of 32.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The tile to shift. Its length is a multiple of the kernel's thread
+        count.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i < N - 1`` is
-        ``value[i + 1]``; the last result is ``value[N - 1]``. The shift
-        stays within this Tile and leaves the input unchanged.
+        A new tile with the shape and element type of ``value``. Position
+        ``i`` holds ``value[i + 1]``, and the last position holds the last
+        value. Every position is defined, and ``value`` keeps its values.
+
+    Notes
+    -----
+    :func:`~cuda.coop.tile.shuffle_up` has the rules for each parameter,
+    including the tile lengths a shift by one position takes.
+
+    The first value of the tile is not in the result, and the last is in it
+    twice.
+
+    See Also
+    --------
+    :cpp:class:`cub::BlockShuffle`
+        The CUB class behind the call.
 
     Examples
     --------
-    For a loaded numeric Tile in a ``cuda.tile`` kernel:
+    ``values`` is a tile of 128 values loaded in a ``cuda.tile`` kernel.
+    When it holds 0 to 127, ``following`` ends ``126, 127, 127``:
 
     .. code-block:: python
 
         following = coop.shuffle_down(values)
-
-    See Also
-    --------
-    shuffle_up, shuffle_offset, shuffle_rotate
     """
 
 def shuffle_offset(
@@ -1761,40 +1846,75 @@ def shuffle_offset(
     distance: _RuntimeInt = 1,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Read a relative position, preserving values outside the valid range.
+    """Give each position of a tile the value ``distance`` positions after it.
+
+    A position with no value that far away keeps its own, so nothing wraps
+    around. A negative ``distance`` takes the value that many positions
+    before. :func:`~cuda.coop.tile.shuffle_rotate` wraps around.
 
     Parameters
     ----------
     value : Tile
-        Numeric Tile of shape ``(N,)``, where ``N`` is 32, 64, 128, 256,
-        512, or 1024.
-        This operation requires one worker per item; the kernel must admit
-        that worker count.
-    distance : int or Tile
-        Source offset, defaulting to 1. Accepts a constant, runtime scalar,
-        or single-element Tile, with ``-N < distance < N``. A positive
-        offset reads a higher index and moves values toward lower positions.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is the kernel's thread
+        count, the number of threads that run each block. With CUDA 13.5 a
+        tile of 128 values needs no worker hint, and a tile of 32, 64, 256,
+        512 or 1024 values needs ``num_worker_warps=N // 32``.
+    distance : int or Tile, optional
+        How far away each value comes from, 1 by default, with
+        ``-N < distance < N``. A Python integer, a runtime integer scalar,
+        or a runtime tile of one element with an integer element type. The
+        tile has rank zero or shape ``(1,)``. With a runtime ``distance``,
+        one compiled kernel shifts by a different distance at each launch.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i`` reads
-        ``value[i + distance]`` when in range, otherwise ``value[i]``.
-        The input is unchanged; there is no wraparound.
+        A new tile with the shape and element type of ``value``. Position
+        ``i`` holds ``value[i + distance]`` when ``0 <= i + distance < N``,
+        and ``value[i]`` otherwise. Every position is defined, and ``value``
+        keeps its values.
 
-    Examples
-    --------
-    For 128 loaded values in a ``cuda.tile`` kernel admitting 128 workers:
+    Notes
+    -----
+    A positive ``distance`` moves the values toward position 0 and a negative
+    one toward the end. A ``distance`` of 0 returns the values in their own
+    order.
 
-    .. code-block:: python
+    ``distance=1`` gives the result of :func:`~cuda.coop.tile.shuffle_down`
+    and ``distance=-1`` that of :func:`~cuda.coop.tile.shuffle_up`. Those two
+    take more tile lengths.
 
-        following = coop.shuffle_offset(values, distance=3)
+    A Python integer outside the range is rejected when the kernel is
+    compiled, and so is a ``distance`` that is not an integer, such as
+    ``True`` or ``1.0``. A runtime value outside the range stops the kernel
+    with a trap: the launch fails with ``unspecified launch failure``, and
+    so does every later launch in the same process.
+
+    A length that is not a multiple of 32 from 32 to 1024 is rejected when
+    the kernel is compiled, with a message that says ``tile size must be a
+    multiple of 32 in [32, 1024]``. Any other length that is not the
+    kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and that message does not name the call.
 
     See Also
     --------
-    shuffle_rotate, shuffle_up, shuffle_down
+    :cpp:class:`cub::BlockShuffle`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of 128 values loaded in a ``cuda.tile`` kernel with
+    no worker hint. When it holds 0 to 127, ``shifted`` ends
+    ``127, 125, 126, 127``:
+
+    .. code-block:: python
+
+        shifted = coop.shuffle_offset(values, distance=3)
     """
 
 def shuffle_rotate(
@@ -1804,39 +1924,55 @@ def shuffle_rotate(
     distance: _RuntimeInt = 1,
     methods: _Methods | None = None,
 ) -> _Tile:
-    """Read a relative position with wraparound within the Tile.
+    """Rotate the values of a tile by ``distance`` positions.
+
+    Each position takes the value ``distance`` positions after it. After the
+    last position the count goes on from position 0, so every value stays in
+    the result.
 
     Parameters
     ----------
     value : Tile
-        Numeric Tile of shape ``(N,)``, where ``N`` is 32, 64, 128, 256,
-        512, or 1024.
-        This operation requires one worker per item; the kernel must admit
-        that worker count.
-    distance : int or Tile
-        Source offset, defaulting to 1. Accepts a constant, runtime scalar,
-        or single-element Tile, with ``0 <= distance < N``. Positive values
-        move data toward lower output positions.
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        The tile to rotate. Its length is the kernel's thread count, as for
+        :func:`~cuda.coop.tile.shuffle_offset`.
+    distance : int or Tile, optional
+        How far to rotate, 1 by default, with ``0 <= distance < N``. It
+        takes the forms of the ``distance`` of
+        :func:`~cuda.coop.tile.shuffle_offset`.
+    methods : tuple, optional
+        This call takes no option in ``methods``. Leave it out or pass
+        ``()``. Any other tuple is rejected when the kernel is compiled.
 
     Returns
     -------
     Tile
-        Shape ``(N,)`` with the input dtype. Position ``i`` reads
-        ``value[(i + distance) % N]``. The input is unchanged.
+        A new tile with the shape and element type of ``value``. Position
+        ``i`` holds ``value[(i + distance) % N]``. Every position is
+        defined, each value appears once, and ``value`` keeps its values.
 
-    Examples
-    --------
-    For 128 loaded values in a ``cuda.tile`` kernel admitting 128 workers:
+    Notes
+    -----
+    :func:`~cuda.coop.tile.shuffle_offset` has the rules for each parameter,
+    for the tile lengths and for a distance outside its range.
 
-    .. code-block:: python
-
-        rotated = coop.shuffle_rotate(values, distance=3)
+    The values move toward position 0, and no negative ``distance`` is in
+    range. To move them ``r`` positions toward the end, pass ``N - r``.
 
     See Also
     --------
-    shuffle_offset
+    :cpp:class:`cub::BlockShuffle`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``values`` is a tile of 128 values loaded in a ``cuda.tile`` kernel with
+    no worker hint, and ``distance`` is an integer the kernel receives as an
+    argument. When the tile holds 0 to 127 and ``distance`` is 2,
+    ``rotated`` ends ``126, 127, 0, 1``:
+
+    .. code-block:: python
+
+        rotated = coop.shuffle_rotate(values, distance=distance)
     """
 
 def radix_rank_keys(

@@ -71,8 +71,9 @@ may use a subset of the physical workers.
 Every foreign call in one kernel needs an implementation compatible with
 the same worker count. Exchange is especially sensitive to width because
 its ``block_threads`` argument also determines the permutation. See
-:doc:`primitives/exchange_shuffle` for the index formulas and a checked round
-trip. On CUDA 13.5, automatic worker selection cannot combine 64-item and
+:ref:`the API reference <tile-python-exchange-shuffle>` for the index
+formulas and :doc:`/tile/primitives/exchange_shuffle` for tested kernels. On
+CUDA 13.5, automatic worker selection cannot combine 64-item and
 512-item scans in one kernel. Set ``num_worker_warps=2`` for that combination.
 
 For a compiler diagnostic, check the reported dtype, tile extent, and

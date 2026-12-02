@@ -143,7 +143,96 @@ def topk(
 
 # -- Exchange and shuffle -----------------------------------------------------
 
-# The exchange_shuffle model goes here.
+
+def _exchange_runs(values: Sequence[Number], block_threads: int) -> int:
+    """How many runs of ``block_threads`` values a tile divides into."""
+    if block_threads <= 0 or len(values) % block_threads:
+        raise ValueError(
+            f"block_threads={block_threads} does not divide {len(values)}"
+        )
+    return len(values) // block_threads
+
+
+def exchange_striped_to_blocked(
+    values: Sequence[Number], *, block_threads: int
+) -> list[Number]:
+    """Return the tile ``exchange_striped_to_blocked`` returns.
+
+    The tile is read as runs of ``block_threads`` values. The result holds
+    groups with one value from each run: position ``p`` of the result takes
+    ``values[(p % runs) * block_threads + p // runs]``.
+    """
+    runs = _exchange_runs(values, block_threads)
+    return [
+        values[(p % runs) * block_threads + p // runs]
+        for p in range(len(values))
+    ]
+
+
+def exchange_blocked_to_striped(
+    values: Sequence[Number], *, block_threads: int
+) -> list[Number]:
+    """Return the tile ``exchange_blocked_to_striped`` returns.
+
+    The result holds runs of ``block_threads`` values, and the tile is read
+    as groups with one value for each run: position ``p`` of the result
+    takes ``values[(p % block_threads) * runs + p // block_threads]``. It
+    undoes ``exchange_striped_to_blocked`` with the same ``block_threads``.
+    """
+    runs = _exchange_runs(values, block_threads)
+    return [
+        values[(p % block_threads) * runs + p // block_threads]
+        for p in range(len(values))
+    ]
+
+
+def shuffle_up(values: Sequence[Number]) -> list[Number]:
+    """Return the tile ``shuffle_up`` returns.
+
+    Each position takes the value before it. Position 0 keeps its own.
+    """
+    return [values[max(i - 1, 0)] for i in range(len(values))]
+
+
+def shuffle_down(values: Sequence[Number]) -> list[Number]:
+    """Return the tile ``shuffle_down`` returns.
+
+    Each position takes the value after it. The last keeps its own.
+    """
+    last = len(values) - 1
+    return [values[min(i + 1, last)] for i in range(len(values))]
+
+
+def shuffle_offset(
+    values: Sequence[Number], *, distance: int = 1
+) -> list[Number]:
+    """Return the tile ``shuffle_offset`` returns.
+
+    Position ``i`` takes ``values[i + distance]``, or keeps its own value
+    when that position is outside the tile. ``distance`` is more than
+    ``-len(values)`` and less than ``len(values)``.
+    """
+    size = len(values)
+    if not -size < distance < size:
+        raise ValueError(f"distance={distance} is outside a tile of {size}")
+    return [
+        values[i + distance] if 0 <= i + distance < size else values[i]
+        for i in range(size)
+    ]
+
+
+def shuffle_rotate(
+    values: Sequence[Number], *, distance: int = 1
+) -> list[Number]:
+    """Return the tile ``shuffle_rotate`` returns.
+
+    Position ``i`` takes ``values[(i + distance) % len(values)]``.
+    ``distance`` is at least 0 and less than ``len(values)``.
+    """
+    size = len(values)
+    if not 0 <= distance < size:
+        raise ValueError(f"distance={distance} is outside a tile of {size}")
+    return [values[(i + distance) % size] for i in range(size)]
 
 
 # -- Adjacent difference and discontinuity ------------------------------------

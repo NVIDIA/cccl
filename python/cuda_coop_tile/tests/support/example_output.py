@@ -13,7 +13,10 @@ the same line.
 PYTHON = {
     "adjacent_discontinuity": "[[10, 0, 0, 2], [10, 0, 2, 0]] [86, 86]",
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
-    "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
+    "exchange_shuffle": (
+        "[0, 128, 1, 129, 2, 130] [0, 2, 4, 6] "
+        "[127, 125, 126, 127] [126, 127, 0, 1]"
+    ),
     "histogram": "[18, 16] 34 56 [4, 4, 0, 0, 8]",
     "merge_sort": "[0, 37, 38, 39] [0, 253, 246, 239] [510, 511, 2147483647]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
@@ -33,7 +36,10 @@ CPP = {
         "PASS: differences begin 10 0 0 2 and 10 0 2 0, runs 86 and 86"
     ),
     "block_scan": "PASS: offsets begin 0 0 1 3 and 0 256 513 771",
-    "exchange_shuffle": "PASS: blocked begins 0 128 1 129 2 130",
+    "exchange_shuffle": (
+        "PASS: blocked begins 0 128 1 129 2 130, striped begins 0 2 4 6, "
+        "shifted ends 127 125 126 127, rotated ends 126 127 0 1"
+    ),
     "histogram": (
         "PASS: e occurs 18 and 16 times, 34 in both tiles, "
         "56 padded positions, small counts begin 4 4 0 0 8"
@@ -81,6 +87,9 @@ _BLOCKED = (
 # in prose, and the TopK page the first numbers of the sorted selection. The
 # Run-length decode page also gives the last numbers, the offsets of the
 # window at 500.
+# and Reduce pages give the first numbers of their programs in prose, the
+# TopK page the first numbers of the sorted selection, and the Exchange and
+# shuffle page each of the four lists its program prints.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
@@ -139,5 +148,9 @@ QUOTED += [
     (
         "primitives/histogram.rst",
         "``" + _SMALL_COUNTS.strip("[]").replace(",", ", ") + "``",
+    ),
+    *(
+        ("primitives/exchange_shuffle.rst", "``" + numbers + "``")
+        for numbers in PYTHON["exchange_shuffle"].strip("[]").split("] [")
     ),
 ]
