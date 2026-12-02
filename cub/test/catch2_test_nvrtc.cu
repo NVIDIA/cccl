@@ -77,6 +77,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/warp/warp_load.cuh>
     #include <cub/warp/warp_store.cuh>
     #include <cub/warp/warp_merge_sort.cuh>
+    #include <cub/warp/warp_shuffle_sort.cuh>
     #include <cub/util_arch.cuh>
     #include <cub/util_cpp_dialect.cuh>
     #include <cub/util_debug.cuh>
@@ -165,6 +166,19 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
           }
         }
 
+        // Test a partial warp reduction with a 16-bit accumulator.
+        constexpr int logical_warp_threads = 16;
+        constexpr int valid_items = logical_warp_threads - 1;
+        using short_warp_reduce_t = cub::WarpReduce<short, logical_warp_threads>;
+        __shared__ short_warp_reduce_t::TempStorage short_warp_reduce_storage[32 / logical_warp_threads];
+        const short partial_sum =
+          short_warp_reduce_t(short_warp_reduce_storage[threadIdx.x / logical_warp_threads])
+            .Sum(static_cast<short>(items[0]), valid_items);
+        if (threadIdx.x == 0 && partial_sum != valid_items * (valid_items - 1) / 2)
+        {
+          atomicAdd(errors, 1);
+        }
+
         // Test warp scan
         int prefix_sum{};
         warp_scan_t(warp_scan_storage).InclusiveSum(items[0], prefix_sum);
@@ -178,6 +192,23 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
           items,
           [](int a, int b) { return a < b; });
 
+        for (int i = 0; i < items_per_thread; i++)
+        {
+          if (items[i] != (i + threadIdx.x * items_per_thread))
+          {
+            atomicAdd(errors, 1);
+          }
+        }
+
+        // Test warp shuffle sort
+        // Re-sort reversed blocked keys to instantiate and exercise the
+        // stateless shuffle primitive through NVRTC as well.
+        for (int i = 0; i < items_per_thread; i++)
+        {
+          items[i] = 32 * items_per_thread - 1 - (threadIdx.x * items_per_thread + i);
+        }
+        cub::detail::WarpShuffleSort<int, items_per_thread>{}.Sort(
+          items, [](int a, int b) { return a < b; });
         for (int i = 0; i < items_per_thread; i++)
         {
           if (items[i] != (i + threadIdx.x * items_per_thread))
