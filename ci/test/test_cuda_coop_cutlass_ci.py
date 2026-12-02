@@ -192,6 +192,7 @@ gh() {
       '{path:".github/workflows/release-cuda-coop-cutlass.yml",event:"push",
         conclusion:"success",head_branch:$tag,head_sha:$sha,run_attempt:1}' ;;
     */commits/refs/tags/*) git rev-parse "${2#*/commits/}^{commit}" ;;
+    */git/ref/heads/*) git show-ref --verify --hash "refs/${2#*/git/ref/}" ;;
     */compare/*) local cmp=${2#*/compare/}; git merge-base "${cmp%...*}" "${cmp#*...}" ;;
     */attempts/1/jobs) jq -nc --arg sha "$DIGEST" \
       '{jobs:[{conclusion:"success", name:("Test CUTLASS wheel "+$sha+" on L4")}]}' ;;

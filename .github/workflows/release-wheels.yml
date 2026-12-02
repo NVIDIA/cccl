@@ -66,7 +66,8 @@ jobs:
           test "$(gh api "$repo/commits/refs/tags/$tag" --jq .sha)" = "$source_sha"
           main_base=$(gh api "$repo/compare/$source_sha...refs/heads/main" --jq .merge_base_commit.sha)
           if [[ "$main_base" != "$source_sha" ]]; then
-            test "$(gh api "$repo/compare/$source_sha...refs/heads/$release_branch" --jq .merge_base_commit.sha)" = "$source_sha"
+            branch_sha=$(gh api "$repo/git/ref/heads/$release_branch" --jq .object.sha)
+            test "$(gh api "$repo/compare/$source_sha...$branch_sha" --jq .merge_base_commit.sha)" = "$source_sha"
           fi
           attempt=$(jq -er .run_attempt <<< "$metadata")
           sha=$(gh api "$run/attempts/$attempt/jobs" | jq -er '
