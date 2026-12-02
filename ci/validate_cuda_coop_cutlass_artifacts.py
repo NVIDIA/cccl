@@ -93,8 +93,13 @@ def _metadata(content: bytes, version: str | None) -> None:
     if not required <= base.keys():
         raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
     expected = Requirement("nvidia-cutlass-dsl[cu13]>=4.9.0,<4.10")
-    compilers = [r for r in requirements if canonicalize_name(r.name) == expected.name]
-    if compilers != [expected]:
+    # Older packaging releases compare Requirement objects by identity.
+    compilers = [
+        (r.extras, r.specifier, r.marker, r.url)
+        for r in requirements
+        if canonicalize_name(r.name) == expected.name
+    ]
+    if compilers != [(expected.extras, expected.specifier, None, None)]:
         raise SystemExit(f"Expected CUTLASS dependency {expected}")
 
 
