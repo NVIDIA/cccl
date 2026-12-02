@@ -14,7 +14,6 @@ from cuda.stf._experimental import AccessMode  # noqa: E402
 from cuda.stf._experimental.interop.warp import (  # noqa: E402
     current_context,
     get_arg_warp,
-    release_graph_handles,
     scope,
     scope_token,
     token,
@@ -107,7 +106,6 @@ def _record_and_replay(frame, replays):
         wp.synchronize()
     finally:
         ctx.finalize()
-        release_graph_handles()
     return topo
 
 
@@ -331,7 +329,6 @@ def test_library_in_its_own_scope_forks_bit_identical():
         wp.synchronize()
         out[fork] = (float(e.v.numpy().sum()), float(forcing.numpy().sum()), topo)
         ctx.finalize()
-        release_graph_handles()
     assert out[False][:2] == out[True][:2]
     assert out[False][2] == (6, 6)
     assert out[True][2] == (6, 5)
@@ -462,7 +459,6 @@ def test_library_runs_from_a_scope_from_a_task_and_unrecorded():
                                 pass
                 g.launch()
             ctx.finalize()
-            release_graph_handles()
         assert current_context() is None
         wp.synchronize()
         return float(y.numpy()[0])
@@ -514,7 +510,6 @@ def test_scope_allocations_belong_to_the_level():
         )  # the fill is part of the recorded graph: every replay resets then scales
     keep.clear()  # Warp frees after the scope: ignored by the adapter
     ctx.finalize()
-    release_graph_handles()
 
 
 def test_scope_allocator_only_under_capture():
@@ -536,7 +531,33 @@ def test_scope_allocator_only_under_capture():
             wp.launch(scale, dim=n, inputs=[2.0, b])
         g.launch()
     ctx.finalize()
-    release_graph_handles()
     a.fill_(3.0)  # eager use after the scope: fine, Warp owns it
     wp.synchronize()
     assert a.numpy()[0] == 3.0
+
+
+def test_graph_handles_follow_the_context():
+    """The ``Graph`` handles Warp returns for captured tasks no longer own the
+    captured graph (it is STF's), and they go away with the context object:
+    there is nothing for the user to release."""
+    import gc
+
+    from cuda.stf._experimental.interop import warp as adapter
+
+    n = 16
+    x = wp.ones(n, dtype=float, device="cuda:0")
+    y = wp.zeros(n, dtype=float, device="cuda:0")
+    ctx = stf.stackable_context()
+    key = id(ctx)
+    with scope(ctx, launchable=True) as frame:
+        with warp_task(scope_token().rw()):
+            wp.launch(axpy, dim=n, inputs=[2.0, x, y])
+        frame.launch()
+        wp.synchronize()
+    handles = adapter._ctx_graph_handles[key]
+    assert handles and all(h.graph is None for h in handles)
+    ctx.finalize()
+    np.testing.assert_allclose(y.numpy(), 2.0)
+    del ctx, frame, handles
+    gc.collect()
+    assert key not in adapter._ctx_graph_handles

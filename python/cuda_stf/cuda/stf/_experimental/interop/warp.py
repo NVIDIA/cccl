@@ -55,8 +55,11 @@ pause the capture with ``cudaStreamEndCapture``, which CUDA accepts only on
 the capture's **origin** stream: task streams of a graph scope are origins,
 streams forked inside a Warp-owned capture are not, so the recording
 boundary is a graph scope. And ``wp.capture_end`` returns a ``Graph`` whose
-destructor destroys the captured ``cudaGraph_t``, which belongs to STF: the
-adapter keeps those handles alive until :func:`release_graph_handles`.
+destructor destroys the captured ``cudaGraph_t``. For a task that graph is
+STF's own (Warp created none: the capture is external), so the adapter takes
+the ``cudaGraph_t`` out of the handle, and keeps the handle, which retains
+the kernel modules the graph uses, for as long as the context object lives.
+There is nothing to release by hand.
 
 To look for a missing dependency, set ``CUDA_STF_WARP_SERIALIZE=1`` in the
 environment of the code that records: every ``read()`` dependency of a
@@ -74,6 +77,7 @@ from __future__ import annotations
 import contextlib
 import os
 import sys
+import weakref
 
 from .. import AccessMode as _AccessMode
 
@@ -82,7 +86,7 @@ _WARP_INSTALL_HINT = (
     "Install Warp or use ``ctx.task()`` directly for a raw task."
 )
 
-_graph_handles = []  # Graph objects from wp.capture_end inside tasks (see module docstring)
+_ctx_graph_handles = {}  # id(ctx) -> Graph objects from wp.capture_end inside its tasks (see module docstring)
 _scopes = []  # the open scopes, innermost last: [ctx, symbol, scope token or None]
 _open_tasks = []  # the warp_task blocks currently open (_Task), innermost last
 
@@ -131,6 +135,24 @@ def _import_warp():
 # ---------------------------------------------------------------------------
 
 _wp_stream_cache = {}
+
+
+def _keep_graph_handle(ctx, graph):
+    """Keep the ``Graph`` handle Warp returned for a task of ``ctx`` until
+    ``ctx`` is collected. The captured ``cudaGraph_t`` is STF's: it is taken
+    out of the handle first, so that Warp never destroys it."""
+    graph.graph = None
+    graph.graph_exec = None
+    key = id(ctx)
+    handles = _ctx_graph_handles.get(key)
+    if handles is None:
+        handles = _ctx_graph_handles[key] = []
+        try:
+            # dropped with the context object; no user call
+            weakref.finalize(ctx, _ctx_graph_handles.pop, key, None)
+        except TypeError:
+            pass  # a context-like object without weak references: kept for the process
+    handles.append(graph)
 
 
 def _device_cache_key(device):
@@ -589,7 +611,7 @@ class _Task:
         if self._captured:
             self._captured = False
             try:
-                _graph_handles.append(wp.capture_end(stream=self.stream))
+                _keep_graph_handle(self.ctx, wp.capture_end(stream=self.stream))
             except BaseException as e:  # noqa: BLE001
                 errors.append(e)
         if self._wp_scope is not None:
@@ -681,17 +703,10 @@ def _no_task(wp):
     yield wp.get_stream(), ()
 
 
-def release_graph_handles():
-    """Drop the Warp ``Graph`` handles kept alive by :func:`warp_task`. Call
-    only after every STF context that captured through them is finalized."""
-    _graph_handles.clear()
-
-
 __all__ = [
     "current_context",
     "current_task_symbol",
     "get_arg_warp",
-    "release_graph_handles",
     "scope",
     "scope_token",
     "token",
