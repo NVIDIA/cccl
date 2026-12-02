@@ -16,6 +16,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <tuple>
+
 using namespace cuda::experimental::stf;
 
 struct foo
