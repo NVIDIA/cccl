@@ -56,11 +56,13 @@ array. This kernel computes those offsets for every tile of 256 counts:
          :language: cpp
          :start-after: // tile-scan-kernel-begin
          :end-before: // tile-scan-kernel-end
+         :prepend: #include <cuda/coop/tile.cuh>
 
 Each block loads the tile at its own coordinate, scans it and stores the
-result at the same coordinate. The counts ``0, 1, 2, 3, 4, 0`` become the
-offsets ``0, 0, 1, 3, 6, 10``. A scan covers one tile, so the offsets of the
-next tile start again from zero.
+result at the same coordinate. The example fills ``counts`` with
+``0, 1, 2, 3, 4`` over and over, so the offsets begin ``0, 0, 1, 3, 6, 10``.
+A scan covers one tile, so the offsets of the next tile start again from
+zero.
 
 The other scans
 ---------------
@@ -89,14 +91,11 @@ receives as an argument:
          :end-before: // tile-scan-calls-end
          :dedent: 2
 
-* ``shifted`` holds the same offsets with ``first_offset`` added to each. A
-  whole array can be scanned this way, by starting each tile from the total of
-  the tiles before it.
+* ``shifted`` holds the same offsets with ``first_offset`` added to each.
 * ``running`` includes each position's own count.
 * ``largest`` is the largest count so far.
-* ``largest_before`` is the largest count before each position. An exclusive
-  scan with any operation other than addition needs the value to start from,
-  and here it is 0.
+* ``largest_before`` is the largest count before each position, starting
+  from 0.
 
 The result
 ----------
@@ -104,12 +103,37 @@ The result
 A scan returns a new tile with the shape and element type of its input. Every
 position holds a result, and the input keeps its values. The running result is
 computed in the same element type, so a tile of ``uint8`` values gives
-``uint8`` sums.
+``uint8`` sums. Choose an element type wide enough for the largest result.
 
-The tiles here hold 256 values. The lengths a scan accepts depend on the
-kernel's thread count: see ``value`` in the
-:ref:`Python reference <tile-python-scan>` or ``input`` in the
-:ref:`C++ reference <tile-cpp-scan>`.
+.. _tile-scan-shorter-tile:
+
+A shorter tile
+--------------
+
+The length of a scanned tile is a multiple of the number of threads in the
+kernel. With CUDA 13.5 that number is 128 unless the kernel carries a worker
+hint. One worker warp is 32 threads, so this kernel scans a tile of 32
+values:
+
+.. tab-set::
+   :sync-group: lang
+
+   .. tab-item:: Python
+      :sync: python
+
+      .. literalinclude:: ../../../python/cuda_coop_tile/examples/scan.py
+         :language: python
+         :start-after: # tile-scan-small-begin
+         :end-before: # tile-scan-small-end
+
+   .. tab-item:: C++
+      :sync: cpp
+
+      .. literalinclude:: ../../../tile/cpp/examples/primitives/scan.cu
+         :language: cpp
+         :start-after: // tile-scan-small-begin
+         :end-before: // tile-scan-small-end
+         :force:
 
 Python and C++
 --------------

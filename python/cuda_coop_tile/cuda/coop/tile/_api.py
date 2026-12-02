@@ -159,13 +159,14 @@ def scan(
     Parameters
     ----------
     value : Tile
-        A one-dimensional tile of ``N`` values, in any of the twelve element
-        types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the number of
-        threads in the kernel. With CUDA 13.5 a kernel has 128 threads, or
-        32 for each worker warp when it is declared with
-        ``num_worker_warps``. So a tile of 256 values needs no declaration,
-        a tile of 64 needs ``@ct.kernel(num_worker_warps=2)`` or ``1``, and
-        a tile of 32 needs ``@ct.kernel(num_worker_warps=1)``.
+        A one-dimensional tile of ``N`` values, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        number of threads in the kernel. With CUDA 13.5 a kernel has 128
+        threads unless it carries a worker hint:
+        ``@ct.kernel(num_worker_warps=W)`` gives it ``W`` warps of 32
+        threads. So a tile of 256 values needs no hint, a tile of 64 needs
+        ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile of 32
+        needs ``num_worker_warps=1``.
     mode : str, optional
         ``"exclusive"``, the default, or ``"inclusive"``. A Python string,
         fixed when the kernel is compiled.
@@ -179,10 +180,10 @@ def scan(
     initial_value : int, float or Tile, optional
         The value an exclusive scan starts from. It is the result at
         position 0, and every later result includes it: with ``"max"`` and
-        an initial value of 10, every result is at least 10. Addition starts
-        from zero when no starting value is given. Every other operation
-        needs ``initial_value`` or ``prefix_value``. Inclusive mode takes
-        ``None``.
+        an initial value of 10, every result is at least 10. An exclusive
+        sum starts from zero when no starting value is given. An exclusive
+        scan with any other operation needs ``initial_value`` or
+        ``prefix_value``. Leave ``initial_value`` out in inclusive mode.
     prefix_value : int, float or Tile, optional
         A value that comes before the first value of the tile. In exclusive
         mode it is the result at position 0, as ``initial_value`` is, and a
@@ -211,15 +212,19 @@ def scan(
     Notes
     -----
     Results are computed in the element type of ``value``. No wider type is
-    used along the way.
+    used along the way, so choose an element type wide enough for the
+    largest result.
 
     On a floating-point tile the last bits of a result can differ from a
     sequential loop, between ``"warp_scans"`` and the two raking algorithms,
-    and between kernels with different numbers of worker warps.
+    between kernels with different numbers of worker warps, and between
+    ``initial_value`` and ``prefix_value``.
 
-    A tile whose length does not fit the kernel's thread count stops
-    ``ct.launch`` with a ``CompilerExecutionError`` that says ``failed to
-    compile Tile IR program``. The message does not name the call.
+    A tile of fewer than 32 values is rejected when the kernel is compiled,
+    with a message that names the function. A longer tile whose length does
+    not fit the kernel's thread count stops ``ct.launch`` with a
+    ``CompilerExecutionError`` that says ``failed to compile Tile IR
+    program``, and that message does not name the call.
 
     See Also
     --------
@@ -263,8 +268,7 @@ def exclusive_scan(
     scan_op : str, optional
         The operation, ``"+"`` by default.
     initial_value : int, float or Tile, optional
-        The starting value. Addition starts from zero without one, and
-        every other operation needs it or ``prefix_value``.
+        The starting value.
     prefix_value : int, float or Tile, optional
         Another way to give the starting value. A call passes at most one
         of the two.

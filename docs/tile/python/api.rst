@@ -57,11 +57,11 @@ and the four other functions make some of the choices for you:
    * - ``scan``
      - ``mode``, exclusive by default
      - ``scan_op``, addition by default
-     - ``initial_value`` or ``prefix_value``
+     - As ``exclusive_scan`` or ``inclusive_scan``, by ``mode``
    * - ``exclusive_scan``
      - Exclusive
      - ``scan_op``, addition by default
-     - ``initial_value`` or ``prefix_value``
+     - Zero for addition, otherwise ``initial_value`` or ``prefix_value``
    * - ``inclusive_scan``
      - Inclusive
      - ``scan_op``, addition by default

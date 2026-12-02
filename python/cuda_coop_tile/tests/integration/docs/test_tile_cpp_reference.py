@@ -94,6 +94,28 @@ def test_every_documented_function_is_called_in_a_compiled_file() -> None:
     assert not uncalled, uncalled
 
 
+def test_converted_entries_show_declarations_from_the_header() -> None:
+    """A signature on the page is one the header declares, token for token.
+
+    Covers the sections rewritten so far. Add a label pair when a family's
+    entries are rewritten.
+    """
+    page = _PAGE.read_text(encoding="utf-8")
+    header = re.sub(
+        r"\[\[nodiscard\]\]|_CCCL_COOP_TILE_API|\binline\b",
+        "",
+        _public_header(),
+    )
+    header = re.sub(r"\s+", "", header)
+    sections = [(".. _tile-cpp-scan:", ".. _tile-cpp-reduce-declarations:")]
+    for first, last in sections:
+        body = page[page.index(first) : page.index(last)]
+        entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
+        assert entries, first
+        for entry in entries:
+            assert re.sub(r"\s+", "", entry) in header, entry
+
+
 def test_the_patterns_find_each_way_a_function_is_declared() -> None:
     header = _public_header()
     assert "exclusive_sum" in _DECLARED.findall(header)

@@ -104,6 +104,42 @@ def _rendered_from_docstrings() -> list[str]:
     return [name.strip() for name, _ in _directives(api, "autofunction")]
 
 
+def _documented_parameters(docstring: str) -> list[str]:
+    """Names in the docstring's Parameters section, in order."""
+    lines = docstring.splitlines()
+    start = lines.index("Parameters") + 2
+    names = []
+    for number in range(start, len(lines)):
+        line = lines[number]
+        following = lines[number + 1] if number + 1 < len(lines) else ""
+        if line and following and set(following) == {"-"}:
+            break
+        if line and not line.startswith(" ") and " : " in line:
+            names += [name.strip() for name in line.split(" : ")[0].split(",")]
+    return names
+
+
+def test_rendered_docstrings_document_the_parameters_of_the_signature():
+    tree = ast.parse(_read(TILE_SOURCE / "_api.py"))
+    functions = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+    for name in _rendered_from_docstrings():
+        arguments = functions[name].args
+        signature = [
+            argument.arg
+            for argument in (
+                *arguments.posonlyargs,
+                *arguments.args,
+                *arguments.kwonlyargs,
+            )
+        ]
+        documented = _documented_parameters(ast.get_docstring(functions[name]))
+        assert documented == signature, name
+
+
 def test_tile_sphinx_reference_documents_each_export_once():
     hand_written = _hand_written_signatures()
     rendered = _rendered_from_docstrings()
