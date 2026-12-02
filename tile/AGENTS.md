@@ -190,6 +190,9 @@ link the page that explains a Tile term with `:ref:`.
 - `docs/_static/coop-explorer.js` and `docs/_static/coop-load.css` also serve
   the `cuda.coop.cutlass` explorers. Check those pages after changing either
   file. Tile's own script is `docs/tile/_static/coop-tile.js`.
+- `docs/tile/_static/coop-tile-pages.css` is loaded on every page under
+  `docs/tile`. It keeps long names and wide figures inside a phone's width.
+  Give a figure that is wider than a phone `:figclass: tile-wide-figure`.
 
 ### API reference
 
