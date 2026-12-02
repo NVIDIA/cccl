@@ -26,8 +26,6 @@ import math
 from numbers import Integral, Real
 from typing import Any
 
-import numpy as np
-
 from cuda.coop.cutlass._planning import (
     Algorithm,
     ArgumentBinding,
@@ -53,6 +51,7 @@ from .._compiler import _rendering, _state, _types
 from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
 from .._thread_data import ThreadData, _make_rmem_tensor
 from .._thread_group import ThreadGroup
+from .._validation import _is_dtype_selector
 from ._load_store_layout import contiguous_layout_extent
 
 _ROOT_SCOPE = "cuda.coop.cutlass"
@@ -637,10 +636,13 @@ def provider_store(
             scope=_ROOT_SCOPE,
             resolve_type=_resolve_type,
         )
-        values = tuple(values)
     else:
         value_type = _resolve_type(value, feature="store")
         values = (value,)
+    values = tuple(
+        _types.as_provider_scalar(item, value_type, name="store value")
+        for item in values
+    )
     memory_type = _resolve_memory_type(
         destination, primitive_name="store", dtype=dtype
     )
@@ -1080,7 +1082,7 @@ def _resolve_memory_type(
     )
     if dtype is None:
         return memory_type
-    if not isinstance(dtype, (type, np.dtype)):
+    if not _is_dtype_selector(dtype):
         raise TypeError(
             f"{_ROOT_SCOPE}.{primitive_name} dtype must be a compile-time "
             "scalar type"
