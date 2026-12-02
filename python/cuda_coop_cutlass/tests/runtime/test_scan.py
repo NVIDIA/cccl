@@ -740,16 +740,13 @@ def test_register_aggregate(ssa):
     np.testing.assert_array_equal(preserved, source)
 
 
-@pytest.mark.parametrize("warp", (False, True), ids=("block", "logical-warp"))
-def test_final_cubin(tmp_path, warp):
-    """Check Scan inlining and shared-memory accesses in the linked kernel.
+@pytest.mark.parametrize("mode", ("block", "logical-warp", "warp-reduce"))
+def test_final_cubin(tmp_path, mode):
+    """Check scan and warp reduction results and their linked instructions.
 
-    After checking the prefix values, inspect the linked cubin for provider
-    symbols. Compiler synchronization and shuffle helper calls may remain.
-    Block scratch must use LDS/STS rather than generic LD/ST;
-    global input/output accesses may use LDG/STG. The logical-warp path must
-    contain no block barrier (BAR).
-    Resource reports are saved for inspection but have no assertions here.
+    Block scan communicates through shared memory. Logical-warp scan and
+    full-warp reduction must use no shared-memory loads or stores and no
+    block barriers. Global accesses and compiler shuffle helpers are allowed.
     """
 
     cuobjdump = find_nvidia_binary_utility("cuobjdump")
@@ -763,28 +760,39 @@ def test_final_cubin(tmp_path, warp):
         thread = cute.arch.thread_idx()[0]
         inputs = cute.make_tensor(source, cute.make_layout(_THREADS))
         outputs = cute.make_tensor(observed, cute.make_layout(_THREADS))
-        if cutlass.const_expr(warp):
-            group = coop.this_warp().group_by(8)
+        if cutlass.const_expr(mode == "warp-reduce"):
+            total = coop.sum(coop.this_warp(), inputs[thread])
+            if thread % 32 == 0:
+                outputs[thread] = total
         else:
-            group = coop.this_block()
-        outputs[thread] = coop.inclusive_sum(group, inputs[thread])
+            if cutlass.const_expr(mode == "logical-warp"):
+                group = coop.this_warp().group_by(8)
+            else:
+                group = coop.this_block()
+            outputs[thread] = coop.inclusive_sum(group, inputs[thread])
 
     @cute.jit
     def launch(source: cute.Pointer, observed: cute.Pointer):
         kernel(source, observed).launch(grid=1, block=_THREADS)
 
-    source = values_for(np.int32, _THREADS, shift=43)
+    dtype = np.float32 if mode == "warp-reduce" else np.int32
+    source = values_for(dtype, _THREADS, shift=43)
     observed = np.zeros_like(source)
     with device_array(source) as src, device_array(observed) as out:
         compiled = cute.compile[(KeepCUBIN, DumpDir(str(tmp_path)))](
             launch, src, out
         )
         compiled(src, out)
-    width = 8 if warp else _THREADS
-    expected = np.concatenate(
-        [row.cumsum(dtype=np.int32) for row in source.reshape(-1, width)]
-    )
-    np.testing.assert_array_equal(observed, expected)
+    if mode == "warp-reduce":
+        np.testing.assert_array_equal(
+            observed[::32], source.reshape(-1, 32).sum(axis=1)
+        )
+    else:
+        width = 8 if mode == "logical-warp" else _THREADS
+        expected = np.concatenate(
+            [row.cumsum(dtype=np.int32) for row in source.reshape(-1, width)]
+        )
+        np.testing.assert_array_equal(observed, expected)
     cubins = list(tmp_path.rglob("*.cubin"))
     assert cubins
     for cubin in cubins:
@@ -798,8 +806,8 @@ def test_final_cubin(tmp_path, warp):
         cubin.with_suffix(".resources").write_text(resources)
         assert "cuda_coop_cutlass_" not in sass
         assert re.search(r"\b(?:LD|ST)(?:\.[A-Z0-9_]+)*\b", sass) is None
-        if warp:
-            assert re.search(r"\bBAR(?:\.[A-Z0-9_]+)*\b", sass) is None
+        if mode != "block":
+            assert re.search(r"\b(?:BAR|LDS|STS)\b", sass) is None
         else:
             assert re.search(r"\bLDS(?:\.[A-Z0-9_]+)*\b", sass) is not None
             assert re.search(r"\bSTS(?:\.[A-Z0-9_]+)*\b", sass) is not None

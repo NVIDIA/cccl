@@ -59,5 +59,3 @@ from ._thread_group import (
 from ._thread_group import (
     this_warp as this_warp,
 )
-from ._typing import TempStorageLike as TempStorageLike
-from ._typing import ThreadDataLike as ThreadDataLike
