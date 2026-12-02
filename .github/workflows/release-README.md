@@ -84,6 +84,12 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 
 ### Build, stage and promote
 
+Before tagging a backport, verify that `release-wheels.yml` on `main`
+accepts the matching release branch. GitHub runs the tag builder from
+the tagged commit, so backport the reviewed `release-cuda-coop-cutlass.yml`
+to that branch and select a commit containing the release-branch ancestry
+check before creating the tag.
+
 1. Tag a reviewed commit on `main` or `cuda-coop-cutlass-X.Y.x` with
    `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`.
    For example, `cuda-coop-cutlass-v0.1.0rc1`, `cuda-coop-cutlass-v0.1.0`
