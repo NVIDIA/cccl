@@ -113,8 +113,8 @@ from ._typing import (
     BlockGroup,
     NumericScalar,
     ReadableThreadDataLike,
-    TempStorageLike,
 )
+from ._validation import _validate_temp_storage
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
 
@@ -138,8 +138,8 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
         raise NotImplementedError(
             "TopK supports only complete this_block() groups"
         )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("TopK temp_storage must be CUTLASS TempStorage")
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     keys = _snapshot_readable_payload(keys, name="keys", primitive=primitive)
     if values is not None:
         values = _snapshot_readable_payload(
@@ -174,7 +174,7 @@ def topk_min_keys(
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Select the smallest keys of a block's tile.
 
@@ -297,7 +297,7 @@ def topk_max_keys(
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Select the largest keys of a block's tile.
 
@@ -355,7 +355,7 @@ def topk_min_pairs(
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
     """Select the smallest keys of a block's tile, each with its value.
 
@@ -434,7 +434,7 @@ def topk_max_pairs(
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
     """Select the largest keys of a block's tile, each with its value.
 

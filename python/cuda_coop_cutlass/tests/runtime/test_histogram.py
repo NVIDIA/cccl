@@ -156,6 +156,7 @@ def _run(
                 algorithm=algorithm,
                 temp_storage=scratch,
             )
+            assert isinstance(counts[0], counter_type)
             for item in cutlass.range_constexpr(bins_per_thread):
                 outputs[block_index * projection + thread + item * threads] = (
                     counts[item]
@@ -275,6 +276,10 @@ def test_register_payloads(payload):
 
 def test_default_counter():
     _run(default_counter=True, counter_dtype=np.int32)
+
+
+def test_numpy_dtype_counter():
+    _run(counter_dtype=np.dtype(np.uint64))
 
 
 def test_alignment_minimum():

@@ -17,6 +17,7 @@
 
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__fwd/variant.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/type_traits>
@@ -889,6 +890,35 @@ public:
     };
   }
 
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  _CCCL_HOST_API bool allows_blocking_resources() const
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[](auto& self) {
+      return self.allows_blocking_resources();
+    };
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  _CCCL_HOST_API void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[allowed_by_receiver](auto& self) {
+      self.forward_blocking_resources(allowed_by_receiver);
+    };
+  }
+
+  //! Take the blocking resources of \p other (e.g. a scope that must not block) and merge them
+  //! into this context; the other resources stay in \p other.
+  _CCCL_HOST_API void import_blocking_resources_from(context& other)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    auto blocking = other.payload->*[](auto& self) {
+      return self.export_blocking_resources();
+    };
+    import_resources(::cuda::std::move(blocking));
+  }
+
   //! Take all resources from \p other (e.g. a nested context) and merge them into this context.
   //! \p other will have no resources after this call.
   _CCCL_HOST_API void import_resources_from(context& other)
@@ -928,6 +958,26 @@ public:
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
       self.set_allocator(mv(custom_allocator));
+    };
+  }
+
+  //! Allocate `size` bytes on `where` through one of the context's allocators
+  //! (see `backend_ctx_untyped::allocate`)
+  _CCCL_HOST_API void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[&](auto& self) {
+      return self.allocate(size, cached, where);
+    };
+  }
+
+  //! Return a block obtained from `allocate()` (see `backend_ctx_untyped::deallocate`)
+  _CCCL_HOST_API void
+  deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[&](auto& self) {
+      self.deallocate(ptr, size, cached, where);
     };
   }
 
@@ -1075,7 +1125,7 @@ public:
     {
       return *ctx;
     }
-    _CCCL_THROW(::std::runtime_error, "Payload does not hold graph_ctx");
+    _CCCL_THROW_STD(runtime_error, "Payload does not hold graph_ctx");
   }
 
   /**
