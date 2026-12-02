@@ -214,8 +214,7 @@ for it. A second kernel selects the final eight:
 
 * Each of a row's best eight scores is among the best eight of its own
   tile, so all of them are among the 32 candidates.
-* Both kernels carry a hint of four worker warps, which is the 128 threads
-  a kernel has without one. With 128 threads a TopK takes a tile whose
+* With the 128 threads a kernel has with no hint, a TopK takes a tile whose
   length is a multiple of 128, so the second kernel loads its 32 candidates
   into a tile of 128 with zero padding.
 * ``valid_items=partial_scores.shape[1]`` keeps the 96 padded positions out
