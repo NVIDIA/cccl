@@ -1,0 +1,78 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""
+host_launch callbacks and the GIL.
+
+CUDA runs a host_launch callback on a thread of its own, and a Python callback
+needs the GIL there. A CUDA call can wait for a running host function (stream
+creation does once enough streams are alive in the process), so a binding
+call that enters CUDA while it holds the GIL deadlocks against a callback that
+is waiting for the GIL.
+
+Each case runs in a child process: a regression is a deadlock, which must fail
+the test instead of hanging the session, and the number of streams alive in
+the process must not depend on the tests that ran before.
+"""
+
+import multiprocessing as mp
+
+import numpy as np
+import pytest
+
+# Skip if the compiled CUDASTF bindings are unavailable (e.g. Windows wheels).
+pytest.importorskip("cuda.stf._experimental._stf_bindings")
+import cuda.stf._experimental as stf  # noqa: E402
+
+# A stream context creates up to 4 streams; 20 live contexts are 80 streams,
+# more than one period (64) of the stream creations that wait for a running
+# host function.
+_NUM_CONTEXTS = 20
+_NUM_CALLBACKS = 5
+_TIMEOUT_S = 120
+
+
+def _host_launch_worker(context_type):
+    """Child-process body: many live contexts, each with queued callbacks."""
+    import faulthandler  # noqa: PLC0415
+
+    # Show where the child is stuck before the parent gives up on it.
+    faulthandler.dump_traceback_later(_TIMEOUT_S / 2)
+
+    def record(x, step, res):
+        res[step] = float(x.sum())
+
+    live = []
+    for _ in range(_NUM_CONTEXTS):
+        ctx = getattr(stf, context_type)()
+        lX = ctx.logical_data(np.ones(32, dtype=np.float64))
+        results = {}
+        for i in range(_NUM_CALLBACKS):
+            # The callback of this host_launch is likely still waiting for the
+            # GIL when the next call enters CUDA.
+            ctx.host_launch(lX.read(), fn=record, args=[i, results])
+        live.append((ctx, lX, results))
+
+    for ctx, lX, results in live:
+        ctx.finalize()
+        assert results == {i: 32.0 for i in range(_NUM_CALLBACKS)}
+
+
+@pytest.mark.parametrize("context_type", ["context", "stackable_context"])
+def test_host_launch_does_not_deadlock_on_the_gil(context_type):
+    """A host_launch that follows another must not hold the GIL inside CUDA."""
+    proc = mp.get_context("spawn").Process(
+        target=_host_launch_worker, args=(context_type,)
+    )
+    proc.start()
+    proc.join(timeout=_TIMEOUT_S)
+    if proc.is_alive():
+        proc.kill()
+        proc.join()
+        pytest.fail(
+            f"{context_type}: host_launch did not return within "
+            f"{_TIMEOUT_S} s (deadlock between the GIL and a CUDA call that "
+            "waits for the host_launch callback)"
+        )
+    assert proc.exitcode == 0, f"worker failed with exit code {proc.exitcode}"
