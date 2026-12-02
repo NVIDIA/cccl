@@ -33,8 +33,8 @@ A primitive takes the shape and the element type from the tile it is given,
 and both are fixed when the kernel is compiled. ``ct.load`` takes shapes whose
 extents are powers of two. The reductions take tiles of any rank. Every other
 primitive takes one-dimensional tiles whose length is a multiple of 32, and
-each entry gives the lengths it takes, which can depend on the number of
-threads in the kernel.
+each entry gives the lengths it takes, which can depend on the kernel's
+thread count.
 
 The compiler chooses the threads that run the kernel and provides the scratch
 space each call needs. Only the two exchanges pass a thread count,
@@ -51,16 +51,17 @@ compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 compiled.
 
 Options that hold a value of the tile, such as a scan's ``prefix_value``, can
-also be runtime values. Such an option takes one of three forms:
+also be runtime values, which the kernel computes or receives as an argument.
+Such an option takes one of three forms:
 
 * A Python number. It is checked when the kernel is compiled, and ``True`` and
   ``False`` are rejected. For a tile of integers it must be an integer that
   fits the element type, so ``1.0`` is rejected. For a floating-point tile it
   can be an integer or a float, and a finite number too large for the element
   type is rejected.
-* A runtime value, which the kernel computes or receives as an argument. It
-  is converted to the element type of the tile, and its value is not checked.
-* A tile of one element, converted the same way.
+* A runtime scalar. It is converted to the element type of the tile, and its
+  value is not checked.
+* A runtime tile of one element, converted the same way.
 
 Counts, distances and bit positions, such as ``valid_items``, ``k``,
 ``distance`` and ``begin_bit``, are integers: a Python integer, or a runtime

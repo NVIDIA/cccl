@@ -190,8 +190,8 @@ def scan(
         call passes at most one of the two. In inclusive mode the result at
         position 0 combines it with the first value.
 
-        Either starting value is a Python number, a runtime value or a
-        tile of one element.
+        Either starting value is a Python number, a runtime scalar or a
+        runtime tile of one element.
         :mod:`cuda.coop.tile` says how each form is checked and converted.
     algorithm : str, optional
         ``"raking"``, the default, ``"raking_memoize"`` or ``"warp_scans"``:
@@ -220,12 +220,11 @@ def scan(
     between kernels with different numbers of worker warps, and between
     ``initial_value`` and ``prefix_value``.
 
-    A tile of fewer than 32 values is rejected when the kernel is compiled,
-    with a message that says ``does not support tile size``. A tile of 32
-    values or more whose length is not a multiple of the kernel's thread
-    count stops ``ct.launch`` with a ``CompilerExecutionError`` that says
-    ``failed to compile Tile IR program``, and that message does not name
-    the call.
+    A tile whose length is not a multiple of 32 is rejected when the kernel
+    is compiled, with a message that says ``does not support tile size``. A
+    multiple of 32 that is not a multiple of the kernel's thread count stops
+    ``ct.launch`` with a ``CompilerExecutionError`` that says ``failed to
+    compile Tile IR program``, and that message does not name the call.
 
     See Also
     --------

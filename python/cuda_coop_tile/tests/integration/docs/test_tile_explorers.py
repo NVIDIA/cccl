@@ -228,10 +228,13 @@ def test_every_setting_has_a_complete_case(family: str) -> None:
                     if "e" in cell:
                         sentences.append(cell["e"])
             # A sentence is a value's accessible name, so no two are alike.
-            # Every cell carries its own, and the script's default is unused.
+            # Every drawn cell carries its own, and the script's default is
+            # unused. An empty position is None.
             assert len(set(sentences)) == len(sentences), key
             assert len(sentences) == sum(
-                len(cells) for cells in frame["cells"].values()
+                cell is not None
+                for cells in frame["cells"].values()
+                for cell in cells
             ), key
         for row in rows.values():
             if "addresses" in row:

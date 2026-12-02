@@ -511,9 +511,8 @@ def _tested_statements() -> set[str]:
     }
 
 
-def _documented_statements() -> dict[str, set[str]]:
-    """Map each public docstring to the primitive calls its examples make."""
-    documented = {}
+def _public_docstrings() -> dict[str, str | None]:
+    """The package docstring and the docstring of each public function."""
     package = ast.parse((_SOURCE_ROOT / "__init__.py").read_text("utf-8"))
     api = ast.parse((_SOURCE_ROOT / "_api.py").read_text("utf-8"))
     docstrings = {"cuda.coop.tile": ast.get_docstring(package)}
@@ -524,7 +523,13 @@ def _documented_statements() -> dict[str, set[str]]:
             if isinstance(node, ast.FunctionDef)
         }
     )
-    for name, text in docstrings.items():
+    return docstrings
+
+
+def _documented_statements() -> dict[str, set[str]]:
+    """Map each public docstring to the primitive calls its examples make."""
+    documented = {}
+    for name, text in _public_docstrings().items():
         documented[name] = {
             statement
             for block in _python_blocks(text or "")
@@ -615,23 +620,30 @@ def test_pages_quote_what_the_examples_print() -> None:
 
 
 def test_code_directives_name_a_known_language() -> None:
-    """Every code block names a language the other checks know about.
+    """Every code block is spelled the way the other checks read it.
 
-    The inline-code guard looks for ``cpp`` and ``python`` blocks. Another
-    spelling of either, or a block with no language, would slip past it.
+    The inline-code guard and the docstring guard look for ``code-block``
+    directives with ``cpp`` or ``python``. Another spelling of the directive
+    or of the language, or a block with no language, would slip past them.
     """
-    known = {"bash", "console", "cpp", "powershell", "python", "text"}
-    directive = re.compile(
-        r"^\s*\.\.\s+(?:code-block|code|sourcecode)::(.*)$", re.IGNORECASE
+    loose = re.compile(
+        r"^\s*\.\.\s+(?:code-block|code|sourcecode)\s*::", re.IGNORECASE
     )
+    on_pages = re.compile(
+        r"\s*\.\. code-block:: (?:bash|console|cpp|powershell|python|text)\s*"
+    )
+    in_docstrings = re.compile(r"\s*\.\. code-block:: python\s*")
     reports = []
     for page in _pages():
         name = page.relative_to(_DOCS_ROOT).as_posix()
         lines = page.read_text(encoding="utf-8").splitlines()
         for number, line in enumerate(lines, start=1):
-            match = directive.match(line)
-            if match and match[1].strip() not in known:
+            if loose.match(line) and not on_pages.fullmatch(line):
                 reports.append(f"{name}:{number}: {line.strip()}")
+    for name, text in sorted(_public_docstrings().items()):
+        for line in (text or "").splitlines():
+            if loose.match(line) and not in_docstrings.fullmatch(line):
+                reports.append(f"docstring of {name}: {line.strip()}")
     assert not reports, "\n".join(reports)
 
 
