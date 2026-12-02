@@ -367,8 +367,10 @@ class _ScopeAllocator:
     launched). Nothing is hoisted or retained by hand.
 
     Only allocations made while the current stream is capturing go to the
-    scope (the native hook of the Warp patch has the same rule); any other
-    allocation while the allocator is installed goes to Warp's own allocator.
+    scope (a Warp that also routes its native capture-time allocations to this
+    allocator, see ``serves_capture_allocations`` below, applies the same
+    rule); any other allocation while the allocator is installed goes to
+    Warp's own allocator.
 
     Lifetime rule: memory allocated under capture inside a scope belongs to
     that scope. When the scope exits, every allocation of the scope that Warp
