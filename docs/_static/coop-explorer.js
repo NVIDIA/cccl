@@ -76,6 +76,9 @@
       call.className = "coop-load-call";
       call.dataset.call = "";
       query(".coop-load-scroll").after(call);
+      // A Tile explorer changes its result without changing its status line,
+      // so the result is what a screen reader hears after a new setting.
+      query("[data-summary]").setAttribute("aria-live", "polite");
     }
 
     function algorithms() {
@@ -174,7 +177,9 @@
       }
       geometry = { width: Math.max(850, Math.max(...model.rows.map((row) => row.count)) * 42 + 40) };
       svg.replaceChildren();
-      svg.setAttribute("viewBox", `0 0 ${geometry.width} ${model.rows.length * 120 + 10}`);
+      // A group card that names its group below the cells is taller.
+      const margin = model.rows.some((row) => row.addresses && row.groups?.length) ? 18 : 10;
+      svg.setAttribute("viewBox", `0 0 ${geometry.width} ${model.rows.length * 120 + margin}`);
       svg.style.minWidth = `${geometry.width * 0.8}px`;
       svg.append(svg_element("title", { id: `${prefix}-title` }, definition.title));
       svg.append(svg_element("desc", { id: `${prefix}-description` }, model.detail));
