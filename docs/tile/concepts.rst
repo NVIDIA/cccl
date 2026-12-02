@@ -218,8 +218,8 @@ threads, so the call states that number:
 
 A worker hint on the kernel sets the count.
 :ref:`A shorter tile <tile-scan-shorter-tile>` on the Scan page shows one,
-and the composing guides for :doc:`Python <python/advanced>` and
-:doc:`C++ <cpp/advanced>` cover kernels with several calls.
+and :doc:`Composing Tile operations <composition>` covers kernels with
+several calls.
 
 .. _tile-concepts-rules:
 

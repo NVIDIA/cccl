@@ -109,12 +109,11 @@ compare those with a tolerance.
 From here, :doc:`Concepts </tile/concepts>` explains results and workers,
 the :doc:`primitives table </tile/primitives/index>` lists the nine
 families, the :doc:`API reference <api>` documents every function, and
-:doc:`Composing Tile operations <advanced>` covers worker hints and
-algorithms.
+:doc:`Composing Tile operations </tile/composition>` covers worker hints
+and algorithms.
 
 .. toctree::
    :hidden:
 
    installation
    api
-   advanced

@@ -141,8 +141,7 @@ a tile of 32 values:
 The lengths a scan takes are under ``value`` in the
 :ref:`Python reference <tile-python-scan>` and ``input`` in the
 :ref:`C++ reference <tile-cpp-scan>`.
-:doc:`Composing Tile operations </tile/python/advanced>` and
-:doc:`C++ algorithms and worker warps </tile/cpp/advanced>` cover the hint.
+:doc:`Composing Tile operations </tile/composition>` covers the hint.
 
 Python and C++
 --------------

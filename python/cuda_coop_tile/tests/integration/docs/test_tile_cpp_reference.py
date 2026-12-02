@@ -190,11 +190,9 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
     for label in rewritten:
         first = f".. _{label}:"
         start = page.index(first)
-        ends = [
-            page.find(marker, start + 1)
-            for marker in ("\n.. _tile-cpp-", "\n.. toctree::")
-        ]
-        body = page[start : min(end for end in ends if end != -1)]
+        # The last family's section runs to the end of the page.
+        end = page.find("\n.. _tile-cpp-", start + 1)
+        body = page[start : end if end != -1 else len(page)]
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
         assert entries, first
         # A directive holds one signature, so none goes unchecked.

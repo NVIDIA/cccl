@@ -68,6 +68,7 @@ Documentation
    cpp/index
    concepts
    primitives/index
+   composition
    faq
    glossary
    configuration

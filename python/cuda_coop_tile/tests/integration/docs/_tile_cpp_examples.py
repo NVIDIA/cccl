@@ -84,7 +84,7 @@ def loads(name, size, type_name="int"):
     )
 
 
-def consumer(block_list, inputs, outputs, *, prelude="", launch_count=1):
+def consumer(block_list, inputs, outputs, *, launch_count=1):
     """Wrap documented expressions in an executable kernel and host check.
 
     ``inputs`` maps each name to its C++ element type and host values.
@@ -104,7 +104,7 @@ def consumer(block_list, inputs, outputs, *, prelude="", launch_count=1):
     code += "\n".join(
         loads(name, len(values)) for name, (_, values) in inputs.items()
     )
-    code += prelude + "\n" + "\n".join(marked(block) for block in block_list)
+    code += "\n" + "\n".join(marked(block) for block in block_list)
     for name, count in outputs.items():
         code += (
             f"auto output_span_{name} = ct::tensor_span{{out_{name}, "
@@ -135,17 +135,6 @@ def consumer(block_list, inputs, outputs, *, prelude="", launch_count=1):
         '<< "\\n"; return 1; } }\n'
     )
     return code
-
-
-def prefix(values, op, seed, inclusive=False):
-    result = []
-    for value in values:
-        if not inclusive:
-            result.append(seed)
-        seed = op(seed, value)
-        if inclusive:
-            result.append(seed)
-    return result
 
 
 def primitive_case(name, block):
@@ -254,59 +243,6 @@ def rld_case(block):
     }
 
 
-def guide_case(found):
-    data = [-1 if i % 3 == 0 else 1 for i in range(256)]
-    inputs = {"input": ("int", data)}
-    expected = {
-        "prefixes": prefix(data, lambda a, b: a + b, 0),
-        "maximum": [max(data)] * 256,
-        "raking_sum": [sum(data)] * 256,
-        "blocked": [data[(i % 2) * 128 + i // 2] for i in range(256)],
-        "original": data,
-        "product": prefix(data, lambda a, b: a * b, 7),
-    }
-    return {
-        "name": "programming_policies",
-        "blocks": found,
-        "source": consumer(
-            found,
-            inputs,
-            {name: 256 for name in expected},
-            prelude="int initial_value = 7;",
-        ),
-        "inputs": inputs,
-        "expected": expected,
-        "pairs": [],
-        "sets": [],
-    }
-
-
-def worker_case(block):
-    data = [i % 13 - 6 for i in range(256)]
-    code = HEADER + marked(block) + "\nint main() { try {\n"
-    code += f"buffer<int> input(std::vector<int>{numbers(data)});\n"
-    code += """
-  buffer<int> output128(std::vector<int>(256, -7654321));
-  buffer<int> output256(std::vector<int>(256, -7654321));
-  worker_sum<4><<<1,1>>>(input.data, output128.data);
-  checked(cudaGetLastError()); checked(cudaDeviceSynchronize());
-  worker_sum<8><<<1,1>>>(input.data, output256.data);
-  checked(cudaGetLastError()); checked(cudaDeviceSynchronize());
-  output128.print("sum128"); output256.print("sum256");
-  return 0;
-} catch(const std::exception& e) { std::cerr << e.what() << "\\n"; return 1; } }
-"""
-    return {
-        "name": "programming_worker_warps",
-        "blocks": [block],
-        "source": code,
-        "inputs": {"input": ("int", data)},
-        "expected": {"sum128": [sum(data)] * 256, "sum256": [sum(data)] * 256},
-        "pairs": [],
-        "sets": [],
-    }
-
-
 def verify(case, stdout):
     if case.get("complete_program"):
         printed = stdout.splitlines()
@@ -377,9 +313,7 @@ def example_programs(repo):
     return sorted(examples.glob("*.cu")) + sorted(examples.glob("*/*.cu"))
 
 
-def documented_cases(
-    repo, docs, *, primitive_names=PAGE_EXAMPLES, include_guide=True
-):
+def documented_cases(repo, docs, *, primitive_names=PAGE_EXAMPLES):
     cases = []
     covered = set()
     exclusions = []
@@ -416,23 +350,6 @@ def documented_cases(
     assert len(cases) == len(primitive_names), (
         "every selected primitive needs a case"
     )
-    advanced = docs / "advanced.rst"
-    if include_guide:
-        found = blocks(advanced)
-        assert len(found) == 4, (
-            "all advanced guide C++ snippets must be covered"
-        )
-        workers = [
-            block
-            for block in found
-            if "__tile_global__ void worker_sum" in block["code"]
-        ]
-        assert len(workers) == 1
-        cases.append(
-            guide_case([block for block in found if block not in workers])
-        )
-        cases.append(worker_case(workers[0]))
-        covered.add(advanced.resolve())
 
     # The pages include these complete programs or offer them for download.
     programs = example_programs(repo)
@@ -450,8 +367,6 @@ def documented_cases(
         (docs / "primitives" / f"{name}.rst").resolve()
         for name in set(PAGE_EXAMPLES) - set(primitive_names)
     }
-    if not include_guide:
-        excluded_pages.add(advanced.resolve())
     reference = docs / "api.rst"
     if reference.is_file():
         exclusions.extend(
