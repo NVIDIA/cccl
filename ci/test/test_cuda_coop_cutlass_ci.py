@@ -134,7 +134,7 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
         (
             "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
             "cuda-pathfinder>=1.6.1; sys_platform == 'win32' and python_version >= '3.11'",
-            "dependency on win32",
+            "Unsupported marker for cuda-pathfinder",
         ),
         (
             "cuda-pathfinder>=1.6.1",
@@ -154,7 +154,26 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
         (
             "numpy",
             "numpy; sys_platform != 'win32' or python_version >= '3.11'",
-            "Missing standalone dependencies.*numpy",
+            "Unsupported marker for numpy",
+        ),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; sys_platform == 'win32' and python_version == '3.10'",
+            "Unsupported marker for cuda-pathfinder",
+        ),
+        (
+            None,
+            "numpy<2; platform_machine == 'aarch64'",
+            "Unsupported marker for numpy",
+        ),
+        (None, "packaging<1", "Multiple base requirements for packaging"),
+        ("numpy", "numpy; extra == 'test'", "Missing standalone dependencies.*numpy"),
+        (None, "cuda-pathfinder>=1.3.4; extra == 'test'", None),
+        (None, "numpy; extra == 'cu13'", None),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; os_name == 'nt'",
+            None,
         ),
     ],
 )
@@ -172,12 +191,15 @@ def test_artifact_requires_dependencies_on_both_platforms(
     ]
     metadata = "\n".join(fields)
     validator["_metadata"](metadata.encode(), None)
-    assert metadata.count(f"Requires-Dist: {dependency}") == 1
-    invalid = metadata.replace(
-        f"Requires-Dist: {dependency}", f"Requires-Dist: {replacement}"
-    )
-    with pytest.raises(SystemExit, match=error):
-        validator["_metadata"](invalid.encode(), None)
+    if dependency is None:
+        modified = metadata + f"\nRequires-Dist: {replacement}"
+    else:
+        assert metadata.count(f"Requires-Dist: {dependency}") == 1
+        modified = metadata.replace(
+            f"Requires-Dist: {dependency}", f"Requires-Dist: {replacement}"
+        )
+    with pytest.raises(SystemExit, match=error) if error else nullcontext():
+        validator["_metadata"](modified.encode(), None)
 
 
 @pytest.mark.parametrize(

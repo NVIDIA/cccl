@@ -22,6 +22,19 @@ from packaging.utils import canonicalize_name
 _PACKAGE = "cuda/coop/cutlass/"
 _HEADERS = _PACKAGE + "_headers/"
 _LICENSES = {"LICENSE", "cub/LICENSE.TXT", "libcudacxx/LICENSE.TXT", "thrust/LICENSE"}
+# Mandatory base dependencies may be unconditional or OS-wide. A supported
+# extra by itself contributes no requirement to the base install.
+_BASE_PLATFORMS = {
+    None: ("linux", "win32"),
+    Marker('sys_platform == "linux"'): ("linux",),
+    Marker('os_name == "posix"'): ("linux",),
+    Marker('platform_system == "Linux"'): ("linux",),
+    Marker('sys_platform == "win32"'): ("win32",),
+    Marker('os_name == "nt"'): ("win32",),
+    Marker('platform_system == "Windows"'): ("win32",),
+    Marker('extra == "cu13"'): (),
+    Marker('extra == "test"'): (),
+}
 _REQUIRED = (
     {
         _PACKAGE + name
@@ -78,48 +91,13 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
-    for platform, os_name, system, floor in (
-        ("linux", "posix", "Linux", "1.2.3"),
-        ("win32", "nt", "Windows", "1.6.1"),
-    ):
-        environment = {
-            "extra": "",
-            "sys_platform": platform,
-            "os_name": os_name,
-            "platform_system": system,
-        }
-        _base_dependencies(requirements, environment, floor)
+    for platform, floor in (("linux", "1.2.3"), ("win32", "1.6.1")):
+        _base_dependencies(requirements, platform, floor)
 
 
 def _base_dependencies(
-    requirements: list[Requirement], environment: dict[str, str], floor: str
+    requirements: list[Requirement], platform: str, floor: str
 ) -> None:
-    active = [
-        r for r in requirements if r.marker is None or r.marker.evaluate(environment)
-    ]
-    if sum(canonicalize_name(r.name) == "nvidia-cutlass-dsl" for r in active) != 1:
-        raise SystemExit("Expected one base nvidia-cutlass-dsl requirement")
-    pathfinder = [r for r in active if canonicalize_name(r.name) == "cuda-pathfinder"]
-    platform_markers = {
-        Marker(f'{key} == "{value}"')
-        for key, value in environment.items()
-        if key != "extra"
-    }
-    # Host-specific requirements cannot establish a dependency for every
-    # supported Python version and architecture on the target OS.
-    platform_wide = [
-        r for r in active if r.marker is None or r.marker in platform_markers
-    ]
-    minimum = Specifier(f">={floor}")
-    declares_floor = any(
-        canonicalize_name(r.name) == "cuda-pathfinder" and minimum in set(r.specifier)
-        for r in platform_wide
-    )
-    if not declares_floor or any(floor not in r.specifier for r in pathfinder):
-        raise SystemExit(
-            f"cuda-pathfinder dependency on {environment['sys_platform']} must require >={floor}"
-        )
-    base = {canonicalize_name(r.name): r for r in platform_wide}
     required = {
         "nvidia-cutlass-dsl",
         "cuda-bindings",
@@ -129,6 +107,28 @@ def _base_dependencies(
         "packaging",
         "typing-extensions",
     }
+    base = {}
+    pathfinder = []
+    for requirement in requirements:
+        name = canonicalize_name(requirement.name)
+        if name not in required:
+            continue
+        if requirement.marker not in _BASE_PLATFORMS:
+            raise SystemExit(f"Unsupported marker for {name}: {requirement.marker}")
+        if platform not in _BASE_PLATFORMS[requirement.marker]:
+            continue
+        if name == "cuda-pathfinder":
+            pathfinder.append(requirement.specifier)
+        elif name in base:
+            raise SystemExit(f"Multiple base requirements for {name} on {platform}")
+        base[name] = requirement
+    minimum = Specifier(f">={floor}")
+    if not any(minimum in set(specs) for specs in pathfinder) or any(
+        floor not in specs for specs in pathfinder
+    ):
+        raise SystemExit(
+            f"cuda-pathfinder dependency on {platform} must require >={floor}"
+        )
     if not required <= base.keys():
         raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
     compiler = base["nvidia-cutlass-dsl"].specifier
