@@ -312,17 +312,20 @@ def _show_public_tile_type(app, what, name, obj, options, signature, return_anno
     """Print the cuTile tile type by its public name in signatures.
 
     cuda.coop.tile imports the type from a private cuTile module, and the
-    mocked import prints that path where an annotation is a union.
+    mocked import prints that path where an annotation is a union. Inside a
+    tuple or a union, the alias above prints as its forward reference.
     """
     if not name.startswith("cuda.coop.tile."):
         return None
-    private = "cuda.tile._stub.Tile"
-    return (
-        signature.replace(private, "Tile") if signature else signature,
-        return_annotation.replace(private, "Tile")
-        if return_annotation
-        else return_annotation,
-    )
+
+    def public(text):
+        if not text:
+            return text
+        for private in ("cuda.tile._stub.Tile", "TypeAliasForwardRef('Tile')"):
+            text = text.replace(private, "Tile")
+        return text
+
+    return public(signature), public(return_annotation)
 
 
 def setup(app):
