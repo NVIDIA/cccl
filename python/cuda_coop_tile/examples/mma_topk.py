@@ -9,9 +9,9 @@ columns. Each MMA CTA keeps eight candidates per output row. A second kernel
 selects the final eight from 4 * 8 candidates, without materializing the full
 GEMM output.
 
-Both kernels use four worker warps. The merge loads the 32 stored candidates
-into a 128-element Tile with zero padding. Its runtime valid count comes from
-the intermediate array width, so the padded entries are excluded from TopK.
+The merge loads the 32 stored candidates into a 128-element Tile with zero
+padding. Its runtime valid count comes from the intermediate array width, so
+the padded entries are excluded from TopK.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ CANDIDATES_PER_ROW = COLUMN_TILES * TOPK
 MERGE_TILE_ITEMS = 128
 
 
-@ct.kernel(num_worker_warps=4)
+@ct.kernel
 def mma_local_topk_kernel(a_array, b_array, partial_scores, partial_columns):
     tile_m = ct.bid(0)
     tile_n = ct.bid(1)
@@ -80,7 +80,7 @@ def mma_local_topk_kernel(a_array, b_array, partial_scores, partial_columns):
         )
 
 
-@ct.kernel(num_worker_warps=4)
+@ct.kernel
 def merge_row_candidates_kernel(
     partial_scores,
     partial_columns,
