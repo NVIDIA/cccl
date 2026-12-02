@@ -5,7 +5,7 @@
 
 #include <cub/config.cuh>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,9 +24,8 @@
 #include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/ilog.h>
+#include <cuda/__cmath/min_max.h>
 #include <cuda/__cmath/pow2.h>
-#include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__numeric/midpoint.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -88,32 +87,34 @@ template <int BlockThreads, int ItemsPerThread, bool UseWarpPairs = false>
 struct block_merge_layout
 {
   static_assert(BlockThreads > 0 && BlockThreads <= 1024);
-  static_assert(ItemsPerThread > 0 && ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / BlockThreads - 2,
-                "Tile size and per-thread merge slack must fit in int");
+  static_assert(ItemsPerThread > 0 && ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() - 2,
+                "Per-thread merge capacity must fit in int");
+  static_assert(ItemsPerThread <= ((::cuda::std::numeric_limits<int>::max)() - 1) / BlockThreads,
+                "Tile storage including the slack key must fit in int");
 
   static constexpr unsigned tile_size = BlockThreads * ItemsPerThread;
   static constexpr unsigned warps     = BlockThreads / warp_threads;
   static constexpr bool full_warps    = BlockThreads % warp_threads == 0 && ::cuda::is_power_of_two(warps);
   static constexpr int log_warps      = ::cuda::ilog2(warps > 0 ? warps : 1);
 
-  [[nodiscard]] _CCCL_DEVICE_API static block_merge_window thread_window(unsigned int tid, int total)
+  [[nodiscard]] _CCCL_DEVICE_API static block_merge_window thread_window(const unsigned tid, const int total)
   {
     _CCCL_ASSERT(tid < BlockThreads && total >= 0 && static_cast<unsigned>(total) <= tile_size,
                  "Thread and live count must be within the tile");
     _CCCL_ASSUME(tid < BlockThreads && total >= 0 && static_cast<unsigned>(total) <= tile_size);
 
     const int begin = static_cast<int>(tid * ItemsPerThread);
-    const int end   = (::cuda::std::min) (begin + ItemsPerThread, total);
+    const int end   = ::cuda::min(begin + ItemsPerThread, total);
 
-    return {begin, (::cuda::std::max) (begin, end)};
+    return {begin, ::cuda::max(begin, end)};
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static bool use_pairs(int runs)
+  [[nodiscard]] _CCCL_DEVICE_API static bool use_pairs(const int runs)
   {
-    return UseWarpPairs && full_warps && ::cuda::is_power_of_two(runs) && static_cast<unsigned int>(runs) <= 2 * warps;
+    return UseWarpPairs && full_warps && ::cuda::is_power_of_two(runs) && static_cast<unsigned>(runs) <= 2 * warps;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static int effective_runs(int runs)
+  [[nodiscard]] _CCCL_DEVICE_API static int effective_runs(const int runs)
   {
     _CCCL_ASSERT(runs >= 1 && runs <= 32, "Run count must be between 1 and 32");
     _CCCL_ASSUME(runs >= 1 && runs <= 32);
@@ -126,32 +127,37 @@ struct block_merge_layout
     const int padded = ::cuda::next_power_of_two(runs);
     // A lone unmatched run does not benefit from padding.
     const bool pad = UseWarpPairs && full_warps && !::cuda::is_power_of_two(runs) && !::cuda::is_power_of_two(runs - 1)
-                  && static_cast<unsigned int>(padded) <= 2 * warps;
+                  && static_cast<unsigned>(padded) <= 2 * warps;
     return pad ? padded : runs;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static int pair_thread_log(int log_runs, int round)
+  [[nodiscard]] _CCCL_DEVICE_API static int pair_thread_log(const int log_runs, const int round)
   {
     return log_warps - (log_runs - round - 1) + 5;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair pair_bounds(const int* offsets, int runs, int pair, int span)
+  [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair
+  pair_bounds(const int* offsets, const int runs, const int pair, const int span)
   {
     const int begin = 2 * pair * span;
 
-    return {offsets[(::cuda::std::min) (begin, runs)],
-            offsets[(::cuda::std::min) (begin + span, runs)],
-            offsets[(::cuda::std::min) (begin + 2 * span, runs)]};
+    return {offsets[::cuda::min(begin, runs)],
+            offsets[::cuda::min(begin + span, runs)],
+            offsets[::cuda::min(begin + 2 * span, runs)]};
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair find_pair(int position, const int* offsets, int runs, int span)
+  [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair
+  find_pair(const int position, const int* offsets, const int runs, const int span)
   {
-    const int live = (runs + span - 1) / span;
-    int lo         = 0;
-    int hi         = (live + 1) / 2;
+    const unsigned span_size = static_cast<unsigned>(span);
+    const unsigned live      = (static_cast<unsigned>(runs) + span_size - 1u) / span_size;
+    int lo                   = 0;
+    int hi                   = static_cast<int>((live + 1u) / 2u);
 
     while (hi - lo > 1)
     {
+      _CCCL_ASSERT(lo <= hi, "Pair search bounds must be ordered");
+      _CCCL_ASSUME(lo <= hi);
       const int mid = ::cuda::std::midpoint(lo, hi);
       if (offsets[mid * 2 * span] <= position)
       {
@@ -169,30 +175,33 @@ struct block_merge_layout
   // cooperating as an input. Merge windows are determined by forcing an odd IPT
   // to minimize bank conflicts. Tail end of threads may receive less or 0 items
   // to force this odd-alignment.
-  [[nodiscard]] _CCCL_DEVICE_API static block_merge_window pair_window(int count, int log_threads, int lane)
+  [[nodiscard]] _CCCL_DEVICE_API static block_merge_window
+  pair_window(const int count, const int log_threads, const int lane)
   {
     _CCCL_ASSERT(count >= 0 && static_cast<unsigned>(count) <= tile_size, "Pair count must fit within the tile");
     _CCCL_ASSERT(log_threads >= 0 && log_threads <= log_warps + 5, "Pair thread count must fit within the block");
     _CCCL_ASSUME(count >= 0 && static_cast<unsigned>(count) <= tile_size);
     _CCCL_ASSUME(log_threads >= 0 && log_threads <= log_warps + 5);
-    _CCCL_ASSERT(lane >= 0 && lane < (1 << log_threads), "Lane must be within the pair thread group");
-    _CCCL_ASSUME(lane >= 0 && lane < (1 << log_threads));
+    const int threads = 1 << log_threads;
+    _CCCL_ASSERT(lane >= 0 && lane < threads, "Lane must be within the pair thread group");
+    _CCCL_ASSUME(lane >= 0 && lane < threads);
 
     constexpr int items = ItemsPerThread;
-    const int threads   = 1 << log_threads;
 
     if (count <= items * threads)
     {
-      const int begin = (::cuda::std::min) (items * lane, count);
+      const int begin = ::cuda::min(items * lane, count);
 
-      return {begin, (::cuda::std::min) (begin + items, count)};
+      return {begin, ::cuda::min(begin + items, count)};
     }
 
-    const int stride    = count <= (items + 1) * threads ? items : ((count / threads) - 1) | 1;
-    const int remainder = count - stride * threads;
-    const int pairs     = remainder / 2;
-    const int odd       = remainder % 2;
-    const int begin     = stride * lane + 2 * (::cuda::std::min) (lane, pairs) + (lane > pairs ? odd : 0);
+    const unsigned quotient = static_cast<unsigned>(count) >> log_threads;
+    const int odd_stride    = static_cast<int>((quotient - 1u) | 1u);
+    const int stride        = items % 2 == 0 && count <= (items + 1) * threads ? items : odd_stride;
+    const int remainder     = count - stride * threads;
+    const int pairs         = static_cast<int>(static_cast<unsigned>(remainder) / 2u);
+    const int odd           = static_cast<int>(static_cast<unsigned>(remainder) % 2u);
+    const int begin         = stride * lane + 2 * ::cuda::min(lane, pairs) + (lane > pairs ? odd : 0);
 
     return {begin, begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0))};
   }
@@ -212,13 +221,19 @@ class block_merge_cursor
   KeyT key2;
   CompareOp compare_op;
 
+  [[nodiscard]] _CCCL_DEVICE_API static int
+  first_run_index(const KeyT* tile, const block_merge_pair pair, const int diagonal, CompareOp compare)
+  {
+    return pair.begin
+         + _CUB::MergePath(
+             tile + pair.begin, tile + pair.middle, pair.middle - pair.begin, pair.end - pair.middle, diagonal, compare);
+  }
+
 public:
-  _CCCL_DEVICE_API block_merge_cursor(const KeyT* tile, block_merge_pair pair, int diagonal, CompareOp compare)
+  _CCCL_DEVICE_API
+  block_merge_cursor(const KeyT* tile, const block_merge_pair pair, const int diagonal, CompareOp compare)
       : keys(tile)
-      , index1(
-          pair.begin
-          + _CUB::MergePath(
-            tile + pair.begin, tile + pair.middle, pair.middle - pair.begin, pair.end - pair.middle, diagonal, compare))
+      , index1(block_merge_cursor::first_run_index(tile, pair, diagonal, compare))
       , index2(pair.middle + (diagonal - (index1 - pair.begin)))
       , end1(pair.middle)
       , end2(pair.end)
@@ -253,7 +268,7 @@ struct block_merge_policy
   using layout_t _CCCL_NODEBUG = _CUB::detail::block_merge_layout<BlockThreads, ItemsPerThread, UseWarpPairs>;
   using window_t _CCCL_NODEBUG = _CUB::detail::block_merge_window;
 
-  static constexpr unsigned items_per_thread = ItemsPerThread;
+  static constexpr int items_per_thread = ItemsPerThread;
 
   template <int Slots>
   using storage_t _CCCL_NODEBUG = _CUB::detail::block_merge_storage<KeyT, Slots>;
@@ -262,13 +277,13 @@ struct block_merge_policy
   using cursor_t _CCCL_NODEBUG = _CUB::detail::block_merge_cursor<KeyT, CompareOp>;
 
   template <int Items>
-  _CCCL_DEVICE_API static void load(const KeyT* keys, unsigned int tid, int total, KeyT (&out)[Items])
+  _CCCL_DEVICE_API static void load(const KeyT* keys, const unsigned tid, const int total, KeyT (&out)[Items])
   {
     _CUB::LoadDirectBlocked(static_cast<int>(tid), keys, out, total, KeyT{});
   }
 
   template <int Items>
-  _CCCL_DEVICE_API static void store(KeyT* keys, block_merge_window window, KeyT (&items)[Items])
+  _CCCL_DEVICE_API static void store(KeyT* keys, const block_merge_window window, KeyT (&items)[Items])
   {
     _CUB::StoreDirectBlocked(0, keys + window.begin, items, window.end - window.begin);
   }
@@ -295,10 +310,6 @@ struct block_merge_policy
 //!
 //! @endrst
 //!
-//! Example with sixteen shared-memory runs and blocked register output:
-//!
-//! @snippet catch2_test_block_merge_api.cu block-merge-example
-//!
 //! @tparam KeyT Key type.
 //! @tparam BlockDimX X dimension of the block.
 //! @tparam ItemsPerThread Maximum number of output keys per thread.
@@ -322,8 +333,8 @@ private:
   static_assert(block_threads <= 1024);
   static_assert(ItemsPerThread > 0);
   static_assert(MaxRuns >= 1 && MaxRuns <= 32);
-  static_assert(ItemsPerThread <= static_cast<unsigned int>((::cuda::std::numeric_limits<int>::max)())
-                                    / (::cuda::std::max) (1u, block_threads),
+  static_assert(ItemsPerThread
+                  <= static_cast<unsigned>((::cuda::std::numeric_limits<int>::max)()) / ::cuda::max(1u, block_threads),
                 "Tile size must fit in the int run offsets");
 
   using merge_policy_t _CCCL_NODEBUG    = _CUB::detail::block_merge_policy<KeyT, block_threads, ItemsPerThread>;
@@ -337,7 +348,7 @@ private:
 
   // Shared storage reference and linear thread ID.
   temp_storage_t& temp_storage;
-  const unsigned int linear_tid;
+  const unsigned linear_tid = _CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
 
   [[nodiscard]] _CCCL_DEVICE_API static temp_storage_t& private_storage()
   {
@@ -355,20 +366,18 @@ public:
   //! @brief Constructs the collective with internally allocated shared storage.
   _CCCL_DEVICE_API BlockMerge()
       : temp_storage(BlockMerge::private_storage())
-      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @brief Constructs the collective using caller-provided shared storage.
   _CCCL_DEVICE_API explicit BlockMerge(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
   //! @name Collective merge operations
   //! @{
 
-  //! @brief Returns blocked register output. Ranks outside the live prefix are value-initialized.
+  //! @brief Returns consecutive output keys per thread, value-initializing unused register entries.
   //! @param[in,out] keys Shared key buffer, including one initialized slack key after the live prefix.
   //! @param[in] offsets Shared run boundaries.
   //! @param[in] num_runs Number of sorted runs.

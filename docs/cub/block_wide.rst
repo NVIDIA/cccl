@@ -25,3 +25,15 @@ CUB block-level algorithms are specialized for execution by threads in the same 
 * :cpp:struct:`cub::BlockScan` computes a prefix scan of items partitioned across a CUDA thread block
 * :cpp:struct:`cub::BlockShuffle` shifts items partitioned across a CUDA thread block
 * :cpp:class:`cub::BlockStore` stores items partitioned across a CUDA thread block to a linear segment of memory
+
+BlockMerge example
+------------------
+
+The following example merges sixteen sorted runs in shared memory and returns
+each thread's consecutive output keys in registers. The example is compiled and
+checked by the BlockMerge API test.
+
+.. literalinclude:: ../../cub/test/catch2_test_block_merge_api.cu
+   :language: c++
+   :start-after: [block-merge-example]
+   :end-before: [block-merge-example]

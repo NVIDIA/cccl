@@ -5,7 +5,7 @@
 
 #include <cub/config.cuh>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,7 +16,8 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
-#include <cuda/std/__algorithm/min.h>
+#include <cuda/__cmath/min_max.h>
+#include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -31,33 +32,33 @@ class block_merge_ping_pong
   template <typename CompareOp>
   using cursor_t _CCCL_NODEBUG = typename MergePolicy::template cursor_t<CompareOp>;
 
-  static constexpr unsigned items_per_thread = MergePolicy::items_per_thread;
+  static constexpr int items_per_thread = MergePolicy::items_per_thread;
 
 public:
   using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<layout_t::tile_size + 1>;
 
 private:
   storage_t& temp_storage;
-  const unsigned int linear_tid;
+  const unsigned linear_tid;
 
   template <typename CompareOp>
   _CCCL_DEVICE_API void merge_pair(
     const key_t* input,
     key_t* output,
     const int* offsets,
-    int runs,
-    int span,
-    int round,
-    int log_runs,
+    const int runs,
+    const int span,
+    const int round,
+    const int log_runs,
     CompareOp compare_op)
   {
-    const int log_threads = layout_t::pair_thread_log(log_runs, round);
-    const int threads     = 1 << log_threads;
-    const int pair_id     = static_cast<int>(linear_tid) / threads;
-    const int lane        = static_cast<int>(linear_tid) % threads;
-    const auto pair       = layout_t::pair_bounds(offsets, runs, pair_id, span);
-    const auto window     = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
-    const int count       = window.end - window.begin;
+    const int log_threads  = layout_t::pair_thread_log(log_runs, round);
+    const unsigned threads = 1u << log_threads;
+    const int pair_id      = static_cast<int>(linear_tid / threads);
+    const int lane         = static_cast<int>(linear_tid % threads);
+    const auto pair        = layout_t::pair_bounds(offsets, runs, pair_id, span);
+    const auto window      = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
+    const int count        = window.end - window.begin;
 
     if (count == 0)
     {
@@ -65,7 +66,7 @@ private:
     }
 
     cursor_t<CompareOp> cursor(input, pair, window.begin, compare_op);
-    constexpr int capacity = static_cast<int>(items_per_thread) + 2;
+    constexpr int capacity = items_per_thread + 2;
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < capacity; ++item)
@@ -84,20 +85,26 @@ private:
 
   template <typename CompareOp>
   _CCCL_DEVICE_API void merge_thread(
-    const key_t* input, key_t* output, const int* offsets, int runs, int span, window_t window, CompareOp compare_op)
+    const key_t* input,
+    key_t* output,
+    const int* offsets,
+    const int runs,
+    const int span,
+    const window_t window,
+    CompareOp compare_op)
   {
     int position = window.begin;
 
     while (position < window.end)
     {
       const auto pair = layout_t::find_pair(position, offsets, runs, span);
-      const int count = (::cuda::std::min) (window.end, pair.end) - position;
+      const int count = ::cuda::min(window.end, pair.end) - position;
       cursor_t<CompareOp> cursor(input, pair, position - pair.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (unsigned int item = 0; item < items_per_thread; ++item)
+      for (int item = 0; item < items_per_thread; ++item)
       {
-        if (static_cast<int>(item) < count)
+        if (item < count)
         {
           output[position + item] = cursor.next();
         }
@@ -107,14 +114,14 @@ private:
   }
 
 public:
-  _CCCL_DEVICE_API block_merge_ping_pong(storage_t& temp_storage, unsigned int tid)
+  _CCCL_DEVICE_API block_merge_ping_pong(storage_t& temp_storage, const unsigned tid)
       : temp_storage(temp_storage)
       , linear_tid(tid)
   {}
 
   template <typename CompareOp>
   [[nodiscard]] _CCCL_DEVICE_API const key_t*
-  merge_to_shared(key_t* keys, const int* offsets, int runs, CompareOp compare_op)
+  merge_to_shared(key_t* keys, const int* offsets, const int runs, CompareOp compare_op)
   {
     const int total     = offsets[runs];
     const int effective = layout_t::effective_runs(runs);
@@ -132,26 +139,24 @@ public:
     {
       if (paired)
       {
-        this->merge_pair(input, output, offsets, runs, span, round, log_runs, compare_op);
+        merge_pair(input, output, offsets, runs, span, round, log_runs, compare_op);
       }
       else
       {
-        this->merge_thread(input, output, offsets, runs, span, window, compare_op);
+        merge_thread(input, output, offsets, runs, span, window, compare_op);
       }
       // All reads from input and writes to output finish before exchanging them.
-      ::__syncthreads();
-      key_t* previous = input;
-      input           = output;
-      output          = previous;
+      __syncthreads();
+      ::cuda::std::swap(input, output);
     }
     return input;
   }
 
   template <typename CompareOp>
   _CCCL_DEVICE_API void
-  merge(key_t* keys, const int* offsets, int runs, key_t (&out)[items_per_thread], CompareOp compare_op)
+  merge(key_t* keys, const int* offsets, const int runs, key_t (&out)[items_per_thread], CompareOp compare_op)
   {
-    const key_t* result = this->merge_to_shared(keys, offsets, runs, compare_op);
+    const key_t* result = merge_to_shared(keys, offsets, runs, compare_op);
 
     MergePolicy::load(result, linear_tid, offsets[runs], out);
   }

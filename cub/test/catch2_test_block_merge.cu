@@ -8,6 +8,9 @@
 #include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
 
+#include <cuda/cmath>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
@@ -408,3 +411,171 @@ CUB_TEST("BlockMerge merges already ordered runs", "[block][merge]", CUB_SMALL, 
 
   check_runs<type, test_geometry_t, algorithm>(input, boundaries, descending, shared_output, private_storage);
 }
+
+#if GEOMETRY == 0
+
+template <int Items>
+_CCCL_KERNEL_ATTRIBUTES void pair_windows(cub::detail::block_merge_window* windows)
+{
+  using layout    = cub::detail::block_merge_layout<256, Items, true>;
+  const int count = static_cast<int>(blockIdx.x);
+  const int lane  = static_cast<int>(threadIdx.x);
+  for (int log_threads = 0; log_threads <= 8; ++log_threads)
+  {
+    const int threads = 1 << log_threads;
+    if (lane < threads)
+    {
+      windows[count * 511 + threads - 1 + lane] = layout::pair_window(count, log_threads, lane);
+    }
+  }
+}
+
+CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
+         "[block][merge][layout]",
+         CUB_SMALL,
+         c2h::enum_type_list<int, 3, 4>)
+{
+  constexpr int items    = c2h::get<0, TestType>::value;
+  constexpr int capacity = 256 * items;
+  c2h::device_vector<cub::detail::block_merge_window> actual((capacity + 1) * 511);
+  pair_windows<items><<<capacity + 1, 256>>>(thrust::raw_pointer_cast(actual.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  const c2h::host_vector<cub::detail::block_merge_window> windows = actual;
+  for (int count = 0; count <= capacity; ++count)
+  {
+    for (int log_threads = 0; log_threads <= 8; ++log_threads)
+    {
+      const int threads = 1 << log_threads;
+      int previous_end  = 0;
+      for (int lane = 0; lane < threads; ++lane)
+      {
+        const auto window = windows[count * 511 + threads - 1 + lane];
+        int begin;
+        int end;
+        if (count <= items * threads)
+        {
+          begin = std::min(items * lane, count);
+          end   = std::min(begin + items, count);
+        }
+        else
+        {
+          const int stride    = count <= (items + 1) * threads ? items : ((count / threads) - 1) | 1;
+          const int remainder = count - stride * threads;
+          const int pairs     = remainder / 2;
+          const int odd       = remainder % 2;
+          begin               = stride * lane + 2 * std::min(lane, pairs) + (lane > pairs ? odd : 0);
+          end                 = begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0));
+        }
+        REQUIRE(window.begin == begin);
+        REQUIRE(window.end == end);
+        REQUIRE(window.begin == previous_end);
+        previous_end = window.end;
+      }
+      REQUIRE(previous_end == count);
+    }
+  }
+}
+
+template <int Threads, int Items>
+_CCCL_KERNEL_ATTRIBUTES void large_pair_window(cub::detail::block_merge_window* windows)
+{
+  using layout         = cub::detail::block_merge_layout<Threads, Items, true>;
+  windows[threadIdx.x] = layout::pair_window(Threads * Items, cuda::ilog2(Threads), static_cast<int>(threadIdx.x));
+}
+
+CUB_TEST("BlockMerge layout accepts representable large capacities", "[block][merge][layout]", CUB_SMALL)
+{
+  constexpr int max_int = (cuda::std::numeric_limits<int>::max)();
+  constexpr int items   = (max_int - 1) / 256;
+  c2h::device_vector<cub::detail::block_merge_window> actual(256);
+  large_pair_window<256, items><<<1, 256>>>(thrust::raw_pointer_cast(actual.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  c2h::host_vector<cub::detail::block_merge_window> windows = actual;
+  for (int lane = 0; lane < 256; ++lane)
+  {
+    REQUIRE(windows[lane].begin == lane * items);
+    REQUIRE(windows[lane].end == (lane + 1) * items);
+  }
+  large_pair_window<1, max_int - 2><<<1, 1>>>(thrust::raw_pointer_cast(actual.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  windows = actual;
+  REQUIRE(windows[0].begin == 0);
+  REQUIRE(windows[0].end == max_int - 2);
+}
+
+template <cub::BlockMergeAlgorithm Algorithm>
+_CCCL_KERNEL_ATTRIBUTES void
+merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_output, int* output)
+{
+  using policy  = cub::detail::block_merge_policy<int, 128, 5, true>;
+  using backend = cuda::std::conditional_t<Algorithm == cub::BlockMergeAlgorithm::PING_PONG,
+                                           cub::detail::block_merge_ping_pong<policy>,
+                                           cub::detail::block_merge_register_staged<policy>>;
+  __shared__ int keys[641];
+  __shared__ typename backend::storage_t storage;
+  for (int index = static_cast<int>(threadIdx.x); index < 640; index += 128)
+  {
+    keys[index] = input[index];
+  }
+  if (threadIdx.x == 0)
+  {
+    keys[640] = 0;
+  }
+  __syncthreads();
+  backend merge(storage, threadIdx.x);
+  if (shared_output)
+  {
+    const int* result = merge.merge_to_shared(keys, offsets, runs, cuda::std::less<>{});
+    for (int index = static_cast<int>(threadIdx.x); index < 640; index += 128)
+    {
+      output[index] = result[index];
+    }
+  }
+  else
+  {
+    int items[5];
+    merge.merge(keys, offsets, runs, items, cuda::std::less<>{});
+    for (int item = 0; item < 5; ++item)
+    {
+      output[threadIdx.x * 5 + item] = items[item];
+    }
+  }
+}
+
+CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block][merge][pairs]", CUB_SMALL, algorithms)
+{
+  constexpr auto algorithm = c2h::get<0, TestType>::value;
+  const int runs           = GENERATE(1, 2, 4, 7, 8, 9);
+  const bool skewed        = GENERATE(false, true);
+  const bool shared_output = GENERATE(false, true);
+  c2h::host_vector<int> input(640);
+  for (int index = 0; index < 640; ++index)
+  {
+    input[index] = (index * 37) % 101;
+  }
+  c2h::host_vector<int> offsets(runs + 1, 0);
+  for (int run = 1; run <= runs; ++run)
+  {
+    offsets[run] = skewed ? (run == runs ? 640 : 0) : 640 * run / runs;
+    std::sort(input.begin() + offsets[run - 1], input.begin() + offsets[run]);
+  }
+  auto expected = input;
+  std::sort(expected.begin(), expected.end());
+  c2h::device_vector<int> d_input   = input;
+  c2h::device_vector<int> d_offsets = offsets;
+  c2h::device_vector<int> output(640);
+  merge_paired_runs<algorithm><<<1, 128>>>(
+    thrust::raw_pointer_cast(d_input.data()),
+    thrust::raw_pointer_cast(d_offsets.data()),
+    runs,
+    shared_output,
+    thrust::raw_pointer_cast(output.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(expected == output);
+}
+
+#endif
