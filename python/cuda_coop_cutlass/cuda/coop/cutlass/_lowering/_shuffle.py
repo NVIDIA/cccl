@@ -343,20 +343,10 @@ def provider_shuffle(*, group, launch, value, mode, distance):
         distance=distance,
     )
     request = _CubShuffleRequest(plan, value_type)
-    typed_values = []
-    for item in values:
-        converted = _types.coerce_plain_scalar(
-            item,
-            value_type,
-            name="shuffle value",
-            scope=_SCOPE,
-            allow_nonfinite=True,
-        )
-        typed_values.append(
-            value_type(item)
-            if converted is _types._NOT_PLAIN_SCALAR
-            else converted
-        )
+    typed_values = [
+        _types.as_provider_scalar(item, value_type, name="shuffle value")
+        for item in values
+    ]
     runtime_distance = request.operation.distance.kind is BindingKind.RUNTIME
     result_tensor = (
         _make_rmem_tensor(len(values), value_type, value.alignment)
