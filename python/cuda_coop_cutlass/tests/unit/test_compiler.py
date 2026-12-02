@@ -15,6 +15,8 @@ request identity.
 import errno
 import hashlib
 import os
+import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -137,21 +139,47 @@ def test_concurrent_compilation_publishes_one_artifact(compilation):
 def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path))
     path = _cache.artifact_path("provider", scope="test")
-    locking = _cache.msvcrt.locking
-    calls = []
+    lock_path = Path(f"{path}.lock")
+    hold_lock = (
+        "import msvcrt, sys\n"
+        "with open(sys.argv[1], 'x+b') as lock:\n"
+        "    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)\n"
+        "    print('locked', flush=True)\n"
+        "    sys.stdin.buffer.read(1)\n"
+    )
+    with (
+        subprocess.Popen(
+            [sys.executable, "-I", "-S", "-c", hold_lock, str(lock_path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as holder,
+        ThreadPoolExecutor(max_workers=1) as executor,
+    ):
+        locking = _cache.msvcrt.locking
 
-    def lock_after_timeout(descriptor, mode, size):
-        calls.append(mode)
-        if len(calls) == 1:
-            raise OSError(errno.EDEADLK, "lock is still held")
-        return locking(descriptor, mode, size)
+        def release_on_timeout(descriptor, mode, size):
+            try:
+                return locking(descriptor, mode, size)
+            except OSError as exc:
+                if mode == _cache.msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
+                    # The holder releases only after the real CRT wait expires.
+                    holder.stdin.close()
+                raise
 
-    monkeypatch.setattr(_cache.msvcrt, "locking", lock_after_timeout)
-    with _cache.artifact_lock(path, scope="test"):
-        # An older worker can initialize its own lock while this one is held.
-        (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
-        assert Path(f"{path}.lock").stat().st_size == 0
-    assert calls == [_cache.msvcrt.LK_LOCK] * 2 + [_cache.msvcrt.LK_UNLCK]
+        def acquire():
+            assert holder.stdout.readline().strip() == b"locked"
+            with _cache.artifact_lock(path, scope="test"):
+                assert holder.stdin.closed
+                # A worker using the old protocol can initialize its own lock.
+                (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
+                assert lock_path.stat().st_size == 0
+
+        monkeypatch.setattr(_cache.msvcrt, "locking", release_on_timeout)
+        try:
+            executor.submit(acquire).result(timeout=45)
+            assert holder.wait(timeout=5) == 0
+        finally:
+            holder.kill()
 
 
 def test_compilation_failure_does_not_poison_retry(compilation, monkeypatch):
