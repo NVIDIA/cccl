@@ -613,6 +613,7 @@ public:
   //! or `empty_value_sentinel()` if the key is not present; writes `empty_value_sentinel()` for the rest.
   //!
   //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note This function synchronizes the given stream. For asynchronous execution use `find_if_async`.
   //!
@@ -643,6 +644,7 @@ public:
   //! @brief Asynchronous version of `find_if`.
   //!
   //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //!
   //! @tparam _InputIt Device accessible input iterator

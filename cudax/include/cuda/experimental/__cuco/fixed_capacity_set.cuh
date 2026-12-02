@@ -479,6 +479,7 @@ public:
   //!
   //! @pre No selected query key equals the empty sentinel.
   //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `find_if_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -512,6 +513,7 @@ public:
   //!
   //! @pre No selected query key equals the empty sentinel.
   //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @throws cuda_error if lookup fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
