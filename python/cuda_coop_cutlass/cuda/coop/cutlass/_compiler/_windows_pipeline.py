@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -88,6 +89,22 @@ class _DeviceLinkPipeline:
             )
 
 
+def _llvm_only_pipeline(pipeline):
+    # Preserve surrounding passes, nested option blocks and quoted paths.
+    blocks = []
+
+    def enable(match):
+        token = match[0]
+        if token == "}":
+            if blocks.pop():
+                return " llvm-only=true}"
+        elif token.endswith("{"):
+            blocks.append(not blocks and token == "cute-to-nvvm{")
+        return token
+
+    return re.sub(r""""[^"]*"|'[^']*'|[\w-]*\{|}""", enable, pipeline)
+
+
 class _PassManagers:
     """Keep the compiler's diagnostics, hooks and JIT around the device link."""
 
@@ -105,9 +122,17 @@ class _PassManagers:
 
     def parse(self, pipeline, *args, **kwargs):
         manager = self.native.PassManager.parse(pipeline, *args, **kwargs)
-        if "cute-to-nvvm{" in pipeline and "llvm-only=true" not in pipeline:
-            return _DeviceLinkPipeline(manager, pipeline, self.dsl)
-        return manager
+        if "cute-to-nvvm{" not in pipeline:
+            return manager
+        if "llvm-only" in pipeline:
+            # CuTe accepts quoted values and repeated options. Ask its parser
+            # whether enabling llvm-only changes the expanded passes.
+            llvm_only = _llvm_only_pipeline(pipeline)
+            if str(manager) == str(
+                self.native.PassManager.parse(llvm_only, *args, **kwargs)
+            ):
+                return manager
+        return _DeviceLinkPipeline(manager, pipeline, self.dsl)
 
 
 def configure_device_link(dsl, module, arch, paths):

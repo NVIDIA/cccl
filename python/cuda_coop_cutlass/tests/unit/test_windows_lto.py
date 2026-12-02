@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from cutlass._mlir import ir, passmanager
 
-from cuda.coop.cutlass._compiler import _windows_lto
+from cuda.coop.cutlass._compiler import _windows_lto, _windows_pipeline
 
 pytestmark = [pytest.mark.unit, pytest.mark.backend_cutlass]
 
@@ -27,6 +27,34 @@ def test_windows_accepts_cute_device_and_host_stages(prefix):
         )
         assert "cubin-triple=nvptx64-nvidia-cuda" in options
         assert str(passmanager.PassManager.parse(host)) == host
+
+
+@pytest.mark.parametrize("prefix", ("", "lir-to-cute-dsl, "))
+@pytest.mark.parametrize(
+    ("options", "native"),
+    (
+        (r"link-libraries='C:\build\llvm-only=true\plugin.ltoir'", False),
+        (r'link-libraries="C:\build dir\llvm-only=true\plugin.ltoir"', False),
+        ("link-libraries='llvm-only=true' llvm-only=false", False),
+        ("llvm-only=true llvm-only=false", False),
+        ("llvm-only=true", True),
+        ("llvm-only='true' link-libraries='llvm-only=false'", True),
+        ("llvm-only=false llvm-only=1", True),
+        ("llvm-only={true}", True),
+    ),
+)
+def test_windows_selects_linker_for_binary_pipeline(prefix, options, native):
+    with ir.Context():
+        pipeline = (
+            f"builtin.module({prefix}cute-to-nvvm{{enable-cuda-dialect=true "
+            f"{options}}},canonicalize)"
+        )
+        managers = _windows_pipeline._PassManagers(passmanager, None)
+        parsed = managers.parse(pipeline)
+        if native:
+            assert isinstance(parsed, passmanager.PassManager)
+        else:
+            assert isinstance(parsed, _windows_pipeline._DeviceLinkPipeline)
 
 
 @pytest.mark.parametrize(

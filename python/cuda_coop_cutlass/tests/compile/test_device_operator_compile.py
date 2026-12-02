@@ -7,6 +7,7 @@
 import subprocess
 import sys
 from dataclasses import replace
+from unittest.mock import patch
 
 import cutlass
 import numpy as np
@@ -27,8 +28,13 @@ from cutlass.cute.runtime import make_ptr
 from cutlass.cutlass_dsl import CuTeDSL
 
 import cuda.coop.cutlass as coop
-from cuda.coop.cutlass._compiler import _bundle, _cache, _finalize, _nvrtc
-from cuda.coop.cutlass._compiler._windows_pipeline import configure_device_link
+from cuda.coop.cutlass._compiler import (
+    _bundle,
+    _cache,
+    _finalize,
+    _nvrtc,
+    _windows_pipeline,
+)
 from tests.runtime_support import device_array
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.compile]
@@ -72,7 +78,11 @@ def windows_device_link(monkeypatch):
     # The forced linker replaces the pass manager on CuTe's singleton.
     compiler = CuTeDSL().compiler_provider
     monkeypatch.setattr(compiler, "passmanager", compiler.passmanager)
-    monkeypatch.setattr(_finalize, "_attach_link_inputs", configure_device_link)
+    monkeypatch.setattr(
+        _finalize,
+        "_attach_link_inputs",
+        _windows_pipeline.configure_device_link,
+    )
 
 
 @pytest.mark.usefixtures("windows_device_link")
@@ -86,7 +96,14 @@ def test_windows_device_link_targets(tmp_path, arch):
         f"--gpu-arch {arch} --keep-cubin --dump-dir '{tmp_path}' "
         "--ptxas-options '--maxrregcount=32 --warn-on-spills'"
     )
-    cute.compile(_launcher(callback), pointer, options=options)
+    with patch.object(
+        _windows_pipeline,
+        "lower_and_link",
+        wraps=_windows_pipeline.lower_and_link,
+    ) as link:
+        cute.compile(_launcher(callback), pointer, options=options)
+    link.assert_called_once()
+    assert link.call_args.args[3] == arch
     (cubin,) = tmp_path.glob("*.cubin")
     assert arch in cubin.name
     assert cubin.read_bytes().startswith(b"\x7fELF")
@@ -103,7 +120,7 @@ def test_windows_device_link_targets(tmp_path, arch):
 def test_windows_device_link_mixed_libraries(tmp_path):
     """Run one kernel that calls user bitcode, user LTO and a CCCL scan."""
     callback = coop.compile_operator(_add_one, cutlass.Int32)
-    library_dir = tmp_path / "user λ"
+    library_dir = tmp_path / "user λ llvm-only=true"
     library_dir.mkdir()
     lto = library_dir / "combine.ltoir"
     lto.write_bytes(callback._ltoir)
