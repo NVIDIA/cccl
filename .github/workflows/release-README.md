@@ -84,7 +84,8 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 
 ### Build, stage and promote
 
-1. Select a reviewed commit on `main` and create a package tag of the form
+1. Select a reviewed commit on `main`, or on `cuda-coop-cutlass-0.1.x` for
+   a 0.1 release. Create a package tag of the form
    `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`. Pushing the
    new tag builds the sdist and builds the wheel from that sdist. The build
    checks the tag version, bundled-header commit and archive contents, then
