@@ -319,6 +319,7 @@ ignore_regexes:
   - 'ci/pytorch/'
   - 'ci/rapids/'
   - '^ci/util/pre-commit/'
+  - 'ci/vllm/'
   - 'docs/'
   - '^LICENSE$'
   - '^cub/LICENSE\.TXT$'
