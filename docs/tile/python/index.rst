@@ -50,13 +50,61 @@ The launch
   its offsets start again from zero: ``0, 256, 513, 771``.
 
 A longer array takes one block for each tile of 256. Skip the launch for an
-empty array. The :doc:`programming model </tile/programming_model>` covers an
-array whose last tile is partly filled.
+empty array. :ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws
+this program.
 
-:ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws this program.
-From here, the :doc:`programming guide <programming>` picks a primitive for
-the result you need, the :doc:`API reference <api>` documents every function,
-and :doc:`Composing Tile operations <advanced>` covers worker hints and
+A partly filled last tile
+-------------------------
+
+An array of 456 counts fills one tile of 256 and 200 positions of a second.
+The kernel changes in one place, the load:
+
+.. literalinclude:: ../../../python/cuda_coop_tile/examples/partial_tile.py
+   :language: python
+   :start-at: @ct.kernel
+   :end-at: ct.store(offsets
+
+* ``padding_mode=ct.PaddingMode.ZERO`` fills the positions past the end of
+  ``counts`` with zeros, which leave a sum as it is.
+* ``ct.store`` writes the 200 positions that lie inside ``offsets`` and
+  nothing past its end.
+* The launch takes two blocks. The partly filled tile needs one too.
+
+:download:`partial_tile.py <../../../python/cuda_coop_tile/examples/partial_tile.py>`
+runs this kernel and checks both tiles.
+
+Zeros suit a sum. For another primitive, choose padding that leaves its
+result right. Merge sort and TopK take ``valid_items``, the number of
+positions that hold data.
+
+Two calls in one kernel
+-----------------------
+
+The result of a primitive is a tile, so it can be the input of the next one.
+This kernel numbers the runs of equal values in a tile:
+
+.. literalinclude:: ../../../python/cuda_coop_tile/examples/run_ids.py
+   :language: python
+   :start-at: @ct.kernel
+   :end-at: ct.store(ids
+
+``heads`` holds a 1 where a run begins, and the running sum of those flags
+numbers the runs. Labels ``7, 7, 7, 7, 8, 8`` give ``1, 1, 1, 1, 2, 2``.
+:download:`run_ids.py <../../../python/cuda_coop_tile/examples/run_ids.py>`
+checks all 64 runs, and :ref:`Calls <tile-concepts-calls>` on the Concepts
+page draws them.
+
+Checking a result
+-----------------
+
+Each program computes the same result on the host and compares the two, as
+``block_scan.py`` does with ``cumsum``. Integer results match exactly. A
+floating-point sum can differ from a sequential loop in its last bits, so
+compare those with a tolerance.
+
+From here, the :doc:`primitives table </tile/primitives/index>` lists the
+nine families, the :doc:`API reference <api>` documents every function, and
+:doc:`Composing Tile operations <advanced>` covers worker hints and
 algorithms.
 
 .. toctree::
