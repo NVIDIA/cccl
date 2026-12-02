@@ -38,9 +38,7 @@ There are nine families:
        ``adjacent_difference_subtract_right``,
        ``discontinuity_flag_heads``, ``discontinuity_flag_tails``,
        ``discontinuity_flag_heads_and_tails``
-   * - Histogram
-       (:doc:`Python </tile/python/primitives/histogram>`,
-       :doc:`C++ </tile/cpp/primitives/histogram>`)
+   * - :doc:`Histogram <histogram>`
      - A count for each bin
      - ``histogram``, ``histogram_256``
    * - Run-length decode
@@ -73,4 +71,5 @@ list every argument of every function.
    scan
    reduce
    adjacent_discontinuity
+   histogram
    topk

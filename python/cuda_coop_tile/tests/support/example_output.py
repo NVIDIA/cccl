@@ -14,6 +14,7 @@ PYTHON = {
     "adjacent_discontinuity": "[[10, 0, 0, 2], [10, 0, 2, 0]] [86, 86]",
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
     "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
+    "histogram": "[18, 16] 34 56 [4, 4, 0, 0, 8]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
     "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
     "reduce": "[0, 1, 2, 3] 27776 [626, 770, 903]",
@@ -29,6 +30,10 @@ CPP = {
     ),
     "block_scan": "PASS: offsets begin 0 0 1 3 and 0 256 513 771",
     "exchange_shuffle": "PASS: blocked begins 0 128 1 129 2 130",
+    "histogram": (
+        "PASS: e occurs 18 and 16 times, 34 in both tiles, "
+        "56 padded positions, small counts begin 4 4 0 0 8"
+    ),
     "partial_tile": (
         "PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10"
     ),
@@ -79,5 +84,26 @@ QUOTED = [
         .partition("]]")[0]
         .strip("[")
         .split("], [")
+    ),
+]
+
+# The Histogram page gives every number its program prints: how often ``e``
+# occurs in each of two tiles and in both, the zeros of a partly filled
+# tile, and the first counts of the small kernel.
+_E_COUNTS, _E_TOTAL, _ZEROS, _SMALL_COUNTS = (
+    PYTHON["histogram"].replace(", ", ",").split()
+)
+_E_FIRST, _E_SECOND = _E_COUNTS.strip("[]").split(",")
+QUOTED += [
+    (
+        "primitives/histogram.rst",
+        f"occurs {_E_FIRST} times in the first tile and {_E_SECOND} times "
+        "in the second",
+    ),
+    ("primitives/histogram.rst", f"has a count of {_E_TOTAL}"),
+    ("primitives/histogram.rst", f"and {_ZEROS} zeros"),
+    (
+        "primitives/histogram.rst",
+        "``" + _SMALL_COUNTS.strip("[]").replace(",", ", ") + "``",
     ),
 ]

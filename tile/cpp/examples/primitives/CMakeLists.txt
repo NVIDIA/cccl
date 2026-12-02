@@ -11,7 +11,7 @@ find_package(cuda-coop-tile CONFIG REQUIRED)
 foreach (
   example
   IN
-  ITEMS adjacent_discontinuity exchange_shuffle reduce scan topk
+  ITEMS adjacent_discontinuity exchange_shuffle histogram reduce scan topk
 )
   add_executable(${example} ${example}.cu)
   cuda_coop_tile_link(${example})

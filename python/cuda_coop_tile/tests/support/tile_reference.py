@@ -209,7 +209,32 @@ def discontinuity_flag_heads_and_tails(
 
 # -- Histogram ----------------------------------------------------------------
 
-# The histogram model goes here.
+# The bin counts a histogram takes. ``histogram_256`` always uses the last.
+HISTOGRAM_BINS = (32, 64, 128, 256)
+
+
+def histogram(samples: Sequence[int], *, bins: int = 256) -> list[int]:
+    """Return the counts of one tile, one for each bin.
+
+    ``counts[b]`` is the number of positions whose sample equals ``b``. The
+    result has ``bins`` positions whatever the length of the tile, and a bin
+    that no sample names holds zero. Every position of the tile is a sample,
+    the zeros of a padded load included. A sample of ``bins`` or more has no
+    bin and makes the primitive's behavior undefined, so the model refuses it.
+    """
+    if bins not in HISTOGRAM_BINS:
+        raise ValueError(f"a histogram takes {HISTOGRAM_BINS} bins, not {bins}")
+    counts = [0] * bins
+    for sample in samples:
+        if not 0 <= sample < bins:
+            raise ValueError(f"sample {sample} is outside {bins} bins")
+        counts[sample] += 1
+    return counts
+
+
+def histogram_256(samples: Sequence[int]) -> list[int]:
+    """Return the counts of one tile in 256 bins, as ``histogram`` does."""
+    return histogram(samples, bins=256)
 
 
 # -- Run-length decode --------------------------------------------------------

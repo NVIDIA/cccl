@@ -589,3 +589,42 @@ auto run_ids = coop::inclusive_sum(heads);
     output.store(tails, 7);
   }
 }
+
+// The calls of the Histogram explorer, each on a tile of 256
+// unsigned char. One worker warp runs every bin count, 32 included.
+[[cutile::hint(0, num_worker_warps_per_cta = 1)]]
+__tile_global__ void histogram_calls(const unsigned char* source, int* results)
+{
+  auto source_span   = ct::tensor_span{source, ct::shape<256>{}};
+  const auto samples = ct::partition_view{source_span, ct::shape<256>{}}.load(0);
+  {
+    auto counts = coop::histogram<32>(samples);
+    static_assert(::cuda::std::is_same_v<decltype(counts), ct::tile<int, ct::shape<32>>>);
+    auto output = ct::tensor_span{results + 0, ct::shape<32>{}};
+    ct::partition_view{output, ct::shape<32>{}}.store(counts, 0);
+  }
+  {
+    auto counts = coop::histogram<64>(samples);
+    static_assert(::cuda::std::is_same_v<decltype(counts), ct::tile<int, ct::shape<64>>>);
+    auto output = ct::tensor_span{results + 32, ct::shape<64>{}};
+    ct::partition_view{output, ct::shape<64>{}}.store(counts, 0);
+  }
+  {
+    auto counts = coop::histogram<128>(samples);
+    static_assert(::cuda::std::is_same_v<decltype(counts), ct::tile<int, ct::shape<128>>>);
+    auto output = ct::tensor_span{results + 96, ct::shape<128>{}};
+    ct::partition_view{output, ct::shape<128>{}}.store(counts, 0);
+  }
+  {
+    auto counts = coop::histogram<256>(samples);
+    static_assert(::cuda::std::is_same_v<decltype(counts), ct::tile<int, ct::shape<256>>>);
+    auto output = ct::tensor_span{results + 224, ct::shape<256>{}};
+    ct::partition_view{output, ct::shape<256>{}}.store(counts, 0);
+  }
+  {
+    auto counts = coop::histogram_256(samples);
+    static_assert(::cuda::std::is_same_v<decltype(counts), ct::tile<int, ct::shape<256>>>);
+    auto output = ct::tensor_span{results + 480, ct::shape<256>{}};
+    ct::partition_view{output, ct::shape<256>{}}.store(counts, 0);
+  }
+}
