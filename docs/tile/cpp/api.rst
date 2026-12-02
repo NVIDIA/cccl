@@ -75,8 +75,8 @@ tiles of any rank. Every other primitive takes a one-dimensional tile whose
 extent ``N`` is a multiple of 32, and each entry gives the extents it takes.
 
 A kernel has one thread count, and every call in it must accept that count.
-Each entry says what it needs. :doc:`/tile/programming_model` explains how
-the compiler chooses it.
+Each entry says what it needs. :ref:`Workers <tile-concepts-workers>` on
+the Concepts page introduces it.
 
 Policies and options
 --------------------
@@ -138,6 +138,15 @@ Select radix-digit capacity and direction, plus scan and bank settings.
 ``RadixBits`` is in ``[1, 16]`` and must cover the requested digit. Ascending rank
 is the default.
 See :ref:`tile-radix-capacity` for resource limits on usable values.
+
+.. _tile-radix-capacity:
+
+.. rubric:: Radix scratch capacity
+
+Radix sort and rank use scratch space that grows exponentially with
+``RadixBits`` (``radix_bits`` in Python). A bit count in the accepted range
+can need more memory than the kernel's thread count or the GPU allows. A
+smaller bit count needs less.
 
 .. cpp:struct:: template<typename... Options> histogram_policy
    :no-typesetting:
