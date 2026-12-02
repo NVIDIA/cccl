@@ -83,7 +83,8 @@
   }
 
   for (const [family, table] of Object.entries(tables)) {
-    window.CoopExplorer.register(`tile-${family}`, {
+    // A page names the explorer with hyphens: tile-merge-sort.
+    window.CoopExplorer.register(`tile-${family.replaceAll("_", "-")}`, {
       layout: "tile",
       title: table.title,
       eyebrow: table.eyebrow,

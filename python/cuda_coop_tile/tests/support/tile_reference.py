@@ -128,3 +128,33 @@ def topk(
     valid = len(keys) if valid_items is None else valid_items
     ordered = sorted(keys[:valid], reverse=largest)
     return sorted(ordered[: min(k, valid)])
+
+
+# -- Exchange and shuffle -----------------------------------------------------
+
+# The exchange_shuffle model goes here.
+
+
+# -- Adjacent difference and discontinuity ------------------------------------
+
+# The adjacent_discontinuity model goes here.
+
+
+# -- Histogram ----------------------------------------------------------------
+
+# The histogram model goes here.
+
+
+# -- Run-length decode --------------------------------------------------------
+
+# The run_length_decode model goes here.
+
+
+# -- Merge sort ---------------------------------------------------------------
+
+# The merge_sort model goes here.
+
+
+# -- Radix sort and rank ------------------------------------------------------
+
+# The radix_sort_rank model goes here.
