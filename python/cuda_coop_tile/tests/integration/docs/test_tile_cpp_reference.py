@@ -94,9 +94,29 @@ def test_every_documented_function_is_called_in_a_compiled_file() -> None:
     assert not uncalled, uncalled
 
 
+def _without_requires_clauses(text: str) -> str:
+    """Remove each ``requires(...)`` clause from text without whitespace."""
+    kept = []
+    position = 0
+    while (start := text.find("requires(", position)) != -1:
+        kept.append(text[position:start])
+        depth = 0
+        for index in range(start + len("requires"), len(text)):
+            depth += {"(": 1, ")": -1}.get(text[index], 0)
+            if depth == 0:
+                break
+        else:
+            raise AssertionError("unbalanced requires clause")
+        position = index + 1
+    kept.append(text[position:])
+    return "".join(kept)
+
+
 def test_converted_entries_show_declarations_from_the_header() -> None:
     """A signature on the page is a whole declaration of the header.
 
+    The page leaves out a declaration's ``requires`` clause, which names
+    helpers of the header, and states the condition in the entry's text.
     Covers the sections rewritten so far. Add a label pair when a family's
     entries are rewritten.
     """
@@ -106,8 +126,10 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
         "",
         _public_header(),
     )
-    header = re.sub(r"\s+", "", header)
-    sections = [(".. _tile-cpp-scan:", ".. _tile-cpp-reduce-declarations:")]
+    header = _without_requires_clauses(re.sub(r"\s+", "", header))
+    sections = [
+        (".. _tile-cpp-scan:", ".. _tile-cpp-exchange-shuffle-declarations:")
+    ]
     for first, last in sections:
         body = page[page.index(first) : page.index(last)]
         entries = re.findall(r"^\.\. cpp:function:: (.*)$", body, re.MULTILINE)
@@ -121,6 +143,7 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
             shown = re.sub(r"\s+", "", entry)
             assert shown.startswith("template<"), entry
             assert shown.endswith(")noexcept"), entry
+            assert "requires" not in shown and "detail::" not in shown, entry
             # A declaration follows a comment, a body or a statement, and
             # its own body or semicolon follows it.
             whole = r"(?:^|[;}/])" + re.escape(shown) + r"[{;]"
@@ -134,3 +157,7 @@ def test_the_patterns_find_each_way_a_function_is_declared() -> None:
     assert "topk_max_keys" in _DECLARED_BY_MACRO.findall(header)
     # Helpers in the detail namespaces use the same macro and stay private.
     assert "topk_pairs_call" not in _header_functions()
+    assert (
+        _without_requires_clauses("a>requires(b<c&&(d||e()))f(g)requires(h)i")
+        == "a>f(g)i"
+    )

@@ -156,20 +156,7 @@ def primitive_case(name, block):
     expected = {}
     pairs = []
     sets = []
-    if name == "reduce":
-        expected = {
-            "total": [sum(data)] * 256,
-            "minimum": [min(data)] * 256,
-            "shifted": [x - min(data) for x in data],
-        }
-    elif name == "native_reduce":
-        inputs = {"values": ("int", data)}
-        expected = {
-            "total": [sum(data)],
-            "repeated": [sum(data)] * 256,
-            "shifted": [value - max(data) for value in data],
-        }
-    elif name == "exchange_shuffle":
+    if name == "exchange_shuffle":
         inputs["input128"] = ("int", [3 * i - 5 for i in range(128)])
         expected = {
             "blocked": [data[(i % 2) * 128 + i // 2] for i in range(256)],
@@ -390,7 +377,6 @@ PAGE_EXAMPLES = (
     "histogram",
     "merge_sort",
     "radix_sort_rank",
-    "reduce",
     "run_length_decode",
     "topk",
 )
@@ -433,20 +419,12 @@ def documented_cases(
                     ),
                 }
             )
-        elif page.stem == "reduce":
-            native = [block for block in found if "ct::sum<0>" in block["code"]]
-            repeated = [
-                block for block in found if "coop::sum(input)" in block["code"]
-            ]
-            assert len(found) == 2 and len(native) == len(repeated) == 1, page
-            cases.append(primitive_case("native_reduce", native[0]))
-            cases.append(primitive_case("reduce", repeated[0]))
         else:
             assert len(found) == 1, page
             cases.append(primitive_case(page.stem, found[0]))
         covered.add(page.resolve())
-    assert len(cases) == len(primitive_names) + ("reduce" in primitive_names), (
-        "every selected primitive and native-reduction snippet needs a case"
+    assert len(cases) == len(primitive_names), (
+        "every selected primitive needs a case"
     )
     advanced = docs / "advanced.rst"
     if include_guide:

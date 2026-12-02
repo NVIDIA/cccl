@@ -78,6 +78,7 @@ _API_VISUALIZATIONS = {
 # Tile explorers draw logical positions and values. Each name maps to its
 # generated case table. One helper script registers every table on the page.
 _TILE_EXPLORERS = {
+    "tile-reduce": "coop-tile-reduce.cases.js",
     "tile-scan": "coop-tile-scan.cases.js",
 }
 _TILE_HELPER = "coop-tile.js"
@@ -90,9 +91,11 @@ _TILE_API_PAGES = {
     "inclusive_scan": "scan",
     "exclusive_sum": "scan",
     "inclusive_sum": "scan",
+    "reduce": "reduce",
+    "sum": "reduce",
 }
 
-_TILE_PAGE_TITLES = {"scan": "Scan"}
+_TILE_PAGE_TITLES = {"reduce": "Reduce", "scan": "Scan"}
 
 # One entry per package whose API reference links to explorer pages.
 _PACKAGES = {
