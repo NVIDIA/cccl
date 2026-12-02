@@ -184,15 +184,24 @@ def _tested_call_shapes() -> set[tuple[str, tuple[str, ...]]]:
     return shapes
 
 
-def test_every_explorer_table_is_registered() -> None:
-    registered = _registered_explorers()
+def test_explorers_tables_and_family_pages_are_the_same_nine() -> None:
+    assert len(_FAMILIES) == 9
     tables = {
         cases.explorer_of(family): cases.path_of(family).name
         for family in _FAMILIES
     }
-    # The extension lists all nine families. A family has a table from the
-    # commit that adds its page.
-    assert tables.items() <= registered.items()
+    assert _registered_explorers() == tables
+    # No case file is left from a table that is gone.
+    on_disk = sorted(
+        path.name for path in cases.STATIC.glob("coop-tile-*.cases.js")
+    )
+    assert on_disk == sorted(tables.values())
+    pages = sorted(
+        page.stem
+        for page in (_DOCS_ROOT / "primitives").glob("*.rst")
+        if page.stem != "index"
+    )
+    assert pages == _FAMILIES
     assert _HELPER.is_file()
 
 
@@ -576,8 +585,8 @@ def test_fallback_shows_the_default_case(family: str) -> None:
 @pytest.mark.parametrize("family", _FAMILIES)
 def test_api_entries_link_to_the_family_page(family: str) -> None:
     pages = _extension_table("_TILE_API_PAGES")
-    assert set(_FAMILIES) <= set(pages.values())
-    assert set(pages.values()) == _extension_table("_TILE_PAGE_TITLES").keys()
+    assert set(pages.values()) == set(_FAMILIES)
+    assert _extension_table("_TILE_PAGE_TITLES").keys() == set(_FAMILIES)
     table = _table(family)
     documented = table["reference"]
     assert {function["id"] for function in table["functions"]} <= set(
