@@ -24,11 +24,12 @@ that top-k may return.
    .. only:: html
 
       .. figure:: topk.svg
-         :alt: Eight threads hold two keys each. The four largest of the
-               first twelve keys, 11, 14, 9 and 12, fill the first four
-               positions of the result with their tile positions 8, 6, 4
-               and 2. The other twelve positions of the result are
-               question marks.
+         :alt: Eight threads hold two keys each above tile positions 0 to 15,
+               with a valid_items = 12 boundary excluding threads 6 and 7.
+               Curved arrows gather the four largest valid keys (11, 14, 9
+               and 12) with positions 8, 6, 4 and 2 into the first four
+               positions of the result, while the remaining twelve positions
+               are question marks.
          :width: 100%
 
          ``topk_max_pairs`` with two items per thread, ``k=4`` and
@@ -62,10 +63,11 @@ and finds the bucket that holds the last key to select. Keys in buckets
 with a better digit, lower for the smallest keys and higher for the
 largest, are selected. Keys in buckets with a worse digit are left out.
 The ``Low digit`` stage repeats the count with the low digit for that one
-bucket when its keys do not all fit. Select a key in the
-``Selection status`` row to see its status: guaranteed selection, boundary
-candidate or excluded. That row marks input positions, and items move only
-in the last stage, ``Defined output``, into the result rows.
+bucket when its keys do not all fit. In the ``Selection status`` row,
+``✓`` marks a guaranteed selection, ``?`` marks a boundary candidate, and
+faded keys are excluded. Select any key to inspect its status. That row
+marks input positions, and items move only in the last stage,
+``Defined output``, into the result rows.
 
 CUB's block top-k follows the same idea with eight-bit digits. It builds
 histograms from the most significant digit down to find the bucket that
