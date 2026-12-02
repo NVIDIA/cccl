@@ -470,3 +470,61 @@ C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_
   REQUIRE(cuda::std::all_of(
     context.policy(), retrieved.data(), retrieved_end, is_below<key_type>{static_cast<int>(num_keys)}));
 }
+
+// Bulk find stages its results in shared memory, which must not default construct the key.
+struct no_default_ctor_key
+{
+  cuda::std::int32_t value;
+
+  _CCCL_HOST_DEVICE_API constexpr explicit no_default_ctor_key(cuda::std::int32_t value) noexcept
+      : value{value}
+  {}
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
+  operator==(no_default_ctor_key lhs, no_default_ctor_key rhs) noexcept
+  {
+    return lhs.value == rhs.value;
+  }
+};
+
+static_assert(!cuda::std::is_default_constructible_v<no_default_ctor_key>);
+
+struct make_no_default_ctor_key
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API no_default_ctor_key operator()(cuda::std::int32_t value) const noexcept
+  {
+    return no_default_ctor_key{value};
+  }
+};
+
+C2H_TEST("fixed_capacity_set find supports a key without a default constructor", "[container]", cg_sizes)
+{
+  using key_type        = no_default_ctor_key;
+  constexpr int cg_size = c2h::get<0, TestType>::value;
+  using set_type =
+    cudax::cuco::fixed_capacity_set<key_type,
+                                    cuda::std::dynamic_extent,
+                                    cuda::thread_scope_device,
+                                    cuda::std::equal_to<key_type>,
+                                    cudax::cuco::linear_probing<cg_size, cuda::hash<key_type>>>;
+  constexpr int num_keys    = 17;
+  constexpr int num_queries = 2 * num_keys;
+  test_context context;
+  set_type set{context.stream, context.mr, cuda::std::size_t{num_queries}, cudax::cuco::empty_key{key_type{-1}}};
+  const auto indices      = cuda::counting_iterator<int>{0};
+  const auto first        = cuda::transform_iterator{indices, make_no_default_ctor_key{}};
+  auto found              = cuda::make_buffer<key_type>(context.stream, context.mr, num_queries, cuda::no_init);
+  const auto find_matches = [&](int select_every) {
+    return cuda::std::all_of(
+      context.policy(),
+      indices,
+      indices + num_queries,
+      matches_find<key_type>{found.data(), num_keys, key_type{-1}, select_every});
+  };
+
+  REQUIRE(set.insert(context.stream, first, first + num_keys) == num_keys);
+  set.find(context.stream, first, first + num_queries, found.begin());
+  REQUIRE(find_matches(1));
+  set.find_if(context.stream, first, first + num_queries, indices, is_even{}, found.begin());
+  REQUIRE(find_matches(2));
+}

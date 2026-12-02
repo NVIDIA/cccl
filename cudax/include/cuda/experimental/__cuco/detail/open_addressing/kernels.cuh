@@ -353,7 +353,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __find_if_n(
   auto __idx               = detail::__global_thread_id() / _CgSize;
 
   using __output_type = typename __find_buffer<_Ref>::type;
-  __shared__ __output_type __output_buffer[_BlockSize / _CgSize];
+  __shared__ ::cuda::__uninitialized<__output_type[_BlockSize / _CgSize]> __output_buffer;
 
   while ((__idx - __thread_idx / _CgSize) < __n)
   {
@@ -377,7 +377,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __find_if_n(
         {
           __output = __find_output(__ref, __ref.find(__key));
         }
-        __output_buffer[__thread_idx] = __output;
+        ::cuda::std::__construct_at(__output_buffer.data() + __thread_idx, __output);
       }
       __block.sync();
       if (__idx < __n)
