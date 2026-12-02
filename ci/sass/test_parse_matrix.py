@@ -18,9 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from parse_matrix import (  # noqa: E402
     Workflow,
+    main,
     parse_matrix,
     resolve_ctk,
     resolve_cxx,
+    touches,
 )
 
 MATRIX_PATH = Path(__file__).resolve().parent.parent / "matrix.yaml"
@@ -158,6 +160,100 @@ def test_projects_without_an_entry_are_ignored() -> None:
         "include"
     ]
     assert [row["id"] for row in rows] == ["thrust-benchmarks"]
+
+
+def test_a_directory_matches_what_lies_under_it_and_a_file_only_itself() -> None:
+    paths = ["dir/", "dir2/file.h", "top"]
+    assert touches(paths, ["dir/a/b.h"])
+    assert touches(paths, ["dir2/file.h"])
+    assert touches(paths, ["top"])
+    # a directory is not a prefix of its siblings, and a file is not one of its namesakes
+    assert not touches(paths, ["dir_other/a.h", "dir2/file.hpp", "topology.h", "dir"])
+    assert not touches(paths, [])
+
+
+FP_PATHS = {
+    "include_path": ["libcudacxx/include/cuda/__fp/"],
+    "umbrella": ["libcudacxx/include/cuda/fpmp"],
+}
+
+
+@pytest.mark.parametrize(
+    ("changed_files", "expected"),
+    [
+        # the fp component: library, umbrella headers, benchmark sources, shared sweep headers
+        (["libcudacxx/include/cuda/__fp/fpmp_math.h"], True),
+        (["libcudacxx/include/cuda/fpmp"], True),
+        (["libcudacxx/include/cuda/fpemu"], True),
+        (["libcudacxx/include/cuda/fptool"], True),
+        (["libcudacxx/benchmarks/bench/fp/fpmp/arith.cu"], True),
+        (["libcudacxx/test/support/fpmp/sampling.h"], True),
+        (["docs/index.rst", "libcudacxx/include/cuda/__fp/fpmp.h"], True),
+        # anything else, however much it moves the SASS of these executables
+        (["libcudacxx/include/cuda/std/__algorithm/any_of.h"], False),
+        (["libcudacxx/include/cuda/std/__floating_point/fp.h"], False),
+        (["libcudacxx/include/cuda/__fp_other.h"], False),
+        (["libcudacxx/test/libcudacxx/cuda/utility/basic_any.pass.cpp"], False),
+        (["libcudacxx/benchmarks/CMakeLists.txt"], False),
+        (["libcudacxx/benchmarks/fp/fp_bench.py"], False),
+        (["cub/cub/device/device_for.cuh", "thrust/thrust/reduce.h"], False),
+        (["cmake/CCCLBuildCompilerTargets.cmake", "ci/build_common.sh"], False),
+        ([], False),
+    ],
+)
+def test_the_fpmp_comparison_runs_only_when_the_fp_component_changes(
+    changed_files, expected
+) -> None:
+    """A compiler, CUB, Thrust or general header change moves the SASS of the fpmp
+    benchmarks too, and is not what their comparison is for."""
+    rows = parse_matrix(
+        MATRIX_PATH, Workflow.PULL_REQUEST, ["libcudacxx"], changed_files
+    )["include"]
+    assert [row["id"] for row in rows] == (
+        ["libcudacxx-fpmp-benchmarks"] if expected else []
+    )
+
+
+def test_entries_without_paths_ignore_the_changed_files() -> None:
+    """The CUB and Thrust comparisons are not limited by path."""
+    rows = parse_matrix(
+        MATRIX_PATH, Workflow.PULL_REQUEST, ["cub", "thrust", "libcudacxx"], []
+    )["include"]
+    assert [row["id"] for row in rows] == ["cub-benchmarks", "thrust-benchmarks"]
+
+
+def test_without_changed_files_nothing_is_filtered_by_path() -> None:
+    """A run by hand has no PR to take the files from."""
+    rows = parse_matrix(MATRIX_PATH, Workflow.PULL_REQUEST, ["libcudacxx"])["include"]
+    assert [row["id"] for row in rows] == ["libcudacxx-fpmp-benchmarks"]
+
+
+def test_the_command_line_reads_the_changed_files(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    import json
+
+    files = tmp_path / "changed.txt"
+    for text, expected in (
+        ("docs/a.rst\nlibcudacxx/include/cuda/__fp/x.h\n", 1),
+        ("libcudacxx/include/cuda/std/x.h\n", 0),
+        ("", 0),
+    ):
+        files.write_text(text)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "parse_matrix.py",
+                str(MATRIX_PATH),
+                "--projects",
+                "libcudacxx",
+                "--changed-files",
+                str(files),
+            ],
+        )
+        main()
+        assert len(json.loads(capsys.readouterr().out)["include"]) == expected
 
 
 if __name__ == "__main__":

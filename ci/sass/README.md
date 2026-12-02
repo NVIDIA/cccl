@@ -25,6 +25,16 @@ is built from changed, through the dependencies in
 marks every project dirty. A docs-only or CI-only change therefore starts no
 comparison.
 
+An entry that lists `paths` in `ci/matrix.yaml` also needs the PR to change one of
+them, files or directories ending in `/`: `ci-workflow-pull-request.yml` passes
+`parse_matrix.py` the list of changed files (`git diff --name-only` of the same two
+refs that `inspect_changes.py` reads) and the entry is dropped when none is listed.
+The fpmp benchmarks use it: a compiler, CUB, Thrust or general libcu++ change moves
+their SASS too (over half of the functions of an executable are CUB kernels that
+come with nvbench), and none of that is a change to the fp component that the
+comparison is for. Only the fp library, its umbrella headers, the benchmark sources
+and the shared sweep headers of the test support select it.
+
 `[skip-sass-diff]` in the commit summary stops every comparison that would
 otherwise run. Like every other skip tag, it blocks the merge until it is
 removed.

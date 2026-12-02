@@ -157,10 +157,16 @@ jobs:
             sed -n -E 's/^(FULL|LITE)_BUILD=//p' "${dirty_report}" | grep -oE '[^ ]+'
           )
 
+          # The entries that list `paths` are kept only when the PR changes one of them. The list
+          # is the one inspect_changes.py read, from the same two refs.
+          changed_files="${RUNNER_TEMP}/sass-changed-files.txt"
+          git diff --name-only "${BASE_SHA}" "${GITHUB_SHA}" > "${changed_files}"
+
           sass_matrix_json="$(
             ./ci/sass/parse_matrix.py "ci/matrix.yaml" \
               --workflow pull_request \
-              --projects "${projects[@]}"
+              --projects "${projects[@]}" \
+              --changed-files "${changed_files}"
           )"
           sass_enabled="$(
             jq -r 'if (.include // []) == [] then "false" else "true" end' \

@@ -46,6 +46,9 @@ compile_time:
 #
 # We should almost always run these on latest CTK and compiler since that compiles the most
 # amount of arches.
+#
+# An entry with `paths` (files, or directories ending in `/`) runs only when the PR changes one of
+# them, on top of its project being affected: see ci/sass/README.md.
 sass:
   pull_request:
     - id: cub-benchmarks
@@ -63,7 +66,10 @@ sass:
       archs: all-major-cccl
       target_filters: ["^thrust\\.bench\\."]
     # libcu++: the fpmp benchmarks, one __noinline__ function per (function, type, level) cell,
-    # so the diff names the function whose code changed.
+    # so the diff names the function whose code changed. Only a PR that changes the fp component
+    # gets this comparison: a compiler, CUB, Thrust or general libcu++ change moves the SASS of
+    # these executables too (over half of their functions are CUB kernels that come with nvbench)
+    # and is not what it is for.
     - id: libcudacxx-fpmp-benchmarks
       project: libcudacxx
       ctk: '13.X'
@@ -71,6 +77,13 @@ sass:
       preset: libcudacxx-benchmark
       archs: all-major-cccl
       target_filters: ["^libcudacxx\\.bench\\.fp\\.fpmp\\."]
+      paths:
+        - libcudacxx/include/cuda/__fp/
+        - libcudacxx/include/cuda/fpemu
+        - libcudacxx/include/cuda/fpmp
+        - libcudacxx/include/cuda/fptool
+        - libcudacxx/benchmarks/bench/fp/
+        - libcudacxx/test/support/fpmp/
 
 workflows:
   # If any jobs appear here, they will be executed instead of `pull_request' for PRs.
