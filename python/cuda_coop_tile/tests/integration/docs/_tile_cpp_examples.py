@@ -392,9 +392,14 @@ def documented_cases(
     exclusions = []
     assert len(set(primitive_names)) == len(primitive_names)
     assert set(primitive_names) <= set(PAGE_EXAMPLES)
+    # A family's page is gone once its shared page replaces it.
+    primitive_names = [
+        name
+        for name in primitive_names
+        if (docs / "primitives" / f"{name}.rst").is_file()
+    ]
     for name in primitive_names:
         page = docs / "primitives" / f"{name}.rst"
-        assert page.is_file(), page
         found = blocks(page)
         if page.stem == "run_length_decode":
             assert (

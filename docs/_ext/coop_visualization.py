@@ -78,14 +78,19 @@ _API_VISUALIZATIONS = {
 # Tile explorers draw logical positions and values. Each name maps to its
 # generated case table. One helper script registers every table on the page.
 _TILE_EXPLORERS = {
+    "tile-adjacent-discontinuity": "coop-tile-adjacent-discontinuity.cases.js",
+    "tile-exchange-shuffle": "coop-tile-exchange-shuffle.cases.js",
+    "tile-histogram": "coop-tile-histogram.cases.js",
+    "tile-merge-sort": "coop-tile-merge-sort.cases.js",
+    "tile-radix-sort-rank": "coop-tile-radix-sort-rank.cases.js",
     "tile-reduce": "coop-tile-reduce.cases.js",
+    "tile-run-length-decode": "coop-tile-run-length-decode.cases.js",
     "tile-scan": "coop-tile-scan.cases.js",
     "tile-topk": "coop-tile-topk.cases.js",
 }
 _TILE_HELPER = "coop-tile.js"
 
-# The primitive page that shows each cuda.coop.tile function. A family is
-# added here in the commit that creates its page under docs/tile/primitives.
+# The page under docs/tile/primitives that shows each cuda.coop.tile function.
 _TILE_API_PAGES = {
     "scan": "scan",
     "exclusive_scan": "scan",
@@ -94,13 +99,43 @@ _TILE_API_PAGES = {
     "inclusive_sum": "scan",
     "reduce": "reduce",
     "sum": "reduce",
+    "exchange_striped_to_blocked": "exchange_shuffle",
+    "exchange_blocked_to_striped": "exchange_shuffle",
+    "shuffle_up": "exchange_shuffle",
+    "shuffle_down": "exchange_shuffle",
+    "shuffle_offset": "exchange_shuffle",
+    "shuffle_rotate": "exchange_shuffle",
+    "adjacent_difference_subtract_left": "adjacent_discontinuity",
+    "adjacent_difference_subtract_right": "adjacent_discontinuity",
+    "discontinuity_flag_heads": "adjacent_discontinuity",
+    "discontinuity_flag_tails": "adjacent_discontinuity",
+    "discontinuity_flag_heads_and_tails": "adjacent_discontinuity",
+    "histogram": "histogram",
+    "histogram_256": "histogram",
+    "run_length_decode": "run_length_decode",
+    "run_length_decode_with_offsets": "run_length_decode",
+    "merge_sort_keys": "merge_sort",
+    "merge_sort_pairs": "merge_sort",
+    "radix_sort_keys": "radix_sort_rank",
+    "radix_sort_pairs": "radix_sort_rank",
+    "radix_rank_keys": "radix_sort_rank",
     "topk_max_keys": "topk",
     "topk_min_keys": "topk",
     "topk_max_pairs": "topk",
     "topk_min_pairs": "topk",
 }
 
-_TILE_PAGE_TITLES = {"reduce": "Reduce", "scan": "Scan", "topk": "TopK"}
+_TILE_PAGE_TITLES = {
+    "adjacent_discontinuity": "Adjacent difference and discontinuity",
+    "exchange_shuffle": "Exchange and shuffle",
+    "histogram": "Histogram",
+    "merge_sort": "Merge sort",
+    "radix_sort_rank": "Radix sort and rank",
+    "reduce": "Reduce",
+    "run_length_decode": "Run-length decode",
+    "scan": "Scan",
+    "topk": "TopK",
+}
 
 # One entry per package whose API reference links to explorer pages.
 _PACKAGES = {

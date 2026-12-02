@@ -26,13 +26,9 @@ primitives, see :doc:`host_api`.
 
 .. toctree::
    :hidden:
+   :glob:
 
-   primitives/exchange_shuffle
-   primitives/adjacent_discontinuity
-   primitives/histogram
-   primitives/run_length_decode
-   primitives/merge_sort
-   primitives/radix_sort_rank
+   primitives/*
    host_api
 
 .. _tile-python-scan:
@@ -97,6 +93,18 @@ operation as an argument.
 .. autofunction:: reduce
 
 .. autofunction:: sum
+
+.. The Exchange and shuffle section goes here.
+
+.. The Adjacent difference and discontinuity section goes here.
+
+.. The Histogram section goes here.
+
+.. The Run-length decode section goes here.
+
+.. The Merge sort section goes here.
+
+.. The Radix sort and rank section goes here.
 
 .. _tile-python-topk:
 
