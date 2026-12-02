@@ -43,44 +43,34 @@ template <typename KeyIt1, typename KeyIt2, typename OffsetT, typename CompareOp
 _CCCL_DEVICE_API void block_merge_path_bracket(
   KeyIt1 keys1, KeyIt2 keys2, OffsetT diagonal, OffsetT pivot, OffsetT& first, OffsetT& last, CompareOp compare_op)
 {
-  const auto left = _CUB::detail::block_merge_path_compare(keys1, keys2, diagonal, pivot, compare_op);
+  const bool left =
+    static_cast<bool>(_CUB::detail::block_merge_path_compare(keys1, keys2, diagonal, pivot, compare_op));
 
-  if (left)
-  {
-    last = pivot;
-  }
-  else
-  {
-    first = pivot + 1;
-  }
+  last  = left ? pivot : last;
+  first = left ? first : pivot + 1;
 
-  // Bound the extra searches when the inputs have dissimilar key distributions.
-  // Three probes examine offsets 16, 64 and 256 from the prediction.
+  // Direction is fixed by the initial comparison. Unsigned offsets use modular
+  // subtraction; signed offsets produce -1 for left and 0 for right.
+  const auto direction_mask = OffsetT{0} - static_cast<OffsetT>(left);
+  const auto available      = left ? pivot - first : last - 1 - pivot;
+
   constexpr int num_probes = 3;
   for (int probe = 0; probe < num_probes; ++probe)
   {
     const auto distance = static_cast<OffsetT>(16 * (1 << (2 * probe)));
-    if (left ? distance > pivot - first : distance >= last - pivot)
+    if (distance > available)
     {
       break;
     }
 
-    const auto index = left ? pivot - distance : pivot + distance;
-    if (_CUB::detail::block_merge_path_compare(keys1, keys2, diagonal, index, compare_op))
+    const auto index = pivot + ((distance ^ direction_mask) - direction_mask);
+    const bool probe_left =
+      static_cast<bool>(_CUB::detail::block_merge_path_compare(keys1, keys2, diagonal, index, compare_op));
+    last  = probe_left ? index : last;
+    first = probe_left ? first : index + 1;
+    if (probe_left != left)
     {
-      last = index;
-      if (!left)
-      {
-        break;
-      }
-    }
-    else
-    {
-      first = index + 1;
-      if (left)
-      {
-        break;
-      }
+      break;
     }
   }
 }
