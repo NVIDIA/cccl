@@ -159,8 +159,9 @@ def _patch_compiler_loaders(
     pathfinder_calls: list[str] = []
     failures = failures or {}
 
-    def load_library(path, *, mode):
-        assert mode == getattr(_toolkit.ctypes, "RTLD_GLOBAL", 0)
+    def load_library(path, *, mode=None):
+        if mode is not None:
+            assert mode == getattr(_toolkit.ctypes, "RTLD_GLOBAL", 0)
         candidate = Path(path)
         attempts.append(candidate)
         if candidate in failures:
@@ -255,6 +256,7 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
         ("old-linker", r"requires nvJitLink 13\.4.*reports 13\.3"),
         ("wrong-major", r"requires nvJitLink 13\.4.*reports 14\.0"),
         ("older-than-headers", r"headers report Toolkit 13\.5.*reports 13\.4"),
+        ("wrong-nvrtc", r"headers report Toolkit 13\.2.*NVRTC.*reports 12\.9"),
         ("timeout", r"probe timed out"),
     ],
 )
@@ -278,7 +280,9 @@ def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
     package = imports / "cuda"
     package.mkdir(parents=True)
     (package / "__init__.py").touch()
-    (package / "pathfinder.py").write_text(
+    finder = package / "pathfinder" / "__init__.py"
+    finder.parent.mkdir()
+    finder.write_text(
         """import ctypes
 import json
 import os
@@ -298,19 +302,21 @@ def load_nvidia_dynamic_lib(name):
     if path == "load-error":
         raise OSError("test nvJitLink load failed: René λ")
     def version(major, minor):
-        pointer = ctypes.POINTER(ctypes.c_uint)
-        ctypes.cast(major, pointer)[0] = state["version"][0]
-        ctypes.cast(minor, pointer)[0] = state["version"][1]
+        is_nvrtc = name == "nvrtc"
+        reported = state["nvrtc_version" if is_nvrtc else "version"]
+        pointer = ctypes.POINTER(ctypes.c_int if is_nvrtc else ctypes.c_uint)
+        ctypes.cast(major, pointer)[0] = reported[0]
+        ctypes.cast(minor, pointer)[0] = reported[1]
         return 0
     def open_dll(selected):
-        assert selected == path and name == "nvJitLink"
-        return SimpleNamespace(nvJitLinkVersion=version)
+        assert selected == path
+        return SimpleNamespace(nvrtcVersion=version, nvJitLinkVersion=version)
     ctypes.CDLL = open_dll
     return SimpleNamespace(abs_path=path)
 """,
         encoding="utf-8",
     )
-    monkeypatch.syspath_prepend(str(imports))
+    monkeypatch.setattr(cuda.pathfinder, "__file__", str(finder))
     monkeypatch.setenv("CUDA_PATH", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CUDA_HOME", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CONDA_PREFIX", str(tmp_path / "other conda"))
@@ -333,6 +339,7 @@ def load_nvidia_dynamic_lib(name):
     state = paths["root"] / "paths.json"
     discovered = {
         "nvrtc": str(paths["nvrtc"]),
+        "nvrtc_version": (12, 9) if failure == "wrong-nvrtc" else version,
         "nvJitLink": bad.get(failure, str(paths["nvjitlink"])),
         "version": {"old-linker": (13, 3), "wrong-major": (14, 0)}.get(
             failure, (13, 4)
@@ -353,7 +360,11 @@ def load_nvidia_dynamic_lib(name):
     assert not attempts and not pathfinder_calls
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
-    discovered.update(nvJitLink=str(paths["nvjitlink"]), version=(13, 5))
+    discovered.update(
+        nvJitLink=str(paths["nvjitlink"]),
+        version=(13, 5),
+        nvrtc_version=version,
+    )
     state.write_text(json.dumps(discovered), encoding="utf-8")
     first = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert first == _toolkit.preload_toolkit_compiler_libraries(
@@ -364,28 +375,25 @@ def load_nvidia_dynamic_lib(name):
         (paths["root"] / "calls.txt").read_text(encoding="utf-8").splitlines()
     )
     observed = [line.split()[1] for line in calls]
-    probe_count = 1 if failure == "timeout" else 2
-    assert observed == ["nvrtc", "nvJitLink"] * probe_count
+    failed_calls = [] if failure == "timeout" else ["nvrtc"]
+    if failure not in ("timeout", "wrong-nvrtc"):
+        failed_calls.append("nvJitLink")
+    assert observed == [*failed_calls, "nvrtc", "nvJitLink"]
     assert all(int(line.split()[0]) != os.getpid() for line in calls)
     assert os.environ["CUDA_PATH"] == str(tmp_path / "other toolkit")
 
 
-@pytest.mark.parametrize(
-    "os_name,library_dir_name", [("posix", "lib"), ("nt", "bin")]
-)
 def test_preload_loads_split_wheel_set_from_one_nvidia_anchor(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    os_name: str,
-    library_dir_name: str,
 ) -> None:
     monkeypatch.setattr(
-        _toolkit, "os", SimpleNamespace(name=os_name, path=os.path)
+        _toolkit, "os", SimpleNamespace(name="posix", path=os.path)
     )
     paths = _write_split_wheel_toolkit(
         tmp_path / "site-packages" / "nvidia",
         12090,
-        library_dir_name=library_dir_name,
+        library_dir_name="lib",
     )
     attempts, _ = _patch_compiler_loaders(
         monkeypatch,
@@ -398,6 +406,129 @@ def test_preload_loads_split_wheel_set_from_one_nvidia_anchor(
 
     assert attempts == [paths["builtins"], paths["nvrtc"], paths["nvjitlink"]]
     assert libraries.toolkit_version == (12, 9)
+
+
+@pytest.mark.parametrize(
+    "platform_tag,architecture_dir",
+    [("win-amd64", "x64"), ("win-arm64", "arm64")],
+)
+@pytest.mark.parametrize("discovery", ["empty-arch-dir", "wrong-nvrtc-major"])
+def test_windows_probe_falls_back_within_the_selected_toolkit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    platform_tag: str,
+    architecture_dir: str,
+    discovery: str,
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    monkeypatch.setattr(
+        _toolkit.sysconfig, "get_platform", lambda: platform_tag
+    )
+    root = tmp_path / "toolkit"
+    bin_dir = root / "bin"
+    arch_dir = bin_dir / architecture_dir
+    arch_dir.mkdir(parents=True)
+    wrong_arch = bin_dir / ("x64" if architecture_dir == "arm64" else "arm64")
+    wrong_arch.mkdir()
+    _library_path(wrong_arch, "nvrtc", 13).touch()
+    directory = bin_dir if discovery == "empty-arch-dir" else arch_dir
+    correct = _library_path(directory, "nvrtc", 13)
+    correct.touch()
+    _builtins_path(directory, 13, 4).touch()
+    wrong = _library_path(directory, "nvrtc", 12)
+    wrong.touch()
+    opened = []
+
+    def find(name):
+        assert name == "nvrtc"
+        if discovery == "empty-arch-dir":
+            raise RuntimeError("no library in first existing directory")
+        return SimpleNamespace(abs_path=str(wrong))
+
+    def load(path):
+        selected = Path(path)
+        opened.append(selected)
+        assert selected in (wrong, correct)
+        return SimpleNamespace(
+            nvrtcVersion=_VersionFunction(
+                (12, 9) if selected == wrong else (13, 4), _toolkit.ctypes.c_int
+            )
+        )
+
+    monkeypatch.setattr(cuda.pathfinder, "load_nvidia_dynamic_lib", find)
+    monkeypatch.setattr(_toolkit.ctypes, "CDLL", load)
+    assert _toolkit._find_windows_compiler_dll("nvrtc", root, (13, 4)) == str(
+        correct
+    )
+    assert opened == (
+        [correct] if discovery == "empty-arch-dir" else [wrong, correct]
+    )
+
+
+def test_windows_probe_rejects_cuda12_split_wheel_linker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_split_wheel_toolkit(
+        tmp_path / "nvidia", 12090, library_dir_name="bin"
+    )
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(12, 9), nvjitlink_version=(12, 9)
+    )
+
+    def probe(root, names, headers):
+        return [
+            _toolkit._find_windows_compiler_dll(name, root, headers)
+            for name in names
+        ]
+
+    monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
+    with pytest.raises(
+        RuntimeError, match=r"requires nvJitLink 13\.4.*reports 12\.9"
+    ):
+        _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert paths["nvrtc"] in attempts and paths["nvjitlink"] in attempts
+    assert paths["builtins"] not in attempts
+    assert not _toolkit._EXACT_LIBRARY_HANDLES
+    assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+
+
+def test_windows_preload_rediscovers_candidates_after_builtins_load_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_complete_toolkit(
+        tmp_path / "toolkit", 13040, library_dir_name="bin"
+    )
+    failed = paths["builtins"]
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch,
+        paths,
+        nvrtc_version=(13, 4),
+        nvjitlink_version=(13, 4),
+        failures={failed: "builtins unavailable"},
+    )
+    with pytest.raises(RuntimeError, match="builtins unavailable"):
+        _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
+    repaired = paths["root"] / "bin" / "repaired"
+    repaired.mkdir()
+    for key in ("builtins", "nvrtc", "nvjitlink"):
+        paths[key] = paths[key].rename(repaired / paths[key].name)
+    libraries = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    assert libraries.nvrtc_builtins_path == str(paths["builtins"])
+    assert attempts == [
+        failed,
+        paths["builtins"],
+        paths["nvrtc"],
+        paths["nvjitlink"],
+    ]
 
 
 def test_windows_scopes_pathfinder_to_the_selected_wheel_installation(
@@ -456,10 +587,19 @@ def test_windows_rejects_cuda13_component_beside_cuda12_wheels(
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None
 
 
+@pytest.mark.parametrize(
+    "os_name,diagnostic",
+    [("nt", "library escapes"), ("posix", "missing nvJitLink")],
+)
 def test_preload_rejects_split_wheel_components_from_later_nvidia_anchor(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    os_name: str,
+    diagnostic: str,
 ) -> None:
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name=os_name, path=os.path)
+    )
     first = _write_split_wheel_toolkit(
         tmp_path / "first" / "site-packages" / "nvidia",
         12090,
@@ -488,13 +628,7 @@ def test_preload_rejects_split_wheel_components_from_later_nvidia_anchor(
         lambda kind: pytest.fail(f"unexpected fallback load for {kind}"),
     )
 
-    with pytest.raises(
-        RuntimeError,
-        match=(
-            "require NVRTC, nvrtc-builtins, and nvJitLink "
-            "from one CUDA Toolkit root"
-        ),
-    ):
+    with pytest.raises(RuntimeError, match=diagnostic):
         _toolkit.preload_toolkit_compiler_libraries(
             (first["include"], second["include"])
         )
@@ -680,6 +814,13 @@ def test_process_global_toolkit_selection_rejects_a_later_root(
     )
     _toolkit.preload_toolkit_compiler_libraries((first["include"],))
 
+    monkeypatch.setattr(
+        _toolkit,
+        "_toolkit_root_candidates",
+        lambda *args, **kwargs: pytest.fail(
+            "probing a different toolkit after selection"
+        ),
+    )
     with pytest.raises(RuntimeError, match="resolved headers select different"):
         _toolkit.preload_toolkit_compiler_libraries((second["include"],))
 
