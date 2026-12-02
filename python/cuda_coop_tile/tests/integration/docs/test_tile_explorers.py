@@ -1172,7 +1172,434 @@ def test_histogram_explorer_draws_what_the_model_counts() -> None:
 
 # -- Merge sort ---------------------------------------------------------------
 
-# The merge_sort model tests go here.
+
+def test_reference_merge_sort_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    keys = [5, 2, 8, 1, 9, 3, 7, 4]
+    values = [10, 20, 30, 40, 50, 60, 70, 80]
+    sort_keys = tile_reference.merge_sort_keys
+    sort_pairs = tile_reference.merge_sort_pairs
+    order = tile_reference.merge_sort_order
+
+    assert sort_keys(keys) == [1, 2, 3, 4, 5, 7, 8, 9]
+    assert sort_keys(keys, descending=True) == [9, 8, 7, 5, 4, 3, 2, 1]
+    # The model returns new lists and leaves its arguments alone.
+    assert keys == [5, 2, 8, 1, 9, 3, 7, 4]
+
+    # Positions from valid_items on are read as oob_default, and the result
+    # still has every position: oob_default sorts with the kept keys.
+    assert tile_reference.merge_sort_input(
+        keys, valid_items=3, oob_default=-1
+    ) == [5, 2, 8, -1, -1, -1, -1, -1]
+    assert sort_keys(keys, valid_items=5, oob_default=99) == [
+        *[1, 2, 5, 8, 9],
+        *[99, 99, 99],
+    ]
+    assert sort_keys(keys, valid_items=5, oob_default=0) == [
+        *[0, 0, 0],
+        *[1, 2, 5, 8, 9],
+    ]
+    assert sort_keys(keys, valid_items=5, oob_default=6) == [
+        *[1, 2, 5],
+        *[6, 6, 6],
+        *[8, 9],
+    ]
+    assert sort_keys(keys, descending=True, valid_items=3, oob_default=6) == [
+        8,
+        6,
+        6,
+        6,
+        6,
+        6,
+        5,
+        2,
+    ]
+    assert sort_keys(keys, valid_items=0, oob_default=7) == [7] * 8
+    assert sort_keys(keys, valid_items=8, oob_default=7) == sort_keys(keys)
+
+    # Where each result came from. Equal keys keep the order of their
+    # positions in both directions.
+    assert order(keys) == [3, 1, 5, 7, 0, 6, 2, 4]
+    assert order(keys, descending=True) == [4, 2, 6, 0, 7, 5, 1, 3]
+    repeats = [8, 4, 8, 1, 9, 4, 7, 2]
+    assert order(repeats) == [3, 7, 1, 5, 6, 0, 2, 4]
+    assert order(repeats, descending=True) == [4, 0, 2, 6, 1, 5, 7, 3]
+
+    # Each value stays with its key, and a position read as oob_default
+    # has the value 0.
+    assert sort_pairs(keys, values) == (
+        [1, 2, 3, 4, 5, 7, 8, 9],
+        [40, 20, 60, 80, 10, 70, 30, 50],
+    )
+    assert sort_pairs(
+        keys, values, descending=True, valid_items=5, oob_default=0
+    ) == ([9, 8, 5, 2, 1, 0, 0, 0], [50, 30, 10, 20, 40, 0, 0, 0])
+    assert sort_pairs(repeats, values) == (
+        [1, 2, 4, 4, 7, 8, 8, 9],
+        [40, 80, 20, 60, 70, 10, 30, 50],
+    )
+    # keys[2] equals oob_default: its value comes before the three zeros.
+    assert sort_pairs(keys, values, valid_items=5, oob_default=8) == (
+        [1, 2, 5, 8, 8, 8, 8, 9],
+        [40, 20, 10, 30, 0, 0, 0, 50],
+    )
+
+    # valid_items and oob_default come together, valid_items is from 0 to
+    # the length of the tile, and the two tiles have one length.
+    for options in (
+        {"valid_items": 3},
+        {"oob_default": 0},
+        {"valid_items": 9, "oob_default": 0},
+        {"valid_items": -1, "oob_default": 0},
+    ):
+        with pytest.raises(ValueError):
+            sort_keys(keys, **options)
+        with pytest.raises(ValueError):
+            sort_pairs(keys, values, **options)
+    with pytest.raises(ValueError):
+        sort_pairs(keys, values[:4])
+
+
+_MERGE_SORT_KEPT_KEY = re.compile(
+    r"keys\[(\d+)\] is (-?\d+)(?:, the same as ([^.]+))?\. "
+    r"It goes to result\[(\d+)\]\."
+)
+_MERGE_SORT_KEPT_VALUE = re.compile(
+    r"values\[(\d+)\] is (-?\d+), the value of keys\[(\d+)\]\. "
+    r"It goes to result_values\[(\d+)\]\."
+)
+_MERGE_SORT_PADDED = re.compile(
+    r"valid_items=(\d+) leaves position (\d+) out, so the sort reads "
+    r"(oob_default, -?\d+,|0) in place of (keys|values)\[(\d+)\], "
+    r"which is (-?\d+)\. This (-?\d+) goes to (result|result_values)"
+    r"\[(\d+)\]\."
+)
+_MERGE_SORT_RESULT = re.compile(
+    r"result\[(\d+)\] is (-?\d+), (?:from keys\[(\d+)\]|the oob_default "
+    r"read at position (\d+))\.(?: ([^.]+) (?:is|are) also (-?\d+), and "
+    r"(the call does not fix the order of equal keys|equal keys cannot be "
+    r"told apart)\.)?"
+)
+_MERGE_SORT_RESULT_VALUE = re.compile(
+    r"result_values\[(\d+)\] is (-?\d+), (?:from values\[(\d+)\]|the value "
+    r"read at position (\d+))\. It is the value of result\[(\d+)\]\."
+    r"( The call may return the values of equal keys in any order\.)?"
+)
+
+
+def _merge_sort_named(text: str | None) -> set[str]:
+    """The names in "keys[0], keys[2] and oob_default"."""
+    return set(re.split(r", | and ", text)) if text else set()
+
+
+def test_merge_sort_explorer_draws_what_the_model_returns() -> None:
+    """Every cell of every case: its value, the position it names and the
+    numbers in its sentence."""
+    from ...support import tile_reference
+
+    table = cases.merge_sort_table()
+    values = cases.MERGE_SORT_VALUES
+    for function, pairs in cases.MERGE_SORT_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            keys, descending, valid, oob = cases._merge_sort_options(settings)
+            options = {
+                "descending": descending,
+                "valid_items": valid,
+                "oob_default": oob,
+            }
+            count = len(keys)
+            part = count if valid is None else valid
+            read = tile_reference.merge_sort_input(
+                keys, valid_items=valid, oob_default=oob
+            )
+            carried = [*values[:part], *[0] * (count - part)]
+            expected = tile_reference.merge_sort_keys(keys, **options)
+            where = (function, settings)
+            case = table["cases"][cases.case_key(function, settings)]
+
+            # One frame without valid_items. With it, the first frame shows
+            # what the sort reads and the second adds the result.
+            names = [row["id"] for row in case["rows"]]
+            inputs = ["keys", "values"] if pairs else ["keys"]
+            assert names == [
+                *inputs,
+                *("result", "result_values")[: len(inputs)],
+            ]
+            frames = case["frames"]
+            assert len(frames) == (1 if valid is None else 2), where
+            assert list(frames[-1]["cells"]) and set(
+                frames[-1]["cells"]
+            ) == set(names)
+            if valid is not None:
+                assert set(frames[0]["cells"]) == set(inputs), where
+                for name in inputs:
+                    assert frames[0]["cells"][name] == frames[1]["cells"][name]
+                assert case["selected"] == f"keys:{valid}"
+                assert (
+                    f"positions {valid} to {count - 1}"
+                    in (frames[0]["description"])
+                )
+            frame = frames[-1]["cells"]
+
+            # The result is the model's, and each result names one position
+            # that the sort read that key at.
+            result = frame["result"]
+            assert [cell["v"] for cell in result] == expected, where
+            sources = [cell["f"][1] for cell in result]
+            assert all(cell["f"][0] == "keys" for cell in result)
+            assert sorted(sources) == list(range(count)), where
+            assert [read[source] for source in sources] == expected
+            # Equal keys are drawn in the order of their positions.
+            assert sources == tile_reference.merge_sort_order(keys, **options)
+
+            def rivals(position):
+                same = {
+                    f"keys[{other}]"
+                    for other in range(part)
+                    if other != position and read[other] == read[position]
+                }
+                if position < part and read[position] in read[part:]:
+                    same.add("oob_default")
+                return same
+
+            for index, cell in enumerate(result):
+                source = sources[index]
+                match = _MERGE_SORT_RESULT.fullmatch(cell["e"])
+                assert match, cell["e"]
+                at, value, kept, padded, others, same, rule = match.groups()
+                assert (int(at), int(value)) == (index, cell["v"]), cell["e"]
+                assert (kept, padded) == (
+                    (str(source), None)
+                    if source < part
+                    else (None, str(source))
+                ), cell["e"]
+                assert _merge_sort_named(others) == rivals(source), cell["e"]
+                if others:
+                    assert int(same) == cell["v"]
+                    assert rule.startswith("the call") == pairs, cell["e"]
+                # A position read as oob_default is drawn in gray.
+                assert (cell.get("c") == cases.MERGE_SORT_PADDING_COLOR) == (
+                    source >= part
+                )
+
+            # What the sort reads: the kept keys, then oob_default.
+            for position, cell in enumerate(frame["keys"]):
+                assert cell["v"] == read[position], where
+                landing = sources.index(position)
+                if position < part:
+                    match = _MERGE_SORT_KEPT_KEY.fullmatch(cell["e"])
+                    assert match, cell["e"]
+                    at, value, others, goes = match.groups()
+                    assert (int(at), int(value), int(goes)) == (
+                        position,
+                        keys[position],
+                        landing,
+                    ), cell["e"]
+                    assert _merge_sort_named(others) == rivals(position)
+                    assert "c" not in cell
+                else:
+                    match = _MERGE_SORT_PADDED.fullmatch(cell["e"])
+                    assert match, cell["e"]
+                    assert match.groups() == (
+                        str(valid),
+                        str(position),
+                        f"oob_default, {oob},",
+                        "keys",
+                        str(position),
+                        str(keys[position]),
+                        str(oob),
+                        "result",
+                        str(landing),
+                    ), cell["e"]
+                    assert cell["c"] == cases.MERGE_SORT_PADDING_COLOR
+
+            if not pairs:
+                assert "values" not in frame
+                continue
+
+            # Each value sits at the position of its key.
+            model_keys, model_values = tile_reference.merge_sort_pairs(
+                keys, values, **options
+            )
+            assert model_keys == expected
+            result_values = frame["result_values"]
+            assert [cell["v"] for cell in result_values] == model_values
+            for index, cell in enumerate(result_values):
+                source = sources[index]
+                assert cell["f"] == ["values", source], where
+                assert cell["v"] == carried[source], where
+                match = _MERGE_SORT_RESULT_VALUE.fullmatch(cell["e"])
+                assert match, cell["e"]
+                at, value, kept, padded, of, any_order = match.groups()
+                assert (int(at), int(value), int(of)) == (
+                    index,
+                    cell["v"],
+                    index,
+                ), cell["e"]
+                assert (kept, padded) == (
+                    (str(source), None)
+                    if source < part
+                    else (None, str(source))
+                ), cell["e"]
+                assert bool(any_order) == bool(rivals(source)), cell["e"]
+                assert (cell.get("c") == cases.MERGE_SORT_PADDING_COLOR) == (
+                    source >= part
+                )
+            for position, cell in enumerate(frame["values"]):
+                assert cell["v"] == carried[position], where
+                landing = sources.index(position)
+                if position < part:
+                    match = _MERGE_SORT_KEPT_VALUE.fullmatch(cell["e"])
+                    assert match, cell["e"]
+                    assert [int(group) for group in match.groups()] == [
+                        position,
+                        values[position],
+                        position,
+                        landing,
+                    ], cell["e"]
+                    assert "c" not in cell
+                else:
+                    match = _MERGE_SORT_PADDED.fullmatch(cell["e"])
+                    assert match, cell["e"]
+                    assert match.groups() == (
+                        str(valid),
+                        str(position),
+                        "0",
+                        "values",
+                        str(position),
+                        str(values[position]),
+                        "0",
+                        "result_values",
+                        str(landing),
+                    ), cell["e"]
+                    assert cell["c"] == cases.MERGE_SORT_PADDING_COLOR
+
+
+def test_merge_sort_explorer_says_what_the_drawn_result_shows() -> None:
+    """The text around the picture: the summary, where the copies of
+    ``oob_default`` land, and the note on equal keys."""
+    from ...support import tile_reference
+
+    table = cases.merge_sort_table()
+    values = cases.MERGE_SORT_VALUES
+    for function, pairs in cases.MERGE_SORT_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            keys, descending, valid, oob = cases._merge_sort_options(settings)
+            options = {
+                "descending": descending,
+                "valid_items": valid,
+                "oob_default": oob,
+            }
+            case = table["cases"][cases.case_key(function, settings)]
+            expected = tile_reference.merge_sort_keys(keys, **options)
+            summary = "result: " + ", ".join(map(str, expected)) + "."
+            if pairs:
+                _, carried = tile_reference.merge_sort_pairs(
+                    keys, values, **options
+                )
+                summary += (
+                    " result_values: " + ", ".join(map(str, carried)) + "."
+                )
+            assert case["summary"] == summary
+
+            detail = case["detail"]
+            direction = (
+                "from the largest to the smallest"
+                if descending
+                else "from the smallest to the largest"
+            )
+            assert direction in detail, detail
+            assert ("its value" in detail) == pairs, detail
+            if valid is None:
+                assert "oob_default" not in detail
+            else:
+                count = len(keys)
+                copies = count - valid
+                last = count - 1
+                reads = (
+                    f"reads the first {valid} keys and values. At positions "
+                    f"{valid} to {last} it reads oob_default, {oob}, as the "
+                    "key and 0 as the value."
+                    if pairs
+                    else f"reads the first {valid} keys, and oob_default, "
+                    f"{oob}, at positions {valid} to {last}."
+                )
+                assert (
+                    f"{reads} It returns all {count} keys {direction}"
+                ) in detail, detail
+                assert f"its {copies} copies come" in detail, detail
+                if oob not in keys[:valid]:
+                    assert f"the first {valid} keys, so its" in detail, detail
+                # Where the copies are in the result that is drawn.
+                first = expected.index(oob)
+                last = count - 1 - expected[::-1].index(oob)
+                kept = keys[:valid]
+                if oob in kept:
+                    place = "next to th"
+                    assert last - first + 1 == copies + kept.count(oob)
+                elif last == count - 1:
+                    place = "come last"
+                elif first == 0:
+                    place = "come first"
+                else:
+                    place = "come between them"
+                assert place in detail, detail
+
+            # A note names every group of equal keys that can be told apart
+            # by position or by value.
+            read = tile_reference.merge_sort_input(
+                keys, valid_items=valid, oob_default=oob
+            )
+            part = len(keys) if valid is None else valid
+            groups = []
+            for key in sorted(set(read[:part])):
+                names = [f"keys[{p}]" for p in range(part) if read[p] == key]
+                if key in read[part:]:
+                    names.append("oob_default")
+                if len(names) > 1:
+                    groups.append((names, key))
+            notes = case.get("notes", [])
+            assert len(notes) == (1 if groups else 0), settings
+            for names, key in groups:
+                listed = cases._listing(names)
+                word = "both" if len(names) == 2 else "all"
+                assert f"{listed} are {word} {key}." in notes[0], notes[0]
+            if groups:
+                assert ("may return the values" in notes[0]) == pairs
+                assert ("cannot be told apart" in notes[0]) == (not pairs)
+
+
+def test_merge_sort_explorer_offers_each_placement_of_oob_default() -> None:
+    """The labels of the ``valid_items, oob_default`` choices hold for both
+    sets of keys."""
+    table = cases.merge_sort_table()
+    controls = {control["id"]: control for control in table["controls"]}
+    labels = {}
+    for choice in controls["partial"]["choices"]:
+        if choice["value"] == cases.NOT_PASSED:
+            continue
+        valid, oob = map(int, choice["value"].split(","))
+        assert choice["label"].startswith(f"{valid}, {oob}: ")
+        labels[oob] = (valid, choice["label"])
+    assert sorted(labels) == [0, 6, 8, 99]
+    for keys in cases.MERGE_SORT_KEYS.values():
+        for oob, (valid, label) in labels.items():
+            kept = keys[:valid]
+            assert 0 < valid < len(keys)
+            if "smaller than every key" in label:
+                assert oob < min(keys)
+            elif "larger than every key" in label:
+                assert oob > max(keys)
+            elif "between the keys" in label:
+                assert min(kept) < oob < max(kept) and oob not in keys
+            else:
+                assert "equal to a key" in label and oob in kept
+    # The keys that repeat still repeat among the kept ones.
+    valid = labels[99][0]
+    repeats = cases.MERGE_SORT_KEYS["repeats"][:valid]
+    assert len(set(repeats)) < len(repeats)
+    assert len(set(cases.MERGE_SORT_KEYS["distinct"])) == 8
 
 
 # -- Radix sort and rank ------------------------------------------------------
