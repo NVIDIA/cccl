@@ -832,7 +832,7 @@ jobs:
             const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: context.runId });
             const minutes = Math.round((Date.now() - Date.parse(run.run_started_at)) / 60000);
             const h = Math.floor(minutes / 60), m = minutes % 60;
-            return 'Finished in ' + (h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`);
+            return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 
       # This is the sole owner of the PR comment. Publish even without analysis
       # so successful partial reruns clear the previous failure report.
@@ -845,7 +845,7 @@ jobs:
           message: |
             ## ${{ needs.ci.result == 'success' && '🥳' || '😬' }} CI Workflow Results
 
-            ### ${{ needs.ci.result == 'success' && '🟩' || '🟥' }} ${{ steps.time.outputs.result || 'Finished' }}
+            ### ${{ needs.ci.result == 'success' && '🟩 Passed' || '🟥 Failed' }}${{ steps.time.outputs.result && format(' in {0}', steps.time.outputs.result) || '' }}
 
             See results [here](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
 
