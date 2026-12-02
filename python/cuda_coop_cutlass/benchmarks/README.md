@@ -132,6 +132,38 @@ Each warp performs 128 dependent sums seeded per thread from `clock() ^ tid`
 so the compiler cannot prove warp uniformity and fold shuffle stages. Use the
 same seeding and recurrence on both sides of a comparison.
 
+## Frontier primitive and application benchmarks
+
+Standalone NVBench scripts cover inference-shaped primitive idioms and fused
+multi-phase application kernels:
+
+| Script | `--impl` options (default first) | Workload |
+| --- | --- | --- |
+| `reduce/warp_allreduce.py` | `coop`, `cute_shfl` | Dependent all-lane warp reductions at widths 32 and 16 |
+| `topk/block_topk_pairs.py` | `topk`, `merge_sort`, `radix_sort`, `cub` | MoE router and sparse-attention `(float32, int32)` Top-K shapes |
+| `applications/radix_topk_scan.py` | `coop_scan`, `thread0_scan`, `coop_scan_merge_sort` | Multi-pass radix-select Top-K with `inclusive_sum` and optional `merge_sort_pairs` |
+| `applications/tcgen05_tmem_topk.py` | `fused_tmem`, `unfused_hbm` | Blackwell `tcgen05` Tensor Memory `mma` fused with `topk_max_keys` (SM 10.0 and SM 10.3) |
+| `applications/chained_scratch_reuse.py` | `cutlass`, `cub` | Chained `load`, `sum`, `inclusive_sum` and `adjacent_difference` sharing one `TempStorage` |
+
+Running a script without `--impl` measures its default `cuda.coop.cutlass`
+implementation so `ci/bench/compare_paths.sh` can compare two revisions
+directly. Passing two `--impl` values in separate processes keeps identical
+NVBench axes for `nvbench-compare-robust`:
+
+```bash
+python python/cuda_coop_cutlass/benchmarks/applications/radix_topk_scan.py \
+  --impl thread0_scan -d 0 --jsonbin thread0-scan.json
+python python/cuda_coop_cutlass/benchmarks/applications/radix_topk_scan.py \
+  --impl coop_scan -d 0 --jsonbin coop-scan.json
+nvbench-compare-robust --display intervals --no-color \
+  thread0-scan.json coop-scan.json
+```
+
+Passing `--impl all` adds an `Impl` string axis to sweep every implementation
+in a single Markdown report. Each state checks its device output against an
+independent NumPy reference before timing. `applications/tcgen05_tmem_topk.py`
+skips cleanly on GPUs without `tcgen05` Tensor Memory support.
+
 ## Replay compiled kernels
 
 Use `--compiled-kernels` to measure qualified cubins on another machine with the
