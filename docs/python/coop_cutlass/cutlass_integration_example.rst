@@ -14,7 +14,8 @@ and caches. This page isolates them. One script,
 <https://github.com/NVIDIA/cccl/blob/main/docs/python/coop_cutlass/cutlass_integration_example.py>`_,
 calls ``cub::BlockReduce`` from a CuTe kernel using only the DSL's own
 interfaces, NVRTC, and the CCCL headers. It imports nothing from
-``cuda.coop.cutlass``.
+``cuda.coop.cutlass``. On Windows, running this standalone script requires a
+CuTe build with native NVLink file linking support.
 
 The intended readers are CUTLASS developers reviewing whether this is how
 the DSL is meant to be extended, and ``cuda.coop.cutlass`` developers who
@@ -324,7 +325,8 @@ bookkeeping a library needs:
 * **Scratch policy.** ``TempStorage`` descriptors let several calls share
   one allocation or receive exclusive slices, with explicit or automatic
   reuse barriers, typed reservations, and a lifetime check across branches
-  and loops. Warp primitives size one storage instance per logical warp.
+  and loops. Warp primitives that need shared scratch reserve one slice per
+  group.
   When a launch passes ``smem=``, the package's hook raises that operand
   to at least ``cute.kernel_smem_size`` after it inserts the deferred
   scratch.

@@ -159,8 +159,7 @@ class stream_adapter
       // failure is notified; the buffer whose release failed is leaked, as in clear().
       for (const auto& b : buffers_)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           b.memory_node.deallocate(b.ptr, b.sz, stream_);
         };
       }

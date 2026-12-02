@@ -31,6 +31,7 @@ dependencies = [
   "cuda-bindings>=13.1,<14",
   "cuda-core>=0.5.1,<2",
   "cuda-pathfinder>=1.2.3",
+  "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
   "numpy",
   "packaging",
   "typing_extensions>=4.12.0",
@@ -96,10 +97,11 @@ reproducible = true
 
 [tool.scikit-build.sdist]
 cmake = true
-include = ["cccl-bundle-provenance.json"]
 exclude = [".venv", "build", ".cache", ".pytest_cache", "**/__pycache__"]
 
 [tool.scikit-build.sdist.force-include]
+"build/sdist-inputs/LICENSE" = "LICENSE"
+"build/sdist-inputs/cccl-bundle-provenance.json" = "cccl-bundle-provenance.json"
 "../../cub/cub" = "_cccl/cub/cub"
 "../../thrust/thrust" = "_cccl/thrust/thrust"
 "../../libcudacxx/include/cuda" = "_cccl/libcudacxx/include/cuda"
