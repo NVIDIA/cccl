@@ -23,6 +23,9 @@ pytestmark = [
     pytest.mark.gpu,
 ]
 
+# Families whose Python example is still written inline on the primitive page.
+# A family leaves this tuple in the commit that moves its example into a
+# program under examples/, which tests/integration/examples then runs.
 PRIMITIVES = (
     "scan",
     "reduce",

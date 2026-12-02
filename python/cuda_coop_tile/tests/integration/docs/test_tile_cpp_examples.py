@@ -19,25 +19,7 @@ pytestmark = [
     pytest.mark.gpu,
 ]
 
-PRIMITIVES = (
-    "scan",
-    "reduce",
-    "exchange_shuffle",
-    "adjacent_discontinuity",
-    "histogram",
-    "run_length_decode",
-    "merge_sort",
-    "radix_sort_rank",
-    "topk",
-)
-INCLUDE_GUIDE = True
-
-CASES, _ = documented_cases(
-    REPO_ROOT,
-    REPO_ROOT / "docs/tile/cpp",
-    primitive_names=PRIMITIVES,
-    include_guide=INCLUDE_GUIDE,
-)
+CASES, _ = documented_cases(REPO_ROOT, REPO_ROOT / "docs/tile/cpp")
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])

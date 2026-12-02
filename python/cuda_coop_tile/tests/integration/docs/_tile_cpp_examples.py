@@ -386,7 +386,10 @@ def verify(case, stdout):
         )
 
 
-FINAL_NAMES = (
+# Families whose C++ example is still written inline on the primitive page
+# under docs/tile/cpp. A family leaves this tuple in the commit that moves its
+# example into a program under tile/cpp/examples.
+PAGE_EXAMPLES = (
     "adjacent_discontinuity",
     "exchange_shuffle",
     "histogram",
@@ -399,14 +402,24 @@ FINAL_NAMES = (
 )
 
 
+def example_programs(repo):
+    """Complete C++ programs that the documentation includes or links.
+
+    Each one checks its own results and prints a line that starts with PASS.
+    """
+
+    examples = repo / "tile/cpp/examples"
+    return sorted(examples.glob("*.cu")) + sorted(examples.glob("*/*.cu"))
+
+
 def documented_cases(
-    repo, docs, *, primitive_names=FINAL_NAMES, include_guide=True
+    repo, docs, *, primitive_names=PAGE_EXAMPLES, include_guide=True
 ):
     cases = []
     covered = set()
     exclusions = []
     assert len(set(primitive_names)) == len(primitive_names)
-    assert set(primitive_names) <= set(FINAL_NAMES)
+    assert set(primitive_names) <= set(PAGE_EXAMPLES)
     for name in primitive_names:
         page = docs / "primitives" / f"{name}.rst"
         assert page.is_file(), page
@@ -459,18 +472,20 @@ def documented_cases(
         cases.append(worker_case(workers[0]))
         covered.add(advanced.resolve())
 
-    # The overview and programming guide both include this complete program.
-    program = repo / "tile/cpp/examples/block_scan.cu"
-    cases.append(
-        {
-            "name": "block_scan_example",
-            "source": program.read_text(encoding="utf-8"),
-            "complete_program": True,
-        }
-    )
+    # The pages include these complete programs or offer them for download.
+    programs = example_programs(repo)
+    assert programs, "no C++ example programs found"
+    for program in programs:
+        cases.append(
+            {
+                "name": f"{program.stem}_example",
+                "source": program.read_text(encoding="utf-8"),
+                "complete_program": True,
+            }
+        )
     excluded_pages = {
         (docs / "primitives" / f"{name}.rst").resolve()
-        for name in set(FINAL_NAMES) - set(primitive_names)
+        for name in set(PAGE_EXAMPLES) - set(primitive_names)
     }
     if not include_guide:
         excluded_pages.add(advanced.resolve())
