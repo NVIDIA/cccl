@@ -10,7 +10,7 @@ Adjacent difference and discontinuity
 An adjacent difference subtracts from each value of a tile the value next to
 it. A discontinuity flag is 1 where a run of equal values begins or ends. For
 ``[2, 2, 5, 5, 5, 1, 4, 4]``, each value minus the one before it gives
-``[2, 0, 3, 0, 0, -4, 3, 0]``, and the runs begin at positions 0, 2, 5 and 6.
+``[2, 0, 3, 0, 0, -4, 3, 0]``. The runs begin at positions 0, 2, 5 and 6.
 
 .. coop-visualization:: tile-adjacent-discontinuity
 
@@ -69,8 +69,9 @@ tile, so it holds the reading itself.
 :download:`adjacent_discontinuity.py <../../../python/cuda_coop_tile/examples/adjacent_discontinuity.py>`
 and
 :download:`adjacent_discontinuity.cu <../../../tile/cpp/examples/primitives/adjacent_discontinuity.cu>`
-are the complete programs. Each runs the kernels on this page and checks
-their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
+results.
 
 The right difference and the flags
 ----------------------------------
@@ -161,8 +162,8 @@ Shorter tiles
 
 The flag functions take the tile lengths that a scan takes. With CUDA 13.5
 they need :ref:`a worker hint on the kernel <tile-scan-shorter-tile>` for a
-tile of fewer than 128 values. This kernel asks for one worker warp and
-flags a tile of 32 readings:
+tile of fewer than 128 values. This kernel carries a hint of 1 and flags a
+tile of 32 readings:
 
 .. tab-set::
    :sync-group: lang
@@ -223,10 +224,6 @@ Python and C++
    * - Both sets of flags
      - A tuple: ``heads, tails = ...``
      - A structured binding: ``auto [heads, tails] = ...``
-   * - The optional last argument
-     - ``methods``, which takes no option here
-     - An empty policy, ``adjacent_difference_policy<>{}`` or
-       ``discontinuity_policy<>{}``
 
 Every argument and rule is in the API reference:
 :ref:`Adjacent difference and discontinuity in Python <tile-python-adjacent-discontinuity>`

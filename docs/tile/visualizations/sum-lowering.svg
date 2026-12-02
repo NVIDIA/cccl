@@ -41,7 +41,7 @@
       <text x="162" y="62">coop.sum(x, axis=1)</text>
       <text x="478" y="62">coop::sum&lt;1&gt;(x)</text>
       <text x="320" y="167">cuda_coop_tile_sum_batched · 1,024 elements · 8 sums</text>
-      <text x="320" y="265">Each candidate specifies layout, participation, and scratch.</text>
+      <text x="320" y="265">Each candidate specifies layout, thread count, and scratch.</text>
       <text x="320" y="364">It supplies scratch storage for the chosen implementation.</text>
       <text x="320" y="460">NVRTC compiles the CUB wrapper to LTO IR for linking.</text>
     </g>

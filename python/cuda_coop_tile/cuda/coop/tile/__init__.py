@@ -26,15 +26,14 @@ kernel:
 Every primitive is called the same way:
 
 * The tiles it reads are passed by position.
-* Its options follow by keyword.
+* Its other arguments follow by keyword.
 * It returns a new tile, or a pair of tiles, and its inputs keep their values.
 
 A primitive takes the shape and the element type from the tile it is given,
 and both are fixed when the kernel is compiled. ``ct.load`` takes shapes whose
 extents are powers of two. The reductions take tiles of any rank. Every other
-primitive takes one-dimensional tiles whose length is a multiple of 32, and
-each entry gives the lengths it takes, which can depend on the kernel's
-thread count.
+primitive takes one-dimensional tiles whose length is a multiple of 32. The
+lengths a primitive takes can depend on the kernel's thread count.
 
 The compiler chooses the threads that run the kernel and provides the scratch
 space each call needs. Only the two exchanges pass a thread count,
@@ -42,7 +41,7 @@ space each call needs. Only the two exchanges pass a thread count,
 
 The numeric element types are ``int8``, ``uint8``, ``int16``, ``uint16``,
 ``int32``, ``uint32``, ``int64``, ``uint64``, ``float16``, ``bfloat16``,
-``float32`` and ``float64``. Each entry says which element types it takes.
+``float32`` and ``float64``.
 
 Options that select code are Python values, fixed when the kernel is
 compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
@@ -50,9 +49,9 @@ compiled: names such as ``scan_op`` and ``algorithm``, booleans such as
 ``block_threads``. An unsupported value is rejected when the kernel is
 compiled.
 
-Options that hold a value of the tile, such as a scan's ``prefix_value``, can
+Keywords that hold a value of the tile, such as a scan's ``prefix_value``, can
 also be runtime values, which the kernel computes or receives as an argument.
-Such an option takes one of three forms:
+Such a keyword takes one of three forms:
 
 * A Python number. It is checked when the kernel is compiled, and ``True`` and
   ``False`` are rejected. For a tile of integers it must be an integer that
@@ -67,9 +66,8 @@ Counts, distances and bit positions, such as ``valid_items``, ``k``,
 ``distance`` and ``begin_bit``, are integers: a Python integer, or a runtime
 value with an integer type, which is converted to a signed 32-bit integer.
 
-Each entry says which forms its options take and the range a runtime value
-must stay in. Where a primitive checks that range in the kernel, a value
-outside it stops the kernel with a trap.
+Where a primitive checks the range of a runtime value in the kernel, a value
+outside that range stops the kernel with a trap.
 
 ``methods`` passes options as a flat tuple of names and values. The tuple is a
 Python value, fixed when the kernel is compiled:
@@ -82,7 +80,11 @@ Keywords are the form to prefer. A keyword that is a Python value other than
 ``None`` takes precedence over the same name in ``methods``. A runtime value
 is passed by keyword, because the tuple holds only Python values, and the same
 name in ``methods`` is then an error. A name the function does not take is an
-error too. Each entry lists the names it takes.
+error too.
+
+The documentation of each function gives the tile lengths and the element
+types it takes. It also gives the forms each keyword takes, the range a
+runtime value must stay in, and the names it takes in ``methods``.
 
 cuTile is loaded at the first use of a primitive. The functions that locate
 the installed C++ files, such as ``get_cpp_config``, run without it. Compiling

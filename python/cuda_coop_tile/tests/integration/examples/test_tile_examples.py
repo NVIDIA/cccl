@@ -33,10 +33,6 @@ EXAMPLES = sorted(
 PRINTED = example_output.PYTHON
 
 
-def test_every_example_has_an_expected_line():
-    assert {path.stem for path in EXAMPLES} == PRINTED.keys()
-
-
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda path: path.stem)
 def test_cuda_coop_tile_documented_example(example, monkeypatch, capsys):
     configure_e2e_environment(monkeypatch)

@@ -5,9 +5,8 @@
 Glossary
 ========
 
-These are the words the Tile pages use for the parts of a kernel.
-:doc:`Concepts </tile/concepts>` introduces most of them with an example and
-a picture.
+:doc:`Concepts </tile/concepts>` introduces most of these words with an
+example and a picture.
 
 .. rst-class:: glossary
 
@@ -43,17 +42,16 @@ a picture.
       compiled: the operation of a scan, the number of bins of a histogram,
       the thread count of an exchange.
 
-   partial tile
-      The last tile of an array when the array fills only part of it. The
-      guides call it a partly filled tile. It is loaded with padding and
-      takes a block of its own, as in the
-      :ref:`Python <tile-python-partial-tile>` and
-      :ref:`C++ <tile-cpp-partial-tile>` guides.
-
    partition
       An array divided into tiles of one shape, which a kernel loads and
       stores by tile coordinate. In C++ it is a ``ct::partition_view``, and
       in Python ``ct.load`` takes the shape and the coordinate.
+
+   partly filled tile
+      The last tile of an array when the array fills only part of it. It is
+      loaded with padding and takes a block of its own, as in the
+      :ref:`Python <tile-python-partial-tile>` and
+      :ref:`C++ <tile-cpp-partial-tile>` guides.
 
    policy
       A C++ type, passed as the last argument of a call, whose template

@@ -93,13 +93,21 @@ CPP = {
     ),
 }
 
-# The first six run ids, which both guides quote, and the first four values
-# of the blocked tile, which the Concepts page quotes.
+# The first six run ids, which both guides quote. The first four values of
+# the blocked tile, which Concepts, the FAQ, the glossary, the Exchange and
+# shuffle page and the C++ reference quote, and the first four of the striped
+# tile, which the C++ reference quotes. The first four offsets of each tile
+# of the first program, which the landing page and both guides give in prose.
 _RUN_IDS = "``" + PYTHON["run_ids"].partition("]")[0].strip("[") + "``"
 _BLOCKED = (
     "``"
     + ", ".join(PYTHON["exchange_shuffle"].strip("[]").split(", ")[:4])
     + "``"
+)
+_STRIPED = "``" + PYTHON["exchange_shuffle"].split("] [")[1] + "``"
+_FIRST_OFFSETS, _SECOND_OFFSETS = (
+    "``" + numbers + "``"
+    for numbers in PYTHON["block_scan"].strip("[]").split("], [")
 )
 
 # Text on a page under docs/tile that shows what a program printed. A family
@@ -133,6 +141,16 @@ QUOTED = [
     ("python/index.rst", _RUN_IDS),
     ("cpp/index.rst", _RUN_IDS),
     ("concepts.rst", _BLOCKED),
+    ("faq.rst", _BLOCKED),
+    ("glossary.rst", _BLOCKED),
+    ("primitives/exchange_shuffle.rst", _BLOCKED),
+    ("cpp/api.rst", _BLOCKED),
+    ("cpp/api.rst", _STRIPED),
+    ("index.rst", _FIRST_OFFSETS),
+    ("python/index.rst", _FIRST_OFFSETS),
+    ("python/index.rst", _SECOND_OFFSETS),
+    ("cpp/index.rst", _FIRST_OFFSETS),
+    ("cpp/index.rst", _SECOND_OFFSETS),
     ("primitives/scan.rst", "``" + PYTHON["scan"].strip("[]") + "``"),
     (
         "primitives/reduce.rst",
@@ -194,4 +212,12 @@ QUOTED += [
         "primitives/radix_sort_rank.rst",
         "``" + PYTHON["radix_sort_rank"].partition("]")[0].strip("[") + "``",
     ),
+]
+
+# Both guides give the whole line of their second and third programs.
+QUOTED += [
+    ("python/index.rst", "``" + PYTHON["partial_tile"] + "``"),
+    ("python/index.rst", "``" + PYTHON["run_ids"] + "``"),
+    ("cpp/index.rst", CPP["partial_tile"]),
+    ("cpp/index.rst", "``" + CPP["run_ids"] + "``"),
 ]

@@ -4,12 +4,14 @@
 
 """Resolve the installed headers and TileLib used by both Tile frontends.
 
-The host helpers work without importing ``cuda.tile``. Explicit environment
-overrides select development artifacts; otherwise resolution stays within
-the package. Python foreign calls also use this resolver, then
-check the library's version and content identity for compiler caching.
-The optional declaration bytecode is a development artifact and is not an
-extra linker input in ``CppTileConfig.nvcc_options``.
+The functions here work without importing ``cuda.tile``. An environment
+variable can name another TileLib, interface file or CCCL root. Without one,
+the paths are those of the installed package, or of the CCCL checkout the
+package is imported from. Compiling a Python kernel finds the TileLib the
+same way, then checks the manifest beside it and needs
+``CUDA_COOP_TILE_LIBRARY_VERSION`` when there is none.
+``CppTileConfig.nvcc_options`` does not pass the bytecode that
+``get_cpp_interface_path`` returns.
 """
 
 from __future__ import annotations

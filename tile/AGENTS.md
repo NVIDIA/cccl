@@ -134,9 +134,12 @@ link the page that explains a Tile term with `:ref:`.
   `_INLINE_CODE` in that test names each exception by its page and the first
   line of its block, and gives the reason for it.
 - A docstring example is a `code-block:: python`. Each `coop.` call and each
-  whole `@ct.kernel` in it is a statement of `examples/*.py` or of a
+  whole `@ct.kernel` in the package docstring or a primitive's docstring is
+  a statement of `examples/*.py` or of a
   `tests/integration/docs/test_*_documentation.py`, compared as syntax trees.
   The package docstring and each primitive's docstring show at least one.
+  No test reads the examples of `get_cmake_dir` and `get_cpp_config` in
+  `_cpp.py`.
 - When a page quotes what an example prints, add the page and the line to
   `QUOTED` in `tests/support/example_output.py`. The example tests compare
   the same lines with what each program prints.
@@ -154,8 +157,9 @@ link the page that explains a Tile term with `:ref:`.
 ### Explorers
 
 - `tests/support/tile_reference.py` is the model: plain Python that states
-  what each primitive returns. The GPU test `test_explorer_reference.py`
-  compares it with kernels.
+  what each primitive returns. GPU tests compare it with kernels:
+  `test_explorer_reference.py` for Scan, Reduce, and TopK, and
+  `test_<family>_documentation.py` for the other six families.
 - `tests/support/tile_explorer_cases.py` builds every case an explorer shows
   from the model. From `python/cuda_coop_tile`,
   `python -m tests.support.tile_explorer_cases --write` rewrites

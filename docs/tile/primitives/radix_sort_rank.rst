@@ -65,15 +65,16 @@ This kernel sorts every tile of 256 keys:
 
 Each block loads one tile, and ``radix_sort_keys`` returns its keys from the
 smallest to the largest. Every tile is sorted on its own. The keys here are
-signed integers, and the negative keys of a tile come first: when two tiles
+signed integers, and the negative keys of a tile come first. When two tiles
 hold the keys -256 to 255 in a scattered order, the result of the first tile
 begins ``-256, -219, -218, -217``.
 
 :download:`radix_sort_rank.py <../../../python/cuda_coop_tile/examples/radix_sort_rank.py>`
 and
 :download:`radix_sort_rank.cu <../../../tile/cpp/examples/primitives/radix_sort_rank.cu>`
-are the complete programs. Each runs the kernels on this page and checks
-their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
+results.
 
 Values, bits and direction
 --------------------------
@@ -121,15 +122,17 @@ from the largest down.
 
 A bound that the kernel receives is checked when the kernel runs. A
 ``begin_bit`` below 0 or above ``end_bit``, or an ``end_bit`` above the width
-of the key, stops the kernel: the launch fails with ``unspecified launch
-failure``, and so does every later launch in the same process. Check a bound
-on the host before the launch.
+of the key, stops the kernel. The program sees ``unspecified launch failure``
+when it next waits for the kernel, and every later launch in the same process
+fails too. Check a bound on the host before the launch.
 
 Rank the keys
 -------------
 
 ``radix_rank_keys`` moves no key. It returns a tile of 32-bit integers that
-holds, for each key, the position a sort would give it:
+holds, for each key, the position that a sort by the same bits in the same
+direction would give it. A rank compares at most four bits of a key unless
+the call names another number:
 
 .. tab-set::
    :sync-group: lang
@@ -157,13 +160,13 @@ holds, for each key, the position a sort would give it:
 * ``row_ranks[i]`` is the position of ``packed[i]`` when the cells are sorted
   by row from the last row down.
 
-A rank compares at most four bits of each key unless the call names another
-number: ``radix_bits`` in Python, the first argument of ``radix_rank_policy``
-in C++. With no ``end_bit`` the range is that many bits from ``begin_bit`` up
-and stops at the top of the key, so ``column_ranks`` compares bits 0 to 3 and
-``row_ranks`` compares bits 4 to 7. With a bound that the kernel receives, a
-range that is empty or wider than that number of bits stops the kernel too.
-To order keys by more bits than a rank compares, sort them.
+The number of bits a rank can compare is ``radix_bits`` in Python and the
+first argument of ``radix_rank_policy`` in C++. With no ``end_bit`` the range
+is that many bits from ``begin_bit`` up and stops at the top of the key, so
+``column_ranks`` compares bits 0 to 3 and ``row_ranks`` compares bits 4 to 7.
+With a bound that the kernel receives, a range that is empty or wider than
+that number of bits stops the kernel too. To order keys by more bits than a
+rank compares, sort them.
 
 The result
 ----------
@@ -180,8 +183,8 @@ Shorter tiles
 -------------
 
 With CUDA 13.5 a sort of fewer than 128 keys needs
-:ref:`a worker hint on the kernel <tile-scan-shorter-tile>`. This kernel asks
-for one worker warp and sorts a tile of 32 keys:
+:ref:`a worker hint on the kernel <tile-scan-shorter-tile>`. This kernel
+carries a hint of 1 and sorts a tile of 32 keys:
 
 .. tab-set::
    :sync-group: lang

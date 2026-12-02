@@ -71,8 +71,6 @@ representations and their lowering code differ.
 Vocabulary
 ----------
 
-The rest of this guide uses these terms.
-
 .. list-table::
    :header-rows: 1
    :widths: 26 74
@@ -292,8 +290,8 @@ Provider traces
 variables. A trace records discovery, the candidates the provider offered,
 resource estimates, and the compile and cache events. This is the trace of
 ``coop::exclusive_sum`` on 1,024 values in a kernel with a hint of 32 worker
-warps, compiled by ``nvcc`` for ``sm_120``, without the prefix of each line
-and with ``...`` for the long fields:
+warps, compiled by ``nvcc`` for ``sm_120``. The prefix of each line is left
+out, and ``...`` stands for the long fields:
 
 .. code-block:: text
 
@@ -499,11 +497,15 @@ sources when a call changes, along with any docstring example that repeats
 the call. The tests in
 ``python/cuda_coop_tile/tests/integration/docs/`` check Python signatures
 against the frontend and its type stub, resolve source excerpts, and compile
-or run the examples with their language toolchains. ``tile/AGENTS.md`` lists
-the documentation rules that these tests enforce.
+and run the C++ examples. The test in
+``python/cuda_coop_tile/tests/integration/examples/`` runs the Python
+examples. ``tile/AGENTS.md`` lists the documentation rules that these tests
+enforce.
 
-When changing a result shape, update its language reference and its figure
-in ``docs/tile/primitives/`` or ``docs/tile/visualizations/``. When changing
+When changing a result shape, update its language reference, its figure in
+``docs/tile/primitives/`` or ``docs/tile/visualizations/``, and the model in
+``python/cuda_coop_tile/tests/support/tile_reference.py``. Then regenerate
+the explorer tables with the command in ``tile/AGENTS.md``. When changing
 how a sum reaches CUB, check the compiler diagram above against both
 frontends and the shared declaration. Read the built page to confirm that
 its excerpts, downloads and diagrams still show the relevant code.
@@ -519,6 +521,6 @@ compile never called. The host callback tests cover the validation in
 
 A worker hint that the compiler accepts does not guarantee a compatible
 provider implementation for every logical shape. Each call in a kernel must
-admit the chosen participation. Test small extents and explicit worker hints
+accept the kernel's thread count. Test small extents and explicit worker hints
 when changing topology selection. Measure the complete kernel before making
 performance claims.

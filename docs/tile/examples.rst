@@ -72,7 +72,7 @@ Every program
 
 The rows follow the pages that explain the kernels: the
 :doc:`Python <python/index>` and :doc:`C++ <cpp/index>` guides,
-:doc:`Composing Tile operations <composition>`, the :doc:`FAQ <faq>`, then
+:doc:`Composing primitives <composition>`, the :doc:`FAQ <faq>`, then
 the nine :doc:`families <primitives/index>`. The last row is the matrix
 product of the Composing page, a Python program with no C++ twin.
 

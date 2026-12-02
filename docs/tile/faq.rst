@@ -14,8 +14,7 @@ Does scanning each tile scan the whole array?
 No, each block scans the tile it loads and sees nothing of the others, so
 the running result starts again in every tile.
 :ref:`Tiles <tile-concepts-tiles>` on the Concepts page draws two tiles
-scanned this way. The next answer shows how to carry the sums from one tile
-to the next.
+scanned this way.
 
 How do I scan a whole array?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -69,8 +68,9 @@ from its start:
 
 :download:`whole_array_scan.py <../../python/cuda_coop_tile/examples/whole_array_scan.py>`
 and :download:`whole_array_scan.cu <../../tile/cpp/examples/guide/whole_array_scan.cu>`
-are the complete programs. Each checks every offset against one scan of the
-whole array.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each checks every offset against one scan of the whole
+array.
 
 Does sorting each tile sort the array?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -80,8 +80,8 @@ each tile sorted and nothing ordered across tiles. This holds for
 :doc:`merge sort </tile/primitives/merge_sort>` and
 :doc:`radix sort </tile/primitives/radix_sort_rank>` alike.
 
-How do I handle a last partial tile?
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+How do I handle a partly filled last tile?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Load it with padding and launch a block for it. Python passes
 ``padding_mode=ct.PaddingMode.ZERO`` to ``ct.load``, and C++ calls
@@ -100,9 +100,9 @@ No, a thread can own several values. With CUDA 13.5 a kernel has 128
 threads unless it carries a worker hint, so a scan of 256 values gives each
 thread two. ``shuffle_offset`` and ``shuffle_rotate`` are the exception.
 They take one value for each thread, so a tile of 256 values needs a hint
-of 8 worker warps, which is 256 threads.
-:doc:`Composing Tile operations </tile/composition>` lists the thread counts
-that each family accepts.
+of 8, which gives the kernel 256 threads.
+:doc:`Composing primitives </tile/composition>` lists the thread counts that
+each family accepts.
 
 Primitives
 ----------
@@ -116,6 +116,16 @@ the result at every position and take a choice of algorithm. cuTile's own
 reductions, such as ``ct.sum`` and ``ct.min``, take rounding and NaN
 options. The :doc:`Reduce page </tile/primitives/reduce>` writes one kernel
 both ways.
+
+Which sort should I call?
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Both sorts return the keys of a tile in order, alone or each with its value.
+A :doc:`radix sort </tile/primitives/radix_sort_rank>` keeps the values of
+equal keys in tile order, can sort by a range of bits, and gives a NaN a
+place. A :doc:`merge sort </tile/primitives/merge_sort>` takes
+``valid_items`` for a tile that is partly filled. When either fits, time the
+whole kernel with each.
 
 Does a histogram keep its counts between calls?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -137,8 +147,8 @@ neither has a default.
 
 The count has to equal the kernel's thread count, which is 128 with CUDA
 13.5 unless the kernel carries a worker hint. A kernel whose exchange passes
-256 needs a hint of 8 worker warps. :ref:`Workers <tile-concepts-workers>`
-on the Concepts page draws the 128-thread case, and
+256 needs a hint of 8. :ref:`Workers <tile-concepts-workers>` on the
+Concepts page draws the 128-thread case, and
 :doc:`Exchange and shuffle </tile/primitives/exchange_shuffle>` shows a
 kernel with a hint.
 
@@ -226,10 +236,10 @@ Why is my C++ program not rebuilt when the TileLib changes?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Only a target that calls ``cuda_coop_tile_link`` depends on the TileLib
-file. A target that links ``cuda-coop-tile::tile`` without the call is not
-rebuilt. Call the function on every target that compiles a Tile kernel,
-after the target has its sources. A call on a target that has no CUDA source
-yet stops CMake with ``cuda_coop_tile_link: <target> has no CUDA sources``.
+file, so call it on every target that compiles a Tile kernel
+(:ref:`C++ installation <tile-cpp-installation>`). A call on a target that
+has no CUDA source yet stops CMake with
+``cuda_coop_tile_link: <target> has no CUDA sources``.
 
 Why is the file I set in ``CUDA_COOP_TILE_LIBRARY_PATH`` rejected?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -241,8 +251,7 @@ tried in its place.
 
 A TileLib rebuilt beside the manifest of an earlier build no longer matches
 it. Without a manifest, give ``CUDA_COOP_TILE_LIBRARY_VERSION`` a new value
-after each rebuild. Under the old value, a kernel compiled before the
-rebuild is used again.
+after each rebuild.
 
 Python raises ``RuntimeError``, or ``TileTypeError`` when the check runs
 while a kernel is compiled. CMake checks the path and the manifest when
@@ -262,16 +271,16 @@ worker hint. A scan of 64 values accepts 32 or 64 threads, so it needs a
 hint.
 
 Calls that compile on their own can fail together for the same reason. An
-exchange with ``block_threads=128`` accepts 128 threads, so no kernel holds
-it and the scan of 64 values.
-:doc:`Composing Tile operations </tile/composition>` lists the thread counts
-that each family accepts and shows a worker hint that serves two calls.
+exchange with ``block_threads=128`` accepts only 128 threads, so it cannot
+share a kernel with the scan of 64 values.
+:doc:`Composing primitives </tile/composition>` lists the thread counts that
+each family accepts and shows a worker hint that serves two calls.
 :ref:`Configuration <tile-configuration-tracing>` shows how to record a
 trace, which lists the thread counts each call can be compiled for.
 
-A tile that is too long for a merge sort or a TopK gives the same message.
-The :doc:`Python </tile/python/api>` and :doc:`C++ </tile/cpp/api>`
-references give the longest tile each takes.
+A tile that is too long for a sort, a TopK, an exchange or a run-length
+decode gives the same message. The :doc:`Python </tile/python/api>` and
+:doc:`C++ </tile/cpp/api>` references give the longest tile each takes.
 
 What should a bug report include?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
