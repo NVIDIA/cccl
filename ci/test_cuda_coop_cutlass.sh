@@ -48,7 +48,7 @@ fi
 mapfile -t wheels < <(find "$repo_root/wheelhouse" -maxdepth 1 -name 'cuda_coop_cutlass-*.whl' -print | sort)
 [[ ${#wheels[@]} -eq 1 ]] || { echo "Expected exactly one cuda-coop-cutlass wheel" >&2; exit 1; }
 if [[ "$stage" == host ]]; then
-  python -m pip install "${wheels[0]}[test]"
+  python -m pip install "${wheels[0]}[test]" -r "$ci_dir/cuda_coop_cutlass_requirements.txt"
 else
   # CuTe links the provider LTO-IR with its own nvJitLink, which can be older
   # than the container's toolkit. The cu13 extra pins a toolkit it accepts.
