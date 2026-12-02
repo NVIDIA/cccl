@@ -28,10 +28,11 @@
     return [state.algorithm, ...settings].join("|");
   }
 
-  // A cell is a bare value, or an object with the value in "v" and any of:
+  // A cell is null for a position that is not drawn, or an object with the
+  // value in "v", the sentence shown when it is selected in "e", and any of:
   // "m" muted, "f" the [row, index] the value moved from, "u" the positions
-  // it was computed from, "e" the sentence shown when it is selected, and "c"
-  // a color index.
+  // it was computed from, and "c" a color index. The generator writes "e" for
+  // every cell. A bare value is still drawn, with a sentence composed here.
   function token(row, index, cell) {
     const entry = cell !== null && typeof cell === "object" ? cell : { v: cell };
     const moved = entry.f ? { row: entry.f[0], index: entry.f[1] } : null;

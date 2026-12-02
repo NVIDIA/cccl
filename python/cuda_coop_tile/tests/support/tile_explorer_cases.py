@@ -29,11 +29,11 @@ A table describes one family:
     for it. The key joins the function and ``name=value`` pairs with ``|``.
 
 A case lists its ``rows`` of positions and one or more ``frames``, and may
-name the cell that is ``selected`` when the explorer opens. A cell of
-a frame is a bare value, or a mapping with the value in ``v`` and any of
-``u`` (the positions it was computed from), ``f`` (the position it moved
-from), ``m`` (muted), ``e`` (the sentence shown when it is selected) and
-``c`` (a color index).
+name the cell that is ``selected`` when the explorer opens. A cell of a frame
+is ``None`` for a position that is not drawn, or a mapping with the value in
+``v``, the sentence shown when it is selected in ``e``, and any of ``u`` (the
+positions it was computed from), ``f`` (the position it moved from), ``m``
+(muted) and ``c`` (a color index).
 """
 
 from __future__ import annotations
