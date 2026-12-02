@@ -20,7 +20,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import cuda.bench as bench
 import cutlass
-from _device_side import run_benchmark, run_device_side_benchmark
+from _device_side import (
+    generate_per_thread_data,
+    run_benchmark,
+    run_device_side_benchmark,
+)
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
@@ -37,35 +41,26 @@ TYPE_MAP = {
 
 @cute.jit
 def warp_reduce_min_rounds(seed, rounds: cutlass.Constexpr):
-    lane = cute.arch.lane_idx()
     data = seed
-    contribution = seed
     for _ in cutlass.range(rounds):
-        minimum = coop.reduce(coop.this_warp(), data, binary_op="min")
-        # Only lane zero owns the minimum. Other lanes reuse their seed for
-        # round two, then alternate its sign, so every round reduces inputs
-        # that differ between lanes.
-        if lane == 0:
-            data = minimum
-        else:
-            data = contribution
-        contribution = type(seed)(-contribution)
+        data = coop.reduce(coop.this_warp(), data, binary_op="min")
     return data
 
 
 def warp_reduce(value_type, rounds):
-    bit = (
-        cutlass.Uint32(cute.arch.clock())
-        >> cutlass.Uint32(cute.arch.lane_idx())
-    ) & 1
-    seed = value_type(2 * cutlass.Int32(bit) - 1)
+    seed = generate_per_thread_data(value_type)
     return warp_reduce_min_rounds(seed, rounds)
 
 
 def bench_warp_reduce_min(state: bench.State):
     value_type = TYPE_MAP[state.get_string("T{ct}")]
     run_device_side_benchmark(
-        state, warp_reduce, value_type, block_size=256, rounds=128
+        state,
+        warp_reduce,
+        value_type,
+        block_size=256,
+        rounds=128,
+        bound_threads=True,
     )
 
 

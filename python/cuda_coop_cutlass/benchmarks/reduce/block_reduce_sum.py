@@ -21,7 +21,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import cuda.bench as bench
 import cutlass
-from _device_side import run_benchmark, run_device_side_benchmark
+from _device_side import (
+    generate_per_thread_data,
+    run_benchmark,
+    run_device_side_benchmark,
+)
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
@@ -48,26 +52,20 @@ def block_reduce_sum_rounds(
 ):
     thread = cute.arch.thread_idx()[0]
     data = seed
-    contribution = seed
     for _ in cutlass.range(rounds):
         total = coop.sum(coop.this_block(), data, algorithm=algorithm)
-        # Only thread zero owns the sum. Other threads reuse their seed for
-        # round two, then alternate its sign.
+        # Match CUB's block_reduce_sum.cu: only thread zero carries the
+        # aggregate into the next round while other threads retain their seed.
         if thread == 0:
             data = total
         else:
-            data = contribution
-        contribution = type(seed)(-contribution)
+            data = seed
     return data
 
 
 def block_reduce(algorithm):
     def workload(value_type, rounds):
-        bit = (
-            cutlass.Uint32(cute.arch.clock())
-            >> cutlass.Uint32(cute.arch.lane_idx())
-        ) & 1
-        seed = value_type(2 * cutlass.Int32(bit) - 1)
+        seed = generate_per_thread_data(value_type)
         return block_reduce_sum_rounds(seed, algorithm, rounds)
 
     return workload

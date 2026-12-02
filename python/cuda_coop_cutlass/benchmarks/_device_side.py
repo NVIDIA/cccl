@@ -26,6 +26,44 @@ def _checked(result):
     return result[1] if len(result) == 2 else result[1:]
 
 
+@cute.jit
+def generate_per_thread_data(value_type: cutlass.Constexpr):
+    """Generate a non-uniform per-thread seed matching NVBench C++ helpers.
+
+    Mix ``thread_idx`` into ``clock()`` so the compiler cannot prove warp
+    uniformity and fold shuffle collectives. Floating-point exponents are
+    clamped into ``[bias - 1, bias]`` (magnitudes in ``[0.5, 2.0)``) to avoid
+    NaN or overflow in chained reductions.
+    """
+    tid = cutlass.Uint32(cute.arch.thread_idx()[0])
+    word0 = cutlass.Uint32(cute.arch.clock()) ^ tid
+    if cutlass.const_expr(value_type is cutlass.Float32):
+        clamped = (word0 & cutlass.Uint32(0xBFFFFFFF)) | cutlass.Uint32(
+            0x3F000000
+        )
+        buf = cute.make_rmem_tensor((1,), cutlass.Uint32)
+        buf[0] = clamped
+        return cute.recast_tensor(buf, cutlass.Float32)[0]
+    if cutlass.const_expr(value_type is cutlass.Float64):
+        word1 = cutlass.Uint32(cute.arch.clock()) ^ tid
+        clamped_hi = (word1 & cutlass.Uint32(0xBFFFFFFF)) | cutlass.Uint32(
+            0x3FE00000
+        )
+        packed = (
+            cutlass.Uint64(clamped_hi) << cutlass.Uint64(32)
+        ) | cutlass.Uint64(word0)
+        buf = cute.make_rmem_tensor((1,), cutlass.Uint64)
+        buf[0] = packed
+        return cute.recast_tensor(buf, cutlass.Float64)[0]
+    if cutlass.const_expr(value_type is cutlass.Int64):
+        word1 = cutlass.Uint32(cute.arch.clock()) ^ tid
+        packed = (cutlass.Uint64(word1) << cutlass.Uint64(32)) | cutlass.Uint64(
+            word0
+        )
+        return cutlass.Int64(packed)
+    return value_type(word0)
+
+
 def _make_launcher(workload, value_type, block_size, rounds, bound_threads):
     # With a static block size CuTe emits .reqntid; max_number_threads emits
     # .maxntid instead, as nvcc does for CUB's __launch_bounds__ kernels.

@@ -126,11 +126,11 @@ python python/cuda_coop_cutlass/benchmarks/reduce/warp_reduce_sum.py \
 nvbench-compare-robust cub-warp-sum.json cute-warp-sum.json
 ```
 
-Each warp performs 128 dependent sums. Only lane zero carries the aggregate
-into the next round. The other lanes supply their own signed inputs, keeping
-the sum bounded even for I8. The measurement includes these input updates.
-Earlier versions fed the return value back on every lane and measured a
-different workload. Use the same recurrence on both sides of a comparison.
+Each warp performs 128 dependent sums seeded per thread from `clock() ^ tid`
+(with floating-point exponents clamped into `[bias - 1, bias]`), matching
+`generate_per_thread_data<T>()` in `nvbench_helper/device_side_benchmark.cuh`
+so the compiler cannot prove warp uniformity and fold shuffle stages. Use the
+same seeding and recurrence on both sides of a comparison.
 
 ## Replay compiled kernels
 
