@@ -182,6 +182,17 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "cuda-pathfinder>=1.6.1; os_name == 'nt'",
             None,
         ),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; 'win32' == sys_platform",
+            None,
+        ),
+        (None, "numpy; 'test' == extra", None),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; 'win32' == sys_platform and python_version == '3.10'",
+            "Unsupported marker for cuda-pathfinder",
+        ),
     ],
 )
 def test_artifact_requires_dependencies_on_both_platforms(

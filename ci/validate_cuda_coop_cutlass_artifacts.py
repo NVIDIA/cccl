@@ -23,17 +23,19 @@ _HEADERS = _PACKAGE + "_headers/"
 _LICENSES = {"LICENSE", "cub/LICENSE.TXT", "libcudacxx/LICENSE.TXT", "thrust/LICENSE"}
 # Mandatory base dependencies may be unconditional or OS-wide. A supported
 # extra by itself contributes no requirement to the base install.
-_BASE_PLATFORMS = {
-    None: ("linux", "win32"),
-    'sys_platform == "linux"': ("linux",),
-    'os_name == "posix"': ("linux",),
-    'platform_system == "Linux"': ("linux",),
-    'sys_platform == "win32"': ("win32",),
-    'os_name == "nt"': ("win32",),
-    'platform_system == "Windows"': ("win32",),
-    'extra == "cu13"': (),
-    'extra == "test"': (),
-}
+_BASE_PLATFORMS: dict[str | None, tuple[str, ...]] = {None: ("linux", "win32")}
+for variable, value, platforms in (
+    ("sys_platform", "linux", ("linux",)),
+    ("os_name", "posix", ("linux",)),
+    ("platform_system", "Linux", ("linux",)),
+    ("sys_platform", "win32", ("win32",)),
+    ("os_name", "nt", ("win32",)),
+    ("platform_system", "Windows", ("win32",)),
+    ("extra", "cu13", ()),
+    ("extra", "test", ()),
+):
+    _BASE_PLATFORMS[f'{variable} == "{value}"'] = platforms
+    _BASE_PLATFORMS[f'"{value}" == {variable}'] = platforms
 _REQUIRED = (
     {
         _PACKAGE + name
