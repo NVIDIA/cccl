@@ -895,3 +895,249 @@ __tile_global__ void merge_sort_calls(const int* key_source, const int* value_so
     output.store(result_values, 39);
   }
 }
+
+// The calls of the Radix sort and rank explorer, each on tiles of
+// 256 int. A call that returns keys and values stores both.
+__tile_global__ void radix_sort_rank_calls(const int* key_source, const int* value_source, int* results)
+{
+  auto key_span     = ct::tensor_span{key_source, ct::shape<256>{}};
+  auto value_span   = ct::tensor_span{value_source, ct::shape<256>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<27648>{}};
+  auto output       = ct::partition_view{results_span, ct::shape<256>{}};
+  const auto keys   = ct::partition_view{key_span, ct::shape<256>{}}.load(0);
+  const auto values = ct::partition_view{value_span, ct::shape<256>{}}.load(0);
+  {
+    auto result = coop::radix_sort_keys(keys);
+    output.store(result, 0);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{});
+    output.store(result, 2);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 0, 3);
+    output.store(result, 4);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 0, 3);
+    output.store(result, 6);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 0, 4);
+    output.store(result, 8);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 0, 4);
+    output.store(result, 10);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 1, 32);
+    output.store(result, 12);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 1, 32);
+    output.store(result, 14);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 1, 3);
+    output.store(result, 16);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 1, 3);
+    output.store(result, 18);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 1, 4);
+    output.store(result, 20);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 1, 4);
+    output.store(result, 22);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 2, 32);
+    output.store(result, 24);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 2, 32);
+    output.store(result, 26);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 2, 3);
+    output.store(result, 28);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 2, 3);
+    output.store(result, 30);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, 2, 4);
+    output.store(result, 32);
+  }
+  {
+    auto result = coop::radix_sort_keys(keys, cuda::std::greater<>{}, 2, 4);
+    output.store(result, 34);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values);
+    output.store(result, 36);
+    output.store(result_values, 37);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{});
+    output.store(result, 38);
+    output.store(result_values, 39);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 0, 3);
+    output.store(result, 40);
+    output.store(result_values, 41);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 0, 3);
+    output.store(result, 42);
+    output.store(result_values, 43);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 0, 4);
+    output.store(result, 44);
+    output.store(result_values, 45);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 0, 4);
+    output.store(result, 46);
+    output.store(result_values, 47);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 1, 32);
+    output.store(result, 48);
+    output.store(result_values, 49);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 1, 32);
+    output.store(result, 50);
+    output.store(result_values, 51);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 1, 3);
+    output.store(result, 52);
+    output.store(result_values, 53);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 1, 3);
+    output.store(result, 54);
+    output.store(result_values, 55);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 1, 4);
+    output.store(result, 56);
+    output.store(result_values, 57);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 1, 4);
+    output.store(result, 58);
+    output.store(result_values, 59);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 2, 32);
+    output.store(result, 60);
+    output.store(result_values, 61);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 2, 32);
+    output.store(result, 62);
+    output.store(result_values, 63);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 2, 3);
+    output.store(result, 64);
+    output.store(result_values, 65);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 2, 3);
+    output.store(result, 66);
+    output.store(result_values, 67);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, 2, 4);
+    output.store(result, 68);
+    output.store(result_values, 69);
+  }
+  {
+    auto [result, result_values] = coop::radix_sort_pairs(keys, values, cuda::std::greater<>{}, 2, 4);
+    output.store(result, 70);
+    output.store(result_values, 71);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys);
+    output.store(result, 72);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, coop::radix_rank_policy<4, true>{});
+    output.store(result, 74);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 0, 3);
+    output.store(result, 76);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 0, 3, coop::radix_rank_policy<4, true>{});
+    output.store(result, 78);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 0, 4);
+    output.store(result, 80);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 0, 4, coop::radix_rank_policy<4, true>{});
+    output.store(result, 82);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1);
+    output.store(result, 84);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1, coop::radix_rank_policy<4, true>{});
+    output.store(result, 86);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1, 3);
+    output.store(result, 88);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1, 3, coop::radix_rank_policy<4, true>{});
+    output.store(result, 90);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1, 4);
+    output.store(result, 92);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 1, 4, coop::radix_rank_policy<4, true>{});
+    output.store(result, 94);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2);
+    output.store(result, 96);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2, coop::radix_rank_policy<4, true>{});
+    output.store(result, 98);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2, 3);
+    output.store(result, 100);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2, 3, coop::radix_rank_policy<4, true>{});
+    output.store(result, 102);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2, 4);
+    output.store(result, 104);
+  }
+  {
+    auto result = coop::radix_rank_keys(keys, 2, 4, coop::radix_rank_policy<4, true>{});
+    output.store(result, 106);
+  }
+}

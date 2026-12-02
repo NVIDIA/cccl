@@ -46,10 +46,9 @@ There are nine families:
    * - :doc:`Merge sort <merge_sort>`
      - The keys in order, with or without their values
      - ``merge_sort_keys``, ``merge_sort_pairs``
-   * - Radix sort and rank
-       (:doc:`Python </tile/python/primitives/radix_sort_rank>`,
-       :doc:`C++ </tile/cpp/primitives/radix_sort_rank>`)
-     - Keys or pairs ordered by a range of bits, or the rank of each key
+   * - :doc:`Radix sort and rank <radix_sort_rank>`
+     - Keys in order, with or without their values, or the position of each
+       key in that order
      - ``radix_sort_keys``, ``radix_sort_pairs``, ``radix_rank_keys``
    * - :doc:`TopK <topk>`
      - The largest or smallest keys, with or without their values
@@ -69,4 +68,5 @@ list every argument of every function.
    merge_sort
    run_length_decode
    exchange_shuffle
+   radix_sort_rank
    topk

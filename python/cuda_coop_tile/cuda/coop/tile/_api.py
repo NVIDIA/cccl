@@ -783,61 +783,124 @@ def radix_sort_keys(
     smem_config: str | int | None = None,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Stably sort keys by a selected interval of radix-ordering bits.
+    """Sort the keys of a tile.
+
+    The result holds the keys from the smallest to the largest, or from the
+    largest down with ``descending=True``. ``begin_bit`` and ``end_bit``
+    sort the keys by some of their bits.
+    :func:`~cuda.coop.tile.radix_sort_pairs` moves a value with each key,
+    and :func:`~cuda.coop.tile.radix_rank_keys` returns the position of each
+    key in the order and moves nothing.
 
     Parameters
     ----------
     keys : Tile
-        Numeric keys of shape ``(N,)``, with ``N <= 65535``.
-        ``N`` must be a positive multiple of 32.
-    begin_bit, end_bit : int or Tile
-        Half-open interval, defaulting to zero and the key bit width.
-        Accepts constants, runtime scalars, or single-element Tiles.
-        Require ``0 <= begin_bit <= end_bit <= key_bits``.
-    descending : bool
-        Compile-time direction; ``None`` or ``False`` selects ascending.
-    radix_bits : int
-        Compile-time bits per pass in ``[1, 8]``, defaulting to 4.
-        Scratch storage grows exponentially with this value. Configurations
-        within this range can fail compilation depending on the worker count
-        and target resources.
-    memoize_outer_scan : bool
-        Compile-time CUB outer-scan memoization, defaulting to ``True``.
-    inner_scan_algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``
-        (default).
-    smem_config : str or int
-        Compile-time ``"four_byte"`` (default) or ``"eight_byte"`` bank
-        configuration. Aliases are ``4``, ``8``, ``"4"``, ``"8"``, and
-        ``"default"`` (four-byte banks).
-    methods : tuple or None
-        Compile-time values for the seven options above.
+        A one-dimensional tile of ``N`` keys, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
+        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
+        CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64
+        needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
+        of 32 needs ``num_worker_warps=1``. A tile of 8192 ``int64`` keys
+        compiles, and a tile of 16384 ``int64`` keys does not.
+    begin_bit : int or Tile, optional
+        The lowest bit to sort by, counting from the lowest bit of the key.
+        The default is 0.
+    end_bit : int or Tile, optional
+        The bit after the highest one to sort by. The default is the width
+        of the key type, so a call with neither bound sorts by whole keys.
+
+        ``begin_bit`` is at least 0 and at most ``end_bit``, and ``end_bit``
+        is at most the width of the key type. Either can be passed without
+        the other. Each is a Python integer, a runtime integer scalar, or a
+        runtime tile of one element with an integer element type, of rank
+        zero or of shape ``(1,)``.
+    descending : bool, optional
+        ``True`` sorts from the largest key down. ``False`` and ``None``,
+        the default, sort from the smallest up. A Python value, fixed when
+        the kernel is compiled, as is every option below.
+    radix_bits : int, optional
+        How many bits the sort handles in each pass over the keys, from 1
+        to 8. The default is 4. The sort makes as many passes as the range
+        of bits needs.
+
+        The scratch space a call needs doubles with each added bit and
+        grows with the kernel's thread count. With CUDA 13.5 a sort of 128
+        keys with no worker hint compiles with 8. A sort of 256 keys under
+        ``num_worker_warps=8`` compiles with 7 and fails with 8, and a sort
+        of 1024 keys under ``num_worker_warps=32`` compiles with 5 and
+        fails with 6. The failure is a ``CompilerExecutionError`` from
+        ``ct.launch`` that says ``failed to compile Tile IR program``.
+    memoize_outer_scan : bool, optional
+        ``True``, the default, or ``False``: the ``MemoizeOuterScan``
+        parameter of ``cub::BlockRadixSort``.
+    inner_scan_algorithm : str, optional
+        ``"warp_scans"``, the default, ``"raking"`` or ``"raking_memoize"``:
+        the ``cub::BlockScan`` algorithm that CUB uses inside the sort.
+    smem_config : str or int, optional
+        The width of the words that CUB packs its digit counters into, in
+        scratch space: ``"four_byte"``, the default, or ``"eight_byte"``.
+        ``"default"``, ``"4"`` and ``4`` also select four bytes, and
+        ``"8"`` and ``8`` select eight.
+    methods : tuple, optional
+        The seven options above as a tuple of names and values.
 
     Returns
     -------
     Tile
-        Sorted keys with the input shape and dtype. Equal selected digits
-        retain input order. The input is unchanged.
+        A new tile with the shape and element type of ``keys`` that holds
+        the keys in order. ``keys`` keeps its values.
 
     Notes
     -----
-    Signed and floating-point keys undergo CUB's radix ordering transform
-    before extracting the bit interval. Partial sorting therefore uses
-    transformed bits. Use unsigned keys for direct bit-field sorting.
-    An empty interval makes all keys equivalent. ``radix_bits`` limits one
-    pass, not the total interval. NaNs follow their transformed bit patterns.
+    Keys that are equal in the compared bits keep the order they have in
+    ``keys``, in an ascending sort and in a descending one. A sort by some
+    of the bits returns whole keys. When ``begin_bit`` equals ``end_bit`` no
+    bit is compared, and the result is a copy of ``keys``.
 
-    Examples
-    --------
-    Sort an unsigned integer Tile by its low byte in a ``cuda.tile`` kernel:
+    Integer keys sort by value, so the negative keys of a signed type come
+    first in an ascending sort. Floating-point keys sort by value, with
+    ``-0.0`` equal to ``+0.0``. In an ascending sort a NaN whose sign bit is
+    set comes before every other key, and a NaN whose sign bit is clear
+    comes after every other key. Each key of the result has the bit pattern
+    it had in ``keys``.
 
-    .. code-block:: python
+    ``begin_bit`` and ``end_bit`` count the bits of CUB's radix order. For an
+    unsigned key those are the key's own bits. A signed integer has its sign
+    bit flipped. A floating-point key has its sign bit flipped when that bit
+    is clear and every bit flipped when it is set, with ``-0.0`` taken as
+    ``+0.0``.
 
-        ordered = coop.radix_sort_keys(keys, begin_bit=0, end_bit=8)
+    A Python integer outside the range of a bound is rejected when the
+    kernel is compiled. A runtime value outside its range stops the kernel
+    with a trap: the launch fails with ``unspecified launch failure``, and
+    so does every later launch in the same process.
+
+    ``radix_bits``, ``memoize_outer_scan``, ``inner_scan_algorithm`` and
+    ``smem_config`` choose how CUB does the work. The result is the same
+    for every value of them.
+
+    The messages for a length that the kernel cannot take are those of
+    :func:`~cuda.coop.tile.scan`. A tile of more than 65535 keys is rejected
+    when the kernel is compiled, with a message that says ``tile size must
+    not exceed 65535``.
 
     See Also
     --------
-    radix_sort_pairs, radix_rank_keys
+    :cpp:class:`cub::BlockRadixSort`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``keys`` is a tile of 256 integers loaded in a ``cuda.tile`` kernel.
+    ``packed`` is a tile of 256 grid cells, each ``row * 16 + column``, and
+    ``row_bit`` is an integer the kernel receives as an argument, here 4.
+    The second call sorts the cells by column, and the third by row:
+
+    .. code-block:: python
+
+        ordered = coop.radix_sort_keys(keys)
+        by_column = coop.radix_sort_keys(packed, end_bit=4)
+        by_row = coop.radix_sort_keys(packed, begin_bit=row_bit)
     """
 
     return keys
@@ -858,62 +921,69 @@ def radix_sort_pairs(
     smem_config: str | int | None = None,
     methods: _Methods | None = None,
 ) -> tuple[Tile, Tile]:
-    """Stably sort key-value pairs by radix-ordering bits.
+    """Sort the keys of a tile, and move a value with each key.
+
+    ``values`` holds one value for each key, such as the key's id. The keys
+    are sorted as :func:`~cuda.coop.tile.radix_sort_keys` sorts them, and
+    each value comes out at the position of its key.
 
     Parameters
     ----------
-    keys, values : Tile
-        Numeric Tiles of matching shape ``(N,)``, with ``N <= 65535``.
-        Their dtypes may differ.
-        ``N`` must be a positive multiple of 32.
-    begin_bit, end_bit : int or Tile
-        Half-open key-bit interval, defaulting to zero and the key width.
-        Accepts constants, runtime scalars, or single-element Tiles.
-        Require ``0 <= begin_bit <= end_bit <= key_bits``.
-    descending : bool
-        Compile-time direction; ``None`` or ``False`` selects ascending.
-    radix_bits : int
-        Compile-time bits per pass in ``[1, 8]``, defaulting to 4.
-        Scratch storage grows exponentially with this value. Configurations
-        within this range can fail compilation depending on the worker count
-        and target resources.
-    memoize_outer_scan : bool
-        Compile-time CUB outer-scan memoization, defaulting to ``True``.
-    inner_scan_algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``
-        (default).
-    smem_config : str or int
-        Compile-time ``"four_byte"`` (default) or ``"eight_byte"`` bank
-        configuration. Aliases are ``4``, ``8``, ``"4"``, ``"8"``, and
-        ``"default"`` (four-byte banks).
-    methods : tuple or None
-        Compile-time values for the seven options above.
+    keys : Tile
+        The tile of keys.
+    values : Tile
+        A tile with the shape of ``keys``, in any of the twelve numeric
+        element types of :mod:`cuda.coop.tile`. Its element type can differ
+        from that of ``keys``.
+    begin_bit : int or Tile, optional
+        The lowest bit to sort the keys by. Bit 0 by default.
+    end_bit : int or Tile, optional
+        The bit after the highest one to sort by. The width of the key type
+        by default.
+    descending : bool, optional
+        ``True`` sorts from the largest key down.
+    radix_bits : int, optional
+        How many bits the sort handles in each pass, from 1 to 8.
+    memoize_outer_scan : bool, optional
+        The ``MemoizeOuterScan`` parameter of ``cub::BlockRadixSort``.
+    inner_scan_algorithm : str, optional
+        The ``cub::BlockScan`` algorithm that CUB uses inside the sort.
+    smem_config : str or int, optional
+        The width of the words that CUB packs its digit counters into.
+    methods : tuple, optional
+        The seven options above as a tuple of names and values.
 
     Returns
     -------
     tuple[Tile, Tile]
-        ``(sorted_keys, sorted_values)`` with the respective input dtypes
-        and shape ``(N,)``. Equal selected digits retain their input order
-        and payload association. Inputs are unchanged.
+        The sorted keys, then their values: two new tiles with the shapes
+        and element types of ``keys`` and ``values``. Position ``i`` of the
+        second holds the value that came with the key at position ``i`` of
+        the first. ``keys`` and ``values`` keep their values.
 
     Notes
     -----
-    Bit bounds select from CUB's transformed representation for signed and
-    floating-point keys; unsigned keys expose their raw bits. An empty
-    interval leaves pairs in input order. NaNs follow their transformed
-    patterns. ``radix_bits`` controls each pass, not the total interval.
+    :func:`~cuda.coop.tile.radix_sort_keys` has the rules for each parameter
+    and for the order of the keys.
 
-    Examples
-    --------
-    Sort a loaded key Tile and its payload in a ``cuda.tile`` kernel:
-
-    .. code-block:: python
-
-        ordered_keys, ordered_ids = coop.radix_sort_pairs(keys, ids)
+    The values of keys that are equal in the compared bits come out in the
+    order they have in ``values``. When ``begin_bit`` equals ``end_bit``
+    the two results are copies of ``keys`` and ``values``.
 
     See Also
     --------
-    radix_sort_keys, radix_rank_keys
+    :cpp:class:`cub::BlockRadixSort`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``keys`` and ``values`` are tiles of 256 scores and their ids loaded in
+    a ``cuda.tile`` kernel. ``best`` holds the scores from the largest down,
+    and ``best_ids`` the id of each:
+
+    .. code-block:: python
+
+        best, best_ids = coop.radix_sort_pairs(keys, values, descending=True)
     """
 
     return keys, values
@@ -2313,65 +2383,104 @@ def radix_rank_keys(
     smem_config: str | int | None = None,
     methods: _Methods | None = None,
 ) -> Tile:
-    """Return stable destination ranks for one ordered integer-key digit.
+    """Return the position each key of a tile has in sorted order.
+
+    No key moves. Position ``i`` of the result holds the position that
+    :func:`~cuda.coop.tile.radix_sort_keys` gives ``keys[i]`` in a sort by
+    the same bits and in the same direction. A rank compares at most
+    ``radix_bits`` bits of each key.
 
     Parameters
     ----------
     keys : Tile
-        Signed or unsigned 8-, 16-, 32-, or 64-bit integer keys of shape
-        ``(N,)``, with ``N <= 65535``.
-        ``N`` must be a positive multiple of 32.
-    begin_bit, end_bit : int or Tile
-        Half-open interval in the ordered key representation. ``begin_bit``
-        defaults to zero and
-        ``end_bit`` to ``min(key_bits, begin_bit + radix_bits)``. Bounds may
-        be constants, runtime scalars, or single-element Tiles. Require
-        ``0 <= begin_bit < end_bit <= key_bits`` and an interval no wider
-        than ``radix_bits``.
-    radix_bits : int
-        Compile-time digit capacity in ``[1, 16]``, defaulting to 4.
-        Scratch storage grows exponentially with this value. Configurations
-        within this range can fail compilation depending on the worker count
-        and target resources.
-    descending : bool
-        Compile-time direction, defaulting to ``False``.
-    memoize_outer_scan : bool
-        Compile-time scan memoization, defaulting to ``True``.
-    inner_scan_algorithm : str
-        Compile-time ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``
-        (the default).
-    smem_config : str or int
-        Compile-time ``"four_byte"`` (default) or ``"eight_byte"`` bank
-        configuration. Aliases are ``4``, ``8``, ``"4"``, ``"8"``, and
-        ``"default"`` (four-byte banks).
-    methods : tuple or None
-        Must be ``None`` or ``()``.
+        A one-dimensional tile of ``N`` keys in one of the eight integer
+        element types, ``int8`` to ``int64`` and ``uint8`` to ``uint64``.
+        A tile of 32 or 64 keys runs with any worker hint and with none. A
+        longer tile is a multiple of the kernel's thread count and holds at
+        most 65535 keys, as for :func:`~cuda.coop.tile.radix_sort_keys`.
+    begin_bit : int or Tile, optional
+        The lowest bit to compare, counting from the lowest bit of the key.
+        The default is 0.
+    end_bit : int or Tile, optional
+        The bit after the highest one to compare. The default is
+        ``begin_bit + radix_bits``, or the width of the key type when that
+        is smaller.
+
+        ``begin_bit`` is at least 0 and less than ``end_bit``, ``end_bit``
+        is at most the width of the key type, and the two are at most
+        ``radix_bits`` apart. Each bound takes the forms that the bounds of
+        :func:`~cuda.coop.tile.radix_sort_keys` take.
+    radix_bits : int, optional
+        The largest number of bits a call can compare, from 1 to 16. The
+        default is 4. A Python integer, fixed when the kernel is compiled.
+
+        The scratch space a rank of more than 64 keys needs doubles with
+        each added bit. With CUDA 13.5 and no worker hint, a rank of 128
+        keys compiles with 8 and fails with 9, and a rank of 32 or 64 keys
+        compiles with 16. The failure is a ``CompilerExecutionError`` from
+        ``ct.launch`` that says ``failed to compile Tile IR program``.
+    descending : bool, optional
+        ``True`` ranks the keys from the largest down. The default is
+        ``False``. A Python value, fixed when the kernel is compiled.
+    memoize_outer_scan : bool, optional
+        ``True``, the default, or ``False``: the ``MemoizeOuterScan``
+        parameter of ``cub::BlockRadixRank``.
+    inner_scan_algorithm : str, optional
+        ``"warp_scans"``, the default, ``"raking"`` or ``"raking_memoize"``:
+        the ``cub::BlockScan`` algorithm that CUB uses inside the rank.
+    smem_config : str or int, optional
+        The width of the words that CUB packs its digit counters into, with
+        the values that :func:`~cuda.coop.tile.radix_sort_keys` takes.
+    methods : tuple, optional
+        A rank takes no names in ``methods``. Leave it out, or pass ``None``
+        or ``()``.
 
     Returns
     -------
     Tile
-        ``int32`` ranks of shape ``(N,)``. ``rank[i]`` is the destination
-        of input item ``i`` in the selected digit's ordering. Equal digits
-        retain input order. Keys are neither reordered nor modified.
+        A new ``int32`` tile with the shape of ``keys``. It holds each of
+        the positions 0 to ``N - 1`` once. When ``ranks`` is the result and
+        ``ordered`` is the sort of the same keys by the same bits and in
+        the same direction, ``ordered[ranks[i]]`` is ``keys[i]``. ``keys``
+        keeps its values.
 
     Notes
     -----
-    Signed keys have their sign bit flipped before digit extraction, matching
-    radix sort's ordering of signed keys. Unsigned
-    keys use their original bits. Use radix sort for intervals larger than
-    one digit or complete-key sorting.
+    Keys that are equal in the compared bits get neighboring positions, in
+    the order they have in ``keys``.
 
-    Examples
-    --------
-    Rank the low nibble of a loaded integer Tile in a ``cuda.tile`` kernel:
+    To order keys by more than ``radix_bits`` bits, sort them with
+    :func:`~cuda.coop.tile.radix_sort_keys`.
 
-    .. code-block:: python
+    The bounds count the bits of CUB's radix order, as they do for a sort:
+    a signed key has its sign bit flipped. A Python integer outside the
+    range of a bound is rejected when the kernel is compiled, and a runtime
+    value outside its range stops the kernel as it does for a sort.
 
-        ranks = coop.radix_rank_keys(keys, begin_bit=0, end_bit=4, radix_bits=4)
+    ``begin_bit`` and ``descending`` do not take ``None``.
+    ``memoize_outer_scan``, ``inner_scan_algorithm`` and ``smem_config``
+    choose how CUB does the work, and the result is the same for every
+    value of them.
 
     See Also
     --------
-    radix_sort_keys
+    :cpp:class:`cub::BlockRadixRank`
+        The CUB class behind the call.
+
+    Examples
+    --------
+    ``packed`` is a tile of 256 grid cells loaded in a ``cuda.tile``
+    kernel, each ``row * 16 + column``, and ``row_bit`` is an integer the
+    kernel receives as an argument, here 4. The first call ranks the cells
+    by bits 0 to 3, their column. The second ranks them by bits 4 to 7,
+    their row, from the last row down:
+
+    .. code-block:: python
+
+        column_ranks = coop.radix_rank_keys(packed)
+        row_ranks = coop.radix_rank_keys(
+            packed, begin_bit=row_bit, descending=True
+        )
     """
 
     return keys

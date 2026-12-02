@@ -1256,144 +1256,279 @@ receives as an argument:
    What ``merge_sort_pairs`` returns: the keys in order, then their values.
 
 .. _tile-cpp-radix-sort-rank-declarations:
+.. _tile-cpp-radix-sort-rank:
 
 Radix sort and rank
 ~~~~~~~~~~~~~~~~~~~
 
+A radix sort returns the keys of a tile in order, alone or each with a value,
+and a radix rank returns the position each key has in that order. The
+:doc:`Radix sort and rank page </tile/primitives/radix_sort_rank>` shows them
+in an explorer and in tested kernels. ``radix_sort_keys`` has the rules that
+the three functions share.
+
+These calls sort a tile of 256 scores from the largest down, each with its
+id, then sort a tile of 256 grid cells by column and by row. A cell is
+``row * 16 + column``, and ``row_bit`` is an ``int`` the kernel receives as
+an argument:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/radix_sort_rank.cu
+   :language: cpp
+   :start-after: tile-radix_sort_rank-calls-begin
+   :end-before: tile-radix_sort_rank-calls-end
+   :dedent: 2
+
+These two rank the same cells by column, then by row from the last row down:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/radix_sort_rank.cu
+   :language: cpp
+   :start-after: tile-radix_sort_rank-rank-begin
+   :end-before: tile-radix_sort_rank-rank-end
+   :dedent: 2
+
 .. cpp:function:: template <typename T, size_t N, size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> ct::tile<T, ct::shape<N>> radix_sort_keys(ct::tile<T, ct::shape<N>> keys, radix_sort_policy<RadixBits, MemoizeOuterScan, InnerScanAlgorithm, SmemConfig> policy = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Sort the keys of a tile.
 
-   template <typename T, size_t N, size_t RadixBits = 4,
-             bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   ct::tile<T, ct::shape<N>>
-   radix_sort_keys(ct::tile<T, ct::shape<N>> keys,
-                   radix_sort_policy<RadixBits, MemoizeOuterScan,
-                                     InnerScanAlgorithm, SmemConfig>
-                       policy = {}) noexcept;
+   .. list-table::
+      :header-rows: 1
+      :widths: 56 44
 
-Sort keys in ascending radix order over the full key width. Overloads optionally
-accept ``cuda::std::less<CompareT>`` or ``cuda::std::greater<CompareT>`` after
-``keys``, followed optionally by ``begin_bit, end_bit``. The bounds and comparison
-may each be omitted independently. Bounds accept the scalar/Tile forms described
-below.
+      * - Call
+        - The order of the result
+      * - ``radix_sort_keys(keys)``
+        - From the smallest key to the largest.
+      * - ``radix_sort_keys(keys, begin_bit, end_bit)``
+        - From the smallest up, by bits ``begin_bit`` to ``end_bit - 1``.
+      * - ``radix_sort_keys(keys, cuda::std::greater<>{})``
+        - From the largest key to the smallest.
+      * - ``radix_sort_keys(keys, cuda::std::greater<>{}, begin_bit, end_bit)``
+        - From the largest down, by those bits.
 
-.. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN, size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_pair_result<KeyT, ValueT, KeyN> radix_sort_pairs( ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, radix_sort_policy<RadixBits, MemoizeOuterScan, InnerScanAlgorithm, SmemConfig> policy = {}) noexcept
-   :no-typesetting:
+   Every form takes a ``radix_sort_policy`` as its last argument. Leave it
+   out, or write it with its type: ``radix_sort_policy<5>{}``. A bare ``{}``
+   after one bound is read as an ``end_bit`` of 0:
+   ``radix_sort_keys(keys, 0, {})`` compares no bit, and
+   ``radix_rank_keys(keys, 4, {})`` stops the kernel.
 
-.. code-block:: cpp
+   **keys** is a one-dimensional tile of ``N`` keys. ``N`` is a multiple of
+   the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
+   CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64 needs a
+   hint of 2 or 1, and a tile of 32 needs a hint of 1. How long a tile can
+   be depends on the key type. With CUDA 13.5 and no worker hint, 8192
+   ``long long`` keys, 16384 ``int`` keys and 32768 ``short`` keys compile,
+   and 16384 ``long long`` keys and 32768 ``int`` keys do not.
 
-   template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN,
-             size_t RadixBits = 4, bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   radix_sort_pair_result<KeyT, ValueT, KeyN>
-   radix_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys,
-                    ct::tile<ValueT, ct::shape<ValueN>> values,
-                    radix_sort_policy<RadixBits, MemoizeOuterScan,
-                                      InnerScanAlgorithm, SmemConfig>
-                        policy = {}) noexcept;
+   **The comparison** comes after ``keys`` and before the bounds. It is
+   ``cuda::std::greater<>{}`` for a sort from the largest key down.
+   ``cuda::std::less<>{}`` asks for the default order. Either can name the
+   key type, as ``cuda::std::greater<T>{}``, and another type fails a
+   ``static_assert``: ``cuda::coop::tile functor value_type must be void or
+   exactly match the Tile dtype``. Its type selects the direction, and the
+   object is never called.
 
-Sort keys and associated values, preserving equal-digit input order. Its overload
-forms match ``radix_sort_keys``, with ``values`` immediately after ``keys``. Key
-and value extents must match; dtypes may differ.
+   **begin_bit** and **end_bit** sort by bits ``begin_bit`` to
+   ``end_bit - 1`` of each key, counting from the lowest bit. A sort takes
+   both or neither, and the forms without them sort by whole keys.
+   ``begin_bit`` is at least 0 and at most ``end_bit``, and ``end_bit`` is at
+   most the width of ``T`` in bits. Each is an ``int`` or a
+   ``ct::tile<int, ct::shape<1>>``, written in the source or computed while
+   the kernel runs.
+
+   The compiler checks neither bound: ``radix_sort_keys(keys, 8, 4)``
+   compiles. A bound outside its range stops the kernel with a trap.
+   ``cudaDeviceSynchronize`` then returns ``unspecified launch failure``,
+   and so does every later launch in the same process.
+
+   The result has the shape and element type of ``keys`` and holds the keys
+   in order. ``keys`` keeps its values.
+
+   Keys that are equal in the compared bits keep the order they have in
+   ``keys``, in an ascending sort and in a descending one. A sort by some of
+   the bits returns whole keys. When ``begin_bit`` equals ``end_bit`` no bit
+   is compared, and the result is a copy of ``keys``.
+
+   Integer keys sort by value, so the negative keys of a signed type come
+   first in an ascending sort. Floating-point keys sort by value, with
+   ``-0.0`` equal to ``+0.0``. In an ascending sort a NaN whose sign bit is
+   set comes before every other key, and a NaN whose sign bit is clear comes
+   after every other key. Each key of the result has the bit pattern it had
+   in ``keys``.
+
+   ``begin_bit`` and ``end_bit`` count the bits of CUB's radix order. For an
+   unsigned key those are the key's own bits. A signed integer has its sign
+   bit flipped. A floating-point key has its sign bit flipped when that bit
+   is clear and every bit flipped when it is set, with ``-0.0`` taken as
+   ``+0.0``.
+
+   A tile of fewer than 32 keys fails a ``static_assert``:
+   ``cuda::coop::tile Radix Sort expects a positive tile size divisible by
+   32``. A tile of more than 65535 keys fails another:
+   ``cuda::coop::tile Radix Sort tile extent must be at most 65535``.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockRadixSort`
+         The CUB class behind the call.
+
+.. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN, size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_pair_result<KeyT, ValueT, KeyN> radix_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, radix_sort_policy<RadixBits, MemoizeOuterScan, InnerScanAlgorithm, SmemConfig> policy = {}) noexcept
+
+   Sort the keys of a tile, and move a value with each key.
+
+   ``values`` holds one value for each key, such as the key's id. The
+   arguments after it are those of ``radix_sort_keys``, in the same four
+   forms, from ``radix_sort_pairs(keys, values)`` to
+   ``radix_sort_pairs(keys, values, cuda::std::greater<>{}, begin_bit,
+   end_bit)``.
+
+   **values** is a tile with the extent of ``keys``. Its element type can
+   differ from that of ``keys``. A different extent fails a
+   ``static_assert``: ``cuda::coop::tile Radix Sort key and value tiles must
+   have matching extents``.
+
+   The result holds two tiles, the sorted keys and then their values, and a
+   structured binding names them:
+   ``auto [sorted, sorted_values] = radix_sort_pairs(keys, values);``.
+   Position
+   ``i`` of the second holds the value that came with the key at position
+   ``i`` of the first. The values of keys that are equal in the compared
+   bits come out in the order they have in ``values``. ``keys`` and
+   ``values`` keep their values.
 
 .. cpp:function:: template <typename T, size_t N, size_t RadixBits = 4, bool Descending = false, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> ct::tile<int, ct::shape<N>> radix_rank_keys(ct::tile<T, ct::shape<N>> keys, radix_rank_policy<RadixBits, Descending, MemoizeOuterScan, InnerScanAlgorithm, SmemConfig> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Return the position each key of a tile has in sorted order.
 
-   template <typename T, size_t N, size_t RadixBits = 4,
-             bool Descending = false, bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   ct::tile<int, ct::shape<N>>
-   radix_rank_keys(ct::tile<T, ct::shape<N>> keys,
-              radix_rank_policy<RadixBits, Descending, MemoizeOuterScan,
-                                InnerScanAlgorithm, SmemConfig> = {}) noexcept;
+   No key moves. Position ``i`` of the result holds the position that
+   ``radix_sort_keys`` gives ``keys[i]`` in a sort by the same bits and in
+   the same direction. A rank compares at most ``RadixBits`` bits of each
+   key, four by default.
 
-Return an ``int`` destination rank per original input item for one stable radix
-digit. Keys must be integral. Overloads accept no bounds, ``begin_bit`` alone, or
-``begin_bit, end_bit`` before the policy. Scalar controls use ``int``; one or both
-bounds may instead be shape-one ``int`` Tiles. The omitted end is ``min(key_bits,
-begin_bit + RadixBits)``. Signed keys have their sign bit flipped before
-extraction, matching CUB's radix sort ordering.
-Unsigned keys use their original bits.
+   .. list-table::
+      :header-rows: 1
+      :widths: 56 44
 
-Radix sort requires ``N <= 65535`` and
-``0 <= begin_bit <= end_bit <= key_bits``; an empty interval compares
-all keys equally. Radix rank has the same extent bound and requires
-``0 <= begin_bit < end_bit <= key_bits`` and
-``end_bit - begin_bit <= RadixBits``. Sort and rank bit controls are
-``int`` scalars or shape-one ``int`` Tiles, including mixed scalar/Tile
-bounds. Policies follow all controls. See :doc:`/tile/cpp/primitives/radix_sort_rank`
-for signed and floating-point ordering and the distinction between rank
-and sort.
+      * - Call
+        - The bits compared
+      * - ``radix_rank_keys(keys)``
+        - ``RadixBits`` bits from bit 0 up.
+      * - ``radix_rank_keys(keys, begin_bit)``
+        - ``RadixBits`` bits from ``begin_bit`` up.
+      * - ``radix_rank_keys(keys, begin_bit, end_bit)``
+        - Bits ``begin_bit`` to ``end_bit - 1``.
+
+   A range that would pass the top of the key ends there. Every form takes a
+   ``radix_rank_policy`` as its last argument, and the policy holds the
+   direction: ``radix_rank_keys(keys, radix_rank_policy<4, true>{})`` ranks
+   the keys from the largest down.
+
+   **keys** is a one-dimensional tile of ``N`` keys with an integer element
+   type. Another element type fails a ``static_assert``: ``cuda::coop::tile
+   Radix Rank key dtype must be a non-bool integer``. A tile of 32 or 64
+   keys compiles with any worker hint and with none. A longer tile is a
+   multiple of the kernel's thread count, as for ``radix_sort_keys``. With
+   CUDA 13.5 and no worker hint, a rank of 32768 ``long long`` keys
+   compiles. A tile of more than 65535 keys fails a ``static_assert``:
+   ``cuda::coop::tile Radix Rank tile extent must be at most 65535``.
+
+   **begin_bit** and **end_bit** bound the bits to compare, as in a sort.
+   ``begin_bit`` is at least 0 and less than ``end_bit``, ``end_bit`` is at
+   most the width of ``T`` in bits, and the two are at most ``RadixBits``
+   apart. Each takes the forms that the bounds of ``radix_sort_keys`` take,
+   and the compiler checks neither. A bound outside its range stops the
+   kernel as it does for a sort.
+
+   The result is a ``ct::tile<int, ct::shape<N>>`` that holds each of the
+   positions 0 to ``N - 1`` once. When ``ranks`` is the result and
+   ``ordered`` is the sort of the same keys by the same bits and in the same
+   direction, ``ordered[ranks[i]]`` is ``keys[i]``. Keys that are equal in
+   the compared bits get neighboring positions, in the order they have in
+   ``keys``. ``keys`` keeps its values.
+
+   To order keys by more than ``RadixBits`` bits, sort them. The bounds
+   count the bits of CUB's radix order, as they do for a sort: a signed key
+   has its sign bit flipped.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockRadixRank`
+         The CUB class behind the call.
 
 .. cpp:enum-class:: radix_smem_config
 
+   The width of the shared-memory banks that CUB lays its digit counters
+   out for. It changes how much scratch space a call uses. The result is
+   the same with either.
+
    .. cpp:enumerator:: four_byte
 
-      Four-byte shared-memory banks.
+      Four-byte banks, the default.
 
    .. cpp:enumerator:: eight_byte
 
-      Eight-byte shared-memory banks.
+      Eight-byte banks.
 
 .. cpp:struct:: template<size_t RadixBits = 4, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_sort_policy
-   :no-typesetting:
 
-.. code-block:: cpp
+   The options of a sort, fixed when the kernel is compiled. Pass one as the
+   last argument: ``radix_sort_keys(keys, radix_sort_policy<5>{})``.
 
-   template <size_t RadixBits = 4, bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   struct radix_sort_policy;
+   ``RadixBits`` is how many bits the sort handles in each pass over the
+   keys, from 1 to 8. The sort makes as many passes as the range of bits
+   needs. :ref:`Radix scratch capacity <tile-radix-capacity>` gives the
+   values that compile. A value outside 1 to 8 fails a ``static_assert``:
+   ``cuda::coop::tile Radix Sort radix_bits must be in [1, 8]``.
 
-Select bits per sorting pass, outer-scan memoization, inner-scan algorithm, and
-shared-memory bank width. ``RadixBits`` is in ``[1, 8]``; it does not limit the
-total sorted bit interval.
-See :ref:`tile-radix-capacity` for resource limits on usable values.
+   ``MemoizeOuterScan``, ``InnerScanAlgorithm`` and ``SmemConfig`` choose
+   how CUB does the work. The result is the same for every value of the four
+   parameters.
 
 .. cpp:struct:: template<size_t RadixBits = 4, bool Descending = false, bool MemoizeOuterScan = true, scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans, radix_smem_config SmemConfig = radix_smem_config::four_byte> radix_rank_policy
-   :no-typesetting:
 
-.. code-block:: cpp
+   The options of a rank, fixed when the kernel is compiled. Pass one as the
+   last argument: ``radix_rank_keys(keys, radix_rank_policy<8>{})``.
 
-   template <size_t RadixBits = 4, bool Descending = false,
-             bool MemoizeOuterScan = true,
-             scan_algorithm InnerScanAlgorithm = scan_algorithm::warp_scans,
-             radix_smem_config SmemConfig = radix_smem_config::four_byte>
-   struct radix_rank_policy;
+   ``RadixBits`` is the largest number of bits a call can compare, from 1
+   to 16. :ref:`Radix scratch capacity <tile-radix-capacity>` gives the
+   values that compile. A value outside 1 to 16 fails a ``static_assert``:
+   ``cuda::coop::tile Radix Rank radix_bits must be in [1, 16]``.
 
-Select radix-digit capacity and direction, plus scan and bank settings.
-``RadixBits`` is in ``[1, 16]`` and must cover the requested digit. Ascending rank
-is the default.
-See :ref:`tile-radix-capacity` for resource limits on usable values.
+   ``Descending`` ranks the keys from the largest down. ``MemoizeOuterScan``,
+   ``InnerScanAlgorithm`` and ``SmemConfig`` choose how CUB does the work and
+   change no result.
 
 .. _tile-radix-capacity:
 
 .. rubric:: Radix scratch capacity
 
-Radix sort and rank use scratch space that grows exponentially with
-``RadixBits`` (``radix_bits`` in Python). A bit count in the accepted range
-can need more memory than the kernel's thread count or the GPU allows. A
-smaller bit count needs less.
+The scratch space a sort or a rank needs about doubles with each added bit
+of ``RadixBits`` (``radix_bits`` in Python), and it grows with the kernel's
+thread count. The scratch space of a rank of 32 keys does not grow with
+``RadixBits``, and neither does that of a rank of 64 keys unless the worker
+hint is 2. A value in the accepted range can need more than the compiler
+provides, and the kernel then fails to compile with ``failed to compile Tile
+IR program``. With CUDA 13.5:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Call
+     - Largest ``RadixBits`` that compiles
+   * - A sort of 128 keys with no worker hint
+     - 8
+   * - A sort of 256 keys with a hint of 8
+     - 7
+   * - A sort of 1024 keys with a hint of 32
+     - 5
+   * - A rank of 128 keys with no worker hint
+     - 8
+   * - A rank of 32 or 64 keys with no worker hint
+     - 16
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> radix_sort_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename KeyT, typename ValueT, size_t N>
-   using radix_sort_pair_result =
-       cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>,
-                          ct::tile<ValueT, ct::shape<N>>>;
-
-Radix-sorted keys, then their associated payloads.
+   What ``radix_sort_pairs`` returns: the sorted keys, then their values.
 
 .. _tile-cpp-topk-declarations:
 .. _tile-cpp-topk:

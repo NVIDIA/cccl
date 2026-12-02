@@ -72,10 +72,7 @@ _CODE_ROOTS = (
 _INLINE_CODE_PAGES = frozenset(
     {
         "cpp/advanced.rst",
-        "cpp/api.rst",
-        "cpp/primitives/radix_sort_rank.rst",
         "python/installation.rst",
-        "python/primitives/radix_sort_rank.rst",
     }
 )
 
@@ -90,9 +87,6 @@ _UNTESTED_DOCSTRING_EXAMPLES = frozenset(
         # run_length_decode
         # merge_sort
         # radix_sort_rank
-        "radix_rank_keys",
-        "radix_sort_keys",
-        "radix_sort_pairs",
     }
 )
 

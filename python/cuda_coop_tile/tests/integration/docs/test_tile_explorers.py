@@ -2085,4 +2085,402 @@ def test_merge_sort_explorer_offers_each_placement_of_oob_default() -> None:
 
 # -- Radix sort and rank ------------------------------------------------------
 
-# The radix_sort_rank model tests go here.
+
+def test_reference_radix_sort_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    sort_keys = tile_reference.radix_sort_keys
+    sort_pairs = tile_reference.radix_sort_pairs
+    keys = [3, 1, 3, 0, 7, 4, 2, 5]
+    values = list("abcdefgh")
+    assert sort_keys(keys, key_bits=32) == [0, 1, 2, 3, 3, 4, 5, 7]
+    assert sort_pairs(keys, values, key_bits=32) == (
+        [0, 1, 2, 3, 3, 4, 5, 7],
+        list("dbgacfhe"),
+    )
+    # Equal keys keep their order in both directions: a comes before c.
+    assert sort_pairs(keys, values, key_bits=32, descending=True) == (
+        [7, 5, 4, 3, 3, 2, 1, 0],
+        list("ehfacgbd"),
+    )
+    # Bits 0 and 1 of the keys are 3, 1, 3, 0, 3, 0, 2, 1.
+    low = {"key_bits": 32, "begin_bit": 0, "end_bit": 2}
+    assert tile_reference.radix_digits(keys, **low) == [3, 1, 3, 0, 3, 0, 2, 1]
+    assert tile_reference.radix_order(keys, **low) == [3, 5, 1, 7, 6, 0, 2, 4]
+    assert sort_pairs(keys, values, **low) == (
+        [0, 4, 1, 5, 2, 3, 3, 7],
+        list("dfbhgace"),
+    )
+    assert sort_keys(keys, **low, descending=True) == [3, 3, 7, 2, 1, 5, 0, 4]
+    # Bit 2 alone, and an end_bit that is left out.
+    assert sort_keys(keys, key_bits=32, begin_bit=2, end_bit=3) == [
+        3,
+        1,
+        3,
+        0,
+        2,
+        7,
+        4,
+        5,
+    ]
+    assert sort_keys(keys, key_bits=32, begin_bit=2) == [3, 1, 3, 0, 2, 7, 4, 5]
+    # An empty range of bits returns the keys as they are.
+    assert sort_keys(keys, key_bits=32, begin_bit=5, end_bit=5) == keys
+    assert sort_keys(keys, key_bits=32, end_bit=0, descending=True) == keys
+
+    with pytest.raises(ValueError):
+        sort_keys(keys, key_bits=32, begin_bit=3, end_bit=2)
+    with pytest.raises(ValueError):
+        sort_keys(keys, key_bits=32, end_bit=33)
+    with pytest.raises(ValueError):
+        sort_keys(keys, key_bits=32, begin_bit=-1)
+    with pytest.raises(ValueError):
+        sort_keys(keys, key_bits=32, kind="text")
+
+
+def test_reference_radix_sort_reads_signed_and_float_keys() -> None:
+    from ...support import tile_reference
+
+    sort_keys = tile_reference.radix_sort_keys
+    signed = {"key_bits": 8, "kind": "signed"}
+    keys = [-1, 0, 1, -128, 127]
+    assert sort_keys(keys, **signed) == [-128, -1, 0, 1, 127]
+    assert sort_keys(keys, **signed, descending=True) == [127, 1, 0, -1, -128]
+    # Read as unsigned, the same bits put the negative keys last.
+    assert sort_keys(keys, key_bits=8) == [0, 1, 127, -128, -1]
+    # The top bit of a signed key is compared flipped: 0 for a negative key.
+    top = {"begin_bit": 7, "end_bit": 8}
+    assert tile_reference.radix_digits(keys, **signed, **top) == [0, 1, 1, 0, 1]
+    assert sort_keys(keys, **signed, **top) == [-1, -128, 0, 1, 127]
+    assert sort_keys(keys, **signed, **top, descending=True) == [
+        0,
+        1,
+        127,
+        -1,
+        -128,
+    ]
+    # The four lowest bits are 15, 0, 1, 0 and 15.
+    assert sort_keys(keys, **signed, end_bit=4) == [0, -128, 1, -1, 127]
+
+    # float32 keys, given as their bits.
+    plus_zero, minus_zero = 0x00000000, 0x80000000
+    one, minus_one = 0x3F800000, 0xBF800000
+    infinity, minus_infinity = 0x7F800000, 0xFF800000
+    nan, minus_nan = 0x7FC00000, 0xFFC00000
+    floats = [
+        plus_zero,
+        one,
+        minus_zero,
+        nan,
+        minus_infinity,
+        minus_one,
+        minus_nan,
+        infinity,
+    ]
+    # The two zeros compare equal, so they keep their order in the tile.
+    ascending = [
+        minus_nan,
+        minus_infinity,
+        minus_one,
+        plus_zero,
+        minus_zero,
+        one,
+        infinity,
+        nan,
+    ]
+    read = {"key_bits": 32, "kind": "float"}
+    assert sort_keys(floats, **read) == ascending
+    assert sort_keys(floats, **read, descending=True) == [
+        nan,
+        infinity,
+        one,
+        plus_zero,
+        minus_zero,
+        minus_one,
+        minus_infinity,
+        minus_nan,
+    ]
+    assert sort_keys([minus_zero, plus_zero], **read) == [minus_zero, plus_zero]
+
+
+def test_reference_radix_rank_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    rank = tile_reference.radix_rank_keys
+    keys = [3, 1, 3, 0, 7, 4, 2, 5]
+    # A rank compares four bits without an end_bit, here the whole of each
+    # key. The sort is 0, 1, 2, 3, 3, 4, 5, 7.
+    assert rank(keys, key_bits=32) == [3, 1, 4, 0, 7, 5, 2, 6]
+    assert rank(keys, key_bits=32, descending=True) == [3, 6, 4, 7, 0, 2, 5, 1]
+    # Bits 0 and 1 are 3, 1, 3, 0, 3, 0, 2, 1.
+    low = {"key_bits": 32, "begin_bit": 0, "end_bit": 2}
+    assert rank(keys, **low) == [5, 2, 6, 0, 7, 1, 4, 3]
+    assert rank([3, 1, 3, 0], **low) == [2, 1, 3, 0]
+    # sorted[rank[i]] is keys[i].
+    ordered = tile_reference.radix_sort_keys(keys, **low)
+    assert [ordered[position] for position in rank(keys, **low)] == keys
+    # Without end_bit the range is radix_bits wide and stops at the top bit.
+    assert rank([16, 1, 32, 2], key_bits=32, begin_bit=4) == [2, 0, 3, 1]
+    assert rank([16, 1, 32, 2], key_bits=32, radix_bits=1) == [0, 3, 1, 2]
+    assert rank([-1, 0, 1, -128], key_bits=8, begin_bit=6, kind="signed") == [
+        1,
+        2,
+        3,
+        0,
+    ]
+
+    signed = {"key_bits": 8, "kind": "signed", "begin_bit": 7, "end_bit": 8}
+    assert rank([-1, 0, 1, -128, 127], **signed) == [0, 2, 3, 1, 4]
+    assert rank([-1, 0, 1, -128, 127], **signed, descending=True) == [
+        3,
+        0,
+        1,
+        4,
+        2,
+    ]
+
+    with pytest.raises(ValueError):
+        rank(keys, key_bits=32, begin_bit=2, end_bit=2)
+    with pytest.raises(ValueError):
+        rank(keys, key_bits=32, begin_bit=0, end_bit=5)
+    with pytest.raises(ValueError):
+        rank(keys, key_bits=32, begin_bit=32)
+    with pytest.raises(ValueError):
+        rank(keys, key_bits=32, kind="float")
+
+
+def _radix_call_arguments(case: dict) -> tuple[dict, list[int]]:
+    """The keywords of the Python call and the integers of the C++ call."""
+    python, cpp = (call["text"] for call in case["call"])
+    call = ast.parse(python).body[0].value
+    keywords = {
+        keyword.arg: ast.literal_eval(keyword.value)
+        for keyword in call.keywords
+    }
+    arguments = cpp[cpp.index("(") + 1 : cpp.rindex(")")]
+    numbers = [
+        int(argument)
+        for argument in arguments.split(", ")
+        if argument.isdigit()
+    ]
+    return keywords, numbers
+
+
+def test_radix_explorer_draws_what_the_model_returns() -> None:
+    """Every case shows the model's result and where each value came from."""
+    from ...support import tile_reference
+
+    table = cases.radix_sort_rank_table()
+    keys, values = cases.RADIX_KEYS, cases.RADIX_VALUES
+    positions = range(len(keys))
+    read = {"key_bits": cases.RADIX_KEY_BITS, "kind": "signed"}
+    for function, (pairs, ranks) in cases.RADIX_FUNCTIONS.items():
+        for settings in cases.settings_of(table, function):
+            begin, end, descending = cases._radix_options(settings)
+            case = table["cases"][cases.case_key(function, settings)]
+            frame = case["frames"][0]["cells"]
+
+            # The Python call passes what the controls say, and the C++ call
+            # names the same bits.
+            passed, numbers = _radix_call_arguments(case)
+            expected = {}
+            if begin is not None:
+                expected["begin_bit"] = begin
+            if end is not None:
+                expected["end_bit"] = end
+            if descending:
+                expected["descending"] = True
+            assert passed == expected, settings
+            first = begin or 0
+            cpp = case["call"][1]["text"]
+            if ranks:
+                last = first + 4 if end is None else end
+                assert numbers == [first, last][: len(numbers)], settings
+                assert len(numbers) == (2 if end else 1 if begin else 0)
+                assert ("radix_rank_policy<4, true>" in cpp) == descending
+            else:
+                last = 32 if end is None else end
+                bounded = begin is not None or end is not None
+                assert numbers == ([first, last] if bounded else []), settings
+                assert ("cuda::std::greater<>{}" in cpp) == descending
+
+            # The key a call compares is these bits of the key. Every key
+            # is below 16, so the bits above bit 3 change no order.
+            digits = [key >> first & (1 << last - first) - 1 for key in keys]
+
+            def goes_before(one: int, other: int) -> bool:
+                if digits[one] != digits[other]:
+                    return (digits[one] > digits[other]) == descending
+                return one < other
+
+            ahead = [
+                [one for one in positions if goes_before(one, position)]
+                for position in positions
+            ]
+            written = [
+                "".join(
+                    str(key >> bit & 1) if first <= bit < last else "·"
+                    for bit in (3, 2, 1, 0)
+                )
+                for key in keys
+            ]
+            assert [cell["v"] for cell in frame["keys"]] == keys
+            assert [cell["v"] for cell in frame["bits"]] == written, settings
+            for position, key in enumerate(keys):
+                assert frame["keys"][position]["e"] == (
+                    f"keys[{position}] is {key}, {key:04b} in binary."
+                )
+                sentence = frame["bits"][position]["e"]
+                assert sentence.startswith(
+                    f"bits[{position}] is {written[position]}:"
+                )
+                assert f"keys[{position}], which is {key}" in sentence
+            # The case opens on a result that a key with equal bits precedes.
+            row, _, chosen = case["selected"].partition(":")
+            assert row == "result"
+
+            if ranks:
+                model = tile_reference.radix_rank_keys(keys, **read, **passed)
+                assert model == [len(before) for before in ahead], settings
+                assert [cell["v"] for cell in frame["result"]] == model
+                for position, cell in enumerate(frame["result"]):
+                    sentence = cell["e"]
+                    before = ahead[position]
+                    assert sentence.startswith(
+                        f"result[{position}] is {model[position]}: a sort on "
+                        f"the same bits puts keys[{position}], which is "
+                        f"{keys[position]}, at position {model[position]}."
+                    )
+                    count = cases.RADIX_COUNTS[len(before)].capitalize()
+                    assert f" {count} key" in sentence, sentence
+                    # It names the keys that go before, and says why each
+                    # does: other bits, or the same bits earlier in the tile.
+                    clauses = sentence.partition(" before it: ")[2].split(
+                        ", and "
+                    )
+                    named: dict[bool, list[int]] = {False: [], True: []}
+                    for clause in clauses:
+                        tied = "earlier in the tile" in clause
+                        named[tied] += map(
+                            int, re.findall(r"keys\[(\d+)\]", clause)
+                        )
+                        if clause and not tied:
+                            assert ("larger" in clause) == descending
+                            assert ("smaller" in clause) != descending
+                    for tied in (False, True):
+                        assert named[tied] == [
+                            one
+                            for one in before
+                            if (digits[one] == digits[position]) == tied
+                        ], sentence
+                    assert cell["u"] == [
+                        ["keys", position],
+                        ["sorted", model[position]],
+                    ]
+                # The comparison row is the sort, and each rank points at it.
+                for index, cell in enumerate(frame["sorted"]):
+                    source = cell["f"][1]
+                    assert cell["f"][0] == "keys"
+                    assert model[source] == index, settings
+                    assert cell["v"] == keys[source]
+                    assert cell["e"] == (
+                        f"A sort on the same bits puts keys[{source}], which "
+                        f"is {keys[source]}, at position {index}. "
+                        f"result[{source}] is {index}."
+                    )
+                order = sorted(positions, key=model.__getitem__)
+                place = model[int(chosen)]
+                assert digits[order[place]] == digits[order[place - 1]]
+                continue
+
+            if pairs:
+                model, model_values = tile_reference.radix_sort_pairs(
+                    keys, values, **read, **passed
+                )
+            else:
+                model = tile_reference.radix_sort_keys(keys, **read, **passed)
+            sources = [cell["f"][1] for cell in frame["result"]]
+            assert all(cell["f"][0] == "keys" for cell in frame["result"])
+            assert sorted(sources) == list(positions), settings
+            assert [len(ahead[source]) for source in sources] == list(positions)
+            assert [cell["v"] for cell in frame["result"]] == model
+            assert model == [keys[source] for source in sources]
+            place = int(chosen)
+            assert digits[sources[place]] == digits[sources[place - 1]]
+            for index, cell in enumerate(frame["result"]):
+                source = sources[index]
+                opening = (
+                    f"result[{index}] is {model[index]}, from keys[{source}]."
+                )
+                assert cell["e"].startswith(opening), cell["e"]
+                rest = cell["e"][len(opening) :]
+                # A neighbor in the result with equal bits is named, with
+                # the side of the tile it comes from.
+                others = [
+                    int(name) for name in re.findall(r"keys\[(\d+)\]", rest)
+                ]
+                neighbors = sources[max(index - 1, 0) : index + 2]
+                if others:
+                    (other,) = others
+                    assert digits[other] == digits[source], cell["e"]
+                    earlier = "earlier in the tile" in rest
+                    assert earlier != ("later in the tile" in rest)
+                    assert earlier == (other < source), cell["e"]
+                    assert other == sources[index - 1 if earlier else index + 1]
+                else:
+                    assert [digits[one] for one in neighbors].count(
+                        digits[source]
+                    ) == 1, cell["e"]
+                quoted = re.search(r" (?:is|are) ([01]+)[,.]", rest)
+                if quoted:
+                    assert quoted.group(1) == written[source].replace("·", "")
+            if pairs:
+                assert [cell["v"] for cell in frame["values"]] == values
+                assert [
+                    cell["v"] for cell in frame["result_values"]
+                ] == model_values
+                for index, cell in enumerate(frame["result_values"]):
+                    source = sources[index]
+                    assert cell["f"] == ["values", source]
+                    assert cell["v"] == values[source]
+                    assert cell["e"] == (
+                        f"result_values[{index}] is {values[source]}, from "
+                        f"values[{source}]. It is the value of "
+                        f"result[{index}]."
+                    )
+                for position, cell in enumerate(frame["values"]):
+                    assert cell["e"].startswith(
+                        f"values[{position}] is {values[position]}, the "
+                        f"value of keys[{position}]. It goes to "
+                        f"result_values[{sources.index(position)}],"
+                    )
+
+
+def test_radix_explorer_shows_that_each_option_changes_the_result() -> None:
+    """Two settings draw one result only when they compare the same bits."""
+    table = cases.radix_sort_rank_table()
+    for function in cases.RADIX_FUNCTIONS:
+        drawn: dict[str, tuple[str, str, str]] = {}
+        for settings in cases.settings_of(table, function):
+            case = table["cases"][cases.case_key(function, settings)]
+            # Every key is below 16, so a call without end_bit compares the
+            # bits that end_bit=4 names.
+            end = settings["end_bit"]
+            compared = (
+                settings["begin_bit"],
+                "4" if end == cases.NOT_PASSED else end,
+                settings["descending"],
+            )
+            assert drawn.setdefault(case["summary"], compared) == compared
+            # A case whose end_bit changes nothing that is drawn says so.
+            without = table["cases"][
+                cases.case_key(
+                    function, {**settings, "end_bit": cases.NOT_PASSED}
+                )
+            ]
+            same = end != cases.NOT_PASSED and all(
+                case[part] == without[part] for part in ("rows", "frames")
+            )
+            assert same == (end == "4"), settings
+            assert case["detail"].endswith(cases.RADIX_SAME_PICTURE) == same
+        assert len(drawn) == 12, function

@@ -509,4 +509,153 @@ def merge_sort_pairs(
 
 # -- Radix sort and rank ------------------------------------------------------
 
-# The radix_sort_rank model goes here.
+RADIX_KINDS = ("unsigned", "signed", "float")
+
+
+def radix_digits(
+    keys: Sequence[int],
+    *,
+    key_bits: int,
+    begin_bit: int = 0,
+    end_bit: int | None = None,
+    kind: str = "unsigned",
+) -> list[int]:
+    """Return the number a radix sort or rank compares for each key.
+
+    ``kind`` says how the element type of the keys is read. An ``"unsigned"``
+    key is compared by its own bits. A ``"signed"`` key has its top bit
+    flipped first, which puts negative keys before the others. A ``"float"``
+    key is given as its bit pattern, an unsigned integer. Its top bit is
+    flipped when the sign bit is clear and every bit is flipped when it is
+    set, and ``-0.0`` is read as ``+0.0``.
+
+    The result holds bits ``[begin_bit, end_bit)`` of that value, bit 0 the
+    lowest. ``end_bit`` is ``key_bits`` when it is ``None``.
+    """
+    if kind not in RADIX_KINDS:
+        raise ValueError(f"kind is one of {RADIX_KINDS}, got {kind!r}")
+    end_bit = key_bits if end_bit is None else end_bit
+    if not 0 <= begin_bit <= end_bit <= key_bits:
+        raise ValueError("needs 0 <= begin_bit <= end_bit <= key_bits")
+    top = 1 << (key_bits - 1)
+    ones = (1 << key_bits) - 1
+    digits = []
+    for key in keys:
+        bits = key & ones
+        if kind == "signed":
+            bits ^= top
+        elif kind == "float":
+            if bits == top:
+                bits = 0
+            bits ^= ones if bits & top else top
+        digits.append((bits >> begin_bit) & ((1 << (end_bit - begin_bit)) - 1))
+    return digits
+
+
+def radix_order(
+    keys: Sequence[int],
+    *,
+    key_bits: int,
+    begin_bit: int = 0,
+    end_bit: int | None = None,
+    descending: bool = False,
+    kind: str = "unsigned",
+) -> list[int]:
+    """Return, for each position of a radix sort's result, the position of
+    the key that goes there.
+
+    The keys are ordered by ``radix_digits``, smallest first or, for
+    ``descending``, largest first. Keys with equal digits keep the order they
+    have in the tile, in both directions.
+    """
+    digits = radix_digits(
+        keys, key_bits=key_bits, begin_bit=begin_bit, end_bit=end_bit, kind=kind
+    )
+    # sorted() keeps equal items in their first order, reversed or not.
+    return sorted(range(len(keys)), key=digits.__getitem__, reverse=descending)
+
+
+def radix_sort_keys(
+    keys: Sequence[int],
+    *,
+    key_bits: int,
+    begin_bit: int = 0,
+    end_bit: int | None = None,
+    descending: bool = False,
+    kind: str = "unsigned",
+) -> list[int]:
+    """Return the keys in the order of bits ``[begin_bit, end_bit)``.
+
+    The result holds whole keys. An empty range returns them as they are.
+    """
+    order = radix_order(
+        keys,
+        key_bits=key_bits,
+        begin_bit=begin_bit,
+        end_bit=end_bit,
+        descending=descending,
+        kind=kind,
+    )
+    return [keys[position] for position in order]
+
+
+def radix_sort_pairs(
+    keys: Sequence[int],
+    values: Sequence[Number],
+    *,
+    key_bits: int,
+    begin_bit: int = 0,
+    end_bit: int | None = None,
+    descending: bool = False,
+    kind: str = "unsigned",
+) -> tuple[list[int], list[Number]]:
+    """Return the sorted keys and, at the same positions, their values."""
+    order = radix_order(
+        keys,
+        key_bits=key_bits,
+        begin_bit=begin_bit,
+        end_bit=end_bit,
+        descending=descending,
+        kind=kind,
+    )
+    return (
+        [keys[position] for position in order],
+        [values[position] for position in order],
+    )
+
+
+def radix_rank_keys(
+    keys: Sequence[int],
+    *,
+    key_bits: int,
+    begin_bit: int = 0,
+    end_bit: int | None = None,
+    radix_bits: int = 4,
+    descending: bool = False,
+    kind: str = "unsigned",
+) -> list[int]:
+    """Return, for each key, the position a radix sort on the same bits
+    gives it.
+
+    A rank compares at most ``radix_bits`` bits of integer keys, and at least
+    one. ``end_bit`` is ``min(key_bits, begin_bit + radix_bits)`` when it is
+    ``None``.
+    """
+    if kind == "float":
+        raise ValueError("a rank takes integer keys")
+    if end_bit is None:
+        end_bit = min(key_bits, begin_bit + radix_bits)
+    if not begin_bit < end_bit <= begin_bit + radix_bits:
+        raise ValueError("needs 0 < end_bit - begin_bit <= radix_bits")
+    order = radix_order(
+        keys,
+        key_bits=key_bits,
+        begin_bit=begin_bit,
+        end_bit=end_bit,
+        descending=descending,
+        kind=kind,
+    )
+    ranks = [0] * len(keys)
+    for position, source in enumerate(order):
+        ranks[source] = position
+    return ranks
