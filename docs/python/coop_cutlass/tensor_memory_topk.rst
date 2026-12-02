@@ -15,26 +15,18 @@ into registers, and ``coop.topk_max_keys`` selects the largest values.
 The threads write the selection back to TMEM, where the next MMA consumes
 it as its accumulator input.
 
-.. graphviz::
-   :caption: One window; the stored selection becomes the next window's C input.
-   :alt: MMA produces a TMEM accumulator. Threads load it into registers,
-         apply TopK and zero the tail, then store it to TMEM for the next MMA.
+.. figure:: visualizations/tensor-memory-topk.svg
+   :alt: Three columns for Tensor Core and TMEM, Shared Memory, and Registers
+         and Cooperative SIMT show one window: FP16 A and B in shared memory
+         feed tcgen05 MMA into a 128-by-8 FP32 TMEM accumulator, threads load
+         eight FP32 values each into registers, coop.topk_max_keys selects the
+         largest keys using shared TempStorage, threads zero the tail and
+         store back to TMEM, and the next window accumulates onto that stored
+         selection.
+   :width: 100%
 
-   digraph interop {
-       graph [rankdir=TB, bgcolor="#ffffff"];
-       node [shape=box, style="rounded,filled", fillcolor="#f4f8ee",
-             color="#517a20", fontname="sans-serif", fontsize=12];
-       edge [color="#517a20", fontname="sans-serif", fontsize=10];
-       mma [label="Tensor Core MMA\nFP16 A and B in shared memory"];
-       tmem [label="FP32 accumulator in TMEM"];
-       rmem [label="Eight register values per thread"];
-       topk [label="Cooperative TopK\nZero the undefined tail"];
-       mma -> tmem;
-       tmem -> rmem [label="tcgen05 load"];
-       rmem -> topk;
-       topk -> tmem [label="tcgen05 store"];
-       tmem -> mma [label="next window: accumulate onto C"];
-   }
+   One window across TMEM, shared memory, and per-thread registers. The stored
+   selection becomes the next window's ``C`` input.
 
 Run the example
 ---------------
@@ -44,12 +36,13 @@ such as B200 or GB300. This program uses the ``tcgen05`` MMA and TMEM
 instructions supported by those architectures. Its device check rejects
 other architectures, including SM120.
 
-Download :download:`tensor_memory_topk.py
-<../../../python/cuda_coop_cutlass/examples/tensor_memory_topk.py>` and run:
+Read `tensor_memory_topk.py on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/tensor_memory_topk.py>`_
+and run it from the repository root:
 
 .. code-block:: bash
 
-   python tensor_memory_topk.py
+   python python/cuda_coop_cutlass/examples/tensor_memory_topk.py
 
 The default runs two independent batches, four dependent windows per batch,
 and keeps 129 of the 1,024 values after each MMA. The script checks every
@@ -66,8 +59,8 @@ Warp zero issues the MMA. One elected thread commits its completion to an
 
 The kernel's ``SmemAllocator`` allocates the FP16 operands, completion
 barrier, and TMEM allocation handle. ``TmemAllocator`` reserves the
-accumulator separately. A ``coop.TempStorage`` descriptor supplies TopK's
-shared scratch and is reused across windows. CuTe lays out the native shared
+accumulator separately. ``coop.TempStorage()`` supplies TopK's shared
+scratch and is reused across windows. CuTe lays out the native shared
 allocations and cooperative scratch together.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/tensor_memory_topk.py
@@ -80,10 +73,10 @@ Copy layouts define the register view
 -------------------------------------
 
 The TMEM copy partitions the accumulator among threads. Derive the register
-shape from the copy's **destination** partition; the TMEM source layout is
-not the per-thread register layout. Here each thread receives eight FP32
-values. Keeping that layout when copying back preserves the correspondence
-between register slots and TMEM positions.
+shape from the copy's **destination** partition, which defines the per-thread
+register layout. The TMEM source layout describes tensor memory. Here each
+thread receives eight FP32 values. Keeping that layout when copying back
+preserves the correspondence between register slots and TMEM positions.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/tensor_memory_topk.py
    :language: python
@@ -96,7 +89,7 @@ MMA produces the next accumulator
 
 Threads populate A and B in shared memory. The asynchronous-proxy fence
 and block barrier precede their consumption by MMA. The first window starts
-a fresh accumulator; subsequent windows set ``ACCUMULATE`` and add their
+a fresh accumulator. Subsequent windows set ``ACCUMULATE`` and add their
 product to the selection left in TMEM. The completion barrier's phase toggles
 after each window.
 
@@ -111,8 +104,8 @@ SIMT selection operates on registers
 
 After the TMEM load, ``ThreadData.from_register_tensor`` presents the
 register values to ``coop.topk_max_keys``. Selection spans the entire
-block's 1,024 values. Its first ``keep`` logical output positions are valid;
-their order is unspecified. The code explicitly zeros every other slot
+block's 1,024 values. Its first ``keep`` logical output positions are valid,
+and their order is unspecified. The code explicitly zeros every other slot
 before writing a complete accumulator back to TMEM.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/tensor_memory_topk.py
@@ -122,7 +115,7 @@ before writing a complete accumulator back to TMEM.
    :dedent:
 
 TopK packs selected keys into its output prefix. Their original matrix
-coordinates are not retained. In this example, the packed selection becomes
+coordinates are omitted. In this example, the packed selection becomes
 the next accumulator state. An algorithm that needs original coordinates
 can use ``coop.topk_max_pairs`` with coordinate or index payloads and place
 the selected results as its next MMA requires.
@@ -132,7 +125,7 @@ Store, verify, and feed the next MMA
 
 ``to_tensor_ssa(like=registers)`` restores the register tensor's layout for
 the TMEM store. The store-completion fence and block barrier order that
-write before the reload. The reload is saved for validation; its completion
+write before the reload. The reload is saved for validation. Its completion
 fence and barrier precede the next iteration or TMEM deallocation.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/examples/tensor_memory_topk.py
