@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 214" role="img" aria-labelledby="title desc">
+<title id="title">Subtract from each value the value before it</title>
+<desc id="desc">A tile named values holds 2, 2, 5, 5, 5, 1, 4, 4: four runs of equal values. adjacent_difference_subtract_left gives a tile named differences that holds 2, 0, 3, 0, 0, -4, 3, 0. Position 0 holds the first value itself, 2. Every other position holds its value minus the value before it, so a position is 0 where its value repeats the one before it.</desc>
+<rect width="760" height="214" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif">
+<text x="199.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">0</text>
+<text x="245.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">1</text>
+<text x="291.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">2</text>
+<text x="337.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">3</text>
+<text x="383.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">4</text>
+<text x="429.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">5</text>
+<text x="475.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">6</text>
+<text x="521.0" y="33" font-size="11" text-anchor="middle" fill="#44556b">7</text>
+<text font-family="monospace" x="30" y="60" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">values</text>
+<rect x="176" y="40" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<rect x="222" y="40" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<rect x="268" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">5</text>
+<rect x="314" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">5</text>
+<rect x="360" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">5</text>
+<rect x="406" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="452" y="40" width="46" height="30" fill="#f6d5dc" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">4</text>
+<rect x="498" y="40" width="46" height="30" fill="#f6d5dc" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">4</text>
+<line x1="360" y1="76" x2="360" y2="124" stroke="#68798b" stroke-width="1.2"/>
+<path d="M 355 118 L 360 126 L 365 118" fill="none" stroke="#68798b" stroke-width="1.2"/>
+<text font-family="monospace" x="374" y="106" font-size="13" text-anchor="start" fill="#44556b">adjacent_difference_subtract_left(values)</text>
+<text font-family="monospace" x="30" y="154" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">differences</text>
+<rect x="176" y="134" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="199.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<rect x="222" y="134" width="46" height="30" fill="#dceac1" stroke="#68798b" stroke-width="1.2"/>
+<text x="245.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="268" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="291.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">3</text>
+<rect x="314" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="337.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="360" y="134" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="383.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="406" y="134" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="429.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">-4</text>
+<rect x="452" y="134" width="46" height="30" fill="#f6d5dc" stroke="#68798b" stroke-width="1.2"/>
+<text x="475.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">3</text>
+<rect x="498" y="134" width="46" height="30" fill="#f6d5dc" stroke="#68798b" stroke-width="1.2"/>
+<text x="521.0" y="154" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<line x1="199.0" y1="168" x2="199.0" y2="180" stroke="#68798b" stroke-width="1.2"/>
+<text x="193.0" y="196" font-size="13" text-anchor="start" fill="#44556b">position 0 holds values[0]</text>
+</g>
+</svg>

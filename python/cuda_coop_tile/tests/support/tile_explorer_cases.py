@@ -1197,7 +1197,430 @@ CPP_KERNELS["topk"] = _topk_kernel
 
 # -- Adjacent difference and discontinuity ------------------------------------
 
-# The adjacent_discontinuity section goes here.
+ADJACENT_DISCONTINUITY_VALUES = {
+    # Runs of two, three, one and two equal values. Two tiles of four values
+    # split the run of three.
+    "runs": [2, 2, 5, 5, 5, 1, 4, 4],
+    # No value equals a neighbor. The value 1 appears twice, apart.
+    "distinct": [3, 1, 4, 1, 5, 9, 2, 6],
+}
+# For each function: the rows it draws under the values. A difference and a
+# head flag look at the value before a position, a tail flag at the value
+# after it.
+ADJACENT_DISCONTINUITY_FUNCTIONS = {
+    "adjacent_difference_subtract_left": ("differences",),
+    "adjacent_difference_subtract_right": ("differences",),
+    "discontinuity_flag_heads": ("heads",),
+    "discontinuity_flag_tails": ("tails",),
+    "discontinuity_flag_heads_and_tails": ("heads", "tails"),
+}
+ADJACENT_DISCONTINUITY_CAPTION = (
+    "Eight values are drawn to keep the picture small, and each run of equal "
+    "values has one color. The first kernel below takes tiles of 256 values. "
+    "Select a value to inspect it. Arrow keys move between values."
+)
+
+
+def _adjacent_discontinuity_options(function: str, settings: dict[str, str]):
+    """The values, the number of tiles and the rows of one setting."""
+    rows = ADJACENT_DISCONTINUITY_FUNCTIONS[function]
+    if settings.get("run_ids") == "yes":
+        rows = (*rows, "run_ids")
+    return (
+        ADJACENT_DISCONTINUITY_VALUES[settings["values"]],
+        int(settings["tiles"]),
+        rows,
+    )
+
+
+def _adjacent_discontinuity_results(function: str, values: list[int]) -> dict:
+    """What the model returns for one tile, by row."""
+    reference = getattr(tile_reference, function)(values)
+    rows = ADJACENT_DISCONTINUITY_FUNCTIONS[function]
+    results = dict(zip(rows, reference if len(rows) > 1 else [reference]))
+    if "heads" in results:
+        results["run_ids"] = tile_reference.scan(
+            results["heads"], inclusive=True
+        )
+    return results
+
+
+def _adjacent_discontinuity_edge(tile, tiles, before, index) -> str:
+    """Why the first or the last position of a tile has no neighbor.
+
+    The answer continues "The value <value> " when the neighboring tile holds
+    one.
+    """
+    if before:
+        return (
+            "no value comes before position 0"
+            if tile == 0
+            else f"that ends block {tile - 1} is in another tile"
+        )
+    return (
+        f"no value comes after position {index}"
+        if tile == tiles - 1
+        else f"that begins block {tile + 1} is in another tile"
+    )
+
+
+def _adjacent_discontinuity_cell(
+    row, function, index, values, results, tile, tiles, outside
+) -> dict:
+    """One result of one tile. Sources are positions within the tile.
+
+    ``outside`` is the value next to this tile in the neighboring tile, when
+    the position is at an edge that has one.
+    """
+    where = f"In block {tile}, " if tiles > 1 else ""
+    result = results[row][index]
+    name = f"{where}{row}[{index}] is {result}"
+    value = values[index]
+    if row == "run_ids":
+        flags = results["heads"][: index + 1]
+        cell = {"v": result, "u": [["heads", p] for p in range(index + 1)]}
+        if index == 0:
+            cell["e"] = (
+                f"{name}: heads[0]. Position 0 is in the first run of the tile."
+            )
+        else:
+            cell["e"] = (
+                f"{name}: {' + '.join(map(str, flags))}, the flags up to "
+                f"position {index}. Position {index} is in run {result} of "
+                "the tile."
+            )
+        return cell
+
+    before = row == "heads" or function.endswith("_left")
+    neighbor = index - 1 if before else index + 1
+    at_edge = neighbor < 0 or neighbor == len(values)
+    edge = _adjacent_discontinuity_edge(tile, tiles, before, index)
+    if row == "differences":
+        if at_edge:
+            reason = (
+                f"The value {outside} {edge}, so it is not subtracted."
+                if outside is not None
+                else f"{edge.capitalize()}, so nothing is subtracted."
+            )
+            return {
+                "v": result,
+                "u": [["values", index]],
+                "e": f"{name}: values[{index}] itself. {reason}",
+            }
+        return {
+            "v": result,
+            "u": [["values", p] for p in sorted((index, neighbor))],
+            "e": (
+                f"{name}: values[{index}] - values[{neighbor}] = "
+                f"{value} - {values[neighbor]}."
+            ),
+        }
+
+    # A flag. A run begins at a head and ends at a tail.
+    verb = "begins" if before else "ends"
+    if at_edge:
+        place = "position 0" if before else "the last position"
+        reason = (
+            f"a run {verb} at {place} of every tile. The value {outside} "
+            f"{edge}, so it is not compared."
+            if outside is not None
+            else f"{edge}, so a run {verb} there."
+        )
+        return {"v": result, "e": f"{name}: {reason}"}
+    cell = {
+        "v": result,
+        "u": [["values", p] for p in sorted((index, neighbor))],
+    }
+    if result:
+        cell["e"] = (
+            f"{name}: values[{index}] is {value} and values[{neighbor}] is "
+            f"{values[neighbor]}, so a run {verb} at position {index}."
+        )
+    else:
+        # A zero is drawn muted, so the ones stand out.
+        cell["m"] = True
+        cell["e"] = (
+            f"{name}: values[{index}] and values[{neighbor}] are both "
+            f"{value}, so no run {verb} at position {index}."
+        )
+    return cell
+
+
+# For each function: what its results hold, and what two tiles add to that.
+ADJACENT_DISCONTINUITY_DETAILS = {
+    "adjacent_difference_subtract_left": (
+        "Each result is a value minus the value before it. Position 0 has "
+        "no value before it, so it keeps its own value.",
+        " Each block takes the differences of its own tile, so the second "
+        "tile keeps its first value too.",
+    ),
+    "adjacent_difference_subtract_right": (
+        "Each result is a value minus the value after it. The last position "
+        "has no value after it, so it keeps its own value.",
+        " Each block takes the differences of its own tile, so the first "
+        "tile keeps its last value too.",
+    ),
+    "discontinuity_flag_heads": (
+        "A head flag is 1 where a run of equal values begins: at position "
+        "0, and wherever a value differs from the value before it.",
+        " Each block flags its own tile, so a run begins at position 0 of "
+        "the second tile too.",
+    ),
+    "discontinuity_flag_tails": (
+        "A tail flag is 1 where a run of equal values ends: at the last "
+        "position, and wherever a value differs from the value after it.",
+        " Each block flags its own tile, so a run ends at the last position "
+        "of the first tile too.",
+    ),
+    "discontinuity_flag_heads_and_tails": (
+        "heads is 1 where a run of equal values begins and tails is 1 where "
+        "it ends. Position 0 always begins a run, and the last position "
+        "always ends one.",
+        " Each block flags its own tile, so a run ends where the first tile "
+        "ends and another begins where the second tile begins.",
+    ),
+}
+
+
+def _adjacent_discontinuity_detail(function, rows, tiles) -> str:
+    detail, apart = ADJACENT_DISCONTINUITY_DETAILS[function]
+    if "run_ids" in rows:
+        detail += (
+            " inclusive_sum adds the flags up to each position, which "
+            "numbers the runs from 1."
+        )
+        apart += " The numbers start again there."
+    return detail + (apart if tiles > 1 else "")
+
+
+def _adjacent_discontinuity_calls(function, rows) -> list[dict[str, str]]:
+    names = [row for row in rows if row != "run_ids"]
+    python = f"{', '.join(names)} = coop.{function}(values)"
+    declared = f"[{', '.join(names)}]" if len(names) > 1 else names[0]
+    cpp = f"auto {declared} = coop::{function}(values);"
+    if "run_ids" in rows:
+        # The second call goes on a line of its own in both languages.
+        python += "\nrun_ids = coop.inclusive_sum(heads)"
+        cpp += "\nauto run_ids = coop::inclusive_sum(heads);"
+    return [
+        {"language": "Python", "text": python},
+        {"language": "C++", "text": cpp},
+    ]
+
+
+def _adjacent_discontinuity_selected(function, rows, tiles) -> str:
+    """The cell that is selected when the explorer opens.
+
+    It is the position with no neighbor in its tile. With two tiles it is
+    the one next to the other tile.
+    """
+    if "run_ids" in rows:
+        # Five flags with one tile, and the first of the second tile with two.
+        return "run_ids:4"
+    if rows[0] == "heads" or function.endswith("_left"):
+        return f"{rows[0]}:{0 if tiles == 1 else 4}"
+    return f"{rows[0]}:{7 if tiles == 1 else 3}"
+
+
+def _adjacent_discontinuity_case(function: str, settings: dict[str, str]):
+    values, tiles, rows = _adjacent_discontinuity_options(function, settings)
+    size = len(values) // tiles
+    assert all(value >= 0 for value in values), "a sentence writes a - b"
+
+    cells: dict[str, list] = {name: [] for name in ("values", *rows)}
+    runs = 0
+    for tile in range(tiles):
+        start = tile * size
+        part = values[start : start + size]
+        results = _adjacent_discontinuity_results(function, part)
+        heads = tile_reference.discontinuity_flag_heads(part)
+        where = f"In block {tile}, " if tiles > 1 else ""
+        for index, value in enumerate(part):
+            # Every row draws a position in the color of its run.
+            runs += heads[index]
+            color = (runs - 1) % 8
+            cells["values"].append(
+                {
+                    "v": value,
+                    "c": color,
+                    "e": f"{where}values[{index}] is {value}.",
+                }
+            )
+            for row in rows:
+                before = row == "heads" or function.endswith("_left")
+                beside = start - 1 if before else start + size
+                outside = values[beside] if 0 <= beside < len(values) else None
+                cell = _adjacent_discontinuity_cell(
+                    row, function, index, part, results, tile, tiles, outside
+                )
+                # Positions restart in each tile, and so do the sources.
+                if "u" in cell:
+                    cell["u"] = [[name, start + p] for name, p in cell["u"]]
+                cells[row].append({**cell, "c": color})
+
+    layout = {"count": len(values), "align": "start"}
+    if tiles > 1:
+        layout["addresses"] = [index % size for index in range(len(values))]
+        layout["groups"] = [
+            {"start": tile * size, "count": size, "label": f"block {tile}"}
+            for tile in range(tiles)
+        ]
+    flags = rows[0] != "differences"
+    if "run_ids" in rows:
+        description = (
+            "Select a flag to see the values it compares, or a run number to "
+            "see the flags it adds."
+        )
+    elif flags:
+        description = "Select a flag to see the values it compares."
+    else:
+        description = "Select a result to see the values it subtracts."
+    case = {
+        "rows": [
+            {"id": name, "label": name, **layout} for name in ("values", *rows)
+        ],
+        "frames": [
+            {
+                "label": "Result",
+                "description": description,
+                "cells": cells,
+            }
+        ],
+        "detail": _adjacent_discontinuity_detail(function, rows, tiles),
+        "summary": " ".join(
+            f"{name}: {', '.join(str(cell['v']) for cell in cells[name])}."
+            for name in rows
+        ),
+        "call": _adjacent_discontinuity_calls(function, rows),
+        "selected": _adjacent_discontinuity_selected(function, rows, tiles),
+    }
+    if flags and settings["values"] == "distinct":
+        case["notes"] = [
+            "The value 1 appears twice. The two are not neighbors, so each "
+            "is a run of its own."
+        ]
+    return case
+
+
+# For each function: what its button says under the name.
+ADJACENT_DISCONTINUITY_TAGS = {
+    "adjacent_difference_subtract_left": "Each value minus the value before it",
+    "adjacent_difference_subtract_right": "Each value minus the value after it",
+    "discontinuity_flag_heads": "1 where a run of equal values begins",
+    "discontinuity_flag_tails": "1 where a run of equal values ends",
+    "discontinuity_flag_heads_and_tails": "Both sets of flags from one call",
+}
+
+
+def _adjacent_discontinuity_label(function: str) -> str:
+    """The name on a function's button.
+
+    These names are wider than a button, and a browser would break them in
+    the middle of a word. A zero-width space after each underscore lets it
+    break there instead.
+    """
+    return function.replace("_", "_\u200b")
+
+
+def adjacent_discontinuity_table() -> dict:
+    table = {
+        "family": "adjacent_discontinuity",
+        "title": "Compare neighbors in a tile",
+        "eyebrow": "Differences between neighbors, or flags where runs begin "
+        "and end",
+        "default_function": "adjacent_difference_subtract_left",
+        "reference": list(ADJACENT_DISCONTINUITY_FUNCTIONS),
+        "functions": [
+            {
+                "id": function,
+                "label": _adjacent_discontinuity_label(function),
+                "tag": tag,
+            }
+            for function, tag in ADJACENT_DISCONTINUITY_TAGS.items()
+        ],
+        "controls": [
+            {
+                "id": "run_ids",
+                "label": "Number the runs (a second call)",
+                "default": "no",
+                "choices": {
+                    "discontinuity_flag_heads": [
+                        _choice("no", "No: the flags alone"),
+                        _choice("yes", "Yes: inclusive_sum of the flags"),
+                    ]
+                },
+            },
+            {
+                "id": "values",
+                "label": "Values (example data)",
+                "default": "runs",
+                "choices": [
+                    _choice("runs", "Runs of equal values"),
+                    _choice("distinct", "No two neighbors equal"),
+                ],
+            },
+            {
+                "id": "tiles",
+                "label": "Tiles (example data)",
+                "default": "1",
+                "choices": [
+                    _choice(1, "One tile of 8 values"),
+                    _choice(2, "Two tiles of 4 values"),
+                ],
+            },
+        ],
+        "caption": ADJACENT_DISCONTINUITY_CAPTION,
+        "cases": {},
+    }
+    for function in ADJACENT_DISCONTINUITY_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = (
+                _adjacent_discontinuity_case(function, settings)
+            )
+    return table
+
+
+def _adjacent_discontinuity_kernel(calls: list[str]) -> str:
+    """A kernel that makes each call on a tile of 256 ``int`` and stores
+    every tile the call declares."""
+    table = adjacent_discontinuity_table()
+    declared = {
+        case["call"][1]["text"]: [row["id"] for row in case["rows"][1:]]
+        for case in table["cases"].values()
+    }
+    stored = sum(len(declared[call]) for call in calls)
+    lines = [
+        "// The calls of the Adjacent difference and discontinuity explorer,",
+        "// each on a tile of 256 int. Every result is stored.",
+        "__tile_global__ void adjacent_discontinuity_calls(const int* source, "
+        "int* results)",
+        "{",
+        "  auto source_span  = ct::tensor_span{source, ct::shape<256>{}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{stored * 256}>{{}}}};",
+        "  auto input  = ct::partition_view{source_span, ct::shape<256>{}};",
+        "  auto output = ct::partition_view{results_span, ct::shape<256>{}};",
+        "  const auto values = input.load(0);",
+    ]
+    slot = 0
+    for call in calls:
+        lines.append("  {")
+        if "\n" in call:
+            # The text has to be in this file as the explorer prints it, so
+            # its second line cannot be indented.
+            lines.append(
+                "    // The explorer prints these two calls on two lines."
+            )
+        lines.append(f"    {call}")
+        for name in declared[call]:
+            lines.append(f"    output.store({name}, {slot});")
+            slot += 1
+        lines.append("  }")
+    return "\n".join([*lines, "}"])
+
+
+TABLES["adjacent_discontinuity"] = adjacent_discontinuity_table
+CPP_KERNELS["adjacent_discontinuity"] = _adjacent_discontinuity_kernel
 
 
 # -- Histogram ----------------------------------------------------------------

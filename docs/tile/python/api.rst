@@ -95,7 +95,28 @@ operation as an argument.
 
 .. The Exchange and shuffle section goes here.
 
-.. The Adjacent difference and discontinuity section goes here.
+.. _tile-python-adjacent-discontinuity:
+
+Adjacent difference and discontinuity
+-------------------------------------
+
+An adjacent difference subtracts from each value of a tile the value before
+or after it, and a discontinuity flag is 1 where a run of equal values begins
+or ends. The
+:doc:`Adjacent difference and discontinuity page </tile/primitives/adjacent_discontinuity>`
+shows them in an explorer and in a tested kernel.
+``adjacent_difference_subtract_left`` has the rules that the two differences
+share, and ``discontinuity_flag_heads`` those of the three flag functions.
+
+.. autofunction:: adjacent_difference_subtract_left
+
+.. autofunction:: adjacent_difference_subtract_right
+
+.. autofunction:: discontinuity_flag_heads
+
+.. autofunction:: discontinuity_flag_tails
+
+.. autofunction:: discontinuity_flag_heads_and_tails
 
 .. The Histogram section goes here.
 

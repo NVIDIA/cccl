@@ -30,7 +30,6 @@ PRIMITIVES = tuple(
     name
     for name in (
         "exchange_shuffle",
-        "adjacent_discontinuity",
         "histogram",
         "run_length_decode",
         "merge_sort",
