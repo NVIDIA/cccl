@@ -98,6 +98,9 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 2. Record the successful tag build's run ID, source SHA and wheel SHA-256
    from the run summary. The L4 job's name records the hash it tested.
    Use the wheel from that run for release QA and any required scans.
+   If the tagged commit is reachable only from the release branch, keep
+   that branch and its ancestry through the final PyPI verification,
+   including any upload retries. The branch can advance by fast-forward.
 3. Replace the example tag and build run ID below with the values from
    the release. Dispatch the shared uploader from `main` and approve the
    TestPyPI deployment.
@@ -132,6 +135,14 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
    published filename and SHA-256 on PyPI.
 
 ### Recover from an interrupted or conflicting upload
+
+Each uploader dispatch rechecks whether the recorded source SHA is on
+`main` or the matching release branch. If deletion or a history rewrite
+removed it from the release branch and it is still absent from `main`,
+have a release maintainer restore the matching branch to a reviewed
+history containing that SHA. Verify ancestry before retrying the original
+upload. If the history cannot be restored, stop promotion and qualify a
+fresh version from an eligible commit.
 
 If an upload is interrupted, compare the destination index with the wheel
 filename and SHA-256 from the build summary. If the wheel is missing or
