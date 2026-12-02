@@ -151,6 +151,11 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "numpy; platform_system == 'Linux'",
             "Missing standalone dependencies.*numpy",
         ),
+        (
+            "numpy",
+            "numpy; sys_platform != 'win32' or python_version >= '3.11'",
+            "Missing standalone dependencies.*numpy",
+        ),
     ],
 )
 def test_artifact_requires_dependencies_on_both_platforms(

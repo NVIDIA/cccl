@@ -105,19 +105,21 @@ def _base_dependencies(
         for key, value in environment.items()
         if key != "extra"
     }
-    # A floor qualified by the validator's Python version or architecture
-    # cannot establish the minimum for the whole target platform.
+    # Host-specific requirements cannot establish a dependency for every
+    # supported Python version and architecture on the target OS.
+    platform_wide = [
+        r for r in active if r.marker is None or r.marker in platform_markers
+    ]
     minimum = Specifier(f">={floor}")
     declares_floor = any(
-        (r.marker is None or r.marker in platform_markers)
-        and minimum in set(r.specifier)
-        for r in pathfinder
+        canonicalize_name(r.name) == "cuda-pathfinder" and minimum in set(r.specifier)
+        for r in platform_wide
     )
     if not declares_floor or any(floor not in r.specifier for r in pathfinder):
         raise SystemExit(
             f"cuda-pathfinder dependency on {environment['sys_platform']} must require >={floor}"
         )
-    base = {canonicalize_name(r.name): r for r in active}
+    base = {canonicalize_name(r.name): r for r in platform_wide}
     required = {
         "nvidia-cutlass-dsl",
         "cuda-bindings",
