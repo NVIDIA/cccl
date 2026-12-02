@@ -831,6 +831,16 @@ def _topk_options(settings: dict[str, str]):
     )
 
 
+def _in_an_order(keys, positions) -> bool:
+    """Whether a drawing looks sorted or follows the order of the keys."""
+    values = [keys[position] for position in positions]
+    return (
+        values == sorted(values)
+        or values == sorted(values, reverse=True)
+        or positions == sorted(positions)
+    )
+
+
 def _topk_drawn(keys, k, largest, valid) -> tuple[list[int], int | None]:
     """The positions of one result a TopK may return, in the order drawn.
 
@@ -843,7 +853,13 @@ def _topk_drawn(keys, k, largest, valid) -> tuple[list[int], int | None]:
     count = min(k, len(part))
     ranked = sorted(part, key=lambda p: (-keys[p] if largest else keys[p], p))
     picked = sorted(ranked[:count])
+    # Start from the second selected position, or from the last one when
+    # that still leaves the keys in order.
     drawn = picked[1:] + picked[:1]
+    if _in_an_order(keys, drawn):
+        drawn = picked[-1:] + picked[:-1]
+    # One or two keys are always in one order or the other.
+    assert count < 3 or not _in_an_order(keys, drawn)
     selected = sorted(keys[position] for position in drawn)
     assert selected == tile_reference.topk(
         keys, k=k, largest=largest, valid_items=valid

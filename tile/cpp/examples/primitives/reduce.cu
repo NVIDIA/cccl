@@ -137,9 +137,10 @@ int main()
   {
     source[i] = i - 19;
   }
+  // The smallest value of row r is r.
   for (int i = 0; i < cells; ++i)
   {
-    table[i] = i % 11;
+    table[i] = i % 11 + i / columns;
   }
   // The total is one value: the store writes one position.
   totals[0] = totals[1] = -1;

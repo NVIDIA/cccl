@@ -401,8 +401,10 @@ def reduce(
         independent of the kernel's thread count.
     axis : int or tuple of int, optional
         The axis or axes to combine along. Left out or ``None``, the whole
-        tile is combined. A negative axis counts from the last one. An empty
-        tuple combines nothing and returns the values of ``value``.
+        tile is combined. A negative axis counts from the last one. An axis
+        out of range, or the same axis twice, is rejected when the kernel is
+        compiled. An empty tuple combines nothing and returns the values of
+        ``value``.
     keepdims : bool, optional
         ``True`` keeps each combined axis in the result, with extent one.
         ``False``, the default, drops it.
@@ -415,9 +417,11 @@ def reduce(
         ``axis``.
     algorithm : str, optional
         ``"warp_reductions"``, the default, computes each result on one warp
-        with ``cub::WarpReduce``. ``"raking"`` and
-        ``"raking_commutative_only"`` use ``cub::BlockReduce`` on all the
-        threads of the kernel.
+        with ``cub::WarpReduce``. For ``float64``, an even number of results
+        of 2, 4, 8 or 16 values each is computed in pairs with
+        ``cub::WarpReduceBatched``. ``"raking"`` uses ``cub::BlockReduce`` on
+        all the threads of the kernel, and ``"raking_commutative_only"`` is
+        the variant of it that CUB offers for commutative operations.
     methods : tuple, optional
         ``binary_op`` and ``algorithm`` as a tuple of names and values.
     broadcast : bool, optional
@@ -469,6 +473,9 @@ def reduce(
     --------
     :cpp:class:`cub::WarpReduce`
         The CUB class behind the default algorithm.
+    :cpp:class:`cub::WarpReduceBatched`
+        The CUB class behind the default algorithm for the ``float64`` tiles
+        that ``algorithm`` names.
     :cpp:class:`cub::BlockReduce`
         The CUB class behind the two raking algorithms.
 
@@ -540,6 +547,9 @@ def sum(
     --------
     :cpp:class:`cub::WarpReduce`
         The CUB class behind the default algorithm.
+    :cpp:class:`cub::WarpReduceBatched`
+        The CUB class behind the default algorithm for the ``float64`` tiles
+        that :func:`~cuda.coop.tile.reduce` names.
     :cpp:class:`cub::BlockReduce`
         The CUB class behind the two raking algorithms.
 
@@ -863,8 +873,12 @@ def topk_max_keys(
         kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
         CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64
         needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
-        of 32 needs ``num_worker_warps=1``. A tile of 8192 ``int64`` keys
-        compiles, and a tile of 16384 does not.
+        of 32 needs ``num_worker_warps=1``. The longest tile a TopK takes
+        depends on the size of its keys in bytes. A tile whose keys
+        take 65536 bytes compiles, which is 8192 ``int64`` keys or 16384
+        ``int32`` keys. A tile of twice that size is rejected when the
+        kernel is compiled, with the message
+        ``failed to compile Tile IR program``.
     k : int or Tile
         How many keys to select, from 0 to ``N``. A Python integer, a
         runtime integer scalar, or a runtime tile of rank zero with an
@@ -875,13 +889,15 @@ def topk_max_keys(
         How many keys take part, from 0 to ``N``. Only the keys at positions
         0 to ``valid_items - 1`` can be selected. All ``N`` take part by
         default. It takes the forms of ``k``.
-    begin_bit, end_bit : int or Tile, optional
-        Compare the keys by bits ``begin_bit`` to ``end_bit - 1`` only,
-        counting from the lowest bit. The defaults, 0 and the width of the
-        key type, compare whole keys. ``begin_bit`` is at least 0 and less
-        than ``end_bit``, and ``end_bit`` is at most the width of the key
-        type. Either can be passed without the other. They take the forms
-        of ``k``.
+    begin_bit : int or Tile, optional
+        The lowest bit the keys are compared by. Bit 0 is the lowest bit of
+        a key and the default. ``begin_bit`` is at least 0 and less than
+        ``end_bit``. It takes the forms of ``k``.
+    end_bit : int or Tile, optional
+        One more than the highest bit the keys are compared by. The default
+        is the width of the key type, and ``end_bit`` is at most that width.
+        It takes the forms of ``k``. Either bound can be passed without the
+        other, and the defaults compare whole keys.
     methods : tuple, optional
         ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
@@ -896,8 +912,9 @@ def topk_max_keys(
     Notes
     -----
     The order of the selected keys is not specified, and it changes with the
-    kernel's worker count. When equal keys compete for the last places, the
-    result still holds exactly ``min(k, valid_items)`` keys.
+    kernel's thread count. When equal keys compete for the last places, the
+    result still holds exactly ``min(k, valid_items)`` keys, and which of
+    the equal keys it holds is not specified.
 
     A ``k`` larger than ``valid_items`` selects every valid key. A ``k`` or a
     ``valid_items`` of zero selects nothing, and no position of the result
@@ -905,8 +922,9 @@ def topk_max_keys(
 
     A Python integer outside its range is rejected when the kernel is
     compiled. A runtime value outside its range stops the kernel with a
-    trap: the launch fails with ``unspecified launch failure``, and so does
-    every later launch in the same process.
+    trap. The program sees ``unspecified launch failure`` when it next
+    waits for the kernel, as it does to read a result, and every later
+    launch in the same process fails.
 
     Floating-point keys are compared in numeric order, with ``-0.0`` equal
     to ``+0.0``. A NaN whose sign bit is clear ranks above every other key,
@@ -961,8 +979,11 @@ def topk_min_keys(
     valid_items : int or Tile, optional
         How many keys take part, counted from position 0. All of them by
         default.
-    begin_bit, end_bit : int or Tile, optional
-        The bits to compare the keys by. All of them by default.
+    begin_bit : int or Tile, optional
+        The lowest bit to compare the keys by. 0 by default.
+    end_bit : int or Tile, optional
+        One more than the highest bit to compare the keys by. The width of
+        the key type by default.
     methods : tuple, optional
         ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
@@ -976,7 +997,7 @@ def topk_min_keys(
     Notes
     -----
     :func:`~cuda.coop.tile.topk_max_keys` has the rules for each parameter,
-    including the tile lengths a selection takes.
+    including the tile lengths a TopK takes.
 
     Examples
     --------
@@ -1016,14 +1037,19 @@ def topk_max_pairs(
     values : Tile
         A tile with the shape of ``keys``, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. Its element type can differ
-        from that of ``keys``.
+        from that of ``keys``. The size limit of ``keys`` holds for
+        ``values`` as well. A tile of 16384 ``int32`` keys compiles with
+        ``int32`` values and is rejected with ``int64`` values.
     k : int or Tile
         How many keys to select, from 0 to the length of ``keys``.
     valid_items : int or Tile, optional
         How many keys take part, counted from position 0. All of them by
         default.
-    begin_bit, end_bit : int or Tile, optional
-        The bits to compare the keys by. All of them by default.
+    begin_bit : int or Tile, optional
+        The lowest bit to compare the keys by. 0 by default.
+    end_bit : int or Tile, optional
+        One more than the highest bit to compare the keys by. The width of
+        the key type by default.
     methods : tuple, optional
         ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 
@@ -1042,9 +1068,8 @@ def topk_max_pairs(
     :func:`~cuda.coop.tile.topk_max_keys` has the rules for each parameter
     and for the order of the result.
 
-    When equal keys compete for the last places, which of them are selected
-    is not specified. Each selected key comes with its own value, and no
-    input position is selected twice.
+    Each selected key comes with its own value, and no input position is
+    selected twice.
 
     Examples
     --------
@@ -1090,8 +1115,11 @@ def topk_min_pairs(
     valid_items : int or Tile, optional
         How many keys take part, counted from position 0. All of them by
         default.
-    begin_bit, end_bit : int or Tile, optional
-        The bits to compare the keys by. All of them by default.
+    begin_bit : int or Tile, optional
+        The lowest bit to compare the keys by. 0 by default.
+    end_bit : int or Tile, optional
+        One more than the highest bit to compare the keys by. The width of
+        the key type by default.
     methods : tuple, optional
         ``begin_bit`` and ``end_bit`` as a tuple of names and values.
 

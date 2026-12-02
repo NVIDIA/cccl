@@ -69,8 +69,9 @@ rejected when the kernel is compiled. A call that takes keys and values
 takes two tiles of the same extent.
 
 Every ``ct::tile`` has extents that are powers of two. The reductions take
-tiles of any rank. Every other primitive takes a one-dimensional tile whose
-extent ``N`` is a multiple of 32, and each entry gives the extents it takes.
+tiles of rank one or more. Every other primitive takes a one-dimensional
+tile whose extent ``N`` is a multiple of 32, and each entry gives the extents
+it takes.
 
 Most calls end with a policy, a type whose template arguments select
 options that are fixed when the kernel is compiled. Each family's section
@@ -349,13 +350,14 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
    Every form takes a ``reduce_policy`` as its last argument.
 
-   **input** is a tile of any rank in the forms with an axis, and a
+   **input** is a tile of rank one or more in the forms with an axis, and a
    one-dimensional tile in the forms without. Its size is independent of
    the kernel's thread count.
 
    **Axis** is the first template argument, from 0 to one less than the rank
    of ``input``. A call reduces one axis. Reduce a result again to reduce
-   another: ``sum<0>(sum<1>(matrix))`` has ``ct::shape<1, 1>``.
+   another: with the ``matrix`` and ``raking`` of the calls above,
+   ``sum<0>(sum<1>(matrix, raking))`` has ``ct::shape<1, 1>``.
 
    **operation** is an object of ``cuda::std::plus``,
    ``cuda::std::multiplies``, ``cuda::minimum``, ``cuda::maximum``,
@@ -366,8 +368,8 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
    The result has the element type of ``input``, and every position is
    defined. A result with an extent of one combines with the tile it came
-   from, so ``matrix - reduce<1>(matrix, cuda::minimum<>{})`` subtracts each
-   row's minimum from that row.
+   from, so ``matrix - reduce<1>(matrix, cuda::minimum<>{}, raking)``
+   subtracts each row's minimum from that row.
 
    Results are computed in ``T``, with no wider type along the way, so
    choose an element type wide enough for the largest result. On a
@@ -394,6 +396,10 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
       :cpp:class:`cub::WarpReduce`
          The CUB class behind the default policy.
 
+      :cpp:class:`cub::WarpReduceBatched`
+         The CUB class behind the default policy for the ``double`` tiles
+         that ``warp_reductions`` names.
+
       :cpp:class:`cub::BlockReduce`
          The CUB class behind the two raking policies.
 
@@ -413,7 +419,9 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
    .. cpp:enumerator:: warp_reductions
 
       The default. Each result is computed on one warp with
-      ``cub::WarpReduce``.
+      ``cub::WarpReduce``. For ``double``, an even number of results of 2,
+      4, 8 or 16 values each is computed in pairs with
+      ``cub::WarpReduceBatched``.
 
    .. cpp:enumerator:: raking
 
@@ -1005,13 +1013,18 @@ receives as an argument:
 
    Every form takes a ``topk_policy<>`` as its last argument, and the policy
    changes nothing. Leave it out or write ``topk_policy<>{}``. A bare ``{}``
-   after ``k`` is read as a ``valid_items`` of 0, and the call then selects
+   is read as the next ``int`` when a longer form has one:
+   ``topk_max_keys(keys, 8, {})`` has a ``valid_items`` of 0 and selects
    nothing.
 
    **keys** is a one-dimensional tile of ``N`` keys. ``N`` is a multiple of
    the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
    CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64 needs a
-   hint of 2 or 1, and a tile of 32 needs a hint of 1.
+   hint of 2 or 1, and a tile of 32 needs a hint of 1. The longest tile a
+   TopK takes depends on the size of its keys in bytes. A tile whose
+   keys take 65536 bytes compiles, which is 8192 ``long long`` keys or 16384
+   ``int`` keys. A tile of twice that size does not compile, and the message
+   is ``failed to compile Tile IR program``.
 
    **k** is how many keys to select, from 0 to ``N``.
 
@@ -1027,8 +1040,8 @@ receives as an argument:
    The four are ``int`` values, written in the source or computed while the
    kernel runs. With a ``k`` the kernel receives as an argument, one
    compiled kernel selects a different number of keys at each launch. A
-   one-element tile is converted first: ``static_cast<int>(count)`` takes a
-   tile of ``ct::shape<1>`` or ``ct::shape<>`` that is not ``const``.
+   one-element tile is converted first: ``static_cast<int>(k_tile)`` takes
+   a tile of ``ct::shape<1>`` or ``ct::shape<>`` that is not ``const``.
 
    The compiler checks none of the four values: ``topk_max_keys(keys, 300)``
    on a tile of 256 keys compiles. A value outside its range stops the
@@ -1042,11 +1055,11 @@ receives as an argument:
    takes the first 16 positions. ``keys`` keeps its values.
 
    The order of the selected keys is not specified, and it changes with the
-   kernel's worker count. When equal keys compete for the last places, the
-   result still holds exactly ``min(k, valid_items)`` keys. A ``k`` larger
-   than ``valid_items`` selects every valid key. A ``k`` or a
-   ``valid_items`` of zero selects nothing, and no position of the result
-   is defined.
+   kernel's thread count. When equal keys compete for the last places, the
+   result still holds exactly ``min(k, valid_items)`` keys, and which of the
+   equal keys it holds is not specified. A ``k`` larger than ``valid_items``
+   selects every valid key. A ``k`` or a ``valid_items`` of zero selects
+   nothing, and no position of the result is defined.
 
    Floating-point keys are compared in numeric order, with ``-0.0`` equal
    to ``+0.0``. A NaN whose sign bit is clear ranks above every other key,
@@ -1080,7 +1093,9 @@ receives as an argument:
    **values** is a tile with the extent of ``keys``. Its element type can
    differ from that of ``keys``. A different extent fails a
    ``static_assert``: ``cuda::coop::tile TopK key and value tiles must have
-   matching extents``.
+   matching extents``. The size limit of ``keys`` holds for ``values`` as
+   well. A tile of 16384 ``int`` keys compiles with ``int`` values and does
+   not compile with ``long long`` values.
 
    The result holds two tiles, the selected keys and then their values, and
    a structured binding names them:
@@ -1089,9 +1104,8 @@ receives as an argument:
    ``i`` of the second holds the value that came with the key at position
    ``i`` of the first. ``keys`` and ``values`` keep their values.
 
-   When equal keys compete for the last places, which of them are selected
-   is not specified. Each selected key comes with its own value, and no
-   input position is selected twice.
+   Each selected key comes with its own value, and no input position is
+   selected twice.
 
 .. cpp:function:: template <typename KeyT, typename ValueT, size_t N, size_t ValueN> topk_pair_result<KeyT, ValueT, N> topk_min_pairs(ct::tile<KeyT, ct::shape<N>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, int k, topk_policy<> = {}) noexcept
 
@@ -1103,7 +1117,7 @@ receives as an argument:
 .. cpp:struct:: template<typename... Options> topk_policy
 
    An empty policy, written ``topk_policy<>``. It has no options, and a
-   selection is the same with or without it.
+   TopK is the same with or without it.
 
 .. cpp:type:: template<typename KeyT, typename ValueT, size_t N> topk_pair_result = cte::multi_outputs<ct::tile<KeyT, ct::shape<N>>, ct::tile<ValueT, ct::shape<N>>>
 
