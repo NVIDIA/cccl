@@ -66,7 +66,7 @@ cuTile selects its compiler independently and can prefer an installed
 TileIRAS Python package over ``PATH``. That compiler must be compatible with
 the provider. The provider checks explicit toolkit roots and loaded NVRTC;
 those checks alone do not validate cuTile's compiler selection or final linker.
-Run the :doc:`programming` examples to exercise the complete compilation path.
+Run the :doc:`first program <index>` to exercise the complete compilation path.
 
 Keep the toolkit roots aligned before starting Python. In the compiler child,
 the native provider accepts a compiler-created toolkit mirror when it refers

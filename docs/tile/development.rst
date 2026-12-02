@@ -11,8 +11,8 @@ the foreign-call declarations and provider artifact. Their public value
 representations and lowering code differ.
 
 This guide follows a sum through those layers and describes the checks
-needed when changing them. The :doc:`Python </tile/python/programming>` and
-:doc:`C++ </tile/cpp/programming>` guides cover application kernels.
+needed when changing them. The :doc:`Python </tile/python/index>` and
+:doc:`C++ </tile/cpp/index>` guides cover application kernels.
 
 Following a sum
 ---------------

@@ -4,59 +4,69 @@
 
 .. _cuda-coop-tile:
 
-CCCL Tile Libraries
-===================
+``cuda.coop.tile``: CUB Primitives for Tile Kernels
+===================================================
 
-An exclusive prefix sum turns item counts into starting offsets. Load one
-partition of the counts, scan it, and store the result at the same tile
-coordinate. Here is the kernel in each language.
+``cuda.coop.tile`` brings CUB's block primitives to Tile kernels, in Python
+with cuTile and in CUDA C++. A kernel loads a tile of an array, calls a
+primitive to scan, reduce, sort, select or rearrange it, and stores the tile
+that comes back.
+
+This kernel turns counts into starting offsets, 256 counts at a time:
 
 .. tab-set::
+   :sync-group: lang
 
    .. tab-item:: Python
+      :sync: python
 
       .. literalinclude:: ../../python/cuda_coop_tile/examples/block_scan.py
          :language: python
          :start-at: import cuda.tile as ct
-         :end-before: def launch_block_exclusive_sum
+         :end-at: ct.store(offsets
 
    .. tab-item:: C++
+      :sync: cpp
 
       .. literalinclude:: ../../tile/cpp/examples/block_scan.cu
          :language: cpp
          :start-at: namespace ct
          :end-before: bool check
 
-If a 256-element partition begins with counts ``[2, 3, 5, 7]``, its
-offsets begin with ``[0, 2, 5, 10]``. The next partition starts at zero
-again.
+Counts that begin ``0, 1, 2, 3`` give offsets that begin ``0, 0, 1, 3``. Each
+block sums its own tile, so the offsets of the next tile start again from
+zero.
 
-* :doc:`Run the Python example <python/programming>` to check two partitions.
-  The :doc:`Python installation guide <python/installation>` lists the
-  compiler and package prerequisites.
-* :doc:`Build a C++ kernel <cpp/programming>` to call ``cuda::coop::tile`` from
-  CUDA C++ and check the result. For a standalone CMake installation, start
-  with :doc:`cpp/installation`.
+The :doc:`Python guide <python/index>` and the :doc:`C++ guide <cpp/index>`
+show the whole program and explain each line.
 
-Both languages call CUB primitives through the same TileLib. You pass a
-logical Tile value. The compiler selects the physical workers and provides
-scratch storage. The :doc:`programming model <programming_model>` explains
-how blocks partition an array and how to choose the shape of a result.
+Requirements
+------------
 
-For a specific operation, open the :doc:`Python reference <python/api>` or
-:doc:`C++ reference <cpp/api>`. The :doc:`data-flow diagrams <visualizations/index>`
-show where values go during a scan, exchange, sort, or selection.
+* CUDA Toolkit 13.5.
+* For Python: Python 3.11 through 3.15, with ``cuda-tile`` 1.8.0 and
+  ``cuda-tile-preview`` 1.8.0.
+* For C++: the toolkit's ``nvcc``, and CMake 3.25.2 or later to build against
+  the installed package.
+
+Both languages are built from the CCCL source tree, and the build needs the
+Tile/SIMT interoperation SDK, which is supplied separately. See the
+:doc:`Python <python/installation>` and :doc:`C++ <cpp/installation>`
+installation pages.
+
+Documentation
+-------------
 
 .. toctree::
-   :hidden:
-   :maxdepth: 2
+   :maxdepth: 1
 
    python/index
    cpp/index
-   programming_model
+   concepts
    primitives/index
+   programming_model
    visualizations/index
-   glossary
    faq
+   glossary
    interop
    development

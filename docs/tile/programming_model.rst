@@ -8,34 +8,8 @@ Programming model
 A cooperative call takes a Tile with a known element type and shape and
 returns a new Tile or a pair of Tiles. To write a kernel, choose which
 partition each block loads, what the call computes within that partition,
-and which result positions to store.
-
-.. _tile-array-partitions:
-
-Shapes and array partitions
----------------------------
-
-The :doc:`Python scan example </tile/python/programming>` partitions an array
-of 512 counts into two tiles of 256. The load and store take a *tile
-coordinate*. In C++, a partition view uses the same convention.
-
-.. list-table:: Two blocks scanning one array
-   :header-rows: 1
-
-   * - Logical block
-     - Array positions
-     - Exclusive sum at the start of the partition
-   * - 0
-     - 0 through 255
-     - ``output[0] = 0``, ``output[1] = input[0]``
-   * - 1
-     - 256 through 511
-     - ``output[256] = 0``, ``output[257] = input[256]``
-
-Block 1 passes coordinate ``1`` to the load. The load accounts for the
-256-element partition width. A scan over the entire array would also need
-the sum of the preceding partitions. Each cooperative call sees only the
-values its block supplies.
+and which result positions to store. :ref:`Tiles <tile-concepts-tiles>` on
+the Concepts page shows how two blocks partition one array.
 
 Logical blocks and physical threads
 -----------------------------------
