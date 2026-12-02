@@ -82,6 +82,7 @@ class async_resources_handle;
 
 namespace cuda::experimental::places
 {
+namespace sump = ::cuda::experimental::stf::sump;
 using ::cuda::experimental::stf::box;
 using ::cuda::experimental::stf::cuda_safe_call;
 using ::cuda::experimental::stf::cuda_try;
@@ -1131,8 +1132,7 @@ public:
   {
     if (place_.get_impl())
     {
-      ON_THROW(abort)
-      {
+      sump::abort->*[&] {
         place_.get_impl()->deactivate(prev_, idx_);
       };
     }
@@ -1159,8 +1159,7 @@ public:
       if (place_.get_impl())
       {
         // This operator is noexcept, so a throwing deactivate() would terminate without a report.
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           place_.get_impl()->deactivate(prev_, idx_);
         };
       }
@@ -1207,8 +1206,7 @@ public:
   {
     if (place_.get_impl())
     {
-      ON_THROW(abort)
-      {
+      sump::abort->*[&] {
         place_.get_impl()->deactivate(prev_, idx_);
       };
       place_ = exec_place(); // Mark as inactive
@@ -1521,14 +1519,14 @@ _CCCL_HOST_API inline exec_place exec_place::device(int devid)
 UNITTEST("exec_place ->* operator")
 {
   const exec_place e = exec_place::device(0);
-  e->*[]() {
+  e->*[] {
     const int current_dev = cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
 
   // Ensure the ->* operator works with a const exec place
   const exec_place ce = exec_place::device(0);
-  ce->*[]() {
+  ce->*[] {
     const int current_dev = cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
