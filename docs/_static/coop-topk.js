@@ -23,8 +23,13 @@
     return Array.from({ length: threads }, (_, thread) => ({ start: thread * items, count: items, label: `T${thread}` }));
   }
 
-  function token(id, value, row, index, color, detail, muted = false, from = undefined) {
-    return { id, label: value === null ? "?" : String(value), value: value === null ? "undefined" : value,
+  function bucket_groups() {
+    return Array.from({ length: 4 }, (_, digit) => ({ start: digit, count: 1, label: `b${digit}` }));
+  }
+
+  function token(id, value, row, index, color, detail, muted = false, from = undefined, raw_value = undefined) {
+    return { id, label: value === null ? "?" : String(value),
+      value: raw_value !== undefined ? raw_value : (value === null ? "undefined" : value),
       row, index, color, detail, muted, from };
   }
 
@@ -44,7 +49,7 @@
     const source = records.flatMap(record => {
       const { index, key } = record;
       const owner = Math.floor(index / items);
-      const validity = index < valid ? "Valid input." : "Illustrative filler outside valid_items; TopK ignores this slot.";
+      const validity = index < valid ? "Valid input." : "Outside valid_items. TopK ignores this slot.";
       const entries = [token(`source-key-${index}`, key, "input", index, owner,
         `Input key ${key} at T${owner}, slot ${index % items} (blocked position ${index}). ${validity}`, index >= valid)];
       if (pairs) entries.push(token(`source-value-${index}`, index, "input-values", index, owner,
@@ -54,12 +59,12 @@
     const rows = [{ id: "input", label: "Input keys · blocked layout · unchanged throughout", count: capacity, groups: groups(items) }];
     if (pairs) rows.push({ id: "input-values", label: "Input values · original positions, paired with the keys above", count: capacity, groups: groups(items) });
     rows.push(
-      { id: "histogram", label: "Candidate histogram · digit buckets 0, 1, 2, 3", count: 4 },
-      { id: "candidates", label: "Selection status at each source position · inspect a key for its status", count: capacity, groups: groups(items) },
+      { id: "histogram", label: "Candidate histogram · digit buckets b0..b3 (* marks boundary bucket)", count: 4, groups: bucket_groups() },
+      { id: "candidates", label: "Selection status at source positions · ✓ selected · ? boundary · faded excluded", count: capacity, groups: groups(items) },
       { id: "output", label: `Returned keys · first ${count} blocked positions defined · ? is unspecified`, count: capacity, groups: groups(items) },
     );
     if (pairs) rows.push({ id: "output-values", label: "Returned values · same key/value pairing · ? is unspecified", count: capacity, groups: groups(items) });
-    const phases = [{ label: "Inputs", description: `${valid} of ${capacity} input items are valid. All eight threads participate; the input payloads remain unchanged.`, tokens: source }];
+    const phases = [{ label: "Inputs", description: `${valid} of ${capacity} input items are valid. All eight threads participate, and the input payloads remain unchanged.`, tokens: source }];
     let candidates = records.slice(0, valid);
     const accepted = [];
     let previous = "input";
@@ -87,17 +92,20 @@
         const accepted_ids = new Set(accepted.map(record => record.index));
         const candidate_ids = new Set(candidates.map(record => record.index));
         const classification = records.slice(0, valid).map(record => {
-          const status = accepted_ids.has(record.index) ? "Guaranteed selection" : candidate_ids.has(record.index) ? "Boundary candidate" : "Excluded from selection";
-          return token(`key-${record.index}`, record.key, "candidates", record.index, Math.floor(record.index / items),
-            `Key ${record.key} from input position ${record.index}: ${status}. This row annotates the source positions; filtering does not move input data.`,
-            !accepted_ids.has(record.index) && !candidate_ids.has(record.index), { row: previous, index: record.index });
+          const is_accepted = accepted_ids.has(record.index);
+          const is_boundary = candidate_ids.has(record.index);
+          const status = is_accepted ? "Guaranteed selection" : is_boundary ? "Boundary candidate" : "Excluded from selection";
+          const badge = is_accepted ? `${record.key}✓` : is_boundary ? `${record.key}?` : String(record.key);
+          return token(`key-${record.index}`, badge, "candidates", record.index, Math.floor(record.index / items),
+            `Key ${record.key} from input position ${record.index}: ${status}. This row annotates source positions in place.`,
+            !is_accepted && !is_boundary, { row: previous, index: record.index }, record.key);
         });
-        const buckets = histogram.map((size, digit) => token(`bucket-${digit}`, size, "histogram", digit, digit,
+        const buckets = histogram.map((size, digit) => token(`bucket-${digit}`, digit === boundary ? `${size}*` : size, "histogram", digit, digit,
           `Digit ${digit} from bits ${shift + 1}:${shift}: ${size} current candidates. ${digit === boundary ? "This bucket contains the selection boundary." : (minimum ? digit < boundary : digit > boundary) ? "These candidates are guaranteed selections." : "These candidates are excluded."}`,
-          minimum ? digit > boundary : digit < boundary));
+          minimum ? digit > boundary : digit < boundary, undefined, size));
         phases.push({
           label: shift === 2 ? "High digit" : "Low digit",
-          description: `Teaching pass over bits ${shift + 1}:${shift}: bucket counts [${histogram.join(", ")}]. ${minimum ? "Smallest" : "Largest"} digits are preferred. ${accepted.length} items are guaranteed selections; choose ${count - accepted.length} of ${candidates.length} candidates in boundary bucket ${boundary}.`,
+          description: `Teaching pass over bits ${shift + 1}:${shift}: bucket counts [${histogram.join(", ")}]. ${minimum ? "Smallest" : "Largest"} digits are preferred. ${accepted.length} items are guaranteed selections, with ${count - accepted.length} of ${candidates.length} chosen from boundary bucket b${boundary}.`,
           tokens: [...source, ...classification, ...buckets],
         });
         previous = "candidates";
@@ -113,22 +121,25 @@
       const record = selected[index];
       const owner = Math.floor(index / items);
       if (!record) {
-        const detail = `Output T${owner}, slot ${index % items} (blocked position ${index}) is outside min(k, valid_items) = ${count}. Its contents are unspecified; do not read or store this slot.`;
+        const detail = `Output T${owner}, slot ${index % items} (blocked position ${index}) is outside min(k, valid_items) = ${count}. Its contents are unspecified. Leave this slot unread and unstored.`;
         const entries = [token(`tail-key-${index}`, null, "output", index, owner, detail, true)];
         if (pairs) entries.push(token(`tail-value-${index}`, null, "output-values", index, owner, detail, true));
         return entries;
       }
       const color = Math.floor(record.index / items);
-      const detail = `Output T${owner}, slot ${index % items} receives key ${record.key} from original position ${record.index}. This is one permitted output order; TopK does not sort the selection.`;
+      const detail = `Output T${owner}, slot ${index % items} receives key ${record.key} from original position ${record.index}. This is one permitted unordered selection.`;
       const entries = [token(`key-${record.index}`, record.key, "output", index, color, detail, false, { row: previous, index: record.index })];
       if (pairs) entries.push(token(`value-${record.index}`, record.index, "output-values", index, color,
         `Output value ${record.index} stays paired with original key ${record.key} at blocked output position ${index}.`, false, { row: "input-values", index: record.index }));
       return entries;
     }).flat();
+    const gather_links = previous === "candidates"
+      ? selected.map((record, index) => ({ from: { row: "candidates", index: record.index }, to: { row: "output", index } }))
+      : [];
     const boundary_note = count === 0 ? "No output items are defined because k or valid_items is zero." : count === valid ?
-      "All valid items are selected. The illustration retains their original blocked positions; no filtering is needed." :
-      "The selected items fill a blocked prefix in one permitted order. Equal keys at the boundary have no guaranteed selection or tie order.";
-    phases.push({ label: "Defined output", description: boundary_note, tokens: [...source, ...output] });
+      "All valid items are selected in their original blocked positions." :
+      "The selected items fill a blocked prefix in one permitted order. Equal keys at the boundary have no fixed tie order.";
+    phases.push({ label: "Defined output", description: boundary_note, tokens: [...source, ...output], links: gather_links });
     return {
       rows, phases,
       detail: `Block TopK ${minimum ? "minimum" : "maximum"} ${pairs ? "pairs" : "keys"}: k = ${k}, valid_items = ${valid}, capacity = ${capacity}. Defined output length = min(${k}, ${valid}) = ${count}.`,
@@ -136,10 +147,10 @@
       notes: [
         "Only the first min(k, valid_items) blocked output positions may be read or stored. Both counts are uniform across the block and lie between zero and capacity, inclusive.",
         "The input payloads are preserved. For pairs, each selected value remains attached to its original key.",
-        "The result is unordered. The illustrated order and tied-key choices are examples, with no API guarantee; sorting is a separate operation.",
-        "The histogram passes illustrate most-significant-digit candidate filtering for small unsigned keys. CUB uses its own digit width and stopping conditions; these stages are not an instruction trace or a performance comparison.",
+        "The result is unordered. The illustrated order and tied-key choices are examples. Sort the prefix separately when order is needed.",
+        "The histogram passes illustrate most-significant-digit candidate filtering for small unsigned keys. CUB uses eight-bit digits and its own stopping conditions.",
       ],
-      caption: "One complete one-dimensional block with eight teaching threads. Each thread owns consecutive blocked items. TopK has no Warp or logical-warp group mode in this API. Select a value to inspect it; use arrow keys to move between values.",
+      caption: "One complete one-dimensional block with eight teaching threads. Each thread owns consecutive blocked items. Select a value to inspect it, or use arrow keys to move between values.",
     };
   }
 

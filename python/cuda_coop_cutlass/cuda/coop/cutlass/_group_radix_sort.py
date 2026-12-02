@@ -120,6 +120,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike, CompilerScalarLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData, _snapshot_readable_payload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
@@ -135,8 +136,6 @@ from ._typing import (
     BlockGroup,
     NumericScalar,
     ReadableThreadDataLike,
-    TempStorageLike,
-    ThreadDataLike,
 )
 
 _KeyT = TypeVar(
@@ -213,10 +212,8 @@ def _sort(
                 f"cuda.coop.cutlass.{primitive} {name} must be "
                 "a compile-time bool"
             )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            "cuda.coop.cutlass radix temp_storage must be TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     keys = _input(keys, "keys", primitive)
     if values is not None:
         values = _input(values, "values", primitive)
@@ -260,7 +257,7 @@ def radix_sort_keys(
     begin_bit: IntegerValue = 0,
     end_bit: IntegerValue | None = None,
     descending: bool = False,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     blocked_to_striped: bool = False,
 ) -> ThreadData | _KeyT:
     """Sort the keys of a block's tile by their bits.
@@ -404,7 +401,7 @@ def radix_sort_pairs(
     begin_bit: IntegerValue = 0,
     end_bit: IntegerValue | None = None,
     descending: bool = False,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     blocked_to_striped: bool = False,
 ) -> tuple[ThreadData, ThreadData] | tuple[_KeyT, _ValueT]:
     """Sort the keys of a block's tile and move each key's value with it.
@@ -488,9 +485,7 @@ def radix_rank_keys(
     end_bit: int | None = None,
     radix_bits: int | None = None,
     descending: bool = False,
-    exclusive_digit_prefix: ThreadDataLike[np.int32]
-    | ThreadDataLike[CompilerIntegerLike]
-    | None = None,
+    exclusive_digit_prefix: ThreadData | None = None,
 ) -> ThreadData | CompilerIntegerLike:
     """Find where each key of a block's tile goes in a sort by one digit.
 
