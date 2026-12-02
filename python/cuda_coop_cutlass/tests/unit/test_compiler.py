@@ -12,6 +12,7 @@ wrappers omit scratch and barriers; unused storage controls do not change
 request identity.
 """
 
+import errno
 import hashlib
 import os
 import subprocess
@@ -134,6 +135,30 @@ def test_concurrent_compilation_publishes_one_artifact(compilation):
         paths = list(executor.map(lambda _: _compile(), range(12)))
     assert len(set(paths)) == 1
     assert len(compilation.calls) == 1
+
+
+def test_artifact_lock_closes_interrupted_acquisition(tmp_path, monkeypatch):
+    attempts = []
+
+    def interrupt(descriptor, *args):
+        attempts.append(descriptor)
+        if os.name == "nt" and len(attempts) == 1:
+            raise OSError(errno.EDEADLK, "CRT contention timeout")
+        raise KeyboardInterrupt
+
+    if os.name == "nt":
+        monkeypatch.setattr(_cache.msvcrt, "locking", interrupt)
+    else:
+        monkeypatch.setattr(_cache.fcntl, "flock", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        with _cache.artifact_lock(str(tmp_path / "provider"), scope="test"):
+            pytest.fail("acquisition was interrupted")
+
+    (descriptor,) = set(attempts)
+    assert descriptor not in _cache._ACTIVE_ARTIFACT_LOCK_FDS
+    with pytest.raises(OSError) as error:
+        os.fstat(descriptor)
+    assert error.value.errno == errno.EBADF
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows CRT byte-range lock")

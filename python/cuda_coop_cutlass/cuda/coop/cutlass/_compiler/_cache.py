@@ -153,24 +153,24 @@ def artifact_lock(path: str, *, scope: str):
             else:
                 fcntl.flock(descriptor, fcntl.LOCK_EX)
         except OSError as exc:
-            if descriptor is not None and os.getpid() == descriptor_owner_pid:
-                _close_artifact_lock_descriptor(descriptor)
             raise DSLRuntimeError(
                 f"Failed locking {scope} provider cache artifact.",
                 cause=exc,
             ) from exc
-        assert descriptor is not None
-        try:
-            yield
+        else:
+            try:
+                yield
+            finally:
+                if os.getpid() == descriptor_owner_pid:
+                    try:
+                        if os.name == "nt":
+                            msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+                        else:
+                            fcntl.flock(descriptor, fcntl.LOCK_UN)
+                    except OSError:
+                        pass
         finally:
-            if os.getpid() == descriptor_owner_pid:
-                try:
-                    if os.name == "nt":
-                        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
-                    else:
-                        fcntl.flock(descriptor, fcntl.LOCK_UN)
-                except OSError:
-                    pass
+            if descriptor is not None and os.getpid() == descriptor_owner_pid:
                 _close_artifact_lock_descriptor(descriptor)
 
 
