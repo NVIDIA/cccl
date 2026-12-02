@@ -15,11 +15,27 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from packaging.requirements import Requirement
+from packaging.specifiers import Specifier
 from packaging.utils import canonicalize_name
 
 _PACKAGE = "cuda/coop/cutlass/"
 _HEADERS = _PACKAGE + "_headers/"
 _LICENSES = {"LICENSE", "cub/LICENSE.TXT", "libcudacxx/LICENSE.TXT", "thrust/LICENSE"}
+# Mandatory base dependencies may be unconditional or OS-wide. A supported
+# extra by itself contributes no requirement to the base install.
+_BASE_PLATFORMS: dict[str | None, tuple[str, ...]] = {None: ("linux", "win32")}
+for variable, value, platforms in (
+    ("sys_platform", "linux", ("linux",)),
+    ("os_name", "posix", ("linux",)),
+    ("platform_system", "Linux", ("linux",)),
+    ("sys_platform", "win32", ("win32",)),
+    ("os_name", "nt", ("win32",)),
+    ("platform_system", "Windows", ("win32",)),
+    ("extra", "cu13", ()),
+    ("extra", "test", ()),
+):
+    _BASE_PLATFORMS[f'{variable} == "{value}"'] = platforms
+    _BASE_PLATFORMS[f'"{value}" == {variable}'] = platforms
 _REQUIRED = (
     {
         _PACKAGE + name
@@ -76,11 +92,13 @@ def _metadata(content: bytes, version: str | None) -> None:
     names = {canonicalize_name(r.name) for r in requirements}
     if any(name == "cuda-coop" or "numba" in name for name in names):
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
-    base = {
-        canonicalize_name(r.name): r
-        for r in requirements
-        if r.marker is None or r.marker.evaluate({"extra": ""})
-    }
+    for platform, floor in (("linux", "1.2.3"), ("win32", "1.6.1")):
+        _base_dependencies(requirements, platform, floor)
+
+
+def _base_dependencies(
+    requirements: list[Requirement], platform: str, floor: str
+) -> None:
     required = {
         "nvidia-cutlass-dsl",
         "cuda-bindings",
@@ -90,6 +108,31 @@ def _metadata(content: bytes, version: str | None) -> None:
         "packaging",
         "typing-extensions",
     }
+    base = {}
+    pathfinder = []
+    for requirement in requirements:
+        name = canonicalize_name(requirement.name)
+        if name not in required:
+            continue
+        marker = str(requirement.marker) if requirement.marker is not None else None
+        if marker not in _BASE_PLATFORMS:
+            raise SystemExit(f"Unsupported marker for {name}: {marker}")
+        if platform not in _BASE_PLATFORMS[marker]:
+            continue
+        if name == "cuda-pathfinder":
+            if requirement.url is not None:
+                raise SystemExit(f"Direct cuda-pathfinder reference on {platform}")
+            pathfinder.append(requirement.specifier)
+        elif name in base:
+            raise SystemExit(f"Multiple base requirements for {name} on {platform}")
+        base[name] = requirement
+    minimum = Specifier(f">={floor}")
+    if not any(minimum in set(specs) for specs in pathfinder) or any(
+        floor not in specs for specs in pathfinder
+    ):
+        raise SystemExit(
+            f"cuda-pathfinder dependency on {platform} must require >={floor}"
+        )
     if not required <= base.keys():
         raise SystemExit(f"Missing standalone dependencies: {required - base.keys()}")
     compiler = base["nvidia-cutlass-dsl"].specifier
