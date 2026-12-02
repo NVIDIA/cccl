@@ -69,17 +69,21 @@ Every block loads the same two tiles: the value of each run and its length.
 The call names the length of its result, ``decoded_items=256`` in Python and
 ``<256>`` in C++. ``decoded_window_offset``, the third argument in C++, is
 the item of the sequence that position 0 of the result holds, counted from
-0, so block 0 decodes items 0 to 255 and block 1 the next 256. Each block
-stores its result at its own tile coordinate. Nothing carries over from one
-block to the next. In the complete programs the runs stand for 591 values
-that begin ``1, 2, 2, 3, 3, 3``. Three blocks decode 768 positions: the 591
-values, then 177 zeros.
+0. The kernel passes ``window * 256``, so block 0 decodes items 0 to 255 and
+block 1 the next 256. Each block stores its result at its own tile
+coordinate. Nothing carries over from one block to the next.
+
+In the complete programs run ``i`` holds the value ``i + 1``. The lengths of
+the first 120 runs count from 1 to 9 over and over, and the last 8 runs have
+length 0, so the runs stand for 591 values that begin ``1, 2, 2, 3, 3, 3``.
+Three blocks decode 768 positions: the 591 values, then 177 zeros.
 
 :download:`run_length_decode.py <../../../python/cuda_coop_tile/examples/run_length_decode.py>`
 and
 :download:`run_length_decode.cu <../../../tile/cpp/examples/primitives/run_length_decode.cu>`
-are the complete programs. Each runs the kernels on this page and checks
-their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and checks their
+results.
 
 Other calls
 -----------
@@ -156,8 +160,8 @@ Shorter tiles
 
 With CUDA 13.5, a call whose run tiles or result have fewer than 128
 positions needs :ref:`a worker hint on the kernel <tile-scan-shorter-tile>`,
-as a short tile does in a scan. This kernel asks for one worker warp and
-decodes 32 runs into 64 values:
+as a short tile does in a scan. This kernel carries a hint of 1 and decodes
+32 runs into 64 values:
 
 .. tab-set::
    :sync-group: lang

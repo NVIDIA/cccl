@@ -91,12 +91,13 @@ The CCCL headers
    tree, those of the checkout.
 
 Name a complete tree that is separate from the toolkit's headers. A
-directory that also holds ``cuda_runtime.h`` is refused. A header that a
-primitive includes and the tree lacks is reported with the directories that
-were searched. The headers that those include in turn are not checked, and
-NVRTC reads a missing one from the toolkit's ``include`` directory when CCCL
-is there too. These variables do not change the headers of your own C++
-sources, which come from the CMake target.
+directory that also holds ``cuda_runtime.h`` is refused. When the tree lacks
+a header that a primitive includes, the error lists the directories that
+were searched. Only those headers are checked. If one of them includes a
+header that the tree lacks, NVRTC takes it from the toolkit's ``include``
+directory when the toolkit has CCCL headers there. These variables do not
+change the headers of your own C++ sources, which come from the CMake
+target.
 
 .. _tile-configuration-tilelib:
 
@@ -222,19 +223,23 @@ Set the variable before starting Python.
 
 Each line starts with ``[coop_linkage_provider][trace]`` and holds
 ``name=value`` fields. With a toolkit variable set, the first line names the
-toolkit and the NVRTC library in use:
+toolkit (``toolkit=``) and the NVRTC library in use (``nvrtc=``).
+
+A ``discovery candidate=`` line follows for each way a call can be compiled.
+Its ``threads=`` and ``ipt=`` fields give the :ref:`thread count
+<tile-concepts-workers>` that the candidate is built for and the number of
+values each thread holds. A scan of 1024 values has six, from 32 threads to
+1024. The first and the last, with ``...`` in place of the other fields:
 
 .. code-block:: text
 
-   [coop_linkage_provider][trace] toolkit=/usr/local/cuda-13.5 nvrtc=/usr/local/cuda-13.5/targets/x86_64-linux/lib/libnvrtc.so.13.5.37
+   [coop_linkage_provider][trace] discovery candidate=0 ... threads=32 ipt=32 ...
+   [coop_linkage_provider][trace] discovery candidate=5 ... threads=1024 ipt=1 ...
 
-A ``discovery candidate=`` line follows for each way a call can be compiled.
-Its ``threads=`` and ``ipt=`` fields give the :ref:`workers
-<tile-concepts-workers>` that the candidate is built for and the items each
-one holds. A line with ``status=unsupported`` gives the reason a call cannot
-be compiled as written. ``resource_estimate`` gives the bytes of temporary
-storage that the chosen candidate needs (``static_smem=``), and
-``nvrtc_compile`` marks its compilation by NVRTC.
+A line with ``status=unsupported`` gives the reason a call cannot be compiled
+as written. ``resource_estimate`` gives the bytes of scratch space that the
+chosen candidate needs (``static_smem=``), and ``nvrtc_compile`` marks its
+compilation by NVRTC.
 
 .. _tile-configuration-bug-report:
 

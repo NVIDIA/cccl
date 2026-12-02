@@ -79,17 +79,18 @@ Each exchange undoes the other: ``exchange_blocked_to_striped`` of
 
 :download:`exchange_shuffle.py <../../../python/cuda_coop_tile/examples/exchange_shuffle.py>` and
 :download:`exchange_shuffle.cu <../../../tile/cpp/examples/primitives/exchange_shuffle.cu>`
-are the complete programs. Each runs the kernels on this page and one that
-makes this round trip, and checks their results.
+are the complete programs, and :doc:`Examples </tile/examples>` shows how to
+build and run them. Each runs the kernels on this page and one that makes
+this round trip, and checks their results.
 
 The value of ``block_threads``
 ------------------------------
 
-A kernel has one number that its exchanges can pass as ``block_threads``.
-With CUDA 13.5 it is 128 unless the kernel carries a worker hint, and a hint
-of ``W`` makes it ``32 * W``. An exchange that passes another number fails to
-compile. :ref:`Workers <tile-concepts-workers>` on the Concepts page says
-what the number counts.
+``block_threads`` is the kernel's thread count. With CUDA 13.5 that count is
+128 unless the kernel carries a worker hint, and a hint of ``W`` makes it
+``32 * W``. An exchange that passes another number fails to compile.
+:ref:`Workers <tile-concepts-workers>` on the Concepts page draws the
+128-thread case.
 
 This kernel carries a hint of 2, so its exchange passes 64:
 
@@ -162,9 +163,10 @@ positions before. ``shuffle_rotate`` takes a distance from 0 to ``N - 1``.
 To rotate the other way by ``r``, pass ``N - r``: a distance of 125 on this
 tile takes the value three positions before.
 
-A kernel that runs with a distance outside its range stops: the launch fails
-with ``unspecified launch failure``, and so does every later launch in the
-same process. Check a distance on the host before the launch.
+A kernel that runs with a distance outside its range stops. The program sees
+``unspecified launch failure`` when it next waits for the kernel, and every
+later launch in the same process fails too. Check a distance on the host
+before the launch.
 
 The result
 ----------
@@ -189,8 +191,8 @@ The three kinds of call take different lengths:
 * ``shuffle_up`` and ``shuffle_down`` take the lengths a scan takes. With
   CUDA 13.5 a tile of fewer than 128 values needs
   :ref:`a worker hint on the kernel <tile-scan-shorter-tile>`.
-* ``shuffle_offset`` and ``shuffle_rotate`` take one length: the number that
-  an exchange in the same kernel would pass as ``block_threads``.
+* ``shuffle_offset`` and ``shuffle_rotate`` take one length: the kernel's
+  thread count.
 
 This kernel shifts and rotates 256 values, so it carries a hint of 8:
 
