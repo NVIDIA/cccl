@@ -59,14 +59,34 @@ def _register_tilelib_impl(
 
 
 def register() -> None:
-    """Install public-marker lowerings into cuTile's process-local registry.
+    """Register the primitives with cuTile, so that kernels can call them.
 
-    The lock prevents concurrent first access from registering the same set
-    twice. Every entry requires TileIR bytecode 13.5 or newer. Mark the set
-    registered only after all entries have been installed. Registration
-    installs handlers without compiling a TileLib or launching a kernel.
+    A program does not need to call ``register``. The package registers the
+    primitives the first time one of them, or ``register`` itself, is read
+    from ``cuda.coop.tile``, so a call finds them registered and returns at
+    once.
+
+    Registering tells cuTile how to compile a call to each primitive. It
+    compiles no kernel, uses no GPU and does not look for the file that
+    holds the primitives.
+
+    Raises
+    ------
+    ImportError
+        If ``cuda.tile`` cannot be imported, or lacks a name this package
+        imports from it. Reading ``register`` or a primitive from
+        ``cuda.coop.tile`` raises the error, before any call.
+
+    Notes
+    -----
+    Each primitive is registered for TileIR bytecode version 13.5 and later.
+    With an older ``tileiras``, cuTile rejects a call to a primitive when it
+    compiles the kernel.
     """
 
+    # The lock keeps two threads that reach the package for the first time
+    # from registering the set twice. The flag is set only after every entry
+    # has been installed.
     global _registered
     if _registered:
         return

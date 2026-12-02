@@ -20,16 +20,15 @@ The :doc:`primitives table </tile/primitives/index>` lists the nine families
 and what each returns. A family has a section below or, until it moves here, a
 page of its own.
 
-For Python helpers that locate the installed C++ headers, the CMake package
-and the TileLib, the file ``cuda_coop_tile.tilelib`` that holds the
-primitives, see :doc:`host_api`.
+The last section, :ref:`Locating the C++ files <tile-python-host-api>`, has
+the functions that return the paths of the installed C++ header, CMake
+package and TileLib.
 
 .. toctree::
    :hidden:
    :glob:
 
    primitives/*
-   host_api
 
 .. _tile-python-scan:
 
@@ -123,3 +122,38 @@ four functions share.
 .. autofunction:: topk_max_pairs
 
 .. autofunction:: topk_min_pairs
+
+Registration
+------------
+
+Registering needs the ``cuda-tile`` version that the
+:doc:`installation page </tile/python/installation>` lists.
+
+.. autofunction:: register
+
+.. _tile-python-host-api:
+
+Locating the C++ files
+----------------------
+
+The Python package also installs the C++ files of Tile: the header
+``cuda/coop/tile.cuh``, the CCCL headers it includes, a CMake package and the
+TileLib, the file ``cuda_coop_tile.tilelib`` that holds the primitives. These
+functions return their paths, so a build script can compile C++ kernels
+against the installed package. The :ref:`C++ guide <tile-cpp-guide>` shows a
+CMake project that uses the CMake package.
+
+.. autofunction:: get_cpp_config
+
+.. autoclass:: CppTileConfig
+   :members: include_paths, nvcc_options
+   :no-special-members:
+   :no-undoc-members:
+
+.. autofunction:: get_cmake_dir
+
+.. autofunction:: get_cpp_include_path
+
+.. autofunction:: get_cpp_tile_library_path
+
+.. autofunction:: get_cpp_interface_path

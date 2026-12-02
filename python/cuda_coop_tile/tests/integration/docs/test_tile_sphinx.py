@@ -107,6 +107,8 @@ def _rendered_from_docstrings() -> list[str]:
 def _documented_parameters(docstring: str) -> list[str]:
     """Names in the docstring's Parameters section, in order."""
     lines = docstring.splitlines()
+    if "Parameters" not in lines:
+        return []
     start = lines.index("Parameters") + 2
     names = []
     for number in range(start, len(lines)):
@@ -120,13 +122,14 @@ def _documented_parameters(docstring: str) -> list[str]:
 
 
 def test_rendered_docstrings_document_the_parameters_of_the_signature():
-    tree = ast.parse(_read(TILE_SOURCE / "_api.py"))
+    # The primitives, the functions that locate the C++ files, and register.
     functions = {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef)
+        name: function
+        for module in ("_api.py", "_cpp.py", "_register.py")
+        for name, function in _functions(TILE_SOURCE / module).items()
     }
     for name in _rendered_from_docstrings():
+        assert name in functions, name
         arguments = functions[name].args
         signature = [
             argument.arg
