@@ -82,6 +82,8 @@ It also points the compiler at the installed TileLib, the file
 ``cuda_coop_tile.tilelib`` that holds the primitives, and rebuilds the program
 when that file changes.
 
+.. _tile-cpp-partial-tile:
+
 A partly filled last tile
 -------------------------
 
@@ -136,8 +138,9 @@ Each program computes the same result on the host and compares the two, as
 floating-point sum can differ from a sequential loop in its last bits, so
 compare those with a tolerance.
 
-From here, the :doc:`primitives table </tile/primitives/index>` lists the
-nine families, the :doc:`API reference <api>` documents every function, and
+From here, :doc:`Concepts </tile/concepts>` explains results and workers,
+the :doc:`primitives table </tile/primitives/index>` lists the nine
+families, the :doc:`API reference <api>` documents every function, and
 :doc:`C++ algorithms and worker warps <advanced>` covers policies and worker
 hints.
 

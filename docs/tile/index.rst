@@ -41,7 +41,8 @@ block sums its own tile, so the offsets of the next tile start again from
 zero.
 
 The :doc:`Python guide <python/index>` and the :doc:`C++ guide <cpp/index>`
-show the whole program and explain each line.
+show the whole program and explain each line. :doc:`Concepts <concepts>`
+introduces the ideas behind every kernel.
 
 Requirements
 ------------
@@ -67,7 +68,6 @@ Documentation
    cpp/index
    concepts
    primitives/index
-   programming_model
    visualizations/index
    faq
    glossary

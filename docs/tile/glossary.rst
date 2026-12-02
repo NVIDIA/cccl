@@ -6,8 +6,8 @@ Glossary
 ========
 
 These terms describe the logical Tile interface and its compiler/provider
-implementation. The :doc:`programming model </tile/programming_model>` relates
-shapes, physical execution, and result ownership.
+implementation. :doc:`Concepts </tile/concepts>` introduces tiles, calls,
+results and workers.
 
 .. glossary::
    :sorted:
@@ -98,7 +98,7 @@ shapes, physical execution, and result ownership.
       an explicit thread count. With extent ``N``, count ``B``, and
       ``I = N / B``, striped-to-blocked computes
       ``y[t * I + i] = x[i * B + t]``. The reverse call uses the inverse
-      mapping. See :doc:`/tile/programming_model`.
+      mapping. See :ref:`Workers <tile-concepts-workers>`.
 
    compiler-owned scratch
       Temporary shared memory supplied by the compiler for a selected

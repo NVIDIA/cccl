@@ -82,8 +82,9 @@ with a default of ``False``. ``memoize_outer_scan`` and ``inner_scan_algorithm``
 have the same defaults and accepted values as radix sort.
 ``methods`` must be ``None`` or ``()``.
 
-See :ref:`Radix scratch capacity <tile-radix-capacity>` for resource limits
-on these policies.
+Radix sort and rank use scratch space that grows exponentially with
+``radix_bits``. A bit count in the accepted range can need more memory than
+the kernel's thread count or the GPU allows. A smaller bit count needs less.
 
 .. rubric:: Example: sort the low byte and rank its low nibble
 
