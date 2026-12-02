@@ -846,7 +846,8 @@ template <size_t Descending,
  * @brief Return the sum of preceding elements, with zero at position zero.
  *
  * The result preserves the input shape and dtype.
- * All Scan calls require `N` to be a positive multiple of 32.
+ * All Scan calls require `N` to be a positive multiple of 32 and of the number of worker threads
+ * in the kernel.
  */
 template <typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking>
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>>
@@ -894,13 +895,12 @@ inclusive_sum(ct::tile<T, ct::shape<N>> input, PrefixT prefix_value, scan_policy
 /**
  * @brief Select the mode with `scan_mode`.
  *
- * The overload without an operation computes addition. An operation may follow `input`; a
- * seed or prefix, when present, follows the operation. In exclusive mode this is the initial
- * value; in inclusive mode it is a prefix combined with the first input. Exclusive non-addition
- * requires a seed. Supported operations are plus, multiplies, minimum,
- * maximum, bit_and, bit_or, and bit_xor. Typed functors match the element type; void functors are
- * also accepted. Bitwise operations require integral input. Seeds are scalars convertible to the
- * input dtype or shape-one Tiles of exactly that dtype.
+ * The overload without an operation computes addition. An operation may follow `input`. A seed
+ * or prefix follows the operation, or follows `input` when the operation is left out. In exclusive mode this is the
+ * initial value; in inclusive mode it is a prefix combined with the first input. Exclusive non-addition requires a
+ * seed. Supported operations are plus, multiplies, minimum, maximum, bit_and, bit_or, and bit_xor. Typed functors match
+ * the element type; void functors are also accepted. Bitwise operations require integral input. Seeds are scalars
+ * convertible to the input dtype or shape-one Tiles of exactly that dtype.
  */
 template <scan_mode Mode = scan_mode::exclusive, typename T, size_t N, scan_algorithm Algorithm = scan_algorithm::raking>
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>>

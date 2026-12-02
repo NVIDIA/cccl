@@ -20,61 +20,9 @@ input; an inclusive prefix includes it. For ``[2, 1, 3, 2]``, addition produces
 Interface and examples
 ----------------------
 
-.. py:function:: exclusive_sum(value, /, *, prefix_value=None, algorithm=None, methods=None)
-   :no-contents-entry:
-
-   Add all preceding values. The default prefix is zero.
-
-.. py:function:: inclusive_sum(value, /, *, prefix_value=None, algorithm=None, methods=None)
-   :no-contents-entry:
-
-   Add the current value and all preceding values.
-
-.. py:function:: scan(value, /, *, mode='exclusive', scan_op=None, initial_value=None, prefix_value=None, algorithm=None, methods=None)
-   :no-contents-entry:
-
-   Select exclusive or inclusive scan with ``mode``.
-
-.. py:function:: exclusive_scan(value, /, *, scan_op=None, initial_value=None, prefix_value=None, algorithm=None, methods=None)
-   :no-contents-entry:
-
-   Apply ``scan_op`` to preceding values, starting with the supplied seed.
-
-.. py:function:: inclusive_scan(value, /, *, scan_op=None, initial_value=None, prefix_value=None, algorithm=None, methods=None)
-   :no-contents-entry:
-
-   Apply ``scan_op`` through the current position, optionally with a prefix.
-
-.. rubric:: Parameters and results
-
-``value``
-   A numeric Tile of shape ``(N,)``. The result has the same shape and dtype.
-   No output crosses the boundary of this input Tile.
-``mode``
-   For ``scan`` only, the compile-time string ``"exclusive"`` (default) or
-   ``"inclusive"``.
-``scan_op``
-   A compile-time operation: ``"sum"`` or ``"+"`` (default), ``"*"``, ``"min"``, ``"max"``,
-   ``"&"``, ``"|"``, or ``"^"``. The bitwise operations require integer inputs.
-   The operation is a supported name, not a Python callable.
-``initial_value``
-   The seed for an exclusive scan, converted to the input dtype. Addition
-   defaults to zero. Other exclusive operations require an explicit
-   ``initial_value`` or ``prefix_value``. Inclusive scan requires this
-   argument to be ``None``; supply its seed through ``prefix_value``.
-``prefix_value``
-   A seed applied before the Tile's values. This can be a constant, runtime
-   scalar, or single-element Tile. For exclusive scan, it supplies the first
-   result. For inclusive scan, it combines with the first input. It cannot be
-   combined with ``initial_value``. It is a value, not a callback.
-``algorithm``
-   ``"raking"``, ``"raking_memoize"``, or ``"warp_scans"``. Omitting it uses
-   ``"raking"``. The algorithm changes how the prefix is computed;
-   floating-point roundoff can change with the reduction tree.
-``methods``
-   Sum variants accept ``algorithm`` and ``prefix_value``. Generic scan variants
-   also accept ``scan_op`` and ``initial_value``. ``mode`` remains a direct
-   keyword of ``scan``.
+The :ref:`Scan section of the API reference <tile-python-scan>` documents
+``exclusive_sum``, ``inclusive_sum``, ``scan``, ``exclusive_scan`` and
+``inclusive_scan`` with their parameters.
 
 .. rubric:: Example: exclusive offsets
 
