@@ -21,6 +21,10 @@ PYTHON = {
     "merge_sort": "[0, 37, 38, 39] [0, 253, 246, 239] [510, 511, 2147483647]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
     "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
+    "radix_sort_rank": (
+        "[-256, -219, -218, -217] [83, 211, 38, 166] "
+        "[0, 80, 160, 240] [112, 192, 16, 96]"
+    ),
     "reduce": "[0, 1, 2, 3] 27776 [626, 770, 903]",
     "run_ids": "[1, 1, 1, 1, 2, 2] 64",
     "run_length_decode": (
@@ -50,6 +54,12 @@ CPP = {
     ),
     "partial_tile": (
         "PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10"
+    ),
+    "radix_sort_rank": (
+        "PASS: sorted begins -256 -219 -218 -217, "
+        "best ids begin 83 211 38 166, "
+        "by column begins 0 80 160 240, "
+        "column ranks begin 112 192 16 96"
     ),
     "reduce": (
         "PASS: shifted begins 0 1 2 3, total 27776, row sums begin 626 770 903"
@@ -90,6 +100,9 @@ _BLOCKED = (
 # and Reduce pages give the first numbers of their programs in prose, the
 # TopK page the first numbers of the sorted selection, and the Exchange and
 # shuffle page each of the four lists its program prints.
+# and Reduce pages give the first numbers of their programs in prose, the
+# TopK page the first numbers of the sorted selection, and the Radix sort and
+# rank page the first keys of the first sorted tile.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
@@ -152,5 +165,9 @@ QUOTED += [
     *(
         ("primitives/exchange_shuffle.rst", "``" + numbers + "``")
         for numbers in PYTHON["exchange_shuffle"].strip("[]").split("] [")
+    ),
+    (
+        "primitives/radix_sort_rank.rst",
+        "``" + PYTHON["radix_sort_rank"].partition("]")[0].strip("[") + "``",
     ),
 ]

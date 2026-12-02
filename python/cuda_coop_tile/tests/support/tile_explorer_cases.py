@@ -3508,7 +3508,575 @@ CPP_KERNELS["merge_sort"] = _merge_sort_kernel
 
 # -- Radix sort and rank ------------------------------------------------------
 
-# The radix_sort_rank section goes here.
+# Sorted: 2, 2, 5, 6, 7, 9, 12, 13. Two keys are equal. 7 comes before 6
+# and 12 before 13, pairs that differ in bit 0 alone, and 5 sits between 7
+# and 6, so each range of bits the explorer offers orders the keys its own
+# way in both directions.
+RADIX_KEYS = [7, 2, 5, 6, 2, 12, 9, 13]
+RADIX_VALUES = [10, 20, 30, 40, 50, 60, 70, 80]
+# The keys are int32 in the kernels the tests run and int in the C++ calls.
+RADIX_KEY_BITS = 32
+# Every key is below 16, so the picture writes four bits of each.
+RADIX_DRAWN_BITS = 4
+# A rank compares this many bits when the call passes no end_bit.
+RADIX_RANK_BITS = 4
+# What the row of bits shows for a bit the call leaves out: a middle dot.
+RADIX_LEFT_OUT = "·"
+# For each function: whether it takes values, and whether it ranks.
+RADIX_FUNCTIONS = {
+    "radix_sort_keys": (False, False),
+    "radix_sort_pairs": (True, False),
+    "radix_rank_keys": (False, True),
+}
+RADIX_COUNTS = ("no", "one", "two", "three", "four", "five", "six", "seven")
+RADIX_CAPTION = (
+    "Eight keys are drawn to keep the picture small. The first kernel below "
+    "sorts tiles of 256 keys. Every key here is below 16, so the row named "
+    "bits writes the four lowest bits of each key, bit 0 last, with a dot "
+    "for a bit the call leaves out. Select a value to inspect it. Arrow keys "
+    "move between values."
+)
+# What a case says when its end_bit names the bits a call without end_bit
+# compares in these keys, so the two settings draw one picture.
+RADIX_SAME_PICTURE = (
+    "Every key here is below 16, so the picture is the same as without end_bit."
+)
+
+
+def _radix_options(settings: dict[str, str]):
+    """``begin_bit``, ``end_bit`` and ``descending`` of one setting.
+
+    A bound is ``None`` when the call does not pass it.
+    """
+    begin, end = settings["begin_bit"], settings["end_bit"]
+    return (
+        None if begin == NOT_PASSED else int(begin),
+        None if end == NOT_PASSED else int(end),
+        settings["descending"] == "True",
+    )
+
+
+def _radix_passed(begin, end, descending) -> dict:
+    """The keywords a Python call passes, as the model takes them."""
+    passed = {}
+    if begin is not None:
+        passed["begin_bit"] = begin
+    if end is not None:
+        passed["end_bit"] = end
+    if descending:
+        passed["descending"] = True
+    return passed
+
+
+def _radix_range(ranks: bool, begin, end) -> tuple[int, int]:
+    """The bits ``[first, last)`` a call compares."""
+    first = 0 if begin is None else begin
+    if end is not None:
+        return first, end
+    if ranks:
+        return first, min(RADIX_KEY_BITS, first + RADIX_RANK_BITS)
+    return first, RADIX_KEY_BITS
+
+
+def _radix_bits_phrase(bits: list[int]) -> str:
+    if len(bits) == 1:
+        return f"bit {bits[0]}"
+    if len(bits) == 2:
+        return f"bits {bits[0]} and {bits[1]}"
+    return f"bits {bits[0]} to {bits[-1]}"
+
+
+def _radix_names(positions: list[int]) -> str:
+    """keys[1], keys[4] and keys[7]."""
+    names = [f"keys[{position}]" for position in positions]
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _radix_written(key: int, compared: list[int]) -> str:
+    """The four drawn bits of ``key``, bit 0 last, a dot for one left out."""
+    return "".join(
+        str(key >> bit & 1) if bit in compared else RADIX_LEFT_OUT
+        for bit in reversed(range(RADIX_DRAWN_BITS))
+    )
+
+
+def _radix_detail(function, begin, end, descending) -> str:
+    pairs, ranks = RADIX_FUNCTIONS[function]
+    first, last = _radix_range(ranks, begin, end)
+    side = "largest" if descending else "smallest"
+    still = " still" if descending else ""
+    those = "that bit" if last - first == 1 else "those bits"
+    bits = _radix_bits_phrase(list(range(first, last)))
+    # The bits a call compares that the picture does not draw.
+    above = list(range(RADIX_DRAWN_BITS, last))
+    zero = ""
+    if above:
+        are = "is" if len(above) == 1 else "are"
+        named = _radix_bits_phrase(above).capitalize()
+        zero = f" {named} {are} zero in these keys."
+    if ranks:
+        if end is None:
+            detail = (
+                "A rank without end_bit compares radix_bits bits from "
+                f"begin_bit, four by default: {bits} of each key."
+            )
+        else:
+            detail = f"The call compares {bits} of each key."
+        detail += (
+            f"{zero} result[i] is the position that a sort on {those}, "
+            f"{side} first, gives keys[i]. The last row draws that sort for "
+            f"comparison. Keys that are equal in {those}{still} take "
+            "positions in the order they have in the tile."
+        )
+    elif begin is None and end is None:
+        detail = (
+            f"The call compares whole keys and returns them {side} first. "
+            f"Equal keys{still} keep the order they have in the tile."
+        )
+    else:
+        if end is None:
+            which = f"bit {first} of each key and every bit above it"
+            zero = (
+                f" The bits above bit {RADIX_DRAWN_BITS - 1} are zero in "
+                "these keys."
+            )
+        else:
+            which = f"{bits} of each key"
+        detail = (
+            f"The call compares {which} and returns the keys {side} first "
+            f"by {those}.{zero} Keys that are equal in {those}{still} keep "
+            "the order they have in the tile. The result holds whole keys."
+        )
+    if pairs:
+        detail += (
+            " Each key keeps its value: result_values holds it at the "
+            "position of its key."
+        )
+    if end == RADIX_DRAWN_BITS:
+        detail += f" {RADIX_SAME_PICTURE}"
+    return detail
+
+
+def _radix_calls(function, begin, end, descending) -> list[dict[str, str]]:
+    pairs, ranks = RADIX_FUNCTIONS[function]
+    tiles = ["keys", "values"] if pairs else ["keys"]
+    python = [
+        *tiles,
+        *(
+            f"{name}={value}"
+            for name, value in _radix_passed(begin, end, descending).items()
+        ),
+    ]
+    cpp = list(tiles)
+    if ranks:
+        # A rank takes begin_bit, then end_bit, then the policy.
+        if end is not None:
+            cpp += [str(begin or 0), str(end)]
+        elif begin is not None:
+            cpp.append(str(begin))
+        if descending:
+            cpp.append(f"coop::radix_rank_policy<{RADIX_RANK_BITS}, true>{{}}")
+    else:
+        # A sort takes the comparison, then both bounds or neither.
+        if descending:
+            cpp.append("cuda::std::greater<>{}")
+        if begin is not None or end is not None:
+            cpp += [
+                str(begin or 0),
+                str(RADIX_KEY_BITS if end is None else end),
+            ]
+    names = "result, result_values" if pairs else "result"
+    declared = "auto [result, result_values]" if pairs else "auto result"
+    return [
+        {
+            "language": "Python",
+            "text": f"{names} = coop.{function}({', '.join(python)})",
+        },
+        {
+            "language": "C++",
+            "text": f"{declared} = coop::{function}({', '.join(cpp)});",
+        },
+    ]
+
+
+def _radix_notes(function, begin, end, descending) -> list[str]:
+    """What a C++ reader needs to know about the C++ call line."""
+    _, ranks = RADIX_FUNCTIONS[function]
+    notes = []
+    if ranks:
+        if begin is None and end is not None:
+            notes.append(
+                "A C++ rank takes end_bit after begin_bit, so the call "
+                "passes 0 for begin_bit."
+            )
+        if descending:
+            notes.append(
+                "In C++ the second argument of radix_rank_policy is the "
+                "direction, and true ranks largest first. The first is "
+                f"radix_bits, {RADIX_RANK_BITS} by default."
+            )
+        return notes
+    if begin is None and end is not None:
+        notes.append(
+            "A C++ sort takes both bounds or neither, so the call passes 0 "
+            "for begin_bit."
+        )
+    if begin is not None and end is None:
+        notes.append(
+            "A C++ sort takes both bounds or neither, so the call passes "
+            f"{RADIX_KEY_BITS} for end_bit, the width of an int key."
+        )
+    if descending:
+        notes.append(
+            "In C++, cuda::std::greater<>{} after the tiles sorts largest "
+            "first."
+        )
+    return notes
+
+
+def _radix_case(function: str, settings: dict[str, str]) -> dict:
+    pairs, ranks = RADIX_FUNCTIONS[function]
+    begin, end, descending = _radix_options(settings)
+    keys = RADIX_KEYS
+    count = len(keys)
+    first, last = _radix_range(ranks, begin, end)
+    read = {"key_bits": RADIX_KEY_BITS, "kind": "signed"}
+    passed = _radix_passed(begin, end, descending)
+    span = {"begin_bit": first, "end_bit": last}
+    digits = tile_reference.radix_digits(keys, **read, **span)
+    # order[j] is the position of the key that a sort puts at position j.
+    order = tile_reference.radix_order(
+        keys, **read, **span, descending=descending
+    )
+    ordered = [keys[position] for position in order]
+    place = {position: index for index, position in enumerate(order)}
+
+    compared = [bit for bit in range(RADIX_DRAWN_BITS) if first <= bit < last]
+    phrase = _radix_bits_phrase(compared)
+    are = "is" if len(compared) == 1 else "are"
+    # When all four drawn bits are compared, keys with equal bits are equal.
+    whole = len(compared) == RADIX_DRAWN_BITS
+    smaller = "larger" if descending else "smaller"
+
+    def written(position: int) -> str:
+        return _radix_written(keys[position], compared)
+
+    def compared_bits(position: int) -> str:
+        return written(position).replace(RADIX_LEFT_OUT, "")
+
+    def key_cell(position: int) -> dict:
+        key = keys[position]
+        return {
+            "v": key,
+            "e": f"keys[{position}] is {key}, {key:04b} in binary.",
+        }
+
+    def bits_cell(position: int) -> dict:
+        key = keys[position]
+        sentence = (
+            f"bits[{position}] is {written(position)}: {phrase} of "
+            f"keys[{position}], which is {key}"
+        )
+        if not whole:
+            sentence += f", or {key:04b} in binary"
+        return {"v": written(position), "e": sentence + "."}
+
+    def value_cell(position: int) -> dict:
+        value = RADIX_VALUES[position]
+        return {
+            "v": value,
+            "e": (
+                f"values[{position}] is {value}, the value of "
+                f"keys[{position}]. It goes to result_values"
+                f"[{place[position]}], the position of its key in the "
+                "result."
+            ),
+        }
+
+    def sorted_cell(index: int) -> dict:
+        """One key of the sort: where it came from and why it is here."""
+        position = order[index]
+        key = keys[position]
+        sentence = f"result[{index}] is {key}, from keys[{position}]."
+        # A neighbor in the result that is equal in the compared bits.
+        before = order[index - 1] if index else None
+        after = order[index + 1] if index + 1 < count else None
+        if before is not None and digits[before] == digits[position]:
+            other, where, then = before, "earlier", "comes first"
+        elif after is not None and digits[after] == digits[position]:
+            other, where, then = after, "later", "follows"
+        else:
+            other = None
+        if other is None:
+            if not whole:
+                sentence += f" Its {phrase} {are} {compared_bits(position)}."
+        elif whole:
+            sentence += (
+                f" keys[{other}] is also {key} and comes {where} in the "
+                f"tile, so it {then}."
+            )
+        else:
+            sentence += (
+                f" Its {phrase} {are} {compared_bits(position)}, the same "
+                f"as in keys[{other}], which comes {where} in the tile and "
+                f"so {then}."
+            )
+        return {"v": key, "f": ["keys", position], "e": sentence}
+
+    def sorted_value_cell(index: int) -> dict:
+        position = order[index]
+        return {
+            "v": RADIX_VALUES[position],
+            "f": ["values", position],
+            "e": (
+                f"result_values[{index}] is {RADIX_VALUES[position]}, from "
+                f"values[{position}]. It is the value of result[{index}]."
+            ),
+        }
+
+    def rank_cell(position: int) -> dict:
+        """One rank: where the sort puts this key, and what goes before it."""
+        rank = place[position]
+        ahead = sorted(order[:rank])
+        sentence = (
+            f"result[{position}] is {rank}: a sort on the same bits puts "
+            f"keys[{position}], which is {keys[position]}, at position "
+            f"{rank}."
+        )
+        ties = [p for p in ahead if digits[p] == digits[position]]
+        others = [p for p in ahead if digits[p] != digits[position]]
+        parts = []
+        if others:
+            names = _radix_names(others)
+            if whole:
+                verb = "is" if len(others) == 1 else "are"
+                parts.append(f"{names} {verb} {smaller}")
+            else:
+                parts.append(f"{phrase} of {names} {are} {smaller}")
+        if ties:
+            names = _radix_names(ties)
+            one = len(ties) == 1
+            comes = "comes" if one else "come"
+            if whole:
+                verb = "is" if one else "are"
+                same = f"{verb} also {keys[position]}"
+            else:
+                verb = "has" if one else "have"
+                same = f"{verb} the same {phrase}"
+            parts.append(f"{names} {same} and {comes} earlier in the tile")
+        if ahead:
+            keys_go = "key goes" if rank == 1 else "keys go"
+            sentence += (
+                f" {RADIX_COUNTS[rank].capitalize()} {keys_go} before it: "
+                f"{', and '.join(parts)}."
+            )
+        else:
+            sentence += " No key goes before it."
+        return {
+            "v": rank,
+            "u": [["keys", position], ["sorted", rank]],
+            "e": sentence,
+        }
+
+    def comparison_cell(index: int) -> dict:
+        position = order[index]
+        return {
+            "v": keys[position],
+            "f": ["keys", position],
+            "e": (
+                f"A sort on the same bits puts keys[{position}], which is "
+                f"{keys[position]}, at position {index}. result[{position}] "
+                f"is {index}."
+            ),
+        }
+
+    positions = range(count)
+    layout = {"count": count, "align": "start"}
+    rows = [
+        {"id": "keys", "label": "keys", **layout},
+        {"id": "bits", "label": "bits", **layout},
+    ]
+    cells = {
+        "keys": [key_cell(position) for position in positions],
+        "bits": [bits_cell(position) for position in positions],
+    }
+    if ranks:
+        expected = tile_reference.radix_rank_keys(keys, **read, **passed)
+        cells["result"] = [rank_cell(position) for position in positions]
+        cells["sorted"] = [comparison_cell(index) for index in positions]
+        rows += [
+            {"id": "result", "label": "result", **layout},
+            {"id": "sorted", "label": "sorted, for comparison", **layout},
+        ]
+        description = "Select a result to see where a sort puts its key."
+    elif pairs:
+        expected, expected_values = tile_reference.radix_sort_pairs(
+            keys, RADIX_VALUES, **read, **passed
+        )
+        cells["values"] = [value_cell(position) for position in positions]
+        cells["result"] = [sorted_cell(index) for index in positions]
+        cells["result_values"] = [
+            sorted_value_cell(index) for index in positions
+        ]
+        assert [cell["v"] for cell in cells["result_values"]] == expected_values
+        rows += [
+            {"id": name, "label": name, **layout}
+            for name in ("values", "result", "result_values")
+        ]
+        description = "Select a result to see the key it came from."
+    else:
+        expected = tile_reference.radix_sort_keys(keys, **read, **passed)
+        cells["result"] = [sorted_cell(index) for index in positions]
+        rows.append({"id": "result", "label": "result", **layout})
+        description = "Select a result to see the key it came from."
+    # The picture is built from the resolved range of bits. The model, given
+    # only what the call passes, returns the same result.
+    assert [cell["v"] for cell in cells["result"]] == expected
+    assert expected == ([place[p] for p in positions] if ranks else ordered)
+
+    # The first result to look at is one that a key with equal bits precedes.
+    tied = next(
+        (
+            index
+            for index in range(1, count)
+            if digits[order[index]] == digits[order[index - 1]]
+        ),
+        0,
+    )
+    case = {
+        "rows": rows,
+        "frames": [
+            {"label": "Result", "description": description, "cells": cells}
+        ],
+        "detail": _radix_detail(function, begin, end, descending),
+        "summary": " ".join(
+            f"{row['id']}: {', '.join(str(c['v']) for c in cells[row['id']])}."
+            for row in rows
+            if row["id"].startswith("result")
+        ),
+        "call": _radix_calls(function, begin, end, descending),
+        "selected": f"result:{order[tied] if ranks else tied}",
+    }
+    notes = _radix_notes(function, begin, end, descending)
+    if notes:
+        case["notes"] = notes
+    return case
+
+
+def radix_sort_rank_table() -> dict:
+    begins = [
+        _choice(NOT_PASSED, "not passed: bit 0 and up"),
+        _choice(1, "1: bit 1 and up"),
+        _choice(2, "2: bit 2 and up"),
+    ]
+    stops = [
+        _choice(3, "3: the bits below bit 3"),
+        _choice(4, "4: the bits below bit 4"),
+    ]
+    sort_ends = [
+        _choice(NOT_PASSED, "not passed: up to the top bit of the key"),
+        *stops,
+    ]
+    rank_ends = [
+        _choice(NOT_PASSED, "not passed: four bits from begin_bit"),
+        *stops,
+    ]
+    table = {
+        "family": "radix_sort_rank",
+        "title": "Sort or rank the keys of a tile",
+        "eyebrow": (
+            "The keys in order, or the position of each key in the order"
+        ),
+        "default_function": "radix_sort_keys",
+        "reference": list(RADIX_FUNCTIONS),
+        "functions": [
+            {
+                "id": "radix_sort_keys",
+                "label": "radix_sort_keys",
+                "tag": "The keys in order",
+            },
+            {
+                "id": "radix_sort_pairs",
+                "label": "radix_sort_pairs",
+                "tag": "The keys in order, each with its value",
+            },
+            {
+                "id": "radix_rank_keys",
+                "label": "radix_rank_keys",
+                "tag": "The position of each key in the order",
+            },
+        ],
+        "controls": [
+            {
+                "id": "begin_bit",
+                "label": "begin_bit (number or runtime value)",
+                "default": NOT_PASSED,
+                "choices": begins,
+            },
+            {
+                "id": "end_bit",
+                "label": "end_bit (number or runtime value)",
+                "default": NOT_PASSED,
+                "choices": {
+                    "radix_sort_keys": sort_ends,
+                    "radix_sort_pairs": sort_ends,
+                    "radix_rank_keys": rank_ends,
+                },
+            },
+            {
+                "id": "descending",
+                "label": "descending (compile time)",
+                "default": "False",
+                "choices": [_choice("False"), _choice("True")],
+            },
+        ],
+        "caption": RADIX_CAPTION,
+        "cases": {},
+    }
+    for function in RADIX_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _radix_case(
+                function, settings
+            )
+    return table
+
+
+def _radix_sort_rank_kernel(calls: list[str]) -> str:
+    """A kernel that makes each radix call on tiles of 256 ``int``."""
+    lines = [
+        "// The calls of the Radix sort and rank explorer, each on tiles of",
+        "// 256 int. A call that returns keys and values stores both.",
+        "__tile_global__ void radix_sort_rank_calls(const int* key_source, "
+        "const int* value_source, int* results)",
+        "{",
+        "  auto key_span     = ct::tensor_span{key_source, ct::shape<256>{}};",
+        "  auto value_span   = ct::tensor_span{value_source, "
+        "ct::shape<256>{}};",
+        "  auto results_span = ct::tensor_span{results, "
+        f"ct::shape<{len(calls) * 512}>{{}}}};",
+        "  auto output       = ct::partition_view{results_span, "
+        "ct::shape<256>{}};",
+        "  const auto keys   = ct::partition_view{key_span, "
+        "ct::shape<256>{}}.load(0);",
+        "  const auto values = ct::partition_view{value_span, "
+        "ct::shape<256>{}}.load(0);",
+    ]
+    for index, call in enumerate(calls):
+        lines += [
+            "  {",
+            f"    {call}",
+            f"    output.store(result, {2 * index});",
+        ]
+        if "result_values" in call:
+            lines.append(f"    output.store(result_values, {2 * index + 1});")
+        lines.append("  }")
+    return "\n".join([*lines, "}"])
+
+
+TABLES["radix_sort_rank"] = radix_sort_rank_table
+CPP_KERNELS["radix_sort_rank"] = _radix_sort_rank_kernel
 
 
 # -- Files --------------------------------------------------------------------

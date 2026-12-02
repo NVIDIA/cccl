@@ -16,6 +16,7 @@ foreach (
     exchange_shuffle
     histogram
     merge_sort
+    radix_sort_rank
     reduce
     run_length_decode
     scan
