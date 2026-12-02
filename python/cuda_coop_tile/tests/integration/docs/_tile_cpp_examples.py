@@ -366,7 +366,6 @@ def verify(case, stdout):
 # example into a program under tile/cpp/examples.
 PAGE_EXAMPLES = (
     "exchange_shuffle",
-    "histogram",
     "merge_sort",
     "radix_sort_rank",
     "run_length_decode",

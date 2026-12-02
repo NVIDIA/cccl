@@ -977,7 +977,192 @@ def test_adjacent_discontinuity_explorer_draws_what_the_model_returns() -> None:
 
 # -- Histogram ----------------------------------------------------------------
 
-# The histogram model tests go here.
+
+def test_reference_histogram_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    histogram = tile_reference.histogram
+    # 4 three times, 1 twice, 0 once, and 2 in the other 26 positions.
+    samples = [4, 1, 4, 0, 1, 4, *[2] * 26]
+    assert histogram(samples, bins=32) == [1, 2, 26, 0, 3, *[0] * 27]
+    # The result has one position for each bin, whatever the tile's length.
+    assert histogram(samples, bins=64) == [1, 2, 26, 0, 3, *[0] * 59]
+    assert histogram(samples, bins=128) == [1, 2, 26, 0, 3, *[0] * 123]
+    assert histogram(samples) == [1, 2, 26, 0, 3, *[0] * 251]
+    assert tile_reference.histogram_256(samples) == histogram(samples)
+    # The last bin counts the largest sample the bins allow.
+    assert histogram([31, 0, 31, 31], bins=32) == [1, *[0] * 30, 3]
+    assert tile_reference.histogram_256([255, 7, 255]) == [
+        *[0] * 7,
+        1,
+        *[0] * 247,
+        2,
+    ]
+    # A padded position is a sample of zero.
+    assert histogram([5, 5, 5, 0, 0, 0, 0, 0], bins=32) == [
+        5,
+        0,
+        0,
+        0,
+        0,
+        3,
+        *[0] * 26,
+    ]
+    # A sample without a bin makes the call undefined, so the model refuses.
+    for sample, bins in ((32, 32), (64, 64), (128, 128), (255, 32), (-1, 32)):
+        with pytest.raises(ValueError, match="outside"):
+            histogram([0, sample], bins=bins)
+    for bins in (0, 16, 96, 512):
+        with pytest.raises(ValueError, match="bins"):
+            histogram([0], bins=bins)
+
+
+def _histogram_positions(sentence: str, items: int) -> tuple[int, list[int]]:
+    """The sample value a count's sentence names and every position it gives.
+
+    A sentence lists positions one by one, as a range, or both.
+    """
+    listed = [int(p) for p in re.findall(r"samples\[(\d+)\]", sentence)]
+    whole = re.search(
+        r"from position (\d+) to position (\d+) is (\d+)", sentence
+    )
+    padded = re.search(r"the (\d+) padded positions, (\d+) to (\d+)", sentence)
+    if whole:
+        first, last, value = map(int, whole.groups())
+        listed += range(first, last + 1)
+    elif padded:
+        count, first, last = map(int, padded.groups())
+        assert count == last - first + 1, sentence
+        assert last == items - 1, sentence
+        listed += range(first, last + 1)
+        value = 0
+    else:
+        value = int(re.search(r"(?:is|are) (\d+)\.$", sentence)[1])
+    return value, listed
+
+
+def test_histogram_explorer_draws_what_the_model_counts() -> None:
+    """Every case: its samples, its counts and what each sentence names."""
+    from ...support import tile_reference
+
+    table = cases.histogram_table()
+    gap = cases.HISTOGRAM_GAP
+    items = cases.HISTOGRAM_ITEMS
+    checked = 0
+    for function in cases.HISTOGRAM_FUNCTIONS:
+        for settings in cases.settings_of(table, function):
+            bins, pattern = cases._histogram_options(function, settings)
+            samples = cases._histogram_samples(pattern, bins)
+            assert len(samples) == items, settings
+            expected = tile_reference.histogram(samples, bins=bins)
+            if function == "histogram_256":
+                assert expected == tile_reference.histogram_256(samples)
+            case = table["cases"][cases.case_key(function, settings)]
+            sample_row, count_row = case["rows"]
+            assert [sample_row["id"], count_row["id"]] == ["samples", "counts"]
+            frame = case["frames"][0]["cells"]
+
+            # Each drawn sample is the tile's sample at the position its
+            # label names. The gap stands for positions that all hold the
+            # sample drawn after it.
+            labels = sample_row["addresses"]
+            assert labels[-1] == items - 1, settings
+            held = []
+            for index, (label, cell) in enumerate(
+                zip(labels, frame["samples"])
+            ):
+                if label == gap:
+                    first, last = labels[index - 1] + 1, labels[index + 1] - 1
+                    hidden = set(samples[first : last + 1])
+                    assert hidden == {samples[last + 1]}, settings
+                    assert cell["v"] == gap
+                    assert f"Positions {first} to {last} " in cell["e"]
+                    held.append(samples[last + 1])
+                else:
+                    value = samples[label]
+                    assert cell["v"] == value, (settings, label)
+                    assert cell["e"].startswith(f"samples[{label}] is {value}")
+                    assert cell["e"].endswith(f"adds one to counts[{value}].")
+                    held.append(value)
+
+            # Each drawn count is the model's count of the bin its label
+            # names, and the counts that are not drawn are zero.
+            bin_labels = count_row["addresses"]
+            assert bin_labels[-1] == bins - 1, settings
+            shown = [label for label in bin_labels if label != gap]
+            assert not any(
+                count for b, count in enumerate(expected) if b not in shown
+            ), settings
+            for label, cell in zip(bin_labels, frame["counts"]):
+                if label == gap:
+                    first, last = shown[5] + 1, shown[6] - 1
+                    assert cell["v"] == gap
+                    assert f"counts[{first}] to counts[{last}] " in cell["e"]
+                    continue
+                count = expected[label]
+                assert cell["v"] == count, (settings, label)
+                assert cell["e"].startswith(f"counts[{label}] is {count}:")
+                assert cell.get("m", False) == (count == 0), (settings, label)
+                # A count points at every drawn cell that holds its value.
+                sources = cell.get("u", [])
+                assert all(row == "samples" for row, _ in sources)
+                assert [index for _, index in sources] == [
+                    index for index, value in enumerate(held) if value == label
+                ], (settings, label)
+                if not count:
+                    assert cell["e"].endswith(f"no sample is {label}.")
+                    continue
+                # Its sentence names the positions that hold that value:
+                # each of them, once.
+                value, named = _histogram_positions(cell["e"], items)
+                assert value == label, cell["e"]
+                assert named == [
+                    position
+                    for position, sample in enumerate(samples)
+                    if sample == label
+                ], cell["e"]
+
+            # The cell that opens selected is a count of at least one sample.
+            row, _, index = case["selected"].partition(":")
+            assert row == "counts" and frame["counts"][int(index)]["v"] > 0
+            # A partly filled tile names its padding, which holds zeros.
+            groups = sample_row.get("groups", [])
+            assert bool(groups) == (pattern == "padding"), settings
+            if groups:
+                array, padding = groups
+                assert array["start"] == 0
+                assert padding["start"] == array["count"]
+                assert padding["start"] + padding["count"] == len(labels)
+                assert set(held[padding["start"] :]) == {0}
+            # The result names every count that is not zero, and the total.
+            summary = case["summary"]
+            for b, count in enumerate(expected):
+                assert (f"counts[{b}] is {count}" in summary) == bool(count)
+            assert f"The other {expected.count(0)} counts are 0." in summary
+            assert f"add up to {sum(expected)}," in summary
+            assert sum(expected) == items
+            assert f"the result has {bins} counts" in case["detail"]
+            python, cpp = (line["text"] for line in case["call"])
+            if function == "histogram":
+                assert f"bins={bins})" in python and f"<{bins}>" in cpp
+            # A note goes with the samples it is about, and a call of 256
+            # samples in fewer than 128 bins says it needs a worker hint.
+            notes = case.get("notes", [])
+            assert len(set(notes)) == len(notes), settings
+            no_bin = pattern == "largest" and bins < 256
+            for words, shown in (
+                ("needs a worker hint", bins < 128),
+                (f"must be less than {bins}.", no_bin),
+                ("undefined", no_bin),
+                ("With 256 bins", pattern == "largest" and bins == 256),
+                ("every position of the tile", pattern == "padding"),
+            ):
+                assert any(words in note for note in notes) == shown, (
+                    settings,
+                    words,
+                )
+            checked += 1
+    assert checked == len(table["cases"]) == 15
 
 
 # -- Run-length decode --------------------------------------------------------

@@ -1625,7 +1625,395 @@ CPP_KERNELS["adjacent_discontinuity"] = _adjacent_discontinuity_kernel
 
 # -- Histogram ----------------------------------------------------------------
 
-# The histogram section goes here.
+# A tile of 256 samples is drawn as its first six positions and its last two,
+# and so is a result of up to 256 counts.
+HISTOGRAM_ITEMS = 256
+HISTOGRAM_FIRST = 6
+HISTOGRAM_LAST = 2
+# The first six samples of every tile drawn. Each is a bin that is drawn.
+HISTOGRAM_START = [4, 1, 4, 0, 1, 4]
+HISTOGRAM_FUNCTIONS = ("histogram", "histogram_256")
+# What positions 6 to 255 hold, for each choice of the samples control.
+HISTOGRAM_SAMPLES = ("twos", "largest", "padding")
+# How a fallback and a row of position labels write positions not drawn.
+HISTOGRAM_GAP = "..."
+# The gap is drawn in the explorer's gray, and so is the bin before the last
+# one, which no sample names. The last bin has a color of its own, because a
+# row of nine cells would repeat the color of position 0 there.
+HISTOGRAM_GAP_COLOR = 7
+HISTOGRAM_LAST_COLOR = 6
+HISTOGRAM_CAPTION = (
+    "The first six positions and the last two of each row are drawn. Every "
+    "sample between them equals the last two, and every count between them "
+    "is 0. Select a value to inspect it. Arrow keys move between values."
+)
+
+
+def _histogram_options(function: str, settings: dict[str, str]):
+    """The number of bins and the samples of one setting of the controls."""
+    bins = 256 if function == "histogram_256" else int(settings["bins"])
+    return bins, settings["samples"]
+
+
+def _histogram_samples(pattern: str, bins: int) -> list[int]:
+    """The 256 samples of one tile: six values, then one value 250 times.
+
+    ``padding`` is a tile loaded from an array of six values by a load that
+    was asked to pad with zeros. A histogram counts those zeros too.
+    """
+    rest = {"twos": 2, "largest": bins - 1, "padding": 0}[pattern]
+    return [
+        *HISTOGRAM_START,
+        *[rest] * (HISTOGRAM_ITEMS - len(HISTOGRAM_START)),
+    ]
+
+
+def _histogram_drawn(extent: int) -> list[int | None]:
+    """The positions drawn of a row of ``extent``. ``None`` is the gap."""
+    return [
+        *range(HISTOGRAM_FIRST),
+        None,
+        *range(extent - HISTOGRAM_LAST, extent),
+    ]
+
+
+def _histogram_color(value: int, bins: int) -> int:
+    """The color of bin ``value``, which its samples share."""
+    if value < HISTOGRAM_FIRST:
+        return value
+    return HISTOGRAM_LAST_COLOR if value == bins - 1 else HISTOGRAM_GAP_COLOR
+
+
+def _histogram_list(names: list[str]) -> str:
+    """``a``, ``a and b`` or ``a, b and c``."""
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _histogram_calls(function: str, bins: int) -> list[dict[str, str]]:
+    if function == "histogram_256":
+        python, cpp = "coop.histogram_256(samples)", "coop::histogram_256"
+    else:
+        python = f"coop.histogram(samples, bins={bins})"
+        cpp = f"coop::histogram<{bins}>"
+    return [
+        {"language": "Python", "text": f"counts = {python}"},
+        {"language": "C++", "text": f"auto counts = {cpp}(samples);"},
+    ]
+
+
+def _histogram_detail(function: str, bins: int, pattern: str) -> str:
+    last = HISTOGRAM_ITEMS - 1
+    detail = (
+        "counts[b] is the number of samples equal to b. The tile has "
+        f"{HISTOGRAM_ITEMS} samples and the result has {bins} counts, "
+    )
+    if function == "histogram_256":
+        detail += "because histogram_256 always uses 256 bins."
+    else:
+        detail += "one for each bin."
+    if pattern == "twos":
+        detail += f" Positions {HISTOGRAM_FIRST} to {last} of this tile hold 2."
+    elif pattern == "largest":
+        detail += (
+            f" Positions {HISTOGRAM_FIRST} to {last} of this tile hold "
+            f"{bins - 1}, the largest sample that {bins} bins can count."
+        )
+    else:
+        detail += (
+            " The array holds six values, and the load was asked to pad with "
+            f"zeros, so positions {HISTOGRAM_FIRST} to {last} of the tile "
+            "hold 0. Each zero is a sample, counted in bin 0."
+        )
+    return detail
+
+
+def _histogram_notes(bins: int, pattern: str) -> list[str]:
+    """What the samples of a case show, then what its call line needs."""
+    notes = []
+    if pattern == "padding":
+        notes.append(
+            "A histogram counts every position of the tile it is given. No "
+            "argument leaves positions out."
+        )
+    elif pattern == "largest" and bins == 256:
+        notes.append(
+            "With 256 bins every sample has a bin: a sample is an unsigned "
+            "byte, from 0 to 255."
+        )
+    elif pattern == "largest":
+        notes.append(
+            f"Every sample must be less than {bins}. A sample of {bins} or "
+            "more has no bin, and the behavior of the kernel is then "
+            "undefined."
+        )
+    # The tile has 256 samples, so only the number of bins asks for a hint.
+    if bins < 128:
+        notes.append(
+            "With CUDA 13.5 a kernel that makes this call needs a worker hint."
+        )
+    return notes
+
+
+def _histogram_case(function: str, settings: dict[str, str]) -> dict:
+    bins, pattern = _histogram_options(function, settings)
+    samples = _histogram_samples(pattern, bins)
+    if function == "histogram_256":
+        counts = tile_reference.histogram_256(samples)
+    else:
+        counts = tile_reference.histogram(samples, bins=bins)
+    padded = pattern == "padding"
+    first_hidden = HISTOGRAM_FIRST
+    last = HISTOGRAM_ITEMS - 1
+    rest = samples[-1]
+    drawn_samples = _histogram_drawn(HISTOGRAM_ITEMS)
+    drawn_bins = _histogram_drawn(bins)
+    # The picture hides nothing a count depends on: the samples that are not
+    # drawn equal the last two, and the counts that are not drawn are zero.
+    assert all(sample == rest for sample in samples[first_hidden:])
+    hidden_bins = range(HISTOGRAM_FIRST, bins - HISTOGRAM_LAST)
+    assert not any(counts[b] for b in hidden_bins)
+
+    def sample_cell(position: int | None) -> dict:
+        if position is None:
+            hidden = (
+                f"Positions {first_hidden} to "
+                f"{HISTOGRAM_ITEMS - HISTOGRAM_LAST - 1} are not drawn."
+            )
+            if padded:
+                why = (
+                    "The load padded each with zero, and each adds one to "
+                    "counts[0]."
+                )
+            else:
+                why = f"Each holds {rest} and adds one to counts[{rest}]."
+            return {
+                "v": HISTOGRAM_GAP,
+                "m": True,
+                "c": HISTOGRAM_GAP_COLOR,
+                "e": f"{hidden} {why}",
+            }
+        value = samples[position]
+        cell = {"v": value, "c": _histogram_color(value, bins)}
+        if position < first_hidden:
+            cell["e"] = (
+                f"samples[{position}] is {value}. It adds one to "
+                f"counts[{value}]."
+            )
+        elif padded:
+            cell["e"] = (
+                f"samples[{position}] is 0. The array ends at position "
+                f"{first_hidden - 1}, so the load padded this position with "
+                "zero. It adds one to counts[0]."
+            )
+        else:
+            cell["e"] = (
+                f"samples[{position}] is {value}, as is every sample from "
+                f"position {first_hidden} to position {last}. It adds one "
+                f"to counts[{value}]."
+            )
+        return cell
+
+    def count_cell(b: int | None) -> dict:
+        if b is None:
+            return {
+                "v": HISTOGRAM_GAP,
+                "m": True,
+                "c": HISTOGRAM_GAP_COLOR,
+                "e": (
+                    f"counts[{hidden_bins[0]}] to counts[{hidden_bins[-1]}] "
+                    "are not drawn. Each is 0: no sample has one of those "
+                    "values."
+                ),
+            }
+        count = counts[b]
+        cell = {"v": count, "c": _histogram_color(b, bins)}
+        if not count:
+            cell["m"] = True
+            cell["e"] = f"counts[{b}] is 0: no sample is {b}."
+            return cell
+        # The cells of the samples row that hold b, the gap among them.
+        cell["u"] = [
+            ["samples", index]
+            for index, position in enumerate(drawn_samples)
+            if (rest if position is None else samples[position]) == b
+        ]
+        start = [
+            f"samples[{position}]"
+            for position in range(first_hidden)
+            if samples[position] == b
+        ]
+        if rest != b:
+            verb = "is" if len(start) == 1 else "are"
+            why = f"{_histogram_list(start)} {verb} {b}"
+        elif padded:
+            # The array holds a zero of its own, so both kinds are counted.
+            assert start
+            hidden = HISTOGRAM_ITEMS - first_hidden
+            why = (
+                f"{_histogram_list(start)} "
+                f"{'is' if len(start) == 1 else 'are'} 0, and so are the "
+                f"{hidden} padded positions, {first_hidden} to {last}"
+            )
+        else:
+            # The six values at the start are bins the rest does not name.
+            assert not start
+            why = (
+                f"every sample from position {first_hidden} to position "
+                f"{last} is {b}"
+            )
+        cell["e"] = f"counts[{b}] is {count}: {why}."
+        return cell
+
+    layout = {"count": len(drawn_samples), "align": "start"}
+    sample_row = {
+        "id": "samples",
+        "label": "samples",
+        **layout,
+        "addresses": [
+            HISTOGRAM_GAP if position is None else position
+            for position in drawn_samples
+        ],
+    }
+    if padded:
+        sample_row["groups"] = [
+            {"start": 0, "count": first_hidden, "label": "the array"},
+            {
+                "start": first_hidden,
+                "count": len(drawn_samples) - first_hidden,
+                "label": "padding",
+            },
+        ]
+    count_row = {
+        "id": "counts",
+        "label": "counts",
+        **layout,
+        "addresses": [HISTOGRAM_GAP if b is None else b for b in drawn_bins],
+    }
+    occupied = [b for b in range(bins) if counts[b]]
+    selected = 4 if pattern == "twos" else drawn_bins.index(rest)
+    listed = _histogram_list([f"counts[{b}] is {counts[b]}" for b in occupied])
+    case = {
+        "rows": [sample_row, count_row],
+        "frames": [
+            {
+                "label": "Result",
+                "description": "Select a count to see the samples it counts.",
+                "cells": {
+                    "samples": [sample_cell(p) for p in drawn_samples],
+                    "counts": [count_cell(b) for b in drawn_bins],
+                },
+            }
+        ],
+        "detail": _histogram_detail(function, bins, pattern),
+        "summary": (
+            f"{listed}. The other {bins - len(occupied)} counts are 0. The "
+            f"counts add up to {sum(counts)}, the number of samples."
+        ),
+        "call": _histogram_calls(function, bins),
+        # The count that opens selected: bin 4, whose three samples are all
+        # drawn, or the bin that counts positions 6 to 255.
+        "selected": f"counts:{selected}",
+    }
+    notes = _histogram_notes(bins, pattern)
+    if notes:
+        case["notes"] = notes
+    return case
+
+
+def histogram_table() -> dict:
+    table = {
+        "family": "histogram",
+        "title": "Count the samples of a tile",
+        "eyebrow": "A count for each bin",
+        "default_function": "histogram",
+        "reference": list(HISTOGRAM_FUNCTIONS),
+        "functions": [
+            {
+                "id": "histogram",
+                "label": "histogram",
+                "tag": "A count for each of 32, 64, 128 or 256 bins",
+            },
+            {
+                "id": "histogram_256",
+                "label": "histogram_256",
+                "tag": "A count for each of 256 bins",
+            },
+        ],
+        "controls": [
+            {
+                "id": "bins",
+                "label": "bins (compile time)",
+                "default": "256",
+                "choices": {
+                    "histogram": [
+                        _choice(bins) for bins in tile_reference.HISTOGRAM_BINS
+                    ]
+                },
+            },
+            {
+                "id": "samples",
+                "label": "Samples (example data)",
+                "default": "twos",
+                "choices": [
+                    _choice("twos", "Positions 6 to 255 hold 2"),
+                    _choice(
+                        "largest", "Positions 6 to 255 hold the largest sample"
+                    ),
+                    _choice(
+                        "padding",
+                        "A partly filled tile: positions 6 to 255 are padding",
+                    ),
+                ],
+            },
+        ],
+        "caption": HISTOGRAM_CAPTION,
+        "cases": {},
+    }
+    for function in HISTOGRAM_FUNCTIONS:
+        for settings in settings_of(table, function):
+            table["cases"][case_key(function, settings)] = _histogram_case(
+                function, settings
+            )
+    return table
+
+
+def _histogram_kernel(calls: list[str]) -> str:
+    """A kernel that makes each Histogram call on a tile of 256 bytes."""
+    lines = [
+        "// The calls of the Histogram explorer, each on a tile of 256",
+        "// unsigned char. One worker warp runs every bin count, 32 included.",
+        "[[cutile::hint(0, num_worker_warps_per_cta = 1)]]",
+        "__tile_global__ void histogram_calls(const unsigned char* source, "
+        "int* results)",
+        "{",
+        "  auto source_span   = ct::tensor_span{source, "
+        f"ct::shape<{HISTOGRAM_ITEMS}>{{}}}};",
+        "  const auto samples = ct::partition_view{source_span, "
+        f"ct::shape<{HISTOGRAM_ITEMS}>{{}}}}.load(0);",
+    ]
+    offset = 0
+    for call in calls:
+        # histogram<32> has 32 counts and histogram_256 has 256.
+        bins = int(call.partition("<")[2].partition(">")[0] or 256)
+        shape = f"ct::shape<{bins}>"
+        lines += [
+            "  {",
+            f"    {call}",
+            "    static_assert(::cuda::std::is_same_v<decltype(counts), "
+            f"ct::tile<int, {shape}>>);",
+            f"    auto output = ct::tensor_span{{results + {offset}, "
+            f"{shape}{{}}}};",
+            f"    ct::partition_view{{output, {shape}{{}}}}.store(counts, 0);",
+            "  }",
+        ]
+        offset += bins
+    return "\n".join([*lines, "}"])
+
+
+TABLES["histogram"] = histogram_table
+CPP_KERNELS["histogram"] = _histogram_kernel
 
 
 # -- Run-length decode --------------------------------------------------------

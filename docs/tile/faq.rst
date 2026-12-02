@@ -52,7 +52,7 @@ Does Histogram keep counts between calls?
 
 Each call returns counts for one input tile. Add the counter tiles to
 combine batches. Padding contributes samples too. See the
-:doc:`Histogram example </tile/python/primitives/histogram>`.
+:doc:`Histogram page </tile/primitives/histogram>`.
 
 Why do Exchange calls require ``block_threads``?
 ------------------------------------------------

@@ -708,46 +708,139 @@ Histogram and decoding
 ----------------------
 
 .. _tile-cpp-histogram-declarations:
+.. _tile-cpp-histogram:
 
 Histogram
 ~~~~~~~~~
 
+A histogram counts how many samples of a tile hold each value. The
+:doc:`Histogram page </tile/primitives/histogram>` shows one in an explorer
+and in a tested kernel. ``histogram`` has the rules that the two functions
+share.
+
+The first two lines count a tile of 256 characters in 256 bins and return
+equal tiles. The third counts two tiles in 128 bins and adds the results:
+
+.. literalinclude:: ../../../tile/cpp/examples/primitives/histogram.cu
+   :language: cpp
+   :start-after: tile-histogram-calls-begin
+   :end-before: tile-histogram-calls-end
+   :dedent: 2
+
 .. cpp:function:: template <size_t Bins = 256, typename T, size_t N> ct::tile<int, ct::shape<Bins>> histogram(ct::tile<T, ct::shape<N>> input, histogram_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Count how many samples of a tile hold each value.
 
-   template <size_t Bins = 256, typename T, size_t N>
-   ct::tile<int, ct::shape<Bins>> histogram(ct::tile<T, ct::shape<N>> input,
-                                            histogram_policy<> = {}) noexcept;
+   Position ``b`` of the result is the number of samples equal to ``b``.
+   The result has one position for each bin, so its extent is ``Bins``
+   whatever ``N`` is.
 
-Count unsigned-byte samples into an ``int`` Tile of extent ``Bins``. ``T`` must be
-``unsigned char`` and each sample must be less than ``Bins``. ``Bins`` is a
-compile-time value of 32, 64, 128, or 256. The selected worker count must divide
-both ``N`` and ``Bins``. Counts start at zero for each call.
+   .. list-table::
+      :header-rows: 1
+      :widths: 46 54
+
+      * - Call
+        - What it returns
+      * - ``histogram<Bins>(input)``
+        - ``Bins`` counts.
+      * - ``histogram(input)``
+        - 256 counts.
+
+   Both forms take a ``histogram_policy<>`` as their last argument, and the
+   policy changes nothing. Leave it out or write ``histogram_policy<>{}``.
+
+   **input** is a one-dimensional tile of ``N`` samples of type
+   ``unsigned char``. Every position is a sample, and no argument leaves
+   positions out. Each sample must be less than ``Bins``.
+
+   **Bins** is the first template argument: 32, 64, 128 or 256.
+
+   The result is a new tile of ``Bins`` counts of type ``int``. When every
+   sample is less than ``Bins``, every position is defined: a value that no
+   sample holds has a count of 0, and the counts add up to ``N``. ``input``
+   keeps its values.
+
+   With 256 bins every sample has a bin. With fewer, a sample of ``Bins``
+   or more has no bin. Nothing checks the samples, and a kernel that passes
+   such a sample has undefined behavior.
+
+   Each call starts from zero and counts one tile. To count several tiles
+   together, add their results, as the last line above does. In a partly
+   filled tile the padding is counted too: ``load_masked`` fills the
+   positions past the end of the array with zeros, and each of them adds
+   one to bin 0.
+
+   Both ``N`` and ``Bins`` are multiples of the kernel's thread count, the
+   number of threads that run each block. With CUDA 13.5 that count is 128
+   unless the kernel carries a worker hint:
+   ``[[cutile::hint(0, num_worker_warps_per_cta=W)]]`` before the kernel
+   gives it ``W`` warps of 32 threads.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 22 18 32 28
+
+      * - Worker hint
+        - Threads
+        - ``Bins``
+        - Smallest ``N``
+      * - None
+        - 128
+        - 128, 256
+        - 128
+      * - 1
+        - 32
+        - 32, 64, 128, 256
+        - 32
+      * - 2
+        - 64
+        - 64, 128, 256
+        - 64
+      * - 4
+        - 128
+        - 128, 256
+        - 128
+      * - 8
+        - 256
+        - 256
+        - 256
+
+   A kernel with a hint of 16 or 32 can hold no histogram. Every call in a
+   kernel runs with the kernel's one thread count, so ``histogram<32>``
+   beside ``histogram_256`` needs a hint of 1. A call whose ``N`` or
+   ``Bins`` is not a multiple of the kernel's thread count stops ``nvcc``
+   with ``error: failed to compile Tile IR program``, and that message does
+   not name the call. :ref:`Fewer bins and shorter tiles <tile-histogram-fewer>`
+   on the Histogram page shows a kernel with a hint.
+
+   Another number of bins matches no declaration, and ``nvcc`` reports
+   ``no instance of function template "cuda::coop::tile::histogram" matches
+   the argument list``. Another element type fails a ``static_assert``:
+   ``cuda::coop::tile Histogram input dtype must be unsigned char (u8)``.
+   So does a tile of fewer than 32 samples: ``cuda::coop::tile Histogram
+   expects a positive input tile size divisible by 32``.
+
+   .. seealso::
+
+      :cpp:class:`cub::BlockHistogram`
+         The CUB class behind the call. A histogram uses its
+         ``BLOCK_HISTO_ATOMIC`` algorithm, and no option selects another.
 
 .. cpp:function:: template <typename T, size_t N> ct::tile<int, ct::shape<256>> histogram_256(ct::tile<T, ct::shape<N>> input, histogram_policy<> = {}) noexcept
-   :no-typesetting:
 
-.. code-block:: cpp
+   Count how many samples of a tile hold each of the 256 values of a byte.
 
-   template <typename T, size_t N>
-   ct::tile<int, ct::shape<256>>
-   histogram_256(ct::tile<T, ct::shape<N>> input,
-                 histogram_policy<> = {}) noexcept;
-
-Count unsigned-byte samples into all 256 bins. This is the fixed-bin counterpart of
-``histogram<256>`` with the same input and result contract.
+   This call is the same as ``histogram<256>(input)``. The two return
+   equal tiles, and the rules of ``histogram`` for ``input`` and for the
+   kernel's thread count apply. The two ``static_assert`` messages say
+   ``Histogram-256`` in place of ``Histogram``.
 
 .. cpp:struct:: template<typename... Options> histogram_policy
-   :no-typesetting:
 
-.. code-block:: cpp
-
-   template <typename... Options> struct histogram_policy;
-
-An empty policy. Use ``histogram_policy<>``; supplying any option is a compile-time
-error.
+   An empty policy, written ``histogram_policy<>``. It has no options, and
+   a histogram is the same with or without it. A type between the angle
+   brackets fails a ``static_assert``: ``cuda::coop::tile histogram_policy
+   accepts no options``.
 
 .. _tile-cpp-run-length-decode-declarations:
 
@@ -792,7 +885,7 @@ inputs, window-offset overload, and capacity follow ``run_length_decode``. Offse
 have element type ``LengthT``; padded positions contain its maximum value. Both
 input and output extents must admit a common worker count.
 
-See :doc:`/tile/cpp/primitives/histogram` and :doc:`/tile/cpp/primitives/run_length_decode`
+See :doc:`/tile/cpp/primitives/run_length_decode`
 for complete dtype, extent, and padding contracts.
 
 .. cpp:struct:: template<typename... Options> run_length_decode_policy
