@@ -12,13 +12,21 @@ the same line.
 # python/cuda_coop_tile/examples/<name>.py
 PYTHON = {
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
+    "exchange_shuffle": "[0, 128, 1, 129, 2, 130]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
+    "partial_tile": "2 [0, 1, 3, 6, 10, 10]",
+    "run_ids": "[1, 1, 1, 1, 2, 2] 64",
     "scan": "[0, 0, 1, 3, 6, 10]",
 }
 
 # tile/cpp/examples/**/<name>.cu
 CPP = {
     "block_scan": "PASS: offsets begin 0 0 1 3 and 0 256 513 771",
+    "exchange_shuffle": "PASS: blocked begins 0 128 1 129 2 130",
+    "partial_tile": (
+        "PASS: 2 blocks, the last tile's offsets begin 0 1 3 6 10 10"
+    ),
+    "run_ids": "PASS: run ids begin 1 1 1 1 2 2 and end at 64",
     "scan": "PASS: offsets begin 0 0 1 3 6 10",
 }
 
