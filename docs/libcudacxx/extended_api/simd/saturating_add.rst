@@ -42,6 +42,10 @@ Returns a ``cuda::std::simd::basic_vec<T, Abi>`` where each element contains the
 
 - Packed 8-bit and 16-bit integer vectors perform saturating addition using ``VIADD.S8x4.ISAT``, ``VIADD.U8x4.ISAT``, ``VIADD.S16x2.ISAT``, and ``VIADD.16x2.ISAT`` on ``SM107f`` (CUDA 13.4 or later) and ``SM120f`` (CUDA 13.2 or later).
 
+- Compute capability 10.0 or higher, vectors with two or more byte elements use the packed intrinsics ``__vaddss4`` (signed) and ``__vaddus4`` (unsigned).
+
+- Compute capability 9.0 or higher, 16-bit unsigned vectors use ``VIMNMX`` and ``VIADD`` to compute ``lhs + min(rhs, 65535 - lhs)`` in each lane. Signed halfword addition uses ``__vaddss2``.
+
 Example
 -------
 
