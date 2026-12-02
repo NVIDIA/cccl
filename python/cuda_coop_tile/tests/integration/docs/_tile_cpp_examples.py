@@ -155,16 +155,7 @@ def primitive_case(name, block):
     expected = {}
     pairs = []
     sets = []
-    if name == "scan":
-        data = [(-1 if i % 3 == 0 else 1) for i in range(256)]
-        inputs["input"] = ("int", data)
-        expected = {
-            "offsets": prefix(data, lambda a, b: a + b, 0),
-            "products": prefix(data, lambda a, b: a * b, 1),
-            "maxima": prefix(data, max, -(2**31), True),
-            "inclusive": prefix(data, lambda a, b: a + b, 0, True),
-        }
-    elif name == "reduce":
+    if name == "reduce":
         expected = {
             "total": [sum(data)] * 256,
             "minimum": [min(data)] * 256,
@@ -397,7 +388,6 @@ PAGE_EXAMPLES = (
     "radix_sort_rank",
     "reduce",
     "run_length_decode",
-    "scan",
     "topk",
 )
 

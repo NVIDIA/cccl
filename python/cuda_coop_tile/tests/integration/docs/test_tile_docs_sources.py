@@ -78,7 +78,6 @@ _INLINE_CODE_PAGES = frozenset(
         "cpp/primitives/radix_sort_rank.rst",
         "cpp/primitives/reduce.rst",
         "cpp/primitives/run_length_decode.rst",
-        "cpp/primitives/scan.rst",
         "cpp/primitives/topk.rst",
         "python/installation.rst",
         "python/primitives/adjacent_discontinuity.rst",
@@ -88,7 +87,6 @@ _INLINE_CODE_PAGES = frozenset(
         "python/primitives/radix_sort_rank.rst",
         "python/primitives/reduce.rst",
         "python/primitives/run_length_decode.rst",
-        "python/primitives/scan.rst",
         "python/primitives/topk.rst",
         "python/programming.rst",
     }

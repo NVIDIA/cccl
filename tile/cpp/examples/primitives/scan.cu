@@ -14,6 +14,7 @@
 
 #include <cuda_runtime.h>
 
+// tile-scan-kernel-begin
 namespace ct   = cuda::tiles;
 namespace coop = cuda::coop::tile;
 
@@ -21,22 +22,26 @@ constexpr int tile_items = 256;
 constexpr int tile_count = 2;
 constexpr int size       = tile_count * tile_items;
 
-// tile-scan-kernel-begin
 __tile_global__ void offsets_kernel(const int* counts, int* offsets)
 {
-  auto input        = ct::partition_view{ct::tensor_span{counts, ct::shape<size>{}}, ct::shape<tile_items>{}};
-  auto output       = ct::partition_view{ct::tensor_span{offsets, ct::shape<size>{}}, ct::shape<tile_items>{}};
-  const auto tile   = ct::bid().x;
-  const auto values = input.load(tile);
-  const auto sums   = coop::exclusive_sum(values);
-  output.store(sums, tile);
+  auto counts_span  = ct::tensor_span{counts, ct::shape<size>{}};
+  auto offsets_span = ct::tensor_span{offsets, ct::shape<size>{}};
+  auto input        = ct::partition_view{counts_span, ct::shape<tile_items>{}};
+  auto output       = ct::partition_view{offsets_span, ct::shape<tile_items>{}};
+
+  const auto tile_index = ct::bid().x;
+  const auto values     = input.load(tile_index);
+  const auto sums       = coop::exclusive_sum(values);
+  output.store(sums, tile_index);
 }
 // tile-scan-kernel-end
 
 __tile_global__ void variants_kernel(const int* counts, int first_offset, int* results)
 {
-  auto input  = ct::partition_view{ct::tensor_span{counts, ct::shape<size>{}}, ct::shape<tile_items>{}};
-  auto output = ct::partition_view{ct::tensor_span{results, ct::shape<4 * tile_items>{}}, ct::shape<tile_items>{}};
+  auto counts_span  = ct::tensor_span{counts, ct::shape<size>{}};
+  auto results_span = ct::tensor_span{results, ct::shape<4 * tile_items>{}};
+  auto input        = ct::partition_view{counts_span, ct::shape<tile_items>{}};
+  auto output       = ct::partition_view{results_span, ct::shape<tile_items>{}};
   const auto values = input.load(0);
   // tile-scan-calls-begin
   auto shifted        = coop::exclusive_sum(values, first_offset);

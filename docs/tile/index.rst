@@ -54,6 +54,7 @@ show where values go during a scan, exchange, sort, or selection.
    python/index
    cpp/index
    programming_model
+   primitives/index
    visualizations/index
    glossary
    faq
