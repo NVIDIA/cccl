@@ -4,8 +4,10 @@
 #include <cuda/__cccl_config>
 #include <cuda/atomic>
 #include <cuda/buffer>
+#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/algorithm>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -15,6 +17,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 
@@ -261,6 +264,43 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   full.insert_and_find(context.stream, first, first + capacity + 1, found_keys.begin(), found.begin());
   REQUIRE(insert_and_find_matches(capacity + 1, capacity, capacity));
 }
+
+#if _CCCL_HAS_EXCEPTIONS()
+C2H_TEST("fixed_capacity_set insert_and_find reports launch failures", "[container]")
+{
+  using key_type     = cuda::std::int32_t;
+  using probing_type = cudax::cuco::linear_probing<1, cuda::hash<key_type>>;
+  using set_type =
+    cudax::cuco::fixed_capacity_set<key_type,
+                                    cuda::std::dynamic_extent,
+                                    cuda::thread_scope_device,
+                                    cuda::std::equal_to<key_type>,
+                                    probing_type>;
+  using index_type = cuda::std::int64_t;
+
+  const test_context context{};
+  set_type set{context.stream, context.mr, cuda::std::size_t{16}, cudax::cuco::empty_key{key_type{-1}}};
+  context.stream.sync();
+
+  // Constant/discard iterators describe a large range without allocating it. Its
+  // grid exceeds the device limit but fits the unsigned launch dimension, so the
+  // driver rejects the launch before executing any input or output access.
+  const auto max_grid_x           = cuda::device_attributes::max_grid_dim_x(context.stream.device());
+  const index_type invalid_grid_x = static_cast<index_type>(max_grid_x) + 1;
+  REQUIRE(invalid_grid_x <= cuda::std::numeric_limits<unsigned>::max());
+  const index_type num_inputs =
+    invalid_grid_x * cudax::cuco::detail::__default_stride * cudax::cuco::detail::__default_block_size;
+  REQUIRE(
+    cudax::cuco::detail::__grid_size(num_inputs, set_type::cg_size) == static_cast<cuda::std::size_t>(invalid_grid_x));
+
+  const auto first   = cuda::constant_iterator<key_type, index_type>{key_type{0}};
+  const auto last    = first + num_inputs;
+  const auto discard = cuda::discard_iterator{};
+  REQUIRE_THROWS_AS(set.insert_and_find_async(context.stream, first, last, discard, discard), cuda::cuda_error);
+  REQUIRE_THROWS_AS(set.insert_and_find(context.stream, first, last, discard, discard), cuda::cuda_error);
+  REQUIRE_NOTHROW(set.insert_and_find(context.stream, first, first + 1, discard, discard));
+}
+#endif // _CCCL_HAS_EXCEPTIONS()
 
 struct insert_key
 {
