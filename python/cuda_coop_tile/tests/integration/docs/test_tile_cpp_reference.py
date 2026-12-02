@@ -39,6 +39,11 @@ _MACRO = re.compile(
     r"((?:.*\\\n)*.*\n)",
     re.MULTILINE,
 )
+# A helper in ``detail`` that checks an extent and has the extent's value.
+_EXTENT_CHECK = re.compile(
+    r"template <size_t (\w+)>\s*requires\(.*\)\s*"
+    r"inline constexpr size_t (\w+) = \1;"
+)
 
 
 def _public_header() -> str:
@@ -140,6 +145,19 @@ def _without_requires_clauses(text: str) -> str:
     return "".join(kept)
 
 
+def _without_extent_checks(text: str) -> str:
+    """Write each extent that a helper of the header checks as the extent.
+
+    ``detail::histogram_bin_count<Bins>`` has the value ``Bins`` when its
+    constraint holds, so the page shows ``ct::shape<Bins>``.
+    """
+    helpers = _EXTENT_CHECK.findall(_HEADER.read_text(encoding="utf-8"))
+    assert helpers
+    for _, name in helpers:
+        text = re.sub(rf"\bdetail::{name}<(\w+)>", r"\1", text)
+    return text
+
+
 def test_converted_entries_show_declarations_from_the_header() -> None:
     """A signature on the page is a whole declaration of the header.
 
@@ -149,10 +167,11 @@ def test_converted_entries_show_declarations_from_the_header() -> None:
     declares with the same parameters, defaults and enumerators.
     Covers the sections rewritten so far. A rewritten section carries the
     label ``tile-cpp-<family>`` under its ``-declarations`` label, and it
-    runs to the next family's label.
+    runs to the next family's label. An extent that a helper of the header
+    checks is compared as the extent itself.
     """
     page = _PAGE.read_text(encoding="utf-8")
-    public = _public_header()
+    public = _without_extent_checks(_public_header())
     header = re.sub(
         r"\[\[nodiscard\]\]|_CCCL_COOP_TILE_API|\binline\b",
         "",
@@ -253,3 +272,20 @@ def test_the_patterns_find_each_way_a_function_is_declared() -> None:
         _without_requires_clauses("a>requires(b<c&&(d||e()))f(g)requires(h)i")
         == "a>f(g)i"
     )
+
+
+def test_a_checked_extent_is_compared_as_the_extent() -> None:
+    names = {
+        name
+        for _, name in _EXTENT_CHECK.findall(
+            _HEADER.read_text(encoding="utf-8")
+        )
+    }
+    assert "histogram_bin_count" in names
+    shown = _without_extent_checks(
+        "ct::tile<int, ct::shape<detail::histogram_bin_count<Bins>>>"
+    )
+    assert shown == "ct::tile<int, ct::shape<Bins>>"
+    # A helper of another kind keeps its name.
+    kept = "detail::cpp_dtype_token_v<unsigned char>"
+    assert _without_extent_checks(kept) == kept

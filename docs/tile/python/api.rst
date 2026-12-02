@@ -118,7 +118,19 @@ share, and ``discontinuity_flag_heads`` those of the three flag functions.
 
 .. autofunction:: discontinuity_flag_heads_and_tails
 
-.. The Histogram section goes here.
+.. _tile-python-histogram:
+
+Histogram
+---------
+
+A histogram counts how many samples of a tile hold each value. The
+:doc:`Histogram page </tile/primitives/histogram>` shows one in an explorer
+and in a tested kernel. ``histogram`` has the rules that the two functions
+share.
+
+.. autofunction:: histogram
+
+.. autofunction:: histogram_256
 
 .. The Run-length decode section goes here.
 
