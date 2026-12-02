@@ -33,6 +33,7 @@ EXAMPLES = sorted(
 PRINTED = {
     "block_scan": "[[0, 0, 1, 3], [0, 256, 513, 771]]",
     "mma_topk": "Checked 8 scores and column indices for each of 16 rows.",
+    "scan": "[0, 0, 1, 3, 6, 10]",
 }
 
 
