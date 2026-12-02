@@ -87,14 +87,12 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
-    # TEMPORARY (nvcc parallelism experiment, round 3): cold builds with sccache on, 2 and 3 nvcc threads on every file.
+    # TEMPORARY (nvcc parallelism experiment, round 4): cold CUB builds with sccache on, 1 against 6 nvcc threads.
     # -DCCCL_EXP=J<ninja jobs>T<nvcc threads>[S<split-compile>][F][L<n>][C][R<n>] is read by ci/build_common.sh and CMakeLists.txt.
-    # C keeps sccache (cache bypassed), R<n> is a repeat. CTK 12.0 has 3 architectures, so 3 threads is the same as 6 there.
-    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '12.X', cxx: 'gcc14', cmake_options: ['-DCCCL_EXP=J31T2C', '-DCCCL_EXP=J31T2CR2', '-DCCCL_EXP=J31T3C', '-DCCCL_EXP=J31T3CR2'], environment: ['SCCACHE_RECACHE=1']}
-    - {jobs: ['build'], project: 'thrust', std: 17, ctk: '12.0', cxx: 'gcc7', cmake_options: ['-DCCCL_EXP=J31T2C', '-DCCCL_EXP=J31T2CR2'], environment: ['SCCACHE_RECACHE=1']}
-    - {jobs: ['build'], project: 'thrust', std: 20, ctk: '13.X', cxx: 'msvc2022', cmake_options: ['-DCCCL_EXP=J32T2C', '-DCCCL_EXP=J32T2CR2', '-DCCCL_EXP=J32T3C', '-DCCCL_EXP=J32T3CR2', '-DCCCL_EXP=J32T6CR3'], environment: ['SCCACHE_RECACHE=1']}
-    - {jobs: ['build'], project: 'libcudacxx', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T2C', '-DCCCL_EXP=J31T2CR2', '-DCCCL_EXP=J31T3C', '-DCCCL_EXP=J31T3CR2'], environment: ['SCCACHE_RECACHE=1']}
-    - {jobs: ['build'], project: 'cudax', std: 20, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T2C', '-DCCCL_EXP=J31T2CR2', '-DCCCL_EXP=J31T3C', '-DCCCL_EXP=J31T3CR2'], environment: ['SCCACHE_RECACHE=1']}
+    # C keeps sccache (cache bypassed), R<n> is a repeat. DeviceLaunch ran out of memory with -t=100 before PR 11160.
+    - {jobs: ['build_lid1', 'build_lid2', 'build_nolid'], project: 'cub', std: 23, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T1CR2', '-DCCCL_EXP=J31T6C', '-DCCCL_EXP=J31T6CR2'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build_lid0', 'build_nolid'], project: 'cub', std: 20, ctk: '12.X', cxx: 'gcc14', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T6C'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build_lid0', 'build_nolid'], project: 'cub', std: 20, ctk: '13.X', cxx: 'msvc2022', cmake_options: ['-DCCCL_EXP=J32T6C'], environment: ['SCCACHE_RECACHE=1']}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}
