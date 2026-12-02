@@ -61,10 +61,9 @@ Changing the width changes which element lands at each position.
 For 256 values and 128 threads, striped-to-blocked sends input 128 to
 output 1. With 256 threads, input 1 stays at output 1.
 :ref:`Workers <tile-concepts-workers>` on the Concepts page draws the
-128-thread case. The Exchange pages for
-:doc:`Python </tile/python/primitives/exchange_shuffle>` and
-:doc:`C++ </tile/cpp/primitives/exchange_shuffle>` give the permutation and
-its inverse.
+128-thread case. The
+:doc:`Exchange and shuffle page </tile/primitives/exchange_shuffle>` gives
+the permutation and its inverse.
 
 Does TopK return sorted results or resize the output?
 -----------------------------------------------------

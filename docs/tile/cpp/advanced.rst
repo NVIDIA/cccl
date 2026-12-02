@@ -32,7 +32,7 @@ the same width and undo one another:
    auto original = coop::exchange_blocked_to_striped(
      blocked, coop::exchange_policy<128>{});
 
-The :doc:`Exchange page <primitives/exchange_shuffle>` gives the permutation
+The :ref:`Exchange reference <tile-cpp-exchange-shuffle>` gives the permutation
 formulas. The :doc:`API reference </tile/cpp/api>` lists policies and their accepted
 algorithms, dtypes, and Exchange widths.
 

@@ -725,7 +725,182 @@ def tile_reference_topk(keys, k, largest, valid):
 
 # -- Exchange and shuffle -----------------------------------------------------
 
-# The exchange_shuffle model tests go here.
+
+def test_reference_exchange_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    values = [5, 2, 8, 1, 9, 3, 7, 4]
+    to_blocked = tile_reference.exchange_striped_to_blocked
+    to_striped = tile_reference.exchange_blocked_to_striped
+    # Two runs of four become four groups of two, and back.
+    assert to_blocked(values, block_threads=4) == [5, 9, 2, 3, 8, 7, 1, 4]
+    assert to_striped(values, block_threads=4) == [5, 8, 9, 7, 2, 1, 3, 4]
+    # Four runs of two.
+    assert to_blocked(values, block_threads=2) == [5, 8, 9, 7, 2, 1, 3, 4]
+    assert to_striped(values, block_threads=2) == [5, 9, 2, 3, 8, 7, 1, 4]
+    # One run as long as the tile changes nothing.
+    assert to_blocked(values, block_threads=8) == values
+    assert to_striped(values, block_threads=8) == values
+    for width in (1, 2, 4, 8):
+        blocked = to_blocked(values, block_threads=width)
+        assert to_striped(blocked, block_threads=width) == values
+        striped = to_striped(values, block_threads=width)
+        assert to_blocked(striped, block_threads=width) == values
+    for width in (0, 3, 16):
+        with pytest.raises(ValueError):
+            to_blocked(values, block_threads=width)
+        with pytest.raises(ValueError):
+            to_striped(values, block_threads=width)
+
+
+def test_reference_shuffle_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    values = [5, 2, 8, 1, 9, 3, 7, 4]
+    offset = tile_reference.shuffle_offset
+    rotate = tile_reference.shuffle_rotate
+    assert tile_reference.shuffle_up(values) == [5, 5, 2, 8, 1, 9, 3, 7]
+    assert tile_reference.shuffle_down(values) == [2, 8, 1, 9, 3, 7, 4, 4]
+    assert offset(values, distance=3) == [1, 9, 3, 7, 4, 3, 7, 4]
+    assert offset(values, distance=-3) == [5, 2, 8, 5, 2, 8, 1, 9]
+    assert offset(values, distance=7) == [4, 2, 8, 1, 9, 3, 7, 4]
+    assert offset(values, distance=-7) == [5, 2, 8, 1, 9, 3, 7, 5]
+    assert offset(values, distance=0) == values
+    assert offset(values) == tile_reference.shuffle_down(values)
+    assert offset(values, distance=-1) == tile_reference.shuffle_up(values)
+    assert rotate(values, distance=3) == [1, 9, 3, 7, 4, 5, 2, 8]
+    assert rotate(values, distance=7) == [4, 5, 2, 8, 1, 9, 3, 7]
+    assert rotate(values, distance=0) == values
+    assert rotate(values) == [2, 8, 1, 9, 3, 7, 4, 5]
+    for distance in (8, -8):
+        with pytest.raises(ValueError):
+            offset(values, distance=distance)
+    for distance in (8, -1):
+        with pytest.raises(ValueError):
+            rotate(values, distance=distance)
+
+
+def test_reference_exchange_shuffle_matches_recorded_kernel_results() -> None:
+    """The ends of what kernels returned for the values 0, 1, 2 and so on,
+    recorded when this test was written."""
+    from ...support import tile_reference
+
+    def ends(result, count):
+        return result[:count], result[-count:]
+
+    values = list(range(256))
+    to_blocked = tile_reference.exchange_striped_to_blocked
+    to_striped = tile_reference.exchange_blocked_to_striped
+    assert ends(to_blocked(values, block_threads=32), 4) == (
+        [0, 32, 64, 96],
+        [159, 191, 223, 255],
+    )
+    assert ends(to_striped(values, block_threads=32), 4) == (
+        [0, 8, 16, 24],
+        [231, 239, 247, 255],
+    )
+    assert ends(to_blocked(values, block_threads=64), 4) == (
+        [0, 64, 128, 192],
+        [63, 127, 191, 255],
+    )
+    assert ends(to_striped(values, block_threads=64), 4) == (
+        [0, 4, 8, 12],
+        [243, 247, 251, 255],
+    )
+    assert to_blocked(values, block_threads=128)[:6] == [0, 128, 1, 129, 2, 130]
+    assert to_blocked(values, block_threads=256) == values
+    assert ends(tile_reference.shuffle_up(values), 3) == (
+        [0, 0, 1],
+        [252, 253, 254],
+    )
+    assert ends(tile_reference.shuffle_down(values), 3) == (
+        [1, 2, 3],
+        [254, 255, 255],
+    )
+    offset = tile_reference.shuffle_offset
+    rotate = tile_reference.shuffle_rotate
+    assert ends(offset(values), 3) == ([1, 2, 3], [254, 255, 255])
+    assert ends(rotate(values), 3) == ([1, 2, 3], [254, 255, 0])
+    values = list(range(128))
+    assert ends(offset(values, distance=5), 3) == ([5, 6, 7], [125, 126, 127])
+    assert ends(offset(values, distance=127), 3) == (
+        [127, 1, 2],
+        [125, 126, 127],
+    )
+    assert ends(offset(values, distance=-127), 3) == ([0, 1, 2], [125, 126, 0])
+    assert ends(rotate(values, distance=3), 3) == ([3, 4, 5], [0, 1, 2])
+    assert ends(rotate(values, distance=127), 3) == (
+        [127, 0, 1],
+        [124, 125, 126],
+    )
+
+
+def test_exchange_shuffle_explorer_draws_what_the_model_returns() -> None:
+    """Each value, link and sentence of a case agrees with the model."""
+    from ...support import tile_reference
+
+    table = cases.exchange_shuffle_table()
+    values = cases.EXCHANGE_SHUFFLE_VALUES
+    drawn = cases.EXCHANGE_SHUFFLE_DRAWN
+    gap = drawn.index(None)
+    # The values are distinct, so a value names the one position it left.
+    assert sorted(set(values)) == sorted(values)
+    assert drawn[:gap] == list(range(gap))
+    assert drawn[gap + 1 :] == list(range(drawn[gap + 1], len(values)))
+    assert cases.EXCHANGE_SHUFFLE_GAP == f"{gap}..{drawn[gap + 1] - 1}"
+    addresses = [
+        cases.EXCHANGE_SHUFFLE_GAP if position is None else position
+        for position in drawn
+    ]
+    column = {position: index for index, position in enumerate(drawn)}
+    taken = re.compile(r"result\[(\d+)\] is (-?\d+), from values\[(\d+)\]")
+    for function in cases.EXCHANGE_SHUFFLE_FUNCTIONS:
+        model = getattr(tile_reference, function)
+        for settings in cases.settings_of(table, function):
+            options = cases._exchange_shuffle_options(settings)
+            expected = model(values, **options)
+            case = table["cases"][cases.case_key(function, settings)]
+            assert [row["addresses"] for row in case["rows"]] == [
+                addresses,
+                addresses,
+            ], settings
+            (frame,) = case["frames"]
+            for index, position in enumerate(drawn):
+                value = frame["cells"]["values"][index]
+                result = frame["cells"]["result"][index]
+                if position is None:
+                    assert value is None and result is None
+                    continue
+                source = values.index(expected[position])
+                assert result["v"] == expected[position], settings
+                # A value from a position that is not drawn comes from the gap.
+                assert result["f"] == ["values", column.get(source, gap)]
+                assert taken.match(result["e"]).groups() == (
+                    str(position),
+                    str(expected[position]),
+                    str(source),
+                ), result["e"]
+                assert value["v"] == values[position]
+                assert value["e"].startswith(
+                    f"values[{position}] is {values[position]}"
+                )
+                takers = [
+                    str(taker)
+                    for taker, item in enumerate(expected)
+                    if item == values[position]
+                ]
+                assert re.findall(r"result\[(\d+)\]", value["e"]) == takers
+            # Two drawn positions share a color. No row shows their values
+            # side by side.
+            for row in frame["cells"].values():
+                for left, right in zip(row, row[1:]):
+                    if left is None or right is None:
+                        continue
+                    assert (
+                        left["v"] == right["v"]
+                        or left["c"] != right["c"]
+                        or left["c"] == cases.EXCHANGE_SHUFFLE_NOT_DRAWN_COLOR
+                    ), (settings, left["v"], right["v"])
 
 
 # -- Adjacent difference and discontinuity ------------------------------------
