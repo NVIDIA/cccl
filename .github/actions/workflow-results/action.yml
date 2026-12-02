@@ -33,13 +33,40 @@ runs:
         name: workflow
         path: workflow/
 
-    - name: Download job artifacts
-      continue-on-error: true # A job whose artifact is not fetched has no success file and fails the check below.
+    - name: Count artifacts
+      id: artifacts
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
-        python3 "${GITHUB_ACTION_PATH}/download-job-artifacts.py"
+        gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=1" \
+          --jq '"count=\(.total_count)"' >> "${GITHUB_OUTPUT}"
+
+    - name: Download job artifacts
+      if: ${{ steps.artifacts.outputs.count <= 1000 }}
+      continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+      with:
+        path: jobs
+        pattern: zz_jobs-*
+        merge-multiple: true
+
+    - name: Download job artifacts (more than 1000)
+      if: ${{ steps.artifacts.outputs.count > 1000 }}
+      continue-on-error: true # This may fail if no jobs succeed. The checks below will catch this.
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash --noprofile --norc -euo pipefail {0}
+      run: |
+        artifact_dir=$(mktemp -d)
+        trap 'rm -rf "$artifact_dir"' EXIT
+
+        # actions/download-artifact lists at most 1000 artifacts; gh follows all pages, one download at a time.
+        gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+          --pattern 'zz_jobs-*' --dir "$artifact_dir"
+
+        mkdir -p jobs
+        mv "$artifact_dir"/zz_jobs-*/* jobs/
 
     - name: Fetch workflow job info
       if: ${{ inputs.github_token != ''}}
