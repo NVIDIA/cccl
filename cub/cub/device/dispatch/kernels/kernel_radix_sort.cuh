@@ -505,6 +505,16 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   __shared__ typename AgentT::TempStorage temp_storage;
   AgentT agent(temp_storage, d_bins_out, d_keys_in, num_items, start_bit, end_bit, decomposer);
   agent.Process();
+
+  // Without items, the agent does not wait for the kernel that clears the bins. Only a deferred number of items can
+  // be zero here. The next kernel only waits for this one, so wait here to keep it ordered after the clearing kernel.
+  if constexpr (!::cuda::std::is_same_v<KernelNumItemsT, OffsetT>)
+  {
+    if (num_items == 0)
+    {
+      _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+    }
+  }
 }
 
 template <typename PolicySelector, typename InitT0, typename InitT1>
@@ -559,6 +569,33 @@ template <typename PortionOffsetT, typename KernelNumItemsT, typename OffsetT>
   }
   return static_cast<PortionOffsetT>(
     (::cuda::std::min) (num_items - portion.portion_offset, static_cast<OffsetT>(portion.max_portion_num_items)));
+}
+
+//! Returns the start of a onesweep portion in an input buffer. For an immediate number of items, the host passes the
+//! start of the portion. For a deferred number of items, the host passes the start of the buffer, since it does not
+//! know whether the portion lies inside the buffer. Only a portion with items is known to do so.
+template <typename T, typename PortionOffsetT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const T*
+portion_begin_from_device(const T* const d_portion_in, PortionOffsetT, PortionOffsetT) noexcept
+{
+  return d_portion_in;
+}
+
+template <typename T, typename KernelNumItemsT, typename OffsetT, typename PortionOffsetT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const T* portion_begin_from_device(
+  const T* const d_in,
+  const deferred_portion_num_items<KernelNumItemsT, OffsetT, PortionOffsetT> portion,
+  const PortionOffsetT portion_num_items) noexcept
+{
+  // A keys-only sort passes a null pointer for the values, which must not be advanced
+  if constexpr (::cuda::std::is_same_v<T, NullType>)
+  {
+    return d_in;
+  }
+  else
+  {
+    return portion_num_items > 0 ? d_in + portion.portion_offset : d_in;
+  }
 }
 
 template <typename PolicySelector,
@@ -619,9 +656,9 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
     d_bins_out,
     d_bins_in,
     d_keys_out,
-    d_keys_in,
+    _CUB::detail::radix_sort::portion_begin_from_device(d_keys_in, kernel_num_items, num_items),
     d_values_out,
-    d_values_in,
+    _CUB::detail::radix_sort::portion_begin_from_device(d_values_in, kernel_num_items, num_items),
     num_items,
     current_bit,
     num_bits,
@@ -633,6 +670,9 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
   {
     if (agent.block_idx * AgentT::TILE_ITEMS >= num_items)
     {
+      // If all blocks are surplus, none of them reaches the wait for the kernel that clears the lookback entries. The
+      // next kernel only waits for this one, so wait here to keep it ordered after the clearing kernel.
+      _CCCL_PDL_GRID_DEPENDENCY_SYNC();
       return;
     }
   }
@@ -651,8 +691,9 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortCopyKernel(
   const KernelNumItemsT kernel_num_items)
 {
   const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
-  const OffsetT stride    = static_cast<OffsetT>(blockDim.x) * gridDim.x;
-  for (OffsetT idx = (static_cast<OffsetT>(blockIdx.x) * blockDim.x) + threadIdx.x; idx < num_items; idx += stride)
+  // A 32-bit index would wrap around when advancing past a number of items close to the largest 32-bit value
+  const size_t stride = static_cast<size_t>(blockDim.x) * gridDim.x;
+  for (size_t idx = (static_cast<size_t>(blockIdx.x) * blockDim.x) + threadIdx.x; idx < num_items; idx += stride)
   {
     d_keys_out[idx] = d_keys_in[idx];
     if constexpr (!::cuda::std::is_same_v<ValueT, NullType>)

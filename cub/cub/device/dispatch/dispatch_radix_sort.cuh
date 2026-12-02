@@ -44,6 +44,7 @@
 #include <cuda/__argument/argument.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
+#include <cuda/__numeric/mul_overflow.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
@@ -51,6 +52,7 @@
 #include <cuda/std/__type_traits/is_empty.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 
 // TODO(bgruber): included for backward compatibility, remove in CCCL 4.0
 #include <cub/device/dispatch/dispatch_segmented_radix_sort.cuh> // IWYU pragma: export
@@ -1826,19 +1828,36 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     const PortionOffsetT max_num_blocks = ::cuda::ceil_div(
       static_cast<int>((::cuda::std::min) (num_items, static_cast<OffsetT>(portion_size))), onesweep_tile_items);
 
-    const size_t value_size         = keys_only ? 0 : kernel_source.ValueSize();
+    const size_t value_size = keys_only ? 0 : kernel_source.ValueSize();
+
+    // The upper bound of a deferred number of items is not backed by an input of that size, so it can be large enough
+    // for the sizes that depend on it to overflow. Limiting each of those sizes keeps their sum representable too.
+    constexpr size_t max_allocation_size = (::cuda::std::numeric_limits<size_t>::max)() / 8;
+    bool are_sizes_representable         = true;
+    const auto checked_mul               = [&](size_t lhs, size_t rhs) -> size_t {
+      const auto product      = ::cuda::mul_overflow(lhs, rhs);
+      are_sizes_representable = are_sizes_representable && !product.overflow && product.value <= max_allocation_size;
+      return product.value;
+    };
+    const size_t num_counters    = checked_mul(static_cast<size_t>(num_portions), static_cast<size_t>(num_passes));
+    const size_t num_extra_items = can_overwrite_source_buffer || num_passes <= 1 ? 0 : static_cast<size_t>(num_items);
+
     const size_t allocation_sizes[] = {
       // bins
-      num_portions * num_passes * radix_digits * sizeof(OffsetT),
+      checked_mul(checked_mul(num_counters, static_cast<size_t>(radix_digits)), sizeof(OffsetT)),
       // lookback
       max_num_blocks * radix_digits * sizeof(AtomicOffsetT),
       // extra key buffer
-      can_overwrite_source_buffer || num_passes <= 1 ? 0 : num_items * kernel_source.KeySize(),
+      checked_mul(num_extra_items, kernel_source.KeySize()),
       // extra value buffer
-      can_overwrite_source_buffer || num_passes <= 1 ? 0 : num_items * value_size,
+      checked_mul(num_extra_items, value_size),
       // counters
-      num_portions * num_passes * sizeof(AtomicOffsetT),
+      checked_mul(num_counters, sizeof(AtomicOffsetT)),
     };
+    if (!are_sizes_representable)
+    {
+      return CubDebug(cudaErrorInvalidValue);
+    }
     constexpr int num_allocations      = sizeof(allocation_sizes) / sizeof(allocation_sizes[0]);
     void* allocations[num_allocations] = {};
     if (const auto error = _CUB::detail::alias_temporaries<num_allocations>(
@@ -2003,7 +2022,8 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
         auto onesweep_kernel = kernel_source.RadixSortOnesweepKernel();
 
         // With a deferred number of items, portion_num_items and num_blocks are upper bounds. The kernel computes the
-        // number of items in this portion and returns early from the blocks beyond it.
+        // number of items in this portion and returns early from the blocks beyond it. The portion may lie past the
+        // end of the input, so the kernel also advances the input pointers to the portion if it has items.
         const auto kernel_portion_num_items = [&] {
           if constexpr (is_num_items_deferred)
           {
@@ -2013,6 +2033,16 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
           else
           {
             return portion_num_items;
+          }
+        }();
+        const OffsetT input_offset = [&]() -> OffsetT {
+          if constexpr (is_num_items_deferred)
+          {
+            return 0;
+          }
+          else
+          {
+            return portion * portion_size;
           }
         }();
 
@@ -2025,9 +2055,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                   portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * radix_digits : nullptr,
                   d_bins + (portion * num_passes + pass) * radix_digits,
                   d_keys.Alternate(),
-                  kernel_source.AdvanceKeys(d_keys.Current(), portion * portion_size),
+                  kernel_source.AdvanceKeys(d_keys.Current(), input_offset),
                   d_values.Alternate(),
-                  kernel_source.AdvanceValues(d_values.Current(), portion * portion_size),
+                  kernel_source.AdvanceValues(d_values.Current(), input_offset),
                   kernel_portion_num_items,
                   current_bit,
                   num_bits,
@@ -2101,7 +2131,8 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // The upsweep and downsweep kernels split the items evenly among their blocks on the host, which requires the
-    // number of items. Only onesweep supports a deferred number of items.
+    // number of items. Only onesweep supports a deferred number of items. The policy is checked at compile time, so
+    // it is also rejected if the upper bound takes the single-tile path above.
     if constexpr (is_num_items_deferred)
     {
       static_assert(PolicyGetter{}().algorithm == RadixSortAlgorithm::onesweep,
@@ -2172,7 +2203,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   // The temporary storage and the grids are sized on the host, which cannot read a deferred number of items
   static_assert(!::cuda::args::__is_deferred_v<NumItemsT> || ::cuda::args::__traits<NumItemsT>::has_bounds,
                 "cub::DeviceRadixSort requires an upper bound for a deferred num_items, for example: "
-                "cuda::args::deferred{d_num_items, cuda::args::bounds(0, max_num_items)}");
+                "cuda::args::deferred{d_num_items, cuda::args::bounds(min_num_items, max_num_items)}");
 
   experimental::DeviceDescription description;
 

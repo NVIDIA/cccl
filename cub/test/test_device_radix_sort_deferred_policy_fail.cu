@@ -14,7 +14,9 @@ struct multi_pass_policy_selector
   {
     auto policy =
       cub::detail::radix_sort::policy_selector_from_types<int, cub::NullType, cuda::std::uint32_t, true>{}(cc);
+    _CCCL_SUPPRESS_DEPRECATED_PUSH
     policy.algorithm = cub::RadixSortAlgorithm::multi_pass;
+    _CCCL_SUPPRESS_DEPRECATED_POP
     return policy;
   }
 };

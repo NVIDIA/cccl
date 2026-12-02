@@ -166,11 +166,15 @@ inline constexpr bool __can_use_radix_sort =
 //!
 //! Since the problem size is not available to the host, a deferred problem size must carry an upper bound, supplied at
 //! compile time through ``cuda::args::bounds<0, max_num_items>()`` or at run time through
-//! ``cuda::args::bounds(0, max_num_items)``. A deferred problem size without bounds is rejected at compile time.
-//! Temporary storage, grid dimensions, and the updates of ``DoubleBuffer`` selectors are derived from the upper bound,
-//! exactly as if it was the problem size. The sorting kernels read the actual problem size and return early from the
-//! thread blocks that are not needed, so a tight upper bound avoids launching surplus thread blocks. The actual
-//! problem size must not exceed the upper bound.
+//! ``cuda::args::bounds(min_num_items, max_num_items)``, whose arguments must have the same type. A deferred problem
+//! size without bounds is rejected at compile time. Temporary storage, grid dimensions, and the updates of
+//! ``DoubleBuffer`` selectors are derived from the upper bound. The temporary storage size and the selector updates
+//! are the same as for an immediate problem size equal to the upper bound that is sorted with the same algorithm.
+//! Query the temporary storage size with the same deferred argument that the sort uses. The sorting kernels read the
+//! actual problem size and return early from the thread blocks that are not needed, so a tight upper bound avoids
+//! launching surplus thread blocks. The actual problem size must not exceed the upper bound. Otherwise, the behavior
+//! is undefined. If the upper bound is so large that the temporary storage size cannot be represented,
+//! ``cudaErrorInvalidValue`` is returned.
 //!
 //! The problem size is read in stream order by the sorting kernels. Work that produces the count in the same stream
 //! is ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source
@@ -181,9 +185,10 @@ inline constexpr bool __can_use_radix_sort =
 //! Sorts with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph, as long as it stays within the bounds.
 //!
-//! A deferred problem size requires the Onesweep algorithm, unless the upper bound fits a single tile. Default tuning
-//! selects Onesweep automatically. A custom tuning policy must select ``cub::RadixSortAlgorithm::onesweep``;
-//! selecting another algorithm with a deferred problem size is rejected at compile time.
+//! A deferred problem size requires the Onesweep algorithm. Default tuning selects Onesweep automatically. A custom
+//! tuning policy must select ``cub::RadixSortAlgorithm::onesweep``; a policy selecting another algorithm is rejected
+//! at compile time, regardless of the upper bound. If the upper bound fits a single tile, the single-tile kernel
+//! sorts the items, as it does for an immediate problem size.
 //!
 //! Performance
 //! --------------------------------------------------
