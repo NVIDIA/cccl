@@ -40,9 +40,13 @@ CPP = {
 }
 
 # Text on a page under docs/tile that shows what a program printed. The Scan
-# page gives the numbers of the Scan programs in prose.
+# and Reduce pages give the first numbers of their programs in prose.
 QUOTED = [
     ("python/index.rst", PYTHON["block_scan"]),
     ("cpp/index.rst", CPP["block_scan"]),
     ("primitives/scan.rst", "``" + PYTHON["scan"].strip("[]") + "``"),
+    (
+        "primitives/reduce.rst",
+        "``" + PYTHON["reduce"].partition("]")[0].strip("[") + "``",
+    ),
 ]

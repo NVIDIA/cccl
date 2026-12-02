@@ -157,3 +157,222 @@ __tile_global__ void scan_calls(const int* source, int* results)
     output.store(result, 33);
   }
 }
+
+// Store a tile of any shape at the start of an array.
+template <typename T, typename Shape>
+__tile__ void store_flat(ct::tile<T, Shape> value, T* output)
+{
+  using flat = ct::shape<ct::tile_size_v<ct::tile<T, Shape>>>;
+  auto view  = ct::partition_view{ct::tensor_span{output, flat{}}, flat{}};
+  view.store(ct::reshape(value, flat{}), 0);
+}
+
+// The calls of the Reduce explorer, on a tile of 8 int and on the
+// same values as a matrix of 2 rows. Each result has the shape the
+// explorer states.
+__tile_global__ void reduce_calls(const int* source, int* results)
+{
+  auto source_span  = ct::tensor_span{source, ct::shape<8>{}};
+  const auto values = ct::partition_view{source_span, ct::shape<8>{}}.load(0);
+  const auto matrix = ct::reshape(values, ct::shape<2, 4>{});
+  {
+    auto result = coop::sum<0>(values);
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1>>>);
+    store_flat(result, results + 0);
+  }
+  {
+    auto result = coop::sum(values);
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<8>>>);
+    store_flat(result, results + 8);
+  }
+  {
+    auto result = coop::sum<0>(coop::sum<1>(matrix));
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 1>>>);
+    store_flat(result, results + 16);
+  }
+  {
+    auto result = ct::broadcast(coop::sum<0>(coop::sum<1>(matrix)), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 24);
+  }
+  {
+    auto result = coop::sum<0>(matrix);
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 4>>>);
+    store_flat(result, results + 32);
+  }
+  {
+    auto result = ct::broadcast(coop::sum<0>(matrix), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 40);
+  }
+  {
+    auto result = coop::sum<1>(matrix);
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 1>>>);
+    store_flat(result, results + 48);
+  }
+  {
+    auto result = ct::broadcast(coop::sum<1>(matrix), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 56);
+  }
+  {
+    auto result = coop::reduce<0>(values, cuda::std::plus<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1>>>);
+    store_flat(result, results + 64);
+  }
+  {
+    auto result = coop::reduce(values, cuda::std::plus<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<8>>>);
+    store_flat(result, results + 72);
+  }
+  {
+    auto result = coop::reduce<0>(coop::reduce<1>(matrix, cuda::std::plus<>{}), cuda::std::plus<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 1>>>);
+    store_flat(result, results + 80);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(coop::reduce<1>(matrix, cuda::std::plus<>{}), cuda::std::plus<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 88);
+  }
+  {
+    auto result = coop::reduce<0>(matrix, cuda::std::plus<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 4>>>);
+    store_flat(result, results + 96);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(matrix, cuda::std::plus<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 104);
+  }
+  {
+    auto result = coop::reduce<1>(matrix, cuda::std::plus<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 1>>>);
+    store_flat(result, results + 112);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<1>(matrix, cuda::std::plus<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 120);
+  }
+  {
+    auto result = coop::reduce<0>(values, cuda::std::multiplies<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1>>>);
+    store_flat(result, results + 128);
+  }
+  {
+    auto result = coop::reduce(values, cuda::std::multiplies<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<8>>>);
+    store_flat(result, results + 136);
+  }
+  {
+    auto result = coop::reduce<0>(coop::reduce<1>(matrix, cuda::std::multiplies<>{}), cuda::std::multiplies<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 1>>>);
+    store_flat(result, results + 144);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(coop::reduce<1>(matrix, cuda::std::multiplies<>{}), cuda::std::multiplies<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 152);
+  }
+  {
+    auto result = coop::reduce<0>(matrix, cuda::std::multiplies<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 4>>>);
+    store_flat(result, results + 160);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(matrix, cuda::std::multiplies<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 168);
+  }
+  {
+    auto result = coop::reduce<1>(matrix, cuda::std::multiplies<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 1>>>);
+    store_flat(result, results + 176);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<1>(matrix, cuda::std::multiplies<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 184);
+  }
+  {
+    auto result = coop::reduce<0>(values, cuda::minimum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1>>>);
+    store_flat(result, results + 192);
+  }
+  {
+    auto result = coop::reduce(values, cuda::minimum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<8>>>);
+    store_flat(result, results + 200);
+  }
+  {
+    auto result = coop::reduce<0>(coop::reduce<1>(matrix, cuda::minimum<>{}), cuda::minimum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 1>>>);
+    store_flat(result, results + 208);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(coop::reduce<1>(matrix, cuda::minimum<>{}), cuda::minimum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 216);
+  }
+  {
+    auto result = coop::reduce<0>(matrix, cuda::minimum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 4>>>);
+    store_flat(result, results + 224);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(matrix, cuda::minimum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 232);
+  }
+  {
+    auto result = coop::reduce<1>(matrix, cuda::minimum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 1>>>);
+    store_flat(result, results + 240);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<1>(matrix, cuda::minimum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 248);
+  }
+  {
+    auto result = coop::reduce<0>(values, cuda::maximum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1>>>);
+    store_flat(result, results + 256);
+  }
+  {
+    auto result = coop::reduce(values, cuda::maximum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<8>>>);
+    store_flat(result, results + 264);
+  }
+  {
+    auto result = coop::reduce<0>(coop::reduce<1>(matrix, cuda::maximum<>{}), cuda::maximum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 1>>>);
+    store_flat(result, results + 272);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(coop::reduce<1>(matrix, cuda::maximum<>{}), cuda::maximum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 280);
+  }
+  {
+    auto result = coop::reduce<0>(matrix, cuda::maximum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<1, 4>>>);
+    store_flat(result, results + 288);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<0>(matrix, cuda::maximum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 296);
+  }
+  {
+    auto result = coop::reduce<1>(matrix, cuda::maximum<>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 1>>>);
+    store_flat(result, results + 304);
+  }
+  {
+    auto result = ct::broadcast(coop::reduce<1>(matrix, cuda::maximum<>{}), ct::shape<2, 4>{});
+    static_assert(::cuda::std::is_same_v<decltype(result), ct::tile<int, ct::shape<2, 4>>>);
+    store_flat(result, results + 312);
+  }
+}

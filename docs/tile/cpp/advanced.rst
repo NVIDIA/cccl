@@ -89,5 +89,5 @@ such as ``cuda::std::multiplies<>{}`` uses that type. See the
 shape-one Tile controls.
 
 For a native Tile and cooperative reduction side by side, see
-:doc:`primitives/reduce`. For a complete kernel that returns decoded values
+:doc:`/tile/primitives/reduce`. For a complete kernel that returns decoded values
 together with positions within each run, see :doc:`primitives/run_length_decode`.

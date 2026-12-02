@@ -11,7 +11,7 @@ primitives are called the same way, on a tile the kernel has loaded.
 Using other primitives
 ----------------------
 
-For a one-dimensional Tile, :doc:`sum(input) <primitives/reduce>` returns
+For a one-dimensional Tile, :ref:`sum(input) <tile-cpp-reduce>` returns
 the total at every input position. The axis overload ``sum<Axis>(input)``
 returns a Tile of the same rank with extent one on that axis. A
 :doc:`histogram <primitives/histogram>` returns one counter per bin. A

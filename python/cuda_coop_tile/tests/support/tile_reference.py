@@ -12,6 +12,8 @@ overflow and floating-point rounding are outside it.
 
 from __future__ import annotations
 
+import functools
+import itertools
 import operator
 from collections.abc import Callable, Sequence
 
@@ -57,3 +59,72 @@ def scan(
             result.append(running)
             running = combine(running, value)
     return result
+
+
+REDUCE_OPERATIONS = SCAN_OPERATIONS
+
+
+def reduce(
+    values: Sequence[Number],
+    shape: tuple[int, ...],
+    *,
+    axis: int | tuple[int, ...] | None = None,
+    keepdims: bool = False,
+    broadcast: bool = False,
+    binary_op: str = "+",
+) -> tuple[list[Number], tuple[int, ...]]:
+    """Return the values and the shape of a Python ``sum`` or ``reduce``.
+
+    ``values`` holds a tile of ``shape`` in row-major order, and so does the
+    result. ``axis`` is ``None`` for every axis, one axis or a tuple of axes,
+    and a negative axis counts from the last. The result drops the reduced
+    axes, keeps them with extent one for ``keepdims``, or repeats each result
+    along them for ``broadcast``.
+    """
+    rank = len(shape)
+    if axis is None:
+        axes = tuple(range(rank))
+    else:
+        listed = (axis,) if isinstance(axis, int) else tuple(axis)
+        axes = tuple(one % rank for one in listed)
+    combine = REDUCE_OPERATIONS[binary_op]
+
+    def kept(index: tuple[int, ...]) -> tuple[int, ...]:
+        return tuple(i for d, i in enumerate(index) if d not in axes)
+
+    groups: dict[tuple[int, ...], list[Number]] = {}
+    for value, index in zip(values, itertools.product(*map(range, shape))):
+        groups.setdefault(kept(index), []).append(value)
+    reduced = {
+        key: functools.reduce(combine, group) for key, group in groups.items()
+    }
+    if broadcast:
+        indices = itertools.product(*map(range, shape))
+        return [reduced[kept(index)] for index in indices], tuple(shape)
+    result_shape = tuple(
+        1 if d in axes else extent
+        for d, extent in enumerate(shape)
+        if keepdims or d not in axes
+    )
+    remaining = [extent for d, extent in enumerate(shape) if d not in axes]
+    keys = itertools.product(*map(range, remaining))
+    return [reduced[key] for key in keys], result_shape
+
+
+def topk(
+    keys: Sequence[Number],
+    *,
+    k: int,
+    largest: bool,
+    valid_items: int | None = None,
+) -> list[Number]:
+    """Return the keys a TopK selects, as a sorted list.
+
+    Only the first ``valid_items`` keys take part. The result has
+    ``min(k, valid_items)`` keys. The primitive may return them in any order,
+    and among equal keys at the cutoff it may pick any of the positions, so
+    a kernel's defined prefix is compared with this list after sorting.
+    """
+    valid = len(keys) if valid_items is None else valid_items
+    ordered = sorted(keys[:valid], reverse=largest)
+    return sorted(ordered[: min(k, valid)])

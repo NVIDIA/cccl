@@ -31,7 +31,7 @@ Use ``keepdims=True`` to keep shape ``(8, 1)`` for row-wise broadcasting.
 For example,
 ``matrix - coop.reduce(matrix, axis=1, keepdims=True, binary_op="min")``
 subtracts each row's minimum from that row. See the
-:doc:`reduction reference <primitives/reduce>` for the supported shapes.
+:ref:`Reduce reference <tile-python-reduce>` for the shape of every result.
 
 **Selected keys and their original positions.** Pass a tile of column indices
 alongside the keys to :py:func:`cuda.coop.tile.topk_max_pairs`. Read the

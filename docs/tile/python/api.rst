@@ -27,7 +27,6 @@ primitives, see :doc:`host_api`.
 .. toctree::
    :hidden:
 
-   primitives/reduce
    primitives/exchange_shuffle
    primitives/adjacent_discontinuity
    primitives/histogram
@@ -85,3 +84,17 @@ and the four other functions make some of the choices for you:
 .. autofunction:: exclusive_sum
 
 .. autofunction:: inclusive_sum
+
+.. _tile-python-reduce:
+
+Reduce
+------
+
+A reduction combines the values of a tile into one result, or into one result
+for each row. The :doc:`Reduce page </tile/primitives/reduce>` shows one in
+an explorer and in a tested kernel. ``sum`` adds, and ``reduce`` takes the
+operation as an argument.
+
+.. autofunction:: reduce
+
+.. autofunction:: sum

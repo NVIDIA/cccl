@@ -74,9 +74,10 @@ def _default_case(table: dict) -> dict:
     function = table["default_function"]
     settings = {}
     for control in table["controls"]:
-        if not cases._shown(control, function):
+        if not cases._shown(control, function, settings):
             continue
-        values = [c["value"] for c in cases._choices(control, function)]
+        offered = cases._choices(control, function, settings)
+        values = [choice["value"] for choice in offered]
         default = control["default"]
         settings[control["id"]] = default if default in values else values[0]
     return table["cases"][cases.case_key(function, settings)]
@@ -119,16 +120,25 @@ def _api_parameters() -> dict[str, set[str]]:
     }
 
 
-def _scan_operations() -> set[str]:
-    """The operation names a scan accepts."""
-    source = PACKAGE_ROOT / "cuda" / "coop" / "tile" / "_block" / "scan.py"
+# The keyword that names an operation, and where the package lists the
+# names it accepts.
+_OPERATION_TABLES = {
+    "scan_op": ("scan.py", "_SCAN_OP_TO_KIND"),
+    "binary_op": ("reduce.py", "_BINARY_OP_TO_KIND"),
+}
+
+
+def _operations(keyword: str) -> set[str]:
+    """The operation names that ``keyword`` accepts."""
+    module, name = _OPERATION_TABLES[keyword]
+    source = PACKAGE_ROOT / "cuda" / "coop" / "tile" / "_block" / module
     for node in ast.parse(source.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "_SCAN_OP_TO_KIND"
+            isinstance(target, ast.Name) and target.id == name
             for target in node.targets
         ):
             return set(ast.literal_eval(node.value)) - {None}
-    raise AssertionError("_SCAN_OP_TO_KIND not found")
+    raise AssertionError(f"{name} not found")
 
 
 def _keyword_values(statement: str) -> dict[str, object]:
@@ -264,6 +274,23 @@ def test_control_defaults_are_choices(family: str) -> None:
 
 
 @pytest.mark.parametrize("family", _FAMILIES)
+def test_a_control_that_follows_another_follows_an_earlier_one(
+    family: str,
+) -> None:
+    """``by`` names an earlier control, with choices for each of its values."""
+    earlier: dict[str, set[str]] = {}
+    for control in _table(family)["controls"]:
+        choices = control["choices"]
+        if "by" in control:
+            assert control["by"] in earlier, control["id"]
+            assert choices.keys() == earlier[control["by"]], control["id"]
+        lists = [choices] if isinstance(choices, list) else choices.values()
+        earlier[control["id"]] = {
+            choice["value"] for listed in lists for choice in listed
+        }
+
+
+@pytest.mark.parametrize("family", _FAMILIES)
 def test_explorer_text_describes_values_not_workers(family: str) -> None:
     found = sorted(
         {
@@ -292,9 +319,11 @@ def test_every_call_line_is_a_real_call(family: str) -> None:
         name, keywords = _call_shape(python)
         assert name == function, key
         assert set(keywords) <= parameters[function], key
-        operation = _keyword_values(python).get("scan_op")
-        assert operation is None or operation in _scan_operations(), key
-        assert f"coop::{function}(" in cpp, key
+        passed = _keyword_values(python)
+        for keyword in _OPERATION_TABLES.keys() & passed.keys():
+            assert passed[keyword] in _operations(keyword), key
+        # A C++ call may name an axis: coop::sum<1>(matrix).
+        assert re.search(rf"\bcoop::{function}[(<]", cpp), key
 
 
 def test_cpp_calls_are_generated_and_compiled() -> None:
@@ -396,3 +425,43 @@ def test_reference_scan_matches_hand_computed_values() -> None:
     ]
     with pytest.raises(ValueError):
         tile_reference.scan(values, inclusive=False, scan_op="max")
+
+
+def test_reference_reduce_matches_hand_computed_values() -> None:
+    from ...support import tile_reference
+
+    values = [2, 1, 3, 2, 4, 1, 2, 3]
+    reduce = tile_reference.reduce
+    assert reduce(values, (8,)) == ([18], ())
+    assert reduce(values, (8,), axis=0, keepdims=True) == ([18], (1,))
+    assert reduce(values, (8,), broadcast=True) == ([18] * 8, (8,))
+    assert reduce(values, (2, 4)) == ([18], ())
+    assert reduce(values, (2, 4), keepdims=True) == ([18], (1, 1))
+    assert reduce(values, (2, 4), axis=1) == ([8, 10], (2,))
+    assert reduce(values, (2, 4), axis=-1, keepdims=True) == (
+        [8, 10],
+        (2, 1),
+    )
+    assert reduce(values, (2, 4), axis=0) == ([6, 2, 5, 5], (4,))
+    assert reduce(values, (2, 4), axis=0, keepdims=True) == (
+        [6, 2, 5, 5],
+        (1, 4),
+    )
+    assert reduce(values, (2, 4), axis=(0, 1), keepdims=True) == (
+        [18],
+        (1, 1),
+    )
+    assert reduce(values, (2, 4), axis=1, broadcast=True) == (
+        [8, 8, 8, 8, 10, 10, 10, 10],
+        (2, 4),
+    )
+    assert reduce(values, (2, 4), axis=0, broadcast=True) == (
+        [6, 2, 5, 5, 6, 2, 5, 5],
+        (2, 4),
+    )
+    assert reduce(values, (2, 4), axis=1, binary_op="min") == ([1, 1], (2,))
+    assert reduce(values, (2, 4), axis=1, binary_op="max") == ([3, 4], (2,))
+    assert reduce(values, (2, 4), axis=0, binary_op="*") == (
+        [8, 1, 6, 6],
+        (4,),
+    )
