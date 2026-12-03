@@ -677,13 +677,19 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  */
 
 /*
- * The argument of expm1, log, log2, log10, log1p, sinh, tanh, asinh, acosh and atanh. Their
- * kernels take the size of the argument, and with it the domain test, the table entry and the
- * tiny-argument result f(x) = x, from the high limb alone. A low-accuracy operation can leave
- * a pair whose high limb does not carry it: (2^24, 0.25) - 2^24 is (0, 0.25), whose logarithm
- * would be -inf. At fpmp2_accuracy::low a pair with |lo| > 2^-20 |hi| is therefore
- * renormalized first, for both limb types. A normalized pair, a zero of either sign and a limb
- * that is not finite pass through unchanged; the other levels keep their operands normalized.
+ * The argument of expm1, log, log2, log10 and log1p, and of the fp32mp2 sinh, tanh, asinh, acosh
+ * and atanh. Their kernels take the size of the argument, and with it the domain test, the table
+ * entry and the tiny-argument result f(x) = x, from the high limb alone. A low-accuracy operation
+ * can leave a pair whose high limb does not carry it: (2^24, 0.25) - 2^24 is (0, 0.25), whose
+ * logarithm would be -inf. At fpmp2_accuracy::low such a pair is therefore renormalized first.
+ * A normalized pair, a zero of either sign and a limb that is not finite pass through unchanged;
+ * the other levels keep their operands normalized.
+ *
+ * fp32mp2 renormalizes a pair with |lo| > 2^-20 |hi|, which lets a few bits of overlap through.
+ * fp64mp2 renormalizes every pair that is not normalized, and tests for it on the exponent
+ * fields: in a normalized pair that of lo is 53 or more below that of hi, and it is exactly 53
+ * below only for |lo| at half an ulp of hi. An FP64 comparison costs as much as an FP64
+ * multiplication on a GPU with a reduced FP64 rate.
  *
  * exp, exp2, exp10 and cosh need no such step: they take the size of the argument (cosh also its
  * sign) and the multiple of their reduction from x_hi + x_lo and add the limbs without assuming
@@ -698,24 +704,60 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
   *__x_lo = __x.lo();
   if constexpr (_TypeAcc == fpmp2_accuracy::low)
   {
-    const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
-    if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi())
-        && __abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
+    if constexpr (__fpmp2_is_fp32_v<_FpType>)
     {
-      *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+      const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
+      if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi())
+          && __abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
+      {
+        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+      }
+    }
+    else
+    {
+      // The limbs with the sign shifted out, and their exponent fields
+      const uint64_t __hi_bits = ::cuda::std::bit_cast<uint64_t>(__x.hi()) << 1;
+      const uint64_t __lo_bits = ::cuda::std::bit_cast<uint64_t>(__x.lo()) << 1;
+      const int __hi_exp       = static_cast<int>(__hi_bits >> 53);
+      const int __lo_exp       = static_cast<int>(__lo_bits >> 53);
+      if (__lo_bits != 0 && __hi_exp - __lo_exp <= 53 && __hi_exp != 0x7FF && __lo_exp != 0x7FF)
+      {
+        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+      }
     }
   }
 }
 
 /*
- * The argument of sin, cos, tan, sincos, sinpi, cospi, sincospi, asin, acos and atan. Their
- * kernels read the size of the argument from its high limb too, but those of fp32mp2 are too
- * short for the test above: at fpmp2_accuracy::low an argument with a zero high limb over a
- * nonzero low limb, which a cancellation leaves, is taken for its low limb, without a branch.
- * A zero keeps its sign. The fp32mp2 atan2 does the same for its operands at every level. The
- * fp64mp2 kernels are long enough for the test above, so their arguments and the operands of
- * atan2 go through __fpmp2_math_arg instead. For rhypot and the norms see __fpmp2_norm_arg.
- * sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high limb alone.
+ * The argument of sinh, tanh, asinh, acosh and atanh. fp32mp2 has kernels for them and takes the
+ * step above. The fp64mp2 functions add the limbs of their argument and evaluate the sum, in
+ * whatever order the limbs are, so they take the argument as it is.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_math_arg_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    ::cuda::__fpmp2_math_arg(__x, __x_hi, __x_lo);
+  }
+  else
+  {
+    *__x_hi = __x.hi();
+    *__x_lo = __x.lo();
+  }
+}
+
+/*
+ * The argument of sin, cos, tan, sincos, asin, acos and atan, and of the fp32mp2 sinpi, cospi
+ * and sincospi. Their kernels read the size of the argument from its high limb too, but those
+ * of fp32mp2 are too short for the test above: at fpmp2_accuracy::low an argument with a zero
+ * high limb over a nonzero low limb, which a cancellation leaves, is taken for its low limb,
+ * without a branch. A zero keeps its sign. The fp32mp2 atan2 does the same for its operands at
+ * every level. The fp64mp2 kernels are long enough for the test above, so their arguments and
+ * the operands of atan2 go through __fpmp2_math_arg instead. For rhypot and the norms see
+ * __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high
+ * limb alone.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -735,6 +777,25 @@ __fpmp2_math_arg_zero_high(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi,
   else
   {
     ::cuda::__fpmp2_math_arg(__x, __x_hi, __x_lo);
+  }
+}
+
+/*
+ * The argument of sinpi, cospi and sincospi: the step above for fp32mp2. The fp64mp2 functions
+ * add the limbs of their argument, as the hyperbolic ones do, and take it as it is.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_math_arg_zero_high_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    ::cuda::__fpmp2_math_arg_zero_high(__x, __x_hi, __x_lo);
+  }
+  else
+  {
+    *__x_hi = __x.hi();
+    *__x_lo = __x.lo();
   }
 }
 
@@ -976,7 +1037,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> sinh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo, __res_hi, __res_lo;
-  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_fp32(__x, &__x_hi, &__x_lo);
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
     ::cuda::__fpmp2_high_sinh(__x_hi, __x_lo, &__res_hi, &__res_lo);
@@ -1000,7 +1061,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> tanh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo, __res_hi, __res_lo;
-  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_fp32(__x, &__x_hi, &__x_lo);
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
     ::cuda::__fpmp2_high_tanh(__x_hi, __x_lo, &__res_hi, &__res_lo);
@@ -1076,7 +1137,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> acosh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo, __res_hi, __res_lo;
-  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_fp32(__x, &__x_hi, &__x_lo);
   ::cuda::__fpmp2_acosh(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
@@ -1085,7 +1146,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> asinh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo, __res_hi, __res_lo;
-  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_fp32(__x, &__x_hi, &__x_lo);
   ::cuda::__fpmp2_asinh(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
@@ -1094,7 +1155,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> atanh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo, __res_hi, __res_lo;
-  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_fp32(__x, &__x_hi, &__x_lo);
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
     ::cuda::__fpmp2_high_atanh(__x_hi, __x_lo, &__res_hi, &__res_lo);
@@ -1314,7 +1375,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> sinpi(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo;
-  ::cuda::__fpmp2_math_arg_zero_high(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_zero_high_fp32(__x, &__x_hi, &__x_lo);
   _FpType __res_hi, __res_lo;
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
@@ -1331,7 +1392,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> cospi(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
   _FpType __x_hi, __x_lo;
-  ::cuda::__fpmp2_math_arg_zero_high(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_zero_high_fp32(__x, &__x_hi, &__x_lo);
   _FpType __res_hi, __res_lo;
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
@@ -1349,7 +1410,7 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
 sincospi(const fpmp2<_FpType, _TypeAcc>& __x, fpmp2<_FpType, _TypeAcc>* __s, fpmp2<_FpType, _TypeAcc>* __c) noexcept
 {
   _FpType __x_hi, __x_lo;
-  ::cuda::__fpmp2_math_arg_zero_high(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_math_arg_zero_high_fp32(__x, &__x_hi, &__x_lo);
   _FpType __sin_hi, __sin_lo, __cos_hi, __cos_lo;
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {

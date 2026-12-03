@@ -100,6 +100,13 @@ TEST_HOST_DEVICE_FUNC bool approx_eq(double a, double b)
   return cuda::std::fabs(a - b) <= 1e-9 * cuda::std::fabs(b);
 }
 
+// Both limbs equal.
+template <class MP2>
+TEST_HOST_DEVICE_FUNC bool same_limbs(MP2 a, MP2 b)
+{
+  return a.hi() == b.hi() && a.lo() == b.lo();
+}
+
 // ---- log, log2, log10 --------------------------------------------------------
 //
 // log(+-0) = -inf, log(x < 0) = NaN including -inf, log(+inf) = +inf, log(NaN) = NaN.
@@ -757,6 +764,14 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
     assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
+    // these add the limbs of their argument, so they need no repair
+    assert(approx_eq(static_cast<double>(sinh(q)), 0.2526123168081683));
+    assert(approx_eq(static_cast<double>(tanh(q)), 0.24491866240370913));
+    assert(approx_eq(static_cast<double>(asinh(q)), 0.24746646154726346));
+    assert(approx_eq(static_cast<double>(atanh(q)), 0.25541281188299536));
+    assert(approx_eq(static_cast<double>(acosh(q + D(1.0))), 0.6931471805599453));
+    assert(approx_eq(static_cast<double>(sinpi(q)), 0.7071067811865476));
+    assert(approx_eq(static_cast<double>(cospi(q)), 0.7071067811865476));
   }
   // limbs of like size that do not cancel: the sum of two normalized pairs is (2, -1.5), which is 0.5
   const D v = D(0x1.0000000000001p53, -0.75) + D(-0x1p53, -0.75);
@@ -770,6 +785,27 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(atan2(v, D(1.0))), 0.4636476090008061));
   assert(approx_eq(static_cast<double>(log(v)), -0.6931471805599453));
   assert(approx_eq(static_cast<double>(expm1(v)), 0.6487212707001282));
+  // limbs that overlap by a few bits: (1 + 2^-52, -9 * 2^-55) is 1 - 2^-55, inside the domain of
+  // asin and acos although its high limb is above 1
+  const D below_one(0x1.0000000000001p+0, -0x1.2p-52);
+  assert(approx_eq(static_cast<double>(asin(below_one)), 1.5707963193443160));
+  assert(approx_eq(static_cast<double>(acos(below_one)), 7.450580596923828e-09));
+  assert(approx_eq(static_cast<double>(asin(-below_one)), -1.5707963193443160));
+  // any overlap is taken out: a pair that is not normalized gives the result of the normalized
+  // pair of the same value, limb for limb
+  const D overlap[]    = {D(0.5, 0x1p-30), D(0.5, -0x1p-25), D(0x1.8p-1, 0x1p-50), D(0x1.0000000000001p-1, -0x1.2p-53)};
+  const D normalized[] = {
+    D(0x1.00000008p-1, 0.0), D(0x1.fffffep-2, 0.0), D(0x1.8000000000008p-1, 0.0), D(0.5, -0x1p-56)};
+  for (int i = 0; i < 4; ++i)
+  {
+    const D q = overlap[i];
+    const D n = normalized[i];
+    assert(same_limbs(sin(q), sin(n)) && same_limbs(cos(q), cos(n)) && same_limbs(tan(q), tan(n)));
+    assert(same_limbs(asin(q), asin(n)) && same_limbs(acos(q), acos(n)) && same_limbs(atan(q), atan(n)));
+    assert(same_limbs(log(q), log(n)) && same_limbs(log2(q), log2(n)) && same_limbs(log10(q), log10(n)));
+    assert(same_limbs(log1p(q), log1p(n)) && same_limbs(expm1(q), expm1(n)));
+    assert(same_limbs(atan2(q, D(1.0)), atan2(n, D(1.0))) && same_limbs(atan2(D(1.0), q), atan2(D(1.0), n)));
+  }
   assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
   assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
   assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));
