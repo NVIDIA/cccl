@@ -2049,9 +2049,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  // A temporary-storage query with an explicit RunsOn description is allowed on a host with a
+  // different GPU (or no GPU at all), so the stream must not be validated in that case.
+  if (!runs_on.description().has_value() || d_temp_storage != nullptr)
   {
-    return error;
+    if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+    {
+      return error;
+    }
   }
 
   experimental::DeviceDescription description;
