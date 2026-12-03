@@ -11,6 +11,7 @@
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/numeric>
 #include <cuda/std/__cccl/assert.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/uninitialized_algorithms.h>
@@ -256,8 +257,11 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_conve
     }
   }
   const Element& fill_value = ::cuda::std::forward<Value>(value);
-  auto result = ::c2h::make_host_buffer<Element>(stream, device, static_cast<std::size_t>(num_items), cuda::no_init);
-  ::cuda::std::uninitialized_fill_n(result.begin(), num_items, fill_value);
+  const auto cast_result    = cuda::overflow_cast<std::size_t>(num_items);
+  _CCCL_ASSERT(!cast_result.overflow, "Requested number of items is not representable by std::size_t");
+  const auto n_elems = cast_result.value;
+  auto result        = ::c2h::make_host_buffer<Element>(stream, device, n_elems, cuda::no_init);
+  ::cuda::std::uninitialized_fill_n(result.begin(), n_elems, fill_value);
 
   return result;
 }
