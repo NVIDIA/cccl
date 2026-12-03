@@ -45,6 +45,7 @@ The loop must not load a kernel parameter (LDC, LDCU) or compute a shared memory
 ; SMXX: {{.*}}LDS{{.*}}
 ; SMXX-NOT: {{.*(LDC|S2UR|BAR\.SYNC|CCTL).*}}
 ; SMXX: {{.*}}BAR.SYNC{{.*}}
+; SMXX-NOT: {{.*}}BAR.SYNC{{.*}}
 ; SMXX: {{.*}}EXIT{{.*}}
 
 */
