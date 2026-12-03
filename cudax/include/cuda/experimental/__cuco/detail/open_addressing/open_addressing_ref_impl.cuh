@@ -810,7 +810,7 @@ public:
 
       auto __state = detail::__equal_result::__unequal;
       // Zero, not -1, so every lane forms an in-bounds slot pointer below.
-      auto __intra_bucket_index = ::cuda::std::int32_t{0};
+      auto __intra_bucket_index = 0;
       for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
       {
         const auto __res =
