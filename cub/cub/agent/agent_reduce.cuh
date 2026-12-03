@@ -257,7 +257,7 @@ struct AgentReduceImpl
   //---------------------------------------------------------------------
 
   // Identity reduction may need two conversions: proxy to input value, then input value to accumulator.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr decltype(auto) scalar_load_op()
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr decltype(auto) scalar_load_op()
   {
     using Reference _CCCL_NODEBUG = decltype(d_in[OffsetT{}]);
     if constexpr (::cuda::std::is_same_v<TransformOp, ::cuda::std::identity>
