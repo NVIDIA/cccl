@@ -16,7 +16,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {

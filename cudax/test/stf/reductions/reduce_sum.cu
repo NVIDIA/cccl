@@ -17,6 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 template <typename context_t>

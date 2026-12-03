@@ -84,9 +84,19 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 
 ### Build, stage and promote
 
-1. Select a reviewed commit on `main` and create a package tag of the form
-   `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`. Pushing the
-   new tag builds the sdist and builds the wheel from that sdist. The build
+Before tagging a backport, verify that `release-wheels.yml` on `main`
+accepts the matching release branch. GitHub runs the tag builder from
+the tagged commit, so backport the reviewed `release-cuda-coop-cutlass.yml`
+to that branch and select a commit containing the release-branch ancestry
+check before creating the tag.
+
+1. Tag a reviewed commit on `main` or `cuda-coop-cutlass-X.Y.x` with
+   `cuda-coop-cutlass-vX.Y.ZrcN` or `cuda-coop-cutlass-vX.Y.Z`.
+   For example, `cuda-coop-cutlass-v0.1.0rc1`, `cuda-coop-cutlass-v0.1.0`
+   and `cuda-coop-cutlass-v0.1.3` all use the `cuda-coop-cutlass-0.1.x`
+   release branch. For `cuda-coop-cutlass-v0.2.0rc1`, the matching branch
+   is `cuda-coop-cutlass-0.2.x`.
+   Pushing the new tag builds the sdist and the wheel from that sdist. The build
    checks the tag version, bundled-header commit and archive contents, then
    stores the sdist as a CI artifact and the wheel as `wheel-cuda-coop-cutlass`.
    The L4 job installs the wheel with `[cu13]` and runs the scan example
@@ -94,6 +104,9 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
 2. Record the successful tag build's run ID, source SHA and wheel SHA-256
    from the run summary. The L4 job's name records the hash it tested.
    Use the wheel from that run for release QA and any required scans.
+   If the tagged commit is reachable only from the release branch, keep
+   that branch and its ancestry through the final PyPI verification,
+   including any upload retries. The branch can advance by fast-forward.
 3. Replace the example tag and build run ID below with the values from
    the release. Dispatch the shared uploader from `main` and approve the
    TestPyPI deployment.
@@ -128,6 +141,14 @@ universal wheel. Use `release-wheels.yml` to publish the wheel to each index.
    published filename and SHA-256 on PyPI.
 
 ### Recover from an interrupted or conflicting upload
+
+Each uploader dispatch rechecks whether the recorded source SHA is on
+`main` or the matching release branch. If deletion or a history rewrite
+removed it from the release branch and it is still absent from `main`,
+have a release maintainer restore the matching branch to a reviewed
+history containing that SHA. Verify ancestry before retrying the original
+upload. If the history cannot be restored, stop promotion and qualify a
+fresh version from an eligible commit.
 
 If an upload is interrupted, compare the destination index with the wheel
 filename and SHA-256 from the build summary. If the wheel is missing or
