@@ -9,9 +9,15 @@
 
 #include <cub/device/dispatch/dispatch_three_way_partition.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <cuda/buffer>
+
+#include <array>
+#include <cstddef>
 
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -55,35 +61,16 @@ CUB_TEST("DispatchThreeWayPartitionIf::Dispatch: custom policy hub", "[partition
   using value_t  = int;
   using offset_t = int;
 
-  const c2h::host_vector<value_t> h_in{3, -1, 0, 2, -2, 5, 0, 4};
-  c2h::device_vector<value_t> d_in = h_in;
-  c2h::device_vector<value_t> d_first(h_in.size());
-  c2h::device_vector<value_t> d_second(h_in.size());
-  c2h::device_vector<value_t> d_unselected(h_in.size());
-  c2h::device_vector<offset_t> d_num_selected(2, 0);
-
-  c2h::host_vector<value_t> expected_first;
-  c2h::host_vector<value_t> expected_second;
-  c2h::host_vector<value_t> expected_unselected;
-  for (const auto value : h_in)
-  {
-    if (less_than_zero_t{}(value))
-    {
-      expected_first.push_back(value);
-    }
-    else if (equal_zero_t{}(value))
-    {
-      expected_second.push_back(value);
-    }
-    else
-    {
-      expected_unselected.push_back(value);
-    }
-  }
+  const auto stream   = c2h::make_current_device_stream();
+  const auto d_in     = c2h::make_device_buffer<value_t>(stream, {3, -1, 0, 2, -2, 5, 0, 4});
+  auto d_first        = c2h::make_device_buffer<value_t>(stream, d_in.size(), cuda::no_init);
+  auto d_second       = c2h::make_device_buffer<value_t>(stream, d_in.size(), cuda::no_init);
+  auto d_unselected   = c2h::make_device_buffer<value_t>(stream, d_in.size(), cuda::no_init);
+  auto d_num_selected = c2h::make_device_buffer<offset_t>(stream, 2, offset_t{-1});
 
   using policy_hub_t = my_policy_hub<value_t, offset_t>;
   using dispatch_t   = DispatchThreeWayPartitionIf<
-    value_t*,
+    const value_t*,
     value_t*,
     value_t*,
     value_t*,
@@ -93,45 +80,53 @@ CUB_TEST("DispatchThreeWayPartitionIf::Dispatch: custom policy hub", "[partition
     offset_t,
     policy_hub_t>;
 
-  size_t temp_size = 0;
+  std::size_t temp_size = 0;
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(d_in.data()),
-      thrust::raw_pointer_cast(d_first.data()),
-      thrust::raw_pointer_cast(d_second.data()),
-      thrust::raw_pointer_cast(d_unselected.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      d_in.data(),
+      d_first.data(),
+      d_second.data(),
+      d_unselected.data(),
+      d_num_selected.data(),
       less_than_zero_t{},
       equal_zero_t{},
-      static_cast<offset_t>(h_in.size()),
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      static_cast<offset_t>(d_in.size()),
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(d_in.data()),
-      thrust::raw_pointer_cast(d_first.data()),
-      thrust::raw_pointer_cast(d_second.data()),
-      thrust::raw_pointer_cast(d_unselected.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      d_in.data(),
+      d_first.data(),
+      d_second.data(),
+      d_unselected.data(),
+      d_num_selected.data(),
       less_than_zero_t{},
       equal_zero_t{},
-      static_cast<offset_t>(h_in.size()),
-      /* stream */ nullptr));
+      static_cast<offset_t>(d_in.size()),
+      stream.get()));
 
-  const auto num_first  = static_cast<std::size_t>(d_num_selected[0]);
-  const auto num_second = static_cast<std::size_t>(d_num_selected[1]);
+  std::array<offset_t, 2> counts{};
+  c2h::copy_to_host(stream, d_num_selected, counts);
 
-  d_first.resize(num_first);
-  d_second.resize(num_second);
-  d_unselected.resize(h_in.size() - num_first - num_second);
+  const std::array<value_t, 2> expected_first{-1, -2};
+  const std::array<value_t, 2> expected_second{0, 0};
+  const std::array<value_t, 4> expected_unselected{3, 2, 5, 4};
+  REQUIRE(counts[0] == static_cast<offset_t>(expected_first.size()));
+  REQUIRE(counts[1] == static_cast<offset_t>(expected_second.size()));
 
-  REQUIRE(d_first == expected_first);
-  REQUIRE(d_second == expected_second);
-  REQUIRE(d_unselected == expected_unselected);
+  std::array<value_t, 2> first{};
+  std::array<value_t, 2> second{};
+  std::array<value_t, 4> unselected{};
+  c2h::copy_to_host(stream, d_first.first(first.size()), first);
+  c2h::copy_to_host(stream, d_second.first(second.size()), second);
+  c2h::copy_to_host(stream, d_unselected.first(unselected.size()), unselected);
+  REQUIRE(first == expected_first);
+  REQUIRE(second == expected_second);
+  REQUIRE(unselected == expected_unselected);
 }
