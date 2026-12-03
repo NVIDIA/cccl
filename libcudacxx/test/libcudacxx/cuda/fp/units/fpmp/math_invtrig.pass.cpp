@@ -332,10 +332,9 @@ TEST_HOST_DEVICE_FUNC void test_accuracy64(const double* tolerance)
     {fn_asin, 0x1p+0, -0x1p-1000, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
     {fn_acos, -0x1p+0, 0x1p-1000, 0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53, -0x1.f1976b7ed8fbcp-109},
     {fn_asin, -0x1p+0, 0x1p-600, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f1976b7ed8fbcp-110},
-#if !TEST_HAS_CUDA_FAST_MATH // subnormal low limb: flushed to zero on the device
+    // a subnormal low limb; --use_fast_math flushes only float subnormals to zero on the device
     {fn_acos, 0x1p+0, -0x1p-1074, 0x1.6a09e667f3bcdp-537, -0x1.bdd3413b26456p-591, 0x1.57d3e3adec175p-645},
     {fn_asin, 0x1p+0, -0x1p-1074, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
-#endif // !TEST_HAS_CUDA_FAST_MATH
   };
   for (unary_case64 c : cases)
   {
@@ -563,9 +562,9 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
   const F maxn = (cuda::std::numeric_limits<F>::max)();
   const F minn = (cuda::std::numeric_limits<F>::min)();
 #if TEST_HAS_CUDA_FAST_MATH
-  // --use_fast_math flushes subnormals to zero on the device (FTZ): the smallest normal stands
-  // in for the smallest subnormal there
-  const F mind = minn;
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ): the smallest normal
+  // stands in for the smallest subnormal there. double subnormals are kept.
+  const F mind = sizeof(F) == sizeof(float) ? minn : cuda::std::numeric_limits<F>::denorm_min();
 #else
   const F mind = cuda::std::numeric_limits<F>::denorm_min();
 #endif // TEST_HAS_CUDA_FAST_MATH
@@ -629,9 +628,9 @@ TEST_HOST_DEVICE_FUNC void test_atan2_special_values()
   const F maxn = (cuda::std::numeric_limits<F>::max)();
   const F minn = (cuda::std::numeric_limits<F>::min)();
 #if TEST_HAS_CUDA_FAST_MATH
-  // --use_fast_math flushes subnormals to zero on the device (FTZ): the smallest normal stands
-  // in for the smallest subnormal there
-  const F mind = minn;
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ): the smallest normal
+  // stands in for the smallest subnormal there. double subnormals are kept.
+  const F mind = sizeof(F) == sizeof(float) ? minn : cuda::std::numeric_limits<F>::denorm_min();
 #else
   const F mind = cuda::std::numeric_limits<F>::denorm_min();
 #endif // TEST_HAS_CUDA_FAST_MATH

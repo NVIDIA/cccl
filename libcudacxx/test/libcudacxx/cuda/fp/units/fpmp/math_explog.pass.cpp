@@ -531,12 +531,10 @@ TEST_HOST_DEVICE_FUNC void test_exact()
     {fn_log2, 1024.0, 0.0, 10.0},
     {fn_log2, 0x1p1023, 0.0, 1023.0},
     {fn_log2, 0x1p-1022, 0.0, -1022.0},
-#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
     {fn_exp2, -1040.0, 0.0, 0x1p-1040},
     {fn_exp2, -1074.0, 0.0, 0x1p-1074},
     {fn_log2, 0x1p-1040, 0.0, -1040.0},
     {fn_log2, 0x1p-1074, 0.0, -1074.0},
-#endif // !TEST_HAS_CUDA_FAST_MATH
   };
   check_exact<cuda::fp64mp2>(cases_fp64, true);
 }
@@ -549,9 +547,9 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
   const F maxn = (cuda::std::numeric_limits<F>::max)();
   const F minn = (cuda::std::numeric_limits<F>::min)();
 #if TEST_HAS_CUDA_FAST_MATH
-  // --use_fast_math flushes subnormals to zero on the device (FTZ): the smallest normal stands
-  // in for the smallest subnormal there
-  const F mind = minn;
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ): the smallest normal
+  // stands in for the smallest subnormal there. double subnormals are kept.
+  const F mind = sizeof(F) == sizeof(float) ? minn : cuda::std::numeric_limits<F>::denorm_min();
 #else
   const F mind = cuda::std::numeric_limits<F>::denorm_min();
 #endif // TEST_HAS_CUDA_FAST_MATH
@@ -678,24 +676,18 @@ TEST_HOST_DEVICE_FUNC void test_range_ends()
     {fn_exp, 0x1.62e42fefa39efp+9, 0x1p-44, inf_fp64}, // the low limb takes x above it
     {fn_exp, 710.0, 0.0, inf_fp64},
     {fn_exp, 1.0e5, 0.0, inf_fp64},
-#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
     {fn_exp, -745.0, 0.0, 0x1p-1074}, // 0.57 subnormal ulps
-#endif // !TEST_HAS_CUDA_FAST_MATH
     {fn_exp, -746.0, 0.0, 0.0},
     {fn_exp, -1.0e5, 0.0, 0.0},
     {fn_exp2, 1024.0, 0.0, inf_fp64},
     {fn_exp2, 1024.0, -0x1p-53, 0x1.fffffffffffffp+1023}, // 2^1024 (1 - 7.7e-17) rounds to DBL_MAX
-#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
     {fn_exp2, -1022.5, 0.0, 0x1.6a09e667f3bccp-1023},
     {fn_exp2, -1074.5, 0.0, 0x1p-1074}, // 2^-1074.5 rounds up to the smallest subnormal
-#endif // !TEST_HAS_CUDA_FAST_MATH
     {fn_exp2, -1075.5, 0.0, 0.0}, // and 2^-1075.5 down to zero
     {fn_exp2, -1.0e5, 0.0, 0.0},
     {fn_exp10, 308.5, 0.0, inf_fp64},
     {fn_exp10, 1.0e5, 0.0, inf_fp64},
-#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
     {fn_exp10, -323.5, 0.0, 0x1p-1074}, // 0.64 subnormal ulps
-#endif // !TEST_HAS_CUDA_FAST_MATH
     {fn_exp10, -324.0, 0.0, 0.0},
     {fn_expm1, 0x1.62e42fefa39fp+9, 0.0, inf_fp64},
     {fn_expm1, 1.0e5, 0.0, inf_fp64},
@@ -721,6 +713,7 @@ int main(int, char**)
   test_accuracy_fp64<cuda::fp64mp2_low>();
   test_accuracy_fp64<cuda::fp64mp2_high>();
   test_special_values<cuda::fp64mp2, double>();
+  test_special_values<cuda::fp64mp2_low, double>();
   test_special_values<cuda::fp64mp2_high, double>();
 
   return 0;

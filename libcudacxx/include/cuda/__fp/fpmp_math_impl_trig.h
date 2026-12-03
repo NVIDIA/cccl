@@ -792,11 +792,22 @@ _CCCL_HOST_DEVICE_API _CCCL_NOINLINE __fpmp2_trig_reduced_fp64
 __internal_fpmp2_trig_reduction_large(const uint64_t __hi_bits, const uint64_t __lo_bits) noexcept
 {
   const uint64_t __abs_bits = __hi_bits & 0x7FFFFFFFFFFFFFFFULL;
+  const uint32_t __lo_exp   = (uint32_t) (__lo_bits >> 52) & 0x7FFU;
+  // Inf / NaN in the low limb, under a finite high limb: NaN, as for one in the high limb
+  if (__lo_exp == 0x7FFU)
+  {
+    __fpmp2_trig_reduced_fp64 __nan;
+    __nan.__quadrant = 0;
+    __nan.__r_hi     = ::cuda::std::bit_cast<double>(0x7FF8000000000000ULL);
+    __nan.__r_lo     = 0.0;
+    return __nan;
+  }
   unsigned __q;
   uint32_t __f[8];
   ::cuda::__internal_fpmp2_ph_frac_fp64(__abs_bits, &__q, __f);
-  // x_lo below 2^-230 moves the fraction by less than 2^-234
-  if (((__lo_bits >> 52) & 0x7FFU) >= 793U)
+  // x_lo below 2^-230 moves the fraction by less than 2^-230, which is below the bits of it
+  // that the result keeps
+  if (__lo_exp >= 793U)
   {
     unsigned __q_lo;
     uint32_t __g[8];
@@ -864,7 +875,9 @@ __internal_fpmp2_trig_reduction_large(const uint64_t __hi_bits, const uint64_t _
  *          2^-172, which is 2^-114 of r for |r| >= 2^-56; a smaller r goes on to Payne-Hanek
  *   Large: Payne-Hanek in 256-bit fixed point: the fractions of the 2/pi products of x_hi and x_lo
  *          are added before the multiplication by pi/2, which keeps 107 bits of r down to
- *          |r| ~ 2^-120, below the closest approach of any double pair to a multiple of pi/2
+ *          |r| ~ 2^-120. A pair that comes closer than that to a multiple of pi/2, which is not
+ *          ruled out as it is for a single double, keeps fewer. A low limb that is not finite
+ *          gives NaN here; on the other two paths it reaches the result through r
  * The reduction is the same at every accuracy level; the last argument is for the fp32mp2 overload.
  */
 _CCCL_FPMP_CORE_API void __internal_fpmp2_trig_reduction(

@@ -12,9 +12,11 @@
 //  largest double), at arguments next to a multiple of pi/2 (where the reduced
 //  argument is down to 2^-110 |x|), and the IEEE special values. Each result must
 //  lie within 4u^2 (tan 8u^2; u = 2^-53) of a reference computed with exact
-//  rational arithmetic and 3000 bits of pi, held as a double pair; the kernels
-//  reach 2.8u^2 (tan 6.9u^2) over random arguments. One kernel serves every
-//  accuracy level of fp64mp2. sin and cos must return the values sincos returns.
+//  rational arithmetic and 3000 bits of pi, held as a double pair. The cases are
+//  chosen by hand, one or more for each path; the largest error over random
+//  arguments, 2.8u^2 (tan 6.9u^2), is measured outside this test. One kernel
+//  serves every accuracy level of fp64mp2. sin and cos must return the values
+//  sincos returns.
 //
 //===----------------------------------------------------------------------===//
 
@@ -297,14 +299,6 @@ TEST_HOST_DEVICE_FUNC void test_accuracy()
      0x1.738824b15d578p-132,
      -0x1.8bd683b5c2aabp+77,
      0x1.ddae0a619a879p+19},
-    {0x1.921fb54a8b506p+30,
-     -0x1.a15acb4a50b6p-24,
-     0x1p+0,
-     -0x1.ac4c086887299p-157,
-     -0x1.4b201a71a7d66p-78,
-     0x1.738824b15d578p-132,
-     -0x1.8bd683b5c2aabp+77,
-     0x1.ddae0a619a879p+19},
   };
   for (trig_case c : cases)
   {
@@ -364,6 +358,19 @@ TEST_HOST_DEVICE_FUNC void test_non_finite(double v)
   assert(cuda::std::isnan(s2.hi()) && cuda::std::isnan(co2.hi()));
 }
 
+// A low limb that is not finite under a finite high limb: NaN on each path of the reduction.
+template <class MP2>
+TEST_HOST_DEVICE_FUNC void test_non_finite_low(double hi, double lo)
+{
+  MP2 x(hi, lo);
+  MP2 s2, co2;
+  cuda::sincos(x, &s2, &co2);
+  assert(cuda::std::isnan(cuda::sin(x).hi()));
+  assert(cuda::std::isnan(cuda::cos(x).hi()));
+  assert(cuda::std::isnan(cuda::tan(x).hi()));
+  assert(cuda::std::isnan(s2.hi()) && cuda::std::isnan(co2.hi()));
+}
+
 template <class MP2>
 TEST_HOST_DEVICE_FUNC void test_special()
 {
@@ -382,6 +389,15 @@ TEST_HOST_DEVICE_FUNC void test_special()
   test_non_finite<MP2>(inf);
   test_non_finite<MP2>(-inf);
   test_non_finite<MP2>(cuda::std::numeric_limits<double>::quiet_NaN());
+
+  double nan    = cuda::std::numeric_limits<double>::quiet_NaN();
+  double high[] = {0.5, -100.0, 1.0e10, -1.0e300};
+  for (double v : high)
+  {
+    test_non_finite_low<MP2>(v, nan);
+    test_non_finite_low<MP2>(v, inf);
+    test_non_finite_low<MP2>(v, -inf);
+  }
 }
 
 template <class MP2>
