@@ -15,6 +15,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstdio>
+#include <cstdlib>
 #include <random>
 
 #if !_CCCL_COMPILER(MSVC)

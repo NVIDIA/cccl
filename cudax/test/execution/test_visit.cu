@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__algorithm/max.h>
+#include <cuda/std/algorithm>
 
 #include <cuda/experimental/execution.cuh>
 
