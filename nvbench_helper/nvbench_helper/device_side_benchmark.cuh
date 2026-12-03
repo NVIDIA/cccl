@@ -72,19 +72,26 @@ template <typename T>
   }
   else
   {
-    constexpr auto size = static_cast<int>(::cuda::ceil_div(sizeof(T), sizeof(uint32_t)));
+    // Multiply by an odd golden-ratio constant to spread threadIdx.x across all 32 bits (including sign and exponent
+    // bits) while remaining a bijection modulo 2^k, so warp lanes stay distinct and block sums do not accumulate
+    // same-sign values into +/-Inf for narrow floating-point types like __half.
+    const uint32_t tid_hash = threadIdx.x * 0x9e3779b9u;
+    constexpr auto size     = static_cast<int>(::cuda::ceil_div(sizeof(T), sizeof(uint32_t)));
     uint32_t data[size];
 #pragma unroll
     for (int i = 0; i < size; i++)
     {
-      data[i] = ::cuda::ptx::get_sreg_clock() ^ threadIdx.x;
+      data[i] = ::cuda::ptx::get_sreg_clock() ^ tid_hash;
     }
     if constexpr (::cuda::is_floating_point_v<T>)
     {
-      // Clamp the biased exponent to [bias - 1, bias] (magnitudes in [0.5, 2.0)) so chained reductions do not
-      // produce NaN or overflow to +/-Inf, where bitwise CAS atomic additions collapse to zero retries.
-      constexpr int word_bits      = sizeof(T) < sizeof(uint32_t) ? static_cast<int>(sizeof(T) * 8) : 32;
-      constexpr int exp_bits       = static_cast<int>(sizeof(T) * 8) - ::cuda::std::numeric_limits<T>::digits;
+      // Clamp the biased exponent to [bias - 1, bias] (magnitudes in [0.5, 2.0)) so seeds are never NaN/Inf and
+      // thread-0-carried block sums do not overflow to +/-Inf, where bitwise CAS atomic additions collapse to zero
+      // retries.
+      constexpr int word_bits = sizeof(T) < sizeof(uint32_t) ? static_cast<int>(sizeof(T) * 8) : 32;
+      constexpr int exp_bits  = static_cast<int>(sizeof(T) * 8) - ::cuda::std::numeric_limits<T>::digits;
+      static_assert(::cuda::std::numeric_limits<T>::is_iec559 && exp_bits >= 2 && exp_bits < word_bits,
+                    "generate_per_thread_data requires an IEEE-754 binary floating-point type");
       constexpr uint32_t clear_msb = ~(uint32_t{1} << (word_bits - 2));
       constexpr uint32_t set_low   = ((uint32_t{1} << (exp_bits - 2)) - 1u) << (word_bits - exp_bits);
       data[size - 1]               = (data[size - 1] & clear_msb) | set_low;
