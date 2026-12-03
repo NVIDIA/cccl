@@ -166,9 +166,7 @@ shfl_sync_up(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, u
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.up.b32 %0, %1, %2, %3, %4;                   \n\t\t"
-               "}"
+  asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
