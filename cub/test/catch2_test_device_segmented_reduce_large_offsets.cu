@@ -10,12 +10,14 @@
 
 #include <cuda/iterator>
 #include <cuda/std/tuple>
+#include <cuda/stream>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_segmented_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/device_and_stream.h>
 #include <catch2/generators/catch_generators.hpp>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
@@ -96,6 +98,8 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
   const offset_t num_items        = static_cast<offset_t>(num_segments - num_empty_segments) * segment_size;
   CAPTURE(c2h::type_name<offset_t>(), c2h::type_name<segment_index_t>(), num_items, num_segments, num_empty_segments);
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Input data
   const auto segment_index_it = cuda::counting_iterator(segment_index_t{});
 
@@ -121,12 +125,13 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
     auto get_sum_from_offset_pair_op = thrust::make_zip_function(get_gaussian_sum_from_offset_op{});
     auto offset_pair_it              = cuda::zip_iterator(cuda::std::make_tuple(offsets_it, offsets_it + 1));
     auto expected_result_it          = cuda::transform_iterator(offset_pair_it, get_sum_from_offset_pair_op);
-    auto check_result_helper         = detail::large_problem_test_helper(num_segments);
+    auto check_result_helper         = detail::large_problem_test_helper(stream, num_segments);
     auto check_result_it             = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
     // Run test
     const auto input_it = cuda::counting_iterator(sum_t{});
-    device_segmented_reduce(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1, reduction_op, init_val);
+    device_segmented_reduce(
+      input_it, check_result_it, num_segments, offsets_it, offsets_it + 1, reduction_op, init_val, stream);
 
     // Verify all results were written as expected
     check_result_helper.check_all_results_correct();
@@ -140,12 +145,12 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
     auto get_sum_from_offset_pair_op = thrust::make_zip_function(get_gaussian_sum_from_offset_op{});
     auto offset_pair_it              = cuda::zip_iterator(cuda::std::make_tuple(offsets_it, offsets_it + 1));
     auto expected_result_it          = cuda::transform_iterator(offset_pair_it, get_sum_from_offset_pair_op);
-    auto check_result_helper         = detail::large_problem_test_helper(num_segments);
+    auto check_result_helper         = detail::large_problem_test_helper(stream, num_segments);
     auto check_result_it             = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
     // Run test
     const auto input_it = cuda::counting_iterator(sum_t{});
-    device_segmented_sum(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1);
+    device_segmented_sum(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1, stream);
 
     // Verify all results were written as expected
     check_result_helper.check_all_results_correct();
@@ -157,12 +162,12 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
       get_min_from_counting_it_range_op<offset_t>{cuda::std::numeric_limits<offset_t>::max()});
     auto offset_pair_it      = cuda::zip_iterator(cuda::std::make_tuple(offsets_it, offsets_it + 1));
     auto expected_result_it  = cuda::transform_iterator(offset_pair_it, get_min_from_offset_pair_op);
-    auto check_result_helper = detail::large_problem_test_helper(num_segments);
+    auto check_result_helper = detail::large_problem_test_helper(stream, num_segments);
 
     auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
     const auto input_it = cuda::counting_iterator(offset_t{});
-    device_segmented_min(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1);
+    device_segmented_min(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1, stream);
 
     // Verify all results were written as expected
     check_result_helper.check_all_results_correct();
@@ -174,12 +179,12 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
       get_max_from_counting_it_range_op<offset_t>{cuda::std::numeric_limits<offset_t>::lowest()});
     auto offset_pair_it      = cuda::zip_iterator(cuda::std::make_tuple(offsets_it, offsets_it + 1));
     auto expected_result_it  = cuda::transform_iterator(offset_pair_it, get_max_from_offset_pair_op);
-    auto check_result_helper = detail::large_problem_test_helper(num_segments);
+    auto check_result_helper = detail::large_problem_test_helper(stream, num_segments);
 
     auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
     const auto input_it = cuda::counting_iterator(offset_t{});
-    device_segmented_max(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1);
+    device_segmented_max(input_it, check_result_it, num_segments, offsets_it, offsets_it + 1, stream);
 
     // Verify all results were written as expected
     check_result_helper.check_all_results_correct();
@@ -249,6 +254,8 @@ void test_fixed_size_segmented_reduce(
 
   const cuda::std::int64_t num_items = num_segments * segment_size;
 
+  const auto stream = c2h::make_current_device_stream();
+
   // Input data
   const auto segment_index_it = cuda::counting_iterator(SegmentIdxT{});
 
@@ -264,18 +271,18 @@ void test_fixed_size_segmented_reduce(
     auto get_offset_pair_op  = thrust::make_zip_function(compute_expected_op);
     auto offset_pair_it      = cuda::zip_iterator(cuda::std::make_tuple(offsets_it, offsets_it + 1));
     auto expected_result_it  = cuda::transform_iterator(offset_pair_it, get_offset_pair_op);
-    auto check_result_helper = detail::large_problem_test_helper(num_segments);
+    auto check_result_helper = detail::large_problem_test_helper(stream, num_segments);
     auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
     // Run test
     const auto input_it = cuda::counting_iterator(InputT{});
     if constexpr (IsReduceAlgorithm)
     {
-      device_algorithm(input_it, check_result_it, num_segments, segment_size, OpT{}, InputT{0});
+      device_algorithm(input_it, check_result_it, num_segments, segment_size, OpT{}, InputT{0}, stream);
     }
     else
     {
-      device_algorithm(input_it, check_result_it, num_segments, segment_size);
+      device_algorithm(input_it, check_result_it, num_segments, segment_size, stream);
     }
 
     // Verify all results were written as expected
