@@ -137,8 +137,10 @@ _CCCL_DEVICE_API void __for_each_canceled_block_sm100(::dim3 __block_idx, bool _
 
     ::cuda::std::invoke(__uf, __block_idx);
 
-    // All threads wait for the response. This is inline assembly, because the loop must branch on the
-    // predicate of `mbarrier.try_wait` directly.
+    // All threads wait for the response.
+    // Do not replace this inline assembly with a loop around `cuda::ptx::mbarrier_try_wait_parity`.
+    // The loop must branch on the predicate of `mbarrier.try_wait` directly. If not, the compiler keeps
+    // loop-invariant code of `__uf` inside the loop.
     asm volatile(
       "{\n\t"
       ".reg .pred p;\n\t"
