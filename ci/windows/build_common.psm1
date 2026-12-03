@@ -79,7 +79,7 @@ $env:CUDAHOSTCXX = $script:HOST_COMPILER
 $env:CXX = $script:HOST_COMPILER
 
 # Compile each TU for all CUDA architectures in parallel. 10 is just an upper bound: sccache caps it at the arch count.
-# Only safe under sccache, whose jobserver keeps the whole build at one compiler process per CPU.
+# Only safe under sccache, whose jobserver limits the whole build to one device compiler (cicc, ptxas) per CPU.
 if ($env:CMAKE_CUDA_COMPILER_LAUNCHER -match 'sccache') {
     $env:NVCC_APPEND_FLAGS = "$env:NVCC_APPEND_FLAGS --threads=10".Trim()
 }
