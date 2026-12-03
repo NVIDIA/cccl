@@ -23,6 +23,11 @@
 
 #if _CCCL_CUDA_COMPILATION()
 
+#  include <cuda/__ptx/instructions/clusterlaunchcontrol.h>
+#  include <cuda/__ptx/instructions/fence.h>
+#  include <cuda/__ptx/instructions/mbarrier_arrive.h>
+#  include <cuda/__ptx/instructions/mbarrier_init.h>
+#  include <cuda/__ptx/ptx_dot_variants.h>
 #  include <cuda/std/__functional/invoke.h>
 #  include <cuda/std/cstdint>
 
@@ -100,19 +105,19 @@ _CCCL_DEVICE_API void __for_each_canceled_block_sm100(::dim3 __block_idx, bool _
 {
   __shared__ ::cuda::std::uint64_t __barrier;
   __shared__ _QueryCancelResult __result;
-  unsigned __phase = 0;
+  ::cuda::std::uint32_t __phase = 0;
 
   // Compute the shared memory addresses one time. The empty asm statement prevents the compiler from
   // computing them again at each use (nvbug 4907996).
   ::cuda::std::uint32_t __bar = static_cast<::cuda::std::uint32_t>(::__cvta_generic_to_shared(&__barrier));
   ::cuda::std::uint32_t __res = static_cast<::cuda::std::uint32_t>(::__cvta_generic_to_shared(&__result));
   asm("" : "+r"(__bar), "+r"(__res));
-  const _QueryCancelResult* const __result_ptr =
-    static_cast<const _QueryCancelResult*>(::__cvta_shared_to_generic(__res));
+  ::cuda::std::uint64_t* const __barrier_ptr = static_cast<::cuda::std::uint64_t*>(::__cvta_shared_to_generic(__bar));
+  _QueryCancelResult* const __result_ptr     = static_cast<_QueryCancelResult*>(::__cvta_shared_to_generic(__res));
 
   if (__is_leader)
   {
-    asm volatile("mbarrier.init.shared::cta.b64 [%0], 1;" : : "r"(__bar) : "memory");
+    ::cuda::ptx::mbarrier_init(__barrier_ptr, 1);
   }
 
   do
@@ -122,20 +127,18 @@ _CCCL_DEVICE_API void __for_each_canceled_block_sm100(::dim3 __block_idx, bool _
     ::__syncthreads();
     if (__is_leader)
     {
-      asm volatile(
-        // Order the prior reads of `__result` before the next asynchronous write.
-        "fence.proxy.async.shared::cta;\n\t"
-        // Try to cancel another thread block. The response arrives while `__uf` runs.
-        "clusterlaunchcontrol.try_cancel.async.shared::cta.mbarrier::complete_tx::bytes.b128 [%0], [%1];\n\t"
-        "mbarrier.arrive.expect_tx.relaxed.cta.shared::cta.b64 _, [%1], 16;"
-        :
-        : "r"(__res), "r"(__bar)
-        : "memory");
+      // Order the prior reads of `__result` before the next asynchronous write.
+      ::cuda::ptx::fence_proxy_async(::cuda::ptx::space_shared);
+      // Try to cancel another thread block. The response arrives while `__uf` runs.
+      ::cuda::ptx::clusterlaunchcontrol_try_cancel(__result_ptr, __barrier_ptr);
+      (void) ::cuda::ptx::mbarrier_arrive_expect_tx(
+        ::cuda::ptx::sem_relaxed, ::cuda::ptx::scope_cta, ::cuda::ptx::space_shared, __barrier_ptr, 16);
     }
 
     ::cuda::std::invoke(__uf, __block_idx);
 
-    // All threads wait for the response.
+    // All threads wait for the response. This is inline assembly, because the loop must branch on the
+    // predicate of `mbarrier.try_wait` directly.
     asm volatile(
       "{\n\t"
       ".reg .pred p;\n\t"
