@@ -95,21 +95,21 @@ jobs:
 
           declare -a failures
 
-          # Both passes reuse the object directories. Move each completed trace to
-          # its pass directory before the next build can replace it.
-          _save_phase_traces() (
-            cd "$HOME/cccl/ci/rapids/.repos" || exit 1
-            dest="$HOME/cccl/build/rapids-traces/$RAPIDS_ENABLE_TESTS"
-            find . -type f -name '*.o.json.zst' -print0 | while IFS= read -r -d '' trace; do
-              mkdir -p "$dest/${trace%/*}" && mv -- "$trace" "$dest/$trace" || exit 1
-            done
-          )
+          # Both passes reuse the object directories. Register the archive before
+          # removing its sidecars, including completed compiles from a failed pass.
+          _pack_phase_traces() {
+            local name="$phase_artifact"
+            phase_artifact=  # Do not retry a failed pack in the EXIT trap.
+            local repos="$HOME/cccl/ci/rapids/.repos"
+            "$HOME/cccl/ci/util/pack_nvcc_traces.sh" "$name" "$repos" || return 1
+            find "$repos" -type f -name '*.o.json.zst' -delete
+          }
 
           _print_err_exit_msg() {
             local code=$?
             if test $code -ne 0; then
-              if test -n "${RAPIDS_ENABLE_TESTS:-}"; then
-                _save_phase_traces || code=1
+              if test -n "${phase_artifact:-}"; then
+                _pack_phase_traces || code=1
               fi
               echo "::error:: Failures: ${failures[*]}"
               echo -e "::group::️❗ \e[1;31mInstructions to Reproduce CI Failure Locally\e[0m"
@@ -138,6 +138,7 @@ jobs:
 
           # Configure and build each lib with -DBUILD_TESTS=OFF, then again with -DBUILD_TESTS=ON
           for RAPIDS_ENABLE_TESTS in OFF ON; do
+            phase_artifact="zz_traces-rapids-cuda${{ matrix.cuda }}-${{ strategy.job-index }}-tests-$RAPIDS_ENABLE_TESTS"
             _apply_manifest_modifications;
             for lib in ${RAPIDS_LIBS}; do
               sccache -z
@@ -148,11 +149,7 @@ jobs:
               fi
               sccache --show-adv-stats
             done
-            _save_phase_traces
-            if [[ ! -d "$HOME/cccl/build/rapids-traces/$RAPIDS_ENABLE_TESTS" ]]; then
-              echo "::error::No NVCC traces collected for RAPIDS tests $RAPIDS_ENABLE_TESTS"
-              exit 1
-            fi
+            _pack_phase_traces
           done
 
           EOF
@@ -177,8 +174,9 @@ jobs:
           chmod 0600 .aws/credentials
           chmod 0664 .aws/config
 
-          # Trace actual NVCC compilations, with bounded local parallelism instead of sccache.
+          # Bound local NVCC parallelism while sccache handles host compiles.
           # Serialize device images to avoid CUDA 13.3 time-trace temporary-file races.
+          mkdir -p "$RUNNER_TEMP/artifact_upload_stage"
           .devcontainer/launch.sh \
             --docker \
             --cuda ${{matrix.cuda}} \
@@ -189,6 +187,7 @@ jobs:
             --env "CCCL_TAG=$CCCL_TAG" \
             --env "CCCL_VERSION=$CCCL_VERSION" \
             --env "GH_TOKEN=$GH_TOKEN" \
+            --env "RUNNER_TEMP=$RUNNER_TEMP" \
             --env "GITHUB_ACTIONS=$GITHUB_ACTIONS" \
             --env "GITHUB_SHA=$GITHUB_SHA" \
             --env "GITHUB_REF_NAME=$GITHUB_REF_NAME" \
@@ -202,15 +201,21 @@ jobs:
               | jq -r '.value'
               )" https://token.rapids.nvidia.com/gh/token/exchange \
             | jq -r '.token')" \
-            --env "DISABLE_SCCACHE=1" \
             --env "NVCC_APPEND_FLAGS=${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--threads=1" \
             --env "PARALLEL_LEVEL=$(nproc --ignore=1)" \
+            --volume "$RUNNER_TEMP/artifact_upload_stage:$RUNNER_TEMP/artifact_upload_stage" \
             --volume "$RUNNER_TEMP/ci.sh:/ci.sh" \
             -- ./ci/rapids/rapids-entrypoint.sh /ci.sh
 
-      - name: Upload NVCC traces
+      - name: List packed trace artifacts
+        id: traces
         if: ${{ always() }}
-        uses: ./.github/actions/upload-nvcc-traces
+        run: |
+          artifacts=$(ci/util/artifacts/upload/print_matrix.sh)
+          echo "artifacts=$artifacts" >> "$GITHUB_OUTPUT"
+
+      - name: Upload NVCC traces
+        if: ${{ always() && steps.traces.outcome == 'success' }}
+        uses: ./.github/actions/upload-artifacts
         with:
-          name: zz_traces-rapids-cuda${{ matrix.cuda }}-${{ strategy.job-index }}
-          directory: build/rapids-traces
+          artifacts: ${{ steps.traces.outputs.artifacts }}
