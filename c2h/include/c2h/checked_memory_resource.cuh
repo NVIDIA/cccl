@@ -11,6 +11,8 @@
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/std/__cccl/assert.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/uninitialized_algorithms.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/initializer_list>
@@ -237,28 +239,27 @@ make_host_buffer(::cuda::stream_ref stream, ::cuda::device_ref device, ::cuda::s
 // Note: This overload supports streams whose device cannot be queried, including the legacy default stream.
 // Requires: device must refer to the current C2H test device.
 // Requires: stream must be valid for device. The legacy default stream is supported.
-template <typename T>
-[[nodiscard]] auto
-make_host_buffer(cuda::stream_ref stream, cuda::device_ref device, std::size_t num_items, const T& value)
+_CCCL_TEMPLATE(typename T = void,
+               typename Count,
+               typename Value,
+               typename Element = ::cuda::std::conditional_t<::cuda::std::is_void_v<T>, ::cuda::std::decay_t<Value>, T>)
+_CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_convertible_v<Value&&, const Element&>
+                 _CCCL_AND(!::cuda::std::is_same_v<::cuda::std::decay_t<Value>, ::cuda::no_init_t>))
+[[nodiscard]] auto make_host_buffer(cuda::stream_ref stream, cuda::device_ref device, Count num_items, Value&& value)
 {
-  auto result = ::c2h::make_host_buffer<T>(stream, device, num_items, cuda::no_init);
-  ::cuda::std::uninitialized_fill_n(result.begin(), num_items, value);
+  if constexpr (::cuda::std::is_signed_v<Count>)
+  {
+    _CCCL_ASSERT(num_items >= 0, "num_items can not be negative");
+    if (num_items < 0)
+    {
+      num_items = 0;
+    }
+  }
+  const Element& fill_value = ::cuda::std::forward<Value>(value);
+  auto result = ::c2h::make_host_buffer<Element>(stream, device, static_cast<std::size_t>(num_items), cuda::no_init);
+  ::cuda::std::uninitialized_fill_n(result.begin(), num_items, fill_value);
 
   return result;
-}
-
-// Prefer the synchronous fill over variadic forwarding for count-and-value initialization.
-template <typename T,
-          typename Count,
-          typename Value,
-          ::cuda::std::enable_if_t<::cuda::std::is_integral_v<Count>&& ::cuda::std::is_convertible_v<Value&&, const T&>
-                                     && !::cuda::std::is_same_v<::cuda::std::decay_t<Value>, ::cuda::no_init_t>,
-                                   int> = 0>
-[[nodiscard]] _CCCL_HOST_API ::cuda::host_buffer<T>
-make_host_buffer(::cuda::stream_ref stream, ::cuda::device_ref device, Count num_items, Value&& value)
-{
-  const T& fill_value = ::cuda::std::forward<Value>(value);
-  return ::c2h::make_host_buffer<T>(stream, device, static_cast<std::size_t>(num_items), fill_value);
 }
 
 //! @brief Creates a host buffer backed by the checked C2H memory resource associated with @p stream.
