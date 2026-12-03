@@ -240,23 +240,12 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     // the arguments of the worst sample, for a look at where an accuracy change comes from;
     // C99 hexadecimal floats (0x1.8p+1) are exact and read back without rounding
     char buf[160];
-    if (Op::arity == 1)
-    {
-      std::snprintf(buf, sizeof(buf), "%a", r.worst[0]);
-    }
-    else if (Op::arity == 2)
-    {
-      std::snprintf(buf, sizeof(buf), "%a; %a", r.worst[0], r.worst[1]);
-    }
-    else
-    {
-      std::snprintf(buf, sizeof(buf), "%a; %a; %a", r.worst[0], r.worst[1], r.worst[2]);
-    }
+    fpmp_test::format_worst_args<Op, T>(r, buf, sizeof(buf));
     auto& w = state.add_summary("fp/accuracy/worst_args");
     w.set_string("name", "Worst at");
     w.set_string("description",
-                 "The arguments (as doubles in C99 hexadecimal format, ';'-separated) of the sample with the "
-                 "maximum relative error");
+                 "The arguments (C99 hexadecimal format, ';'-separated; a double pair as head and tail) of the "
+                 "sample with the maximum relative error");
     w.set_string("value", r.rel > 0.0 ? buf : "-");
   }
 }

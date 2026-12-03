@@ -233,3 +233,49 @@ def test_a_stale_ref_is_noted_by_the_authors_of_the_commits_it_lacks(
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     assert fp_bench.foreign_library_commits(str(tmp_path), stale) == 0
+
+
+def test_a_tree_made_again_for_this_checkout_keeps_its_architectures(tmp_path):
+    root = str(tmp_path / "cccl")
+    os.makedirs(root)
+    have = {"CMAKE_HOME_DIRECTORY": root, "CMAKE_CUDA_ARCHITECTURES": "80;90"}
+    assert fp_bench.kept_architectures(have, root) == "80;90"
+    # the tree of another checkout says nothing about this one, nor does a tree without any
+    assert fp_bench.kept_architectures(have, str(tmp_path / "other")) == ""
+    assert fp_bench.kept_architectures({"CMAKE_HOME_DIRECTORY": root}, root) == ""
+
+
+def test_cuda_flags_keep_those_of_the_environment():
+    class Args:
+        cuda_flags = "-DX=1"
+        device_fp128 = "off"
+
+    assert (
+        fp_bench.cuda_flags(Args, {"CUDAFLAGS": " -ccbin  g++-12 "})
+        == "-ccbin g++-12 -DX=1 -DFPMP_SWEEP_FP128_REFERENCE=0"
+    )
+    assert fp_bench.cuda_flags(Args, {}) == "-DX=1 -DFPMP_SWEEP_FP128_REFERENCE=0"
+    Args.cuda_flags, Args.device_fp128 = "", "auto"
+    assert fp_bench.cuda_flags(Args, {}) == ""
+
+
+def test_the_ref_tree_moves_to_another_ref_over_its_own_overlay(tmp_path, monkeypatch):
+    """The overlay leaves the worktree's support headers modified; a second reference that
+    changes one of them must still check out."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    header = "libcudacxx/test/support/fpmp/ops.h"
+    _commit(repo, header, "first")
+    _commit(repo, "libcudacxx/benchmarks/fp/fp_table.py", "tool")
+    first = _sha(repo)
+    _commit(repo, header, "second")
+    second = _sha(repo)
+    _commit(repo, header, "the checkout's own")  # what the overlay carries
+    monkeypatch.setattr(fp_bench, "warn_ref_distance", lambda *a: None)
+    out = tmp_path / "out"
+    src = fp_bench.ref_tree(str(repo), str(out), first)
+    assert (out / "ref" / "src" / header).read_text() == "the checkout's own"
+    assert fp_bench.ref_tree(str(repo), str(out), second) == src
+    assert _sha(out / "ref" / "src") == second
+    assert (out / "ref" / "src" / header).read_text() == "the checkout's own"

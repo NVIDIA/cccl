@@ -18,7 +18,7 @@
 //   - the type and level tags of a cell (fp32mp2 / fp64mp2 x low / mid / high) and pair_t,
 //   - the generator of random normalized pairs (a float pair's head and tail span at most
 //     53 bits, a double pair's at most 111, so the pair is exactly a double or a binary128
-//     and the reference sees the same argument),
+//     and the reference sees the same argument), and a census of the signs it draws,
 //   - the reference type of a cell, ref_t<Op, T>: double for a float pair, 2^-5 finer than
 //     its u^2; for a double pair binary128 where the sweep has it (FPMP_SWEEP_FP128_REFERENCE,
 //     the functions of ref_math.h) and the library computes the function in extended
@@ -28,7 +28,7 @@
 //   - eval / eval_ref, which apply an operation to a pair or to the reference type,
 //   - sweep<Op, T>(): 2^FPMP_SWEEP_LOG2_SAMPLES random pairs per cell on the GPU, the maximum
 //     relative error against the reference, the number of results that are not finite where
-//     the reference is, and the arguments of the worst sample,
+//     the reference is, and the arguments of the worst sample, head and tail,
 //   - the verdict helpers: the error in units of the pair's u^2 (2^-48 for a float pair,
 //     2^-106 for a double pair) and the gross-error thresholds of the cccl-fpdev ts/fpmp
 //     suite (PASS / WARN / FAIL).
@@ -62,6 +62,8 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+
+#include <cstdio>
 
 #include "ops.h"
 #include "ref_math.h"
@@ -223,15 +225,31 @@ template <class R, class T>
 }
 
 // ---- random normalized pairs -------------------------------------------------------------
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE uint32_t lcg(uint32_t& s)
+// 32 random bits: a step of a linear congruential generator, with its state mixed on the way
+// out (the lowbias32 finalizer). The raw state is not random bit by bit: its lowest bit simply
+// alternates, so that two operands whose signs came from it always had opposite signs and the
+// tail of a signed double pair always opposed its head, and bit k repeats every 2^(k + 1)
+// samples.
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE uint32_t rnd32(uint32_t& s)
 {
-  s = (s * 1664525u) + 1013904223u;
-  return s;
+  s          = (s * 1664525u) + 1013904223u;
+  uint32_t x = s;
+  x ^= x >> 16;
+  x *= 0x7feb352du;
+  x ^= x >> 15;
+  x *= 0x846ca68bu;
+  x ^= x >> 16;
+  return x;
+}
+// the generator state of sample i: the whole sweep follows from the index
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE uint32_t sample_seed(int i)
+{
+  return 12345u + (7919u * static_cast<uint32_t>(i));
 }
 // a float with its exponent in [emin, emax] and a random mantissa; the sign from a bit
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE float rnd_float(uint32_t& s, int emin, int emax, bool with_sign)
 {
-  const uint32_t r    = lcg(s);
+  const uint32_t r    = rnd32(s);
   const int e         = emin + static_cast<int>((r >> 23) % static_cast<uint32_t>(emax - emin + 1));
   const uint32_t sign = with_sign ? (r & 0x80000000u) : 0u;
   return cuda::std::bit_cast<float>(sign | (static_cast<uint32_t>(e + 127) << 23) | (r & 0x7FFFFFu));
@@ -243,7 +261,7 @@ template <class R, class T>
 // a huge relative error that is the reference's, not the function's.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE float rnd_tail(uint32_t& s, int e_head, int below)
 {
-  const uint32_t r = lcg(s);
+  const uint32_t r = rnd32(s);
   const int e      = e_head - below - static_cast<int>(r % 5u);
   if (e + 127 < 1 || e + 127 > 254)
   {
@@ -258,8 +276,8 @@ template <class R, class T>
 // binary128, as above.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double rnd_tail_double(uint32_t& s, int e_head, int below)
 {
-  const uint32_t r0 = lcg(s);
-  const uint32_t r1 = lcg(s);
+  const uint32_t r0 = rnd32(s);
+  const uint32_t r1 = rnd32(s);
   const int e       = e_head - below - static_cast<int>(r0 % 5u);
   if (e + 1023 < 1 || e + 1023 > 2046)
   {
@@ -271,9 +289,9 @@ template <class R, class T>
 }
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double rnd_value(uint32_t& s, const input_range& r)
 {
-  const double u = static_cast<double>(lcg(s) >> 8) * 0x1p-24; // 24 random bits in [0, 1)
+  const double u = static_cast<double>(rnd32(s) >> 8) * 0x1p-24; // 24 random bits in [0, 1)
   double v       = r.log_scale ? r.lo * exp2(u * log2(r.hi / r.lo)) : r.lo + (u * (r.hi - r.lo));
-  if (r.with_sign && (lcg(s) & 1u))
+  if (r.with_sign && (rnd32(s) & 1u))
   {
     v = -v;
   }
@@ -293,7 +311,7 @@ template <class T>
   else
   {
     // fill the mantissa bits a float cannot give with more random bits
-    const uint64_t extra = static_cast<uint64_t>(lcg(s)) & ((uint64_t{1} << 29) - 1);
+    const uint64_t extra = static_cast<uint64_t>(rnd32(s)) & ((uint64_t{1} << 29) - 1);
     const double hi      = cuda::std::bit_cast<double>(cuda::std::bit_cast<uint64_t>(v) | extra);
     const int e          = static_cast<int>((cuda::std::bit_cast<uint64_t>(hi) >> 52) & 0x7FFu) - 1023;
     return T(hi, rnd_tail_double(s, e, 54));
@@ -343,8 +361,9 @@ template <class Op, class T>
 // ---- the sweep -----------------------------------------------------------------------------
 // acc[0]: the maximum relative error against the reference, as the bits of a non-negative
 // double (which order like integers, so atomicMax works); acc[1]: the samples whose result
-// is not finite where the reference is. A second pass with `worst` set records the arguments
-// of a sample that reached the maximum.
+// is not finite where the reference is; acc[2]: the claim of the second pass. That pass, with
+// `worst` set, records the arguments of a sample that reached the maximum: the first thread to
+// claim it writes, so that the record is one sample even when several reach the maximum.
 template <class Op, class T>
 FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* worst)
 {
@@ -354,17 +373,18 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
   {
     return;
   }
-  uint32_t s        = 12345u + (7919u * static_cast<uint32_t>(i));
+  uint32_t s        = sample_seed(i);
   const T a         = random_pair<T>(s, Op::in0());
   const T b         = random_pair<T>(s, Op::in1());
   const T c         = random_pair<T>(s, Op::in2());
   const T r         = eval<Op, T>(a, b, c);
   const R reference = eval_ref<Op, R>(wide<R>(a), wide<R>(b), wide<R>(c));
   const R result    = wide<R>(r);
-  if (!ref::is_finite(reference) || reference == 0)
+  if (!ref::is_finite(reference))
   {
     return;
   }
+  // before the zero reference is skipped: a NaN where the reference is zero counts too
   if (!ref::is_finite(result))
   {
     if (worst == nullptr)
@@ -373,19 +393,28 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
     }
     return;
   }
+  if (reference == 0)
+  {
+    return; // no relative error to take
+  }
   const R rel_wide = ref::fabs(result - reference) / ref::fabs(reference);
   const double rel = static_cast<double>(rel_wide);
   if (worst == nullptr)
   {
     atomicMax(acc, static_cast<unsigned long long>(__double_as_longlong(rel)));
   }
-  else if (static_cast<unsigned long long>(__double_as_longlong(rel)) == acc[0])
+  else if (static_cast<unsigned long long>(__double_as_longlong(rel)) == acc[0]
+           && atomicCAS(acc + 2, 0ull, 1ull) == 0ull)
   {
-    worst[0] = wide<double>(a);
-    worst[1] = wide<double>(b);
-    worst[2] = wide<double>(c);
+    // the limbs widen to double without a cast: one would be double to double for a double pair
+    worst[0] = a.hi();
+    worst[1] = b.hi();
+    worst[2] = c.hi();
     worst[3] = static_cast<double>(result);
     worst[4] = static_cast<double>(reference);
+    worst[5] = a.lo();
+    worst[6] = b.lo();
+    worst[7] = c.lo();
   }
 }
 
@@ -393,8 +422,11 @@ struct sweep_result
 {
   double rel                    = 0.0; // the maximum relative error
   unsigned long long non_finite = 0; // results that are not finite where the reference is
-  double worst[5]               = {}; // a, b, c, result and reference of a worst sample, as doubles
-  cudaError_t error             = cudaSuccess; // the first CUDA error, if any
+  // a worst sample: the heads of a, b and c, the result and the reference as doubles, then the
+  // tails of a, b and c. Head and tail are the argument exactly; one double is not, for a
+  // double pair.
+  double worst[8]   = {};
+  cudaError_t error = cudaSuccess; // the first CUDA error, if any
 };
 
 namespace detail
@@ -416,7 +448,7 @@ template <class Op, class T>
 {
   sweep_result r;
   const int n               = 1 << log2_samples;
-  unsigned long long acc[2] = {};
+  unsigned long long acc[3] = {};
   unsigned long long* d_acc = nullptr;
   double* d_worst           = nullptr;
   if (detail::cuda_ok(cudaMalloc(&d_acc, sizeof(acc)), r) && detail::cuda_ok(cudaMalloc(&d_worst, sizeof(r.worst)), r)
@@ -439,6 +471,85 @@ template <class Op, class T>
   static_cast<void>(cudaFree(d_acc));
   static_cast<void>(cudaFree(d_worst));
   return r;
+}
+
+// The arguments of the worst sample as text, ';'-separated, in C99 hexadecimal format. A float
+// pair is the one double it is exactly; a double pair is head and tail, `0x1.8p+0+0x1p-60`,
+// which no double holds together, so that the sample can be evaluated again.
+template <class Op, class T>
+_CCCL_HOST_API void format_worst_args(const sweep_result& r, char* buf, cuda::std::size_t size)
+{
+  if (size == 0)
+  {
+    return;
+  }
+  buf[0]               = '\0';
+  cuda::std::size_t at = 0;
+  for (int k = 0; k < Op::arity && at + 1 < size; ++k)
+  {
+    const char* sep = k == 0 ? "" : "; ";
+    int written     = 0;
+    if constexpr (has_float_limbs<T>)
+    {
+      written = std::snprintf(buf + at, size - at, "%s%a", sep, r.worst[k] + r.worst[5 + k]);
+    }
+    else
+    {
+      written = std::snprintf(buf + at, size - at, "%s%a%+a", sep, r.worst[k], r.worst[5 + k]);
+    }
+    if (written < 0)
+    {
+      return;
+    }
+    at += static_cast<cuda::std::size_t>(written);
+  }
+}
+
+// ---- a census of the generator ----------------------------------------------------------------
+// The signs it draws for two operands of a signed range: counts[0..3] by the signs of the two
+// heads, counts[4..7] by the signs of head and tail of the first operand. Every combination has
+// to come up about as often as the others; a generator that takes signs from correlated bits
+// leaves some of them out, and with them a quadrant of atan2 or the pairs whose tail has the
+// sign of the head.
+template <class T>
+FPMP_SWEEP_KERNEL void sign_census_kernel(unsigned long long* counts, int n)
+{
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  if (i >= n)
+  {
+    return;
+  }
+  uint32_t s              = sample_seed(i);
+  const input_range range = logr(1e-8, 1e8, true);
+  const T a               = random_pair<T>(s, range);
+  const T b               = random_pair<T>(s, range);
+  atomicAdd(counts + (a.hi() < 0 ? 2 : 0) + (b.hi() < 0 ? 1 : 0), 1ull);
+  atomicAdd(counts + 4 + (a.hi() < 0 ? 2 : 0) + (a.lo() < 0 ? 1 : 0), 1ull);
+}
+
+// whether each of the eight combinations is within a tenth of a quarter of the samples
+template <class T>
+[[nodiscard]] _CCCL_HOST_API bool signs_are_balanced(int log2_samples = 16)
+{
+  const int n                  = 1 << log2_samples;
+  unsigned long long counts[8] = {};
+  unsigned long long* d_counts = nullptr;
+  bool ok                      = cudaMalloc(&d_counts, sizeof(counts)) == cudaSuccess
+                              && cudaMemset(d_counts, 0, sizeof(counts)) == cudaSuccess;
+  if (ok)
+  {
+    sign_census_kernel<T><<<n / 256, 256>>>(d_counts, n);
+    ok = cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess
+      && cudaMemcpy(counts, d_counts, sizeof(counts), cudaMemcpyDeviceToHost) == cudaSuccess;
+  }
+  static_cast<void>(cudaFree(d_counts));
+  const double quarter = static_cast<double>(n) / 4;
+  for (const unsigned long long count : counts)
+  {
+    const double c = static_cast<double>(count);
+    ok             = ok && c > 0.9 * quarter && c < 1.1 * quarter;
+  }
+  return ok;
 }
 
 // ---- verdicts -------------------------------------------------------------------------------

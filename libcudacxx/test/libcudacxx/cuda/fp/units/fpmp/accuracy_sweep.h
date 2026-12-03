@@ -54,7 +54,9 @@
 // more samples than the baseline's can, and the test then only reports the baseline rule
 // instead of applying it.
 //
-// The kernels are launched from the host: UNSUPPORTED: nvrtc. The tests are also UNSUPPORTED: fast-math.
+// The kernels are launched from the host: UNSUPPORTED: nvrtc. They use atomic operations and the
+// device math library, neither of which exists in tile code: UNSUPPORTED: enable-tile and
+// force-tile. The tests are also UNSUPPORTED: fast-math.
 // The baseline is the accuracy of the default floating-point mode, and -ftz=true (part of
 // --use_fast_math) flushes the subnormal intermediates of the fp32mp2 math, so that the low limb
 // of a result below about 2^-78 is lost: exp, exp2, exp10 and normcdf then read 1e-11 to 3e-8
@@ -164,7 +166,14 @@ template <class Op, class Type, class Acc>
     }
     else if (base->u2 > u2 * FPMP_SWEEP_U2_FACTOR && base->u2 - u2 > FPMP_SWEEP_U2_ABS)
     {
-      std::snprintf(note, sizeof(note), "better than the baseline %.4g u2: refresh it", base->u2);
+      // a shorter sweep reads better than the baseline's without any change to the library:
+      // only the baseline's own sample count is a reason to refresh it
+      const bool same_sweep = fpmp_test::sweep_log2_samples_of<Op, T> == baseline_log2_samples_of<Op, T>;
+      std::snprintf(note,
+                    sizeof(note),
+                    same_sweep ? "better than the baseline %.4g u2: refresh it"
+                               : "better than the baseline %.4g u2, which has another sample count",
+                    base->u2);
     }
   }
 
@@ -181,14 +190,13 @@ template <class Op, class Type, class Acc>
     note);
   if (!ok)
   {
-    std::printf(
-      "       non-finite results %llu; worst at a = %a, b = %a, c = %a: result %a, reference %a\n",
-      r.non_finite,
-      r.worst[0],
-      r.worst[1],
-      r.worst[2],
-      r.worst[3],
-      r.worst[4]);
+    char args[160] = "";
+    fpmp_test::format_worst_args<Op, T>(r, args, sizeof(args));
+    std::printf("       non-finite results %llu; worst at %s: result %a, reference %a\n",
+                r.non_finite,
+                args,
+                r.worst[3],
+                r.worst[4]);
   }
   std::fflush(stdout); // out before an assert can abort the process
   return ok;
@@ -241,7 +249,13 @@ template <class... Ops>
                 ? "through double (the build does not opt into CUDA's binary128 intrinsics), no extended precision"
                 : "the library's double fallback (no binary128 on the device), no extended precision",
               fpmp_test::fp64mp2_erf_binary128 ? "through double, binary128 erf" : "through double");
-  bool ok = true;
+  // the inputs first: a sweep is worth what its samples cover
+  bool ok = fpmp_test::signs_are_balanced<fpmp_test::pair_t<fpmp_test::type_fp32mp2, fpmp_test::acc_mid>>()
+         && fpmp_test::signs_are_balanced<fpmp_test::pair_t<fpmp_test::type_fp64mp2, fpmp_test::acc_mid>>();
+  if (!ok)
+  {
+    std::printf("[FAIL] the generator does not draw every combination of signs equally often\n");
+  }
   ((ok = check_op<Ops>(fpmp_test::fp_types{}) && ok), ...);
   std::printf("accuracy sweep: %s\n", ok ? "all cells within their baseline" : "FAILED, see the cells above");
   std::fflush(stdout);

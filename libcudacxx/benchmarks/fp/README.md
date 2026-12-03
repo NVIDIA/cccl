@@ -130,7 +130,7 @@ GPU with a toolchain that provides binary128 (`--device-fp128 on`, which opts in
 take a table and regenerate the header in the same PR:
 
 ```bash
-python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --gpu <uuid>
+python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --gpu <uuid> --device-fp128 on
 python3 libcudacxx/benchmarks/fp/fp_sweep_baseline.py --table build/fp_bench/fpmp/fpmp.csv \
   --source 'CCCL main <sha>, <GPU>, <date>' \
   --out libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/accuracy_sweep_baseline.h
@@ -151,7 +151,7 @@ reference for the host and prints the largest error of every function against mp
 | `--out DIR` | `build/fp_bench` | results, logs and the ref worktree |
 | `--build-dir DIR` | `build/${CCCL_BUILD_INFIX}/libcudacxx-benchmark` | the CMake tree of this checkout; the ref worktree always builds in its own |
 | `--arch LIST` | `native` for a new tree | `CMAKE_CUDA_ARCHITECTURES`; an existing tree keeps its own unless this is given |
-| `--device-fp128 auto|on|off` | `auto` | whether the device runs binary128, where the sweep measures the double pairs against it: `auto` where every targeted architecture is compute capability 10.0 or later (the library's fp64mp2 math computes in binary128 there only if the build opts in: `--cuda-flags=-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`); `on` for an earlier device with a toolchain that provides binary128 (`-D_CCCL_FPMP_FP128_DEVICE_OPS=1` and the intrinsics opt-in; the toolchain's own flag goes in `--cuda-flags`); `off` keeps the sweep on its double reference |
+| `--device-fp128 auto\|on\|off` | `auto` | whether the device runs binary128, where the sweep measures the double pairs against it: `auto` where every targeted architecture is compute capability 10.0 or later (the library's fp64mp2 math computes in binary128 there only if the build opts in: `--cuda-flags=-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`); `on` for an earlier device with a toolchain that provides binary128 (`-D_CCCL_FPMP_FP128_DEVICE_OPS=1` and the intrinsics opt-in; the toolchain's own flag goes in `--cuda-flags`); `off` keeps the sweep on its double reference |
 | `--cuda-flags=FLAGS` | | extra nvcc flags (`CMAKE_CUDA_FLAGS`); a tree configured with other flags is configured again |
 | `--gpu ID` | all visible, nvbench runs on device 0 | `CUDA_VISIBLE_DEVICES`; a UUID is safest, the CUDA index orders by speed |
 | `--jobs N` | 4 | parallel compile jobs (each takes a few GB) |

@@ -176,6 +176,10 @@ def evaluate(exe):
         exact = EXACT[name](*[mp.mpf(a) for a in args])
         ref = mp.mpf(hi) + mp.mpf(mid) + mp.mpf(lo)
         err = abs(ref - exact) / abs(exact) if exact != 0 else abs(ref - exact)
+        if not mp.isfinite(err):
+            err = (
+                mp.inf
+            )  # a NaN compares false with everything and would be passed over
         counts[name] += 1
         if name not in worst or err > worst[name][0]:
             worst[name] = (err, args, ref, exact)

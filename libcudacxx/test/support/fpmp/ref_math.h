@@ -541,11 +541,15 @@ inline constexpr int newton_steps = 3;
     }
     else if (p < quad{0.5})
     {
-      residual = (erfc_split(over_sqrt2(-x, t_lo), t_lo) / 2) - p;
+      // t_hi first, in its own statement: as arguments of one call, t_lo could be copied
+      // before over_sqrt2 has set it
+      const quad t_hi = over_sqrt2(-x, t_lo);
+      residual        = (erfc_split(t_hi, t_lo) / 2) - p;
     }
     else
     {
-      residual = (quad{1} - p) - (erfc_split(over_sqrt2(x, t_lo), t_lo) / 2);
+      const quad t_hi = over_sqrt2(x, t_lo);
+      residual        = (quad{1} - p) - (erfc_split(t_hi, t_lo) / 2);
     }
     x -= residual / (q_one_over_sqrt_2pi() * exp_neg_square(x / q_sqrt2()));
   }

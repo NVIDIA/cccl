@@ -9,9 +9,12 @@
 //===----------------------------------------------------------------------===//
 
 // UNSUPPORTED: nvrtc
+// The sweep launches its kernels from the host.
 // UNSUPPORTED: fast-math
+// -ftz=true flushes the subnormal intermediates of the fp32mp2 math, which the baseline does not have.
 // UNSUPPORTED: enable-tile
 // UNSUPPORTED: force-tile
+// error: atomic operations and device math intrinsics are unsupported in tile code
 
 // The accuracy sweep of the fpmp arithmetic family (add, sub, mul, div, fma, sqrt, rsqrt) against its baseline: see
 // accuracy_sweep.h for the rules and libcudacxx/test/support/fpmp/ops.h for the functions and their input ranges.

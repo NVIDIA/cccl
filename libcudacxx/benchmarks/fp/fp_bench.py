@@ -246,6 +246,14 @@ def tree_is_current(have, root, build, cmake="cmake"):
     )
 
 
+def kept_architectures(have, root):
+    """The architectures of a tree that has to be configured again, when it was made for this
+    checkout; '' for the tree of another checkout, which says nothing about this one."""
+    if os.path.realpath(have.get("CMAKE_HOME_DIRECTORY", "")) != os.path.realpath(root):
+        return ""
+    return have.get("CMAKE_CUDA_ARCHITECTURES", "")
+
+
 def cmake_version(exe):
     """The first line of `exe --version`, None when it cannot run (a cmake of another host).
     Paths are no basis for the comparison: a snap's `cmake` on PATH is a wrapper, the cache
@@ -287,6 +295,9 @@ def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc, cuda_flags):
                 f" (CPM at {have.get('CPM_DIRECTORY', '?')}, cmake {have.get('CMAKE_COMMAND', '?')}):"
                 f" configuring again for {root}"
             )
+            # a tree of this checkout that only its cmake or its path made unusable is the
+            # same tree made again: it keeps its architectures, as a tree that is reused does
+            arch = arch or kept_architectures(have, root)
             shutil.rmtree(build)
         os.makedirs(build, exist_ok=True)
         arch = arch or "native"
@@ -316,9 +327,18 @@ DEVICE_FP128_FLAG = {
 }
 
 
-def cuda_flags(a):
-    """CMAKE_CUDA_FLAGS of the benchmark build: --cuda-flags plus the device binary128 knob."""
-    return " ".join((a.cuda_flags + " " + DEVICE_FP128_FLAG[a.device_fp128]).split())
+def cuda_flags(a, environ=None):
+    """CMAKE_CUDA_FLAGS of the benchmark build: CUDAFLAGS of the environment, --cuda-flags and
+    the device binary128 knob. The flags are always passed to CMake, so that a tree configured
+    with others is configured again; CMake reads CUDAFLAGS only when it is given none, so they
+    are passed on here (a host compiler selected with -ccbin would otherwise be dropped)."""
+    environ = os.environ if environ is None else environ
+    parts = (
+        environ.get("CUDAFLAGS", ""),
+        a.cuda_flags,
+        DEVICE_FP128_FLAG[a.device_fp128],
+    )
+    return " ".join(" ".join(parts).split())
 
 
 def build(build_dir, log_dir, targets, jobs):
@@ -498,8 +518,11 @@ def ref_tree(root, out, ref):
     sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
     warn_ref_distance(root, ref, sha)
     if os.path.exists(os.path.join(src, ".git")):
+        # -f: the overlay of the last run left this worktree's copies of OVERLAY_DIRS modified
+        # and with files of their own, and git keeps both from a checkout that touches them.
+        # The worktree is ours alone, and the overlay below replaces those directories anyway.
         subprocess.run(
-            ["git", "-C", src, "checkout", "-q", "--detach", sha], check=True
+            ["git", "-C", src, "checkout", "-q", "-f", "--detach", sha], check=True
         )
     else:
         shutil.rmtree(src, ignore_errors=True)  # a leftover without .git

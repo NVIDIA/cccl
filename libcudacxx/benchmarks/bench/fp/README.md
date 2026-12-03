@@ -69,7 +69,8 @@ time the reference precision over `Func{ct}` alone:
 - **Regs**: registers per thread of the chain kernel.
 - **Worst at**: the arguments of the sample that gave the maximum relative error, as C99
   hexadecimal floats (`0x1.8p+1`, exact; in the CSV and JSON only), to see where an accuracy
-  change comes from.
+  change comes from. An fp32mp2 argument is the one double it is exactly; an fp64mp2 argument
+  is head and tail, `0x1.8p+1+0x1p-57`, which no double holds together.
 
 The CUDA double math library is accurate to a few ulps of a double, about a tenth of a float
 pair's u²; the binary128 reference is within 1e-33 everywhere, a tenth of a double pair's u²: the
@@ -166,10 +167,11 @@ library, in units of the pair's u². The sweep tests fail a cell whose error gre
 20, and `FPMP_SWEEP_LOG2_SAMPLES_FP128`, 16, for the double pairs against binary128; fewer samples
 are a prefix of the full sweep and cannot read worse than the baseline on their own). The header
 is generated, never edited, from a table taken on a GPU with binary128 (compute capability 10.0
-and later), so that it has the fp64mp2 cells too:
+and later) with the library's binary128 path opted into (`--device-fp128 on`), so that it has
+every fp64mp2 cell too:
 
 ```bash
-python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --gpu <uuid>   # a table on an idle GPU
+python3 libcudacxx/benchmarks/fp/fp_bench.py --bench fpmp --gpu <uuid> --device-fp128 on   # a table on an idle GPU
 python3 libcudacxx/benchmarks/fp/fp_sweep_baseline.py --table build/fp_bench/fpmp/fpmp.csv \
   --source 'CCCL main <sha>, <GPU>, <date>' \
   --out libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/accuracy_sweep_baseline.h
