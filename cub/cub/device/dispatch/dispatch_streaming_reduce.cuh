@@ -368,6 +368,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
   cudaStream_t stream,
   const TuningEnvT& tuning_env = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using input_value_t         = detail::it_value_t<InputIteratorT>;
   using per_partition_accum_t = KeyValuePair<PerPartitionOffsetT, input_value_t>;
   using global_accum_t        = KeyValuePair<GlobalOffsetT, input_value_t>;
@@ -469,6 +474,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_minmax
   cudaStream_t stream,
   const TuningEnvT& tuning_env = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using input_value_t         = it_value_t<InputIteratorT>;
   using per_partition_accum_t = argminmax_accum_t<input_value_t, PerPartitionOffsetT>;
   using global_accum_t        = argminmax_accum_t<input_value_t, GlobalOffsetT>;

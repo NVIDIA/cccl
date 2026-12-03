@@ -2049,6 +2049,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   experimental::DeviceDescription description;
 
   if (const auto error = CubDebug(runs_on.concrete_description(launcher_factory, d_temp_storage, description)))

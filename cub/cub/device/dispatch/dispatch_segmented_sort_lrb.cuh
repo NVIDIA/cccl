@@ -318,6 +318,11 @@ _CCCL_HOST_API cudaError_t dispatch(
   cudaStream_t stream                    = 0,
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
   {
@@ -425,6 +430,11 @@ _CCCL_HOST_API cudaError_t dispatch(
   cudaStream_t stream                    = 0,
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   DoubleBuffer<Key> keys(const_cast<Key*>(in), out);
   return dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/device/device_reduce.cuh>
+#include <cub/device/device_select.cuh>
 #include <cub/util_device.cuh>
 
 #include <thrust/detail/raw_pointer_cast.h>
@@ -110,6 +111,24 @@ CUB_TEST("Stream validation rejects a stream from another device", "[device][str
       temp_bytes,
       thrust::raw_pointer_cast(d_input.data()),
       thrust::raw_pointer_cast(d_output.data()),
+      num_items,
+      foreign_stream)
+    == cudaErrorInvalidDevice);
+
+  // Another algorithm, exercising a different dispatch entry point.
+  c2h::device_vector<int> d_values(num_items);
+  c2h::device_vector<int> d_keys_out(num_items);
+  c2h::device_vector<int> d_values_out(num_items);
+  c2h::device_vector<int> d_num_selected(1);
+  REQUIRE(
+    cub::DeviceSelect::UniqueByKey(
+      d_temp_storage,
+      temp_bytes,
+      thrust::raw_pointer_cast(d_input.data()),
+      thrust::raw_pointer_cast(d_values.data()),
+      thrust::raw_pointer_cast(d_keys_out.data()),
+      thrust::raw_pointer_cast(d_values_out.data()),
+      thrust::raw_pointer_cast(d_num_selected.data()),
       num_items,
       foreign_stream)
     == cudaErrorInvalidDevice);

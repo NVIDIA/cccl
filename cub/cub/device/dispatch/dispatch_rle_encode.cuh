@@ -430,6 +430,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   [[maybe_unused]] KernelSource kernel_source       = {},
   [[maybe_unused]] LauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
 #if __cccl_ptx_isa >= 920
   if constexpr (lookahead_instantiable<InputIteratorT,
                                        UniqueOutputIteratorT,

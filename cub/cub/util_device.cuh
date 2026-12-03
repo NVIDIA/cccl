@@ -589,7 +589,7 @@ CUB_RUNTIME_FUNCTION inline cudaError_t DebugSyncStream([[maybe_unused]] cudaStr
 //!         CUDA runtime while querying the stream's device.
 CUB_RUNTIME_FUNCTION inline cudaError_t validate_stream_device([[maybe_unused]] cudaStream_t stream) noexcept
 {
-#  if CCCL_ENABLE_ASSERTIONS && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) && _CCCL_CTK_AT_LEAST(12, 8)
+#  if defined(CCCL_ENABLE_ASSERTIONS) && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) && _CCCL_CTK_AT_LEAST(12, 8)
   NV_IF_TARGET(NV_IS_HOST, ({
                  int stream_device = -1;
                  if (const auto error = CubDebug(cudaStreamGetDevice(stream, &stream_device)))

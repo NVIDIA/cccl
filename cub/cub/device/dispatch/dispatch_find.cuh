@@ -103,6 +103,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   TuningEnvT = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<it_value_t<InputIteratorT>>;
   using policy_selector_t = policy_selector_from_tuning_env_t<TuningEnvT, FindIfPolicy, default_policy_selector_t>;
 #if _CCCL_HAS_CONCEPTS()
@@ -120,11 +125,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
-  {
-    return error;
-  }
-
-  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
   {
     return error;
   }

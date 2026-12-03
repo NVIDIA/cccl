@@ -228,6 +228,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   TuningEnvT                             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<KeyIt1, ValueIt1, KeyIt2, ValueIt2, Offset>;
   using policy_selector_t = policy_selector_from_tuning_env_t<TuningEnvT, MergePolicy, default_policy_selector_t>;
 #if _CCCL_HAS_CONCEPTS()
@@ -236,11 +241,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
-  {
-    return error;
-  }
-
-  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
   {
     return error;
   }
