@@ -14,7 +14,8 @@
 // - is_same_v<remove_cvref_t<U>, in_place_t> is false; and
 // - is_same_v<expected, remove_cvref_t<U>> is false; and
 // - remove_cvref_t<U> is not a specialization of unexpected; and
-// - is_constructible_v<T, U> is true.
+// - is_constructible_v<T, U> is true; and
+// - if T is cv bool, remove_cvref_t<U> is not a specialization of expected.
 //
 // Effects: Direct-non-list-initializes val with cuda::std::forward<U>(v).
 //
@@ -32,6 +33,13 @@
 
 // Test Constraints:
 static_assert(cuda::std::is_constructible_v<cuda::std::expected<int, int>, int>);
+
+// LWG 3836: if T is cv bool, remove_cvref_t<U> is not a specialization of expected.
+// The converting constructor is not viable here because E is not constructible from int.
+struct NotFromInt
+{};
+static_assert(!cuda::std::is_constructible_v<cuda::std::expected<bool, NotFromInt>, cuda::std::expected<int, int>&>);
+static_assert(!cuda::std::is_constructible_v<cuda::std::expected<bool, NotFromInt>, cuda::std::expected<int, int>>);
 
 // is_same_v<remove_cvref_t<U>, in_place_t>
 struct FromJustInplace
@@ -135,20 +143,6 @@ TEST_FUNC constexpr bool test()
     assert(e.value().j == 6);
   }
 
-  // this is a confusing example, but the behaviour
-  // is exactly what is specified in the spec
-  // see https://cplusplus.github.io/LWG/issue3836
-  {
-    struct BaseError
-    {};
-    struct DerivedError : BaseError
-    {};
-
-    cuda::std::expected<bool, DerivedError> e1(false);
-    cuda::std::expected<bool, BaseError> e2(e1);
-    assert(e2.has_value());
-    assert(e2.value()); // yes, e2 holds "true"
-  }
   return true;
 }
 
