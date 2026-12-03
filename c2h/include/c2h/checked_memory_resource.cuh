@@ -242,7 +242,7 @@ make_host_buffer(::cuda::stream_ref stream, ::cuda::device_ref device, ::cuda::s
 // Requires: stream must be valid for device. The legacy default stream is supported.
 _CCCL_TEMPLATE(typename T = void,
                typename Count,
-               typename Value,
+               typename Value   = T,
                typename Element = ::cuda::std::conditional_t<::cuda::std::is_void_v<T>, ::cuda::std::decay_t<Value>, T>)
 _CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_convertible_v<Value&&, const Element&>
                  _CCCL_AND(!::cuda::std::is_same_v<::cuda::std::decay_t<Value>, ::cuda::no_init_t>))
