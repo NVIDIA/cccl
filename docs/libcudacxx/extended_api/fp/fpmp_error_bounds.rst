@@ -231,6 +231,70 @@ and Karp-Markstein 1997 iterations) have no published analysis; double-word divi
 proven bounds exist ([JMP17]_ Algorithm 18, ``9.8u²`` at 31 operations) but are not the ones
 implemented.
 
+.. _libcudacxx-extended-api-fp-fpmp-error-bounds-eft:
+
+The error-free transformations
+------------------------------
+
+The :ref:`functions on limbs <libcudacxx-extended-api-fp-fpmp-eft>` are the building blocks of
+the operations above, and four of the five have no error to bound: ``hi() + lo()`` is the
+exact result of the operation on the limbs. What they have instead is a condition.
+
+.. list-table::
+   :widths: 24 30 30 16
+   :header-rows: 1
+
+   * - **Function**
+     - **Error of** ``hi() + lo()``
+     - **Holds for**
+     - **Status**
+
+   * - ``two_sum(a, b)``
+     - none
+     - all operands
+     - proven, Knuth's 2Sum
+
+   * - ``fast_two_sum(a, b)``
+     - none
+     - ``a == 0``, or the exponent of ``a`` not below that of ``b``
+     - proven, Dekker's Fast2Sum
+
+   * - ``two_prod(a, b)``
+     - none
+     - all operands
+     - proven, 2MultFMA
+
+   * - ``two_sum_scaled(a, b, m)``
+     - none
+     - ``m * b`` exact
+     - derived
+
+   * - ``fast_two_fma(x, y, s)``
+     - absolute ≤ ``u·|lo()|``, which is ``u²`` of the result; none where the error of the
+       ``fma`` fits one limb
+     - ``fl(x * y + s) - s`` exact
+     - derived
+
+As everywhere on this page, no limb overflows; and the error of a product does not underflow,
+which takes a product of at least ``2^-103`` for ``float`` and ``2^-970`` for ``double``.
+
+``two_sum_scaled`` is the 2Sum of ``a`` and the number ``c = m * b``, in which each of the two
+operations that read ``c`` is an ``fma``: ``fl(a + c)`` is ``fma(b, m, a)``, and
+``fl(c - b')`` is ``fma(b, m, -b')``. Both are the 2Sum's own operations as long as ``c`` is a
+limb, that is, as long as ``m * b`` is exact, and the proof of the 2Sum carries over unchanged.
+A power of two for ``m`` is the case where that holds for every ``b``.
+
+``fast_two_fma`` is the Fast2Sum of ``s`` and the unrounded product, again with an ``fma`` for
+each of the two operations that read it. With ``s' = fl(x * y + s)``, the middle step computes
+``s' - s``. Where that difference is exact, the last ``fma`` rounds ``x * y - (s' - s)``,
+which is the error ``x * y + s - s'`` of the first one; hence one rounding, of a quantity no
+larger than half a unit in the last place of ``s'``. The difference is exact for ``s == 0``,
+and by Sterbenz's lemma whenever ``s'`` has the sign of ``s`` and is within a factor of two of
+it, which ``|x * y| <= |s| / 2`` ensures. The ordering of exponents that is enough for the
+Fast2Sum is not enough here: a product can cancel ``s`` down to bits that lie below the last
+place of ``s' - s``, which a single limb ``b`` cannot do. Where the difference is not exact,
+``lo()`` is off by its rounding error.
+
 Why some bounds are absolute: cancellation
 ------------------------------------------
 
@@ -460,7 +524,10 @@ sampling gets to inputs that have to be built by hand.
    ACM Transactions on Mathematical Software 48(1), 2022.
 
 Further background: T. J. Dekker, *A floating-point technique for extending the available
-precision*, Numer. Math. 18, 1971 (the error-free transformations); S. Boldo, J.-M. Muller,
+precision*, Numer. Math. 18, 1971 (the error-free transformations); D. E. Knuth, *The Art of
+Computer Programming*, vol. 2, *Seminumerical Algorithms* (the 2Sum); T. Ogita, S. M. Rump,
+S. Oishi, *Accurate sum and dot product*, SIAM J. Sci. Comput. 26(6), 2005 (the 2Mult with an
+``fma``); S. Boldo, J.-M. Muller,
 *Exact and approximated error of the FMA*, IEEE Trans. Computers 60(2), 2011 (the residual
 the ``fma`` levels recover); A. H. Karp, P. Markstein, *High-precision division and square
 root*, ACM TOMS 23(4), 1997 and T. Nagai et al., *Fast quadruple precision arithmetic library

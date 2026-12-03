@@ -13,7 +13,8 @@ fpmp: Arithmetic on Pairs of Floats
 
 An ``fpmp2`` value represents a number as the unevaluated sum of two IEEE-754 floats,
 ``value = hi + lo``, which roughly doubles the available mantissa. The pair is stored directly in
-the object, and each operation is built from error-free transformations — primitives such as
+the object, and each operation is built from
+:ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>` — primitives such as
 ``two_sum`` that recover the rounding error of a single hardware operation exactly — so the extra
 precision comes from arithmetic the hardware already does fast rather than from a wider format the
 hardware does not have. The exactness belongs to those primitives rather than to the operation
@@ -510,6 +511,143 @@ stores, copies and reading ``hi()``/``lo()``, with a bit-preserving round-trip a
 copyability retained. A volatile lvalue is not an operand: arithmetic takes ``const fpmp2&``, so
 compute on a non-volatile copy and store the result back, exactly as the compiler does for a
 built-in ``volatile double``.
+
+.. _libcudacxx-extended-api-fp-fpmp-eft:
+
+Error-free transformations
+--------------------------
+
+The pair arithmetic is built from a few primitives that return one hardware operation together
+with its rounding error. They are available as functions, for code that keeps its own
+``(hi, lo)`` accumulators or wants a step that the pair operators do not offer. Each takes
+limbs, ``float`` or ``double``, and returns the pair of that limb type: ``hi()`` is the
+operation rounded once, and ``lo()`` is the rounding error of that operation.
+
+.. code-block:: cuda
+
+    float a = ..., b = ...;
+
+    cuda::fp32mp2 s = cuda::two_sum(a, b);     // s.hi() == a + b rounded, s.hi() + s.lo() == a + b
+    cuda::fp32mp2 p = cuda::two_prod(a, b);    // p.hi() == a * b rounded, p.hi() + p.lo() == a * b
+
+.. list-table::
+   :widths: 25 16 14 11 34
+   :header-rows: 1
+
+   * - **Function**
+     - ``hi()``
+     - ``lo()``
+     - **Operations**
+     - **Requires**
+
+   * - ``two_sum(a, b)``
+     - ``fl(a + b)``
+     - exact
+     - 6
+     - nothing
+
+   * - ``fast_two_sum(a, b)``
+     - ``fl(a + b)``
+     - exact
+     - 3
+     - ``a == 0``, or the exponent of ``a`` not below that of ``b``
+
+   * - ``two_prod(a, b)``
+     - ``fl(a * b)``
+     - exact
+     - 2
+     - nothing
+
+   * - ``two_sum_scaled(a, b, m)``
+     - ``fl(a + m * b)``
+     - exact
+     - 6
+     - ``m * b`` exact: ``m`` is 0, ±1 or another power of two
+
+   * - ``fast_two_fma(x, y, s)``
+     - ``fl(x * y + s)``
+     - rounded once
+     - 3
+     - ``fl(x * y + s) - s`` exact: the sum within a factor of two of ``s``
+
+``fl`` is the rounding of the limb format, and *exact* means that ``hi() + lo()`` is the
+mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` hold for any operands. The
+other three save operations by assuming something of theirs, and return a wrong ``lo()`` where
+the assumption does not hold.
+
+``fast_two_sum`` takes half the operations of ``two_sum`` when the operand with the larger
+exponent is known and comes first. ``|a| >= |b|`` is enough but more than is needed: equal
+exponents come in either order, so ``fast_two_sum(1.25f, 1.75f)`` is as exact as the reverse,
+and a zero ``a`` may precede any ``b``. With the operands the other way round the error is
+lost, for most values: ``fast_two_sum(1.0f + 0x1p-23f, 4.0f)`` returns ``(5, 0)`` where the
+sum is ``5 + 2^-23``.
+
+``two_sum_scaled`` is a ``two_sum`` of ``a`` and ``m * b`` that never forms the product: the
+multiplier goes into the two ``fma`` operations the transformation is written with, so it
+costs nothing.
+It is exact when ``m * b`` is, which holds for ``m`` of 0, ±1 or any other power of two. With
+``m == 1`` the result is that of ``two_sum(a, b)`` to the bit, and with ``m == 0`` it is
+``(a, 0)``. That makes a multiplier known only at run time free in an accumulation, where it
+can stand for a branch: 1 for a term to add, 2 for one that counts twice, 0 for one to leave
+out.
+
+.. code-block:: cuda
+
+    // x + m * y on pairs, without renormalization. With m == 1 the result has the bits of
+    // operator+ on fp32mp2_low; with m == 0 it is x.
+    cuda::fp32mp2_low add_scaled(cuda::fp32mp2_low x, cuda::fp32mp2_low y, float m)
+    {
+      const auto t = cuda::two_sum_scaled(x.hi(), y.hi(), m);
+      return cuda::fp32mp2_low(t.hi(), t.lo() + cuda::std::fma(y.lo(), m, x.lo()));
+    }
+
+A zero multiplier leaves out a finite term only: ``0 * inf`` is NaN, here as anywhere.
+
+``fast_two_fma`` adds a product to ``s`` in three operations, where a ``two_prod`` followed by
+a ``fast_two_sum`` takes five. It is the step of a sum of products. Its assumption is that
+``hi() - s`` is exact, which holds for ``s == 0`` and wherever the sum stays within a factor
+of two of ``s``; a product of at most half the magnitude of ``s`` ensures that. The error of an
+``fma`` can need two limbs, so ``lo()`` is that error rounded to one: ``hi() + lo()`` is within
+``u·|lo()|`` of ``x * y + s``, which is ``u²`` of the result, and equal to it where the error
+fits. In an accumulation the assumption is met by starting the accumulator on a seed that
+keeps every partial sum in one binade, and taking the seed off at the end:
+
+.. code-block:: cuda
+
+    // The sum of n products, each below 4 in magnitude, n at most 64: every partial sum is
+    // within 256 of the seed, 1.5 * 2^10, and so in [2^10, 2^11).
+    const float seed = 1536.0f;
+    float acc  = seed;
+    float tail = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+      const auto r = cuda::fast_two_fma(x[i], y[i], acc);
+      acc = r.hi();
+      tail += r.lo();
+    }
+    cuda::fp32mp2 sum = cuda::two_sum(acc - seed, tail);
+
+The functions take no ``fpmp2`` argument, so the accuracy level of the result cannot be deduced
+from one. It is a template parameter that defaults to the default level:
+``cuda::two_sum(a, b)`` returns an ``fp32mp2`` or an ``fp64mp2``, and
+``cuda::two_sum<cuda::fpmp2_accuracy::low>(a, b)`` an ``fp32mp2_low``. The limbs are the same
+whatever the level, and the pair is normalized, so it is a valid operand at any of them; name
+the level of the values it is going to meet, since two levels do not mix in one expression.
+Taking built-in arguments only, the functions are not found by argument-dependent lookup
+either, and are written with the namespace. The limbs have to be of one type: a ``float`` and
+a ``double``, or an integer, are not converted.
+
+The three assumptions can be checked. A build with the CCCL assertions on —
+``-DCCCL_ENABLE_ASSERTIONS``, which a debug build implies (``_DEBUG`` or ``DEBUG``, and
+``nvcc -G`` for device code) — stops at a call that breaks one, on the host and on the device.
+A build without them has no test at all and such a call returns its wrong ``lo()`` silently.
+``fast_two_sum`` is tested on the exponents, with a subnormal number taking the exponent of the
+smallest normal one; ``two_sum_scaled`` on ``m * b`` being exact, whatever ``m`` is;
+``fast_two_fma`` on ``hi() - s`` being exact. Operands that are not finite are never reported:
+the result is not finite either, and neither is the ``lo()`` of a ``hi()`` that overflows.
+Below the range of the limb, a product whose error has bits under the smallest subnormal
+number loses them, which for ``two_prod`` means products under about ``2^-103`` for ``float``
+and ``2^-970`` for ``double``.
 
 .. _libcudacxx-extended-api-fp-fpmp-math-accuracy:
 

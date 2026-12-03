@@ -62,6 +62,8 @@
           that override the arithmetic method for a single operation without changing the type.
         * Advanced: Square root, reciprocal square root, fused multiply-add (FMA), multiply-add (MAD).
         * Utility: Renormalization, error-aware summation and multiplication with or without FMA.
+        * Error-Free Transformations: two_sum, fast_two_sum, two_prod, two_sum_scaled and fast_two_fma take
+          limbs and return one rounded operation together with its rounding error, as a pair.
         * Comparison: Supports all common relational operators (==, !=, <, <=, >, >=).
         * Atomic Operations: Supports atomic addition and subtraction on multi-precision floating point numbers (CUDA
    only).
@@ -134,6 +136,15 @@
         a built-in arithmetic scalar as long as at least one operand is
         fpmp2. The scalar is converted to the fpmp2 side's type.
         Example:  ffloat r = sub<fpmp2_accuracy::high>(a, 1.0f);
+
+    - Error-free transformations of limbs (float or double), returning a pair:
+        * two_sum(a, b)           : a + b and its rounding error
+        * fast_two_sum(a, b)      : the same in half the operations, for a == 0 or exponent(a) >= exponent(b)
+        * two_prod(a, b)          : a * b and its rounding error
+        * two_sum_scaled(a, b, m) : a + m * b and its rounding error, for an exact m * b (m a power of two)
+        * fast_two_fma(x, y, s)   : x * y + s and its rounding error, rounded, for an exact fl(x * y + s) - s
+        The accuracy tag of the result is a defaulted template parameter: two_sum<fpmp2_accuracy::low>(a, b).
+        Example:  fp32mp2 r = two_prod(a, b);   // r.hi() == a * b rounded, r.hi() + r.lo() == a * b
 
     Reference Papers:
     -------------------------------------------------------------------------
@@ -1877,6 +1888,161 @@ _CCCL_REQUIRES(
   using mp2 =
     ::cuda::std::conditional_t<__fpmp_is_fpmp2_v<_T1>, _T1, ::cuda::std::conditional_t<__fpmp_is_fpmp2_v<_T2>, _T2, _T3>>;
   return mad<_Acc>(mp2(__x), mp2(__y), mp2(__z));
+}
+
+/*********************************************************************
+ * Error-free transformations of limbs
+ *
+ * The primitives the pair arithmetic above is built from, for code that
+ * keeps its own (hi, lo) accumulators. Each takes limbs, float or double,
+ * and returns a pair: hi() is one hardware operation, rounded once, and
+ * lo() is the rounding error of that operation.
+ *
+ *   function                  hi()             lo() is            operations
+ *   two_sum(a, b)             fl(a + b)        exact              6
+ *   fast_two_sum(a, b)        fl(a + b)        exact              3
+ *   two_prod(a, b)            fl(a * b)        exact              2
+ *   two_sum_scaled(a, b, m)   fl(a + m * b)    exact              6
+ *   fast_two_fma(x, y, s)     fl(x * y + s)    rounded once       3
+ *
+ * two_sum and two_prod hold for any operands. The other three save
+ * operations by assuming something of theirs, stated with each below, and
+ * return a wrong lo() where the assumption does not hold. The assumptions
+ * are checked by _CCCL_ASSERT, that is, only in a build that enables the
+ * CCCL assertions (CCCL_ENABLE_ASSERTIONS, or a debug build), and for
+ * finite operands only. Any other build carries no test.
+ *
+ * In all five, a hi() that overflows comes with a lo() that is not finite
+ * either, and a product whose error underflows loses the bits below the
+ * smallest subnormal number.
+ *
+ * The functions take no fpmp2 argument, so the accuracy tag of the result
+ * cannot be deduced. As for icdf it is a defaulted template parameter:
+ * two_sum(a, b) returns an fp32mp2 or an fp64mp2, and
+ * two_sum<fpmp2_accuracy::low>(a, b) the low type. The pair is normalized
+ * in every case, so it is a valid operand at any level. Taking built-in
+ * arguments only, the functions are not found by ADL either, and are
+ * written qualified, as the other functions specific to this header are.
+ *
+ * They are not constexpr: on the device the limb operations are compiler
+ * intrinsics, which is what keeps them from being contracted or
+ * reassociated.
+ *********************************************************************/
+
+//! @brief Adds two limbs and returns the rounded sum together with its rounding error.
+//!
+//! The 2Sum of Knuth, 6 operations. It holds for any operands.
+//!
+//! @tparam _TypeAcc The accuracy level of the pair returned
+//! @param __a The first limb, a @c float or a @c double
+//! @param __b The second limb, of the type of @c __a
+//! @return The pair whose @c hi() is <tt>a + b</tt> rounded and whose @c lo() is the error of that rounding, so that
+//! <tt>hi() + lo()</tt> is <tt>a + b</tt> exactly
+_CCCL_TEMPLATE(fpmp2_accuracy _TypeAcc = fpmp2_accuracy::def, typename _FpType)
+_CCCL_REQUIRES(__fpmp2_is_supported_fp_v<_FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+two_sum(const _FpType __a, const _FpType __b) noexcept
+{
+  _FpType __rlo;
+  const _FpType __rhi = ::cuda::__fpmp_two_sum(__a, __b, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
+}
+
+//! @brief Adds two limbs as @c two_sum does, in half the operations, for operands in order of exponent.
+//!
+//! The Fast2Sum of Dekker, 3 operations. Where the precondition does not hold, @c lo() is wrong for most operands,
+//! and @c two_sum is the function to call.
+//!
+//! @tparam _TypeAcc The accuracy level of the pair returned
+//! @param __a The first limb, a @c float or a @c double
+//! @param __b The second limb, of the type of @c __a
+//! @return The pair whose @c hi() is <tt>a + b</tt> rounded and whose @c lo() is the error of that rounding
+//! @pre @c __a is zero, or its exponent is not below that of @c __b, which <tt>|a| >= |b|</tt> ensures. A subnormal
+//! number has the exponent of the smallest normal one.
+_CCCL_TEMPLATE(fpmp2_accuracy _TypeAcc = fpmp2_accuracy::def, typename _FpType)
+_CCCL_REQUIRES(__fpmp2_is_supported_fp_v<_FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+fast_two_sum(const _FpType __a, const _FpType __b) noexcept
+{
+  _CCCL_ASSERT(::cuda::__fpmp_fast_two_sum_precondition(__a, __b),
+               "cuda::fast_two_sum: a must be zero or have an exponent not below that of b");
+  _FpType __rlo;
+  const _FpType __rhi = ::cuda::__fpmp_fast_two_sum(__a, __b, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
+}
+
+//! @brief Multiplies two limbs and returns the rounded product together with its rounding error.
+//!
+//! The 2Mult with an fma, 2 operations. It holds for any operands whose product keeps its last bits above the
+//! smallest subnormal number.
+//!
+//! @tparam _TypeAcc The accuracy level of the pair returned
+//! @param __a The first limb, a @c float or a @c double
+//! @param __b The second limb, of the type of @c __a
+//! @return The pair whose @c hi() is <tt>a * b</tt> rounded and whose @c lo() is the error of that rounding, so that
+//! <tt>hi() + lo()</tt> is <tt>a * b</tt> exactly
+_CCCL_TEMPLATE(fpmp2_accuracy _TypeAcc = fpmp2_accuracy::def, typename _FpType)
+_CCCL_REQUIRES(__fpmp2_is_supported_fp_v<_FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+two_prod(const _FpType __a, const _FpType __b) noexcept
+{
+  _FpType __rlo;
+  const _FpType __rhi = ::cuda::__fpmp_two_mult_fma(__a, __b, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
+}
+
+//! @brief Adds a limb and a multiple of another and returns the rounded sum together with its rounding error.
+//!
+//! A @c two_sum of @c __a and <tt>m * b</tt> in which the product is never formed: the multiplier goes into the two
+//! fmas the transformation is written with, and costs no operation. With a multiplier of 1 the result is that of
+//! @c two_sum, and with one of 0 it is <tt>(a, 0)</tt>, for a finite @c __b.
+//!
+//! @tparam _TypeAcc The accuracy level of the pair returned
+//! @param __a The limb added to, a @c float or a @c double
+//! @param __b The limb multiplied, of the type of @c __a
+//! @param __m The multiplier, of the type of @c __a
+//! @return The pair whose @c hi() is <tt>a + m * b</tt> rounded and whose @c lo() is the error of that rounding
+//! @pre <tt>m * b</tt> is exact, as it is for a multiplier of 0, +-1 or any other power of two
+_CCCL_TEMPLATE(fpmp2_accuracy _TypeAcc = fpmp2_accuracy::def, typename _FpType)
+_CCCL_REQUIRES(__fpmp2_is_supported_fp_v<_FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+two_sum_scaled(const _FpType __a, const _FpType __b, const _FpType __m) noexcept
+{
+  _CCCL_ASSERT(::cuda::__fpmp_two_sum_scaled_precondition(__a, __b, __m),
+               "cuda::two_sum_scaled: m * b must be exact, as it is for m = 0, +-1 or another power of two");
+  _FpType __rlo;
+  const _FpType __rhi = ::cuda::__fpmp_two_sum_scaled(__a, __b, __m, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
+}
+
+//! @brief Adds a product of two limbs to a third and returns the rounded sum together with its rounding error,
+//! rounded.
+//!
+//! A @c fast_two_sum of @c __s and the unrounded product, 3 operations where a @c two_prod and a @c fast_two_sum
+//! take 5: the step of a sum of products. The error of an fma can need two limbs, so @c lo() is that error rounded to
+//! one: <tt>hi() + lo()</tt> is within <tt>u * |lo()|</tt> of <tt>x * y + s</tt>, @c u being the unit roundoff of
+//! the limb, and equal to it where the error fits.
+//!
+//! @tparam _TypeAcc The accuracy level of the pair returned
+//! @param __x The first factor, a @c float or a @c double
+//! @param __y The second factor, of the type of @c __x
+//! @param __s The limb the product is added to, of the type of @c __x
+//! @return The pair whose @c hi() is <tt>x * y + s</tt> rounded and whose @c lo() is the error of that rounding,
+//! rounded
+//! @pre <tt>hi() - s</tt> is exact. It is for a zero @c __s and wherever @c hi() is within a factor of two of
+//! @c __s, which <tt>|x * y| <= |s| / 2</tt> ensures: in particular while @c __s and @c hi() stay in one binade, as
+//! an accumulator seeded above every partial sum does.
+_CCCL_TEMPLATE(fpmp2_accuracy _TypeAcc = fpmp2_accuracy::def, typename _FpType)
+_CCCL_REQUIRES(__fpmp2_is_supported_fp_v<_FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+fast_two_fma(const _FpType __x, const _FpType __y, const _FpType __s) noexcept
+{
+  _CCCL_ASSERT(::cuda::__fpmp_fast_two_fma_precondition(__x, __y, __s),
+               "cuda::fast_two_fma: fl(x * y + s) - s must be exact, as it is while the sum is within a factor of two "
+               "of s");
+  _FpType __rlo;
+  const _FpType __rhi = ::cuda::__fpmp_fast_two_fma(__x, __y, __s, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
 }
 
 #if _CCCL_CUDA_COMPILATION()
