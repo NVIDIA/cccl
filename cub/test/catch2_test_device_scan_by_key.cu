@@ -3,11 +3,10 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
-
 #include <cub/detail/it_traits.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <cuda/__cccl_config>
 #include <cuda/functional>
 #include <cuda/std/functional>
 #include <cuda/std/limits>

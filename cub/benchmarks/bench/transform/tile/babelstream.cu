@@ -6,12 +6,12 @@
 // CCCL_ENABLE_EXPERIMENTAL_TILE_TRANSFORM_DISPATCH the dispatch hook routes them to the tile kernel; otherwise this
 // is the standard CUB transform path. This file disappears once tile dispatch is fully transparent.
 
-#include <cub/config.cuh>
-
 #include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/__tuple_dir/tuple.h>
 
 #include <new>

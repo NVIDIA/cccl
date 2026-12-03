@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/config.cuh>
-
 #include <cub/warp/warp_exchange.cuh>
+
+#include <cuda/__cccl_config>
 
 #include <cstdint>
 

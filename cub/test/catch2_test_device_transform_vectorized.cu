@@ -3,13 +3,12 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/tuning/tuning_transform.cuh>
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
 #include <cuda/std/cstdint>

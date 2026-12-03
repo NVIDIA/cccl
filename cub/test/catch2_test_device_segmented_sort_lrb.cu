@@ -3,8 +3,6 @@
 
 // Focused checks for capacity mapping, ID partitioning, and the internal segmented sorting path.
 
-#include <cub/config.cuh>
-
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
@@ -14,6 +12,7 @@
 
 #include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 

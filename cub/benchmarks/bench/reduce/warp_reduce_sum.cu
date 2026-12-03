@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/config.cuh>
-
+#include <cuda/__cccl_config>
 #include <cuda/std/__complex/complex.h>
 #include <cuda/std/__functional/operations.h>
 

@@ -7,11 +7,11 @@
 //! generation mirror `thrust/benchmarks/bench/vectorized_search/{lower,upper}_bound.cu`
 //! (Elements pow2 16..28 step 4, int8..int64, NeedlesRatio {1, 25, 50}).
 
-#include <cub/config.cuh>
-
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
 #include <thrust/sort.h>
+
+#include <cuda/__cccl_config>
 
 #include <cstddef>
 

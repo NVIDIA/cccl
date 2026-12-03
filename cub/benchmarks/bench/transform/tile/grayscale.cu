@@ -6,12 +6,12 @@
 // can vectorize. The named rgb_to_y op registers a tile_operator substitute (gated). This file
 // disappears once tile dispatch is fully transparent.
 
-#include <cub/config.cuh>
-
 #include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/__tuple_dir/tuple.h>
 
 #include <new>

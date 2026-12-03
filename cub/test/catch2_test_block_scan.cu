@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2022, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/config.cuh>
-
 #include <cub/block/block_scan.cuh>
 #include <cub/util_ptx.cuh>
 
 #include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/functional>
 #include <cuda/std/limits>
 

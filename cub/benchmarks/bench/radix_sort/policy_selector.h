@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_radix_sort.cuh>
+
+#include <cuda/__cccl_config>
 
 #if !TUNE_BASE
 #  include <cub/agent/agent_radix_sort_histogram.cuh>

@@ -3,13 +3,12 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/functional>
 #include <cuda/std/functional>
 #include <cuda/std/limits>

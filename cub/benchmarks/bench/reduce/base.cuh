@@ -3,12 +3,11 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/__runtime/api_wrapper.h>
 
 #include <nvbench_helper.cuh>

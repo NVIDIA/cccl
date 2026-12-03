@@ -6,8 +6,7 @@
 
 // Tuning parameters found for signed integer types apply equally for unsigned integer types
 
-#include <cub/config.cuh>
-
+#include <cuda/__cccl_config>
 #include <cuda/std/__functional/operations.h>
 
 #include <nvbench_helper.cuh>

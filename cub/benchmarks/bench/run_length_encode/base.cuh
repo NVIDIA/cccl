@@ -3,13 +3,12 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
 #include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_run_length_encode.cuh>
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/__runtime/api_wrapper.h>
 
 #include <cstddef>

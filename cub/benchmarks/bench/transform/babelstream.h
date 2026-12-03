@@ -3,10 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/__tuple_dir/tuple.h>
 
 #include <cstdint>

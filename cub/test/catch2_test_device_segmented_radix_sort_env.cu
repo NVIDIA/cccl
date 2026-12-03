@@ -7,8 +7,6 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
-
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/device_segmented_radix_sort.cuh>
@@ -17,6 +15,7 @@ struct stream_registry_factory_t;
 #include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
