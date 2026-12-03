@@ -10,11 +10,18 @@
 // The tile dispatch path only exists when nvcc is invoked with --enable-tile and the user opts in via
 // CCCL_ENABLE_EXPERIMENTAL_TILE_TRANSFORM_DISPATCH. In any other build this file compiles to a single skipped test.
 #if _CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()
+#  include <cuda/buffer>
+#  include <cuda/stream>
+
 #  include <algorithm>
 
 #  include <cuda_tile.h>
 
 #  include "catch2_test_launch_helper.h"
+#  include <c2h/buffer_generators.cuh>
+#  include <c2h/buffer_utils.cuh>
+#  include <c2h/checked_memory_resource.cuh>
+#  include <c2h/device_and_stream.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -77,20 +84,20 @@ CUB_TEST("DeviceTransform tile dispatch: unary scalar op routed through its tile
          CUB_SMALL,
          tile_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type                           = c2h::get<0, TestType>;
   const ::cuda::std::int64_t num_items = TILE_TRANSFORM_SIZES;
   CAPTURE(c2h::type_name<type>(), num_items);
 
-  c2h::device_vector<type> in(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(2), in);
-  c2h::device_vector<type> result(num_items, thrust::no_init);
+  const auto in = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto result   = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  transform_many(::cuda::std::make_tuple(in.begin()), result.begin(), num_items, square_op{});
+  transform_many(::cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, square_op{}, stream);
 
-  c2h::host_vector<type> in_h = in;
-  c2h::host_vector<type> reference_h(num_items, thrust::no_init);
-  std::transform(in_h.begin(), in_h.end(), reference_h.begin(), square_op{});
-  REQUIRE(reference_h == result);
+  auto reference_h = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
+  std::transform(in.h_items.begin(), in.h_items.end(), reference_h.begin(), square_op{});
+  REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
 }
 
 CUB_TEST("DeviceTransform tile dispatch: binary scalar op routed through its tile_operator substitute",
@@ -98,23 +105,22 @@ CUB_TEST("DeviceTransform tile dispatch: binary scalar op routed through its til
          CUB_SMALL,
          tile_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type                           = c2h::get<0, TestType>;
   const ::cuda::std::int64_t num_items = TILE_TRANSFORM_SIZES;
   CAPTURE(c2h::type_name<type>(), num_items);
 
-  c2h::device_vector<type> a(num_items, thrust::no_init);
-  c2h::device_vector<type> b(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(2), a);
-  c2h::gen(C2H_SEED(2), b);
-  c2h::device_vector<type> result(num_items, thrust::no_init);
+  const auto a = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto b = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto result  = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  transform_many(::cuda::std::make_tuple(a.begin(), b.begin()), result.begin(), num_items, add_op{});
+  transform_many(
+    ::cuda::std::make_tuple(a.d_items.data(), b.d_items.data()), result.data(), num_items, add_op{}, stream);
 
-  c2h::host_vector<type> a_h = a;
-  c2h::host_vector<type> b_h = b;
-  c2h::host_vector<type> reference_h(num_items, thrust::no_init);
-  std::transform(a_h.begin(), a_h.end(), b_h.begin(), reference_h.begin(), add_op{});
-  REQUIRE(reference_h == result);
+  auto reference_h = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
+  std::transform(a.h_items.begin(), a.h_items.end(), b.h_items.begin(), reference_h.begin(), add_op{});
+  REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
 }
 
 #else // !_CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()

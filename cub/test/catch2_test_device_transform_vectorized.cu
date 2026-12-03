@@ -5,17 +5,24 @@
 
 #include <cub/device/device_transform.cuh>
 
+#include <cuda/buffer>
+#include <cuda/stream>
+
 #include <algorithm>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceTransform::Transform, transform_many);
 
 // Generic counts, deliberately including non-multiples of the 16-byte vectorized store width, to exercise the scalar
-// tail of the ublkcp vectorized store path on aligned (c2h::device_vector) buffers.
+// tail of the ublkcp vectorized store path on aligned CUDA buffers.
 #define GENERIC_COUNTS 0, 1, 15, 16, 17, 127, 129, 4095, 4097, 100'000
 
 template <typename Out>
@@ -35,22 +42,22 @@ CUB_TEST("DeviceTransform::Transform vectorized store narrowing to uint8",
          CUB_SMALL,
          c2h::type_list<std::uint16_t, std::uint32_t, std::uint64_t>)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using in_t               = c2h::get<0, TestType>;
   using out_t              = std::uint8_t;
   using offset_t           = cuda::std::int64_t;
   const offset_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(c2h::type_name<in_t>(), num_items);
 
-  c2h::device_vector<in_t> in(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
-  c2h::device_vector<out_t> result(num_items, thrust::no_init);
-  transform_many(cuda::std::make_tuple(in.begin()), result.begin(), num_items, cast_to<out_t>{});
+  auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
+  transform_many(cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, cast_to<out_t>{}, stream);
 
-  c2h::host_vector<in_t> in_h = in;
-  c2h::host_vector<out_t> reference_h(num_items, thrust::no_init);
-  std::transform(in_h.begin(), in_h.end(), reference_h.begin(), cast_to<out_t>{});
-  REQUIRE(reference_h == result);
+  auto reference_h = c2h::make_host_buffer<out_t>(stream, num_items, cuda::no_init);
+  std::transform(in.h_items.begin(), in.h_items.end(), reference_h.begin(), cast_to<out_t>{});
+  REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
 }
 
 CUB_TEST("DeviceTransform::Transform vectorized store widening from uint8",
@@ -58,22 +65,22 @@ CUB_TEST("DeviceTransform::Transform vectorized store widening from uint8",
          CUB_SMALL,
          c2h::type_list<std::uint16_t, std::uint32_t, std::uint64_t>)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using in_t               = std::uint8_t;
   using out_t              = c2h::get<0, TestType>;
   using offset_t           = cuda::std::int64_t;
   const offset_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(c2h::type_name<out_t>(), num_items);
 
-  c2h::device_vector<in_t> in(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
-  c2h::device_vector<out_t> result(num_items, thrust::no_init);
-  transform_many(cuda::std::make_tuple(in.begin()), result.begin(), num_items, cast_to<out_t>{});
+  auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
+  transform_many(cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, cast_to<out_t>{}, stream);
 
-  c2h::host_vector<in_t> in_h = in;
-  c2h::host_vector<out_t> reference_h(num_items, thrust::no_init);
-  std::transform(in_h.begin(), in_h.end(), reference_h.begin(), cast_to<out_t>{});
-  REQUIRE(reference_h == result);
+  auto reference_h = c2h::make_host_buffer<out_t>(stream, num_items, cuda::no_init);
+  std::transform(in.h_items.begin(), in.h_items.end(), reference_h.begin(), cast_to<out_t>{});
+  REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
 }
 
 #if TEST_LAUNCH == 0
@@ -92,24 +99,24 @@ struct ublkcp_store_vec_size_2_selector
 
 CUB_TEST("DeviceTransform::Transform tunable narrower store_vec_size", "[device][transform]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using in_t                         = std::uint32_t;
   using out_t                        = std::uint8_t;
   const cuda::std::int64_t num_items = GENERATE(GENERIC_COUNTS);
   CAPTURE(num_items);
 
-  c2h::device_vector<in_t> in(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in);
+  const auto in = c2h::gen_buffers<in_t>(stream, C2H_SEED(1), num_items);
 
-  c2h::device_vector<out_t> result(num_items, thrust::no_init);
-  auto env = cuda::execution::tune(ublkcp_store_vec_size_2_selector{});
+  auto result = c2h::make_device_buffer<out_t>(stream, num_items, cuda::no_init);
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(ublkcp_store_vec_size_2_selector{})};
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(
-            cuda::std::make_tuple(in.begin()), result.begin(), num_items, cast_to<out_t>{}, env));
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+            cuda::std::make_tuple(in.d_items.data()), result.data(), num_items, cast_to<out_t>{}, env));
 
-  c2h::host_vector<in_t> in_h = in;
-  c2h::host_vector<out_t> reference_h(num_items, thrust::no_init);
-  std::transform(in_h.begin(), in_h.end(), reference_h.begin(), cast_to<out_t>{});
-  REQUIRE(reference_h == result);
+  auto reference_h = c2h::make_host_buffer<out_t>(stream, num_items, cuda::no_init);
+  std::transform(in.h_items.begin(), in.h_items.end(), reference_h.begin(), cast_to<out_t>{});
+  REQUIRE_THAT_QUIET(result, c2h::Equals(stream, reference_h));
 }
 #endif // TEST_LAUNCH == 0
