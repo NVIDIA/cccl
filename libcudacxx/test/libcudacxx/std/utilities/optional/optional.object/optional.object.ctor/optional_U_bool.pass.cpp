@@ -94,6 +94,17 @@ static_assert(optional<FromAnything>(kEmpty).has_value());
 static_assert(!optional<FromAnything>(kEmpty)->fromInt);
 #endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
 
+// Converts to bool only from a non-const lvalue.
+struct MutableToBool
+{
+  bool value;
+
+  TEST_FUNC constexpr explicit operator bool() &
+  {
+    return value;
+  }
+};
+
 template <class T>
 TEST_FUNC constexpr void test_bool()
 {
@@ -152,6 +163,18 @@ TEST_FUNC constexpr bool test()
 {
   test_bool<bool>();
   test_bool<const bool>();
+
+  // optional<U&> converts through the referent, which stays mutable when the optional is const
+  {
+    MutableToBool referent{false};
+    const optional<MutableToBool&> o1{referent};
+    optional<bool> o2(o1);
+    assert(o2.has_value());
+    assert(!*o2);
+    const optional<MutableToBool&> o3{};
+    optional<bool> o4(o3);
+    assert(!o4.has_value());
+  }
 
   // T = FromAnything is constructed from the whole optional, even an empty one
   {
