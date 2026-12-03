@@ -552,6 +552,11 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
     {
       return error;
     }
+
+    if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+    {
+      return error;
+    }
     if (cc < ::cuda::compute_capability{9, 0})
     {
       return cudaErrorNotSupported;
@@ -1079,6 +1084,11 @@ _CCCL_HOST_API cudaError_t dispatch_select(
 
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
+  {
+    return error;
+  }
+
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
   {
     return error;
   }

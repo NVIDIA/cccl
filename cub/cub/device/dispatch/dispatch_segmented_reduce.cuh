@@ -465,6 +465,12 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
         break;
       }
 
+      error = CubDebug(detail::validate_stream_device(stream));
+      if (cudaSuccess != error)
+      {
+        break;
+      }
+
       // Create dispatch functor
       DispatchSegmentedReduce dispatch(
         d_temp_storage,

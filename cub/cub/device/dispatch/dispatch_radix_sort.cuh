@@ -1226,6 +1226,11 @@ public:
       return error;
     }
 
+    if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+    {
+      return error;
+    }
+
     // Create dispatch functor
     DispatchRadixSort dispatch(
       d_temp_storage,

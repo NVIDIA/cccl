@@ -325,6 +325,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   {
     return error;
   }
+
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
   const BatchedCopyPolicy active_policy = policy_selector(cc);
 
   _CUB::detail::log_dispatch("DeviceBatchMemcpy", cc, active_policy);

@@ -208,6 +208,11 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   const HistogramPolicy active_policy = policy_selector(cc);
 
   _CUB::detail::log_dispatch("DeviceHistogram", cc, active_policy);

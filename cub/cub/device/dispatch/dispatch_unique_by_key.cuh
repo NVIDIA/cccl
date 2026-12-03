@@ -461,6 +461,11 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect::UniqueByKey
       return error;
     }
 
+    if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+    {
+      return error;
+    }
+
     DispatchUniqueByKey dispatch{
       d_temp_storage,
       temp_storage_bytes,

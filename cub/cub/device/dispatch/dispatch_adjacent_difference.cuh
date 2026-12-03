@@ -296,6 +296,12 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceAdjacentDifference"
         break;
       }
 
+      error = CubDebug(detail::validate_stream_device(stream));
+      if (cudaSuccess != error)
+      {
+        break;
+      }
+
       // Create dispatch functor
       DispatchAdjacentDifference dispatch(
         d_temp_storage, temp_storage_bytes, d_input, d_output, num_items, difference_op, stream);
