@@ -412,7 +412,7 @@ auto compare_host_ranges(const LhsRange& actual, const RhsRange& expected) -> ve
   size_t next_last_mismatch = 0;
   for (size_t i = 0; i < actual.size(); ++i)
   {
-    if (actual[i] != expected[i])
+    if (!(actual[i] == expected[i]))
     {
       if (result.total_mismatches == 0)
       {

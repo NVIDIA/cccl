@@ -12,14 +12,22 @@ wrappers omit scratch and barriers; unused storage controls do not change
 request identity.
 """
 
+import errno
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
 from cutlass import Int32
-from cutlass.base_dsl.compiler import LinkLibraries
+from cutlass.base_dsl.compiler import LinkLibraries, PtxasOptions
 
 from cuda.coop.cutlass._compiler import (
     _bundle,
@@ -127,6 +135,87 @@ def test_concurrent_compilation_publishes_one_artifact(compilation):
         paths = list(executor.map(lambda _: _compile(), range(12)))
     assert len(set(paths)) == 1
     assert len(compilation.calls) == 1
+
+
+def test_artifact_lock_closes_interrupted_acquisition(tmp_path, monkeypatch):
+    attempts = []
+
+    def interrupt(descriptor, *args):
+        attempts.append(descriptor)
+        if os.name == "nt" and len(attempts) == 1:
+            raise OSError(errno.EDEADLK, "CRT contention timeout")
+        raise KeyboardInterrupt
+
+    if os.name == "nt":
+        monkeypatch.setattr(_cache.msvcrt, "locking", interrupt)
+    else:
+        monkeypatch.setattr(_cache.fcntl, "flock", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        with _cache.artifact_lock(str(tmp_path / "provider"), scope="test"):
+            pytest.fail("acquisition was interrupted")
+
+    (descriptor,) = set(attempts)
+    assert descriptor not in _cache._ACTIVE_ARTIFACT_LOCK_FDS
+    with pytest.raises(OSError) as error:
+        os.fstat(descriptor)
+    assert error.value.errno == errno.EBADF
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows CRT byte-range lock")
+def test_windows_artifact_lock_waits_after_crt_timeout(tmp_path, monkeypatch):
+    monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path))
+    path = _cache.artifact_path("provider", scope="test")
+    lock_path = Path(f"{path}.lock")
+    contended = tmp_path / "contended"
+    acquire = dedent(
+        """
+        import errno
+        import msvcrt
+        import sys
+        from pathlib import Path
+
+        # Use the same source checkout or installed wheel as pytest.
+        sys.path[:] = sys.argv[3:]
+        from cuda.coop.cutlass._compiler import _cache
+
+        locking = msvcrt.locking
+        lock_events = []
+
+        def report_timeout(descriptor, mode, size):
+            try:
+                locking(descriptor, mode, size)
+            except OSError as exc:
+                if mode == msvcrt.LK_LOCK and exc.errno == errno.EDEADLK:
+                    lock_events.append("timeout")
+                    Path(sys.argv[2]).touch()
+                raise
+            if mode == msvcrt.LK_LOCK:
+                lock_events.append("acquired")
+
+        msvcrt.locking = report_timeout
+        with _cache.artifact_lock(sys.argv[1], scope="test"):
+            assert lock_events[-2:] == ["timeout", "acquired"], lock_events
+        """
+    )
+    with lock_path.open("x+b") as holder:
+        _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_NBLCK, 1)
+        worker = subprocess.Popen(
+            [sys.executable, "-I", "-c", acquire, path, contended, *sys.path]
+        )
+        try:
+            deadline = time.monotonic() + 45
+            while not contended.exists():
+                assert worker.poll() is None, "contender exited early"
+                assert time.monotonic() < deadline, "no CRT timeout signal"
+                time.sleep(0.05)
+            # A worker using the old protocol can initialize its own lock.
+            (tmp_path / "provider.ltoir.lock").write_bytes(b"\0")
+            assert lock_path.stat().st_size == 0
+            _cache.msvcrt.locking(holder.fileno(), _cache.msvcrt.LK_UNLCK, 1)
+            assert worker.wait(timeout=15) == 0
+        finally:
+            worker.kill()
+            worker.wait(timeout=5)
 
 
 def test_compilation_failure_does_not_poison_retry(compilation, monkeypatch):
@@ -237,7 +326,11 @@ def test_finalize_preserves_unrelated_session_and_user_link_libraries(
         _finalize._target, "resolve_nvrtc_arch", lambda *a: "compute_120"
     )
     monkeypatch.setattr(
-        _bundle, "append_link_library_attr", lambda m, p: linked.append((m, p))
+        _finalize,
+        "_attach_link_inputs",
+        lambda owner, module, arch, paths: linked.extend(
+            (module, path) for path in paths
+        ),
     )
     monkeypatch.setattr(
         _finalize._convergence,
@@ -251,3 +344,226 @@ def test_finalize_preserves_unrelated_session_and_user_link_libraries(
     assert Path(linked[0][1]).is_file()
     _finalize._trace_finalize_hook(dsl, owned_module, "owned")
     assert len(linked) == 1
+
+
+def test_windows_linker_rejects_an_older_caller_ir_reader(monkeypatch):
+    from cuda import pathfinder
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass._compiler import _nvjitlink
+
+    monkeypatch.setattr(
+        pathfinder, "load_nvidia_dynamic_lib", lambda name: None
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 3))
+    with pytest.raises(RuntimeError, match=r"13\.4 or newer.*13\.3"):
+        _nvjitlink.link_lto(b"", (), "sm_80")
+
+
+@pytest.mark.parametrize(
+    ("ptxas_options", "expected"),
+    (
+        (
+            "--maxrregcount=32 --warn-on-spills",
+            ("-Xptxas=--maxrregcount=32", "-Xptxas=--warn-on-spills"),
+        ),
+        (
+            "'--maxrregcount=32 --warn-on-spills'",
+            ("-Xptxas=--maxrregcount=32", "-Xptxas=--warn-on-spills"),
+        ),
+        (
+            "'--opt=\"C:\\dir with space\\file\" -v'",
+            (r"-Xptxas=--opt=C:\dir with space\file", "-Xptxas=-v"),
+        ),
+        (
+            "--opt='C:\\dir with space\\file' -v",
+            (r"-Xptxas=--opt=C:\dir with space\file", "-Xptxas=-v"),
+        ),
+    ),
+)
+def test_windows_linker_splits_ptxas_options(
+    monkeypatch, ptxas_options, expected
+):
+    from cuda import pathfinder
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass._compiler import _nvjitlink
+
+    recorded = []
+
+    def create(count, options):
+        assert count == len(options)
+        recorded.extend(options)
+        return 1
+
+    monkeypatch.setattr(
+        pathfinder, "load_nvidia_dynamic_lib", lambda name: None
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "create", create)
+    monkeypatch.setattr(nvjitlink, "add_data", lambda *args: None)
+    monkeypatch.setattr(nvjitlink, "complete", lambda handle: None)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin_size", lambda handle: 4)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin", lambda handle, buf: None)
+    monkeypatch.setattr(nvjitlink, "destroy", lambda handle: None)
+
+    assert (
+        _nvjitlink.link_lto(b"", (), "sm_80", ptxas_options=ptxas_options)
+        == b"\x00\x00\x00\x00"
+    )
+    assert tuple(recorded) == (
+        "-arch=sm_80",
+        "-lto",
+        "-nvvm-version=nvvm-latest",
+        *expected,
+    )
+
+
+def test_windows_linker_checks_the_bytes_passed_to_add_data(
+    monkeypatch, tmp_path
+):
+    from cuda import pathfinder
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass._compiler import _nvjitlink
+
+    library = tmp_path / "user.ltoir"
+    original = b"original input"
+    replacement = b"replacement input"
+    digest = hashlib.sha256(original).hexdigest()
+    paths = ((str(library), digest),)
+    added = []
+    destroyed = []
+
+    def add_data(handle, kind, buf, size, name):
+        if kind == nvjitlink.InputType.ANY:
+            library.write_bytes(replacement)
+        added.append((name, buf))
+
+    monkeypatch.setattr(
+        pathfinder, "load_nvidia_dynamic_lib", lambda name: None
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "create", lambda *args: 1)
+    monkeypatch.setattr(nvjitlink, "add_data", add_data)
+    monkeypatch.setattr(nvjitlink, "destroy", destroyed.append)
+    monkeypatch.setattr(nvjitlink, "complete", lambda handle: None)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin_size", lambda handle: 1)
+    monkeypatch.setattr(nvjitlink, "get_linked_cubin", lambda handle, buf: None)
+
+    library.write_bytes(replacement)
+    with pytest.raises(
+        RuntimeError, match=r"changed since tracing: .*user\.ltoir"
+    ):
+        _nvjitlink.link_lto(b"caller", paths, "sm_80")
+    assert added == [("caller.ltoir", b"caller")]
+    assert destroyed == [1]
+
+    library.write_bytes(original)
+    assert _nvjitlink.link_lto(b"caller", paths, "sm_80") == bytes(1)
+    assert added[-1] == (library.name, original)
+    assert destroyed == [1, 1]
+
+
+@pytest.mark.parametrize("interrupted_hash_setup", [False, True])
+def test_windows_link_plan_belongs_to_the_traced_module(
+    monkeypatch, tmp_path, interrupted_hash_setup
+):
+    from cutlass._mlir import ir, passmanager
+
+    from cuda.coop.cutlass._compiler import _windows_pipeline
+
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    user = tmp_path / "user library.ltoir"
+    user.write_bytes(b"external device image")
+    bitcode = tmp_path / "user bitcode.bc"
+    original_bitcode = b"BC\xc0\xde"
+    bitcode.write_bytes(original_bitcode)
+    libraries = LinkLibraries(f"{user},{bitcode}")
+    options = SimpleNamespace(
+        options={LinkLibraries: libraries, PtxasOptions: PtxasOptions("-v")},
+        full_cubin_path="final.cubin",
+        warnings_as_errors=True,
+    )
+    compiler = SimpleNamespace(passmanager=passmanager)
+    dsl = SimpleNamespace(
+        compile_options=options,
+        compiler_provider=compiler,
+        get_module_hash=str,
+    )
+    if interrupted_hash_setup:
+        compiler.passmanager = _windows_pipeline._PassManagers(passmanager, dsl)
+    linked = []
+
+    def record(
+        module,
+        pipeline,
+        paths,
+        arch,
+        *,
+        bitcode_paths,
+        cubin_path,
+        ptxas_options,
+        enable_verifier,
+        warnings_as_errors,
+    ):
+        assert warnings_as_errors
+        assert libraries.serialize() not in pipeline
+        assert str(bitcode) not in pipeline
+        (snapshot,) = scratch.glob("cuda-coop-bitcode-*/*.bc")
+        assert bitcode_paths == (snapshot.as_posix(),)
+        assert snapshot.as_posix() not in pipeline
+        bitcode.write_bytes(b"rebuilt bitcode")
+        assert snapshot.read_bytes() == original_bitcode
+        assert enable_verifier is False
+        assert (arch, cubin_path, ptxas_options) == (
+            "sm_120a",
+            "final.cubin",
+            "-v",
+        )
+        linked.append((module.operation, paths))
+
+    monkeypatch.setattr(_windows_pipeline, "lower_and_link", record)
+    with ir.Context(), ir.Location.unknown():
+        first = ir.Module.parse("module {gpu.module @kernels {}}")
+        second = ir.Module.parse("module {gpu.module @kernels {}}")
+        for module, provider in (
+            (first, "first.ltoir"),
+            (second, "second.ltoir"),
+        ):
+            _windows_pipeline.configure_device_link(
+                dsl, module, "compute_120a", (provider, str(user))
+            )
+            module_key = dsl.get_module_hash(module)
+            assert hashlib.sha256(user.read_bytes()).hexdigest() in module_key
+        passes = "cubin-chip=sm_120a " + libraries.serialize()
+        pipeline = compiler.passmanager.PassManager.parse(
+            f"builtin.module(cute-to-nvvm{{{passes}}})"
+        )
+        pipeline.enable_verifier(False)
+        user_input = (str(user), hashlib.sha256(user.read_bytes()).hexdigest())
+        pipeline.run(second.operation)
+        assert not list(scratch.iterdir())
+        with pytest.raises(
+            RuntimeError, match=r"changed since tracing: .*user bitcode\.bc"
+        ):
+            pipeline.run(first.operation)
+        assert not list(scratch.iterdir())
+        bitcode.write_bytes(original_bitcode)
+        pipeline.run(first.operation)
+        bitcode.write_bytes(original_bitcode)
+        assert linked == [
+            (second.operation, (user_input, ("second.ltoir", None))),
+            (first.operation, (user_input, ("first.ltoir", None))),
+        ]
+        missing_options = compiler.passmanager.PassManager.parse(
+            "builtin.module(cute-to-nvvm{cubin-chip=sm_120a})"
+        )
+        with pytest.raises(RuntimeError, match="device link options"):
+            missing_options.run(first.operation)
+        replacement = b"replacement device image"
+        user.write_bytes(replacement)
+        _windows_pipeline.configure_device_link(
+            dsl, first, "compute_120a", ("first.ltoir", str(user))
+        )
+        module_key = dsl.get_module_hash(first)
+        assert hashlib.sha256(replacement).hexdigest() in module_key

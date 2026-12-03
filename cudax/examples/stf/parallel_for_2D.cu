@@ -15,6 +15,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <tuple>
+
 using namespace cuda::experimental::stf;
 
 __host__ __device__ double x0(size_t i, size_t j)

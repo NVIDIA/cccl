@@ -4,7 +4,7 @@
 // Allow nested NVTX ranges for this algorithm
 // #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #include <cub/detail/mdspan_utils.cuh>
 
