@@ -163,6 +163,11 @@ TEST_FUNC constexpr void test_round_up_to_max()
 
 TEST_FUNC constexpr bool test()
 {
+  constexpr auto last_multiple = cuda::std::numeric_limits<unsigned>::max() - 15u;
+  assert(cuda::round_up(0u, 16) == 0u);
+  assert(cuda::round_up(last_multiple - 1, 16) == last_multiple);
+  assert(cuda::round_up(last_multiple, 16) == last_multiple);
+
   // Builtin integer types:
   test<char>();
   test<signed char>();

@@ -4,7 +4,7 @@
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+// SPDX-FileCopyrightText: Copyright (c) 20252026 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
 
@@ -50,9 +50,18 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::is_integra
   {
     _CCCL_ASSERT(__a >= _Tp{0}, "cuda::round_up: 'a' must be non negative");
   }
-  using _Common = ::cuda::std::common_type_t<_Tp, _Up>;
-  using _Prom   = decltype(_Tp{} / _Up{});
-  auto __c      = ::cuda::ceil_div(static_cast<_Prom>(__a), static_cast<_Prom>(__b));
+  using _Common _CCCL_NODEBUG = ::cuda::std::common_type_t<_Tp, _Up>;
+  using _Prom _CCCL_NODEBUG   = decltype(_Tp{} / _Up{});
+  using _UProm _CCCL_NODEBUG  = ::cuda::std::make_unsigned_t<_Prom>;
+  // Use a mask for known powers of two without adding a runtime check for other divisors
+  if (_CCCL_IS_CONSTANT_P(__b) && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
+  {
+    const auto __mask = static_cast<_UProm>(__b) - 1;
+    _CCCL_ASSERT(static_cast<_UProm>(__a) <= static_cast<_UProm>(::cuda::std::numeric_limits<_Common>::max()) - __mask,
+                 "cuda::round_up: result overflow");
+    return static_cast<_Common>((static_cast<_UProm>(__a) + __mask) & ~__mask);
+  }
+  const auto __c = ::cuda::ceil_div(static_cast<_Prom>(__a), static_cast<_Prom>(__b));
   _CCCL_ASSERT(static_cast<_Common>(__c) <= ::cuda::std::numeric_limits<_Common>::max() / static_cast<_Common>(__b),
                "cuda::round_up: result overflow");
   return static_cast<_Common>(static_cast<_Prom>(__c) * static_cast<_Prom>(__b));
