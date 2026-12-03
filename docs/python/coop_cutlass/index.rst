@@ -49,7 +49,7 @@ Requirements
 ~~~~~~~~~~~~
 
 * Python 3.10 or later.
-* On Windows, linking kernels requires nvJitLink 13.4 or later in the
+* On Windows, linking kernels requires nvJitLink 13.5 or later in the
   CUDA 13 series. The ``[cu13]`` extra installs a compatible linker.
 * CUDA Toolkit 13 and a compatible driver. On Linux with CuTe DSL
   4.9.0, use NVRTC 13.1 through 13.4.

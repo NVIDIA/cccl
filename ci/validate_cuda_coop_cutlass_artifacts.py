@@ -36,6 +36,24 @@ for variable, value, platforms in (
 ):
     _BASE_PLATFORMS[f'{variable} == "{value}"'] = platforms
     _BASE_PLATFORMS[f'"{value}" == {variable}'] = platforms
+_CU13_WIN32_MARKERS = {
+    marker
+    for win in (
+        'sys_platform == "win32"',
+        '"win32" == sys_platform',
+        'os_name == "nt"',
+        '"nt" == os_name',
+        'platform_system == "Windows"',
+        '"Windows" == platform_system',
+    )
+    for cu13 in ('extra == "cu13"', '"cu13" == extra')
+    for marker in (
+        f"{win} and {cu13}",
+        f"({win}) and {cu13}",
+        f"{cu13} and {win}",
+        f"{cu13} and ({win})",
+    )
+}
 _REQUIRED = (
     {
         _PACKAGE + name
@@ -94,6 +112,29 @@ def _metadata(content: bytes, version: str | None) -> None:
         raise SystemExit("The standalone wheel includes a neutral/Numba dependency")
     for platform, floor in (("linux", "1.2.3"), ("win32", "1.6.1")):
         _base_dependencies(requirements, platform, floor)
+    _cu13_dependencies(requirements)
+
+
+def _cu13_dependencies(requirements: list[Requirement]) -> None:
+    nvjitlink = [
+        r for r in requirements if canonicalize_name(r.name) == "nvidia-nvjitlink"
+    ]
+    if not nvjitlink:
+        raise SystemExit("Windows [cu13] must require nvidia-nvjitlink>=13.5,<14")
+    expected_specs = {Specifier(">=13.5"), Specifier("<14")}
+    for requirement in nvjitlink:
+        marker = str(requirement.marker) if requirement.marker is not None else None
+        if marker not in _CU13_WIN32_MARKERS:
+            raise SystemExit(f"Unsupported marker for nvidia-nvjitlink: {marker}")
+        if (
+            requirement.url is not None
+            or requirement.extras
+            or not expected_specs <= set(requirement.specifier)
+            or "13.5.0" not in requirement.specifier
+            or "13.4.92" in requirement.specifier
+            or "14.0" in requirement.specifier
+        ):
+            raise SystemExit("Windows [cu13] must require nvidia-nvjitlink>=13.5,<14")
 
 
 def _base_dependencies(
