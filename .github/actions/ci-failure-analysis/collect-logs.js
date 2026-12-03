@@ -11,13 +11,13 @@
 //
 // Files written to outputDir:
 //   run.json       GitHub's record of the run
-//   jobs.json      the failed jobs, with their annotations and log paths
+//   jobs.json      the failed jobs except the required check, with their annotations and log paths
 //   job-<ID>.log   each failed job's log
 //   pr.diff        the pull request's diff
 //
 // Step outputs:
 //   has_evidence                whether any log or annotation was collected
-//   unlisted_failed_job_count   failed jobs that jobs.json does not list
+//   unlisted_failed_job_count   failed jobs that the collector could not list
 
 'use strict';
 
@@ -102,7 +102,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   const jobs = new Map();
   // The check that branch protection requires may fail when nothing is broken, so it is
   // left out. GitHub says which check that is only for a pull request.
-  const pull = { pull: Number(pullNumber) || null, hasPull: Boolean(pullNumber) };
+  const pull = { pull: Number(pullNumber), hasPull: Boolean(pullNumber) };
   let required = 0;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${runId}`;
   // Add to jobs the run's jobs that have one of these conclusions and that `wanted`
@@ -164,7 +164,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   save('jobs.json', JSON.stringify(failed, null, 2));
 
   // Tell the next steps whether there is anything to triage, and how many failed jobs
-  // GitHub counted that jobs.json does not list ("null" if no page of the list was read).
+  // GitHub counted that the collector could not list ("null" if no page of the list was read).
   core.setOutput('has_evidence', failed.some(job => job.log_path || job.annotations.length > 0));
   core.setOutput('unlisted_failed_job_count', total === null ? 'null' : Math.max(total - listed, 0));
 };
