@@ -67,8 +67,8 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::radix_sort
 {
-// KernelNumItemsT is OffsetT, unless the number of items is deferred. Then, it is the type of the kernel argument that
-// the kernels read the number of items from.
+// KernelNumItemsT is OffsetT for an immediate number of items. For a deferred number of items, it is the type of the
+// kernel argument from which the kernels read the number of items.
 template <typename PolicySelector,
           SortOrder Order,
           typename KeyT,
@@ -81,8 +81,7 @@ struct DeviceRadixSortKernelSource
   // PolicySelector must be stateless, so we can pass the type to the kernel
   static_assert(::cuda::std::is_empty_v<PolicySelector>);
 
-  // A onesweep kernel sorts a portion of the input. With a deferred number of items, it has to compute the number of
-  // items of its portion on the device.
+  // The number of items of a onesweep portion. For a deferred number of items, the kernel computes it on the device.
   using onesweep_num_items_t =
     ::cuda::std::conditional_t<::cuda::std::is_same_v<KernelNumItemsT, OffsetT>,
                                int,
@@ -122,7 +121,7 @@ struct DeviceRadixSortKernelSource
     RadixSortOnesweepKernel,
     DeviceRadixSortOnesweepKernel<PolicySelector, Order, KeyT, ValueT, OffsetT, int, int, DecomposerT, onesweep_num_items_t>);
 
-  // Only needed for a deferred number of items
+  // Only used for a deferred number of items
   CUB_DEFINE_KERNEL_GETTER(RadixSortCopyKernel, DeviceRadixSortCopyKernel<KeyT, ValueT, OffsetT, KernelNumItemsT>);
 
   CUB_RUNTIME_FUNCTION static constexpr size_t KeySize()
@@ -1353,17 +1352,16 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
-  // A deferred number of items is only known on the device. The host sizes the temporary storage and all grids for
-  // its upper bound, as if that was the number of items. The kernels read the number of items and return early from
-  // the blocks that are not needed.
+  // The host cannot read a deferred number of items. It uses the upper bound for the temporary storage size and the
+  // grid sizes. The kernels read the number of items, and blocks without items return immediately.
   static constexpr bool is_num_items_deferred = !::cuda::std::is_same_v<KernelNumItemsT, OffsetT>;
 
   void* d_temp_storage;
   size_t& temp_storage_bytes;
   DoubleBuffer<KeyT>& d_keys; // current buffer holds unsorted input keys, updated before returning to caller
   DoubleBuffer<ValueT>& d_values; // current buffer holds unsorted input keys, updated before returning to caller
-  OffsetT num_items; // the upper bound of the number of items, if the number of items is deferred
-  KernelNumItemsT kernel_num_items; // equals num_items, unless the number of items is deferred
+  OffsetT num_items; // for a deferred number of items: the upper bound
+  KernelNumItemsT kernel_num_items; // for an immediate number of items: equal to num_items
   int begin_bit; // the beginning least-significant bit index for key comparison
   int end_bit; // the one-past-the-end least-significant bit index for key comparison
   bool can_overwrite_source_buffer;
@@ -1432,7 +1430,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     return cudaSuccess;
   }
 
-  // Copies a deferred number of items on the device, since the host only knows their upper bound
+  // Copies a deferred number of items on the device. The host only knows the upper bound.
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_deferred_copy()
   {
     // can_overwrite_source_buffer == false here
@@ -1444,8 +1442,8 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     constexpr int copy_block_threads = 256;
-    // Launch enough blocks to copy num_items items in one sweep, but not more than the device can run concurrently.
-    // The threads of all blocks stride over the items that are actually there.
+    // Launch sufficient blocks to copy the upper bound of items in one sweep, but not more than the device can run at
+    // the same time. The threads of all blocks stride over the actual items.
     constexpr int max_copy_blocks_per_sm = 8;
     const int max_copy_blocks            = max_copy_blocks_per_sm * static_cast<int>(device_descr.__max_sm_count());
     const int copy_blocks                = static_cast<int>(
@@ -1830,8 +1828,8 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
     const size_t value_size = keys_only ? 0 : kernel_source.ValueSize();
 
-    // The upper bound of a deferred number of items is not backed by an input of that size, so it can be large enough
-    // for the sizes that depend on it to overflow. Limiting each of those sizes keeps their sum representable too.
+    // No input limits the upper bound of a deferred number of items, so the sizes below can overflow. The limit for
+    // each size also keeps their sum representable.
     constexpr size_t max_allocation_size = (::cuda::std::numeric_limits<size_t>::max)() / 8;
     bool are_sizes_representable         = true;
     const auto checked_mul               = [&](size_t lhs, size_t rhs) -> size_t {
@@ -2021,9 +2019,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
         auto onesweep_kernel = kernel_source.RadixSortOnesweepKernel();
 
-        // With a deferred number of items, portion_num_items and num_blocks are upper bounds. The kernel computes the
-        // number of items in this portion and returns early from the blocks beyond it. The portion may lie past the
-        // end of the input, so the kernel also advances the input pointers to the portion if it has items.
+        // For a deferred number of items, portion_num_items and num_blocks are upper bounds. The kernel computes the
+        // number of items in the portion, and blocks without items return immediately. The portion can start after
+        // the end of the input, so the kernel advances the input pointers only if the portion has items.
         const auto kernel_portion_num_items = [&] {
           if constexpr (is_num_items_deferred)
           {
@@ -2130,9 +2128,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return invoke_single_tile(kernel_source.RadixSortSingleTileKernel(), policy.single_tile);
     }
 
-    // The upsweep and downsweep kernels split the items evenly among their blocks on the host, which requires the
-    // number of items. Only onesweep supports a deferred number of items. The policy is checked at compile time, so
-    // it is also rejected if the upper bound takes the single-tile path above.
+    // Only onesweep supports a deferred number of items. The upsweep and downsweep kernels need the number of items
+    // on the host to divide the items between their blocks. This is a compile-time check, so it also applies if the
+    // upper bound uses the single-tile path above.
     if constexpr (is_num_items_deferred)
     {
       static_assert(PolicyGetter{}().algorithm == RadixSortAlgorithm::onesweep,
@@ -2162,7 +2160,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
   }
 };
 
-// NumItemsT is either the offset type or a cuda::args::deferred wrapping the source of the number of items
+// NumItemsT is the offset type, or a cuda::args::deferred that wraps the source of the number of items
 template <SortOrder Order,
           typename KeyT,
           typename ValueT,
@@ -2200,7 +2198,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   using offset_t           = _CUB::detail::num_items_offset_t<NumItemsT>;
   using kernel_num_items_t = _CUB::detail::parameter_from_host_t<offset_t, NumItemsT>;
 
-  // The temporary storage and the grids are sized on the host, which cannot read a deferred number of items
+  // The host computes the temporary storage size and the grid sizes. It cannot read a deferred number of items.
   static_assert(!::cuda::args::__is_deferred_v<NumItemsT> || ::cuda::args::__traits<NumItemsT>::has_bounds,
                 "cub::DeviceRadixSort requires an upper bound for a deferred num_items, for example: "
                 "cuda::args::deferred{d_num_items, cuda::args::bounds(min_num_items, max_num_items)}");

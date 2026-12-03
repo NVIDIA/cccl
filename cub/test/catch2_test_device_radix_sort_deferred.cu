@@ -42,8 +42,8 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortKeysDescending, sort_keys_desce
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortPairs, sort_pairs);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortPairsDescending, sort_pairs_descending);
 
-// Small onesweep tiles let small inputs span many thread blocks. MSVC rejects a global that has the same name as a
-// local variable of the dispatch (C4459), hence the prefix.
+// Small onesweep tiles make small inputs use many thread blocks. The test_ prefix prevents MSVC warning C4459: a
+// global must not have the same name as a local variable of the dispatch.
 constexpr int test_threads_per_block = 128;
 constexpr int test_items_per_thread  = 4;
 constexpr int tile_items             = test_threads_per_block * test_items_per_thread;
@@ -61,12 +61,12 @@ struct small_tile_policy_selector
   }
 };
 
-// The upper bound of a deferred number of items selects between the single-tile and the onesweep kernels
+// The upper bound selects the single-tile kernel or the onesweep kernels
 constexpr int single_tile_max_num_items = 200;
 constexpr int onesweep_max_num_items    = (100 * tile_items) + 13;
 
-// Only onesweep supports a deferred number of items, so it must be selected on all architectures and for all key sizes.
-// Before SM75, an immediate number of small keys is sorted with the multi-pass algorithm by default.
+// Only onesweep supports a deferred number of items, so the default policy must select it on all architectures and for
+// all key sizes. Before SM75, the default for an immediate number of small keys is the multi-pass algorithm.
 using deferred_byte_policy_selector =
   cub::detail::radix_sort::policy_selector_from_types<std::uint8_t, cub::NullType, std::uint32_t, true>;
 using immediate_int_policy_selector =
@@ -77,8 +77,29 @@ static_assert(deferred_byte_policy_selector{}(cuda::compute_capability{7, 0}).al
               == cub::RadixSortAlgorithm::onesweep);
 static_assert(deferred_byte_policy_selector{}(cuda::compute_capability{12, 0}).algorithm
               == cub::RadixSortAlgorithm::onesweep);
-static_assert(deferred_int_policy_selector{}(cuda::compute_capability{12, 0})
-              == immediate_int_policy_selector{}(cuda::compute_capability{12, 0}));
+
+// The default policy for a deferred number of items has one more difference: the number of resident blocks per SM that
+// it requests for the onesweep kernel. The kernel then has the same occupancy as for an immediate number of items.
+[[nodiscard]] constexpr bool only_differs_in_min_blocks_per_sm(
+  cub::RadixSortPolicy deferred_policy, const cub::RadixSortPolicy& immediate_policy, int min_blocks_per_sm)
+{
+  if (deferred_policy.onesweep.min_blocks_per_sm != min_blocks_per_sm)
+  {
+    return false;
+  }
+  deferred_policy.onesweep.min_blocks_per_sm = immediate_policy.onesweep.min_blocks_per_sm;
+  return deferred_policy == immediate_policy;
+}
+static_assert(immediate_int_policy_selector{}(cuda::compute_capability{12, 0}).onesweep.min_blocks_per_sm == 0);
+static_assert(only_differs_in_min_blocks_per_sm(
+  deferred_int_policy_selector{}(cuda::compute_capability{12, 0}),
+  immediate_int_policy_selector{}(cuda::compute_capability{12, 0}),
+  3));
+// An architecture without a measured value requests none
+static_assert(only_differs_in_min_blocks_per_sm(
+  deferred_int_policy_selector{}(cuda::compute_capability{8, 0}),
+  immediate_int_policy_selector{}(cuda::compute_capability{8, 0}),
+  0));
 
 using key_types   = c2h::type_list<std::uint8_t, std::int32_t, double>;
 using count_types = c2h::type_list<std::int32_t, std::uint32_t, std::int64_t, std::uint64_t>;
@@ -134,7 +155,7 @@ CUB_TEST("DeviceRadixSort::SortKeys sorts a deferred number of keys",
   const c2h::host_vector<key_t> h_out_keys = out_keys;
   REQUIRE(std::equal(ref_keys.begin(), ref_keys.end(), h_out_keys.begin()));
 
-  // Items past the number of items are not written
+  // The sort does not write output items after the number of items
   REQUIRE(std::all_of(h_out_keys.begin() + num_items, h_out_keys.end(), [](key_t key) {
     return key == key_t{42};
   }));
@@ -148,7 +169,7 @@ CUB_TEST("DeviceRadixSort updates DoubleBuffer selectors for the upper bound of 
   using key_t   = std::uint32_t;
   using value_t = std::uint64_t;
 
-  // The default policy sorts the larger upper bound with several onesweep blocks on all architectures
+  // On all architectures, the default policy sorts the larger upper bound with more than one onesweep block
   const int max_num_items  = GENERATE(single_tile_max_num_items, 300'000);
   const int num_items      = GENERATE_COPY(0, 1, max_num_items / 3, max_num_items);
   const bool is_descending = GENERATE(false, true);
@@ -171,7 +192,7 @@ CUB_TEST("DeviceRadixSort updates DoubleBuffer selectors for the upper bound of 
   const auto deferred_num_items =
     cuda::args::deferred{thrust::raw_pointer_cast(d_num_items.data()), cuda::args::bounds(0, max_num_items)};
 
-  // Sorts the first num_items items of the buffers and returns the selector of the sorted buffers
+  // Sorts the first num_items items of the buffers. Returns the selector of the sorted buffers.
   const auto sort = [&](auto num_items_arg) {
     const cub::DoubleBuffer<key_t> key_buffer(
       thrust::raw_pointer_cast(in_keys.data()), thrust::raw_pointer_cast(out_keys.data()));
@@ -202,7 +223,7 @@ CUB_TEST("DeviceRadixSort updates DoubleBuffer selectors for the upper bound of 
     REQUIRE(std::equal(ref.second.begin(), ref.second.end(), h_sorted_values.begin()));
   }
 
-  // Only the first num_items items of both buffers take part in the sort
+  // The sort only uses the first num_items items of the two buffers
   const c2h::host_vector<key_t> h_in_keys_after  = in_keys;
   const c2h::host_vector<key_t> h_out_keys_after = out_keys;
   REQUIRE(std::equal(h_in_keys.begin() + num_items, h_in_keys.end(), h_in_keys_after.begin() + num_items));
@@ -210,7 +231,7 @@ CUB_TEST("DeviceRadixSort updates DoubleBuffer selectors for the upper bound of 
     return key == key_t{42};
   }));
 
-  // The host updates the selector as if the upper bound was the number of items
+  // The host sets the selector as for an immediate number of items that is equal to the upper bound
   REQUIRE(selector == sort(max_num_items));
 }
 
@@ -227,7 +248,7 @@ CUB_TEST("DeviceRadixSort::SortPairs stably sorts a deferred number of pairs and
   const bool is_descending            = GENERATE(false, true);
   const num_items_t num_items =
     GENERATE_COPY(values<num_items_t>({0, 1, tile_items + 1, max_num_items - 1, max_num_items}));
-  // Sorting a few bits yields many equal keys. Without any bits to sort, the input is only copied.
+  // A sort of a small number of bits gives many equal keys. With no bits to sort, the sort only copies the input.
   const int end_bit   = GENERATE(0, 7, 32);
   const int begin_bit = end_bit == 0 ? 0 : 3;
   CAPTURE(c2h::type_name<num_items_t>(), is_descending, num_items, begin_bit, end_bit);
@@ -282,7 +303,7 @@ CUB_TEST("DeviceRadixSort::SortPairs stably sorts a deferred number of pairs and
   REQUIRE(std::equal(ref.first.begin(), ref.first.end(), h_out_keys.begin()));
   REQUIRE(std::equal(ref.second.begin(), ref.second.end(), h_out_values.begin()));
 
-  // Items past the number of items are not written
+  // The sort does not write output items after the number of items
   REQUIRE(std::all_of(h_out_keys.begin() + num_items, h_out_keys.end(), [](key_t key) {
     return key == key_t{42};
   }));
@@ -316,7 +337,7 @@ CUB_TEST("DeviceRadixSort::SortKeys accepts deferred span and fancy-iterator sou
 
   const auto test_source = [&](auto source) {
     const auto deferred_num_items = cuda::args::deferred{source, cuda::args::bounds(num_items_t{0}, max_num_items)};
-    // A sort that does not write its output must not pass with the result for the previous source
+    // Reset the output. Without this, a sort that writes nothing passes with the result of the previous source.
     thrust::fill(c2h::device_policy, out_keys.begin(), out_keys.end(), key_t{42});
     sort_keys(thrust::raw_pointer_cast(in_keys.data()),
               thrust::raw_pointer_cast(out_keys.data()),
@@ -339,8 +360,8 @@ CUB_TEST("DeviceRadixSort::SortKeys sorts a deferred number of keys across porti
   using key_t       = std::uint8_t;
   using num_items_t = std::uint64_t;
 
-  // Onesweep sorts portions of less than 2^28 items. The first portion is full, the second one is partially filled
-  // and all blocks of the third one are surplus.
+  // Onesweep sorts portions of less than 2^28 items. The first portion is full, the second portion is partially full,
+  // and all blocks of the third portion are surplus.
   constexpr num_items_t max_portion_num_items = num_items_t{1} << 28;
   constexpr num_items_t max_num_items         = (3 * max_portion_num_items) - 4096;
   constexpr num_items_t num_items             = max_portion_num_items + 123'456;
@@ -378,8 +399,8 @@ CUB_TEST("DeviceRadixSort::SortKeys copies a deferred number of keys at the 32-b
   using key_t       = std::uint8_t;
   using num_items_t = std::uint32_t;
 
-  // Without any bits to sort, a sort that preserves its input copies it to the output. The index of the copy must
-  // not wrap around at the largest number of items.
+  // With no bits to sort, a sort that keeps its input copies the input to the output. The index of the copy must not
+  // wrap around at the largest number of items.
   constexpr num_items_t num_items = cuda::std::numeric_limits<num_items_t>::max();
 
   try
@@ -417,7 +438,7 @@ CUB_TEST("DeviceRadixSort sizes its temporary storage for the upper bound of a d
   const int end_bit       = GENERATE(0, 7, 32);
   CAPTURE(max_num_items, end_bit);
 
-  // Neither the items nor the number of items are read when querying the temporary storage size
+  // A temporary storage size query reads neither the items nor the number of items
   const auto deferred_num_items =
     cuda::args::deferred{static_cast<const int*>(nullptr), cuda::args::bounds(0, max_num_items)};
   key_t* const d_keys     = nullptr;
@@ -442,7 +463,7 @@ CUB_TEST("DeviceRadixSort sizes its temporary storage for the upper bound of a d
             nullptr, immediate_bytes, key_buffer, value_buffer, max_num_items, 0, end_bit));
   REQUIRE(deferred_bytes == immediate_bytes);
 
-  // Sorts that preserve their input also store the items in between passes
+  // A sort that keeps its input also stores the items between passes
   REQUIRE(cudaSuccess
           == cub::DeviceRadixSort::SortPairs(
             nullptr, deferred_bytes, d_keys, d_keys, d_values, d_values, deferred_num_items, 0, end_bit));
@@ -459,7 +480,7 @@ CUB_TEST("DeviceRadixSort rejects an upper bound whose temporary storage size ca
   using key_t       = std::uint32_t;
   using num_items_t = std::uint64_t;
 
-  // A sort that preserves its input stores the keys in between passes, which takes four bytes per key
+  // A sort that keeps its input stores the keys between passes. This uses four bytes per key.
   const num_items_t max_num_items = GENERATE(num_items_t{1} << 62, cuda::std::numeric_limits<num_items_t>::max());
   CAPTURE(max_num_items);
 
@@ -523,13 +544,13 @@ CUB_TEST("DeviceRadixSort with a deferred number of items replays in a graph wit
   cudaGraphExec_t graph_exec{};
   REQUIRE(cudaSuccess == cudaGraphInstantiate(&graph_exec, graph, nullptr, nullptr, 0));
 
-  // The selector is updated when capturing the graph and does not depend on the number of items
+  // The graph capture sets the selector. The selector does not depend on the number of items.
   const auto& sorted_keys = preserve_input || key_buffer.selector == 1 ? out_keys : in_keys;
 
   for (const int num_items : {max_num_items, 0, 1, (3 * tile_items) + 7, max_num_items, 0})
   {
     CAPTURE(num_items);
-    // Reset both buffers, so that a replay with the previous number of items does not pass
+    // Reset the two buffers. Without this, a replay passes with the result of the previous number of items.
     in_keys = h_in_keys;
     thrust::fill(c2h::device_policy, out_keys.begin(), out_keys.end(), key_t{42});
     d_num_items[0] = num_items;
@@ -541,7 +562,7 @@ CUB_TEST("DeviceRadixSort with a deferred number of items replays in a graph wit
     const c2h::host_vector<key_t> h_sorted_keys = sorted_keys;
     REQUIRE(std::equal(ref_keys.begin(), ref_keys.end(), h_sorted_keys.begin()));
 
-    // Items past the number of items are neither read nor written. Without any items, both buffers stay unchanged.
+    // The sort neither reads nor writes items after the number of items. Without items, the buffers do not change.
     const c2h::host_vector<key_t> h_in_keys_after  = in_keys;
     const c2h::host_vector<key_t> h_out_keys_after = out_keys;
     REQUIRE(std::equal(h_in_keys.begin() + num_items, h_in_keys.end(), h_in_keys_after.begin() + num_items));
@@ -585,7 +606,7 @@ CUB_TEST("DeviceRadixSort::SortKeys consumes a count produced by DeviceSelect::I
                    h_selected.end());
   const auto ref_keys = radix_sort_reference(c2h::device_vector<key_t>(h_selected), false);
 
-  // The selection and the sort run in the same stream, so the sort reads the count after the selection wrote it
+  // The selection and the sort use the same stream, so the sort reads the count after the selection writes it
   const cuda::stream stream     = c2h::make_current_device_stream();
   const auto env                = cuda::std::execution::env{cuda::stream_ref{stream}};
   int* const d_num_selected_ptr = thrust::raw_pointer_cast(d_num_selected.data());
@@ -627,8 +648,8 @@ CUB_TEST("DeviceRadixSort decomposer and environment overloads accept a deferred
          CUB_SMALL)
 {
   using key_t = c2h::custom_type_t<c2h::equal_comparable_t>;
-  // nvcc 12.0 emits DoubleBuffer<std::uint32_t> as DoubleBuffer<key_t>, as the tests above spell it. key_t is a
-  // different type here, so the values must not be 32-bit integers.
+  // nvcc 12.0 emits DoubleBuffer<std::uint32_t> as DoubleBuffer<key_t>, which the tests above use. key_t is a different
+  // type here, so the values must not be 32-bit integers.
   using value_t = std::uint64_t;
 
   constexpr int max_num_items = 30 * tile_items;

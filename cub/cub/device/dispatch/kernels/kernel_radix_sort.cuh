@@ -492,7 +492,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
                                                                       const DecomposerT decomposer = {})
 {
   static constexpr RadixSortHistogramPolicy policy = _CUB::detail::current_policy<PolicySelector>().histogram;
-  // The grid size does not depend on the number of items, so a deferred number of items needs no surplus blocks
+  // The grid size does not depend on the number of items, so there are no surplus blocks
   const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
 
   using HistogramPolicyT = detail::agent_radix_sort_histogram_policy<
@@ -506,8 +506,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   AgentT agent(temp_storage, d_bins_out, d_keys_in, num_items, start_bit, end_bit, decomposer);
   agent.Process();
 
-  // Without items, the agent does not wait for the kernel that clears the bins. Only a deferred number of items can
-  // be zero here. The next kernel only waits for this one, so wait here to keep it ordered after the clearing kernel.
+  // Without items, the agent does not wait for the kernel that clears the bins. The next kernel only waits for this
+  // kernel, so wait here. Only a deferred number of items can be zero here.
   if constexpr (!::cuda::std::is_same_v<KernelNumItemsT, OffsetT>)
   {
     if (num_items == 0)
@@ -572,8 +572,8 @@ template <typename PortionOffsetT, typename KernelNumItemsT, typename OffsetT>
 }
 
 //! Returns the start of a onesweep portion in an input buffer. For an immediate number of items, the host passes the
-//! start of the portion. For a deferred number of items, the host passes the start of the buffer, since it does not
-//! know whether the portion lies inside the buffer. Only a portion with items is known to do so.
+//! start of the portion. For a deferred number of items, the host passes the start of the buffer, because it does not
+//! know if the portion is in the buffer. Only a portion with items is in the buffer.
 template <typename T, typename PortionOffsetT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const T*
 portion_begin_from_device(const T* const d_portion_in, PortionOffsetT, PortionOffsetT) noexcept
@@ -587,7 +587,7 @@ template <typename T, typename KernelNumItemsT, typename OffsetT, typename Porti
   const deferred_portion_num_items<KernelNumItemsT, OffsetT, PortionOffsetT> portion,
   const PortionOffsetT portion_num_items) noexcept
 {
-  // A keys-only sort passes a null pointer for the values, which must not be advanced
+  // A keys-only sort passes a null pointer for the values. Do not advance it.
   if constexpr (::cuda::std::is_same_v<T, NullType>)
   {
     return d_in;
@@ -607,7 +607,9 @@ template <typename PolicySelector,
           typename AtomicOffsetT   = PortionOffsetT,
           typename DecomposerT     = identity_decomposer_t,
           typename KernelNumItemsT = PortionOffsetT>
-_CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().onesweep.threads_per_block)
+_CCCL_KERNEL_ATTRIBUTES void
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().onesweep.threads_per_block,
+                  _CUB::detail::current_policy<PolicySelector>().onesweep.min_blocks_per_sm)
   DeviceRadixSortOnesweepKernel(
     AtomicOffsetT* const d_lookback,
     AtomicOffsetT* const d_ctrs,
@@ -664,14 +666,14 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
     num_bits,
     decomposer);
 
-  // The grid is sized for the upper bound of a deferred number of items. Surplus blocks claimed a tile past the end
-  // of the portion and have nothing to do. No other block waits for the lookback entries of such a tile.
+  // The grid size is for the upper bound of a deferred number of items. A surplus block has a tile after the end of
+  // the portion and has no work. No other block waits for the lookback entries of such a tile.
   if constexpr (!::cuda::std::is_same_v<KernelNumItemsT, PortionOffsetT>)
   {
     if (agent.block_idx * AgentT::TILE_ITEMS >= num_items)
     {
-      // If all blocks are surplus, none of them reaches the wait for the kernel that clears the lookback entries. The
-      // next kernel only waits for this one, so wait here to keep it ordered after the clearing kernel.
+      // If all blocks are surplus, no block waits for the kernel that clears the lookback entries. The next kernel
+      // only waits for this kernel, so wait here.
       _CCCL_PDL_GRID_DEPENDENCY_SYNC();
       return;
     }
@@ -680,8 +682,8 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<Poli
   agent.Process();
 }
 
-//! Copies a deferred number of keys and values. A storing sort without any bits to sort has to copy its input to the
-//! output. The host cannot copy a deferred number of items, so the copy runs on the device.
+//! Copies a deferred number of keys and values. A sort that keeps its input and has no bits to sort must copy the
+//! input to the output. The host cannot copy a deferred number of items, so the copy runs on the device.
 template <typename KeyT, typename ValueT, typename OffsetT, typename KernelNumItemsT>
 _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortCopyKernel(
   const KeyT* const d_keys_in,
@@ -691,7 +693,7 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortCopyKernel(
   const KernelNumItemsT kernel_num_items)
 {
   const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
-  // A 32-bit index would wrap around when advancing past a number of items close to the largest 32-bit value
+  // A 32-bit index can wrap around for a number of items near the largest 32-bit value
   const size_t stride = static_cast<size_t>(blockDim.x) * gridDim.x;
   for (size_t idx = (static_cast<size_t>(blockIdx.x) * blockDim.x) + threadIdx.x; idx < num_items; idx += stride)
   {

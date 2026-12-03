@@ -164,31 +164,30 @@ inline constexpr bool __can_use_radix_sort =
 //! source may be a device pointer, a one-element span, or a random-access fancy iterator whose element is a
 //! 32- or 64-bit integer.
 //!
-//! Since the problem size is not available to the host, a deferred problem size must carry an upper bound, supplied at
-//! compile time through ``cuda::args::bounds<0, max_num_items>()`` or at run time through
-//! ``cuda::args::bounds(min_num_items, max_num_items)``, whose arguments must have the same type. A deferred problem
-//! size without bounds is rejected at compile time. Temporary storage, grid dimensions, and the updates of
-//! ``DoubleBuffer`` selectors are derived from the upper bound. The temporary storage size and the selector updates
-//! are the same as for an immediate problem size equal to the upper bound that is sorted with the same algorithm.
-//! Query the temporary storage size with the same deferred argument that the sort uses. The sorting kernels read the
-//! actual problem size and return early from the thread blocks that are not needed, so a tight upper bound avoids
-//! launching surplus thread blocks. The actual problem size must not exceed the upper bound. Otherwise, the behavior
-//! is undefined. If the upper bound is so large that the temporary storage size cannot be represented,
-//! ``cudaErrorInvalidValue`` is returned.
-//!
 //! The problem size is read in stream order by the sorting kernels. Work that produces the count in the same stream
 //! is ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source
 //! and its value must remain accessible and unchanged until all sorting kernels complete. The value must be
-//! nonnegative, and all input and output ranges must cover ``num_items`` elements. A temporary-storage query does not
+//! nonnegative and all input and output ranges must cover ``num_items`` elements. A temporary-storage query does not
 //! dereference the deferred source.
 //!
 //! Sorts with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph, as long as it stays within the bounds.
 //!
-//! A deferred problem size requires the Onesweep algorithm. Default tuning selects Onesweep automatically. A custom
-//! tuning policy must select ``cub::RadixSortAlgorithm::onesweep``; a policy selecting another algorithm is rejected
-//! at compile time, regardless of the upper bound. If the upper bound fits a single tile, the single-tile kernel
-//! sorts the items, as it does for an immediate problem size.
+//! A deferred problem size currently needs to run the Onesweep algorithm. Default tuning selects Onesweep
+//! automatically. A custom tuning policy must select ``cub::RadixSortAlgorithm::onesweep``; selecting another
+//! algorithm with a deferred problem size is rejected at compile time, for all upper bounds.
+//!
+//! Since the problem size is not available to the host, temporary storage and grid dimensions are derived from the
+//! upper bound of the deferred argument. The upper bound is required: use ``cuda::args::bounds<0, max_num_items>()``
+//! for a compile-time bound, or ``cuda::args::bounds(min_num_items, max_num_items)`` for a run-time bound, whose two
+//! arguments must have the same type. A deferred problem size without bounds is rejected at compile time.
+//!
+//! The temporary storage size and the ``DoubleBuffer`` selectors are the same as for an immediate problem size that is
+//! equal to the upper bound and uses the same algorithm. Query the temporary storage size with the same deferred
+//! argument that the sort uses. If the temporary storage size cannot be represented, ``cudaErrorInvalidValue`` is
+//! returned. The sort may launch more blocks than the actual problem size needs. Extra blocks return without sorting
+//! input, so a tight upper bound keeps their number small. The actual problem size must not exceed the upper bound;
+//! otherwise, the behavior is undefined.
 //!
 //! Performance
 //! --------------------------------------------------
