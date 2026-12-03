@@ -46,11 +46,15 @@ using per_thread_types = nvbench::type_list<
   complex32,
   complex64>;
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored on internal-linkage kernel
+_CCCL_DIAG_SUPPRESS_CLANG("-Wattributes")
 template <typename T>
 _CCCL_KERNEL_ATTRIBUTES void sample_per_thread_data_kernel(T* out)
 {
   out[threadIdx.x] = generate_per_thread_data<T>();
 }
+_CCCL_DIAG_POP
 
 template <typename V>
 double fp_to_double(V v)

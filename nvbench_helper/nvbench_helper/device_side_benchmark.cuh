@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cuda/__cccl_config>
 #include <cuda/cmath>
 #include <cuda/ptx>
 #include <cuda/std/complex>
@@ -128,6 +129,13 @@ _CCCL_DEVICE_API __forceinline__ void sink(const T& value)
   }
 }
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored on static kernel
+_CCCL_DIAG_SUPPRESS_CLANG("-Wattributes")
+#if !_CCCL_CUDA_COMPILER(NVHPC)
+_CCCL_DIAG_SUPPRESS_NVHPC(attribute_requires_external_linkage)
+#endif // !_CCCL_CUDA_COMPILER(NVHPC)
+
 template <int ThreadsPerBlock, int UnrollFactor, typename ActionT, typename T, bool Unroll = true>
 __launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES static void benchmark_kernel(const ActionT action)
 {
@@ -191,3 +199,5 @@ _CCCL_KERNEL_ATTRIBUTES static void benchmark_kernel(int num_iterations, const A
     }
   }
 }
+
+_CCCL_DIAG_POP
