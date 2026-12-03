@@ -117,7 +117,19 @@ def _base_dependencies(
         marker = str(requirement.marker) if requirement.marker is not None else None
         if marker not in _BASE_PLATFORMS:
             raise SystemExit(f"Unsupported marker for {name}: {marker}")
-        if platform not in _BASE_PLATFORMS[marker]:
+        platforms = _BASE_PLATFORMS[marker]
+        if platform not in platforms:
+            # Windows CI installs both declared extras. Their Pathfinder
+            # constraints must admit the Windows floor, but cannot establish it.
+            if (
+                platform == "win32"
+                and not platforms
+                and name == "cuda-pathfinder"
+                and (requirement.url is not None or floor not in requirement.specifier)
+            ):
+                raise SystemExit(
+                    f"Windows [cu13,test] must allow cuda-pathfinder {floor}"
+                )
             continue
         if name == "cuda-pathfinder":
             if requirement.url is not None:

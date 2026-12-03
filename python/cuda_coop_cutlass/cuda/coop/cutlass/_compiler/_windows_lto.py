@@ -18,8 +18,11 @@ from ._nvjitlink import link_lto
 def _pipeline_stages(pipeline):
     # CuTe's extension compiler prepends the LIR conversion. Both routes
     # then run the same CuTe pipeline, with options for this invocation.
+    extension = r"(?:lir-to-cute-dsl(?:\{[^{}]*\})?,\s*)?"
     invocation = re.fullmatch(
-        r"""(builtin\.module\(\s*(?:lir-to-cute-dsl,\s*)?cute-to-nvvm\{(?:[^{}'"]|'[^']*'|"[^"]*")*)\}\s*\)""",
+        r"(builtin\.module\(\s*"
+        + extension
+        + r"""cute-to-nvvm\{(?:[^{}'"]|'[^']*'|"[^"]*")*)\}\s*\)""",
         pipeline,
     )
     if invocation is None:
@@ -103,6 +106,7 @@ def lower_and_link(
     paths: tuple[tuple[str, str | None], ...],
     arch: str,
     *,
+    bitcode_paths: tuple[str, ...] = (),
     cubin_path: str | Path | None = None,
     ptxas_options: str = "",
     enable_verifier: bool = True,
@@ -110,6 +114,10 @@ def lower_and_link(
 ) -> ir.Module:
     """Lower a CuTe launch and embed its fully linked device image."""
     llvm_only, device_options, host_pipeline = _pipeline_stages(pipeline)
+    # Pass each snapshot directly to cuda-to-binary. CuTe's outer option
+    # printer loses quoting when its expanded pipeline is parsed again.
+    for path in bitcode_paths:
+        device_options += f' l="{path}"'
 
     for gpu in module.body.operations:
         if (
