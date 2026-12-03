@@ -404,7 +404,7 @@ _CCCL_DEVICE_API void transform_kernel_vectorized(
 // the element type.
 
 template <int ThreadsPerBlock>
-_CCCL_DEVICE_API void memcpy_async_aligned(void* dst, const void* src, unsigned int bytes_to_copy)
+_CCCL_DEVICE_API void memcpy_async_aligned(void* dst, const void* src, unsigned bytes_to_copy)
 {
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(src), "");
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(dst), "");
@@ -412,7 +412,7 @@ _CCCL_DEVICE_API void memcpy_async_aligned(void* dst, const void* src, unsigned 
 
   // allowing unrolling generates a LOT more instructions and is usually slower (confirmed by benchmark)
   _CCCL_PRAGMA_NOUNROLL()
-  for (unsigned int offset = threadIdx.x * ldgsts_size_and_align; offset < bytes_to_copy;
+  for (unsigned offset = threadIdx.x * ldgsts_size_and_align; offset < bytes_to_copy;
        offset += ThreadsPerBlock * ldgsts_size_and_align)
   {
     asm volatile(
@@ -432,7 +432,7 @@ _CCCL_DEVICE_API void memcpy_async_aligned(void* dst, const void* src, unsigned 
 
 template <int ThreadsPerBlock>
 _CCCL_DEVICE_API void
-memcpy_async_maybe_unaligned(void* dst, const void* src, unsigned int bytes_to_copy, unsigned int head_padding)
+memcpy_async_maybe_unaligned(void* dst, const void* src, unsigned bytes_to_copy, unsigned head_padding)
 {
   // early exiting if (head_padding == 0 && bytes_to_copy % ldgsts_size_and_align == 0) does not yield a benefit
 
@@ -449,12 +449,12 @@ memcpy_async_maybe_unaligned(void* dst, const void* src, unsigned int bytes_to_c
     return;
   }
 
-  const unsigned int head_bytes = (ldgsts_size_and_align - head_padding) % ldgsts_size_and_align;
-  const unsigned int tail_bytes = (bytes_to_copy - head_bytes) % ldgsts_size_and_align;
+  const unsigned head_bytes = (ldgsts_size_and_align - head_padding) % ldgsts_size_and_align;
+  const unsigned tail_bytes = (bytes_to_copy - head_bytes) % ldgsts_size_and_align;
 
   // pipeline the async copies before loading the head and tail elements
   _CCCL_ASSERT(bytes_to_copy >= (head_bytes + tail_bytes), "");
-  const unsigned int aligned_bytes_to_copy = bytes_to_copy - head_bytes - tail_bytes;
+  const unsigned aligned_bytes_to_copy = bytes_to_copy - head_bytes - tail_bytes;
   if (aligned_bytes_to_copy > 0)
   {
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(dst_ptr + head_bytes), "");
@@ -1019,9 +1019,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
-          using T                = typename decltype(aligned_ptr)::value_type;
-          const int head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
-          const char* src        = smem + head_padding;
+          using T                     = typename decltype(aligned_ptr)::value_type;
+          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+          const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
           return reinterpret_cast<const T*>(src)[idx];
         };
@@ -1046,9 +1046,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
-          using T                = typename decltype(aligned_ptr)::value_type;
-          const int head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
-          const char* src        = smem + head_padding;
+          using T                     = typename decltype(aligned_ptr)::value_type;
+          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+          const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
           return reinterpret_cast<const T*>(src)[idx];
         };
