@@ -9,8 +9,16 @@
 //===----------------------------------------------------------------------===//
 
 // Include this first
+#include <thrust/execution_policy.h>
+
+#include <cuda/std/span>
+#include <cuda/stream>
+
 #include <cuda/experimental/execution.cuh>
 #include <cuda/experimental/stream.cuh>
+
+#include <cstdio>
+#include <utility>
 
 // Then include the test helpers
 #include <thrust/equal.h>

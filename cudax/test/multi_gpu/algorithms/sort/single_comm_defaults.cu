@@ -12,12 +12,11 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/sort>
 
 #include <algorithm>
-#include <exception>
-#include <future>
 #include <vector>
 
 #include <algorithm_common.h>

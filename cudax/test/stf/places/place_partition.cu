@@ -12,6 +12,9 @@
 #include <cuda/experimental/__stf/internal/stf_places_partition_into_stf.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+
 using namespace cuda::experimental::stf;
 
 void print_partition(async_resources_handle& handle, exec_place place, place_partition_scope scope)

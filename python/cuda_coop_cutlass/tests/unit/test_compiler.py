@@ -346,7 +346,13 @@ def test_finalize_preserves_unrelated_session_and_user_link_libraries(
     assert len(linked) == 1
 
 
-def test_windows_linker_rejects_an_older_caller_ir_reader(monkeypatch):
+@pytest.mark.parametrize(
+    ("version", "reported"),
+    [((13, 4), r"13\.4"), ((14, 0), r"14\.0")],
+)
+def test_windows_linker_rejects_an_older_caller_ir_reader(
+    monkeypatch, version, reported
+):
     from cuda import pathfinder
     from cuda.bindings import nvjitlink
     from cuda.coop.cutlass._compiler import _nvjitlink
@@ -354,8 +360,8 @@ def test_windows_linker_rejects_an_older_caller_ir_reader(monkeypatch):
     monkeypatch.setattr(
         pathfinder, "load_nvidia_dynamic_lib", lambda name: None
     )
-    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 3))
-    with pytest.raises(RuntimeError, match=r"13\.4 or newer.*13\.3"):
+    monkeypatch.setattr(nvjitlink, "version", lambda: version)
+    with pytest.raises(RuntimeError, match=rf"13\.5 or newer.*{reported}"):
         _nvjitlink.link_lto(b"", (), "sm_80")
 
 
@@ -397,7 +403,7 @@ def test_windows_linker_splits_ptxas_options(
     monkeypatch.setattr(
         pathfinder, "load_nvidia_dynamic_lib", lambda name: None
     )
-    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 5))
     monkeypatch.setattr(nvjitlink, "create", create)
     monkeypatch.setattr(nvjitlink, "add_data", lambda *args: None)
     monkeypatch.setattr(nvjitlink, "complete", lambda handle: None)
@@ -412,7 +418,7 @@ def test_windows_linker_splits_ptxas_options(
     assert tuple(recorded) == (
         "-arch=sm_80",
         "-lto",
-        "-nvvm-version=nvvm-latest",
+        "-nvvm-latest",
         *expected,
     )
 
@@ -440,7 +446,7 @@ def test_windows_linker_checks_the_bytes_passed_to_add_data(
     monkeypatch.setattr(
         pathfinder, "load_nvidia_dynamic_lib", lambda name: None
     )
-    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 4))
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 5))
     monkeypatch.setattr(nvjitlink, "create", lambda *args: 1)
     monkeypatch.setattr(nvjitlink, "add_data", add_data)
     monkeypatch.setattr(nvjitlink, "destroy", destroyed.append)

@@ -242,7 +242,7 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
         monkeypatch,
         paths,
         nvrtc_version=(13, 2),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
     )
 
     first = _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
@@ -251,7 +251,7 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
     assert attempts == [paths["builtins"], paths["nvrtc"], paths["nvjitlink"]]
     assert first == second
     assert first.toolkit_version == (13, 2)
-    assert first.nvjitlink_version == (13, 4)
+    assert first.nvjitlink_version == (13, 5)
 
 
 @pytest.mark.parametrize(
@@ -262,9 +262,9 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
         ("no-path", "no absolute path for nvJitLink"),
         ("relative", "no absolute path for nvJitLink"),
         ("load-error", "test nvJitLink load failed: René λ"),
-        ("old-linker", r"requires nvJitLink 13\.4.*reports 13\.3"),
-        ("wrong-major", r"requires nvJitLink 13\.4.*reports 14\.0"),
-        ("older-than-headers", r"headers report Toolkit 13\.5.*reports 13\.4"),
+        ("old-linker", r"requires nvJitLink 13\.5.*reports 13\.4"),
+        ("wrong-major", r"requires nvJitLink 13\.5.*reports 14\.0"),
+        ("older-than-headers", r"headers report Toolkit 13\.6.*reports 13\.5"),
         ("wrong-nvrtc", r"headers report Toolkit 13\.2.*NVRTC.*reports 12\.9"),
         ("timeout", r"probe timed out"),
     ],
@@ -282,7 +282,7 @@ def test_windows_discovery_can_retry_without_loading_into_the_compiler_process(
     )
     paths = _write_complete_toolkit(
         tmp_path / "toolkit René λ",
-        13050 if failure == "older-than-headers" else 13020,
+        13060 if failure == "older-than-headers" else 13020,
         library_dir_name="native/compiler",
     )
     imports = tmp_path / "imports"
@@ -335,10 +335,10 @@ def load_nvidia_dynamic_lib(name):
     monkeypatch.setenv("CUDA_PATH", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CUDA_HOME", str(tmp_path / "other toolkit"))
     monkeypatch.setenv("CONDA_PREFIX", str(tmp_path / "other conda"))
-    version = (13, 5) if failure == "older-than-headers" else (13, 2)
+    version = (13, 6) if failure == "older-than-headers" else (13, 2)
     probe = _toolkit._windows_compiler_paths
     attempts, pathfinder_calls = _patch_compiler_loaders(
-        monkeypatch, paths, nvrtc_version=version, nvjitlink_version=(13, 5)
+        monkeypatch, paths, nvrtc_version=version, nvjitlink_version=(13, 6)
     )
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
 
@@ -356,8 +356,8 @@ def load_nvidia_dynamic_lib(name):
         "nvrtc": str(paths["nvrtc"]),
         "nvrtc_version": (12, 9) if failure == "wrong-nvrtc" else version,
         "nvJitLink": bad.get(failure, str(paths["nvjitlink"])),
-        "version": {"old-linker": (13, 3), "wrong-major": (14, 0)}.get(
-            failure, (13, 4)
+        "version": {"old-linker": (13, 4), "wrong-major": (14, 0)}.get(
+            failure, (13, 5)
         ),
     }
     state.write_text(json.dumps(discovered), encoding="utf-8")
@@ -377,7 +377,7 @@ def load_nvidia_dynamic_lib(name):
 
     discovered.update(
         nvJitLink=str(paths["nvjitlink"]),
-        version=(13, 5),
+        version=(13, 6),
         nvrtc_version=version,
     )
     state.write_text(json.dumps(discovered), encoding="utf-8")
@@ -527,7 +527,7 @@ def test_windows_probe_rejects_cuda12_split_wheel_linker(
 
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
     with pytest.raises(
-        RuntimeError, match=r"requires nvJitLink 13\.4.*reports 12\.9"
+        RuntimeError, match=r"requires nvJitLink 13\.5.*reports 12\.9"
     ):
         _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert paths["nvrtc"] in attempts and paths["nvjitlink"] in attempts
@@ -616,7 +616,7 @@ def test_windows_preload_probes_alternatives_only_after_parent_failure(
         monkeypatch,
         paths,
         nvrtc_version=(13, 4),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
         actual_nvrtc=expected_nvrtc,
         actual_nvjitlink=expected_linker,
         failures=failures,
@@ -627,7 +627,7 @@ def test_windows_preload_probes_alternatives_only_after_parent_failure(
     def probe(root, candidates, headers, wheel_site=None, *, exact=False):
         with monkeypatch.context() as patch:
             helper_attempts, _ = _patch_compiler_loaders(
-                patch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 4)
+                patch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 5)
             )
             load = _toolkit.ctypes.CDLL
 
@@ -702,7 +702,7 @@ def test_windows_symlinked_nvrtc_keeps_its_adjacent_builtins_on_retry(
         monkeypatch,
         paths,
         nvrtc_version=(13, 4),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
         actual_nvrtc=target,
         failures=failures,
     )
@@ -713,7 +713,7 @@ def test_windows_symlinked_nvrtc_keeps_its_adjacent_builtins_on_retry(
                 patch,
                 paths,
                 nvrtc_version=(13, 4),
-                nvjitlink_version=(13, 4),
+                nvjitlink_version=(13, 5),
                 actual_nvrtc=preferred,
             )
             return [
@@ -760,7 +760,7 @@ def test_windows_retry_keeps_the_claimed_pair_when_preference_changes(
         monkeypatch,
         paths,
         nvrtc_version=(13, 4),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
         failures=failures,
     )
     with pytest.raises(RuntimeError, match="DLL unavailable"):
@@ -794,7 +794,7 @@ def test_windows_retry_keeps_the_claimed_pair_when_preference_changes(
         ("finder", "lookup unavailable"),
         ("identity", "but the process uses"),
         ("nvrtc-version", r"NVRTC .* reports 13\.3"),
-        ("linker-version", r"nvJitLink .* reports 13\.3"),
+        ("linker-version", r"nvJitLink .* reports 13\.4"),
     ],
 )
 def test_windows_retry_rechecks_the_resident_linker_after_validation_fails(
@@ -814,7 +814,7 @@ def test_windows_retry_rechecks_the_resident_linker_after_validation_fails(
         monkeypatch,
         paths,
         nvrtc_version=(13, 3) if failure == "nvrtc-version" else (13, 4),
-        nvjitlink_version=(13, 3) if failure == "linker-version" else (13, 4),
+        nvjitlink_version=(13, 4) if failure == "linker-version" else (13, 5),
     )
     find = cuda.pathfinder.load_nvidia_dynamic_lib
 
@@ -856,13 +856,13 @@ def test_windows_checks_the_resident_linker_floor_on_a_warm_retry(
     )
     paths = _write_complete_toolkit(tmp_path / "toolkit", 13020)
     attempts, _ = _patch_compiler_loaders(
-        monkeypatch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 3)
+        monkeypatch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 4)
     )
 
     def probe(root, candidates, headers, wheel_site=None, *, exact=False):
         with monkeypatch.context() as patch:
             _patch_compiler_loaders(
-                patch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 4)
+                patch, paths, nvrtc_version=(13, 2), nvjitlink_version=(13, 5)
             )
             return [
                 _toolkit._find_windows_compiler_dll(
@@ -874,7 +874,7 @@ def test_windows_checks_the_resident_linker_floor_on_a_warm_retry(
     monkeypatch.setattr(_toolkit, "_windows_compiler_paths", probe)
     for _ in range(2):
         with pytest.raises(
-            RuntimeError, match=r"requires nvJitLink 13\.4.*reports 13\.3"
+            RuntimeError, match=r"requires nvJitLink 13\.5.*reports 13\.4"
         ):
             _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
     assert attempts == [paths[k] for k in ("builtins", "nvrtc", "nvjitlink")]
@@ -895,7 +895,7 @@ def test_windows_preload_rediscovers_candidates_after_load_failure(
         monkeypatch,
         paths,
         nvrtc_version=(13, 4),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
         failures={failed: "DLL unavailable"},
     )
     with pytest.raises(RuntimeError, match="DLL unavailable"):
@@ -981,7 +981,7 @@ def test_windows_skips_escaped_alternate_with_valid_same_root_set(
     if kind == "builtins":
         (other / paths["nvrtc"].name).touch()
     attempts, _ = _patch_compiler_loaders(
-        monkeypatch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 4)
+        monkeypatch, paths, nvrtc_version=(13, 4), nvjitlink_version=(13, 5)
     )
     observed = []
 
@@ -1285,7 +1285,7 @@ def test_process_global_toolkit_selection_rejects_a_later_root_or_version(
         monkeypatch,
         first,
         nvrtc_version=(13, 4),
-        nvjitlink_version=(13, 4),
+        nvjitlink_version=(13, 5),
     )
     _toolkit.preload_toolkit_compiler_libraries((first["include"],))
 

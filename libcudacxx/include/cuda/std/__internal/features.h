@@ -119,7 +119,7 @@
 #  define _CCCL_DISPATCH_SIMD_8BIT_TARGET(...) NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
 #endif
 
-// TODO(fbusato): CTK 13.4 produces non-optimal code for SIMD SAT intrinsics
+// TODO(fbusato): CTK 13.5 produces non-optimal code for SIMD saturation intrinsics on SM107f and SM120f
 #define _CCCL_HAS_SIMD_SAT_INTRINSICS() 0
 #define _CCCL_HAS_SIMD_SAT_PTX()        (__cccl_ptx_isa >= 920ULL)
 #define _CCCL_HAS_SIMD_SAT()                                                                 \
