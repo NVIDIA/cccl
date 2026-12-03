@@ -201,6 +201,12 @@ export CUDACXX="${CUDA_COMPILER}"
 export CUDAHOSTCXX="${HOST_COMPILER}"
 export CXX_STANDARD
 
+# Compile each TU for all CUDA architectures in parallel. 10 is just an upper bound: sccache caps it at the arch count.
+# Only safe under sccache, whose jobserver keeps the whole build at one compiler process per CPU.
+if [[ "${CMAKE_CUDA_COMPILER_LAUNCHER:-}" == *sccache* ]]; then
+    export NVCC_APPEND_FLAGS="${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--threads=10"
+fi
+
 # shellcheck source=ci/pretty_printing.sh
 source ./pretty_printing.sh
 
