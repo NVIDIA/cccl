@@ -297,7 +297,7 @@ public:
   {
     if constexpr (depth == 1)
     {
-      return cyclic_partition::apply(s, pos4(rank(0)), dim4(size(0)));
+      return ::cuda::experimental::stf::cyclic_partition::apply(s, pos4(rank(0)), dim4(size(0)));
     }
     else
     {

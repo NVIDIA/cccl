@@ -287,13 +287,13 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
     i += grid_size;
   }
-  return CubDebug(DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 // Host-launched keys-only backend. GroupMerge handles bounded bins and radix handles overflow.
@@ -339,7 +339,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       using kernels_t       = group_merge_sort_kernels_t<Key, PolicySelector>;
       using capacities_t    = typename kernels_t::template capacities_t<policy_getter_t>;
       const auto partition  = [&](void* storage, size_t& bytes) {
-        return dispatch_partition<capacities_t, partition_subpolicy_selector<PolicySelector>>(
+        return _CUB::detail::segmented_sort_lrb::dispatch_partition<capacities_t,
+                                                                    partition_subpolicy_selector<PolicySelector>>(
           storage, bytes, begins, ends, num_segments, result, stream, launcher_factory, policy_getter().partition);
       };
       size_t partition_bytes = 0;
@@ -350,7 +351,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       // Like the existing segmented sort, reserve the alternate key buffer whenever the caller's buffers must survive.
       const size_t sizes[] = {partition_bytes, is_overwrite_okay ? 0 : static_cast<size_t>(num_items) * sizeof(Key)};
       void* allocations[2]{};
-      if (const auto error = CubDebug(alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
+      if (const auto error =
+            CubDebug(_CUB::detail::alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
       {
         return error;
       }
@@ -374,7 +376,7 @@ _CCCL_HOST_API cudaError_t dispatch(
       Key* other = is_overwrite_okay ? keys.d_buffers[1 - final_selector] : static_cast<Key*>(allocations[1]);
       const device_double_buffer<Key> radix_buffers(passes % 2 ? out : other, passes % 2 ? other : out);
       // The overflow range is known only on the device, so read it back instead of predicting it from num_items.
-      if (const auto error = launch_radix_overflow<Order>(
+      if (const auto error = _CUB::detail::segmented_sort_lrb::launch_radix_overflow<Order>(
             result.segment_ids,
             result.bin_offsets + capacities_t::size,
             begins,
@@ -388,7 +390,7 @@ _CCCL_HOST_API cudaError_t dispatch(
       {
         return error;
       }
-      if (const auto error = launch_sort_kernel_list<kernels_t, Order>(
+      if (const auto error = _CUB::detail::segmented_sort_lrb::launch_sort_kernel_list<kernels_t, Order>(
             result,
             begins,
             ends,
@@ -428,18 +430,19 @@ _CCCL_HOST_API cudaError_t dispatch(
 {
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   DoubleBuffer<Key> keys(const_cast<Key*>(in), out);
-  return dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(
-    temp_storage,
-    temp_storage_bytes,
-    begins,
-    ends,
-    num_segments,
-    num_items,
-    keys,
-    false,
-    result,
-    stream,
-    launcher_factory);
+  return _CUB::detail::segmented_sort_lrb::
+    dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(
+      temp_storage,
+      temp_storage_bytes,
+      begins,
+      ends,
+      num_segments,
+      num_items,
+      keys,
+      false,
+      result,
+      stream,
+      launcher_factory);
 }
 } // namespace detail::segmented_sort_lrb
 

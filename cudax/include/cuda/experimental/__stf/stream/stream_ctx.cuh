@@ -278,7 +278,8 @@ public:
   template <typename... Deps>
   _CCCL_HOST_API deferred_stream_task<Deps...> deferred_task(task_dep<Deps>... deps)
   {
-    return deferred_task(exec_place::current_device(), ::cuda::experimental::stf::mv(deps)...);
+    return deferred_task(::cuda::experimental::stf::exec_place::current_device(),
+                         ::cuda::experimental::stf::mv(deps)...);
   }
 
   template <typename... Deps>
@@ -300,7 +301,7 @@ public:
     augmented_stream dstream =
       (user_dstream.has_value())
         ? user_dstream.value()
-        : exec_place::current_device().getStream(
+        : ::cuda::experimental::stf::exec_place::current_device().getStream(
             async_resources().get_place_resources(), true /* stream for computation */);
 
     auto prereqs = get_state().insert_fence(*get_dot());
@@ -609,7 +610,7 @@ public:
         const auto& t = state.task_map.at(id);
         payloads.emplace(id, t.get_reorderer_payload());
       }
-      reorder_tasks(state.deferred_tasks, payloads);
+      this->reorder_tasks(state.deferred_tasks, payloads);
 
       for (auto& [id, payload] : payloads)
       {
@@ -673,8 +674,9 @@ public:
   template <typename S, typename... Deps>
   _CCCL_HOST_API auto deferred_parallel_for(S shape, task_dep<Deps>... deps)
   {
-    return deferred_parallel_for(
-      exec_place::current_device(), ::cuda::experimental::stf::mv(shape), ::cuda::experimental::stf::mv(deps)...);
+    return deferred_parallel_for(::cuda::experimental::stf::exec_place::current_device(),
+                                 ::cuda::experimental::stf::mv(shape),
+                                 ::cuda::experimental::stf::mv(deps)...);
   }
 
   template <typename T>
@@ -684,7 +686,7 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      task(exec_place::host(), ldata.read()).set_symbol("wait")->*[](cudaStream_t stream) {
+      task(::cuda::experimental::stf::exec_place::host(), ldata.read()).set_symbol("wait")->*[](cudaStream_t stream) {
         ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
       };
     }
@@ -692,10 +694,11 @@ public:
     {
       typename owning_container_of<T>::type out;
 
-      task(exec_place::host(), ldata.read()).set_symbol("wait")->*[&](cudaStream_t stream, auto data) {
-        ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
-        out = owning_container_of<T>::get_value(data);
-      };
+      task(::cuda::experimental::stf::exec_place::host(), ldata.read()).set_symbol("wait")->*
+        [&](cudaStream_t stream, auto data) {
+          ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
+          out = owning_container_of<T>::get_value(data);
+        };
 
       return out;
     }
@@ -1261,9 +1264,10 @@ _CCCL_HOST_API inline void unit_test_host_pfor()
 {
   stream_ctx ctx;
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
-  ctx.parallel_for(exec_place::host(), lA.shape(), lA.write())->*[](size_t i, slice<size_t> A) {
-    A(i) = 2 * i;
-  };
+  ctx.parallel_for(::cuda::experimental::stf::exec_place::host(), lA.shape(), lA.write())
+      ->*[](size_t i, slice<size_t> A) {
+            A(i) = 2 * i;
+          };
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
     {
@@ -1291,7 +1295,7 @@ _CCCL_HOST_API inline void unit_test_pfor_mix_host_dev()
     sx(pos) = (17 * pos) + 4;
   };
 
-  ctx.parallel_for(exec_place::host(), lx.shape(), lx.rw())->*[=](size_t pos, auto sx) {
+  ctx.parallel_for(::cuda::experimental::stf::exec_place::host(), lx.shape(), lx.rw())->*[=](size_t pos, auto sx) {
     sx(pos) = sx(pos) * sx(pos);
   };
 
@@ -1318,7 +1322,7 @@ _CCCL_HOST_API inline void unit_test_untyped_place_pfor()
 {
   stream_ctx ctx;
 
-  exec_place where = exec_place::host();
+  exec_place where = ::cuda::experimental::stf::exec_place::host();
 
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   // We have to put both __host__ __device__ qualifiers as this is resolved
@@ -1345,7 +1349,7 @@ UNITTEST("basic parallel_for test on host (untyped execution place)")
 _CCCL_HOST_API inline void unit_test_pfor_grid()
 {
   stream_ctx ctx;
-  auto where = exec_place::all_devices();
+  auto where = ::cuda::experimental::stf::exec_place::all_devices();
   auto lA    = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.parallel_for(blocked_partition(), where, lA.shape(), lA.write())->*[] _CCCL_DEVICE(size_t i, slice<size_t> A) {
     A(i) = 2 * i;
@@ -1368,7 +1372,8 @@ _CCCL_HOST_API inline void unit_test_pfor_untyped_grid()
 {
   stream_ctx ctx;
 
-  exec_place where = exec_place::repeat(exec_place::current_device(), 4);
+  exec_place where =
+    ::cuda::experimental::stf::exec_place::repeat(::cuda::experimental::stf::exec_place::current_device(), 4);
 
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.parallel_for(blocked_partition(), where, lA.shape(), lA.write())->*[] _CCCL_HOST_DEVICE(size_t i, slice<size_t> A) {

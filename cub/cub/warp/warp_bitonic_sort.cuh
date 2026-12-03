@@ -357,10 +357,10 @@ private:
       if (should_swap)
       {
         using ::cuda::std::swap;
-        swap(key, other_key);
+        swap(key, other_key); // NOLINT(cccl-avoid-adl)
         if constexpr (!keys_only)
         {
-          swap(values[i], values[other_i]);
+          swap(values[i], values[other_i]); // NOLINT(cccl-avoid-adl)
         }
       }
     }
@@ -415,10 +415,10 @@ private:
       if (should_swap && (other_i * LogicalWarpThreads) + lane < valid_items)
       {
         using ::cuda::std::swap;
-        swap(key, other_key);
+        swap(key, other_key); // NOLINT(cccl-avoid-adl)
         if constexpr (!keys_only)
         {
-          swap(values[i], values[other_i]);
+          swap(values[i], values[other_i]); // NOLINT(cccl-avoid-adl)
         }
       }
     }

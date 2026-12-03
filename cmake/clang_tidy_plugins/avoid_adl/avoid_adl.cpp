@@ -37,6 +37,17 @@ AST_MATCHER(CallExpr, isBuiltin) // NOLINT
   return Node.getBuiltinCallee() != 0;
 }
 
+AST_MATCHER(CallExpr, isCudaLaunchConfiguration) // NOLINT
+{
+  if (const auto* const callee = Node.getDirectCallee())
+  {
+    auto&& ctx = Finder->getASTContext();
+
+    return callee == ctx.getcudaConfigureCallDecl() || callee == ctx.getcudaLaunchDeviceDecl();
+  }
+  return false;
+}
+
 AST_MATCHER(Decl, isLocalExternDecl) // NOLINT
 {
   return Node.isLocalExternDecl();
@@ -392,8 +403,13 @@ public:
 
     const auto calls =
       callExpr(
-        // Builtins and overloaded operator calls like [], ==, etc. don't need qualification.
-        unless(anyOf(isBuiltin(), cxxOperatorCallExpr())),
+        // Builtins, and overloaded operator calls like [], ==, etc. don't need qualification.
+        //
+        // For CUDA kernel<<<...>>>() calls, both Clang and nvcc synthesize the true kernel
+        // launch as a series of injected configuration calls. But since they do not appear in
+        // the source, they dont have names to qualify. The actual written kernel call is a
+        // separate AST node and is handled as a normal callExpr().
+        unless(anyOf(isBuiltin(), cxxOperatorCallExpr(), isCudaLaunchConfiguration())),
         callee(expr(ignoringParenImpCasts(
           // We only handle name references here. Member access expressions need a different rewrite.
           mapAnyOf(declRefExpr, unresolvedLookupExpr, dependentScopeDeclRefExpr)

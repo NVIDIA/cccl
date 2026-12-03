@@ -636,7 +636,7 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[] {};
+      this->host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
@@ -646,7 +646,7 @@ public:
     {
       typename owning_container_of<T>::type out;
 
-      host_launch(ldata.read()).set_symbol("wait")->*[&](auto data) {
+      this->host_launch(ldata.read()).set_symbol("wait")->*[&](auto data) {
         out = owning_container_of<T>::get_value(data);
       };
 
@@ -929,7 +929,7 @@ _CCCL_HOST_API inline void unit_test_graph_stage()
 
   for (size_t k = 0; k < NITER; k++)
   {
-    ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+    ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
         ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
               A(i) = ::cos(A(i));
             };
@@ -947,7 +947,7 @@ _CCCL_HOST_API inline void unit_test_graph_stage()
       Ai_ref = cos(Ai_ref);
     }
 
-    EXPECT(fabs(A[i] - Ai_ref) < 0.01);
+    EXPECT(::fabs(A[i] - Ai_ref) < 0.01);
   }
 
   ::cuda::experimental::stf::unpin_memory(A);
@@ -977,7 +977,7 @@ _CCCL_HOST_API inline void unit_test_graph_empty_stage()
 
   for (size_t k = 0; k < NITER; k++)
   {
-    ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+    ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
         ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
               A(i) = ::cos(A(i));
             };
@@ -1029,14 +1029,14 @@ _CCCL_HOST_API inline void unit_test_graph_stage_2()
   {
     if ((k % 2) == 0)
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+      ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
                 A(i) = ::cos(A(i));
               };
     }
     else
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+      ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
                 A(i) = ::sin(A(i));
               };
@@ -1091,14 +1091,16 @@ _CCCL_HOST_API inline void unit_test_graph_stage_3()
   {
     if ((k % 2) == 0)
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw(), lB.read())
+      ctx.parallel_for(
+        blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw(), lB.read())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A, slice<const double> B) {
                 A(i) = ::cos(B(i));
               };
     }
     else
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.read(), lB.rw())
+      ctx.parallel_for(
+        blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.read(), lB.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<const double> A, slice<double> B) {
                 B(i) = ::sin(A(i));
               };

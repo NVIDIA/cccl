@@ -65,7 +65,7 @@ concept __member_size = __size_enabled<_Tp> && __workaround_52970<_Tp> && requir
 template <class _Tp>
 concept __unqualified_size =
   __size_enabled<_Tp> && !__member_size<_Tp> && __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
-    { _LIBCUDACXX_AUTO_CAST(size(__t)) } -> __integer_like;
+    { _LIBCUDACXX_AUTO_CAST(size(__t)) } -> __integer_like; // NOLINT(cccl-avoid-adl)
   };
 
 template <class _Tp>

@@ -173,7 +173,9 @@ public:
 
       while (!path.empty())
       {
-        push_at(path.top(), ld_from_shape ? access_mode::write : access_mode::rw, data_place::invalid());
+        push_at(path.top(),
+                ld_from_shape ? access_mode::write : access_mode::rw,
+                ::cuda::experimental::stf::data_place::invalid());
         path.pop();
       }
     }
@@ -202,13 +204,14 @@ public:
     return get_ld(get_data_root_offset()).get_unique_id();
   }
 
-  _CCCL_HOST_API void push(int ctx_offset, access_mode m, data_place where = data_place::invalid()) const
+  _CCCL_HOST_API void
+  push(int ctx_offset, access_mode m, data_place where = ::cuda::experimental::stf::data_place::invalid()) const
   {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     const_cast<stackable_logical_data*>(this)->push_at(ctx_offset, m, ::cuda::experimental::stf::mv(where));
   }
 
-  _CCCL_HOST_API void push(access_mode m, data_place where = data_place::invalid()) const
+  _CCCL_HOST_API void push(access_mode m, data_place where = ::cuda::experimental::stf::data_place::invalid()) const
   {
     push(data().sctx.get_head_offset(), m, ::cuda::experimental::stf::mv(where));
   }
@@ -339,7 +342,7 @@ public:
     int ctx_offset,
     const stackable_ctx& sctx_ref,
     access_mode m,
-    const data_place& dplace_hint = data_place::invalid()) const
+    const data_place& dplace_hint = ::cuda::experimental::stf::data_place::invalid()) const
   {
     auto& self = *const_cast<stackable_logical_data*>(this); // NOLINT(cppcoreguidelines-pro-type-const-cast)
     auto lock  = self.mut_data().acquire_exclusive_lock();
@@ -657,7 +660,8 @@ private:
     mut_data().mark_access(offset, m);
   }
 
-  _CCCL_HOST_API void push_at(int ctx_offset, access_mode m, data_place where = data_place::invalid())
+  _CCCL_HOST_API void
+  push_at(int ctx_offset, access_mode m, data_place where = ::cuda::experimental::stf::data_place::invalid())
   {
     auto& st                = mut_data();
     const int parent_offset = st.sctx.get_parent_offset(ctx_offset);
@@ -830,8 +834,9 @@ public:
   using op_type                   = reduce_op;
   static constexpr bool does_work = !::cuda::std::is_same_v<reduce_op, ::cuda::std::monostate>;
 
-  _CCCL_HOST_API
-  stackable_task_dep(stackable_logical_data<T> _d, access_mode _mode, data_place _dplace = data_place::affine())
+  _CCCL_HOST_API stackable_task_dep(stackable_logical_data<T> _d,
+                                    access_mode _mode,
+                                    data_place _dplace = ::cuda::experimental::stf::data_place::affine())
       : d(::cuda::experimental::stf::mv(_d))
       , mode(_mode)
       , dplace(::cuda::experimental::stf::mv(_dplace))
@@ -1594,7 +1599,7 @@ UNITTEST("stackable host_launch")
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
   ctx.push();
-  lA.push(access_mode::write, data_place::current_device());
+  lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
   ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
     ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
   };
@@ -1612,7 +1617,7 @@ UNITTEST("graph_scope basic RAII")
   // Test basic RAII behavior - scope automatically calls push/pop
   {
     auto scope = ctx.graph_scope(); // push() called here
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
     };
@@ -1630,7 +1635,7 @@ UNITTEST("graph_scope direct constructor style")
   // Test direct constructor style (like std::lock_guard)
   {
     const stackable_ctx::graph_scope_guard scope{ctx}; // Direct constructor, push() called here
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 24);
     };
@@ -1649,14 +1654,14 @@ UNITTEST("graph_scope nested scopes")
   // Test nested scopes work correctly using direct constructor style
   {
     const stackable_ctx::graph_scope_guard outer_scope{ctx}; // outer push()
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 10);
     };
 
     {
       const stackable_ctx::graph_scope_guard inner_scope{ctx}; // inner push() (nested)
-      lB.push(access_mode::write, data_place::current_device());
+      lB.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
       ctx.task(lB.write())->*[](cudaStream_t stream, auto b) {
         ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(b.data_handle(), 20);
       };
@@ -1681,7 +1686,7 @@ UNITTEST("graph_scope multiple sequential scopes")
   // Test multiple sequential scopes
   {
     auto scope1 = ctx.graph_scope();
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 100);
     };
@@ -1797,7 +1802,7 @@ UNITTEST("stackable task on exec_place::host()")
     ctx.finalize();
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
-  ctx.task(exec_place::host(), lA.write())->*[](cudaStream_t stream, auto) {
+  ctx.task(::cuda::experimental::stf::exec_place::host(), lA.write())->*[](cudaStream_t stream, auto) {
     // A throw here unwinds through operator->*'s fail path, which is exception-safe (end() is
     // nothrow).
     ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
@@ -1814,10 +1819,11 @@ UNITTEST("stackable task with set_symbol and set_exec_place")
     ctx.finalize();
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
-  ctx.task(lA.write()).set_symbol("task").set_exec_place(exec_place::host())->*[](cudaStream_t stream, auto) {
-    // Same as the previous test: the host-task dispatch path is exception-safe.
-    ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
-  };
+  ctx.task(lA.write()).set_symbol("task").set_exec_place(::cuda::experimental::stf::exec_place::host())
+      ->*[](cudaStream_t stream, auto) {
+            // Same as the previous test: the host-task dispatch path is exception-safe.
+            ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
+          };
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_repeated_launch()
@@ -1834,7 +1840,7 @@ _CCCL_HOST_API inline void test_pop_prologue_repeated_launch()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1884,7 +1890,7 @@ _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1929,7 +1935,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1943,7 +1949,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
 
   // After pop_epilogue the context is usable again for the next pop.
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 100;
   };
@@ -1976,7 +1982,7 @@ _CCCL_HOST_API inline void test_pop_prologue_handle_invalidation()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2024,7 +2030,7 @@ _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2103,7 +2109,7 @@ _CCCL_HOST_API inline void test_launchable_graph_scope_raii()
 
   {
     stackable_ctx::launchable_graph_scope scope{ctx};
-    lA.push(access_mode::rw, data_place::current_device());
+    lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 2;
     };
@@ -2144,7 +2150,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2169,7 +2175,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
 
   // The ctx must be usable again after the shared owner released it.
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 7;
   };
@@ -2202,7 +2208,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_copies()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2258,7 +2264,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_stored_in_container()
   ::std::vector<stackable_ctx::launchable_graph> cache;
   auto build_one = [&] {
     ctx.push();
-    lA.push(access_mode::rw, data_place::current_device());
+    lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 1;
     };
@@ -2306,7 +2312,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_manual_epilogue_meh()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };

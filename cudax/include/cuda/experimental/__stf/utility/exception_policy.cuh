@@ -179,7 +179,7 @@ struct __status_answer
 template <class _Status>
 [[nodiscard]] _CCCL_HOST_API bool __status_failed(const _Status __status) noexcept
 {
-  return __status != status_traits<_Status>::success();
+  return __status != ::cuda::experimental::stf::status_traits<_Status>::success();
 }
 
 // --- Static properties, derived through composition -----------------------------------------
@@ -351,16 +351,16 @@ struct basic_sink
 
   template <class _X>
   _CCCL_HOST_API friend auto operator<<(__sink_at<_Self> __s, _X&& __x) noexcept(
-    noexcept(__sink_shift(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x))))
+    noexcept(__sink_shift(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x)))) // NOLINT(cccl-avoid-adl)
   {
-    return __sink_shift(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x));
+    return __sink_shift(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x)); // NOLINT(cccl-avoid-adl)
   }
 
   template <class _X>
   _CCCL_HOST_API friend decltype(auto) operator->*(__sink_at<_Self> __s, _X&& __x) noexcept(
-    noexcept(__sink_yield(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x))))
+    noexcept(__sink_yield(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x)))) // NOLINT(cccl-avoid-adl)
   {
-    return __sink_yield(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x));
+    return __sink_yield(::cuda::std::move(__s), ::cuda::std::forward<_X>(__x)); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -785,7 +785,7 @@ struct retry_t : basic_sink<retry_t>
     static_assert(::cuda::std::is_same_v<::cuda::std::remove_cvref_t<decltype(__fn())>, _Status>,
                   "re-running on the code channel needs an action that returns the same status type");
     const _Status __latest = __fn();
-    return {__latest, __status_failed(__latest)};
+    return {__latest, ::cuda::experimental::stf::sump::__status_failed(__latest)};
   }
 };
 inline constexpr retry_t retry{};
@@ -870,13 +870,13 @@ struct when : basic_sink<when<_Pred>>
   template <class _P>
   _CCCL_HOST_API auto operator()(_P&& __p) const&
   {
-    return *this & __normalize(::cuda::std::forward<_P>(__p));
+    return *this & ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_P>(__p));
   }
 
   template <class _P>
   _CCCL_HOST_API auto operator()(_P&& __p) &&
   {
-    return ::cuda::std::move(*this) & __normalize(::cuda::std::forward<_P>(__p));
+    return ::cuda::std::move(*this) & ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_P>(__p));
   }
 
   static constexpr bool __nothrow_pred =
@@ -1233,7 +1233,7 @@ struct backoff_t : basic_sink<backoff_t>
     {
       ::std::this_thread::sleep_for(::std::chrono::milliseconds{__sleep});
       __status = __fn();
-      if (!__status_failed(__status))
+      if (!::cuda::experimental::stf::sump::__status_failed(__status))
       {
         return {__status, false};
       }
@@ -2000,7 +2000,7 @@ struct __if_isa_t
   _CCCL_HOST_API _CCCL_FORCEINLINE decltype(auto)
   __claimed(const ::std::exception* __exception, const ::cuda::std::source_location __loc, _Fn& __fn)
   {
-    return __call_hook(this->__p_, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
   }
 
   // Does the active exception match any listed type? A recursive ladder of re-observations;
@@ -2058,7 +2058,7 @@ struct __if_isa_t
     if (__matches_active<_Es...>(__exception))
     {
       // A matching non-std exception still reaches `_P` as a null pointer, per the funnel.
-      return __call_hook(this->__p_, __exception, __loc, __fn);
+      return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
     }
     _CCCL_RETHROW; // decline: no listed type claims the active exception
   }
@@ -2114,7 +2114,7 @@ struct __if_monomorphic_t
   _CCCL_HOST_API _CCCL_FORCEINLINE decltype(auto)
   __claimed(const ::std::exception* __exception, const ::cuda::std::source_location __loc, _Fn& __fn)
   {
-    return __call_hook(this->__p_, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
   }
 
   template <class _Fn, class _Self = _P, ::cuda::std::enable_if_t<__has_exception_hook<_Self>, int> = 0>
@@ -2123,7 +2123,7 @@ struct __if_monomorphic_t
   {
     if (__claims(__exception) == __claim::__yes)
     {
-      return __call_hook(this->__p_, __exception, __loc, __fn);
+      return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
     }
     _CCCL_RETHROW; // decline: the active exception's dynamic type is not listed
   }
@@ -2148,7 +2148,7 @@ struct __as_policy
   _CCCL_HOST_API _CCCL_FORCEINLINE decltype(auto)
   on_thrown(const ::std::exception* __exception, const ::cuda::std::source_location __loc, _Fn& __fn)
   {
-    return __call_hook(this->__p_, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
   }
 };
 
@@ -2178,8 +2178,7 @@ _CCCL_HOST_API auto __normalize(_R&& __r)
 // The type `__normalize` would produce for `_R`. After `__as_policy`, every normal form is
 // sink-tagged, so identity elimination fires for every operand (ADDENDUM-1 §A.5 superseded).
 template <class _R>
-using __normalized_t _CCCL_NODEBUG =
-  decltype(::cuda::experimental::stf::sump::detail::__normalize(::cuda::std::declval<_R>()));
+using __normalized_t _CCCL_NODEBUG = decltype(::cuda::experimental::stf::sump::__normalize(::cuda::std::declval<_R>()));
 
 template <class _R>
 inline constexpr bool __normalizes_to_exception_sink_v = __is_exception_sink_v<__normalized_t<_R>>;
@@ -2274,13 +2273,15 @@ struct __policy_and
   {
     if constexpr (__has_exception_hook<_L>)
     {
-      static_cast<void>(
-        ::cuda::experimental::stf::sump::detail::__call_hook(this->__l_, __exception, __loc, __fn)); // an effect; the
-                                                                                                     // right decides
+      static_cast<void>(::cuda::experimental::stf::sump::__call_hook(this->__l_, __exception, __loc, __fn)); // an
+                                                                                                             // effect;
+                                                                                                             // the
+                                                                                                             // right
+                                                                                                             // decides
     }
     if constexpr (__has_exception_hook<_R>)
     {
-      return ::cuda::experimental::stf::sump::detail::__call_hook(this->__r_, __exception, __loc, __fn);
+      return ::cuda::experimental::stf::sump::__call_hook(this->__r_, __exception, __loc, __fn);
     }
   }
 
@@ -2300,7 +2301,7 @@ struct __policy_and
     static_cast<void>(this->__l_.__claimed(__exception, __loc, __fn));
     if constexpr (__has_exception_hook<_R>)
     {
-      return __call_hook(this->__r_, __exception, __loc, __fn);
+      return ::cuda::experimental::stf::sump::__call_hook(this->__r_, __exception, __loc, __fn);
     }
   }
 
@@ -2538,7 +2539,7 @@ private:
   __answer(_Arm& __arm, const ::std::exception* __exception, const ::cuda::std::source_location __loc, _Fn& __fn)
   {
     using _Raw = decltype(__fn());
-    return __interpret_answer<_Raw>(__arm, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::__interpret_answer<_Raw>(__arm, __exception, __loc, __fn);
   }
 
   template <class _Fn>
@@ -2637,7 +2638,7 @@ struct __policy_pow
           __claim __c = __claim::__unknown;
           if constexpr (__nothrow_claim<_P>)
           {
-            __c = __ask_claim(this->__p_, __cur);
+            __c = ::cuda::experimental::stf::sump::__ask_claim(this->__p_, __cur);
           }
           else
           {
@@ -2645,7 +2646,7 @@ struct __policy_pow
             // from the hook does below.
             _CCCL_TRY
             {
-              __c = __ask_claim(this->__p_, __cur);
+              __c = ::cuda::experimental::stf::sump::__ask_claim(this->__p_, __cur);
             }
             _CCCL_CATCH (const ::std::exception& __e)
             {
@@ -2688,10 +2689,10 @@ struct __policy_pow
             if (__use_claimed)
             {
               __claimed_view<_P> __claimed_policy{this->__p_};
-              return __interpret_answer<_Expr>(__claimed_policy, __cur, __loc, __fn);
+              return ::cuda::experimental::stf::sump::__interpret_answer<_Expr>(__claimed_policy, __cur, __loc, __fn);
             }
           }
-          return __interpret_answer<_Expr>(this->__p_, __cur, __loc, __fn);
+          return ::cuda::experimental::stf::sump::__interpret_answer<_Expr>(this->__p_, __cur, __loc, __fn);
         }
         _CCCL_CATCH (const ::std::exception& __e)
         {
@@ -3268,11 +3269,12 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
     }
     _CCCL_CATCH (const ::std::exception& __exception)
     {
-      return __on_exception<_Expr>(__policy.__reaction_, &__exception, __policy.__loc_, __f);
+      return ::cuda::experimental::stf::sump::__on_exception<_Expr>(
+        __policy.__reaction_, &__exception, __policy.__loc_, __f);
     }
     _CCCL_CATCH_ALL
     {
-      return __on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
+      return ::cuda::experimental::stf::sump::__on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
     }
   }
   else if constexpr (__may_return_status)
@@ -3292,12 +3294,14 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
       }
       _CCCL_CATCH (const ::std::exception& __exception)
       {
-        __status   = __on_exception<_Expr>(__policy.__reaction_, &__exception, __policy.__loc_, __f);
+        __status = ::cuda::experimental::stf::sump::__on_exception<_Expr>(
+          __policy.__reaction_, &__exception, __policy.__loc_, __f);
         __answered = true;
       }
       _CCCL_CATCH_ALL
       {
-        __status   = __on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
+        __status =
+          ::cuda::experimental::stf::sump::__on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
         __answered = true;
       }
       // Re-runs go through the same dispatch as this first attempt.
@@ -3308,13 +3312,15 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
         {
           return __status_answer<_Expr>{__status, false};
         }
-        return __offer_status<_Expr>(__policy.__reaction_, __status, __policy.__loc_, __rerun);
+        return ::cuda::experimental::stf::sump::__offer_status<_Expr>(
+          __policy.__reaction_, __status, __policy.__loc_, __rerun);
       }
-      return __on_returned_status(__policy.__reaction_, __status, __policy.__loc_, __rerun);
+      return ::cuda::experimental::stf::sump::__on_returned_status(
+        __policy.__reaction_, __status, __policy.__loc_, __rerun);
     }
     else
     {
-      return __on_returned_status(__policy.__reaction_, __f(), __policy.__loc_, __f);
+      return ::cuda::experimental::stf::sump::__on_returned_status(__policy.__reaction_, __f(), __policy.__loc_, __f);
     }
   }
   else
@@ -3336,11 +3342,12 @@ _CCCL_HOST_API decltype(auto) __run_under([[maybe_unused]] __on_throw_policy<_Re
     }
     _CCCL_CATCH (const ::std::exception& __exception)
     {
-      return __on_exception<_Expr>(__policy.__reaction_, &__exception, __policy.__loc_, __f);
+      return ::cuda::experimental::stf::sump::__on_exception<_Expr>(
+        __policy.__reaction_, &__exception, __policy.__loc_, __f);
     }
     _CCCL_CATCH_ALL
     {
-      return __on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
+      return ::cuda::experimental::stf::sump::__on_exception<_Expr>(__policy.__reaction_, nullptr, __policy.__loc_, __f);
     }
   }
 }
@@ -3572,7 +3579,7 @@ struct __if_equal_selector
   template <class _P>
   _CCCL_HOST_API auto operator()(_P&& __p) const
   {
-    auto __np = __normalize(::cuda::std::forward<_P>(__p));
+    auto __np = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_P>(__p));
     return __if_equal_t<decltype(__np), _Status, _Count>{{}, {::cuda::std::move(__np)}, __set_};
   }
 };
@@ -3593,7 +3600,7 @@ struct __thrown_t
   _CCCL_HOST_API decltype(auto)
   on_thrown(const ::std::exception* __exception, const ::cuda::std::source_location __loc, _Fn& __fn)
   {
-    return __call_hook(this->__p_, __exception, __loc, __fn);
+    return ::cuda::experimental::stf::sump::__call_hook(this->__p_, __exception, __loc, __fn);
   }
 
   template <class _Status, class _Fn>
@@ -3752,7 +3759,7 @@ _CCCL_HOST_API auto if_isa(_P&& __p)
   static_assert(__if_isa_pack_ok<_Es...>,
                 "if_isa<..., Base, ..., Derived, ...>: the Derived entry is dead "
                 "(Base already claims it)");
-  auto __np = __normalize(::cuda::std::forward<_P>(__p));
+  auto __np = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_P>(__p));
   return __if_isa_t<decltype(__np), _Es...>{{}, {::cuda::std::move(__np)}};
 }
 
@@ -3777,7 +3784,7 @@ _CCCL_HOST_API auto if_monomorphic(_P&& __p)
                 "if_monomorphic matches dynamic types through the std::exception funnel; every "
                 "listed type must derive std::exception (if_isa takes anything catchable)");
   static_assert(__if_monomorphic_pack_ok<_Es...>, "if_monomorphic<..., E, ..., E, ...>: a repeated entry is dead");
-  auto __np = __normalize(::cuda::std::forward<_P>(__p));
+  auto __np = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_P>(__p));
   return __if_monomorphic_t<decltype(__np), _Es...>{{}, {::cuda::std::move(__np)}};
 }
 
@@ -3832,7 +3839,7 @@ _CCCL_HOST_API auto thrown(_X&& __x)
   {
     static_assert(::cuda::std::is_same_v<_E, ::std::exception>,
                   "thrown(p) with a policy selects the exception channel; restrict the type with if_isa<E>(p)");
-    auto __np = __normalize(::cuda::std::forward<_X>(__x));
+    auto __np = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_X>(__x));
     return __thrown_t<decltype(__np)>{{}, {::cuda::std::move(__np)}};
   }
   else
@@ -3867,7 +3874,7 @@ _CCCL_HOST_API auto returned(_X&& __x)
   {
     static_assert(__is_policy_argument_v<_X>,
                   "returned(f) needs the status type: write returned<S>(f); returned(p) takes a policy");
-    auto __np = __normalize(::cuda::std::forward<_X>(__x));
+    auto __np = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_X>(__x));
     return __returned_t<decltype(__np)>{{}, {::cuda::std::move(__np)}};
   }
   else
@@ -3891,10 +3898,10 @@ template <class _L, class _R, ::cuda::std::enable_if_t<__is_exception_sink_v<_L>
 {
   if constexpr (__is_dynamic_v<_L>)
   {
-    __check_dynamic_left_of_and(__l);
+    ::cuda::experimental::stf::sump::__check_dynamic_left_of_and(__l);
   }
-  auto __nl = __normalize(::cuda::std::forward<_L>(__l));
-  auto __nr = __normalize(::cuda::std::forward<_R>(__r));
+  auto __nl = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_L>(__l));
+  auto __nr = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_R>(__r));
   return __policy_and<decltype(__nl), decltype(__nr)>{{}, {::cuda::std::move(__nl), ::cuda::std::move(__nr)}};
 }
 
@@ -3902,7 +3909,7 @@ template <class _L, class _R, ::cuda::std::enable_if_t<__is_exception_sink_v<_L>
 template <class _R, ::cuda::std::enable_if_t<__normalizes_to_exception_sink_v<_R>, int> = 0>
 [[nodiscard]] _CCCL_HOST_API auto operator&(noop_t, _R&& __r)
 {
-  return __normalize(::cuda::std::forward<_R>(__r));
+  return ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_R>(__r));
 }
 
 //! @brief Right identity of `&`. `noop` itself is excluded so `noop & noop` is not ambiguous.
@@ -3920,9 +3927,9 @@ template <class _L,
                 "policies after a never-returning policy are unreachable");
   if constexpr (__is_dynamic_v<_L>)
   {
-    __check_dynamic_left_of_and(__l);
+    ::cuda::experimental::stf::sump::__check_dynamic_left_of_and(__l);
   }
-  return __normalize(::cuda::std::forward<_L>(__l));
+  return ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_L>(__l));
 }
 
 /**
@@ -3935,10 +3942,10 @@ template <class _L, class _R, ::cuda::std::enable_if_t<__is_exception_sink_v<_L>
 {
   if constexpr (__is_dynamic_v<_L>)
   {
-    __check_dynamic_left_of_or(__l);
+    ::cuda::experimental::stf::sump::__check_dynamic_left_of_or(__l);
   }
-  auto __nl = __normalize(::cuda::std::forward<_L>(__l));
-  auto __nr = __normalize(::cuda::std::forward<_R>(__r));
+  auto __nl = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_L>(__l));
+  auto __nr = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_R>(__r));
   return __policy_or<decltype(__nl), decltype(__nr)>{{}, {::cuda::std::move(__nl), ::cuda::std::move(__nr)}};
 }
 
@@ -3946,7 +3953,7 @@ template <class _L, class _R, ::cuda::std::enable_if_t<__is_exception_sink_v<_L>
 template <class _R, ::cuda::std::enable_if_t<__normalizes_to_exception_sink_v<_R>, int> = 0>
 [[nodiscard]] _CCCL_HOST_API auto operator|(fwd_t, _R&& __r)
 {
-  return __normalize(::cuda::std::forward<_R>(__r));
+  return ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_R>(__r));
 }
 
 //! @brief Right identity of `|`. `fwd` itself is excluded so `fwd | fwd` is not ambiguous.
@@ -3963,9 +3970,9 @@ template <class _L,
                 "the left policy always diverges (unwind, abort, terminate); alternatives after it are unreachable");
   if constexpr (__is_dynamic_v<_L>)
   {
-    __check_dynamic_left_of_or(__l);
+    ::cuda::experimental::stf::sump::__check_dynamic_left_of_or(__l);
   }
-  return __normalize(::cuda::std::forward<_L>(__l));
+  return ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_L>(__l));
 }
 
 /**
@@ -3985,7 +3992,7 @@ template <class _P,
   using _Np = __normalized_t<_P>;
   if constexpr (__is_dynamic_v<_P>)
   {
-    __check_dynamic_repeated(__p);
+    ::cuda::experimental::stf::sump::__check_dynamic_repeated(__p);
   }
   return __policy_pow<_Np>{{}, {__normalize(::cuda::std::forward<_P>(__p))}, __n};
 }
@@ -4030,20 +4037,22 @@ struct always_t : basic_sink<always_t<_A, _B>>
       using _Ans = __hook_answer_t<_A, _Fn>;
       if constexpr (::cuda::std::is_void_v<_Ans>)
       {
-        __call_hook(__head_, __e, __loc, __fn);
-        __call_hook(__fin_, __e, __loc, __fn);
+        ::cuda::experimental::stf::sump::__call_hook(__head_, __e, __loc, __fn);
+        ::cuda::experimental::stf::sump::__call_hook(__fin_, __e, __loc, __fn);
         return;
       }
       else if constexpr (__answers_nothing<_A, _Fn>)
       {
         // Never actually returns (the decline path below runs the finalizer); returning the
         // call keeps the composite's answer type `nullval` via guaranteed elision.
-        return __call_hook(__head_, __e, __loc, __fn);
+        return ::cuda::experimental::stf::sump::__call_hook(__head_, __e, __loc, __fn);
       }
       else
       {
-        decltype(auto) __r = __call_hook(__head_, __e, __loc, __fn);
-        static_cast<void>(__call_hook(__fin_, __e, __loc, __fn)); // a finalizer's answer is discarded
+        decltype(auto) __r = ::cuda::experimental::stf::sump::__call_hook(__head_, __e, __loc, __fn);
+        static_cast<void>(::cuda::experimental::stf::sump::__call_hook(__fin_, __e, __loc, __fn)); // a finalizer's
+                                                                                                   // answer is
+                                                                                                   // discarded
         return static_cast<_Ans>(__r);
       }
     }
@@ -4057,11 +4066,11 @@ struct always_t : basic_sink<always_t<_A, _B>>
       }
       _CCCL_CATCH (const ::std::exception& __cur)
       {
-        static_cast<void>(__call_hook(__fin_, &__cur, __loc, __fn));
+        static_cast<void>(::cuda::experimental::stf::sump::__call_hook(__fin_, &__cur, __loc, __fn));
       }
       _CCCL_CATCH_ALL
       {
-        static_cast<void>(__call_hook(__fin_, nullptr, __loc, __fn));
+        static_cast<void>(::cuda::experimental::stf::sump::__call_hook(__fin_, nullptr, __loc, __fn));
       }
       _CCCL_RETHROW;
     }
@@ -4079,14 +4088,14 @@ struct always_t : basic_sink<always_t<_A, _B>>
     __status_answer<_Status> __answer{__status, true};
     _CCCL_TRY
     {
-      __answer = __offer_status<_Status>(__head_, __status, __loc, __fn);
+      __answer = ::cuda::experimental::stf::sump::__offer_status<_Status>(__head_, __status, __loc, __fn);
     }
     _CCCL_CATCH_ALL
     {
-      static_cast<void>(__offer_status<_Status, false>(__fin_, __status, __loc, __fn));
+      static_cast<void>(::cuda::experimental::stf::sump::__offer_status<_Status, false>(__fin_, __status, __loc, __fn));
       _CCCL_RETHROW;
     }
-    static_cast<void>(__offer_status<_Status, false>(__fin_, __status, __loc, __fn));
+    static_cast<void>(::cuda::experimental::stf::sump::__offer_status<_Status, false>(__fin_, __status, __loc, __fn));
     return __answer;
   }
 
@@ -4125,8 +4134,8 @@ _CCCL_HOST_API auto always(_A&& __a, _B&& __b, _Cs&&... __cs)
 {
   if constexpr (sizeof...(_Cs) == 0)
   {
-    auto __ha = __normalize(::cuda::std::forward<_A>(__a));
-    auto __hb = __normalize(::cuda::std::forward<_B>(__b));
+    auto __ha = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_A>(__a));
+    auto __hb = ::cuda::experimental::stf::sump::__normalize(::cuda::std::forward<_B>(__b));
     return always_t<decltype(__ha), decltype(__hb)>{{}, ::cuda::std::move(__ha), ::cuda::std::move(__hb)};
   }
   else
@@ -4381,21 +4390,24 @@ private:
     {
       if constexpr (__skind == answer_kind::effects)
       {
-        static_cast<void>(__call_hook(__p_, __e, __loc, __fn));
+        static_cast<void>(::cuda::experimental::stf::sump::__call_hook(__p_, __e, __loc, __fn));
         return {};
       }
       else if constexpr (__skind == answer_kind::dies)
       {
-        static_cast<void>(__call_hook(__p_, __e, __loc, __fn));
+        static_cast<void>(::cuda::experimental::stf::sump::__call_hook(__p_, __e, __loc, __fn));
         _CCCL_UNREACHABLE();
       }
       else if constexpr (::cuda::std::is_same_v<::cuda::std::remove_cvref_t<__ans_t>, ::std::any>)
       {
-        return __call_hook(__p_, __e, __loc, __fn); // the value flowed through the callable; no re-box
+        return ::cuda::experimental::stf::sump::__call_hook(__p_, __e, __loc, __fn); // the value flowed through the
+                                                                                     // callable; no re-box
       }
       else
       {
-        return ::std::any(__call_hook(__p_, __e, __loc, __fn)); // a stored value, boxed as its own type
+        return ::std::any(::cuda::experimental::stf::sump::__call_hook(__p_, __e, __loc, __fn)); // a stored value,
+                                                                                                 // boxed as its own
+                                                                                                 // type
       }
     }
 
@@ -4971,7 +4983,7 @@ UNITTEST("circuit_breaker")
 
   auto budget = ::std::make_shared<int>(2);
   // A NAMED policy value: the entry gate still fires per attempt, not per construction.
-  auto guarded = pol::circuit_breaker(budget) & pol::subst(-1);
+  auto guarded = ::cuda::experimental::stf::sump::circuit_breaker(budget) & pol::subst(-1);
 
   int runs   = 0;
   auto flaky = [&]() -> int {
@@ -5012,7 +5024,7 @@ UNITTEST("circuit_breaker")
 
   // The erased form carries the gate through: sinks re-erase, gates survive.
   *budget                     = 0;
-  const pol::dynamic __erased = pol::dynamic(pol::circuit_breaker(budget) & pol::subst(-1));
+  const pol::dynamic __erased = pol::dynamic(::cuda::experimental::stf::sump::circuit_breaker(budget) & pol::subst(-1));
   __gated                     = false;
   _CCCL_TRY
   {
@@ -5458,11 +5470,15 @@ UNITTEST("policy algebra")
 
   // Multi-type: either listed exception is claimed; others decline.
   {
-    const int a = (if_isa<::std::logic_error, ::std::overflow_error>(subst(1)) | subst(2))->*[]() -> int {
+    const int a =
+      (::cuda::experimental::stf::sump::if_isa<::std::logic_error, ::std::overflow_error>(subst(1)) | subst(2))->*[]()
+      -> int {
       throw ::std::overflow_error("o");
     };
     EXPECT(a == 1);
-    const int b = (if_isa<::std::logic_error, ::std::overflow_error>(subst(1)) | subst(2))->*[]() -> int {
+    const int b =
+      (::cuda::experimental::stf::sump::if_isa<::std::logic_error, ::std::overflow_error>(subst(1)) | subst(2))->*[]()
+      -> int {
       throw ::std::runtime_error("r");
     };
     EXPECT(b == 2);
@@ -5965,7 +5981,10 @@ UNITTEST("selecting arms decline by return")
   };
   static_assert(!__nothrow_claim<decltype(when(bad_pred)(subst(1)))>);
   static_assert(__nothrow_claim<decltype(two)>);
-  EXPECT(((when(bad_pred)(subst(1)) | if_isa<::std::invalid_argument>(subst(3)) | subst(0))->*throw_boom) == 3);
+  EXPECT(
+    ((when(bad_pred)(subst(1)) | ::cuda::experimental::stf::sump::if_isa<::std::invalid_argument>(subst(3)) | subst(0))
+       ->*throw_boom)
+    == 3);
   EXPECT(thrown == 1);
   thrown = 0;
   EXPECT(((when(bad_pred)(::cuda::experimental::stf::sump::subst(1)) * 2
@@ -6061,7 +6080,7 @@ UNITTEST("policy inventory")
     (subst([]() -> int {
        throw ::std::logic_error("lazy");
      })
-     | if_isa<::std::logic_error>(subst(6)))
+     | ::cuda::experimental::stf::sump::if_isa<::std::logic_error>(subst(6)))
       ->*[]() -> int {
     throw ::std::runtime_error("x");
   };
@@ -7643,7 +7662,7 @@ _CCCL_HOST_API void invoke_nothrow(F& f, ::cuda::std::source_location loc, bool 
   // catch is erased, so the check sees the throw escape this noexcept function.
   // NOLINTNEXTLINE(bugprone-exception-escape)
   sump::abort.at(loc)->*[&] {
-    invoke_body(f, failing);
+    ::cuda::experimental::stf::detail::scope_guard_handler::invoke_body(f, failing);
   };
 }
 

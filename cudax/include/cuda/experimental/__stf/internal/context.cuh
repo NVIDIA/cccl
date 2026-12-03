@@ -645,7 +645,7 @@ public:
   _CCCL_HOST_API frozen_logical_data<T>
   freeze(::cuda::experimental::stf::logical_data<T> d,
          access_mode m    = access_mode::read,
-         data_place where = data_place::invalid(),
+         data_place where = ::cuda::experimental::stf::data_place::invalid(),
          bool user_freeze = true)
   {
     return payload->*[&](auto& self) {
@@ -656,7 +656,7 @@ public:
   _CCCL_HOST_API frozen_logical_data_untyped freeze(
     ::cuda::experimental::stf::logical_data_untyped d,
     access_mode m    = access_mode::read,
-    data_place where = data_place::invalid(),
+    data_place where = ::cuda::experimental::stf::data_place::invalid(),
     bool user_freeze = true)
   {
     return payload->*[&](auto& self) {
@@ -674,7 +674,7 @@ public:
    * @return The created logical data.
    */
   template <typename T>
-  _CCCL_HOST_API auto logical_data(T* p, size_t n, data_place dplace = data_place::host())
+  _CCCL_HOST_API auto logical_data(T* p, size_t n, data_place dplace = ::cuda::experimental::stf::data_place::host())
   {
     _CCCL_ASSERT(!dplace.is_invalid(), "");
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
@@ -972,7 +972,8 @@ public:
 
   //! Allocate `size` bytes on `where` through one of the context's allocators
   //! (see `backend_ctx_untyped::allocate`)
-  _CCCL_HOST_API void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  _CCCL_HOST_API void* allocate(
+    size_t size, bool cached = false, const data_place& where = ::cuda::experimental::stf::data_place::current_device())
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     return payload->*[&](auto& self) {
@@ -981,8 +982,11 @@ public:
   }
 
   //! Return a block obtained from `allocate()` (see `backend_ctx_untyped::deallocate`)
-  _CCCL_HOST_API void
-  deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  _CCCL_HOST_API void deallocate(
+    void* ptr,
+    size_t size,
+    bool cached             = false,
+    const data_place& where = ::cuda::experimental::stf::data_place::current_device())
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
@@ -1124,7 +1128,7 @@ public:
    */
   _CCCL_HOST_API exec_place default_exec_place() const
   {
-    return has_affinity() ? current_exec_place() : exec_place::current_device();
+    return has_affinity() ? current_exec_place() : ::cuda::experimental::stf::exec_place::current_device();
   }
 
   _CCCL_HOST_API graph_ctx to_graph_ctx() const
@@ -1482,7 +1486,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_generic()
     }
   };
 
-  exec_place where2 = exec_place::current_device();
+  exec_place where2 = ::cuda::experimental::stf::exec_place::current_device();
   // This will not compile because launch implementation will try to generate a CUDA kernel from that non device
   // lambda
   ctx.launch(where2, lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
@@ -1524,12 +1528,13 @@ _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
     }
   };
 
-  ctx.launch(exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
-  };
+  ctx.launch(::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1565,14 +1570,15 @@ _CCCL_HOST_API inline void unit_test_context_launch_sync()
     }
   };
 
-  ctx.launch(spec, exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
 
-    th.sync();
-  };
+            th.sync();
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1653,12 +1659,13 @@ _CCCL_HOST_API inline void unit_test_context_launch_implicit_widths(spec_t spec)
     }
   };
 
-  ctx.launch(spec, exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
-  };
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1722,13 +1729,15 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
    * the composition of blocked() in the first level, and cyclic() in the second
    * level */
   auto spec = ::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>());
-  ctx.launch(spec, exec_place::current_device(), lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i :
-         th.apply_partition(::cuda::experimental::stf::shape(A), ::std::tuple<blocked_partition, cyclic_partition>()))
-    {
-      A(i) = 2 * i + 7;
-    }
-  };
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
+      ->*[]
+    _CCCL_DEVICE(auto th, slice<size_t> A) {
+      for (auto i :
+           th.apply_partition(::cuda::experimental::stf::shape(A), ::std::tuple<blocked_partition, cyclic_partition>()))
+      {
+        A(i) = 2 * i + 7;
+      }
+    };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 1280; i++)
@@ -1741,13 +1750,14 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
   auto lB = ctx.logical_data(shape_of<slice<size_t>>(1280));
 
   auto spec3 = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>()));
-  ctx.launch(spec3, exec_place::current_device(), lB.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> B) {
-    for (auto i : th.apply_partition(
-           ::cuda::experimental::stf::shape(B), ::std::tuple<blocked_partition, blocked_partition, cyclic_partition>()))
-    {
-      B(i) = 2 * i + 7;
-    }
-  };
+  ctx.launch(spec3, ::cuda::experimental::stf::exec_place::current_device(), lB.write())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> B) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(B),
+                                             ::std::tuple<blocked_partition, blocked_partition, cyclic_partition>()))
+            {
+              B(i) = 2 * i + 7;
+            }
+          };
 
   ctx.host_launch(lB.read())->*[](auto B) {
     for (size_t i = 0; i < 1280; i++)
@@ -1792,12 +1802,13 @@ _CCCL_HOST_API inline void unit_test_partitioner_product()
    * level */
   auto spec = ::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>());
 
-  ctx.launch(spec, exec_place::current_device(), lA.write())->*[=] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A), p))
-    {
-      A(i) = 2 * i + 7;
-    }
-  };
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
+      ->*[=] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A), p))
+            {
+              A(i) = 2 * i + 7;
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 1280; i++)
@@ -1855,9 +1866,10 @@ UNITTEST("cuda stream place")
   auto lB = ctx.logical_data(B);
 
   // Make sure that a task using exec_place::cuda_stream(user_stream) does run with user_stream
-  ctx.task(exec_place::cuda_stream(user_stream), lA.write(), lB.write())->*[=](cudaStream_t stream, auto, auto) {
-    EXPECT(stream == user_stream);
-  };
+  ctx.task(::cuda::experimental::stf::exec_place::cuda_stream(user_stream), lA.write(), lB.write())
+      ->*[=](cudaStream_t stream, auto, auto) {
+            EXPECT(stream == user_stream);
+          };
 
   ctx.finalize();
 };
@@ -1881,10 +1893,11 @@ UNITTEST("cuda stream place multi-gpu")
   auto lB = ctx.logical_data(B);
 
   // Make sure that a task using exec_place::cuda_stream(user_stream) does run with user_stream
-  ctx.task(exec_place::cuda_stream(user_stream), lA.write(), lB.write())->*[=](cudaStream_t stream, auto, auto) {
-    EXPECT(stream == user_stream);
-    EXPECT(target_dev_id == ::cuda::experimental::stf::cuda_try<cudaGetDevice>());
-  };
+  ctx.task(::cuda::experimental::stf::exec_place::cuda_stream(user_stream), lA.write(), lB.write())
+      ->*[=](cudaStream_t stream, auto, auto) {
+            EXPECT(stream == user_stream);
+            EXPECT(target_dev_id == ::cuda::experimental::stf::cuda_try<cudaGetDevice>());
+          };
 
   // Make sure we restored the device
   EXPECT(0 == ::cuda::experimental::stf::cuda_try<cudaGetDevice>());

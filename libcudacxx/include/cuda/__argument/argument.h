@@ -169,7 +169,8 @@ inline constexpr bool __valid_bounds_v<_ElementType, runtime_bounds<_ElementType
 
 template <class _ElementType, auto _Lowest, auto _Highest>
 inline constexpr bool __valid_bounds_v<_ElementType, static_bounds<_Lowest, _Highest>> =
-  __static_bound_in_range<_ElementType, _Lowest>() && __static_bound_in_range<_ElementType, _Highest>();
+  ::cuda::args::__static_bound_in_range<_ElementType, _Lowest>()
+  && ::cuda::args::__static_bound_in_range<_ElementType, _Highest>();
 
 template <class _ElementType, class _Bounds>
 _CCCL_API constexpr _ElementType __wrapper_static_lowest() noexcept
@@ -200,22 +201,22 @@ _CCCL_API constexpr _ElementType __wrapper_static_highest() noexcept
 template <class _ElementType, class _Bounds>
 _CCCL_API constexpr _ElementType __effective_lowest(runtime_bounds<_ElementType> __runtime_bounds) noexcept
 {
-  const auto __static_lowest = __wrapper_static_lowest<_ElementType, _Bounds>();
+  const auto __static_lowest = ::cuda::args::__wrapper_static_lowest<_ElementType, _Bounds>();
   return __static_lowest < __runtime_bounds.lower() ? __runtime_bounds.lower() : __static_lowest;
 }
 
 template <class _ElementType, class _Bounds>
 _CCCL_API constexpr _ElementType __effective_highest(runtime_bounds<_ElementType> __runtime_bounds) noexcept
 {
-  const auto __static_highest = __wrapper_static_highest<_ElementType, _Bounds>();
+  const auto __static_highest = ::cuda::args::__wrapper_static_highest<_ElementType, _Bounds>();
   return __static_highest < __runtime_bounds.upper() ? __static_highest : __runtime_bounds.upper();
 }
 
 template <class _ElementType, class _Bounds>
 _CCCL_API constexpr bool __has_bounds_intersection(runtime_bounds<_ElementType> __runtime_bounds) noexcept
 {
-  return __bounds_less_equal(__effective_lowest<_ElementType, _Bounds>(__runtime_bounds),
-                             __effective_highest<_ElementType, _Bounds>(__runtime_bounds));
+  return ::cuda::args::__bounds_less_equal(::cuda::args::__effective_lowest<_ElementType, _Bounds>(__runtime_bounds),
+                                           ::cuda::args::__effective_highest<_ElementType, _Bounds>(__runtime_bounds));
 }
 
 template <class _ElementType, class _Bounds>
@@ -224,7 +225,7 @@ _CCCL_API constexpr void __validate_bounds_intersection(runtime_bounds<_ElementT
   static_assert(__valid_bounds_v<_ElementType, _Bounds>,
                 "argument wrapper bounds type must be cuda::args::no_bounds, cuda::args::runtime_bounds<element_type>, "
                 "or cuda::args::static_bounds with values representable by the element type");
-  _CCCL_VERIFY((__has_bounds_intersection<_ElementType, _Bounds>(__runtime_bounds)),
+  _CCCL_VERIFY((::cuda::args::__has_bounds_intersection<_ElementType, _Bounds>(__runtime_bounds)),
                "static and runtime argument bounds do not intersect");
 }
 
@@ -233,10 +234,12 @@ _CCCL_API constexpr void __validate_static_element_bounds([[maybe_unused]] const
 {
   if constexpr (!::cuda::std::is_same_v<_Bounds, no_bounds> && !__is_runtime_bounds_v<_Bounds>)
   {
-    _CCCL_ASSERT((__bounds_greater_equal(__val, __wrapper_static_lowest<_ElementType, _Bounds>())),
-                 "immediate argument value is below static lowest bound");
-    _CCCL_ASSERT((__bounds_less_equal(__val, __wrapper_static_highest<_ElementType, _Bounds>())),
-                 "immediate argument value is above static highest bound");
+    _CCCL_ASSERT(
+      (::cuda::args::__bounds_greater_equal(__val, ::cuda::args::__wrapper_static_lowest<_ElementType, _Bounds>())),
+      "immediate argument value is below static lowest bound");
+    _CCCL_ASSERT(
+      (::cuda::args::__bounds_less_equal(__val, ::cuda::args::__wrapper_static_highest<_ElementType, _Bounds>())),
+      "immediate argument value is above static highest bound");
   }
 }
 
@@ -432,7 +435,7 @@ public:
   _CCCL_API constexpr __deferred_base(_Arg __arg) noexcept
       : __arg_{::cuda::std::move(__arg)}
   {
-    __validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
+    ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }
 
   _CCCL_TEMPLATE(class _BoundsT = _Bounds)
@@ -440,7 +443,7 @@ public:
   _CCCL_API constexpr __deferred_base(_Arg __arg, _Bounds) noexcept
       : __arg_{::cuda::std::move(__arg)}
   {
-    __validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
+    ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }
 
   _CCCL_TEMPLATE(class _BoundsTp, class _BoundsT = _Bounds)
@@ -450,7 +453,7 @@ public:
       , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
                           ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
   {
-    __validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
+    ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }
 
   _CCCL_TEMPLATE(class _BoundsTp, class _BoundsT = _Bounds)
@@ -460,7 +463,7 @@ public:
       , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
                           ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
   {
-    __validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
+    ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }
 
   _CCCL_TEMPLATE(class _BoundsTp, class _BoundsT = _Bounds)
@@ -804,8 +807,8 @@ struct __traits_impl
   static constexpr bool is_constant       = false;
   static constexpr bool is_deferred       = false;
   static constexpr bool is_single_value   = true;
-  static constexpr element_type lowest    = __type_lowest<element_type>();
-  static constexpr element_type highest   = __type_highest<element_type>();
+  static constexpr element_type lowest    = ::cuda::args::__type_lowest<element_type>();
+  static constexpr element_type highest   = ::cuda::args::__type_highest<element_type>();
 };
 
 template <auto _Value, class _Tp>
@@ -818,8 +821,8 @@ struct __traits_impl<constant<_Value, _Tp>>
   static constexpr bool is_constant       = true;
   static constexpr bool is_deferred       = false;
   static constexpr bool is_single_value   = true;
-  static constexpr element_type lowest    = __constant_compute_lowest<_Value, _Tp>();
-  static constexpr element_type highest   = __constant_compute_highest<_Value, _Tp>();
+  static constexpr element_type lowest    = ::cuda::args::__constant_compute_lowest<_Value, _Tp>();
+  static constexpr element_type highest   = ::cuda::args::__constant_compute_highest<_Value, _Tp>();
 };
 
 template <class _Arg, class _StaticBounds>
@@ -836,8 +839,8 @@ struct __traits_impl<immediate<_Arg, _StaticBounds>>
   static constexpr bool is_constant       = false;
   static constexpr bool is_deferred       = false;
   static constexpr bool is_single_value   = true;
-  static constexpr element_type lowest    = __wrapper_static_lowest<element_type, _StaticBounds>();
-  static constexpr element_type highest   = __wrapper_static_highest<element_type, _StaticBounds>();
+  static constexpr element_type lowest    = ::cuda::args::__wrapper_static_lowest<element_type, _StaticBounds>();
+  static constexpr element_type highest   = ::cuda::args::__wrapper_static_highest<element_type, _StaticBounds>();
 };
 
 template <auto _Value>
@@ -851,8 +854,8 @@ struct __traits_impl<__constant_sequence<_Value>>
   static constexpr bool is_constant       = true;
   static constexpr bool is_deferred       = false;
   static constexpr bool is_single_value   = false;
-  static constexpr element_type lowest    = __constant_sequence_compute_lowest<_Value>();
-  static constexpr element_type highest   = __constant_sequence_compute_highest<_Value>();
+  static constexpr element_type lowest    = ::cuda::args::__constant_sequence_compute_lowest<_Value>();
+  static constexpr element_type highest   = ::cuda::args::__constant_sequence_compute_highest<_Value>();
 };
 
 template <class _Arg, class _StaticBounds>
@@ -870,8 +873,8 @@ struct __traits_impl<__immediate_sequence<_Arg, _StaticBounds>>
   static constexpr bool is_constant       = false;
   static constexpr bool is_deferred       = false;
   static constexpr bool is_single_value   = false;
-  static constexpr element_type lowest    = __wrapper_static_lowest<element_type, _StaticBounds>();
-  static constexpr element_type highest   = __wrapper_static_highest<element_type, _StaticBounds>();
+  static constexpr element_type lowest    = ::cuda::args::__wrapper_static_lowest<element_type, _StaticBounds>();
+  static constexpr element_type highest   = ::cuda::args::__wrapper_static_highest<element_type, _StaticBounds>();
 };
 
 // Flags classify _Bounds, not stored values. Runtime-only tags have has_bounds && !has_static_bounds.
@@ -889,8 +892,8 @@ struct __traits_impl<deferred<_Arg, _Bounds>>
   static constexpr bool is_constant       = false;
   static constexpr bool is_deferred       = true;
   static constexpr bool is_single_value   = true;
-  static constexpr element_type lowest    = __wrapper_static_lowest<element_type, _Bounds>();
-  static constexpr element_type highest   = __wrapper_static_highest<element_type, _Bounds>();
+  static constexpr element_type lowest    = ::cuda::args::__wrapper_static_lowest<element_type, _Bounds>();
+  static constexpr element_type highest   = ::cuda::args::__wrapper_static_highest<element_type, _Bounds>();
 };
 
 template <class _Arg, class _Bounds>
@@ -908,8 +911,8 @@ struct __traits_impl<deferred_sequence<_Arg, _Bounds>>
   static constexpr bool is_constant       = false;
   static constexpr bool is_deferred       = true;
   static constexpr bool is_single_value   = false;
-  static constexpr element_type lowest    = __wrapper_static_lowest<element_type, _Bounds>();
-  static constexpr element_type highest   = __wrapper_static_highest<element_type, _Bounds>();
+  static constexpr element_type lowest    = ::cuda::args::__wrapper_static_lowest<element_type, _Bounds>();
+  static constexpr element_type highest   = ::cuda::args::__wrapper_static_highest<element_type, _Bounds>();
 };
 
 template <class _Tp>
@@ -967,8 +970,8 @@ template <class _Arg, class _Bounds>
 {
   using _ET                    = __element_type_of_t<_Arg>;
   const auto& __runtime_bounds = __access::__runtime_bounds(__arg);
-  __validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
-  return __effective_lowest<_ET, _Bounds>(__runtime_bounds);
+  ::cuda::args::__validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
+  return ::cuda::args::__effective_lowest<_ET, _Bounds>(__runtime_bounds);
 }
 
 template <class _Arg, class _Bounds>
@@ -976,8 +979,8 @@ template <class _Arg, class _Bounds>
 {
   using _ET                    = __element_type_of_t<_Arg>;
   const auto& __runtime_bounds = __access::__runtime_bounds(__arg);
-  __validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
-  return __effective_lowest<_ET, _Bounds>(__runtime_bounds);
+  ::cuda::args::__validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
+  return ::cuda::args::__effective_lowest<_ET, _Bounds>(__runtime_bounds);
 }
 
 //! @brief Returns the effective highest bound, combining static and runtime bounds.
@@ -1027,8 +1030,8 @@ template <class _Arg, class _Bounds>
 {
   using _ET                    = __element_type_of_t<_Arg>;
   const auto& __runtime_bounds = __access::__runtime_bounds(__arg);
-  __validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
-  return __effective_highest<_ET, _Bounds>(__runtime_bounds);
+  ::cuda::args::__validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
+  return ::cuda::args::__effective_highest<_ET, _Bounds>(__runtime_bounds);
 }
 
 template <class _Arg, class _Bounds>
@@ -1036,8 +1039,8 @@ template <class _Arg, class _Bounds>
 {
   using _ET                    = __element_type_of_t<_Arg>;
   const auto& __runtime_bounds = __access::__runtime_bounds(__arg);
-  __validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
-  return __effective_highest<_ET, _Bounds>(__runtime_bounds);
+  ::cuda::args::__validate_bounds_intersection<_ET, _Bounds>(__runtime_bounds);
+  return ::cuda::args::__effective_highest<_ET, _Bounds>(__runtime_bounds);
 }
 
 _CCCL_END_NAMESPACE_CUDA_ARGUMENT

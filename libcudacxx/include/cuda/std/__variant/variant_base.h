@@ -617,6 +617,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __impl : public __copy_assignment<__traits<_
     if (__index_ == _CurrentIndex)
     {
       using ::cuda::std::swap;
+      // NOLINTNEXTLINE(cccl-avoid-adl)
       swap(::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base()).__value,
            ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__rhs.__as_base()).__value);
       return;
@@ -630,6 +631,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __impl : public __copy_assignment<__traits<_
     if (__index_ == 0)
     {
       using ::cuda::std::swap;
+      // NOLINTNEXTLINE(cccl-avoid-adl)
       swap(::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__lhs.__as_base()).__value,
            ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__rhs.__as_base()).__value);
       return;

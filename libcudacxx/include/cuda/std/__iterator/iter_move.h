@@ -46,8 +46,9 @@ _CCCL_API void iter_move();
 
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp>
-concept __unqualified_iter_move =
-  __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) { iter_move(::cuda::std::forward<_Tp>(__t)); };
+concept __unqualified_iter_move = __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
+  iter_move(::cuda::std::forward<_Tp>(__t)); // NOLINT(cccl-avoid-adl)
+};
 
 template <class _Tp>
 concept __move_deref = !__unqualified_iter_move<_Tp> && requires(_Tp&& __t) {
