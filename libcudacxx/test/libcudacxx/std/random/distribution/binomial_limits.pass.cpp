@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// binomial_distribution construction and sampling are host/device-only.
+
 // <random>
 
 // class binomial_distribution
