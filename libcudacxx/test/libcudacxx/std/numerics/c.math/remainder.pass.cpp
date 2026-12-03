@@ -520,53 +520,70 @@ TEST_FUNC void test_remquo(T val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
-#if _CCCL_HAS_FLOAT128()
-// Checks for the __float128 overloads that the shared tests above don't cover: full-precision results, halfway cases,
-// the sign of zero results and subnormals
-TEST_FUNC void test_float128_exact()
+// Checks that need the full precision of T: results near epsilon, halfway cases, the sign of zero results, subnormals
+// and a large exponent difference
+template <typename T>
+TEST_FUNC void test_exact()
 {
-  const __float128 eps = cuda::std::numeric_limits<__float128>::epsilon();
-  int quotient         = -1;
+  const T eps  = cuda::std::numeric_limits<T>::epsilon();
+  int quotient = -1;
 
-  assert(eq(cuda::std::remainder(__float128(1) + eps, __float128(1)), eps));
-  assert(eq(cuda::std::remquo(__float128(1) + eps, __float128(1), &quotient), eps));
+  assert(eq(cuda::std::remainder(T(1) + eps, T(1)), eps));
+  assert(eq(cuda::std::remquo(T(1) + eps, T(1), &quotient), eps));
   assert(quotient == 1);
 
   // x is close to a multiple of y, but not equal to it
-  assert(eq(cuda::std::remainder(__float128(3) - 2 * eps, __float128(1)), -2 * eps));
-  assert(eq(cuda::std::remquo(__float128(3) - 2 * eps, __float128(1), &quotient), -2 * eps));
+  assert(eq(cuda::std::remainder(T(3) - T(2) * eps, T(1)), -(T(2) * eps)));
+  assert(eq(cuda::std::remquo(T(3) - T(2) * eps, T(1), &quotient), -(T(2) * eps)));
   assert(quotient == 3);
 
   // halfway cases round the quotient to even
-  assert(eq(cuda::std::remquo(__float128(2.5), __float128(1), &quotient), __float128(0.5)));
+  assert(eq(cuda::std::remquo(T(2.5), T(1), &quotient), T(0.5)));
   assert(quotient == 2);
-  assert(eq(cuda::std::remquo(__float128(3.5), __float128(1), &quotient), __float128(-0.5)));
+  assert(eq(cuda::std::remquo(T(3.5), T(1), &quotient), T(-0.5)));
   assert(quotient == 4);
-  assert(eq(cuda::std::remquo(__float128(-3.5), __float128(1), &quotient), __float128(0.5)));
+  assert(eq(cuda::std::remquo(T(-3.5), T(1), &quotient), T(0.5)));
   assert(quotient == -4);
 
   // a zero result has the sign of x
-  assert(cuda::std::signbit(cuda::std::remainder(__float128(-3), __float128(1))));
-  assert(!cuda::std::signbit(cuda::std::remainder(__float128(3), __float128(-1))));
-
-  // subnormal inputs and results
-  const __float128 denorm_min = cuda::std::numeric_limits<__float128>::denorm_min();
-  assert(eq(cuda::std::remainder(7 * denorm_min, 3 * denorm_min), denorm_min));
-  assert(eq(cuda::std::remquo(8 * denorm_min, 3 * denorm_min, &quotient), -denorm_min));
-  assert(quotient == 3);
+  assert(cuda::std::signbit(cuda::std::remainder(T(-3), T(1))));
+  assert(!cuda::std::signbit(cuda::std::remainder(T(3), T(-1))));
 
   // a large exponent difference
-  const __float128 max = cuda::std::numeric_limits<__float128>::max();
-  assert(eq(cuda::std::remainder(max, __float128(1)), __float128(0)));
-  assert(eq(cuda::std::remainder(max, denorm_min), __float128(0)));
+  const T max = cuda::std::numeric_limits<T>::max();
+  assert(eq(cuda::std::remainder(max, T(1)), T(0)));
+
+  // Fast device math flushes float subnormals, including bfloat16 values promoted to float, to zero.
+  bool has_subnormals = true;
+  if constexpr (TEST_HAS_CUDA_FAST_MATH
+                && (cuda::std::is_same_v<T, float>
+#if _LIBCUDACXX_HAS_NVBF16()
+                    || cuda::std::is_same_v<T, __nv_bfloat16>
+#endif // _LIBCUDACXX_HAS_NVBF16()
+                    ) )
+  {
+    NV_IF_TARGET(NV_IS_DEVICE, (has_subnormals = false;))
+  }
+  if (has_subnormals)
+  {
+    // subnormal inputs and results
+    const T denorm_min = cuda::std::numeric_limits<T>::denorm_min();
+    assert(eq(cuda::std::remainder(T(7) * denorm_min, T(3) * denorm_min), denorm_min));
+    assert(eq(cuda::std::remquo(T(8) * denorm_min, T(3) * denorm_min, &quotient), -denorm_min));
+    assert(quotient == 3);
+    assert(eq(cuda::std::remainder(max, denorm_min), T(0)));
+  }
 }
-#endif // _CCCL_HAS_FLOAT128()
 
 template <typename T>
 TEST_FUNC void test(const T val)
 {
   test_remainder<T>(val);
   test_remquo<T>(val);
+  if constexpr (!cuda::std::is_integral_v<T>)
+  {
+    test_exact<T>();
+  }
 }
 
 TEST_FUNC void test(const float val)
@@ -578,7 +595,6 @@ TEST_FUNC void test(const float val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 #if _CCCL_HAS_FLOAT128()
   test<__float128>(val);
-  test_float128_exact();
 #endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()

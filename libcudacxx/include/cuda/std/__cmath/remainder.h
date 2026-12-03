@@ -41,17 +41,17 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // exact, so it is computed by long division of the significands.
 [[nodiscard]] _CCCL_API inline __float128 __remquo_fp128_impl(__float128 __x, __float128 __y, int* __quotient) noexcept
 {
-  using __storage_t              = __fp_storage_of_t<__float128>;
-  constexpr int __mant_nbits     = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
-  constexpr auto __exp_mask      = __fp_exp_mask_of_v<__float128>;
-  constexpr auto __mant_mask     = __fp_mant_mask_of_v<__float128>;
-  constexpr auto __implicit_bit  = static_cast<__storage_t>(__storage_t{1} << __mant_nbits);
-  const auto __x_bits            = ::cuda::std::__fp_get_storage(__x);
-  const auto __y_bits            = ::cuda::std::__fp_get_storage(__y);
-  const auto __x_abs             = static_cast<__storage_t>(__x_bits & __fp_exp_mant_mask_of_v<__float128>);
-  const auto __y_abs             = static_cast<__storage_t>(__y_bits & __fp_exp_mant_mask_of_v<__float128>);
-  const bool __x_neg             = ::cuda::std::signbit(__x);
-  const bool __quotient_negative = __x_neg != ::cuda::std::signbit(__y);
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<__float128>;
+  constexpr int __mant_nbits      = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
+  constexpr auto __exp_mask       = __fp_exp_mask_of_v<__float128>;
+  constexpr auto __mant_mask      = __fp_mant_mask_of_v<__float128>;
+  constexpr auto __implicit_bit   = __storage_t{1} << __mant_nbits;
+  const auto __x_bits             = ::cuda::std::__fp_get_storage(__x);
+  const auto __y_bits             = ::cuda::std::__fp_get_storage(__y);
+  const auto __x_abs              = __x_bits & __fp_exp_mant_mask_of_v<__float128>;
+  const auto __y_abs              = __y_bits & __fp_exp_mant_mask_of_v<__float128>;
+  const bool __x_neg              = ::cuda::std::signbit(__x);
+  const bool __quotient_negative  = __x_neg != ::cuda::std::signbit(__y);
 
   *__quotient = 0;
   if (__y_abs == 0 || __y_abs > __exp_mask || (__x_abs & __exp_mask) == __exp_mask)
@@ -121,7 +121,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
     }
     if (__x_mant == 0)
     {
-      __q &= 0x7fffffff;
+      __q &= 0x7FFFFFFF;
       *__quotient = __quotient_negative ? -static_cast<int>(__q) : static_cast<int>(__q);
       return __x_neg ? -__float128(0) : __float128(0);
     }
@@ -133,8 +133,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
   // fmod(|x|, |y|) is a multiple of the smallest subnormal, so the shift for a subnormal result is exact
   const auto __r_bits =
-    (__x_exp > 0) ? static_cast<__storage_t>((__x_mant & __mant_mask) | (__storage_t(__x_exp) << __mant_nbits))
-                  : static_cast<__storage_t>(__x_mant >> (1 - __x_exp));
+    (__x_exp > 0) ? (__x_mant & __mant_mask) | (__storage_t(__x_exp) << __mant_nbits) : __x_mant >> (1 - __x_exp);
   __float128 __r        = ::cuda::std::__fp_from_storage<__float128>(__r_bits);
   const __float128 __ay = ::cuda::std::__fp_from_storage<__float128>(__y_abs);
 
@@ -145,7 +144,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
     __r -= __ay;
     ++__q;
   }
-  __q &= 0x7fffffff;
+  __q &= 0x7FFFFFFF;
   *__quotient = __quotient_negative ? -static_cast<int>(__q) : static_cast<int>(__q);
   return __x_neg ? -__r : __r;
 }
