@@ -4,17 +4,41 @@
 
 """Compile scalar callback signatures and recover from failed final links."""
 
+import subprocess
+import sys
+import tempfile
 from dataclasses import replace
+from unittest.mock import patch
 
 import cutlass
+import numpy as np
 import pytest
+from cuda.pathfinder import find_nvidia_binary_utility
 from cutlass import cute
 from cutlass.base_dsl.common import DSLUserCodeError, get_current_env_manager
-from cutlass.base_dsl.compiler import GPUArch
+from cutlass.base_dsl.compiler import (
+    CompilerDiagnosticError,
+    DumpDir,
+    GPUArch,
+    KeepCUBIN,
+    LinkLibraries,
+    PtxasOptions,
+)
+from cutlass.compiler import LlvmIrArtifact
+from cutlass.cute.ffi import extern
 from cutlass.cute.runtime import make_ptr
+from cutlass.cutlass_dsl import CuTeDSL
 
 import cuda.coop.cutlass as coop
-from cuda.coop.cutlass._compiler import _bundle, _cache
+from cuda.coop.cutlass._compiler import (
+    _bundle,
+    _cache,
+    _finalize,
+    _nvjitlink,
+    _nvrtc,
+    _windows_pipeline,
+)
+from tests.runtime_support import device_array
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.compile]
 
@@ -44,6 +68,177 @@ def _launcher(callback, dtype=cutlass.Int32):
 def _compile(launch, dtype=cutlass.Int32):
     pointer = make_ptr(dtype, 0, cute.AddressSpace.gmem, assumed_align=16)
     return cute.compile[(GPUArch("sm_80"),)](launch, pointer)
+
+
+@pytest.fixture
+def windows_device_link(monkeypatch):
+    if sys.platform == "win32":
+        return
+    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 4):
+        pytest.skip(
+            "The Windows device linker requires nvJitLink 13.4 or later"
+        )
+    # Restore the native module hash and pass manager after forcing Windows.
+    dsl = CuTeDSL()
+    monkeypatch.setattr(dsl, "get_module_hash", dsl.get_module_hash)
+    compiler = dsl.compiler_provider
+    monkeypatch.setattr(compiler, "passmanager", compiler.passmanager)
+    monkeypatch.setattr(
+        _finalize,
+        "_attach_link_inputs",
+        _windows_pipeline.configure_device_link,
+    )
+
+
+@pytest.mark.usefixtures("windows_device_link")
+@pytest.mark.parametrize("arch", ("sm_80", "sm_90a"))
+def test_windows_device_link_targets(tmp_path, arch):
+    callback = coop.compile_operator(_add_one, cutlass.Int32, arch=arch)
+    pointer = make_ptr(
+        cutlass.Int32, 0, cute.AddressSpace.gmem, assumed_align=16
+    )
+    options = (
+        f"--gpu-arch {arch} --keep-cubin --dump-dir '{tmp_path}' "
+        "--ptxas-options '--maxrregcount=32 --warn-on-spills'"
+    )
+    with patch.object(
+        _windows_pipeline,
+        "lower_and_link",
+        wraps=_windows_pipeline.lower_and_link,
+    ) as link:
+        cute.compile(_launcher(callback), pointer, options=options)
+    link.assert_called_once()
+    assert link.call_args.args[3] == arch
+    (cubin,) = tmp_path.glob("*.cubin")
+    assert arch in cubin.name
+    assert cubin.read_bytes().startswith(b"\x7fELF")
+    cuobjdump = find_nvidia_binary_utility("cuobjdump")
+    if cuobjdump is not None:
+        sass = subprocess.check_output(
+            [cuobjdump, "--dump-sass", str(cubin)], text=True
+        )
+        assert f"code for {arch}\n" in sass
+
+
+@pytest.mark.usefixtures("windows_device_link")
+def test_windows_final_link_promotes_register_spills():
+    source = """
+    extern "C" __global__ void force_spill(volatile int* data) {
+        const unsigned int offset = threadIdx.x * 96;
+        int values[96];
+        #pragma unroll
+        for (int i = 0; i < 96; ++i) values[i] = data[offset + i];
+        __threadfence_block();
+        #pragma unroll
+        for (int i = 0; i < 96; ++i) data[offset + i] = values[i] * 3 + 7;
+    }
+    """
+    context = _nvrtc.resolve_compile_context(())
+    caller = _nvrtc.compile_ltoir(
+        source, _nvrtc.compiler_options(context, "compute_80")
+    )
+    assert _nvjitlink.link_lto(caller, (), "sm_80", warnings_as_errors=True)
+    flags = "--maxrregcount=32"
+    assert _nvjitlink.link_lto(caller, (), "sm_80", ptxas_options=flags)
+    # A cached ptxas invocation omits diagnostics. Repeat the same link.
+    for _ in range(2):
+        with pytest.raises(CompilerDiagnosticError, match="spill") as error:
+            _nvjitlink.link_lto(
+                caller,
+                (),
+                "sm_80",
+                ptxas_options=flags,
+                warnings_as_errors=True,
+            )
+        assert "force_spill" in str(error.value)
+
+
+@pytest.mark.gpu
+@pytest.mark.usefixtures("windows_device_link")
+def test_windows_device_link_mixed_libraries(tmp_path, monkeypatch):
+    """Run one kernel that calls user bitcode, user LTO and a CCCL scan."""
+    callback = coop.compile_operator(_add_one, cutlass.Int32)
+    library_dir = tmp_path / "user λ llvm-only=true"
+    library_dir.mkdir()
+    lto = library_dir / "combine.ltoir"
+    lto.write_bytes(callback._ltoir)
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+
+    bitcode = tmp_path / "triple.bc"
+    multiply = tmp_path / "multiply.bc"
+    multiply.write_bytes(
+        LlvmIrArtifact.from_textual_form(
+            b"define i32 @multiply(i32 %a, i32 %b) { %p = mul i32 %a, %b "
+            b"ret i32 %p }"
+        ).get_bitcode()
+    )
+
+    def write_bitcode(factor):
+        source = (
+            "declare i32 @multiply(i32, i32)\n"
+            "define i32 @triple(i32 %x) { "
+            f"%y = call i32 @multiply(i32 %x, i32 {factor}) ret i32 %y }}"
+        )
+        bitcode.write_bytes(
+            LlvmIrArtifact.from_textual_form(source.encode()).get_bitcode()
+        )
+
+    write_bitcode(3)
+
+    @extern(name=callback.symbol)
+    def combine(a: cutlass.Int32, b: cutlass.Int32) -> cutlass.Int32: ...
+
+    @extern
+    def triple(x: cutlass.Int32) -> cutlass.Int32: ...
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        block = coop.this_block()
+        thread = block.rank()
+        output = cute.make_tensor(destination, cute.make_layout(32))
+        value = combine(triple(cutlass.Int32(thread)), cutlass.Int32(0))
+        output[thread] = coop.inclusive_scan(block, cutlass.Int32(value))
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    def append_bitcode(dsl, module, name):
+        _bundle.append_link_library_attr(module, str(bitcode))
+        _bundle.append_link_library_attr(module, str(multiply))
+
+    options = (
+        LinkLibraries(str(lto)),
+        PtxasOptions("--maxrregcount=32 --warn-on-spills"),
+        KeepCUBIN,
+        DumpDir(str(tmp_path)),
+    )
+    result = np.full(32, -1, dtype=np.int32)
+    with device_array(result) as dst:
+        compiled = cute.compile[options](
+            launch, dst, trace_finalize_hooks=append_bitcode
+        )
+        compiled(dst)
+    np.testing.assert_array_equal(result, np.cumsum(3 * np.arange(32) + 1))
+    (cubin,) = tmp_path.glob("*.cubin")
+    assert cubin.read_bytes().startswith(b"\x7fELF")
+
+    def append_libraries(dsl, module, name):
+        append_bitcode(dsl, module, name)
+        _bundle.append_link_library_attr(module, str(lto))
+
+    # Direct JIT launches use the module hash. Replacing just the scoped
+    # library contents must produce a new result for the same specialization.
+    with CuTeDSL().trace_finalize_hooks(append_libraries):
+        for factor in (3, 5):
+            write_bitcode(factor)
+            with device_array(result) as dst:
+                launch(dst)
+            np.testing.assert_array_equal(
+                result, np.cumsum(factor * np.arange(32) + 1)
+            )
 
 
 @pytest.mark.parametrize("failure", ("provider-compile", "final-link"))

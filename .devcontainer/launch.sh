@@ -13,6 +13,7 @@ print_help() {
     echo "Options:"
     echo "  -c, --cuda               Specify the CUDA version. E.g., 12.2"
     echo "  --cuda-ext               Use a docker image with extended CTK libraries."
+    echo "                           Without --cuda and --host, selects the newest CUDA and gcc."
     echo "  --tidy-ext               Use a docker image with Clang/LLVM development libraries."
     echo "  -H, --host               Specify the host compiler. E.g., gcc12"
     echo "  -d, --docker             Launch the development environment in Docker directly without using VSCode."
@@ -352,6 +353,10 @@ main() {
     # If no CTK/Host compiler are provided, just use the default environment
     if [[ -z ${cuda_version:-} ]] && [[ -z ${host_compiler:-} ]]; then
         path=".devcontainer"
+        # --cuda-ext alone selects the newest CUDA and gcc with an extended devcontainer
+        if ${cuda_ext:-false}; then
+          path="$(printf '%s\n' .devcontainer/cuda*ext-gcc* | sort -V | tail -n1)"
+        fi
     else
         if [[ -z ${cuda_version:-} ]]; then
           echo "Must also provide a CUDA version when specifying the host compiler" >&2
