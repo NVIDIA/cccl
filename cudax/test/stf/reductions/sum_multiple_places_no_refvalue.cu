@@ -17,6 +17,8 @@
 #include <cuda/experimental/__stf/stream/reduction.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 using scalar_t = slice<int>;

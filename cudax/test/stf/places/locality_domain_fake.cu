@@ -26,8 +26,12 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::stf;
 
