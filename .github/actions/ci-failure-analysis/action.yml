@@ -14,7 +14,7 @@ inputs:
     description: "Workflow run in this repository to analyze."
     required: true
   pr_number:
-    description: "Optional pull request corresponding to the run, for collecting its diff."
+    description: "Optional pull request corresponding to the run."
     required: false
     default: ""
 
