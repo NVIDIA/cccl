@@ -976,7 +976,7 @@ TEST_HOST_DEVICE_FUNC void test_ldexp_frexp()
 // numbers to zero. A divisor whose reciprocal is subnormal (from 2^1022 on), or within a
 // binade of that (from 2^1021 on), takes the correctly rounded reciprocal instead, and the
 // quotient does not collapse to zero: 64 u^2 allows for the bits the subnormal reciprocal is
-// short of at the low accuracy level.
+// short of at the low accuracy level. So does the default division of a dividend below 2^-915.
 template <typename MP2>
 TEST_HOST_DEVICE_FUNC void test_division_ends_fp64mp2()
 {
@@ -1004,6 +1004,22 @@ TEST_HOST_DEVICE_FUNC void test_division_ends_fp64mp2()
   assert(cuda::std::fabs((half.hi() - 0.5) + half.lo()) <= 64 * u2);
   half = MP2(0.5 * edge) / edge;
   assert(cuda::std::fabs((half.hi() - 0.5) + half.lo()) <= 64 * u2);
+
+  // A dividend next to and in the subnormal range, where the residual that corrects the
+  // approximate reciprocal is rounded away: the quotient keeps the accuracy of a double division.
+  constexpr double tiny[4]    = {0x1.2p-1000, 0x1.2p-1022, 0x1.2p-1040, 0x1.2p-1070};
+  constexpr double tiny_q[4]  = {0x1.8p-461, 0x1.8p-483, 0x1.8p-501, 0x1.8p-531}; // tiny / (1.5 * 2^-540)
+  constexpr double double_ulp = 0x1p-52;
+  for (int i = 0; i < 4; ++i)
+  {
+    MP2 q = MP2(tiny[i]) / MP2(0x1.8p-540, 0x1.4p-594);
+    assert(cuda::std::fabs((q.hi() - tiny_q[i]) + q.lo()) <= 4 * double_ulp * tiny_q[i]);
+    q = MP2(tiny[i]) / 0x1.8p-540;
+    assert(cuda::std::fabs((q.hi() - tiny_q[i]) + q.lo()) <= 4 * double_ulp * tiny_q[i]);
+  }
+  MP2 q              = MP2(2.17e-311) / MP2(0x1.0006568b58a60p-540, 0x1.87f4d72bf86d1p-594);
+  constexpr double r = 2.17e-311 / 0x1.0006568b58a60p-540;
+  assert(cuda::std::fabs((q.hi() - r) + q.lo()) <= 4 * double_ulp * r);
 }
 
 int main(int, char**)

@@ -668,6 +668,11 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_low_div_seed(float __x) noe
 {
   return ::cuda::__fpmp_rcp_rn(__x);
 }
+// The seed of the default division of a by x. The dividend matters to the binary64 seed alone.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_div_seed(float __x, float) noexcept
+{
+  return ::cuda::__fpmp_rcp_rn(__x);
+}
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_seed(float __x) noexcept
 {
   return ::cuda::__fpmp_rsqrt_rn(__x);
@@ -930,6 +935,31 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x) noexc
                       return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(-__x, __r, 1.0), __r);
                     }),
                     (return 1.0 / __x;))
+}
+// The seed of the default division of a by x, for the unscaled operands. That division makes
+// up for the 2^-39 of the seed with the residual a - x q of its first quotient, which is about
+// 2^-39 |a|. Below 2^-983 or so the residual falls into the subnormal range, where it is
+// rounded to a multiple of 2^-1074, and under a subnormal dividend nothing of it is left: the
+// quotient would keep the error of the seed. A dividend below 2^-915 takes the correctly
+// rounded reciprocal instead; from 2^-915 on no residual of the kernel reaches below 2^-1074.
+// The low division needs no such step, as its seed is within about an ulp, and the high
+// division scales a small dividend up first. The two tests share one branch, so that the
+// kernel holds the correctly rounded reciprocal once.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x, [[maybe_unused]] double __a) noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    ({
+      const uint32_t __e = static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__a) >> 32) & 0x7FF00000U;
+      if (__e < (108U << 20) || ::cuda::__fpmp_rcp_is_edge(__x))
+      {
+        return ::__drcp_rn(__x);
+      }
+      double __r;
+      asm("rcp.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+      return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(-__x, __r, 1.0), __r);
+    }),
+    (return 1.0 / __x;))
 }
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_low_div_seed(double __x) noexcept
 {
