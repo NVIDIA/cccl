@@ -41,7 +41,12 @@ readme = { file = "README.md", content-type = "text/markdown" }
 
 [project.optional-dependencies]
 cu13 = [
-  "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]==13.4.*",
+  # On Linux, CuTe DSL 4.9 links with an embedded CUDA 13.4 nvJitLink that
+  # rejects LTO-IR produced by NVRTC 13.5+, so cap NVRTC below 13.5 there.
+  # On Windows, cuda.coop.cutlass invokes external nvJitLink (>=13.5) directly,
+  # so cuda-toolkit can float forward across CUDA 13 minor versions.
+  "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<13.5; sys_platform != 'win32'",
+  "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.4,<14; sys_platform == 'win32'",
   "nvidia-nvjitlink>=13.5,<14; sys_platform == 'win32'",
 ]
 test = [

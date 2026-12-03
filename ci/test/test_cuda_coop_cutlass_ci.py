@@ -238,6 +238,16 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "numpy; extra == 'cu13'",
             "Windows \\[cu13\\] must require nvidia-nvjitlink>=13\\.5,<14",
         ),
+        (
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<13.5; (sys_platform != 'win32') and extra == 'cu13'",
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<14; (sys_platform != 'win32') and extra == 'cu13'",
+            "Linux \\[cu13\\] must require cuda-toolkit>=13\\.1,<13\\.5",
+        ),
+        (
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.4,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]==13.4.*; (sys_platform == 'win32') and extra == 'cu13'",
+            "Windows \\[cu13\\] must require cuda-toolkit>=13\\.4,<14",
+        ),
     ],
 )
 def test_artifact_requires_dependencies_on_both_platforms(

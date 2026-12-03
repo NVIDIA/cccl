@@ -27,8 +27,8 @@ Installation
 ------------
 
 On Linux or Windows with a CUDA 13-capable NVIDIA driver, use the
-``[cu13]`` extra to install CUDA Toolkit 13.4 headers and NVRTC together
-with a compatible version of nvJitLink:
+``[cu13]`` extra to install compatible CUDA 13 headers, NVRTC and
+nvJitLink:
 
 .. code-block:: bash
 
