@@ -838,8 +838,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         if constexpr (alignof(T) < bulk_copy_size_multiple)
         {
           static_assert(::cuda::is_power_of_two(bulk_copy_size_multiple));
-          head_padding  = aligned_ptr.head_padding;
-          tail_padding  = head_padding > 0 ? 16 - head_padding : 0; // tile size % 16 == 0
+          head_padding = aligned_ptr.head_padding;
+          tail_padding = head_padding > 0 ? 16 - head_padding : 0; // tile size % 16 == 0
           bytes_to_copy =
             ::cuda::__round_up_pow2(head_padding + unsigned{sizeof(T)} * valid_items, bulk_copy_size_multiple);
         }
@@ -1141,7 +1141,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
-          using T                = typename decltype(aligned_ptr)::value_type;
+          using T                     = typename decltype(aligned_ptr)::value_type;
           const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.head_padding : 0;
           const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
@@ -1168,7 +1168,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
-          using T                = typename decltype(aligned_ptr)::value_type;
+          using T                     = typename decltype(aligned_ptr)::value_type;
           const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.head_padding : 0;
           const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
