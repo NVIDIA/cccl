@@ -69,13 +69,14 @@ void require_deterministic_sum(const c2h::host_vector<T>& h_input, const c2h::de
   }
   const double expected = sum + compensation;
 
-  const double num_items = static_cast<double>(h_input.size() + 1);
-  const double epsilon   = static_cast<double>(cuda::std::numeric_limits<T>::epsilon()) / 2;
-  const double conversion = 7 * epsilon / (1 - 6 * cuda::std::sqrt(epsilon));
-  const double binning    = num_items
-                       * (cuda::std::max) (cuda::std::ldexp(max_abs, bin_width * (1 - fold)),
-                                           static_cast<double>(cuda::std::numeric_limits<T>::min()) / 4);
-  const double tolerance = (1 + conversion) * binning + (conversion + epsilon) * cuda::std::abs(expected);
+  const double num_items  = static_cast<double>(h_input.size() + 1);
+  const double epsilon    = static_cast<double>(cuda::std::numeric_limits<T>::epsilon()) / 2;
+  const double conversion = 7 * epsilon / (1 - (6 * cuda::std::sqrt(epsilon)));
+  const double binning =
+    num_items
+    * (cuda::std::max) (cuda::std::ldexp(max_abs, bin_width * (1 - fold)),
+                        static_cast<double>(cuda::std::numeric_limits<T>::min()) / 4);
+  const double tolerance = ((1 + conversion) * binning) + ((conversion + epsilon) * cuda::std::abs(expected));
 
   const double output = static_cast<double>(static_cast<T>(d_output[0]));
   CAPTURE(expected, output, tolerance, h_input.size());
