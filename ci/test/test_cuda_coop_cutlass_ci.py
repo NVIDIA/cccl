@@ -7,6 +7,7 @@
 import hashlib
 import io
 import json
+import os
 import runpy
 import shlex
 import subprocess
@@ -15,6 +16,13 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
+import yaml
+from packaging.markers import Marker
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -90,11 +98,15 @@ def test_runtime_uses_the_cpu_qualified_artifact(
 @pytest.mark.parametrize(
     "path",
     [
+        ".github/workflows/release-wheels.yml",
+        ".github/workflows/release-cuda-coop-cutlass.yml",
         "python/cuda_coop_cutlass/cuda/coop/cutlass/_compiler/_runtime.py",
         "python/cuda_coop_cutlass/pyproject.toml",
         "ci/test/test_cuda_coop_cutlass_ci.py",
         "ci/cuda_coop_cutlass_requirements.txt",
         "ci/test_cuda_coop_cutlass.sh",
+        "docs/python/coop_cutlass/cutlass_integration_example.py",
+        "docs/python/coop_cutlass/debugger_walkthrough.py",
         "ci/validate_cuda_coop_cutlass_artifacts.py",
         "ci/verify_cuda_coop_cutlass_index.py",
     ],
@@ -118,6 +130,247 @@ def test_standalone_changes_select_only_standalone_project(path):
 def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
     workflow = _generate(tmp_path, ["cuda_coop_cutlass"], workflow="python-wheels")
     assert not workflow
+
+
+@pytest.mark.parametrize(
+    "dependency,replacement,error",
+    [
+        ("cuda-pathfinder>=1.6.1", "cuda-pathfinder!=1.6.0", "dependency on win32"),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32' and python_version >= '3.11'",
+            "Unsupported marker for cuda-pathfinder",
+        ),
+        (
+            "cuda-pathfinder>=1.6.1",
+            "cuda-pathfinder>=1.6.1,!=1.6.1",
+            "dependency on win32",
+        ),
+        (
+            "numpy",
+            "numpy; os_name == 'posix'",
+            "Missing standalone dependencies.*numpy",
+        ),
+        (
+            "numpy",
+            "numpy; platform_system == 'Linux'",
+            "Missing standalone dependencies.*numpy",
+        ),
+        (
+            "numpy",
+            "numpy; sys_platform != 'win32' or python_version >= '3.11'",
+            "Unsupported marker for numpy",
+        ),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; sys_platform == 'win32' and python_version == '3.10'",
+            "Unsupported marker for cuda-pathfinder",
+        ),
+        (
+            None,
+            "numpy<2; platform_machine == 'aarch64'",
+            "Unsupported marker for numpy",
+        ),
+        (
+            None,
+            "cuda-pathfinder @ file:///wheels/cuda_pathfinder-1.6.0-py3-none-any.whl "
+            "; sys_platform == 'win32'",
+            "Direct cuda-pathfinder reference on win32",
+        ),
+        (None, "packaging<1", "Multiple base requirements for packaging"),
+        ("numpy", "numpy; extra == 'test'", "Missing standalone dependencies.*numpy"),
+        (None, "cuda-pathfinder>=1.3.4; extra == 'test'", None),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; extra == 'test'",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            None,
+            "cuda-pathfinder @ file:///wheels/cuda_pathfinder-1.6.0-py3-none-any.whl "
+            "; 'cu13' == extra",
+            "must allow cuda-pathfinder 1.6.1",
+        ),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; extra == 'test'",
+            "dependency on win32",
+        ),
+        (None, "numpy; extra == 'cu13'", None),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; os_name == 'nt'",
+            None,
+        ),
+        (
+            "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
+            "cuda-pathfinder>=1.6.1; 'win32' == sys_platform",
+            None,
+        ),
+        (None, "numpy; 'test' == extra", None),
+        (
+            None,
+            "cuda-pathfinder<1.6.1; 'win32' == sys_platform and python_version == '3.10'",
+            "Unsupported marker for cuda-pathfinder",
+        ),
+    ],
+)
+def test_artifact_requires_dependencies_on_both_platforms(
+    dependency, replacement, error, monkeypatch
+):
+    # packaging 21.3 compares independently parsed markers by identity.
+    monkeypatch.setattr(Marker, "__eq__", object.__eq__)
+    monkeypatch.setattr(Marker, "__hash__", object.__hash__)
+    validator = runpy.run_path(str(ROOT / "ci/validate_cuda_coop_cutlass_artifacts.py"))
+    with (ROOT / "python/cuda_coop_cutlass/pyproject.toml").open("rb") as f:
+        project = tomllib.load(f)["project"]
+    fields = [
+        f"Name: {project['name']}",
+        f"Requires-Python: {project['requires-python']}",
+        *(f"Provides-Extra: {extra}" for extra in project["optional-dependencies"]),
+        *(f"Requires-Dist: {req}" for req in project["dependencies"]),
+    ]
+    metadata = "\n".join(fields)
+    validator["_metadata"](metadata.encode(), None)
+    if dependency is None:
+        modified = metadata + f"\nRequires-Dist: {replacement}"
+    else:
+        assert metadata.count(f"Requires-Dist: {dependency}") == 1
+        modified = metadata.replace(
+            f"Requires-Dist: {dependency}", f"Requires-Dist: {replacement}"
+        )
+    with pytest.raises(SystemExit, match=error) if error else nullcontext():
+        validator["_metadata"](modified.encode(), None)
+
+
+@pytest.mark.parametrize(
+    "version,source,release_line,moved_tag,allowed",
+    [
+        ("0.1.0rc0", "main", None, False, True),
+        ("1.0.0", "main", None, False, True),
+        ("0.1.0rc1", "backport", "0.1", False, True),
+        ("0.1.0", "backport", "0.1", False, True),
+        ("0.1.1", "backport", "0.1", False, True),
+        ("0.1.2", "backport", "0.1", False, True),
+        ("0.1.3", "backport", "0.1", False, True),
+        ("0.2.0rc1", "backport", "0.2", False, True),
+        ("0.2.0", "backport", "0.2", False, True),
+        ("0.2.1", "backport", "0.2", False, True),
+        ("12.10.34rc12", "backport", "12.10", False, True),
+        ("0.1.0rc1", "backport", None, False, False),
+        ("0.1.3", "backport", "0.2", False, False),
+        ("0.2.0rc1", "backport", "0.1", False, False),
+        ("0.10.0", "backport", "0.1", False, False),
+        ("0.1.00", "backport", "0.1", False, False),
+        ("0.1.1", "other", "0.1", False, False),
+        ("0.1.1", "backport", "0.1", True, False),
+    ],
+)
+def test_cutlass_release_source(
+    tmp_path, version, source, release_line, moved_tag, allowed
+):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path,
+            input="",
+            text=True,
+        ).strip()
+
+    git("init", "--quiet")
+    tree = git("mktree")
+    root = git("commit-tree", tree, "-m", "root")
+    commits = {
+        name: git("commit-tree", tree, "-p", root, "-m", name)
+        for name in ("main", "backport", "other")
+    }
+    branches = {"main": commits["main"]}
+    release_branch = f"cuda-coop-cutlass-{release_line or version.rsplit('.', 1)[0]}.x"
+    if release_line is not None:
+        branches[release_branch] = git(
+            "commit-tree", tree, "-p", commits["backport"], "-m", "next backport"
+        )
+    for name, tip in branches.items():
+        git("update-ref", f"refs/heads/{name}", tip)
+        git("update-ref", f"refs/remotes/origin/{name}", tip)
+    tag = f"cuda-coop-cutlass-v{version}"
+    git(
+        "tag",
+        "--no-sign",
+        "-a",
+        "-m",
+        tag,
+        tag,
+        commits["other" if moved_tag else source],
+    )
+
+    # Run the workflow steps against the same Git graph. The gh stand-in serves
+    # the source run and L4 job and resolves tag and comparison API requests.
+    gh = r"""
+gh() {
+  case "$2" in
+    */actions/runs/1) jq -nc --arg tag "$TAG" --arg sha "$GITHUB_SHA" \
+      '{path:".github/workflows/release-cuda-coop-cutlass.yml",event:"push",
+        conclusion:"success",head_branch:$tag,head_sha:$sha,run_attempt:1}' ;;
+    */commits/refs/tags/*) git rev-parse "${2#*/commits/}^{commit}" ;;
+    */git/ref/heads/*) git show-ref --verify --hash "refs/${2#*/git/ref/}" ;;
+    */compare/*) local cmp=${2#*/compare/}; git merge-base "${cmp%...*}" "${cmp#*...}" ;;
+    */attempts/1/jobs) jq -nc --arg sha "$DIGEST" \
+      '{jobs:[{conclusion:"success", name:("Test CUTLASS wheel "+$sha+" on L4")}]}' ;;
+    *) return 2 ;;
+  esac
+}
+"""
+
+    def workflow_step(filename, job, name):
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text())
+        return next(
+            step["run"]
+            for step in workflow["jobs"][job]["steps"]
+            if step.get("name") == name
+        )
+
+    build = workflow_step(
+        "release-cuda-coop-cutlass.yml",
+        "distributions",
+        "Check the release tag and source branch",
+    )
+    publish = workflow_step(
+        "release-wheels.yml",
+        "source",
+        "Identify the source run and its qualified CUTLASS wheel",
+    )
+    output = tmp_path / "output"
+    digest = "a" * 64
+    env = dict(
+        os.environ,
+        TAG=tag,
+        GITHUB_SHA=commits[source],
+        RUN_ID="1",
+        GITHUB_REPOSITORY="NVIDIA/cccl",
+        GITHUB_OUTPUT=str(output),
+        DIGEST=digest,
+    )
+    for script, ref, expected in (
+        (build, f"refs/tags/{tag}", allowed),
+        (gh + publish, "refs/heads/main", allowed),
+        (gh + publish, f"refs/heads/{release_branch}", False),
+    ):
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            cwd=tmp_path,
+            env=dict(env, GITHUB_REF=ref),
+            capture_output=True,
+            text=True,
+        )
+        assert (result.returncode == 0) == expected, result.stderr
+    if allowed:
+        assert output.read_text().splitlines() == [
+            f"version={version}",
+            f"sha256={digest}",
+        ]
+    else:
+        assert not output.exists()
 
 
 @pytest.mark.parametrize(
