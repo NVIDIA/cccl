@@ -48,11 +48,26 @@ def test_tree_is_current_checks_the_checkout_and_cpm_directory(tmp_path):
     assert fp_bench.tree_is_current(have, root, str(tmp_path))
     # a tree made with another cmake, or one this host does not have, is not current
     mine = fp_bench.shutil.which("cmake") or "/usr/bin/cmake"
+    major, minor, patch = fp_bench.cmake_version(mine).split(".")
+    version = {
+        "CMAKE_CACHE_MAJOR_VERSION": major,
+        "CMAKE_CACHE_MINOR_VERSION": minor,
+        "CMAKE_CACHE_PATCH_VERSION": patch,
+    }
+    assert fp_bench.cache_cmake_version(version) == f"{major}.{minor}.{patch}"
+    assert fp_bench.cache_cmake_version({"CMAKE_CACHE_MAJOR_VERSION": major}) is None
     assert fp_bench.tree_is_current(
-        {**have, "CMAKE_COMMAND": mine}, root, str(tmp_path)
+        {**have, **version, "CMAKE_COMMAND": mine}, root, str(tmp_path)
     )
     assert not fp_bench.tree_is_current(
-        {**have, "CMAKE_COMMAND": "/nonexistent/bin/cmake"}, root, str(tmp_path)
+        {**have, **version, "CMAKE_COMMAND": "/nonexistent/bin/cmake"},
+        root,
+        str(tmp_path),
+    )
+    assert not fp_bench.tree_is_current(
+        {**have, **version, "CMAKE_CACHE_MAJOR_VERSION": "1", "CMAKE_COMMAND": mine},
+        root,
+        str(tmp_path),
     )
     # the source recorded under a symlinked path still names this checkout
     link = tmp_path / "link"
@@ -276,6 +291,28 @@ def test_the_ref_tree_moves_to_another_ref_over_its_own_overlay(tmp_path, monkey
     out = tmp_path / "out"
     src = fp_bench.ref_tree(str(repo), str(out), first)
     assert (out / "ref" / "src" / header).read_text() == "the checkout's own"
+    # what is in the worktree outside the overlay is left alone
+    (out / "ref" / "src" / "notes.txt").write_text("kept")
     assert fp_bench.ref_tree(str(repo), str(out), second) == src
     assert _sha(out / "ref" / "src") == second
     assert (out / "ref" / "src" / header).read_text() == "the checkout's own"
+    assert (out / "ref" / "src" / "notes.txt").read_text() == "kept"
+
+
+def test_the_program_a_cache_names_is_not_run(tmp_path):
+    """Whether a tree can be reused is decided from what its cache records: the cmake it
+    names is checked to exist, never executed."""
+    (tmp_path / "build.ninja").write_text("")
+    root = str(tmp_path / "cccl")
+    (tmp_path / "cccl").mkdir()
+    marker = tmp_path / "ran"
+    named = tmp_path / "cmake"
+    named.write_text(f"#!/bin/sh\ntouch {marker}\necho cmake version 9.9.9\n")
+    named.chmod(0o755)
+    have = {
+        "CMAKE_HOME_DIRECTORY": root,
+        "CPM_DIRECTORY": root + "/cmake",
+        "CMAKE_COMMAND": str(named),
+    }
+    assert fp_bench.tree_is_current(have, root, str(tmp_path))
+    assert not marker.exists()

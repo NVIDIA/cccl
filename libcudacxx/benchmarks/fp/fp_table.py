@@ -44,11 +44,16 @@ import tempfile
 
 ACC = {"1": "low", "2": "mid", "3": "high"}
 TYP = {"float": "fp32mp2", "double": "fp64mp2"}
+# the bare function of a cell, by its demangled name: the operation is a tag of the catalogue
+# (fpmp_test::op<fpmp_test::exp_tag>), the type a pair with its accuracy level
+OP_RE = r"fpmp_test::op<fpmp_test::(\w+)_tag>"
 BARE_RE = re.compile(
-    r"fpb::bare<fpb::op_(\w+), cuda::(?:__\d+::)?fpmp2<(float|double), \(cuda::(?:__\d+::)?fpmp2_accuracy\)(\d)>"
+    r"fpb::bare<"
+    + OP_RE
+    + r", cuda::(?:__\d+::)?fpmp2<(float|double), \(cuda::(?:__\d+::)?fpmp2_accuracy\)(\d)>"
 )
 # the bare function of the reference precision: a plain scalar
-BARE_REF_RE = re.compile(r"fpb::bare<fpb::op_(\w+), (float|double)>")
+BARE_REF_RE = re.compile(r"fpb::bare<" + OP_RE + r", (float|double)>")
 REF_TYP = {"float": "fp32", "double": "fp64"}
 # the reference precision of each pair type, as the Type of its ref_* rows
 REF_OF = {"fp32mp2": "fp64", "fp64mp2": "fp128"}
@@ -127,6 +132,7 @@ def sass_counts(exe, sm=None):
         ).stdout.splitlines()
 
     out = {}
+    unnamed = []  # bare kernels whose name the patterns above do not read
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             [os.path.join(bindir, "cuobjdump"), "-xelf", "all", os.path.abspath(exe)],
@@ -174,6 +180,7 @@ def sass_counts(exe, sm=None):
                 else:
                     m = BARE_REF_RE.search(name)
                     if not m:
+                        unnamed.append(name)
                         continue
                     key = (m.group(1), REF_TYP[m.group(2)], "-")
                 kind, label = "kernel", None
@@ -208,6 +215,13 @@ def sass_counts(exe, sm=None):
                         continue  # the self-loop after the last RET
                     bodies.append(body)
                 out[key] = max(out.get(key, 0), count_operation(bodies))
+    if unnamed:
+        # a rename of the catalogue or of the kernels: say so, the SASS column is empty for them
+        print(
+            f"[WARN] {os.path.basename(exe)}: no SASS count for {len(unnamed)} bare kernel(s) "
+            f"whose name is not recognized, e.g. {unnamed[0]}",
+            file=sys.stderr,
+        )
     return out
 
 

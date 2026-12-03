@@ -43,6 +43,7 @@ scripts take `--compare-args '--perf-fail 100'` to turn performance moves into w
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -216,6 +217,9 @@ def cache_vars(build):
                 "CMAKE_CUDA_FLAGS",
                 "CPM_DIRECTORY",
                 "CMAKE_COMMAND",
+                "CMAKE_CACHE_MAJOR_VERSION",
+                "CMAKE_CACHE_MINOR_VERSION",
+                "CMAKE_CACHE_PATCH_VERSION",
             ):
                 if line.startswith(key + ":"):
                     vals[key] = line.split("=", 1)[1].strip()
@@ -237,13 +241,14 @@ def tree_is_current(have, root, build, cmake="cmake"):
     if have.get("CPM_DIRECTORY", cmake_dir) != cmake_dir:
         return False
     # ninja regenerates with the cmake that configured the tree: a tree made on a host whose
-    # cmake is missing here, or of another version, fails there ("cmake: not found")
-    mine = shutil.which(cmake) or cmake
-    return (
-        cmake_version(have.get("CMAKE_COMMAND", mine))
-        == cmake_version(mine)
-        is not None
-    )
+    # cmake is missing here, or of another version, fails there ("cmake: not found"). The
+    # version is the one the cache records; the program the cache names is not run to ask it.
+    recorded = have.get("CMAKE_COMMAND")
+    if recorded and not os.path.exists(recorded):
+        return False
+    mine = cmake_version(shutil.which(cmake) or cmake)
+    theirs = cache_cmake_version(have)
+    return mine is not None and theirs in (None, mine)
 
 
 def kept_architectures(have, root):
@@ -255,16 +260,23 @@ def kept_architectures(have, root):
 
 
 def cmake_version(exe):
-    """The first line of `exe --version`, None when it cannot run (a cmake of another host).
-    Paths are no basis for the comparison: a snap's `cmake` on PATH is a wrapper, the cache
-    records the binary behind it."""
+    """The version `exe --version` reports, as 3.28.3; None when it cannot run. Paths are no
+    basis for a comparison: a snap's `cmake` on PATH is a wrapper, the cache records the binary
+    behind it."""
     try:
         out = subprocess.run(
             [exe, "--version"], capture_output=True, text=True, check=True
         ).stdout
-        return out.split("\n", 1)[0]
     except (OSError, subprocess.CalledProcessError):
         return None
+    m = re.search(r"\d+\.\d+\.\d+", out)
+    return m.group(0) if m else None
+
+
+def cache_cmake_version(have):
+    """The version of the cmake that wrote a cache, from the cache; None when it does not say."""
+    parts = [have.get(f"CMAKE_CACHE_{p}_VERSION") for p in ("MAJOR", "MINOR", "PATCH")]
+    return ".".join(parts) if all(parts) else None
 
 
 def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc, cuda_flags):
@@ -518,11 +530,25 @@ def ref_tree(root, out, ref):
     sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
     warn_ref_distance(root, ref, sha)
     if os.path.exists(os.path.join(src, ".git")):
-        # -f: the overlay of the last run left this worktree's copies of OVERLAY_DIRS modified
-        # and with files of their own, and git keeps both from a checkout that touches them.
-        # The worktree is ours alone, and the overlay below replaces those directories anyway.
+        # The overlay of the last run left this worktree's copies of OVERLAY_DIRS changed and
+        # with files of their own, and git keeps both from a checkout that touches them. Undo
+        # the overlay there, and only there: a change anywhere else still stops the checkout.
+        for d in OVERLAY_DIRS:
+            subprocess.run(
+                ["git", "-C", src, "clean", "-q", "-fdx", "--", d], check=True
+            )
+            tracked = subprocess.run(
+                ["git", "-C", src, "ls-tree", "--name-only", "HEAD", "--", d],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            if tracked:
+                subprocess.run(
+                    ["git", "-C", src, "checkout", "-q", "HEAD", "--", d], check=True
+                )
         subprocess.run(
-            ["git", "-C", src, "checkout", "-q", "-f", "--detach", sha], check=True
+            ["git", "-C", src, "checkout", "-q", "--detach", sha], check=True
         )
     else:
         shutil.rmtree(src, ignore_errors=True)  # a leftover without .git

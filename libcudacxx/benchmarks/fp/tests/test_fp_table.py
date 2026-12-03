@@ -187,3 +187,26 @@ def test_cubins_of_the_gpu_that_ran(tmp_path):
     )
     assert fp_table.run_sm(str(tmp_path / "arith.csv")) == 890
     assert fp_table.run_sm(str(tmp_path / "trig.csv")) is None
+
+
+def test_the_patterns_read_the_names_of_the_bare_kernels():
+    """The demangled names as nvdisasm and c++filt give them for the catalogue of ops.h: a
+    rename there empties the SASS column without any other sign."""
+    pair = (
+        "void fpb::bare_kernel<fpmp_test::op<fpmp_test::remainder_tag>, "
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3> >("
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3> const*, "
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3>*)"
+    ).replace("bare_kernel", "bare")
+    m = fp_table.BARE_RE.search(pair)
+    assert m and m.groups() == ("remainder", "float", "3")
+    double_pair = (
+        "void fpb::bare<fpmp_test::op<fpmp_test::boys_f0_tag>, "
+        "cuda::fpmp2<double, (cuda::fpmp2_accuracy)1>>(const T2 *, T2 *)"
+    )
+    m = fp_table.BARE_RE.search(double_pair)
+    assert m and m.groups() == ("boys_f0", "double", "1")
+    ref = "void fpb::bare<fpmp_test::op<fpmp_test::remainder_tag>, double>(double const*, double*)"
+    assert fp_table.BARE_RE.search(ref) is None
+    m = fp_table.BARE_REF_RE.search(ref)
+    assert m and m.groups() == ("remainder", "double")
