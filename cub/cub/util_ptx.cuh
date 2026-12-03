@@ -89,6 +89,34 @@ _CCCL_FORCEINLINE unsigned int BFE(UnsignedBits source, unsigned int bit_start, 
   return _CUB::BFE(source, bit_start, num_bits, detail::constant_v<int{sizeof(UnsignedBits)}>);
 }
 
+#ifndef _CCCL_DOXYGEN_INVOKED // Do not document
+
+/**
+ * Warp synchronous shfl_up
+ */
+_CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
+SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
+{
+  asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
+               : "=r"(word)
+               : "r"(word), "r"(src_offset), "r"(flags), "r"(member_mask));
+  return word;
+}
+
+/**
+ * Warp synchronous shfl_down
+ */
+_CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
+SHFL_DOWN_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
+{
+  asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
+               : "=r"(word)
+               : "r"(word), "r"(src_offset), "r"(flags), "r"(member_mask));
+  return word;
+}
+
+#endif // _CCCL_DOXYGEN_INVOKED
+
 /**
  * \brief Terminates the calling thread
  */
