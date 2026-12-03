@@ -1110,7 +1110,7 @@ public:
   {
     if constexpr (__has_payload && !::cuda::std::is_same_v<_Value, __value_type>)
     {
-      using mapped_type _CCCL_NODEBUG = decltype(empty_value_sentinel());
+      using mapped_type = decltype(empty_value_sentinel());
       if constexpr (detail::__is_pair_like_v<_Value>)
       {
         return ::cuda::std::pair{::cuda::std::get<0>(__value), mapped_type{::cuda::std::get<1>(__value)}};
@@ -1157,7 +1157,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   packed_cas(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using packed_type _CCCL_NODEBUG =
+    using packed_type =
       ::cuda::std::__make_nbit_uint_t<sizeof(__value_type) * ::cuda::std::numeric_limits<unsigned char>::digits>;
 
     auto* const __slot_ptr      = reinterpret_cast<packed_type*>(__address);
@@ -1196,7 +1196,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   back_to_back_cas(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using mapped_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
+    using mapped_type = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
 
     auto __expected_key     = __expected.first;
     auto __expected_payload = empty_value_sentinel();
@@ -1247,7 +1247,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   cas_dependent_write(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using mapped_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
+    using mapped_type = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
 
     auto __expected_key = __expected.first;
     const auto success =
