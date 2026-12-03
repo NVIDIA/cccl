@@ -603,8 +603,10 @@ jobs:
   sass-approval:
     # sass-diff-approve.yml locates this job by name.
     name: Require SASS approval
-    if: needs.build-workflow.outputs.sass_enabled == 'true'
-    needs: [build-workflow, sass-results]
+    # This job needs `analyze-failures` to stay out of the analysis.
+    # `!cancelled()` runs it when that job is skipped.
+    if: ${{ !cancelled() && needs.sass-results.result == 'success' }}
+    needs: [build-workflow, sass-results, analyze-failures]
     permissions:
       actions: read
     runs-on: ubuntu-slim
@@ -660,6 +662,7 @@ jobs:
       - dispatch-sass-diff
       - sass-results
       - sass-approval
+      - analyze-failures # Not checked below. It keeps this job out of the analysis.
     runs-on: ubuntu-slim
     steps:
       - name: Check results
@@ -727,24 +730,30 @@ jobs:
             exit 1
           fi
 
-  # This analyzes the current run. Keep every job whose failures should be included in
-  # this job's direct or transitive `needs` so log collection starts after they finish.
+  # This analyzes every job of the current run that has failed when it starts.
+  # To include a job, add it to `needs`. To leave a job out, make it need this job.
   analyze-failures:
     name: Analyze CI failures
+    # GitHub reports a job that it stopped at a time limit as cancelled.
     if: >-
       ${{
         always() &&
         !cancelled() &&
         github.repository == 'NVIDIA/cccl' &&
-        (
-          needs.build-workflow.result == 'failure' ||
-          needs.ci.result == 'failure' ||
-          needs.bench-results.result == 'failure'
-        )
+        (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
       }}
     needs:
       - build-workflow
-      - ci
+      - dispatch-groups-linux-two-stage
+      - dispatch-groups-windows-two-stage
+      - dispatch-groups-linux-standalone
+      - dispatch-groups-windows-standalone
+      - verify-devcontainers
+      - docs-build
+      - test-cpu-import
+      - dispatch-bench
+      - dispatch-sass-diff
+      - sass-results
       - bench-results
     permissions:
       actions: read
