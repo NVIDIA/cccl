@@ -18,11 +18,14 @@
 #include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/algorithm>
+#include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/numeric>
+#include <cuda/std/type_traits>
 
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +46,42 @@ struct custom_policy_selector
   }
 };
 
+// Compares the result of a deterministic (RFA) sum with an accurate host sum (Neumaier sum in double precision).
+// The tolerance is the RFA error bound, not a percentage of the result, because the result can be near zero.
+// See Theorem 6.11 (Eq. 6.25) of Demmel, Ahrens, Nguyen, "Efficient Reproducible Floating Point Summation and BLAS".
+template <typename T>
+void require_deterministic_sum(const c2h::host_vector<T>& h_input, const c2h::device_vector<T>& d_output, T init = T{})
+{
+  // Must match `cub::detail::rfa::ReproducibleFloatingAccumulator`
+  constexpr int bin_width = cuda::std::is_same_v<T, double> ? 40 : 13;
+  constexpr int fold      = 3;
+
+  double sum          = static_cast<double>(init);
+  double compensation = 0.0;
+  double max_abs      = cuda::std::abs(sum);
+  for (const T value : h_input)
+  {
+    const double x = static_cast<double>(value);
+    const double t = sum + x;
+    compensation += cuda::std::abs(sum) >= cuda::std::abs(x) ? (sum - t) + x : (x - t) + sum;
+    sum     = t;
+    max_abs = (cuda::std::max) (max_abs, cuda::std::abs(x));
+  }
+  const double expected = sum + compensation;
+
+  const double num_items = static_cast<double>(h_input.size() + 1);
+  const double epsilon   = static_cast<double>(cuda::std::numeric_limits<T>::epsilon()) / 2;
+  const double conversion = 7 * epsilon / (1 - 6 * cuda::std::sqrt(epsilon));
+  const double binning    = num_items
+                       * (cuda::std::max) (cuda::std::ldexp(max_abs, bin_width * (1 - fold)),
+                                           static_cast<double>(cuda::std::numeric_limits<T>::min()) / 4);
+  const double tolerance = (1 + conversion) * binning + (conversion + epsilon) * cuda::std::abs(expected);
+
+  const double output = static_cast<double>(static_cast<T>(d_output[0]));
+  CAPTURE(expected, output, tolerance, h_input.size());
+  REQUIRE(cuda::std::abs(output - expected) <= tolerance);
+}
+
 CUB_TEST("Deterministic Device reduce works with float and double on gpu",
          "[reduce][deterministic]",
          CUB_SMALL,
@@ -62,14 +101,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu",
     cub::DeviceReduce::Reduce(d_input_ptr, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
   REQUIRE(error == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-
-  c2h::host_vector<type> h_expected(1);
-  // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
-  // with the device RFA result.
-  h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.02});
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output);
 }
 
 template <typename FType, typename Iter>
@@ -176,12 +209,9 @@ CUB_TEST("Deterministic Device reduce works with float and double and is determi
     cub::DeviceReduce::Reduce(d_input.begin(), d_output_p2.begin(), num_items, cuda::std::plus<type>{}, type{}, env2);
   REQUIRE(error2 == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-  c2h::host_vector<type> h_expected(1);
-  h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-
-  // device RFA result should be approximately equal to host result
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output_p1, type{0.05});
+  // device RFA result should match the host result
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output_p1);
 
   // Both device RFA results should be strictly equal, as RFA is deterministic
   REQUIRE(d_output_p1 == d_output_p2);
@@ -208,16 +238,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
       cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
     REQUIRE(error == cudaSuccess);
 
-    c2h::host_vector<type> h_input = d_input;
-
-    c2h::host_vector<type> h_expected(1);
-    // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
-    // with the device RFA result.
-    // NOTE: `cuda::std::reduce` is not equivalent
-    h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-    const c2h::host_vector<type> h_output = d_output;
-
-    REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
+    const c2h::host_vector<type> h_input = d_input;
+    require_deterministic_sum(h_input, d_output);
   }
 
   SECTION("constant iterator")
@@ -299,14 +321,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
     cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, init_value, env);
   REQUIRE(error == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-  c2h::host_vector<type> h_expected(1);
-  // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
-  // with the device RFA result.
-  // NOTE: `cuda::std::reduce` is not equivalent
-  h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), init_value, cuda::std::plus<type>());
-
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output, init_value);
 }
 
 using test_types =
