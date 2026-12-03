@@ -62,7 +62,7 @@ template <class Key>
 struct matches_find
 {
   const Key* results{};
-  int num_present{};
+  int num_present = 0;
   Key sentinel{};
   int select_every  = 1;
   int select_offset = 0;
