@@ -13,6 +13,10 @@
 //  the result of the limb-typed scalar, or for a product that of the promoted pair
 //  where the compiler does not know the value; any other gives the promoted pair's.
 //
+//  add_scaled(x, y, m), x + m * y for a multiplier whose products are exact, has
+//  at every level the bits of the addition of x and the pair (m * y.hi, m * y.lo):
+//  those of x + y for m == 1, of x - y for m == -1, and x for m == 0.
+//
 //===----------------------------------------------------------------------===//
 
 // UNSUPPORTED: force-tile
@@ -24,6 +28,7 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #include "test_macros.h"
 
@@ -554,6 +559,80 @@ TEST_HOST_DEVICE_FUNC void test_literal_scalars()
   }
 }
 
+// add_scaled takes two pairs of one type and a multiplier that one limb holds exactly by its
+// type: the limb type, a float next to a double limb, an integer no wider than a significand.
+template <typename X, typename Y, typename M>
+using add_scaled_t =
+  decltype(cuda::add_scaled(cuda::std::declval<X>(), cuda::std::declval<Y>(), cuda::std::declval<M>()));
+template <typename X, typename Y, typename M, typename = void>
+inline constexpr bool has_add_scaled = false;
+template <typename X, typename Y, typename M>
+inline constexpr bool has_add_scaled<X, Y, M, cuda::std::void_t<add_scaled_t<X, Y, M>>> = true;
+
+static_assert(has_add_scaled<cuda::fp32mp2, cuda::fp32mp2, float>);
+static_assert(has_add_scaled<cuda::fp64mp2, cuda::fp64mp2, double>);
+static_assert(has_add_scaled<cuda::fp64mp2, cuda::fp64mp2, float>);
+static_assert(has_add_scaled<cuda::fp32mp2, cuda::fp32mp2, cuda::std::int16_t>);
+static_assert(has_add_scaled<cuda::fp64mp2, cuda::fp64mp2, cuda::std::int32_t>);
+static_assert(!has_add_scaled<cuda::fp32mp2, cuda::fp32mp2, double>);
+static_assert(!has_add_scaled<cuda::fp32mp2, cuda::fp32mp2, cuda::std::int32_t>);
+static_assert(!has_add_scaled<cuda::fp32mp2, cuda::fp32mp2, cuda::fp32mp2>);
+// The pairs are of one type: neither the level nor the limb differs.
+static_assert(!has_add_scaled<cuda::fp32mp2, cuda::fp32mp2_low, float>);
+static_assert(!has_add_scaled<cuda::fp64mp2, cuda::fp32mp2, float>);
+static_assert(!has_add_scaled<float, float, float>);
+
+// x + m * y: at every level the bits of the addition of x and the exactly scaled y, in the
+// form that names the level and in the one that takes it from the type.
+template <typename P>
+TEST_HOST_DEVICE_FUNC void test_add_scaled()
+{
+  using T   = decltype(P{}.hi());
+  using acc = cuda::fpmp2_accuracy;
+  static_assert(cuda::std::is_same_v<decltype(cuda::add_scaled(P{}, P{}, T(1))), P>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::add_scaled<acc::low>(P{}, P{}, T(1))), P>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::add_scaled<acc::high>(P{}, P{}, T(1))), P>);
+  static_assert(noexcept(cuda::add_scaled(P{}, P{}, T(1))));
+  static_assert(noexcept(cuda::add_scaled<acc::mid>(P{}, P{}, T(1))));
+
+  generator<T> gen{8086};
+  const T multipliers[] = {T(0), T(1), T(-1), T(2), T(-2), T(0.5), T(-0.25), T(1024), T(0x1.0p-10)};
+  for (int i = 0; i < 192; ++i)
+  {
+    T xh, xl, yh, yl;
+    gen.pair(i % 3, xh, xl);
+    gen.pair(i % 3, yh, yl);
+    const P x(xh, xl);
+    const P y(yh, yl);
+    for (const T m : multipliers)
+    {
+      const P scaled(m * yh, m * yl);
+      assert(same(cuda::add_scaled(x, y, m), x + scaled));
+      assert(same(cuda::add_scaled<acc::low>(x, y, m), cuda::add<acc::low>(x, scaled)));
+      assert(same(cuda::add_scaled<acc::mid>(x, y, m), cuda::add<acc::mid>(x, scaled)));
+      assert(same(cuda::add_scaled<acc::high>(x, y, m), cuda::add<acc::high>(x, scaled)));
+    }
+    // The addition, the subtraction, and a term left out: x is normalized, so the levels
+    // that renormalize return it as it is.
+    assert(same(cuda::add_scaled(x, y, T(1)), x + y));
+    assert(same(cuda::add_scaled(x, y, T(-1)), x - y));
+    assert(same(cuda::add_scaled(x, y, T(0)), x));
+    // A multiplier of another type that one limb holds.
+    assert(same(cuda::add_scaled(x, y, cuda::std::int16_t{-2}), cuda::add_scaled(x, y, T(-2))));
+    assert(same(cuda::add_scaled(x, y, 0.5f), cuda::add_scaled(x, y, T(0.5))));
+    // A multiplier that is no power of two, on a y of 12 bits, short enough for an exact product.
+    const T few = gen.sign() * cuda::std::ldexp(static_cast<T>(1 + static_cast<int>(gen.uniform() * 4095.0)), -6);
+    assert(same(cuda::add_scaled(x, P(few), T(3)), x + P(T(3) * few)));
+  }
+
+  // A zero multiplier leaves out a finite term only, and operands that are not finite are
+  // not reported, whatever the multiplier: the result is not finite, as that of + is.
+  const T inf = cuda::std::numeric_limits<T>::infinity();
+  assert(cuda::std::isnan(cuda::add_scaled(P(T(1)), P(inf), T(0)).hi()));
+  assert(!cuda::std::isfinite(cuda::add_scaled(P(inf), P(T(0.1)), T(3)).hi()));
+  assert(!cuda::std::isfinite((P(inf) + P(T(0.1))).hi()));
+}
+
 template <typename P>
 TEST_HOST_DEVICE_FUNC void test_type()
 {
@@ -563,6 +642,7 @@ TEST_HOST_DEVICE_FUNC void test_type()
   test_accuracy_selecting<P>();
   test_wide_scalars<P>();
   test_literal_scalars<P>();
+  test_add_scaled<P>();
 }
 
 TEST_HOST_DEVICE_FUNC void test()

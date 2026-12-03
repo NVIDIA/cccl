@@ -58,8 +58,10 @@
         * Conversion: Safe conversion from/to double, float, int32_t, uint32_t, int64_t, uint64_t.
         * Normalization: Ensures the two-float representation maintains strict ordering and non-overlapping components.
         * Basic Arithmetic: Addition, subtraction, multiplication, negation, and division for double-float.
-        * Accuracy-Explicit Arithmetic: Free functions add<m>, sub<m>, mul<m>, div<m>, fma<m>, mad<m>
-          that override the arithmetic method for a single operation without changing the type.
+        * Accuracy-Explicit Arithmetic: Free functions add<m>, sub<m>, add_scaled<m>, mul<m>, div<m>, fma<m>,
+          mad<m> that override the arithmetic method for a single operation without changing the type.
+        * Scaled Addition: add_scaled(x, y, k) is x + k * y at the cost of x + y, for a multiplier k of 0, +-1
+          or another power of two; a multiplier known only at run time can stand for a branch.
         * Advanced: Square root, reciprocal square root, fused multiply-add (FMA), multiply-add (MAD).
         * Utility: Renormalization, error-aware summation and multiplication with or without FMA.
         * Error-Free Transformations: two_sum, fast_two_sum, two_prod, two_sum_scaled and fast_two_fma take
@@ -127,6 +129,8 @@
     - Accuracy-explicit free functions:
         * add<fpmp2_accuracy::m>(x, y) : Addition with explicit accuracy override
         * sub<fpmp2_accuracy::m>(x, y) : Subtraction with explicit accuracy override
+        * add_scaled<fpmp2_accuracy::m>(x, y, k) : x + k * y with explicit accuracy override, for an exact
+          k * y (k of 0, +-1 or another power of two); add_scaled(x, y, k) takes the accuracy of the type
         * mul<fpmp2_accuracy::m>(x, y) : Multiplication with explicit accuracy override
         * div<fpmp2_accuracy::m>(x, y) : Division with explicit accuracy override
         * fma<fpmp2_accuracy::m>(x, y, z) : Fused multiply-add with explicit accuracy override
@@ -1440,6 +1444,10 @@ private:
  * arithmetic" is the same disjoint-categories trick used by the operator
  * overloads above, so one symmetric template suffices to cover both
  * argument orders without ambiguity against the strict form.
+ *
+ * add_scaled(x, y, k), x + k * y for an exact k * y, has no operator to
+ * override. It comes with the level spelled out and without, at the
+ * level of the operands, as fma and mad do.
  *********************************************************************/
 
 // Trait: detect any specialization of fpmp2<FpType, met>.
@@ -1723,6 +1731,54 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
     }
     return sub<_Acc>(mp2(__x), mp2(__y));
   }
+}
+
+//! @brief Adds a pair and a multiple of another, <tt>x + m * y</tt>, at the cost of <tt>x + y</tt>.
+//!
+//! The addition of the level @c _Acc with the multiplier folded into its operations, so that the product is never
+//! formed. The result is that of adding @c __x and the pair <tt>(m * y.hi(), m * y.lo())</tt> at that level, bit
+//! for bit: with a multiplier of 1 it is <tt>x + y</tt>, with -1 it is <tt>x - y</tt>, and with 0 it is @c __x for
+//! a finite @c __y, renormalized unless the level is low. A multiplier known only at run time can stand for a
+//! branch.
+//!
+//! @tparam _Acc The accuracy level of the addition, whatever the level of the operands
+//! @param __x The pair added to
+//! @param __y The pair multiplied, of the type of @c __x
+//! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
+//! @return <tt>x + m * y</tt>, a pair of the type of @c __x
+//! @pre <tt>m * y.hi()</tt> and <tt>m * y.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+_CCCL_TEMPLATE(fpmp2_accuracy _Acc, typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
+_CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+add_scaled(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y, const _Mp __m) noexcept
+{
+  const _FpType __scale = static_cast<_FpType>(__m);
+  _CCCL_ASSERT(::cuda::__fpmp_two_sum_scaled_precondition(__x.hi(), __y.hi(), __scale)
+                 && ::cuda::__fpmp_two_sum_scaled_precondition(__x.lo(), __y.lo(), __scale),
+               "cuda::add_scaled: m * y must be exact, as it is for m = 0, +-1 or another power of two");
+  _FpType __rhi;
+  _FpType __rlo;
+  ::cuda::__fpmp2_add_scaled<_Acc>(__x.hi(), __x.lo(), __y.hi(), __y.lo(), __scale, &__rhi, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
+}
+
+//! @brief Adds a pair and a multiple of another, <tt>x + m * y</tt>, at the accuracy level of the pair type.
+//!
+//! As the form that names the level, with the level of the operands: that of @c operator+ on them.
+//!
+//! @param __x The pair added to
+//! @param __y The pair multiplied, of the type of @c __x
+//! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
+//! @return <tt>x + m * y</tt>, a pair of the type of @c __x
+//! @pre <tt>m * y.hi()</tt> and <tt>m * y.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+_CCCL_TEMPLATE(typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
+_CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+add_scaled(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y, const _Mp __m) noexcept
+{
+  return ::cuda::add_scaled<_TypeAcc>(__x, __y, __m);
 }
 
 template <fpmp2_accuracy _Acc, typename _FpType, fpmp2_accuracy _TypeAcc>

@@ -13,7 +13,7 @@
 //  and exact where the error fits one limb). fast_two_sum equals two_sum wherever its
 //  precondition holds, subnormal operands included, two_sum_scaled equals two_sum of a
 //  and the exact m * b, and the low addition built from it has the bits of operator+
-//  of the low type.
+//  of the low type and of cuda::add_scaled.
 //
 //  The lit tests are compiled with the CCCL assertions on, so every call below also
 //  passes the precondition check of its function; the eft_*.runfail.cpp tests cover
@@ -398,10 +398,10 @@ TEST_HOST_DEVICE_FUNC void check_two_sum_scaled(T a, T b, T m)
   assert(error.n == 0);
 }
 
-// The accumulation two_sum_scaled is meant for: x + m * y at low accuracy, the multiplier
-// in the place of a branch.
+// The accumulation two_sum_scaled is meant for, written out: x + m * y at low accuracy, the
+// multiplier in the place of a branch. cuda::add_scaled is the library's form of it.
 template <typename P, typename T>
-TEST_HOST_DEVICE_FUNC P add_scaled(const P& x, const P& y, T m)
+TEST_HOST_DEVICE_FUNC P low_add_scaled(const P& x, const P& y, T m)
 {
   auto t = cuda::two_sum_scaled(x.hi(), y.hi(), m);
   return P(t.hi(), t.lo() + cuda::std::fma(y.lo(), m, x.lo()));
@@ -437,10 +437,14 @@ TEST_HOST_DEVICE_FUNC void test_two_sum_scaled()
       // for m == -1 and of the addition of 2 * y for m == 2, and x itself for m == 0.
       low x(a, gen.value(regime, ea - generator<T>::digits, ea - generator<T>::digits));
       low y(b, gen.value(regime, eb - generator<T>::digits, eb - generator<T>::digits));
-      assert(same(add_scaled(x, y, T(1)), x + y));
-      assert(same(add_scaled(x, y, T(-1)), x - y));
-      assert(same(add_scaled(x, y, T(2)), x + low(T(2) * y.hi(), T(2) * y.lo())));
-      assert(same(add_scaled(x, y, T(0)), x));
+      assert(same(low_add_scaled(x, y, T(1)), x + y));
+      assert(same(low_add_scaled(x, y, T(-1)), x - y));
+      assert(same(low_add_scaled(x, y, T(2)), x + low(T(2) * y.hi(), T(2) * y.lo())));
+      assert(same(low_add_scaled(x, y, T(0)), x));
+      for (T m : multipliers)
+      {
+        assert(same(low_add_scaled(x, y, m), cuda::add_scaled(x, y, m)));
+      }
     }
   }
 }

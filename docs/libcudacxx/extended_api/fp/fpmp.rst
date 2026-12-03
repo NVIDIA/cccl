@@ -185,7 +185,8 @@ accuracy-explicit functions:
 
     ffloat r = cuda::add<cuda::fpmp2_accuracy::high>(a, b);   // this one step at high
 
-``add``, ``sub``, ``mul``, ``div``, ``fma`` and ``mad`` all take the level this way. The result
+``add``, ``sub``, ``mul``, ``div``, ``fma``, ``mad`` and
+:ref:`add_scaled <libcudacxx-extended-api-fp-fpmp-add-scaled>` all take the level this way. The result
 type is the operand type, so nothing else in the expression changes — useful where a low-accuracy
 type carries a whole kernel but one step, typically an argument reduction, needs more. These call
 the underlying scalar API on the ``(hi, lo)`` pairs directly rather than instantiating a second
@@ -220,7 +221,7 @@ an ``fpmp2`` argument because taking the operand as-is is an exact match while r
 ``double`` overload would cost a user-defined conversion.
 
 The one case where the choice is not free is the accuracy-selecting ``add``, ``sub``, ``mul``,
-``div`` and ``fma``, called with their template argument spelled out. Under C++17,
+``div``, ``fma`` and ``add_scaled``, called with their template argument spelled out. Under C++17,
 ``add<fpmp2_accuracy::high>(a, b)`` unqualified does not compile: ordinary lookup has to find the
 name for the ``<`` to parse as a template argument list rather than as less-than, and ADL does not
 help. C++20 lifted that, so the unqualified form works there. Qualifying them is therefore what
@@ -377,6 +378,32 @@ the product takes 6 instructions instead of 8 at ``mid`` and 9 at ``high``, and 
 below ``2u²`` where the product with the converted ``c`` reaches ``3u²``; the quotient is the same
 value, one instruction cheaper. The :ref:`error bounds <libcudacxx-extended-api-fp-fpmp-error-bounds>`
 page lists each case.
+
+.. _libcudacxx-extended-api-fp-fpmp-add-scaled:
+
+``add_scaled(x, y, m)`` is ``x + m * y`` for a multiplier ``m`` whose products with the limbs of
+``y`` are exact, which they are for 0, ±1 or any other power of two. It is the addition of the
+level with the multiplier folded into its operations, so the product is never formed and the call
+costs what ``x + y`` costs: 8, 11 and 20 instructions at ``low``, ``mid`` and ``high``, where
+``x + y * m`` takes 11, 17 and 26. The result has the bits of the addition of ``x`` and the scaled
+pair: those of ``x + y`` for ``m == 1``, those of ``x - y`` for ``m == -1``, and ``x`` itself for
+``m == 0``, renormalized unless the level is ``low``. A multiplier known only at run time can
+therefore stand for a branch — 1 for a term to add, 2 for one that counts twice, 0 for one to
+leave out — and the threads of a warp stay on one path:
+
+.. code-block:: cuda
+
+    cuda::fp32mp2_low acc = ..., term = ...;
+    float m = ...;                                                    // 0, 1 or 2, per thread
+
+    acc = cuda::add_scaled(acc, term, m);                             // at the level of the type
+    acc = cuda::add_scaled<cuda::fpmp2_accuracy::high>(acc, term, m); // this one step at high
+
+The multiplier is a scalar that one limb holds exactly by its type: the limb type, ``float`` next
+to an ``fp64mp2``, or an integer no wider than the limb's significand. A zero multiplier leaves
+out a finite term only, since ``0 * inf`` is NaN. The exactness of the products is an assumption,
+checked as those of the :ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>` are:
+in a build with the CCCL assertions on, and not otherwise.
 
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
 ``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
@@ -588,20 +615,10 @@ costs nothing.
 It is exact when ``m * b`` is, which holds for ``m`` of 0, ±1 or any other power of two. With
 ``m == 1`` the result is that of ``two_sum(a, b)`` to the bit, and with ``m == 0`` it is
 ``(a, 0)``. That makes a multiplier known only at run time free in an accumulation, where it
-can stand for a branch: 1 for a term to add, 2 for one that counts twice, 0 for one to leave
-out.
-
-.. code-block:: cuda
-
-    // x + m * y on pairs, without renormalization. With m == 1 the result has the bits of
-    // operator+ on fp32mp2_low; with m == 0 it is x.
-    cuda::fp32mp2_low add_scaled(cuda::fp32mp2_low x, cuda::fp32mp2_low y, float m)
-    {
-      const auto t = cuda::two_sum_scaled(x.hi(), y.hi(), m);
-      return cuda::fp32mp2_low(t.hi(), t.lo() + cuda::std::fma(y.lo(), m, x.lo()));
-    }
-
-A zero multiplier leaves out a finite term only: ``0 * inf`` is NaN, here as anywhere.
+can stand for a branch. The pair addition built on it is
+:ref:`add_scaled <libcudacxx-extended-api-fp-fpmp-add-scaled>`; ``two_sum_scaled`` is the step
+for code that builds its own. A zero multiplier leaves out a finite term only: ``0 * inf`` is
+NaN, here as anywhere.
 
 ``fast_two_fma`` adds a product to ``s`` in three operations, where a ``two_prod`` followed by
 a ``fast_two_sum`` takes five. It is the step of a sum of products. Its assumption is that

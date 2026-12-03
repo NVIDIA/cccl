@@ -1516,6 +1516,51 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_limb(
   *__res_lo = __lo;
 }
 
+// x + m * y for a scalar m whose products with the limbs of y are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two. The pair addition of each level, operation
+// for operation, with the multiplier folded into its 2Sums and, at low and mid, into the sum
+// of the low limbs: the product is never formed and costs nothing. The result is that of the
+// addition at that level for the operands x and (m * y_hi, m * y_lo), bit for bit. With
+// m == 1 that is x + y, with m == -1 it is x - y, and with m == 0 it is x, which mid and
+// high renormalize.
+template <fpmp2_accuracy _Acc, typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_scaled(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __y_hi,
+  const _FpType __y_lo,
+  const _FpType __m,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  _FpType __s_lo;
+  const _FpType __s_hi = ::cuda::__fpmp_two_sum_scaled(__x_hi, __y_hi, __m, &__s_lo);
+  if constexpr (_Acc == fpmp2_accuracy::high)
+  {
+    // As in __internal_nv_fpmp2_add_fpan: a second 2Sum for the low limbs, then two
+    // normalizations, each after one addition.
+    _FpType __t_lo;
+    const _FpType __t_hi = ::cuda::__fpmp_two_sum_scaled(__x_lo, __y_lo, __m, &__t_lo);
+    _FpType __v_lo;
+    const _FpType __v_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, ::cuda::__fpmp_add_rn(__s_lo, __t_hi), &__v_lo);
+    *__res_hi            = ::cuda::__fpmp_fast_two_sum(__v_hi, ::cuda::__fpmp_add_rn(__t_lo, __v_lo), __res_lo);
+  }
+  else
+  {
+    // As in __fpmp2_low_add and __fpmp2_add: the low limbs in one rounded sum.
+    const _FpType __lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_fma_rn(__y_lo, __m, __x_lo), __s_lo);
+    if constexpr (_Acc == fpmp2_accuracy::low)
+    {
+      *__res_hi = __s_hi;
+      *__res_lo = __lo;
+    }
+    else
+    {
+      *__res_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, __lo, __res_lo);
+    }
+  }
+}
+
 // x * c, 6 operations. With x_hi and c scaled into [1, 2), |x_lo * c + residual| < 4u, so
 // the one fma rounds by at most 2u^2: relative error below 2u^2 to first order. low skips
 // the renormalization; mid and high are the same code. (Algorithm 7 of Joldes, Muller &
