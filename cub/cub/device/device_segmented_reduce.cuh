@@ -79,8 +79,10 @@ CUB_NAMESPACE_BEGIN
 //! Usage Considerations
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! The accumulator type must satisfy ``cuda::is_trivially_copyable_v``. For ``Reduce``, the accumulatortype is the
+//! The accumulator type must satisfy ``cuda::is_trivially_copyable_v``. For ``Reduce``, the accumulator type is the
 //! result type of calling ``reduction_op`` with the initial value and an input value.
+//! The algorithm can copy accumulators bytewise. A bytewise copy bypasses copy constructors and copy assignment
+//! operators.
 //!
 //! @cdp_class{DeviceSegmentedReduce}
 //! @determinism{run_to_run}
