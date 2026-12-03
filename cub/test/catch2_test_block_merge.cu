@@ -54,8 +54,8 @@ inline constexpr int max_runs      = 32;
 inline constexpr int offset_stride = max_runs + 1;
 inline constexpr int reuse_count   = 2;
 
-// Keep the larger custom payload on the existing stability-test geometry so
-// both shared-memory buffers fit on supported devices.
+// Keep the larger custom payload on the existing stability-test geometry so both shared-memory buffers fit on supported
+// devices.
 template <typename T>
 using test_geometry =
   cuda::std::conditional_t<cuda::std::is_same_v<T, stable_key>, merge_geometry<64, 1, 1, 3>, geometry>;

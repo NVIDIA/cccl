@@ -36,25 +36,22 @@ CUB_NAMESPACE_BEGIN
 enum class BlockMergeAlgorithm
 {
   //! @rst
-  //! Merge between the input tile and a second shared-memory tile. Each merge
-  //! round uses one block barrier, and the final shared-memory result can be
-  //! consumed without an additional copy.
+  //! Merge between the input tile and a second shared-memory tile. Each merge round uses one block barrier, and the
+  //! final shared-memory result can be consumed without an additional copy.
   //!
-  //! This is the default strategy. It uses a second shared-memory tile instead
-  //! of staging intermediate results in registers. Its lower barrier count can
-  //! improve throughput when the extra shared memory does not reduce occupancy.
+  //! This is the default strategy. It uses a second shared-memory tile instead of staging intermediate results in
+  //! registers. Its lower barrier count can improve throughput when the extra shared memory does not reduce occupancy.
   //! @endrst
   PING_PONG,
 
   //! @rst
-  //! Stage each merge round in per-thread registers before writing back into the
-  //! single shared memory tile. Intermediate rounds use two block barriers to
-  //! separate reads from writes. The final round can return register output
-  //! directly; shared output requires a final write-back and synchronization.
-  //! No second shared-memory tile is allocated; TempStorage has one unused key slot.
+  //! Stage each merge round in per-thread registers before writing back into the single shared memory tile.
+  //! Intermediate rounds use two block barriers to separate reads from writes. The final round can return register
+  //! output directly; shared output requires a final write-back and synchronization. No second shared-memory tile is
+  //! allocated; TempStorage has one unused key slot.
   //!
-  //! This strategy is useful when shared memory limits occupancy or tile size.
-  //! It uses additional registers and barriers, which can reduce throughput.
+  //! This strategy is useful when shared memory limits occupancy or tile size. It uses additional registers and
+  //! barriers, which can reduce throughput.
   //! @endrst
   REGISTER_STAGED
 };
@@ -117,7 +114,6 @@ struct block_merge_layout
   [[nodiscard]] _CCCL_DEVICE_API static int effective_runs(const int runs)
   {
     _CCCL_ASSERT(runs >= 1 && runs <= 32, "Run count must be between 1 and 32");
-    _CCCL_ASSUME(runs >= 1 && runs <= 32);
 
     if (runs <= 2)
     {
@@ -170,10 +166,9 @@ struct block_merge_layout
     return block_merge_layout::pair_bounds(offsets, runs, lo, span);
   }
 
-  // Returns the merge window for a single thread, using log of the number of threads
-  // cooperating as an input. Merge windows are determined by forcing an odd IPT
-  // to minimize bank conflicts. Tail end of threads may receive less or 0 items
-  // to force this odd-alignment.
+  // Returns the merge window for a single thread, using log of the number of threads cooperating as an input. Merge
+  // windows are determined by forcing an odd IPT to minimize bank conflicts. Tail end of threads may receive less or 0
+  // items to force this odd-alignment.
   [[nodiscard]] _CCCL_DEVICE_API static block_merge_window
   pair_window(const int count, const int log_threads, const int lane)
   {
@@ -206,8 +201,8 @@ struct block_merge_layout
   }
 };
 
-// One serial merge cursor, shared by both strategies. The one-past-run refills are
-// readable because callers initialize a slack key after the tile's live prefix.
+// One serial merge cursor, shared by both strategies. The one-past-run refills are readable because callers initialize
+// a slack key after the tile's live prefix.
 template <typename KeyT, typename CompareOp>
 class block_merge_cursor
 {
@@ -258,8 +253,8 @@ public:
   }
 };
 
-// Supplies shared helpers without making the algorithm headers include this header.
-// Device-wide callers may opt into pair-warps scheduling for suitably balanced runs.
+// Supplies shared helpers without making the algorithm headers include this header. Device-wide callers may opt into
+// pair-warps scheduling for suitably balanced runs.
 template <typename KeyT, int BlockThreads, int ItemsPerThread, bool UseWarpPairs = false>
 struct block_merge_policy
 {
@@ -291,24 +286,20 @@ struct block_merge_policy
 
 //! @brief Cooperatively merges up to MaxRuns sorted runs already in shared memory.
 //!
-//! Precondition: keys[] must have an extra initialized key immediately after the valid
-//! input keys. Input runs are in consecutive ranges [offsets[r], offsets[r + 1]) of keys,
-//! similar to CSR format. For example, a two way merge of [0, 1, 4, 5] and [2, 3] is
-//! represented as keys = [0, 1, 4, 5, 2, 3, init] and offsets[0] = 0, offsets[1] = 4, and
-//! offsets[2] = 6, where init is an extra initialized key that is not part of the merged
-//! input. All threads must participate with identical pointers, offsets, run count, and
-//! comparator. The result is stable: equal keys from an earlier run precede equal keys
-//! from a later run.
+//! Precondition: keys[] must have an extra initialized key immediately after the valid input keys. Input runs are in
+//! consecutive ranges [offsets[r], offsets[r + 1]) of keys, similar to CSR format. For example, a two way merge of [0,
+//! 1, 4, 5] and [2, 3] is represented as keys = [0, 1, 4, 5, 2, 3, init] and offsets[0] = 0, offsets[1] = 4, and
+//! offsets[2] = 6, where init is an extra initialized key that is not part of the merged input. All threads must
+//! participate with identical pointers, offsets, run count, and comparator. The result is stable: equal keys from an
+//! earlier run precede equal keys from a later run.
 //!
 //! @rst
-//! The caller initializes the valid input keys and ``keys[offsets[num_runs]]``, then
-//! synchronizes the block. The input buffer has
-//! ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread + 1`` key slots. ``offsets`` has
-//! ``num_runs + 1`` nondecreasing entries, starts at zero, and ends at the valid key
-//! count. The valid key count must fit in the tile and ``1 <= num_runs <= MaxRuns``.
-//! Input keys are overwritten. Keys must be default-constructible, copyable, and
-//! comparable by a strict weak ordering. A block barrier is required before reusing the
-//! input or temporary storage after either output API.
+//! The caller initializes the valid input keys and ``keys[offsets[num_runs]]``, then synchronizes the block. The input
+//! buffer has ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread + 1`` key slots. ``offsets`` has ``num_runs + 1``
+//! nondecreasing entries, starts at zero, and ends at the valid key count. The valid key count must fit in the tile and
+//! ``1 <= num_runs <= MaxRuns``. Input keys are overwritten. Keys must be default-constructible, copyable, and
+//! comparable by a strict weak ordering. A block barrier is required before reusing the input or temporary storage
+//! after either output API.
 //!
 //! @endrst
 //!
