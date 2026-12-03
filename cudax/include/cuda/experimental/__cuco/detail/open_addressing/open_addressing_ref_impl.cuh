@@ -120,16 +120,16 @@ class __open_addressing_ref_impl
                 "ProbingScheme must inherit from ::cuda::experimental::cuco::detail::__probing_scheme_base");
 
 public:
-  using __key_type            = _Key; ///< Key type
-  using __probing_scheme_type = _ProbingScheme; ///< Type of probing scheme
-  using __hasher              = typename __probing_scheme_type::hasher; ///< Hash function type
-  using __storage_ref_type    = _StorageRef; ///< Type of storage ref
-  using __bucket_type         = typename __storage_ref_type::__bucket_type; ///< Bucket type
-  using __value_type          = typename __storage_ref_type::__value_type; ///< Storage element type
-  using __size_type           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
-  using __key_equal           = _KeyEqual; ///< Type of key equality binary callable
-  using __iterator            = typename __storage_ref_type::__iterator; ///< Slot iterator type
-  using __const_iterator      = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
+  using __key_type _CCCL_NODEBUG            = _Key; ///< Key type
+  using __probing_scheme_type _CCCL_NODEBUG = _ProbingScheme; ///< Type of probing scheme
+  using __hasher _CCCL_NODEBUG              = typename __probing_scheme_type::hasher; ///< Hash function type
+  using __storage_ref_type _CCCL_NODEBUG    = _StorageRef; ///< Type of storage ref
+  using __bucket_type _CCCL_NODEBUG         = typename __storage_ref_type::__bucket_type; ///< Bucket type
+  using __value_type _CCCL_NODEBUG          = typename __storage_ref_type::__value_type; ///< Storage element type
+  using __size_type _CCCL_NODEBUG           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
+  using __key_equal _CCCL_NODEBUG           = _KeyEqual; ///< Type of key equality binary callable
+  using __iterator _CCCL_NODEBUG            = typename __storage_ref_type::__iterator; ///< Slot iterator type
+  using __const_iterator _CCCL_NODEBUG = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
 
   static constexpr auto __cg_size      = __probing_scheme_type::cg_size; ///< Cooperative group size
   static constexpr auto __bucket_size  = __storage_ref_type::__bucket_size; ///< Bucket size
@@ -328,7 +328,7 @@ public:
     const auto __num_slots = capacity();
 
     // Use raw aligned storage because Clang rejects a directly declared __shared__ barrier
-    using __barrier_type = ::cuda::barrier<::cuda::thread_scope_block>;
+    using __barrier_type _CCCL_NODEBUG = ::cuda::barrier<::cuda::thread_scope_block>;
     __shared__ ::cuda::std::aligned_storage_t<sizeof(__barrier_type), alignof(__barrier_type)> __barrier_storage;
     auto* const __barrier = reinterpret_cast<__barrier_type*>(&__barrier_storage);
 
@@ -1110,7 +1110,7 @@ public:
   {
     if constexpr (__has_payload && !::cuda::std::is_same_v<_Value, __value_type>)
     {
-      using mapped_type = decltype(empty_value_sentinel());
+      using mapped_type _CCCL_NODEBUG = decltype(empty_value_sentinel());
       if constexpr (detail::__is_pair_like_v<_Value>)
       {
         return ::cuda::std::pair{::cuda::std::get<0>(__value), mapped_type{::cuda::std::get<1>(__value)}};
@@ -1157,7 +1157,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   packed_cas(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using packed_type =
+    using packed_type _CCCL_NODEBUG =
       ::cuda::std::__make_nbit_uint_t<sizeof(__value_type) * ::cuda::std::numeric_limits<unsigned char>::digits>;
 
     auto* const __slot_ptr      = reinterpret_cast<packed_type*>(__address);
@@ -1196,7 +1196,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   back_to_back_cas(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using mapped_type = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
+    using mapped_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
 
     auto __expected_key     = __expected.first;
     auto __expected_payload = empty_value_sentinel();
@@ -1247,7 +1247,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr __insert_result
   cas_dependent_write(__value_type* __address, __value_type __expected, _Value __desired) noexcept
   {
-    using mapped_type = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
+    using mapped_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
 
     auto __expected_key = __expected.first;
     const auto success =
