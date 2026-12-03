@@ -256,8 +256,9 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_conve
       num_items = 0;
     }
   }
-  const Element& fill_value = ::cuda::std::forward<Value>(value);
-  const auto cast_result    = cuda::overflow_cast<std::size_t>(num_items);
+  const Element& fill_value       = ::cuda::std::forward<Value>(value);
+  const auto normalized_num_items = +num_items; // operator+ normalizes values from short integral types to int
+  const auto cast_result          = cuda::overflow_cast<std::size_t>(normalized_num_items);
   _CCCL_ASSERT(!cast_result.overflow, "Requested number of items is not representable by std::size_t");
   const auto n_elems = cast_result.value;
   auto result        = ::c2h::make_host_buffer<Element>(stream, device, n_elems, cuda::no_init);
