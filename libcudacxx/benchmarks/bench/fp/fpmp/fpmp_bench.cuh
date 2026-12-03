@@ -401,11 +401,11 @@ namespace nvbench
 template <class Tag>
 struct type_strings<fpmp_test::op<Tag>>
 {
-  static std::string input_string()
+  _CCCL_HOST_API static std::string input_string()
   {
     return fpmp_test::op<Tag>::name;
   }
-  static std::string description()
+  _CCCL_HOST_API static std::string description()
   {
     return std::string("cuda::") + fpmp_test::op<Tag>::name;
   }

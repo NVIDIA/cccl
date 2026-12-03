@@ -373,7 +373,8 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
     }
     return;
   }
-  const double rel = static_cast<double>(ref::fabs(result - reference) / ref::fabs(reference));
+  const R rel_wide = ref::fabs(result - reference) / ref::fabs(reference);
+  const double rel = static_cast<double>(rel_wide);
   if (worst == nullptr)
   {
     atomicMax(acc, static_cast<unsigned long long>(__double_as_longlong(rel)));

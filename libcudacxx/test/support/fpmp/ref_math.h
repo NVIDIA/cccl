@@ -44,7 +44,7 @@
 // FPMP_REF_API: where the reference functions run, which is where the sweep evaluates them: on
 // the device, or on the host in the validation build (fp_ref_check.cu), which has no device
 // binary128 and no kernels
-#if defined(FPMP_SWEEP_FP128_HOST)
+#ifdef FPMP_SWEEP_FP128_HOST
 #  include <quadmath.h>
 #  define FPMP_REF_API   _CCCL_HOST_API
 #  define FPMP_REF_Q(fn) fn##q
@@ -56,9 +56,7 @@
 #  define FPMP_REF_Q(fn) __nv_fp128_##fn
 #endif
 
-namespace fpmp_test
-{
-namespace ref
+namespace fpmp_test::ref
 {
 // ---- double: the CUDA double math library, on the device, where the sweep evaluates it (its
 // rhypot has no host counterpart) ---------------------------------------------------------------
@@ -228,7 +226,7 @@ FPMP_REF_Q1(rint, FPMP_REF_Q(rint)(a))
 FPMP_REF_Q1(nearbyint, FPMP_REF_Q(rint)(a)) // the sweep never changes the rounding mode
 FPMP_REF_Q2(fmod, FPMP_REF_Q(fmod)(a, b))
 FPMP_REF_Q2(remainder, FPMP_REF_Q(remainder)(a, b))
-#  if defined(FPMP_SWEEP_FP128_HOST)
+#  ifdef FPMP_SWEEP_FP128_HOST
 FPMP_REF_Q1(exp10, powq(quad{10}, a)) // libquadmath has no exp10q; the host side only validates
 #  else
 FPMP_REF_Q1(exp10, __nv_fp128_exp10(a))
@@ -556,7 +554,6 @@ inline constexpr int newton_steps = 3;
 #  undef FPMP_REF_Q1
 #  undef FPMP_REF_Q2
 #endif // FPMP_SWEEP_FP128_REFERENCE
-} // namespace ref
-} // namespace fpmp_test
+} // namespace fpmp_test::ref
 
 #endif // SUPPORT_FPMP_REF_MATH_H

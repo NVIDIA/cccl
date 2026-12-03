@@ -357,12 +357,12 @@ using ops_fp64mp2_pair =
 // through double on every path
 using ops_fp64mp2_binary64 = type_list<op_atan2, op_rcbrt, op_sinpi, op_cospi>;
 
-#if defined(CCCL_FPMP_FP128_MATH_FALLBACK)
+#ifdef CCCL_FPMP_FP128_MATH_FALLBACK
 inline constexpr bool fp64mp2_math_quad = CCCL_FPMP_FP128_MATH_FALLBACK == 1;
 #else
 inline constexpr bool fp64mp2_math_quad = _CCCL_FPMP_FP128_DEVICE_OPS == 1;
 #endif
-#if defined(_CCCL_FPMP_CUDA_FP128_INTRINSICS)
+#ifdef _CCCL_FPMP_CUDA_FP128_INTRINSICS
 inline constexpr bool fp64mp2_math_binary128 = fp64mp2_math_quad;
 #else
 inline constexpr bool fp64mp2_math_binary128 = false;
