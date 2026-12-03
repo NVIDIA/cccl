@@ -27,8 +27,10 @@ comparison.
 
 An entry that lists `paths` in `ci/matrix.yaml` also needs the PR to change one of
 them, files or directories ending in `/`: `ci-workflow-pull-request.yml` passes
-`parse_matrix.py` the list of changed files (`git diff --name-only` of the same two
-refs that `inspect_changes.py` reads) and the entry is dropped when none is listed.
+`parse_matrix.py` the list of the files that the PR itself changed (`git diff
+--name-only` from the merge base with the base branch, as `inspect_changes.py` takes
+it, so what the base branch changed since the PR branched off does not count) and
+the entry is dropped when none is listed.
 The fpmp benchmarks use it: a compiler, CUB, Thrust or general libcu++ change moves
 their SASS too (over half of the functions of an executable are CUB kernels that
 come with nvbench), and none of that is a change to the fp component that the

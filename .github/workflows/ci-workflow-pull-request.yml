@@ -123,6 +123,7 @@ jobs:
         id: build-sass-matrix
         env:
           BASE_SHA: ${{ steps.export-pr-info.outputs.base_sha }}
+          MERGE_BASE_SHA: ${{ steps.export-pr-info.outputs.merge_base_sha }}
         run: |
           set -u
 
@@ -158,9 +159,11 @@ jobs:
           )
 
           # The entries that list `paths` are kept only when the PR changes one of them. The list
-          # is the one inspect_changes.py read, from the same two refs.
+          # is the PR's own changes, taken from the merge base as inspect_changes.py takes them
+          # and as the comparison itself is. A diff from the tip of the base branch would also
+          # list what the base branch changed since the PR branched off it.
           changed_files="${RUNNER_TEMP}/sass-changed-files.txt"
-          git diff --name-only "${BASE_SHA}" "${GITHUB_SHA}" > "${changed_files}"
+          git diff --name-only "${MERGE_BASE_SHA}" "${GITHUB_SHA}" > "${changed_files}"
 
           sass_matrix_json="$(
             ./ci/sass/parse_matrix.py "ci/matrix.yaml" \
