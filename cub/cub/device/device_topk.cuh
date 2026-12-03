@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 #  if _CCCL_COMPILER(NVRTC)
@@ -16,7 +16,7 @@
 #  endif // _CCCL_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,11 +25,13 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_topk.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/output_ordering.h>
@@ -37,6 +39,7 @@
 #include <cuda/__execution/tie_break.h>
 #include <cuda/__execution/tune.h>
 #include <cuda/__functional/call_or.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -125,7 +128,7 @@ CUB_RUNTIME_FUNCTION cudaError_t dispatch_topk(
   using policy_selector_t =
     policy_selector_from_tuning_env_t<tuning_env_t, topk::topk_policy, default_policy_selector_t>;
 
-  return topk::dispatch<SelectDirection>(
+  return _CUB::detail::topk::dispatch<SelectDirection>(
     d_temp_storage,
     temp_storage_bytes,
     d_keys_in,
@@ -158,7 +161,7 @@ CUB_RUNTIME_FUNCTION cudaError_t dispatch_topk_hub(
   NumOutItemsT k,
   const EnvT& env)
 {
-  return dispatch_topk<SelectDirection>(
+  return _CUB::detail::dispatch_topk<SelectDirection>(
     d_temp_storage,
     temp_storage_bytes,
     d_keys_in,
@@ -329,7 +332,7 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceTopK::MaxPairs");
 
-    return detail::dispatch_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::max>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -436,9 +439,9 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceTopK::MaxPairs");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::max>(
           storage,
           bytes,
           d_keys_in,
@@ -578,7 +581,7 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::max>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -702,9 +705,9 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::max>(
           storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, k, decomposer, env);
       });
   }
@@ -807,7 +810,7 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceTopK::MinPairs");
 
-    return detail::dispatch_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::min>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -914,9 +917,9 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceTopK::MinPairs");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::min>(
           storage,
           bytes,
           d_keys_in,
@@ -1056,7 +1059,7 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::min>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -1180,9 +1183,9 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::min>(
           storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, k, decomposer, env);
       });
   }
@@ -1268,7 +1271,7 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceTopK::MaxKeys");
 
-    return detail::dispatch_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::max>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -1358,9 +1361,9 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceTopK::MaxKeys");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::max>(
           storage,
           bytes,
           d_keys_in,
@@ -1483,7 +1486,7 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::max>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -1590,9 +1593,9 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::max>(
           storage,
           bytes,
           d_keys_in,
@@ -1687,7 +1690,7 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceTopK::MinKeys");
 
-    return detail::dispatch_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::min>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -1777,9 +1780,9 @@ struct DeviceTopK
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceTopK::MinKeys");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::min>(
           storage,
           bytes,
           d_keys_in,
@@ -1902,7 +1905,7 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_topk<detail::topk::select::min>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -2009,9 +2012,9 @@ struct DeviceTopK
                   "Custom decomposers are not supported for fundamental types; "
                   "use the non-decomposer API overload instead");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&]([[maybe_unused]] auto tuning, void* storage, size_t& bytes, [[maybe_unused]] auto stream) {
-        return detail::dispatch_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_topk<detail::topk::select::min>(
           storage,
           bytes,
           d_keys_in,

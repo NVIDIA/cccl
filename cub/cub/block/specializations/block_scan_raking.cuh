@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,6 +25,7 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
 #include <cub/thread/thread_scan.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/warp/warp_scan.cuh>
 
@@ -119,10 +120,10 @@ struct BlockScanRaking
    *   Prefix to seed reduction with
    */
   template <int ITERATION, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   GuardedReduce(T* raking_ptr, ScanOp scan_op, T raking_partial, constant_t<ITERATION> /*iteration*/)
   {
-    if ((BlockRakingLayout::UNGUARDED) || (((linear_tid * SEGMENT_LENGTH) + ITERATION) < BLOCK_THREADS))
+    if (BlockRakingLayout::UNGUARDED || (((linear_tid * SEGMENT_LENGTH) + ITERATION) < BLOCK_THREADS))
     {
       T addend       = raking_ptr[ITERATION];
       raking_partial = scan_op(raking_partial, addend);
@@ -144,7 +145,7 @@ struct BlockScanRaking
    *   Prefix to seed reduction with
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   GuardedReduce(T* /*raking_ptr*/, ScanOp /*scan_op*/, T raking_partial, constant_t<SEGMENT_LENGTH> /*iteration*/)
   {
     return raking_partial;
@@ -160,7 +161,7 @@ struct BlockScanRaking
    *   [in] Input array
    */
   template <int ITERATION>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void CopySegment(T* out, T* in, constant_t<ITERATION> /*iteration*/)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void CopySegment(T* out, T* in, constant_t<ITERATION> /*iteration*/)
   {
     out[ITERATION] = in[ITERATION];
     CopySegment(out, in, constant_v<ITERATION + 1>);
@@ -175,11 +176,12 @@ struct BlockScanRaking
    * @param[in] in
    *   Input array
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void CopySegment(T* /*out*/, T* /*in*/, constant_t<SEGMENT_LENGTH> /*iteration*/) {}
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void CopySegment(T* /*out*/, T* /*in*/, constant_t<SEGMENT_LENGTH> /*iteration*/)
+  {}
 
   /// Performs upsweep raking reduction, returning the aggregate
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Upsweep(ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Upsweep(ScanOp scan_op)
   {
     T* smem_raking_ptr = BlockRakingLayout::RakingPtr(temp_storage.raking_grid, linear_tid);
 
@@ -193,7 +195,7 @@ struct BlockScanRaking
 
   /// Performs exclusive downsweep raking scan
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveDownsweep(ScanOp scan_op, T raking_partial, bool apply_prefix = true)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveDownsweep(ScanOp scan_op, T raking_partial, bool apply_prefix = true)
   {
     T* smem_raking_ptr = BlockRakingLayout::RakingPtr(temp_storage.raking_grid, linear_tid);
 
@@ -203,7 +205,7 @@ struct BlockScanRaking
       CopySegment(cached_segment, smem_raking_ptr, constant_v<0>);
     }
 
-    detail::ThreadScanExclusive(cached_segment, cached_segment, scan_op, raking_partial, apply_prefix);
+    _CUB::detail::ThreadScanExclusive(cached_segment, cached_segment, scan_op, raking_partial, apply_prefix);
 
     // Write data back to smem
     CopySegment(smem_raking_ptr, cached_segment, constant_v<0>);
@@ -211,7 +213,7 @@ struct BlockScanRaking
 
   /// Performs inclusive downsweep raking scan
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveDownsweep(ScanOp scan_op, T raking_partial, bool apply_prefix = true)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveDownsweep(ScanOp scan_op, T raking_partial, bool apply_prefix = true)
   {
     T* smem_raking_ptr = BlockRakingLayout::RakingPtr(temp_storage.raking_grid, linear_tid);
 
@@ -221,7 +223,7 @@ struct BlockScanRaking
       CopySegment(cached_segment, smem_raking_ptr, constant_v<0>);
     }
 
-    detail::ThreadScanInclusive(cached_segment, cached_segment, scan_op, raking_partial, apply_prefix);
+    _CUB::detail::ThreadScanInclusive(cached_segment, cached_segment, scan_op, raking_partial, apply_prefix);
 
     // Write data back to smem
     CopySegment(smem_raking_ptr, cached_segment, constant_v<0>);
@@ -232,9 +234,9 @@ struct BlockScanRaking
   //---------------------------------------------------------------------
 
   /// Constructor
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockScanRaking(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockScanRaking(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //---------------------------------------------------------------------
@@ -256,7 +258,7 @@ struct BlockScanRaking
    *   Binary scan operator
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op)
   {
     if (WARP_SYNCHRONOUS)
     {
@@ -267,7 +269,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -309,7 +311,7 @@ struct BlockScanRaking
    *   Binary scan operator
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, const T& initial_value, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, const T& initial_value, ScanOp scan_op)
   {
     if (WARP_SYNCHRONOUS)
     {
@@ -320,7 +322,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -366,7 +368,7 @@ struct BlockScanRaking
    *   Threadblock-wide aggregate reduction of input items
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
   {
     if (WARP_SYNCHRONOUS)
     {
@@ -377,7 +379,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -433,7 +435,7 @@ struct BlockScanRaking
    *   Threadblock-wide aggregate reduction of input items
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T input, T& output, const T& initial_value, ScanOp scan_op, T& block_aggregate)
   {
     if (WARP_SYNCHRONOUS)
@@ -445,7 +447,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -502,7 +504,7 @@ struct BlockScanRaking
    *   block-wide prefix to be applied to all inputs.
    */
   template <typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T input, T& output, ScanOp scan_op, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     if (WARP_SYNCHRONOUS)
@@ -526,7 +528,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -539,7 +541,8 @@ struct BlockScanRaking
         T upsweep_partial = Upsweep(scan_op);
 
         // Warp-synchronous scan
-        T exclusive_partial, block_aggregate;
+        T exclusive_partial;
+        T block_aggregate;
         warp_scan.ExclusiveScan(upsweep_partial, exclusive_partial, scan_op, block_aggregate);
 
         // Obtain block-wide prefix in lane0, then broadcast to other lanes
@@ -582,7 +585,7 @@ struct BlockScanRaking
    *   Binary scan operator
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op)
   {
     if (WARP_SYNCHRONOUS)
     {
@@ -593,7 +596,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -636,7 +639,7 @@ struct BlockScanRaking
    *   Threadblock-wide aggregate reduction of input items
    */
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
   {
     if (WARP_SYNCHRONOUS)
     {
@@ -647,7 +650,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -704,7 +707,7 @@ struct BlockScanRaking
    *   block-wide prefix to be applied to all inputs.
    */
   template <typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T input, T& output, ScanOp scan_op, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     if (WARP_SYNCHRONOUS)
@@ -725,7 +728,7 @@ struct BlockScanRaking
     {
       // Place thread partial into shared memory raking grid
       T* placement_ptr = BlockRakingLayout::PlacementPtr(temp_storage.raking_grid, linear_tid);
-      detail::uninitialized_copy_single(placement_ptr, input);
+      _CUB::detail::uninitialized_copy_single(placement_ptr, input);
 
       __syncthreads();
 
@@ -738,7 +741,8 @@ struct BlockScanRaking
         T upsweep_partial = Upsweep(scan_op);
 
         // Warp-synchronous scan
-        T exclusive_partial, block_aggregate;
+        T exclusive_partial;
+        T block_aggregate;
         warp_scan.ExclusiveScan(upsweep_partial, exclusive_partial, scan_op, block_aggregate);
 
         // Obtain block-wide prefix in lane0, then broadcast to other lanes

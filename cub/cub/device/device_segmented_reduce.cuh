@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 #  if _CCCL_COMPILER(NVRTC)
@@ -17,7 +17,7 @@
 #  endif // _CCCL_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,6 +26,7 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -35,6 +36,7 @@
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
 #include <cub/iterator/arg_index_input_iterator.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
@@ -46,6 +48,7 @@
 #include <cuda/__functional/maximum.h>
 #include <cuda/__functional/minimum.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/std/__execution/env.h>
@@ -152,13 +155,13 @@ private:
     if constexpr (::cuda::std::is_integral_v<offset_t>)
     {
       using accum_t =
-        decltype(detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
+        decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
           static_cast<OverrideAccumT*>(nullptr)));
       using default_policy_selector_t =
         detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, ReductionOpT>;
       using policy_selector_t =
         detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
-      return detail::segmented_reduce::dispatch<OverrideAccumT, offset_t>(
+      return _CUB::detail::segmented_reduce::dispatch<OverrideAccumT, offset_t>(
         d_temp_storage,
         temp_storage_bytes,
         d_in,
@@ -195,13 +198,13 @@ private:
     TuningEnvT)
   {
     using accum_t =
-      decltype(detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
+      decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
         static_cast<OverrideAccumT*>(nullptr)));
     using default_policy_selector_t =
       detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
-    return detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
+    return _CUB::detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
       d_temp_storage,
       temp_storage_bytes,
       d_in,
@@ -247,11 +250,11 @@ private:
       detail::segmented_reduce::generate_idx_value<InputIteratorT, output_value_t>(d_in, segment_size));
 
     constexpr bool is_min = ::cuda::std::is_same_v<ReductionOpT, cub::detail::arg_min>;
-    auto sentinel =
-      is_min ? ::cuda::std::numeric_limits<input_value_t>::max() : ::cuda::std::numeric_limits<input_value_t>::lowest();
+    auto sentinel         = is_min ? (::cuda::std::numeric_limits<input_value_t>::max)()
+                                   : ::cuda::std::numeric_limits<input_value_t>::lowest();
     const init_value_t initial_value{accum_t(1, sentinel)};
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
         return select_tuning_and_dispatch_fixed_size<accum_t>(
           storage,
@@ -271,7 +274,7 @@ private:
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t fixed_size_arg_single_phase(
     InputIteratorT d_in, OutputIteratorT d_out, ::cuda::std::int64_t num_segments, int segment_size, const EnvT& env)
   {
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&](auto /* tuning */, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t /* stream */) {
         return fixed_size_arg_two_phase<ReductionOpT>(
           d_temp_storage, temp_storage_bytes, d_in, d_out, num_segments, segment_size, env);
@@ -302,7 +305,7 @@ private:
     static_assert(is_supported_determinism_v<EnvT>,
                   "gpu_to_gpu determinism is not supported for device segmented reductions ");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
         return select_tuning_and_dispatch_variable_size<OverrideAccumT, OverrideOffsetT>(
           storage,
@@ -338,7 +341,7 @@ private:
     InitValueT initial_value,
     const EnvT& env)
   {
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&](auto /* tuning */, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t /* stream */) {
         return variable_size_two_phase<OverrideAccumT, OverrideOffsetT>(
           d_temp_storage,
@@ -378,7 +381,7 @@ private:
     // integral constant or larger integral types
     using offset_t = int;
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
         return select_tuning_and_dispatch_fixed_size<OverrideAccumT>(
           storage,
@@ -410,7 +413,7 @@ private:
     InitValueT initial_value,
     const EnvT& env)
   {
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       env, [&](auto /* tuning */, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t /* stream */) {
         return fixed_size_two_phase<OverrideAccumT>(
           d_temp_storage, temp_storage_bytes, d_in, d_out, num_segments, segment_size, reduction_op, initial_value, env);
@@ -1351,7 +1354,7 @@ public:
       d_begin_offsets,
       d_end_offsets,
       ::cuda::minimum<>{},
-      ::cuda::std::numeric_limits<init_value_t>::max(),
+      (::cuda::std::numeric_limits<init_value_t>::max)(),
       env);
   }
 
@@ -1459,7 +1462,7 @@ public:
       d_begin_offsets,
       d_end_offsets,
       op_t{},
-      ::cuda::std::numeric_limits<init_value_t>::max(),
+      (::cuda::std::numeric_limits<init_value_t>::max)(),
       env);
   }
 
@@ -1537,7 +1540,7 @@ public:
       num_segments,
       segment_size,
       ::cuda::minimum<>{},
-      ::cuda::std::numeric_limits<input_t>::max(),
+      (::cuda::std::numeric_limits<input_t>::max)(),
       env);
   }
 
@@ -1623,7 +1626,7 @@ public:
       num_segments,
       static_cast<offset_t>(segment_size),
       op_t{},
-      ::cuda::std::numeric_limits<input_t>::max(),
+      (::cuda::std::numeric_limits<input_t>::max)(),
       env);
   }
 
@@ -1756,7 +1759,7 @@ public:
     using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
-    const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::max())};
+    const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
 
     return variable_size_two_phase<OverrideAccumT, OverrideOffsetT>(
       d_temp_storage,
@@ -1888,7 +1891,7 @@ public:
     using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
-    const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::max())};
+    const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
 
     return variable_size_single_phase<OverrideAccumT, OverrideOffsetT>(
       d_indexed_in, d_out, num_segments, d_begin_offsets, d_end_offsets, cub::ArgMin{}, initial_value, env);

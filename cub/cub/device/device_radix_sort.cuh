@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 #  if _CCCL_COMPILER(NVRTC)
@@ -17,7 +17,7 @@
 #  endif // _CCCL_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,14 +26,17 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_radix_sort.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_runs_on.cuh>
 
 #include <cuda/__execution/require.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__memory/pointer_traits.h>
@@ -160,9 +163,8 @@ inline constexpr bool __can_use_radix_sort =
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! All algorithms in DeviceRadixSort that accept an environment can be tuned by passing a custom
-//! :ref:`policy selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::RadixSortPolicy`, as shown in the
-//! example below:
+//! All algorithms in DeviceRadixSort can be tuned by passing a custom :ref:`policy selector <cub-policy-selectors>`
+//! that returns a :cpp:struct:`cub::RadixSortPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_env_api.cu
 //!      :language: c++
@@ -206,7 +208,7 @@ private:
     using default_policy_selector_t = detail::radix_sort::policy_selector_from_types<KeyT, ValueT, OffsetT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, RadixSortPolicy, default_policy_selector_t>;
-    return detail::radix_sort::dispatch<Order>(
+    return _CUB::detail::radix_sort::dispatch<Order>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys,
@@ -310,7 +312,7 @@ private:
   }
 
   // Name reported for NVTX ranges
-  _CCCL_HOST_DEVICE static constexpr auto GetName() -> const char*
+  _CCCL_HOST_DEVICE_API static constexpr auto GetName() -> const char*
   {
     return "cub::DeviceRadixSort";
   }
@@ -456,7 +458,7 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -577,7 +579,7 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
@@ -721,7 +723,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -833,7 +835,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
@@ -968,7 +970,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -1068,7 +1070,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
@@ -1219,7 +1221,7 @@ public:
 
     constexpr bool is_overwrite_okay = true;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -1326,7 +1328,7 @@ public:
 
     using offset_t = detail::choose_offset_t<NumItemsT>;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
@@ -1461,7 +1463,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -1545,7 +1547,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
@@ -1682,7 +1684,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -1775,7 +1777,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
@@ -1920,7 +1922,7 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2041,7 +2043,7 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
@@ -2185,7 +2187,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2323,7 +2325,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2476,7 +2478,7 @@ public:
 
     constexpr bool is_overwrite_okay = true;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2583,7 +2585,7 @@ public:
 
     using offset_t = detail::choose_offset_t<NumItemsT>;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
@@ -2718,7 +2720,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2858,7 +2860,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -2931,7 +2933,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
@@ -3008,7 +3010,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
@@ -3079,7 +3081,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
@@ -3145,7 +3147,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
@@ -3278,7 +3280,7 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -3383,7 +3385,7 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
@@ -3515,7 +3517,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -3599,7 +3601,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
@@ -3722,7 +3724,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -3795,7 +3797,7 @@ public:
   SortKeys(const KeyT* d_keys_in, KeyT* d_keys_out, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
@@ -3931,7 +3933,7 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -4037,7 +4039,7 @@ public:
 
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
@@ -4159,7 +4161,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -4221,7 +4223,7 @@ public:
   SortKeys(DoubleBuffer<KeyT>& d_keys, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         DoubleBuffer<NullType> d_values;
         return radix_sort_with_decomposer<SortOrder::Ascending>(
@@ -4346,7 +4348,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -4417,7 +4419,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         DoubleBuffer<NullType> d_values;
         return radix_sort_with_decomposer<SortOrder::Ascending>(
@@ -4545,7 +4547,7 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -4650,7 +4652,7 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
@@ -4782,7 +4784,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -4905,7 +4907,7 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -5043,7 +5045,7 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -5149,7 +5151,7 @@ public:
 
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
@@ -5271,7 +5273,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -5398,7 +5400,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       d_temp_storage,
       temp_storage_bytes,
       env,
@@ -5465,7 +5467,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
@@ -5531,7 +5533,7 @@ public:
     const KeyT* d_keys_in, KeyT* d_keys_out, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
@@ -5594,7 +5596,7 @@ public:
   SortKeysDescending(DoubleBuffer<KeyT>& d_keys, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         DoubleBuffer<NullType> d_values;
         return radix_sort_with_decomposer<SortOrder::Descending>(
@@ -5657,7 +5659,7 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env_and_runs_on(
+    return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         DoubleBuffer<NullType> d_values;
         return radix_sort_with_decomposer<SortOrder::Descending>(

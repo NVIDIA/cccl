@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,6 +18,7 @@
 #include <cub/block/block_load.cuh>
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_double_buffer.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -34,6 +35,7 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_store.cuh>
@@ -77,7 +79,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN cudaError_t device_segmented_sort_c
   device_double_buffer<ValueT> d_values_double_buffer,
   BeginOffsetIteratorT d_begin_offsets,
   EndOffsetIteratorT d_end_offsets,
-  local_segment_index_t* group_sizes,
+  const local_segment_index_t* group_sizes,
   local_segment_index_t* large_and_medium_segments_indices,
   local_segment_index_t* small_segments_indices,
   cudaStream_t stream,
@@ -121,7 +123,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN cudaError_t device_segmented_sort_c
     }
 
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -174,7 +176,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN cudaError_t device_segmented_sort_c
     }
 
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -225,7 +227,7 @@ __launch_bounds__(1) _CCCL_KERNEL_ATTRIBUTES void DeviceSegmentedSortContinuatio
   //
   // Due to (4, 5), we can't pass the user-provided stream in the continuation.
   // Due to (1, 2, 3) it's safe to pass the main stream.
-  [[maybe_unused]] const auto error = CubDebug(detail::segmented_sort::device_segmented_sort_continuation(
+  [[maybe_unused]] const auto error = CubDebug(_CUB::detail::segmented_sort::device_segmented_sort_continuation(
     large_kernel,
     small_kernel,
     num_segments,
@@ -457,7 +459,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
   template <typename ActivePolicyT>
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t Invoke(ActivePolicyT policy = {})
   {
-    auto wrapped_policy = detail::segmented_sort::MakeSegmentedSortPolicyWrapper(policy);
+    auto wrapped_policy = _CUB::detail::segmented_sort::MakeSegmentedSortPolicyWrapper(policy);
 
     CUB_DETAIL_STATIC_ISH_ASSERT(wrapped_policy.LargeSegmentLoadModifier() != CacheLoadModifier::LOAD_LDG,
                                  "The memory consistency model does not apply to texture accesses");
@@ -517,9 +519,9 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
     if (partition_segments)
     {
       constexpr auto num_segments_per_invocation_limit =
-        static_cast<global_segment_offset_t>(::cuda::std::numeric_limits<int>::max());
-      auto const max_num_segments_per_invocation = static_cast<global_segment_offset_t>(
-        (::cuda::std::min) (static_cast<global_segment_offset_t>(num_segments), num_segments_per_invocation_limit));
+        static_cast<global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
+      auto const max_num_segments_per_invocation =
+        static_cast<global_segment_offset_t>((::cuda::std::min) (num_segments, num_segments_per_invocation_limit));
 
       large_and_medium_segments_indices.grow(max_num_segments_per_invocation);
       small_segments_indices.grow(max_num_segments_per_invocation);
@@ -530,7 +532,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
       // We call partition through dispatch instead of device because c.parallel needs to be able to call the kernel.
       // This approach propagates the type erasure to partition.
       using ChooseOffsetT                = detail::choose_signed_offset<global_segment_offset_t>;
-      using PartitionOffsetT             = typename ChooseOffsetT::type;
+      using PartitionOffsetT             = ChooseOffsetT::type;
       using DispatchThreeWayPartitionIfT = cub::detail::three_way_partition::dispatch_three_way_partition_if<
         THRUST_NS_QUALIFIER::counting_iterator<local_segment_index_t>,
         decltype(large_and_medium_segments_indices.get()),
@@ -643,15 +645,15 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
      */
     detail::device_double_buffer<KeyT> d_keys_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : keys_allocation.get(),
-      (is_overwrite_okay)   ? d_keys.Current()
-      : (is_num_passes_odd) ? keys_allocation.get()
-                            : d_keys.Alternate());
+      (is_overwrite_okay) ? d_keys.Current()
+      : is_num_passes_odd ? keys_allocation.get()
+                          : d_keys.Alternate());
 
     detail::device_double_buffer<ValueT> d_values_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : values_allocation.get(),
-      (is_overwrite_okay)   ? d_values.Current()
-      : (is_num_passes_odd) ? values_allocation.get()
-                            : d_values.Alternate());
+      (is_overwrite_okay) ? d_values.Current()
+      : is_num_passes_odd ? values_allocation.get()
+                          : d_values.Alternate());
 
     cudaError_t error;
     if (partition_segments)
@@ -777,11 +779,10 @@ private:
     WrappedPolicyT wrapped_policy)
   {
     constexpr global_segment_offset_t num_segments_per_invocation_limit =
-      static_cast<global_segment_offset_t>(::cuda::std::numeric_limits<int>::max());
+      static_cast<global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
 
     // We repeatedly invoke the partitioning and sorting kernels until all segments are processed.
-    const global_segment_offset_t num_invocations =
-      ::cuda::ceil_div(static_cast<global_segment_offset_t>(num_segments), num_segments_per_invocation_limit);
+    const global_segment_offset_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation_limit);
     for (global_segment_offset_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
     {
       const global_segment_offset_t current_seg_offset = invocation_index * num_segments_per_invocation_limit;
@@ -805,7 +806,7 @@ private:
       // We call partition through dispatch instead of device because c.parallel needs to be able to call the kernel.
       // This approach propagates the type erasure to partition.
       using ChooseOffsetT                = detail::choose_signed_offset<global_segment_offset_t>;
-      using PartitionOffsetT             = typename ChooseOffsetT::type;
+      using PartitionOffsetT             = ChooseOffsetT::type;
       using DispatchThreeWayPartitionIfT = cub::detail::three_way_partition::dispatch_three_way_partition_if<
         THRUST_NS_QUALIFIER::counting_iterator<local_segment_index_t>,
         decltype(large_and_medium_segments_indices.get()),
@@ -886,7 +887,7 @@ private:
       return error;                                                                     \
     }                                                                                   \
                                                                                         \
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))                   \
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))             \
     {                                                                                   \
       return error;                                                                     \
     }
@@ -906,12 +907,12 @@ private:
             return error;
           }
 
-          if (const auto error = CubDebug(SyncStream(stream)))
+          if (const auto error = CubDebug(_CUB::SyncStream(stream)))
           {
             return error;
           }
 
-          if (const auto error = detail::segmented_sort::device_segmented_sort_continuation(
+          if (const auto error = _CUB::detail::segmented_sort::device_segmented_sort_continuation(
                 large_kernel,
                 small_kernel,
                 current_num_segments,
@@ -989,7 +990,7 @@ private:
     }
 
     // Sync the stream if specified to flush runtime errors
-    return CubDebug(detail::DebugSyncStream(stream));
+    return CubDebug(_CUB::detail::DebugSyncStream(stream));
   }
 };
 
@@ -1033,10 +1034,9 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
   GetFinalOutputOp&& get_final_output)
 {
   constexpr auto num_segments_per_invocation_limit =
-    static_cast<global_segment_offset_t>(::cuda::std::numeric_limits<int>::max());
+    static_cast<global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
 
-  const global_segment_offset_t num_invocations =
-    ::cuda::ceil_div(static_cast<global_segment_offset_t>(num_segments), num_segments_per_invocation_limit);
+  const global_segment_offset_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation_limit);
   for (global_segment_offset_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
   {
     const global_segment_offset_t current_seg_offset = invocation_index * num_segments_per_invocation_limit;
@@ -1062,7 +1062,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
       return error;
     }
 
-    if (const auto error = three_way_partition::dispatch(
+    if (const auto error = _CUB::detail::three_way_partition::dispatch(
           device_partition_temp_storage.get(),
           three_way_partition_temp_storage_bytes,
           THRUST_NS_QUALIFIER::counting_iterator<local_segment_index_t>(0),
@@ -1116,7 +1116,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
       {
         return error;
       }
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -1138,12 +1138,12 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
           return error;
         }
 
-        if (const auto error = CubDebug(SyncStream(stream)))
+        if (const auto error = CubDebug(_CUB::SyncStream(stream)))
         {
           return error;
         }
 
-        if (const auto error = detail::segmented_sort::device_segmented_sort_continuation(
+        if (const auto error = _CUB::detail::segmented_sort::device_segmented_sort_continuation(
               large_kernel,
               small_kernel,
               current_num_segments,
@@ -1252,7 +1252,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
   {
     return error;
   }
-  if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+  if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
     return error;
   }
@@ -1335,12 +1335,13 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  return detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) -> cudaError_t {
-    check_policy<keys_only>(policy_getter); // MSVC fails to evaluate static_asserts inside this lambda, so move them to
-                                            // a function
+  return _CUB::detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) -> cudaError_t {
+    _CUB::detail::segmented_sort::check_policy<keys_only>(policy_getter); // MSVC fails to evaluate static_asserts
+                                                                          // inside this lambda, so move them to a
+                                                                          // function
     CUB_DETAIL_CONSTEXPR_ISH const SegmentedSortPolicy active_policy = policy_getter();
 
-    detail::log_dispatch("DeviceSegmentedSort", cc, active_policy);
+    _CUB::detail::log_dispatch("DeviceSegmentedSort", cc, active_policy);
 
     const int radix_bits = active_policy.large_segment.radix_bits;
 
@@ -1384,9 +1385,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     if (partition_segments)
     {
       constexpr auto num_segments_per_invocation_limit =
-        static_cast<global_segment_offset_t>(::cuda::std::numeric_limits<int>::max());
-      auto const max_num_segments_per_invocation = static_cast<global_segment_offset_t>(
-        (::cuda::std::min) (static_cast<global_segment_offset_t>(num_segments), num_segments_per_invocation_limit));
+        static_cast<global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
+      auto const max_num_segments_per_invocation =
+        static_cast<global_segment_offset_t>((::cuda::std::min) (num_segments, num_segments_per_invocation_limit));
 
       large_and_medium_segments_indices.grow(max_num_segments_per_invocation);
       small_segments_indices.grow(max_num_segments_per_invocation);
@@ -1405,7 +1406,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
         return error;
       }
 
-      three_way_partition::dispatch(
+      _CUB::detail::three_way_partition::dispatch(
         nullptr,
         three_way_partition_temp_storage_bytes,
         THRUST_NS_QUALIFIER::counting_iterator<local_segment_index_t>(0),
@@ -1487,14 +1488,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     device_double_buffer<KeyT> d_keys_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : keys_allocation.get(),
-      (is_overwrite_okay)   ? d_keys.Current()
-      : (is_num_passes_odd) ? keys_allocation.get()
-                            : d_keys.Alternate());
+      is_overwrite_okay   ? d_keys.Current()
+      : is_num_passes_odd ? keys_allocation.get()
+                          : d_keys.Alternate());
     device_double_buffer<ValueT> d_values_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : values_allocation.get(),
-      (is_overwrite_okay)   ? d_values.Current()
-      : (is_num_passes_odd) ? values_allocation.get()
-                            : d_values.Alternate());
+      is_overwrite_okay   ? d_values.Current()
+      : is_num_passes_odd ? values_allocation.get()
+                          : d_values.Alternate());
 
     const auto segmented_sort_fallback_kernel = kernel_source.SegmentedSortFallbackKernel();
     const auto segmented_sort_kernel_small    = kernel_source.SegmentedSortKernelSmall();
@@ -1502,7 +1503,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     if (partition_segments)
     {
-      if (const auto error = sort_with_partitioning(
+      if (const auto error = _CUB::detail::segmented_sort::sort_with_partitioning(
             segmented_sort_kernel_large,
             segmented_sort_kernel_small,
             num_segments,
@@ -1533,7 +1534,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     }
     else
     {
-      if (const auto error = sort_without_partitioning(
+      if (const auto error = _CUB::detail::segmented_sort::sort_without_partitioning(
             segmented_sort_fallback_kernel,
             num_segments,
             d_begin_offsets,

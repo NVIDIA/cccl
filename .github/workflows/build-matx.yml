@@ -105,8 +105,6 @@ jobs:
           # conversion diagnostic, which MatX's -Werror otherwise promotes to an error.
           .devcontainer/launch.sh \
             --docker \
-            --cuda 13.4 \
-            --host gcc14 \
             --cuda-ext \
             --env "AWS_ROLE_ARN=" \
             --env "PARALLEL_LEVEL=$(nproc)" \
