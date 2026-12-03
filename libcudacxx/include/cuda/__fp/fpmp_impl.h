@@ -943,18 +943,21 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x) noexc
 // quotient would keep the error of the seed. A dividend below 2^-915 takes the correctly
 // rounded reciprocal instead; from 2^-915 on no residual of the kernel reaches below 2^-1074.
 // The low division needs no such step, as its seed is within about an ulp, and the high
-// division scales a small dividend up first.
+// division scales a small dividend up first. The two tests share one branch, so that the
+// kernel holds the correctly rounded reciprocal once.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x, [[maybe_unused]] double __a) noexcept
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
     ({
       const uint32_t __e = static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__a) >> 32) & 0x7FF00000U;
-      if (__e < (108U << 20))
+      if (__e < (108U << 20) || ::cuda::__fpmp_rcp_is_edge(__x))
       {
         return ::__drcp_rn(__x);
       }
-      return ::cuda::__fpmp_div_seed(__x);
+      double __r;
+      asm("rcp.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+      return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(-__x, __r, 1.0), __r);
     }),
     (return 1.0 / __x;))
 }
