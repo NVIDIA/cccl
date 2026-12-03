@@ -94,7 +94,8 @@ _CCCL_FORCEINLINE unsigned int BFE(UnsignedBits source, unsigned int bit_start, 
 /**
  * Warp synchronous shfl_up
  */
-_CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
+//! Deprecated [Since 3.7]
+CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::shfl_sync_up()") _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
 SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
 {
   asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
@@ -106,7 +107,8 @@ SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_m
 /**
  * Warp synchronous shfl_down
  */
-_CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
+//! Deprecated [Since 3.7]
+CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::shfl_sync_down()") _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
 SHFL_DOWN_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
 {
   asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
