@@ -218,7 +218,7 @@ jobs:
             core.info(`Found ${jobs.length} jobs. SASS approval job: ${job?.id ?? "none"}.`);
             if (job) core.info(`Job ${job.id}: status=${job.status}, conclusion=${job.conclusion}.`);
 
-            if (!job || job.status !== "completed") {
+            if (job && job.status !== "completed") {
               core.info("The SASS approval job is not ready. Ask the reviewer to comment again.");
 
               await github.rest.issues.createComment({
@@ -235,16 +235,18 @@ jobs:
               return;
             }
 
-            if (job.conclusion !== "failure") {
+            if (job && job.conclusion !== "failure") {
               core.info("The SASS approval job does not need a rerun.");
               return;
             }
 
-            core.setOutput("job_id", job.id);
+            // A job that has not started reads the approval when it runs. A failed job needs a rerun.
+            core.setOutput("record", true);
+            if (job) core.setOutput("job_id", job.id);
 
       - name: Find the report and record approval
         id: approval
-        if: steps.job.outputs.job_id != ''
+        if: steps.job.outputs.record == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHA: ${{ steps.request.outputs.sha }}
@@ -333,7 +335,7 @@ jobs:
           overwrite: true
 
       - name: Rerun the SASS approval job
-        if: steps.approval.outputs.accepted == 'true'
+        if: steps.approval.outputs.accepted == 'true' && steps.job.outputs.job_id != ''
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           JOB_ID: ${{ steps.job.outputs.job_id }}
