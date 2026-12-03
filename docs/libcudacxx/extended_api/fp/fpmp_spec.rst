@@ -2984,7 +2984,7 @@ other     14
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 2.4u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3066,7 +3066,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 2.4u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3147,7 +3147,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 2.4u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3228,7 +3228,7 @@ other     28
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 5.7u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.7u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3307,7 +3307,7 @@ other     20
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 4.7u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.7u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3386,7 +3386,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 4.5u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.5u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3465,7 +3465,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 5.1u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.1u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3543,7 +3543,7 @@ other     52
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 5.3u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.3u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3622,7 +3622,7 @@ other     227
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 2.8u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.8u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3701,7 +3701,7 @@ other     230
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 2.9u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3780,7 +3780,7 @@ other     229
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 6.9u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 6.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4008,7 +4008,7 @@ other     9
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 3.8u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 3.8u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4085,7 +4085,7 @@ other     10
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 4.2u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.2u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4163,7 +4163,7 @@ other     6
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 1.9u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4260,7 +4260,7 @@ other     46
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; against MPFR it is within 3.4u² of the result (u = 2⁻⁵³) wherever both limbs of the result are normal numbers.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 3.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 

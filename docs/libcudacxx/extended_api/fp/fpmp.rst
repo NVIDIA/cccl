@@ -518,8 +518,8 @@ carries more significand than a float pair holds.
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. The exponentials, logarithms and trigonometric functions listed in the table have
 double-double implementations of their own: the kernels of ``fp32mp2`` with ``double`` limbs,
-accurate to a few ``u²`` (``u = 2⁻⁵³``) on the host and the device alike wherever both limbs of
-the result are normal numbers. The other functions
+measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
+alike, for results whose two limbs are normal numbers. The other functions
 need a binary128 backend to be evaluated in, and whether one is active is decided per
 compilation pass rather than by an option:
 
