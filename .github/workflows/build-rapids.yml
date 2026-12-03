@@ -90,28 +90,26 @@ jobs:
           #! /usr/bin/env bash
           set -eo pipefail
 
+          export CMAKE_CUDA_COMPILER_LAUNCHER="$HOME/cccl/ci/util/trace_nvcc.sh"
           ulimit -n $(ulimit -Hn)
 
           declare -a failures
 
-          _summarize_compile_time_traces() {
-            local output="/compile-time-reports/${RAPIDS_ENABLE_TESTS}"
-            # The EXIT trap must not overwrite a partial report after summarization fails.
-            if test ! -f "$output/summary.json"; then
-              # Project names can refer to subprojects or aliases, so scan the mounted repositories.
-              PYTHONPATH="${HOME}/cccl${PYTHONPATH:+:$PYTHONPATH}" \
-                python3 -m ci.compile_time.summarize_third_party \
-                  --project rapids --phase "$RAPIDS_ENABLE_TESTS" \
-                  --trace-dir "${HOME}/cccl/ci/rapids/.repos" --source-root "$HOME" \
-                  --output "$output" --delete-traces
-            fi
-          }
+          # Both passes reuse the object directories. Move each completed trace to
+          # its pass directory before the next build can replace it.
+          _save_phase_traces() (
+            cd "$HOME/cccl/ci/rapids/.repos" || exit 1
+            dest="$HOME/cccl/build/rapids-traces/$RAPIDS_ENABLE_TESTS"
+            find . -type f -name '*.o.json.zst' -print0 | while IFS= read -r -d '' trace; do
+              mkdir -p "$dest/${trace%/*}" && mv -- "$trace" "$dest/$trace" || exit 1
+            done
+          )
 
           _print_err_exit_msg() {
             local code=$?
             if test $code -ne 0; then
               if test -n "${RAPIDS_ENABLE_TESTS:-}"; then
-                _summarize_compile_time_traces || code=1
+                _save_phase_traces || code=1
               fi
               echo "::error:: Failures: ${failures[*]}"
               echo -e "::group::️❗ \e[1;31mInstructions to Reproduce CI Failure Locally\e[0m"
@@ -150,8 +148,11 @@ jobs:
               fi
               sccache --show-adv-stats
             done
-            # Summarize and remove each pass's traces before the next pass can overwrite them.
-            _summarize_compile_time_traces
+            _save_phase_traces
+            if [[ ! -d "$HOME/cccl/build/rapids-traces/$RAPIDS_ENABLE_TESTS" ]]; then
+              echo "::error::No NVCC traces collected for RAPIDS tests $RAPIDS_ENABLE_TESTS"
+              exit 1
+            fi
           done
 
           EOF
@@ -178,7 +179,6 @@ jobs:
 
           # Trace actual NVCC compilations, with bounded local parallelism instead of sccache.
           # Serialize device images to avoid CUDA 13.3 time-trace temporary-file races.
-          mkdir -p "$RUNNER_TEMP/compile-time-reports"
           .devcontainer/launch.sh \
             --docker \
             --cuda ${{matrix.cuda}} \
@@ -203,27 +203,14 @@ jobs:
               )" https://token.rapids.nvidia.com/gh/token/exchange \
             | jq -r '.token')" \
             --env "DISABLE_SCCACHE=1" \
-            --env "CMAKE_CUDA_COMPILER_LAUNCHER=" \
-            --env "NVCC_APPEND_FLAGS=${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--fdevice-time-trace=- --threads=1" \
+            --env "NVCC_APPEND_FLAGS=${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--threads=1" \
             --env "PARALLEL_LEVEL=$(nproc --ignore=1)" \
             --volume "$RUNNER_TEMP/ci.sh:/ci.sh" \
-            --volume "$RUNNER_TEMP/compile-time-reports:/compile-time-reports" \
             -- ./ci/rapids/rapids-entrypoint.sh /ci.sh
 
-      - name: Upload compile-time reports (tests OFF)
+      - name: Upload NVCC traces
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: ./.github/actions/upload-nvcc-traces
         with:
-          name: rapids-cuda${{ matrix.cuda }}-${{ strategy.job-index }}-tests-OFF-compile-time-reports
-          path: ${{ runner.temp }}/compile-time-reports/OFF
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Upload compile-time reports (tests ON)
-        if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        with:
-          name: rapids-cuda${{ matrix.cuda }}-${{ strategy.job-index }}-tests-ON-compile-time-reports
-          path: ${{ runner.temp }}/compile-time-reports/ON
-          if-no-files-found: error
-          retention-days: 90
+          name: zz_traces-rapids-cuda${{ matrix.cuda }}-${{ strategy.job-index }}
+          directory: build/rapids-traces
