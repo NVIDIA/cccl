@@ -11,6 +11,11 @@ creation does once enough streams are alive in the process), so a binding
 call that enters CUDA while it holds the GIL deadlocks against a callback that
 is waiting for the GIL.
 
+Once host_launch is submitted without the GIL, several Python threads can be
+inside the submission of one context at the same time, which the GIL used to
+prevent. The last test covers that: threads that submit host_launch on one
+context and one shared logical data must not wait for each other forever.
+
 Each case runs in a child process: a regression is a deadlock, which must fail
 the test instead of hanging the session, and the number of streams alive in
 the process must not depend on the tests that ran before.
@@ -74,5 +79,69 @@ def test_host_launch_does_not_deadlock_on_the_gil(context_type):
             f"{context_type}: host_launch did not return within "
             f"{_TIMEOUT_S} s (deadlock between the GIL and a CUDA call that "
             "waits for the host_launch callback)"
+        )
+    assert proc.exitcode == 0, f"worker failed with exit code {proc.exitcode}"
+
+
+_NUM_THREADS = 4
+_NUM_STEPS = 15
+
+
+def _shared_data_worker(use_graph):
+    """Child-process body: threads submit to one context, one shared data."""
+    import faulthandler  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+
+    # Show where the child is stuck before the parent gives up on it.
+    faulthandler.dump_traceback_later(_TIMEOUT_S / 2)
+
+    ctx = stf.context(use_graph=use_graph)
+    shared = ctx.logical_data(np.ones(16, dtype=np.float64))
+    own = [
+        ctx.logical_data(np.zeros(16, dtype=np.float64)) for _ in range(_NUM_THREADS)
+    ]
+    counts = [[0] for _ in range(_NUM_THREADS)]
+    errors = []
+    barrier = threading.Barrier(_NUM_THREADS)
+
+    def bump(x, s, count):
+        count[0] += int(s.sum()) // 16
+
+    def submit(k):
+        try:
+            barrier.wait(_TIMEOUT_S / 4)
+            for _ in range(_NUM_STEPS):
+                # Every thread reads `shared`: a task keeps its logical data
+                # locked from its start to its end.
+                ctx.host_launch(own[k].rw(), shared.read(), fn=bump, args=[counts[k]])
+        except BaseException as exc:
+            errors.append(repr(exc))
+
+    threads = [threading.Thread(target=submit, args=(k,)) for k in range(_NUM_THREADS)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    ctx.finalize()
+
+    assert not errors, errors
+    assert counts == [[_NUM_STEPS]] * _NUM_THREADS
+
+
+@pytest.mark.parametrize("use_graph", [False, True], ids=["stream", "graph"])
+def test_host_launch_from_threads_on_shared_data(use_graph):
+    """Threads submitting host_launch to one context must not deadlock."""
+    proc = mp.get_context("spawn").Process(
+        target=_shared_data_worker, args=(use_graph,)
+    )
+    proc.start()
+    proc.join(timeout=_TIMEOUT_S)
+    if proc.is_alive():
+        proc.kill()
+        proc.join()
+        pytest.fail(
+            f"use_graph={use_graph}: {_NUM_THREADS} threads did not submit "
+            f"their host_launch within {_TIMEOUT_S} s (deadlock between "
+            "threads that submit to one context and share a logical data)"
         )
     assert proc.exitcode == 0, f"worker failed with exit code {proc.exitcode}"
