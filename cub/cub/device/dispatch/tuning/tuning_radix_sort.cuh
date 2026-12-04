@@ -186,13 +186,17 @@ struct RadixSortOnesweepPolicy
 
   int radix_bits; //!< Number of bits per radix digit
 
+  //! Minimum number of resident blocks per SM, passed to the launch bounds of the kernel. Zero requests none. Then
+  //! the device compiler selects the register budget of the kernel, which sets the number of resident blocks.
+  int min_blocks_per_sm = 0;
+
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator==(const RadixSortOnesweepPolicy& lhs, const RadixSortOnesweepPolicy& rhs) noexcept
   {
     return lhs.threads_per_block == rhs.threads_per_block && lhs.items_per_thread == rhs.items_per_thread
         && lhs.store_algorithm == rhs.store_algorithm && lhs.rank_algorithm == rhs.rank_algorithm
         && lhs.scan_algorithm == rhs.scan_algorithm && lhs.rank_private_partitions == rhs.rank_private_partitions
-        && lhs.radix_bits == rhs.radix_bits;
+        && lhs.radix_bits == rhs.radix_bits && lhs.min_blocks_per_sm == rhs.min_blocks_per_sm;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -210,7 +214,8 @@ struct RadixSortOnesweepPolicy
         << "RadixSortOnesweepPolicy { .threads_per_block = " << p.threads_per_block
         << ", .items_per_thread = " << p.items_per_thread << ", .store_algorithm = " << p.store_algorithm
         << ", .rank_algorithm = " << p.rank_algorithm << ", .scan_algorithm = " << p.scan_algorithm
-        << ", .rank_private_partitions = " << p.rank_private_partitions << ", .radix_bits = " << p.radix_bits << " }";
+        << ", .rank_private_partitions = " << p.rank_private_partitions << ", .radix_bits = " << p.radix_bits
+        << ", .min_blocks_per_sm = " << p.min_blocks_per_sm << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -2076,6 +2081,53 @@ struct policy_selector
       algorithm, histogram, exclusive_sum, onesweep, scan, downsweep, alt_downsweep, upsweep, alt_upsweep, single_tile};
   }
 
+  //! Returns the minimum number of resident blocks per SM that the onesweep kernel requests for a deferred number of
+  //! items. Zero requests none.
+  //!
+  //! Without a request, the device compiler selects the register budget of the kernel. For the tunings below, it gives
+  //! the kernel for a deferred number of items a larger budget than the kernel for an immediate number of items. Then
+  //! one block fewer is resident per SM, and large sorts are 15% to 45% slower. The two kernels do the same work per
+  //! block. Each value is the number of resident blocks of the kernel for an immediate number of items. The values
+  //! were measured with CUDA 13.4 on SM90, SM100, SM103, and SM120.
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int
+  __deferred_onesweep_min_blocks_per_sm(::cuda::compute_capability cc) const
+  {
+    const bool is_sm90  = cc >= ::cuda::compute_capability{9, 0} && cc < ::cuda::compute_capability{10, 0};
+    const bool is_sm100 = cc >= ::cuda::compute_capability{10, 0} && cc < ::cuda::compute_capability{10, 7};
+    const bool is_sm120 = cc >= ::cuda::compute_capability{12, 0} && cc < ::cuda::compute_capability{13, 0};
+
+    if (__keys_only())
+    {
+      if (key_size == 1 && (is_sm90 || is_sm100 || (is_sm120 && offset_size == 4)))
+      {
+        return 2;
+      }
+      if (key_size == 4 && key_type != type_t::float32 && offset_size == 4 && (is_sm90 || is_sm100 || is_sm120))
+      {
+        return 3;
+      }
+      if (key_size == 4 && key_type == type_t::float32 && offset_size == 8 && is_sm90)
+      {
+        return 3;
+      }
+      return 0;
+    }
+
+    if (key_size == 1 && value_size == 2 && offset_size == 4 && (is_sm100 || is_sm120))
+    {
+      return 2;
+    }
+    if (key_size == 2 && value_size == 2 && offset_size == 8 && is_sm100)
+    {
+      return 2;
+    }
+    if (key_size == 2 && value_size == 8 && offset_size == 4 && is_sm100)
+    {
+      return 3;
+    }
+    return 0;
+  }
+
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> RadixSortPolicy
   {
     if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
@@ -2538,7 +2590,7 @@ struct policy_selector
 static_assert(radix_sort_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-template <typename KeyT, typename ValueT, typename OffsetT>
+template <typename KeyT, typename ValueT, typename OffsetT, bool IsNumItemsDeferred = false>
 struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const -> RadixSortPolicy
@@ -2548,7 +2600,15 @@ struct policy_selector_from_types
       ::cuda::std::is_same_v<ValueT, NullType> ? 0 : int{sizeof(ValueT)},
       int{sizeof(OffsetT)},
       classify_type<KeyT>};
-    return policies(cc);
+    auto policy = policies(cc);
+    if (IsNumItemsDeferred)
+    {
+      // Only onesweep supports a deferred number of items
+      policy.algorithm = RadixSortAlgorithm::onesweep;
+      // Request the number of resident blocks per SM of the kernel for an immediate number of items
+      policy.onesweep.min_blocks_per_sm = policies.__deferred_onesweep_min_blocks_per_sm(cc);
+    }
+    return policy;
   }
 };
 } // namespace detail::radix_sort
