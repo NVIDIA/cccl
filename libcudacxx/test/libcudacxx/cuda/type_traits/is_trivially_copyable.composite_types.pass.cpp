@@ -22,8 +22,8 @@
 template <class T>
 TEST_FUNC void test_is_trivially_copyable()
 {
-  static_assert(cuda::is_trivially_copyable<T>::value);
-  static_assert(cuda::is_trivially_copyable<const T>::value);
+  static_assert(cuda::is_trivially_copyable<T>{});
+  static_assert(cuda::is_trivially_copyable<const T>{});
   static_assert(cuda::is_trivially_copyable_v<T>);
   static_assert(cuda::is_trivially_copyable_v<const T>);
 }
@@ -53,6 +53,8 @@ struct WithCopyAssignment
   T x;
   T y;
 
+  // This test requires a user-provided copy assignment.
+  // NOLINTNEXTLINE(modernize-use-equals-default)
   TEST_FUNC WithCopyAssignment& operator=(const WithCopyAssignment& other)
   {
     x = other.x;
@@ -64,7 +66,7 @@ struct WithCopyAssignment
 struct WithMoveAssignment
 {
   int x;
-  TEST_FUNC WithMoveAssignment& operator=(WithMoveAssignment&&);
+  TEST_FUNC WithMoveAssignment& operator=(WithMoveAssignment&&) noexcept;
 };
 
 struct WithDefaultedCopyAssignment
@@ -128,7 +130,7 @@ TEST_FUNC void test_composite_types()
   static_assert(!cuda::is_trivially_copyable_v<NonTriviallyCopyable>);
   static_assert(!cuda::is_trivially_copyable_v<WithMoveAssignment>);
   static_assert(!cuda::is_trivially_copyable_v<WithDefaultedConstructors<int>>);
-  static_assert(!cuda::is_trivially_copyable<const WithCopyAssignment<int>>::value);
+  static_assert(!cuda::is_trivially_copyable_v<const WithCopyAssignment<int>>);
   static_assert(!cuda::is_trivially_copyable_v<cuda::std::array<WithCopyAssignment<int>, 2>>);
 }
 
