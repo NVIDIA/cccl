@@ -101,6 +101,38 @@ macro(cccl_get_nvbench_helper)
   endif()
 endmacro()
 
+set(
+  CCCL_NVHASHMAP_SHA
+  "a57c8799972b02dab1c584a0b6bd7d637e1b102b"
+  CACHE STRING
+  "SHA/tag to use for nvHashMap."
+)
+mark_as_advanced(CCCL_NVHASHMAP_SHA)
+# Provides `cccl.nvhashmap`, an interface target exposing nvHashMap's headers and the
+# `nvhashmap_conf.hpp` that nvHashMap's CMake script generates while configuring.
+macro(cccl_get_nvhashmap)
+  if (NOT TARGET cccl.nvhashmap)
+    include("${_cccl_cpm_file}")
+    # The source archive omits nvHashMap's submodules, which only its own tests and benchmarks need.
+    CPMAddPackage(
+      NAME nvhashmap
+      URL
+        "https://github.com/NVIDIA/nvhashmap/archive/${CCCL_NVHASHMAP_SHA}.tar.gz"
+      OPTIONS
+        "NVHM_BUILD_TESTS OFF"
+        "NVHM_BUILD_BENCH OFF"
+        "NVHM_BUILD_TOOLS OFF"
+    )
+    add_library(cccl.nvhashmap INTERFACE)
+    # nvHashMap writes its configuration header into the top-level binary directory.
+    target_include_directories(
+      cccl.nvhashmap
+      SYSTEM
+      INTERFACE "${nvhashmap_SOURCE_DIR}/include" "${CMAKE_BINARY_DIR}/include"
+    )
+  endif()
+endmacro()
+
 macro(cccl_get_nvtx)
   include("${_cccl_cpm_file}")
   CPMAddPackage(
