@@ -520,7 +520,9 @@ CUB_TEST("Device radix sort works with non-default-constructible keys", "[radix]
   REQUIRE_THAT(keys_out, Equals(make_ndc_buffer(stream, num_items, is_descending, ndc_stride)));
 }
 
-CUB_TEST("Device radix sort works with non-default-constructible keys (db)", "[radix][sort][device]", CUB_SMALL)
+CUB_TEST("Device radix sort works with non-default-constructible keys (double buffer)",
+         "[radix][sort][device]",
+         CUB_SMALL)
 {
   const cuda::stream stream = c2h::make_current_device_stream();
   const int num_items       = GENERATE(1, 500, 1000000);
@@ -573,7 +575,7 @@ CUB_TEST("Device radix sort can sort pairs with non-default-constructible keys a
   REQUIRE_THAT(values_out, Equals(make_ndc_buffer(stream, num_items, true)));
 }
 
-CUB_TEST("Device radix sort can sort pairs with non-default-constructible keys and values (db)",
+CUB_TEST("Device radix sort can sort pairs with non-default-constructible keys and values (double buffer)",
          "[radix][sort][device]",
          CUB_SMALL)
 {
