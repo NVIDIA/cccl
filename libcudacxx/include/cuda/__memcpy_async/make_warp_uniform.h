@@ -37,21 +37,21 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(~0u, __x);), (return __x;));
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(0xFFFFFFFF, __x);), (return __x;));
 }
 
 //! @copydoc __make_warp_uniform(int)
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t
 __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(~0u, __x);), (return __x;));
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(0xFFFFFFFF, __x);), (return __x;));
 }
 
 //! @copydoc __make_warp_uniform(int)
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint64_t
 __make_warp_uniform(::cuda::std::uint64_t __x) noexcept
 {
-  return ::__shfl_sync(~0u, __x, 0);
+  return ::__shfl_sync(0xFFFFFFFF, __x, 0);
 }
 
 _CCCL_END_NAMESPACE_CUDA_DEVICE
