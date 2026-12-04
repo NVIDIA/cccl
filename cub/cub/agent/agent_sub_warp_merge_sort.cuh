@@ -124,11 +124,13 @@ class AgentSubWarpSort
       // Need to explicitly cast to float for SM <= 52.
       if constexpr (IsDescending)
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __hgt(lhs, rhs);), (return __half2float(lhs) > __half2float(rhs);));
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_53, (return ::__hgt(lhs, rhs);), (return __half2float(lhs) > __half2float(rhs);));
       }
       else
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __hlt(lhs, rhs);), (return __half2float(lhs) < __half2float(rhs);));
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_53, (return ::__hlt(lhs, rhs);), (return __half2float(lhs) < __half2float(rhs);));
       }
       _CCCL_UNREACHABLE();
     }
@@ -141,12 +143,12 @@ class AgentSubWarpSort
       if constexpr (IsDescending)
       {
         NV_IF_ELSE_TARGET(
-          NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return __bfloat162float(lhs) > __bfloat162float(rhs);));
+          NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return ::__bfloat162float(lhs) > ::__bfloat162float(rhs);));
       }
       else
       {
         NV_IF_ELSE_TARGET(
-          NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return __bfloat162float(lhs) < __bfloat162float(rhs);));
+          NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return ::__bfloat162float(lhs) < ::__bfloat162float(rhs);));
       }
       _CCCL_UNREACHABLE();
     }
@@ -157,7 +159,7 @@ class AgentSubWarpSort
   _CCCL_DEVICE_API static bool equal(__half lhs, __half rhs)
   {
     // Need to explicitly cast to float for SM <= 52.
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __heq(lhs, rhs);), (return __half2float(lhs) == __half2float(rhs);));
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return ::__heq(lhs, rhs);), (return __half2float(lhs) == __half2float(rhs);));
   }
 #endif // _CCCL_HAS_NVFP16()
 
@@ -166,7 +168,7 @@ class AgentSubWarpSort
   {
     // Need to explicitly cast to float for SM < 80.
     NV_IF_ELSE_TARGET(
-      NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return __bfloat162float(lhs) == __bfloat162float(rhs);));
+      NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return ::__bfloat162float(lhs) == ::__bfloat162float(rhs);));
   }
 #endif // _CCCL_HAS_NVBF16()
 
@@ -263,23 +265,23 @@ public:
       }();
 
       WarpLoadKeysT(storage.load_keys).Load(keys_input, keys, segment_size, oob_default);
-      __syncwarp(warp_merge_sort.get_member_mask());
+      ::__syncwarp(warp_merge_sort.get_member_mask());
 
       if (!KEYS_ONLY)
       {
         WarpLoadItemsT(storage.load_items).Load(values_input, values, segment_size);
 
-        __syncwarp(warp_merge_sort.get_member_mask());
+        ::__syncwarp(warp_merge_sort.get_member_mask());
       }
 
       warp_merge_sort.Sort(keys, values, BinaryOpT{}, segment_size, oob_default);
-      __syncwarp(warp_merge_sort.get_member_mask());
+      ::__syncwarp(warp_merge_sort.get_member_mask());
 
       WarpStoreKeysT(storage.store_keys).Store(keys_output, keys, segment_size);
 
       if (!KEYS_ONLY)
       {
-        __syncwarp(warp_merge_sort.get_member_mask());
+        ::__syncwarp(warp_merge_sort.get_member_mask());
         WarpStoreItemsT(storage.store_items).Store(values_output, values, segment_size);
       }
     }

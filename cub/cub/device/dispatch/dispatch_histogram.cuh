@@ -295,7 +295,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
       size_t(num_thread_blocks) * (num_privatized_levels[CHANNEL] - 1) * kernel_source.CounterSize();
   }
 
-  allocation_sizes[NUM_ALLOCATIONS - 1] = GridQueue<int>::AllocationSize();
+  allocation_sizes[NUM_ALLOCATIONS - 1] = _CUB::GridQueue<int>::AllocationSize();
 
   // Alias the temporary allocations from the single storage blob (or compute the
   // necessary size of the blob)
@@ -388,7 +388,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
   }
 
   // Check for failure to launch
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
   {
     return error;
   }

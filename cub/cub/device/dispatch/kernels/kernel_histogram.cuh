@@ -236,7 +236,7 @@ struct Transforms
       // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
       ScaleT result;
       NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
-                        (result.reciprocal = __hdiv(__float2half(num_levels - 1), __hsub(max_level, min_level));),
+                        (result.reciprocal = ::__hdiv(::__float2half(num_levels - 1), ::__hsub(max_level, min_level));),
                         (result.reciprocal = __float2half(
                            static_cast<float>(num_levels - 1) / (__half2float(max_level) - __half2float(min_level)));))
       return result;
@@ -253,8 +253,8 @@ struct Transforms
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         (result.reciprocal = __hdiv(__float2bfloat16(num_levels - 1), __hsub(max_level, min_level));),
-        (result.reciprocal = __float2bfloat16(
-           static_cast<float>(num_levels - 1) / (__bfloat162float(max_level) - __bfloat162float(min_level)));))
+        (result.reciprocal = ::__float2bfloat16(
+           static_cast<float>(num_levels - 1) / (::__bfloat162float(max_level) - ::__bfloat162float(min_level)));))
       return result;
     }
 #endif // _CCCL_HAS_NVBF16()

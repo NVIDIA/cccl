@@ -78,10 +78,11 @@ _CCCL_CONCEPT __member_rbegin = _CCCL_FRAGMENT(__member_rbegin_, _Tp);
 template <class _Tp>
 _CCCL_CONCEPT_FRAGMENT(
   __unqualified_rbegin_,
-  requires(_Tp&& __t)(requires(!__member_rbegin<_Tp>),
-                      requires(__can_borrow<_Tp>),
-                      requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(rbegin(__t)))>)));
+  requires(_Tp&& __t)(
+    requires(!__member_rbegin<_Tp>),
+    requires(__can_borrow<_Tp>),
+    requires(__class_or_enum<remove_cvref_t<_Tp>>),
+    requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(rbegin(__t)))>))); // NOLINT(cccl-avoid-adl)
 
 template <class _Tp>
 _CCCL_CONCEPT __unqualified_rbegin = _CCCL_FRAGMENT(__unqualified_rbegin_, _Tp);
@@ -115,9 +116,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_rbegin<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rbegin(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rbegin(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(rbegin(__t));
+    return _LIBCUDACXX_AUTO_CAST(rbegin(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE

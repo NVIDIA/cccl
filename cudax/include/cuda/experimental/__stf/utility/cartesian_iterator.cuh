@@ -324,7 +324,7 @@ UNITTEST("range")
   }
 
   reserved::unit_test_range_func<<<1, 1>>>(n);
-  cuda_safe_call(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::cuda_safe_call(::cudaDeviceSynchronize());
 };
 #endif // UNITTESTED_FILE
 
@@ -529,8 +529,8 @@ __global__ static void unit_test_strided_range_func(T n) // NOLINT(cccl-hide-fro
 UNITTEST("StridedRange CUDA")
 {
   const size_t n = 100;
-  unit_test_strided_range_func<<<4, 2>>>(n);
-  cuda_safe_call(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::reserved::unit_test_strided_range_func<<<4, 2>>>(n);
+  ::cuda::experimental::stf::cuda_safe_call(::cudaDeviceSynchronize());
 };
 #endif // UNITTESTED_FILE
 } // end namespace cuda::experimental::stf::reserved
