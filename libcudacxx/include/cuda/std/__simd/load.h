@@ -58,8 +58,8 @@ template <typename _Vp, typename _Up>
 using __load_vec_t _CCCL_NODEBUG = conditional_t<is_void_v<_Vp>, basic_vec<_Up>, _Vp>;
 
 template <typename _Result, typename _Up, typename... _Flags>
-_CCCL_HOST_DEVICE_API constexpr void
-__check_load_preconditions(const _Up* __ptr, flags<_Flags...>, const __simd_size_type __count = 1) noexcept
+_CCCL_HOST_DEVICE_API constexpr void __check_load_preconditions(
+  const _Up* __ptr, flags<_Flags...>, [[maybe_unused]] const __simd_size_type __count = 1) noexcept
 {
   using __value_t       = typename _Result::value_type;
   using __range_value_t = remove_cv_t<_Up>;
@@ -290,7 +290,7 @@ _CCCL_TEMPLATE(typename _Vp = void, typename _Ip, typename... _Flags)
 _CCCL_REQUIRES(contiguous_iterator<_Ip>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __load_vec_t<_Vp, iter_value_t<_Ip>> unchecked_load(
   const _Ip __first,
-  const iter_difference_t<_Ip> __n,
+  [[maybe_unused]] const iter_difference_t<_Ip> __n,
   const typename __load_vec_t<_Vp, iter_value_t<_Ip>>::mask_type& __mask,
   flags<_Flags...> __f = {})
 {
@@ -319,7 +319,7 @@ _CCCL_TEMPLATE(typename _Vp = void, typename _Ip, typename _Sp, typename... _Fla
 _CCCL_REQUIRES(contiguous_iterator<_Ip> _CCCL_AND sized_sentinel_for<_Sp, _Ip>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __load_vec_t<_Vp, iter_value_t<_Ip>> unchecked_load(
   const _Ip __first,
-  const _Sp __last,
+  [[maybe_unused]] const _Sp __last,
   const typename __load_vec_t<_Vp, iter_value_t<_Ip>>::mask_type& __mask,
   flags<_Flags...> __f = {})
 {
