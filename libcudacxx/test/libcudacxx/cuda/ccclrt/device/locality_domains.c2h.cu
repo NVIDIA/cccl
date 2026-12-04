@@ -14,7 +14,6 @@
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
-#include <cuda/std/__memory/unique_ptr.h>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
@@ -28,13 +27,6 @@ namespace
 {
 //! The type that `device_ref::__locality_domains()` returns.
 using domains_span = decltype(cuda::std::declval<const cuda::device_ref&>().__locality_domains());
-
-//! Number of SMs the driver reports for `device`.
-int sm_count(cuda::device_ref device)
-{
-  return cuda::__driver::__deviceGetAttribute(
-    ::CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, cuda::__driver::__deviceGet(device.get()));
-}
 } // namespace
 
 C2H_CCCLRT_TEST("locality domains static interface", "[device][locality_domain]")
@@ -288,7 +280,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     for (auto dev : cuda::devices)
     {
-      auto device_sms = ::sm_count(dev);
+      auto device_sms = dev.attribute(cuda::device_attributes::multiprocessor_count);
       REQUIRE(device_sms > 0);
       // A partition cannot be larger than the whole, so the domain count is bounded by the SM count.
       REQUIRE(dev.__locality_domains().size() <= static_cast<::cuda::std::size_t>(device_sms));
@@ -300,8 +292,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
     for (auto dev : cuda::devices)
     {
 #  if _CCCL_CTK_AT_LEAST(13, 4)
-      const auto expected = static_cast<::cuda::std::size_t>(::cuda::__driver::__deviceGetAttribute(
-        ::CU_DEVICE_ATTRIBUTE_LOCALITY_DOMAIN_COUNT, ::cuda::__driver::__deviceGet(dev.get())));
+      const auto expected = static_cast<::cuda::std::size_t>(dev.attribute<cudaDevAttrLocalityDomainCount>());
 #  else // ^^^ 13.4+ ^^^ / vvv 13.3- vvv
       const auto expected = 1;
 #  endif // ^^^ 13.3- ^^^
@@ -316,38 +307,38 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     for (auto dev : cuda::devices)
     {
-      auto cu_device = ::cuda::__driver::__deviceGet(dev.get());
-      auto expected  = static_cast<::cuda::std::size_t>(
-        ::cuda::__driver::__deviceGetAttribute(::CU_DEVICE_ATTRIBUTE_LOCALITY_DOMAIN_COUNT, cu_device));
+      CAPTURE(dev.get());
 
-      // Re-split the device the same way the implementation does and compare SM counts. This checks
-      // that each cached domain really carries the SMs of its own locality domain. A device that
-      // reports zero locality domains has no split to reproduce, so only the SM total is checked.
-      auto full = ::cuda::__driver::__deviceGetDevResource(cu_device, ::CU_DEV_RESOURCE_TYPE_SM);
-      REQUIRE(full.sm.smCount == static_cast<unsigned int>(::sm_count(dev)));
+      const auto device_sms = static_cast<unsigned int>(dev.attribute(cuda::device_attributes::multiprocessor_count));
 
-      auto params = ::cuda::std::make_unique<::CU_DEV_SM_RESOURCE_GROUP_PARAMS[]>(expected);
-      for (::cuda::std::size_t i = 0; i < expected; ++i)
+      REQUIRE(device_sms > 0);
+
+      auto domains = dev.__locality_domains();
+
+      REQUIRE(!domains.empty());
+
+      unsigned int total = 0;
+
+      for (::cuda::std::size_t i = 0; i < domains.size(); ++i)
       {
-        params[i].flags            = ::CU_DEV_SM_RESOURCE_GROUP_LOCALITY_DOMAIN_ID;
-        params[i].localityDomainId = static_cast<unsigned int>(i);
-      }
+        CAPTURE(i);
 
-      if (expected != 0)
-      {
-        auto groups = ::cuda::std::make_unique<::CUdevResource[]>(expected);
-        static_cast<void>(::cuda::__driver::__devSmResourceSplit(
-          groups.get(), static_cast<unsigned int>(expected), full, params.get()));
+        const auto resource = ::cuda::__driver::__ctxGetDevResource(domains[i].context(), ::CU_DEV_RESOURCE_TYPE_SM);
+        const auto locality = domains[i].locality_domain();
 
-        unsigned int total = 0;
-        for (::cuda::std::size_t i = 0; i < expected; ++i)
+        REQUIRE(resource.sm.smCount > 0);
+        REQUIRE(resource.sm.smCount <= device_sms);
+        REQUIRE((resource.sm.flags & ::CU_DEV_SM_RESOURCE_GROUP_BACKFILL) == 0);
+        // The driver can represent a single locality domain without localization metadata.
+        if (domains.size() > 1)
         {
-          // A locality domain that owns no SM would make the corresponding green context useless.
-          REQUIRE(groups[i].sm.smCount > 0);
-          total += groups[i].sm.smCount;
+          REQUIRE(locality.localized);
         }
-        REQUIRE(total == full.sm.smCount);
+        REQUIRE(locality.domain_id == i);
+        total += resource.sm.smCount;
       }
+      // On CUDA 13.5, omitting supplemental SMs leaves the cached contexts short of the full device SM count.
+      REQUIRE(total == device_sms);
     }
   }
 #  endif // _CCCL_CTK_AT_LEAST(13, 4)
