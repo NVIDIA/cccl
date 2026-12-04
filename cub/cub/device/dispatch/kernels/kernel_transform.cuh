@@ -498,7 +498,7 @@ copy_and_return_smem_dst(AlignedPtr aligned_ptr, unsigned& smem_offset, Offset o
   _CCCL_ASSERT(smem_offset % ldgsts_size_and_align == 0, "");
   if constexpr (alignof(T) > ldgsts_size_and_align)
   {
-    smem_offset = ::cuda::__round_up_pow2(smem_offset, unsigned{alignof(T)});
+    smem_offset = ::cuda::round_up(smem_offset, unsigned{alignof(T)});
   }
   const char* const src = aligned_ptr.__ptr_ + (offset * sizeof(T));
   char* const dst       = smem + smem_offset;
@@ -510,7 +510,7 @@ copy_and_return_smem_dst(AlignedPtr aligned_ptr, unsigned& smem_offset, Offset o
   {
     static_assert(::cuda::is_power_of_two(ldgsts_size_and_align));
     bytes_to_copy =
-      ::cuda::__round_up_pow2(aligned_ptr.__head_padding_ + (unsigned{sizeof(T)} * valid_items), ldgsts_size_and_align);
+      ::cuda::round_up(aligned_ptr.__head_padding_ + (unsigned{sizeof(T)} * valid_items), ldgsts_size_and_align);
   }
   else
   {
@@ -538,7 +538,7 @@ _CCCL_DEVICE_API auto copy_and_return_smem_dst_fallback(
   _CCCL_ASSERT(smem_offset % ldgsts_size_and_align == 0, "");
   if constexpr (alignof(T) > ldgsts_size_and_align)
   {
-    smem_offset = ::cuda::__round_up_pow2(smem_offset, unsigned{alignof(T)});
+    smem_offset = ::cuda::round_up(smem_offset, unsigned{alignof(T)});
   }
   _CCCL_ASSERT(alignof(T) < ldgsts_size_and_align || aligned_ptr.__head_padding_ == 0, "");
   const unsigned head_padding = alignof(T) < ldgsts_size_and_align ? aligned_ptr.__head_padding_ : 0;
@@ -798,7 +798,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
           if constexpr (alignof(T) < bulk_copy_size_multiple)
           {
             static_assert(::cuda::is_power_of_two(bulk_copy_size_multiple));
-            bytes_to_copy = ::cuda::__round_up_pow2(
+            bytes_to_copy = ::cuda::round_up(
               aligned_ptr.__head_padding_ + (unsigned{sizeof(T)} * tile_size), bulk_copy_size_multiple);
           }
           else
