@@ -75,12 +75,13 @@ __make_warp_uniform(::cuda::std::uint64_t __x) noexcept
 {
   _CCCL_ASSERT(blockDim.y == 1 && blockDim.z == 1, "The block must by one dimensional");
 
-  NV_IF_ELSE_TARGET(
-    NV_PROVIDES_SM_90,
-    (const auto __uniform_warp_id = ::cuda::device::__make_warp_uniform(threadIdx.x / 32);
-     return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one(); // elect a leader thread among warp 0
-     ),
-    (return threadIdx.x == 0;));
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                    ({
+                      const auto __uniform_warp_id = ::cuda::device::__make_warp_uniform(threadIdx.x / 32);
+                      // elect a leader thread among warp 0
+                      return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one();
+                    }),
+                    (return threadIdx.x == 0;));
 }
 
 template <typename _Group>
