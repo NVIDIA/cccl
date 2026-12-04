@@ -218,9 +218,10 @@ class block_merge_cursor
   [[nodiscard]] _CCCL_DEVICE_API static int
   first_run_index(const KeyT* tile, const block_merge_pair pair, const int diagonal, CompareOp compare)
   {
-    return pair.begin
-         + _CUB::MergePath(
-             tile + pair.begin, tile + pair.middle, pair.middle - pair.begin, pair.end - pair.middle, diagonal, compare);
+    const int index = _CUB::MergePath(
+      tile + pair.begin, tile + pair.middle, pair.middle - pair.begin, pair.end - pair.middle, diagonal, compare);
+
+    return pair.begin + index;
   }
 
 public:
@@ -378,7 +379,7 @@ public:
   //! @param[in] compare_op Strict weak ordering used to sort every input run.
   template <typename CompareOp>
   _CCCL_DEVICE_API void
-  Merge(KeyT* keys, const int* offsets, int num_runs, KeyT (&out)[ItemsPerThread], CompareOp compare_op)
+  Merge(KeyT* keys, const int* offsets, const int num_runs, KeyT (&out)[ItemsPerThread], CompareOp compare_op)
   {
     _CCCL_ASSERT(num_runs >= 1 && num_runs <= MaxRuns, "Run count must be between 1 and MaxRuns");
     _CCCL_ASSUME(num_runs >= 1 && num_runs <= MaxRuns);
@@ -397,7 +398,7 @@ public:
   //! @return A pointer into keys or TempStorage, valid until those allocations are reused.
   template <typename CompareOp>
   [[nodiscard]] _CCCL_DEVICE_API const KeyT*
-  MergeToShared(KeyT* keys, const int* offsets, int num_runs, CompareOp compare_op)
+  MergeToShared(KeyT* keys, const int* offsets, const int num_runs, CompareOp compare_op)
   {
     _CCCL_ASSERT(num_runs >= 1 && num_runs <= MaxRuns, "Run count must be between 1 and MaxRuns");
     _CCCL_ASSUME(num_runs >= 1 && num_runs <= MaxRuns);
