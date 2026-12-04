@@ -54,10 +54,10 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::is_integra
   using _Common _CCCL_NODEBUG = ::cuda::std::common_type_t<_Tp, _Up>;
   using _Prom _CCCL_NODEBUG   = decltype(_Tp{} / _Up{});
   using _UProm _CCCL_NODEBUG  = ::cuda::std::make_unsigned_t<_Prom>;
-  // Use a mask for known powers of two without adding a runtime check for other divisors
+  // For signed promoted types, the compiler can already fold ceil_div followed by multiplication into a mask.
   // GCC 7 cannot always evaluate __builtin_constant_p in a constant expression.
-  if (!::cuda::std::__cccl_default_is_constant_evaluated() && _CCCL_IS_CONSTANT_P(__b)
-      && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
+  if (!::cuda::std::is_signed_v<_Prom> && !::cuda::std::__cccl_default_is_constant_evaluated()
+      && _CCCL_IS_CONSTANT_P(__b) && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
   {
     const auto __mask = static_cast<_UProm>(__b) - 1;
     _CCCL_ASSERT(static_cast<_UProm>(__a) <= static_cast<_UProm>(::cuda::std::numeric_limits<_Common>::max()) - __mask,
