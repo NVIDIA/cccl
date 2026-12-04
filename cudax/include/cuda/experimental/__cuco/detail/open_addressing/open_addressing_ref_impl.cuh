@@ -36,6 +36,7 @@
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__numeric/reduce.h>
 #include <cuda/std/__type_traits/aligned_storage.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_base_of.h>
@@ -874,7 +875,7 @@ public:
 
         ::cuda::static_for<__bucket_size>(__check_bucket_fn{}, *this, __key, __bucket_slots, __equals, __empty_found);
 
-        __count += ::thrust::reduce(::thrust::seq, __equals, __equals + __bucket_size);
+        __count += ::cuda::std::reduce(__equals, __equals + __bucket_size);
 
         if (__empty_found)
         {
@@ -917,7 +918,7 @@ public:
 
       ::cuda::static_for<__bucket_size>(__check_bucket_fn{}, *this, __key, __bucket_slots, __equals, __should_return);
 
-      __count += ::thrust::reduce(::thrust::seq, __equals, __equals + __bucket_size);
+      __count += ::cuda::std::reduce(__equals, __equals + __bucket_size);
       if constexpr (!__allows_duplicates)
       {
         __should_return |= (__count != 0);
