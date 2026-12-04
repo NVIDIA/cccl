@@ -78,6 +78,8 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
   static_assert(__window_slots <= 64, "The slots of a window must fit a 64-bit mask");
   constexpr ::cuda::std::size_t __window_size = __window_slots * sizeof(__value_type);
   static_assert(__window_bytes % __window_size == 0, "A chunk must begin at a multiple of the size of a window");
+  // nvcc 12.0 fails on this array type written as a template argument: its bound is a local constant.
+  using __window_type _CCCL_NODEBUG = __value_type[__window_slots];
 
   const auto __block           = ::cooperative_groups::this_thread_block();
   const auto __window          = static_cast<::cuda::std::size_t>(__block.thread_rank());
@@ -91,7 +93,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
   // The pairs of the window of this thread whose probe sequence does not begin with the window. Only the first
   // `__num_displaced` elements are ever written. A pair is not trivially default constructible: an array of pairs
   // would be zeroed by every thread first, also by those that have no window.
-  ::cuda::__uninitialized<__value_type[__window_slots]> __displaced;
+  ::cuda::__uninitialized<__window_type> __displaced;
   int __num_displaced = 0;
 
   if (__window < __stripes.__stripe_windows())
@@ -106,7 +108,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
 
     // The window is read, then sorted out, then written, in three loops, so that its loads are issued together and
     // its stores are issued together. In one loop every load would wait for the hash of the pair before it.
-    ::cuda::__uninitialized<__value_type[__window_slots]> __slots;
+    ::cuda::__uninitialized<__window_type> __slots;
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int __i = 0; __i < __window_slots; ++__i)
     {
