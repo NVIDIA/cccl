@@ -87,6 +87,12 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
+    # TEMPORARY (nvcc parallelism experiment, round 4): cold CUB builds with sccache on, 1 against 6 nvcc threads.
+    # -DCCCL_EXP=J<ninja jobs>T<nvcc threads>[S<split-compile>][F][L<n>][C][R<n>] is read by ci/build_common.sh and CMakeLists.txt.
+    # C keeps sccache (cache bypassed), R<n> is a repeat. DeviceLaunch ran out of memory with -t=100 before PR 11160.
+    - {jobs: ['build_lid1', 'build_lid2', 'build_nolid'], project: 'cub', std: 23, ctk: '13.X', cxx: 'gcc', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T1CR2', '-DCCCL_EXP=J31T6C', '-DCCCL_EXP=J31T6CR2'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build_lid0', 'build_nolid'], project: 'cub', std: 20, ctk: '12.X', cxx: 'gcc14', cmake_options: ['-DCCCL_EXP=J31T1C', '-DCCCL_EXP=J31T6C'], environment: ['SCCACHE_RECACHE=1']}
+    - {jobs: ['build_lid0', 'build_nolid'], project: 'cub', std: 20, ctk: '13.X', cxx: 'msvc2022', cmake_options: ['-DCCCL_EXP=J32T6C'], environment: ['SCCACHE_RECACHE=1']}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}

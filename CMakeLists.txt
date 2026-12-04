@@ -155,5 +155,121 @@ if (CCCL_ENABLE_NVBENCH_HELPER)
   add_subdirectory(nvbench_helper)
 endif()
 
+# TEMPORARY (nvcc parallelism experiment). Letters in -DCCCL_EXP=...:
+# F: the compiles that end a cold build start first. L<n>: only the longest of them get nvcc --threads=<n>.
+# The names are the steps with the largest weighted time in cold CI builds.
+if ("${CCCL_EXP}" MATCHES "F|L[0-9]+")
+  execute_process(
+    COMMAND "${CMAKE_CUDA_COMPILER}" --version
+    OUTPUT_VARIABLE exp_nvcc_version
+    COMMAND_ERROR_IS_FATAL ANY
+  )
+  if (exp_nvcc_version MATCHES "release 12\\.")
+    set(
+      exp_first_candidates
+      thrust.cpp.cuda.test.tuple
+      thrust.cpp.cuda.test.unary_transform
+      thrust.cpp.cuda.test.zip_iterator
+      thrust.cpp.cuda.test.vector_insert
+      thrust.cpp.cuda.test.shuffle
+      thrust.cpp.cuda.test.binary_transform
+      thrust.cpp.cuda.test.set_intersection_by_key
+      thrust.cpp.cuda.test.set_intersection_by_key_descending
+      thrust.cpp.cuda.test.gather
+      thrust.cpp.cuda.test.functional_placeholders_arithmetic
+    )
+    set(
+      exp_threads_candidates
+      thrust.cpp.cuda.test.tuple
+      thrust.cpp.cuda.test.unary_transform
+      thrust.cpp.cuda.test.zip_iterator
+    )
+  else()
+    set(
+      exp_first_candidates
+      thrust.cpp.cuda.test.scan
+      thrust.cpp.cuda.test.cuda.scan.cdp_0
+      thrust.cpp.cuda.test.partition
+      thrust.cpp.cuda.test.scan_by_key.inclusive
+      thrust.cpp.cuda.test.scan_by_key.exclusive
+      thrust.cpp.cuda.test.tuple_scan
+      thrust.cpp.cuda.test.transform_scan
+      thrust.cpp.cuda.test.remove
+      thrust.cpp.cuda.test.unique_by_key
+      cub.bench.transform.heavy.base
+      cub.bench.topk.pairs.base
+      cub.test.device.segmented_topk_pairs.lid_0.types_1
+      cub.test.device.segmented_reduce.lid_0.types_3
+      cudax.test.coop.group.mapping.labeled_partition
+      cudax.test.multi_gpu.algorithms.sort.range_basic
+      cudax.test.multi_gpu.algorithms.sort.single_comm_basic
+      cudax.test.coop.algorithm.reduce.threads_within_warp
+      cudax.test.coop.algorithm.reduce.this_grid
+      cudax.test.multi_gpu.algorithms.inclusive_scan.range_basic
+      cudax.test.multi_gpu.algorithms.exclusive_scan.range_basic
+    )
+    set(
+      exp_threads_candidates
+      thrust.cpp.cuda.test.scan
+      thrust.cpp.cuda.test.cuda.scan.cdp_0
+      cub.bench.transform.heavy.base
+      cccl.nvbench_helper
+      cudax.test.coop.group.mapping.labeled_partition
+    )
+  endif()
+
+  set(exp_first "")
+  foreach (exp_target IN LISTS exp_first_candidates)
+    if (TARGET ${exp_target})
+      list(APPEND exp_first ${exp_target})
+    endif()
+  endforeach()
+  set(exp_threads "")
+  foreach (exp_target IN LISTS exp_threads_candidates)
+    if (TARGET ${exp_target})
+      list(APPEND exp_threads ${exp_target})
+    endif()
+  endforeach()
+
+  if ("${CCCL_EXP}" MATCHES "F")
+    message(STATUS "CCCL_EXP=${CCCL_EXP}: start first: ${exp_first}")
+    if (NOT exp_first)
+      message(FATAL_ERROR "CCCL_EXP=${CCCL_EXP}: no target to start first")
+    endif()
+    # ninja starts the step with the longest chain of steps behind it, so put a chain behind these executables.
+    set(exp_chain ${exp_first})
+    foreach (exp_i RANGE 1 5)
+      set(exp_stamp "${CMAKE_BINARY_DIR}/exp_first/stamp.${exp_i}")
+      add_custom_command(
+        OUTPUT "${exp_stamp}"
+        COMMAND
+          "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/exp_first"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${exp_stamp}"
+        DEPENDS ${exp_chain}
+        VERBATIM
+      )
+      set(exp_chain "${exp_stamp}")
+    endforeach()
+    add_custom_target(exp_first ALL DEPENDS "${exp_chain}")
+  endif()
+
+  if ("${CCCL_EXP}" MATCHES "L([0-9]+)")
+    message(
+      STATUS
+      "CCCL_EXP=${CCCL_EXP}: nvcc --threads=${CMAKE_MATCH_1} on: ${exp_threads}"
+    )
+    if (NOT exp_threads)
+      message(FATAL_ERROR "CCCL_EXP=${CCCL_EXP}: no target for nvcc threads")
+    endif()
+    foreach (exp_target IN LISTS exp_threads)
+      target_compile_options(
+        ${exp_target}
+        PRIVATE
+          "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--threads=${CMAKE_MATCH_1}>"
+      )
+    endforeach()
+  endif()
+endif()
+
 # Must stay at the end of this file.
 include(cmake/CCCLHideThirdPartyOptions.cmake)
