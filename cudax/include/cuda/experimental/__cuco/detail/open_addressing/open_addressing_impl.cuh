@@ -595,7 +595,7 @@ public:
     const auto __config    = ::cuda::make_config(
       ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
 
-    using __kernel_type =
+    using __kernel_type _CCCL_NODEBUG =
       void (*)(_InputIt, ::cuda::std::size_t, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
 
     const __kernel_type __kernel = __open_addressing::__count_if_n<__cg_size, detail::__default_block_size>;
