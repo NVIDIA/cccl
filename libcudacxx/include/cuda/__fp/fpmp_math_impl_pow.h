@@ -443,7 +443,9 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
  *   2. Operate on |x|; cbrt is odd, sign is restored at the end.
  *   3. Pre-scale denormal inputs by 2^24 (= 2^(3*8)) so the exponent
  *      extraction sees a normal float; the +8 bias in the result
- *      exponent is undone in the final scaling step.
+ *      exponent is undone in the final scaling step. The scaling works on
+ *      the bits of the high limb, so it also holds where subnormal
+ *      operands are treated as zero.
  *   4. Argument reduction:  ax = r * 2^(3*nexpo)  with
  *      nexpo = round((expo - 126) / 3).  The reduced r lies in
  *      [1/4, 2): ax = m * 2^(expo - 126) with m in [1/2, 1), and
@@ -489,20 +491,21 @@ __internal_fpmp2_cbrt(const float __x_hi, const float __x_lo, float* __res_hi, f
   }
 
   /* Operate on |x|; sign of x_lo follows the sign of x_hi. */
-  float __ax_hi = ::cuda::std::bit_cast<float>(__absbits);
   float __ax_lo = (__signbit != 0u) ? -__x_lo : __x_lo;
 
-  /* Denormal pre-scaling: multiply by 2^24 (chosen so the offset is
-   * divisible by 3 -> denorm_div3 = 8 unscales the result later). */
+  /* Denormal pre-scaling by 2^24 (chosen so the offset is divisible by
+   * 3 -> denorm_div3 = 8 unscales the result later). The high limb's bits
+   * are converted to float as an integer, m 2^0, and the exponent field is
+   * lowered to give m 2^(-149 + 24): no floating-point operation takes the
+   * subnormal limb. */
   int __denorm_div3         = 0;
   uint32_t __scaled_absbits = __absbits;
   if ((__absbits >> 23) == 0u)
   {
-    constexpr float __scale_up = 0x1.0p24f;
-    __ax_hi *= __scale_up;
-    __ax_lo *= __scale_up;
-    __denorm_div3    = 8;
-    __scaled_absbits = ::cuda::std::bit_cast<uint32_t>(__ax_hi);
+    __scaled_absbits =
+      ::cuda::std::bit_cast<uint32_t>(static_cast<float>(static_cast<int32_t>(__absbits))) - (125u << 23);
+    __ax_lo *= 0x1.0p24f;
+    __denorm_div3 = 8;
   }
 
   /* Reduce: ax = r * 2^(3 * nexpo), with nexpo chosen so r ~= 1. */
@@ -629,7 +632,9 @@ _CCCL_FPMP_MATH_DISPATCH_1A(cbrt)
  *   2. Operate on |x|; rcbrt is odd, sign is restored at the end.
  *   3. Pre-scale denormal inputs by 2^24 (= 2^(3*8)) so the exponent
  *      extraction sees a normal float; the +8 offset ends up as a
- *      +8 shift on the back-scale (denorm_div3 = 8).
+ *      +8 shift on the back-scale (denorm_div3 = 8). The scaling works on
+ *      the bits of the high limb, so it also holds where subnormal
+ *      operands are treated as zero.
  *   4. Argument reduction:  ax = r * 2^(3*nexpo) with
  *      nexpo = round((expo - 126) / 3).  The reduced r lies in
  *      [1/4, 2), as for cbrt.
@@ -691,19 +696,17 @@ __internal_fpmp2_rcbrt(const float __x_hi, const float __x_lo, float* __res_hi, 
   }
 
   /* Operate on |x|; sign of x_lo follows the sign of x_hi. */
-  float __ax_hi = ::cuda::std::bit_cast<float>(__absbits);
   float __ax_lo = (__signbit != 0u) ? -__x_lo : __x_lo;
 
-  /* Denormal pre-scaling: multiply by 2^24. */
+  /* Denormal pre-scaling by 2^24, on the bits of the high limb as in cbrt. */
   int __denorm_div3         = 0;
   uint32_t __scaled_absbits = __absbits;
   if ((__absbits >> 23) == 0u)
   {
-    constexpr float __scale_up = 0x1.0p24f;
-    __ax_hi *= __scale_up;
-    __ax_lo *= __scale_up;
-    __denorm_div3    = 8;
-    __scaled_absbits = ::cuda::std::bit_cast<uint32_t>(__ax_hi);
+    __scaled_absbits =
+      ::cuda::std::bit_cast<uint32_t>(static_cast<float>(static_cast<int32_t>(__absbits))) - (125u << 23);
+    __ax_lo *= 0x1.0p24f;
+    __denorm_div3 = 8;
   }
 
   /* Reduce: ax = r * 2^(3 * nexpo), with nexpo chosen so r ~= 1. */
