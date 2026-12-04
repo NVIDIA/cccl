@@ -3,7 +3,8 @@
 This directory holds the scripts that `.github/workflows/sass-diff.yml` uses to
 compare the generated machine code of the benchmarks of a project before and
 after the change in a pull request. The `sass:` section of `ci/matrix.yaml`
-lists the projects.
+lists the projects: CUB, Thrust and, for libcu++, the fpmp benchmarks under
+`libcudacxx/benchmarks/bench/fp/fpmp`, which its `target_filters` entry selects.
 
 The purpose is to tell the PR author when a benchmark run is necessary. A SASS
 change does not always change the performance, but it is the signal that the
@@ -23,6 +24,18 @@ is built from changed, through the dependencies in
 `ci/project_files_and_dependencies.yaml`. Any file that belongs to no project
 marks every project dirty. A docs-only or CI-only change therefore starts no
 comparison.
+
+An entry that lists `paths` in `ci/matrix.yaml` also needs the PR to change one of
+them, files or directories ending in `/`: `ci-workflow-pull-request.yml` passes
+`parse_matrix.py` the list of the files that the PR itself changed (`git diff
+--name-only` from the merge base with the base branch, as `inspect_changes.py` takes
+it, so what the base branch changed since the PR branched off does not count) and
+the entry is dropped when none is listed.
+The fpmp benchmarks use it: a compiler, CUB, Thrust or general libcu++ change moves
+their SASS too (over half of the functions of an executable are CUB kernels that
+come with nvbench), and none of that is a change to the fp component that the
+comparison is for. Only the fp library, its umbrella headers, the benchmark sources
+and the shared sweep headers of the test support select it.
 
 `[skip-sass-diff]` in the commit summary stops every comparison that would
 otherwise run. Like every other skip tag, it blocks the merge until it is
