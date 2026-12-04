@@ -28,12 +28,16 @@ extern "C" __device__ __noinline__ void wrapper_block_elect_one(int* ptr)
 
 /*
 
-Functions are listed in reverse order of their definition. The warp index must be moved into a uniform register (UR) by
-a warp reduction (REDUX or CREDUX, depending on the architecture) instead of a shuffle.
+Functions are listed in reverse order of their definition. The warp index must be made uniform by the coupled CREDUX
+warp reduction on SM100 and SM103, and by a vote on the other architectures, instead of a shuffle.
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_block_elect_one
 ; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*REDUX\.MIN UR[0-9]+, R[0-9]+ ;.*}}
+; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
+; SM100: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM103: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
+; SM120: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
 ; SMXX-NOT: {{.*SHFL.*}}
 ; SMXX: {{.*ELECT P[0-9]+, URZ, PT ;.*}}
 ; SMXX-NOT: {{.*SHFL.*}}
