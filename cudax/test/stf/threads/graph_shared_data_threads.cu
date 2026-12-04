@@ -130,7 +130,7 @@ int main()
   }
 
   {
-    ::std::lock_guard<::std::mutex> lock(watchdog_mutex);
+    const ::std::scoped_lock lock(watchdog_mutex);
     finished = true;
   }
   watchdog_cv.notify_one();
