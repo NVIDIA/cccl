@@ -41,7 +41,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __warp_elect_one() noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_PROVIDES_SM_90, (return ::cuda::ptx::elect_sync(~0);), (return ::cuda::ptx::get_sreg_laneid() == 0;));
+    NV_PROVIDES_SM_90, (return ::cuda::ptx::elect_sync(0xFFFFFFFF);), (return ::cuda::ptx::get_sreg_laneid() == 0;));
 }
 
 //! Elects a single leader thread from a one dimensional thread block. For SM90+ will use ptx::elect_sync() etc.,
