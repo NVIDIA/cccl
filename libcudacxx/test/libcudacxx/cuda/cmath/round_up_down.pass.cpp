@@ -149,6 +149,18 @@ TEST_FUNC constexpr void test()
 #endif // _CCCL_HAS_INT128()
 }
 
+// The largest multiple of 3 is the maximum of an unsigned type, so rounding up to it from just below must not overflow
+// in an intermediate step, e.g. by computing a + b - 1.
+template <class T>
+TEST_FUNC constexpr void test_round_up_to_max()
+{
+  constexpr auto maxv = cuda::std::numeric_limits<T>::max();
+  static_assert(maxv % T(3) == T(0));
+  assert(cuda::round_up(T(maxv - 1), T(3)) == maxv);
+  assert(cuda::round_up(T(maxv - 2), T(3)) == maxv);
+  assert(cuda::round_up(maxv, T(3)) == maxv);
+}
+
 TEST_FUNC constexpr bool test()
 {
   // Builtin integer types:
@@ -190,6 +202,10 @@ TEST_FUNC constexpr bool test()
   test<__int128_t>();
   test<__uint128_t>();
 #endif // _CCCL_HAS_INT128()
+
+  test_round_up_to_max<unsigned int>();
+  test_round_up_to_max<unsigned long>();
+  test_round_up_to_max<unsigned long long>();
 
   return true;
 }

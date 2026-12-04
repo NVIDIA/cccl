@@ -29,6 +29,9 @@
 // (guarded by any_target_cc_unsupported, which scans every targeted compute capability) fires because at least one
 // target is unsupported, even though the co-pinned SM90+ target could serve the request. CUB_TEST_TOPK_UNSUPPORTED_ARCH
 // only spawns the two variants; the architecture list itself is a CMake target property.
+//
+// CMakeLists.txt also builds this source as a positive test (cub.test.device.batched_topk_supported_arch), pinned to
+// SM90, where the same request must compile.
 
 int main()
 {
