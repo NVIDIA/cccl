@@ -104,8 +104,7 @@ _CCCL_DEVICE_API inline auto __bulk_load_unaligned_ignore_oob(
 
   const ::cuda::std::uint32_t __padded_bytes = __head_padding + __bytes;
   // round up as head padding + (bytes + 15), so the compiler can share bytes + 15 between copies of equally sized
-  // ranges that only differ in their head padding. Rounding __padded_bytes up, e.g. with cuda::__round_up_pow2, costs
-  // one SASS instruction per such copy.
+  // ranges that only differ in their head padding. Rounding __padded_bytes up costs one SASS instruction per such copy.
   const ::cuda::std::uint32_t __size = (__head_padding + (__bytes + 15u)) & ~15u;
   ::cuda::ptx::cp_async_bulk_ignore_oob(
     ::cuda::ptx::space_shared,
