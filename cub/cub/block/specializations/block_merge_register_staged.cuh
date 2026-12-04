@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/util_namespace.cuh>
+#include <cub/warp/warp_reduce.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
@@ -45,6 +46,10 @@ class block_merge_register_staged
       return 0;
     }
 
+    using warp_reduce_t = _CUB::WarpReduce<int>;
+    __shared__ typename warp_reduce_t::TempStorage warp_storage[layout_t::warps > 0 ? layout_t::warps : 1];
+    const unsigned warp_id = linear_tid / warp_threads;
+
     const int lane   = static_cast<int>(::cuda::ptx::get_sreg_laneid());
     const int offset = offsets[::cuda::min(lane, runs)];
     unsigned mask    = 0;
@@ -58,15 +63,12 @@ class block_merge_register_staged
       const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % 32).data;
       const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % 32).data;
       const int end          = end_lane >= 32 ? offsets[runs] : shuffled_end;
-      int length             = lane < pairs ? end - begin : 0;
-
-      for (int distance = 16; distance > 0; distance /= 2)
-      {
-        length = ::cuda::max(length, ::cuda::device::warp_shuffle_xor(length, distance).data);
-      }
+      const int length       = lane < pairs ? end - begin : 0;
+      const int warp_max     = warp_reduce_t{warp_storage[warp_id]}.Max(length);
+      const int max_length   = ::cuda::device::warp_shuffle_idx(warp_max, 0).data;
 
       const int threads = 1 << layout_t::pair_thread_log(log_runs, round);
-      mask |= length <= (int{items_per_thread} + 1) * threads ? 1u << round : 0u;
+      mask |= max_length <= (int{items_per_thread} + 1) * threads ? 1u << round : 0u;
     }
     return mask;
   }
