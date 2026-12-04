@@ -95,6 +95,12 @@ static_assert(!HasContainsSubrangeR<UncheckedRange<int*>, ForwardRangeNotIncreme
 static_assert(!HasContainsSubrangeR<UncheckedRange<int*>, ForwardRangeNotSentinelSemiregular>);
 static_assert(!HasContainsSubrangeR<UncheckedRange<int*>, ForwardRangeNotSentinelEqualityComparableWith>);
 
+// `operator==` alone is not enough: the two element types must model equality_comparable_with.
+static_assert(HasContainsSubrangeIt<EqualityOnlyA*, EqualityOnlyA*, EqualityOnlyA*>);
+static_assert(HasContainsSubrangeR<UncheckedRange<EqualityOnlyA*>, UncheckedRange<EqualityOnlyA*>>);
+static_assert(!HasContainsSubrangeIt<EqualityOnlyA*, EqualityOnlyA*, EqualityOnlyB*>);
+static_assert(!HasContainsSubrangeR<UncheckedRange<EqualityOnlyA*>, UncheckedRange<EqualityOnlyB*>>);
+
 struct NegatedEqual
 {
   TEST_FUNC constexpr bool operator()(int l, int r) const

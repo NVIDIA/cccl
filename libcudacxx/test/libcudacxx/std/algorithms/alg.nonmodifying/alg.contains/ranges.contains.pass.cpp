@@ -92,6 +92,20 @@ static_assert(!HasContainsR<InputRangeNotInputOrOutputIterator, int>);
 static_assert(!HasContainsR<InputRangeNotSentinelSemiregular, int>);
 static_assert(!HasContainsR<InputRangeNotSentinelEqualityComparableWith, int>);
 
+// `operator==` alone is not enough: the element and value types must model equality_comparable_with.
+template <class Iter, class T>
+_CCCL_CONCEPT HasContainsValueIt =
+  _CCCL_REQUIRES_EXPR((Iter, T), Iter it, const T& value)((cuda::std::ranges::contains(it, it, value)));
+
+template <class Iter, class T>
+_CCCL_CONCEPT HasContainsValueR = _CCCL_REQUIRES_EXPR((Iter, T), Iter it, const T& value)(
+  (cuda::std::ranges::contains(cuda::std::ranges::subrange<Iter>(it, it), value)));
+
+static_assert(HasContainsValueIt<EqualityOnlyA*, EqualityOnlyA>);
+static_assert(HasContainsValueR<EqualityOnlyA*, EqualityOnlyA>);
+static_assert(!HasContainsValueIt<EqualityOnlyA*, EqualityOnlyB>);
+static_assert(!HasContainsValueR<EqualityOnlyA*, EqualityOnlyB>);
+
 struct Negate
 {
   TEST_FUNC constexpr int operator()(int i) const

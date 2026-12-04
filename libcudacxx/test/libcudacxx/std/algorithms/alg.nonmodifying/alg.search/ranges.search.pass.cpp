@@ -92,6 +92,12 @@ static_assert(!HasSearchR<UncheckedRange<int*>, ForwardRangeNotIncrementable>);
 static_assert(!HasSearchR<UncheckedRange<int*>, ForwardRangeNotSentinelSemiregular>);
 static_assert(!HasSearchR<UncheckedRange<int*>, ForwardRangeNotSentinelEqualityComparableWith>);
 
+// `operator==` alone is not enough: the two element types must model equality_comparable_with.
+static_assert(HasSearchIt<EqualityOnlyA*, EqualityOnlyA*, EqualityOnlyA*>);
+static_assert(HasSearchR<UncheckedRange<EqualityOnlyA*>, UncheckedRange<EqualityOnlyA*>>);
+static_assert(!HasSearchIt<EqualityOnlyA*, EqualityOnlyA*, EqualityOnlyB*>);
+static_assert(!HasSearchR<UncheckedRange<EqualityOnlyA*>, UncheckedRange<EqualityOnlyB*>>);
+
 struct Greater
 {
   TEST_FUNC constexpr bool operator()(int l, int r) const

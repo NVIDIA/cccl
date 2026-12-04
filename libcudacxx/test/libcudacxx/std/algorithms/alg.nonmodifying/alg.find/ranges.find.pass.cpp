@@ -91,6 +91,16 @@ static_assert(!HasFindR<InputRangeNotInputOrOutputIterator, int>);
 static_assert(!HasFindR<InputRangeNotSentinelSemiregular, int>);
 static_assert(!HasFindR<InputRangeNotSentinelEqualityComparableWith, int>);
 
+// `operator==` alone is not enough: the element and value types must model equality_comparable_with.
+template <class Iter, class T>
+_CCCL_CONCEPT HasFindValue = _CCCL_REQUIRES_EXPR((Iter, T), Iter it, const T& value)(
+  (cuda::std::ranges::find(it, it, value)),
+  (cuda::std::ranges::find(cuda::std::ranges::subrange<Iter>(it, it), value)));
+
+static_assert(HasFindValue<EqualityOnlyA*, EqualityOnlyA>);
+static_assert(!HasFindValue<EqualityOnlyA*, EqualityOnlyB>);
+static_assert(!HasFindValue<EqualityOnlyB*, EqualityOnlyA>);
+
 template <class It, class Sent = It>
 TEST_FUNC constexpr void test_iterators()
 {
