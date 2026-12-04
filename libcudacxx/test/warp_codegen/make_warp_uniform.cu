@@ -29,8 +29,8 @@ extern "C" __device__ __noinline__ uint64_t wrapper_u64(uint64_t value)
 /*
 
 Functions are listed in reverse order of their definition. 32-bit values must be moved into a uniform register (UR) by
-the coupled CREDUX warp reduction on SM100 and SM103. The other architectures only have the slower REDUX, so each lane
-votes on its own bit of the value instead. 64-bit values are broadcast from lane 0 with two shuffles.
+the coupled CREDUX warp reduction on SM100, SM103 and SM107. The other architectures only have the slower REDUX, so
+each lane votes on its own bit of the value instead. 64-bit values are broadcast from lane 0 with two shuffles.
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_u64
 ; SMXX-NOT: {{.*REDUX.*}}
@@ -44,6 +44,7 @@ votes on its own bit of the value instead. 64-bit values are broadcast from lane
 ; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
 ; SM100: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SM103: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM107: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SM110-NOT: {{.*REDUX.*}}
 ; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
 ; SM120-NOT: {{.*REDUX.*}}
@@ -57,6 +58,7 @@ votes on its own bit of the value instead. 64-bit values are broadcast from lane
 ; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
 ; SM100: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SM103: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM107: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SM110-NOT: {{.*REDUX.*}}
 ; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
 ; SM120-NOT: {{.*REDUX.*}}

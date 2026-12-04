@@ -38,12 +38,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
-  // SM100 and SM103 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
+  // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
   // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
   NV_DISPATCH_TARGET(
     NV_IS_EXACTLY_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_IS_EXACTLY_SM_103,
+    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
+    NV_IS_EXACTLY_SM_107,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
     (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
@@ -59,6 +61,8 @@ __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
     NV_IS_EXACTLY_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_IS_EXACTLY_SM_103,
+    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
+    NV_IS_EXACTLY_SM_107,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
     (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
