@@ -957,12 +957,12 @@ struct when : basic_sink<when<_Pred>>
  * `if_monomorphic<To>` does not, unless `To` itself derives from `std::nested_exception`; and a
  * `final` `To` is thrown as is, without the cause.
  *
- * The template arguments are `<To>` or `<From, To>`, then `_Nested`, then `_Stored`: `_To` for
- * the argument forms, which throw a copy of it, and `void` for the forms that build the `To`
- * from the failure.
+ * The template arguments are `<To>` or `<From, To>`, then `_Stored`: `_To` for the argument forms,
+ * which throw a copy of it, and `void` for the forms that build the `To` from the failure. Whether
+ * the cause is kept is the run-time member `__nested_`, set in `nest`.
  */
-template <class _A, class _B = void, bool _Nested = false, class _Stored = void>
-struct translate_t : basic_sink<translate_t<_A, _B, _Nested, _Stored>>
+template <class _A, class _B = void, class _Stored = void>
+struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
 {
   static constexpr bool __any = ::cuda::std::is_void_v<_B>; // one-type form: every failure is replaced
   using _To                   = ::cuda::std::conditional_t<__any, _A, _B>;
@@ -973,6 +973,8 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Nested, _Stored>>
                 "translate: the target type must derive from std::exception");
 
   using __pure_claim_tag _CCCL_NODEBUG = void;
+
+  bool __nested_ = false; // keep the failure as the cause of the `_To`
 
   _CCCL_NO_UNIQUE_ADDRESS ::cuda::std::conditional_t<::cuda::std::is_void_v<_Stored>, ::cuda::std::false_type, _Stored>
     __stored_;
@@ -1054,18 +1056,18 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Nested, _Stored>>
             ::cuda::std::enable_if_t<::cuda::std::is_void_v<_Stored> && (sizeof...(_Args) > 0)
                                        && ::cuda::std::is_constructible_v<_To, _Args&&...>,
                                      int> = 0>
-  _CCCL_HOST_API translate_t<_A, _B, _Nested, _To> operator()(_Args&&... __args) const
+  _CCCL_HOST_API translate_t<_A, _B, _To> operator()(_Args&&... __args) const
   {
     static_assert(::cuda::std::is_copy_constructible_v<_To>,
                   "translate<To>(args...) and nest<To>(args...) require a copyable exception object");
-    return {{}, _To(::cuda::std::forward<_Args>(__args)...)};
+    return {{}, __nested_, _To(::cuda::std::forward<_Args>(__args)...)};
   }
 
-  // Throws `_To(args...)`, with the active exception nested beneath it when `_Nested`.
+  // Throws `_To(args...)`, with the active exception nested beneath it when `__nested_`.
   template <class... _Args>
-  [[noreturn]] _CCCL_HOST_API static void __throw(_Args&&... __args)
+  [[noreturn]] _CCCL_HOST_API void __throw(_Args&&... __args) const
   {
-    if constexpr (_Nested)
+    if (__nested_)
     {
       _CCCL_THROW_WITH_NESTED(_To, ::cuda::std::forward<_Args>(__args)...);
     }
@@ -1135,7 +1137,7 @@ inline constexpr translate_t<_A, _B> translate{};
 //! @brief Nests: `nest<To>` replaces every exception by a `To` built from it and carrying it as
 //! the cause; `nest<To>(args...)` does so with `To(args...)`. See @ref translate_t.
 template <class _A, class _B = void>
-inline constexpr translate_t<_A, _B, true> nest{};
+inline constexpr translate_t<_A, _B> nest{{}, true};
 
 /**
  * @brief Effect policy that sleeps before the next element of an `&` sequence.
@@ -6334,8 +6336,7 @@ UNITTEST("guard translate delay backoff remember")
   // Nest keeps the original exception as the translated exception's cause. The cause is read
   // back through std::rethrow_if_nested; a translation has no cause to read.
   {
-    static_assert(
-      ::cuda::std::is_same_v<decltype(nest<__ut_high_error>), const translate_t<__ut_high_error, void, true>>);
+    static_assert(::cuda::std::is_same_v<decltype(nest<__ut_high_error>), const translate_t<__ut_high_error>>);
     static_assert(__has_pure_claim<decltype(nest<__ut_high_error>)>);
     static_assert(__has_pure_claim<decltype(nest<__ut_high_error>("context"))>);
     static_assert(__has_pure_claim<decltype(translate<__ut_high_error>("context"))>);
