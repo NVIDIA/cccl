@@ -64,7 +64,19 @@ cdef extern from "<cuda_runtime.h>":
     cdef struct CUgraph_st
     ctypedef CUgraph_st *cudaGraph_t
 
-cdef extern from "cccl/c/experimental/stf/stf.h":
+# GIL policy for the calls into the C library.
+#
+# CUDA runs a host_launch callback on a thread of its own, and a Python
+# callback needs the GIL there. A CUDA call can wait for a running host
+# function (stream creation, cudaFree and synchronous copies were observed to),
+# so a call that holds the GIL while it waits deadlocks against a callback
+# that is waiting for the GIL. Therefore every entry that can reach a CUDA
+# call is called inside ``with nogil``; arguments are converted from Python
+# objects before, and the status is checked after, with the GIL held. Entries
+# that only read or set fields of a handle (accessors, symbols, dependencies,
+# kernel descriptions, partition descriptors) keep the GIL: they are short and
+# have nothing to wait for. The block is declared ``nogil`` to allow both.
+cdef extern from "cccl/c/experimental/stf/stf.h" nogil:
     #
     # Error reporting: every entry catches C++ exceptions, records them for the
     # calling thread and returns a failure value (NULL handle / stf_error_t).
@@ -76,9 +88,9 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
         STF_ERROR_OUT_OF_MEMORY
         STF_ERROR_RUNTIME
         STF_ERROR_UNKNOWN
-    stf_error_t stf_get_last_error() nogil
-    const char* stf_get_last_error_message() nogil
-    void stf_clear_last_error() nogil
+    stf_error_t stf_get_last_error()
+    const char* stf_get_last_error_message()
+    void stf_clear_last_error()
 
     #
     # Contexts
@@ -87,8 +99,8 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
     ctypedef stf_ctx_handle_t* stf_ctx_handle
     stf_ctx_handle stf_ctx_create()
     stf_ctx_handle stf_ctx_create_graph()
-    stf_error_t stf_ctx_finalize(stf_ctx_handle ctx) nogil
-    CUstream stf_fence(stf_ctx_handle ctx) nogil
+    stf_error_t stf_ctx_finalize(stf_ctx_handle ctx)
+    CUstream stf_fence(stf_ctx_handle ctx)
 
     #
     # Shareable async_resources_handle (opaque) and unified ctx factory
@@ -258,7 +270,7 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
     #
     ctypedef struct stf_logical_data_handle_t
     ctypedef stf_logical_data_handle_t* stf_logical_data_handle
-    stf_error_t stf_ctx_wait(stf_ctx_handle ctx, stf_logical_data_handle ld, void* out, size_t size) nogil
+    stf_error_t stf_ctx_wait(stf_ctx_handle ctx, stf_logical_data_handle ld, void* out, size_t size)
     stf_logical_data_handle stf_logical_data(stf_ctx_handle ctx, void* addr, size_t sz)
     stf_logical_data_handle stf_logical_data_with_place(stf_ctx_handle ctx, void* addr, size_t sz, stf_data_place_handle dplace)
     stf_error_t stf_logical_data_set_symbol(stf_logical_data_handle ld, const char* symbol)
@@ -333,8 +345,8 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
     # their own opaque handles.
     #
     stf_ctx_handle stf_stackable_ctx_create()
-    stf_error_t stf_stackable_ctx_finalize(stf_ctx_handle ctx) nogil
-    CUstream stf_stackable_ctx_fence(stf_ctx_handle ctx) nogil
+    stf_error_t stf_stackable_ctx_finalize(stf_ctx_handle ctx)
+    CUstream stf_stackable_ctx_fence(stf_ctx_handle ctx)
     stf_error_t stf_stackable_push_graph(stf_ctx_handle ctx)
     stf_error_t stf_stackable_pop(stf_ctx_handle ctx)
 
@@ -354,7 +366,7 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
 
     stf_launchable_graph_handle stf_stackable_pop_prologue(stf_ctx_handle ctx)
     stf_error_t stf_stackable_pop_epilogue(stf_ctx_handle ctx)
-    stf_error_t stf_launchable_graph_launch(stf_launchable_graph_handle h) nogil
+    stf_error_t stf_launchable_graph_launch(stf_launchable_graph_handle h)
     cudaGraphExec_t stf_launchable_graph_exec(stf_launchable_graph_handle h)
     cudaStream_t stf_launchable_graph_stream(stf_launchable_graph_handle h)
     cudaGraph_t stf_launchable_graph_graph(stf_launchable_graph_handle h)
@@ -365,9 +377,9 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
 
     stf_error_t stf_stackable_pop_prologue_shared(stf_ctx_handle ctx, stf_launchable_graph_shared* out)
     stf_error_t stf_launchable_graph_shared_dup(stf_launchable_graph_shared h, stf_launchable_graph_shared* out)
-    stf_error_t stf_launchable_graph_shared_free(stf_launchable_graph_shared h) nogil
+    stf_error_t stf_launchable_graph_shared_free(stf_launchable_graph_shared h)
     int stf_launchable_graph_shared_valid(stf_launchable_graph_shared h)
-    stf_error_t stf_launchable_graph_shared_launch(stf_launchable_graph_shared h) nogil
+    stf_error_t stf_launchable_graph_shared_launch(stf_launchable_graph_shared h)
     cudaGraphExec_t stf_launchable_graph_shared_exec(stf_launchable_graph_shared h)
     cudaStream_t stf_launchable_graph_shared_stream(stf_launchable_graph_shared h)
     cudaGraph_t stf_launchable_graph_shared_graph(stf_launchable_graph_shared h)
@@ -988,6 +1000,7 @@ cdef class logical_data:
 
     def __cinit__(self, context ctx=None, object buf=None, data_place dplace=None, shape=None, dtype=None, str name=None):
         cdef int flags
+        cdef uintptr_t cai_ptr
 
         if ctx is None or buf is None:
             # allow creation via __new__ (eg. in empty_like)
@@ -1045,7 +1058,9 @@ cdef class logical_data:
                 total_items *= dim
             self._len = total_items * itemsize
 
-            self._ld = stf_logical_data_with_place(ctx._ctx, <void*><uintptr_t>data_ptr, self._len, dplace._h)
+            cai_ptr = <uintptr_t>data_ptr
+            with nogil:
+                self._ld = stf_logical_data_with_place(ctx._ctx, <void*>cai_ptr, self._len, dplace._h)
             if self._ld == NULL:
                 _raise_last_error("failed to create logical_data from CUDA array interface")
 
@@ -1072,7 +1087,8 @@ cdef class logical_data:
                 self._shape = tuple(<Py_ssize_t>self._view.shape[i] for i in range(self._view.ndim))
                 self._dtype = np.dtype(self._view.format)
                 self._readonly = bool(self._view.readonly)
-                self._ld = stf_logical_data_with_place(ctx._ctx, self._view.buf, self._view.len, dplace._h)
+                with nogil:
+                    self._ld = stf_logical_data_with_place(ctx._ctx, self._view.buf, self._view.len, dplace._h)
                 if self._ld == NULL:
                     _raise_last_error("failed to create logical_data from buffer")
             except:
@@ -1100,7 +1116,8 @@ cdef class logical_data:
         # resets it to Py_None before tp_dealloc runs when breaking cycles).
         if self._ld != NULL and self._alive is not None and self._alive.alive:
             try:
-                stf_logical_data_destroy(self._ld)
+                with nogil:
+                    stf_logical_data_destroy(self._ld)
             except Exception as e:
                 print(f"stf.logical_data: cleanup failed: {e}")
         self._ld = NULL
@@ -1159,7 +1176,8 @@ cdef class logical_data:
             raise STFError("source logical_data handle is NULL")
 
         cdef logical_data out = logical_data.__new__(logical_data)
-        out._ld = stf_logical_data_empty(self._ctx, self._len)
+        with nogil:
+            out._ld = stf_logical_data_empty(self._ctx, self._len)
         if out._ld == NULL:
             _raise_last_error("failed to create empty logical_data")
         out._ctx   = self._ctx
@@ -1186,7 +1204,8 @@ cdef class logical_data:
         out._is_token = True
         out._source_buf = None
         out._alive = ctx._alive
-        out._ld = stf_token(ctx._ctx)
+        with nogil:
+            out._ld = stf_token(ctx._ctx)
         if out._ld == NULL:
             _raise_last_error("failed to create STF token")
 
@@ -1211,7 +1230,8 @@ cdef class logical_data:
         out._is_token = False
         out._source_buf = None
         out._alive = ctx._alive
-        out._ld = stf_logical_data_empty(ctx._ctx, out._len)
+        with nogil:
+            out._ld = stf_logical_data_empty(ctx._ctx, out._len)
         if out._ld == NULL:
             _raise_last_error("failed to create logical_data from shape")
 
@@ -1259,7 +1279,9 @@ def locality_domain_count(int dev_id=0):
     locality-domain support (pre-13.4 toolkit or driver) the device reports
     a single domain covering the whole device. Raises for an invalid
     device ordinal."""
-    cdef uint32_t n = stf_locality_domain_count(dev_id)
+    cdef uint32_t n
+    with nogil:
+        n = stf_locality_domain_count(dev_id)
     if n == 0:
         _raise_last_error(f"invalid device ordinal {dev_id}")
     return int(n)
@@ -1297,7 +1319,10 @@ def machine_init():
 
     Safe to call multiple times; only the first invocation has effect.
     """
-    _check(stf_machine_init(), "stf_machine_init")
+    cdef stf_error_t err
+    with nogil:
+        err = stf_machine_init()
+    _check(err, "stf_machine_init")
 
 
 class CudaStream(int):
@@ -1360,7 +1385,8 @@ cdef class green_context_helper:
         self._h = NULL
         if sm_count < 1:
             raise ValueError("sm_count must be a positive integer")
-        self._h = stf_green_context_helper_create(sm_count, dev_id)
+        with nogil:
+            self._h = stf_green_context_helper_create(sm_count, dev_id)
         if self._h == NULL:
             _raise_last_error(
                 f"failed to create green_context_helper(sm_count={sm_count}, dev_id={dev_id})"
@@ -1369,7 +1395,8 @@ cdef class green_context_helper:
     def __dealloc__(self):
         if self._h != NULL:
             try:
-                stf_green_context_helper_destroy(self._h)
+                with nogil:
+                    stf_green_context_helper_destroy(self._h)
             except Exception as e:
                 print(f"stf.green_context_helper: cleanup failed: {e}")
             self._h = NULL
@@ -1438,7 +1465,8 @@ cdef class exec_place_resources:
         # ctx.place_resources this only releases the opaque handle wrapper; the
         # context keeps owning the underlying stream pools.
         if self._h != NULL:
-            stf_exec_place_resources_destroy(self._h)
+            with nogil:
+                stf_exec_place_resources_destroy(self._h)
             self._h = NULL
 
 
@@ -1507,11 +1535,13 @@ cdef class exec_place:
 
     def __dealloc__(self):
         if self._scope != NULL:
-            stf_exec_place_scope_exit(self._scope)
+            with nogil:
+                stf_exec_place_scope_exit(self._scope)
             self._scope = NULL
         if self._h != NULL:
             try:
-                stf_exec_place_destroy(self._h)
+                with nogil:
+                    stf_exec_place_destroy(self._h)
             except Exception as e:
                 print(f"stf.exec_place: cleanup failed: {e}")
             self._h = NULL
@@ -1519,7 +1549,8 @@ cdef class exec_place:
     @staticmethod
     def device(int dev_id):
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_device(dev_id)
+        with nogil:
+            p._h = stf_exec_place_device(dev_id)
         if p._h == NULL:
             _raise_last_error(f"failed to create exec_place for device {dev_id}")
         return p
@@ -1548,7 +1579,8 @@ cdef class exec_place:
         """
         cdef stf_locality_domain_sm_split split = _sm_split_from_str(sm_split)
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_locality_domain_split(dev_id, domain_id, split)
+        with nogil:
+            p._h = stf_exec_place_locality_domain_split(dev_id, domain_id, split)
         if p._h == NULL:
             _raise_last_error("failed to create locality-domain exec place")
         return p
@@ -1556,7 +1588,8 @@ cdef class exec_place:
     @staticmethod
     def host():
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_host()
+        with nogil:
+            p._h = stf_exec_place_host()
         if p._h == NULL:
             _raise_last_error("failed to create host exec_place")
         return p
@@ -1564,7 +1597,8 @@ cdef class exec_place:
     @staticmethod
     def current_device():
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_current_device()
+        with nogil:
+            p._h = stf_exec_place_current_device()
         if p._h == NULL:
             _raise_last_error("failed to create current_device exec_place")
         return p
@@ -1573,11 +1607,9 @@ cdef class exec_place:
     def green_ctx(green_ctx_view view, use_green_ctx_data_place=False):
         cdef green_context_helper helper = <green_context_helper>view._helper
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_green_ctx(
-            helper._h,
-            view._idx,
-            1 if use_green_ctx_data_place else 0,
-        )
+        cdef int use_data_place = 1 if use_green_ctx_data_place else 0
+        with nogil:
+            p._h = stf_exec_place_green_ctx(helper._h, view._idx, use_data_place)
         if p._h == NULL:
             _raise_last_error(f"failed to create green_ctx exec_place for index {view._idx}")
         # The C++ place references the green-context helper but does not own it;
@@ -1612,7 +1644,8 @@ cdef class exec_place:
         if ctx_value == 0:
             raise ValueError("exec_place.from_context received a null CUcontext")
         cdef exec_place p = exec_place.__new__(exec_place)
-        p._h = stf_exec_place_cuda_context(<CUcontext>ctx_value, dev_id)
+        with nogil:
+            p._h = stf_exec_place_cuda_context(<CUcontext>ctx_value, dev_id)
         if p._h == NULL:
             _raise_last_error(f"failed to create exec_place from CUcontext {ctx_value:#x}")
         p._keep_alive = ctx
@@ -1682,21 +1715,27 @@ cdef class exec_place:
     def __enter__(self):
         if self._h == NULL:
             raise STFError("exec_place handle is null")
-        self._scope = stf_exec_place_scope_enter(self._h, 0)
+        with nogil:
+            self._scope = stf_exec_place_scope_enter(self._h, 0)
         if self._scope == NULL:
             _raise_last_error("failed to activate exec_place scope")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        cdef stf_error_t err
         if self._scope != NULL:
-            _check(stf_exec_place_scope_exit(self._scope), "stf_exec_place_scope_exit")
+            with nogil:
+                err = stf_exec_place_scope_exit(self._scope)
+            _check(err, "stf_exec_place_scope_exit")
             self._scope = NULL
         return False
 
     @property
     def affine_data_place(self):
         """Return the data_place associated with this exec_place."""
-        cdef stf_data_place_handle dh = stf_exec_place_get_affine_data_place(self._h)
+        cdef stf_data_place_handle dh
+        with nogil:
+            dh = stf_exec_place_get_affine_data_place(self._h)
         if dh == NULL:
             _raise_last_error("failed to get affine data_place")
         cdef data_place dp = data_place.__new__(data_place)
@@ -1733,7 +1772,9 @@ cdef class exec_place:
         """
         if resources is None:
             raise TypeError("pick_stream requires an exec_place_resources argument")
-        cdef CUstream s = stf_exec_place_pick_stream(resources._h, self._h, 1 if for_computation else 0)
+        cdef CUstream s
+        with nogil:
+            s = stf_exec_place_pick_stream(resources._h, self._h, 1 if for_computation else 0)
         return CudaStream(<uintptr_t>s)
 
     def get_place(self, size_t idx):
@@ -1742,7 +1783,9 @@ cdef class exec_place:
         For grids, returns the sub-place at that index.
         Caller owns the returned exec_place.
         """
-        cdef stf_exec_place_handle sub = stf_exec_place_get_place(self._h, idx)
+        cdef stf_exec_place_handle sub
+        with nogil:
+            sub = stf_exec_place_get_place(self._h, idx)
         if sub == NULL:
             # Keep the IndexError contract of a sequence-like accessor, but carry the recorded message.
             raise IndexError(str(_last_error_exception(f"sub-place index {idx} is out of range")))
@@ -1769,7 +1812,9 @@ cdef class exec_place:
         _fill_dim4_c_order(public_grid, &dims, u"grid_dims")
         # Read size() before the failing call: it is itself a C entry and would reset the error record.
         cdef size_t nplaces = self.size
-        cdef stf_exec_place_handle h = stf_exec_place_grid_reshape(self._h, &dims)
+        cdef stf_exec_place_handle h
+        with nogil:
+            h = stf_exec_place_grid_reshape(self._h, &dims)
         if h == NULL:
             _raise_last_error(
                 f"cannot reshape a grid of {nplaces} places to {tuple(grid_dims)!r}"
@@ -1795,9 +1840,9 @@ cdef class exec_place:
         # Public axes are reversed relative to the native representation: the
         # public inclusive range [first, last] is the native inclusive range
         # [rank-1-last, rank-1-first].
-        cdef stf_exec_place_handle h = stf_exec_place_grid_collapse_axes(
-            self._h, rank - 1 - last_axis, rank - 1 - first_axis
-        )
+        cdef stf_exec_place_handle h
+        with nogil:
+            h = stf_exec_place_grid_collapse_axes(self._h, rank - 1 - last_axis, rank - 1 - first_axis)
         if h == NULL:
             _raise_last_error(f"cannot collapse axes [{first_axis}, {last_axis}]")
         cdef exec_place_grid result = exec_place_grid.__new__(exec_place_grid)
@@ -1872,7 +1917,8 @@ cdef class exec_place_grid(exec_place):
         # A scalar place's own device affine already resolves bare deps.
         if nplaces > 1:
             affine = data_place.__new__(data_place)
-            affine._h = stf_data_place_composite(g._h, stf_partition_fn_blocked(0))
+            with nogil:
+                affine._h = stf_data_place_composite(g._h, stf_partition_fn_blocked(0))
             if affine._h == NULL:
                 _raise_last_error("failed to create the default blocked affine")
             affine._add_owner(g)
@@ -1891,7 +1937,8 @@ cdef class exec_place_grid(exec_place):
         while ``"aligned"`` and ``"fine"`` are strictly per-domain."""
         cdef stf_locality_domain_sm_split split = _sm_split_from_str(sm_split)
         cdef exec_place_grid g = exec_place_grid.__new__(exec_place_grid)
-        g._h = stf_exec_place_locality_domain_grid_split(dev_id, split)
+        with nogil:
+            g._h = stf_exec_place_locality_domain_grid_split(dev_id, split)
         if g._h == NULL:
             _raise_last_error("failed to create locality-domain grid")
         return g
@@ -1915,7 +1962,8 @@ cdef class exec_place_grid(exec_place):
         for i in range(n):
             c_ids[i] = int(device_ids[i])
         cdef exec_place_grid g = exec_place_grid.__new__(exec_place_grid)
-        g._h = stf_exec_place_grid_from_devices(c_ids, n)
+        with nogil:
+            g._h = stf_exec_place_grid_from_devices(c_ids, n)
         if g._h == NULL:
             _raise_last_error("failed to create exec_place grid from devices")
         return g
@@ -1975,10 +2023,12 @@ cdef class exec_place_grid(exec_place):
                     f"grid_dims product ({product}) must equal the number of places ({n})"
                 )
             _fill_dim4_c_order(public_grid, &dims, u"grid_dims")
-            g._h = stf_exec_place_grid_create(c_places, n, &dims)
+            with nogil:
+                g._h = stf_exec_place_grid_create(c_places, n, &dims)
             g._grid_rank = len(public_grid)
         else:
-            g._h = stf_exec_place_grid_create(c_places, n, NULL)
+            with nogil:
+                g._h = stf_exec_place_grid_create(c_places, n, NULL)
             g._grid_rank = 1
 
         if g._h == NULL:
@@ -2409,6 +2459,9 @@ def placement_evaluate(exec_place grid, mapper, data_dims, elemsize, probes=0, b
     cdef stf_dim4 dims
     cdef stf_dim4 gd
     cdef stf_placement_stats c_stats
+    cdef uint64_t c_elemsize
+    cdef uint64_t c_probes
+    cdef uint64_t c_block_size
     if grid._h == NULL:
         raise RuntimeError("exec_place handle is null")
     stf_exec_place_get_dims(grid._h, &gd)
@@ -2427,9 +2480,12 @@ def placement_evaluate(exec_place grid, mapper, data_dims, elemsize, probes=0, b
                 raise ValueError(
                     f"data_dims {data_dims} do not match the partition's true extents {part.true_dims} "
                     "(pass None to use the partition's extents)")
-            rc = stf_placement_evaluate_partition(
-                grid._h, part._h, <uint64_t>elemsize, <uint64_t>probes, <uint64_t>block_size,
-                &c_stats, per_pos)
+            c_elemsize = <uint64_t>elemsize
+            c_probes = <uint64_t>probes
+            c_block_size = <uint64_t>block_size
+            with nogil:
+                rc = stf_placement_evaluate_partition(
+                    grid._h, part._h, c_elemsize, c_probes, c_block_size, &c_stats, per_pos)
         else:
             public_dims = _validate_extents(data_dims, "data_dims")
             _fill_dim4_c_order(public_dims, &dims, u"data_dims")
@@ -2447,9 +2503,13 @@ def placement_evaluate(exec_place grid, mapper, data_dims, elemsize, probes=0, b
             else:
                 raise TypeError(
                     "mapper must be a cute_partition, a native_partition_fn, or a callable")
-            rc = stf_placement_evaluate(
-                grid._h, <stf_get_executor_fn>ptr_val, &dims, <uint64_t>elemsize,
-                <uint64_t>probes, <uint64_t>block_size, &c_stats, per_pos)
+            c_elemsize = <uint64_t>elemsize
+            c_probes = <uint64_t>probes
+            c_block_size = <uint64_t>block_size
+            with nogil:
+                rc = stf_placement_evaluate(
+                    grid._h, <stf_get_executor_fn>ptr_val, &dims, c_elemsize, c_probes, c_block_size,
+                    &c_stats, per_pos)
             if mapper_state is not None and mapper_state.error is not None:
                 raise RuntimeError("the mapper raised during placement evaluation") from mapper_state.error
         if rc != 0:
@@ -2486,7 +2546,8 @@ cdef class data_place:
     def __dealloc__(self):
         if self._h != NULL:
             try:
-                stf_data_place_destroy(self._h)
+                with nogil:
+                    stf_data_place_destroy(self._h)
             except Exception as e:
                 print(f"stf.data_place: cleanup failed: {e}")
             self._h = NULL
@@ -2494,7 +2555,8 @@ cdef class data_place:
     @staticmethod
     def device(int dev_id):
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_device(dev_id)
+        with nogil:
+            p._h = stf_data_place_device(dev_id)
         if p._h == NULL:
             _raise_last_error(f"failed to create data_place for device {dev_id}")
         return p
@@ -2505,7 +2567,8 @@ cdef class data_place:
         domain of a device (plain device memory with the fallback
         backend)."""
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_locality_domain(dev_id, domain_id)
+        with nogil:
+            p._h = stf_data_place_locality_domain(dev_id, domain_id)
         if p._h == NULL:
             _raise_last_error("failed to create locality-domain data place")
         return p
@@ -2513,7 +2576,8 @@ cdef class data_place:
     @staticmethod
     def host():
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_host()
+        with nogil:
+            p._h = stf_data_place_host()
         if p._h == NULL:
             _raise_last_error("failed to create host data_place")
         return p
@@ -2521,7 +2585,8 @@ cdef class data_place:
     @staticmethod
     def managed():
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_managed()
+        with nogil:
+            p._h = stf_data_place_managed()
         if p._h == NULL:
             _raise_last_error("failed to create managed data_place")
         return p
@@ -2529,7 +2594,8 @@ cdef class data_place:
     @staticmethod
     def affine():
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_affine()
+        with nogil:
+            p._h = stf_data_place_affine()
         if p._h == NULL:
             _raise_last_error("failed to create affine data_place")
         return p
@@ -2542,9 +2608,11 @@ cdef class data_place:
         acquisition; a scalar execution place degenerates to affine)."""
         cdef data_place p = data_place.__new__(data_place)
         if grid is None:
-            p._h = stf_data_place_replicated_deferred()
+            with nogil:
+                p._h = stf_data_place_replicated_deferred()
         else:
-            p._h = stf_data_place_replicated(grid._h)
+            with nogil:
+                p._h = stf_data_place_replicated(grid._h)
             p._add_owner(grid)
         if p._h == NULL:
             _raise_last_error("failed to create replicated data_place")
@@ -2553,7 +2621,8 @@ cdef class data_place:
     @staticmethod
     def current_device():
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_current_device()
+        with nogil:
+            p._h = stf_data_place_current_device()
         if p._h == NULL:
             _raise_last_error("failed to create current_device data_place")
         return p
@@ -2562,7 +2631,8 @@ cdef class data_place:
     def green_ctx(green_ctx_view view):
         cdef green_context_helper helper = <green_context_helper>view._helper
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_green_ctx(helper._h, view._idx)
+        with nogil:
+            p._h = stf_data_place_green_ctx(helper._h, view._idx)
         if p._h == NULL:
             _raise_last_error(f"failed to create green_ctx data_place for index {view._idx}")
         # Retain the view (hence the green-context helper) referenced by the place.
@@ -2667,7 +2737,8 @@ cdef class data_place:
             raise TypeError(
                 "mapper must be callable (data_coords, data_dims, grid_dims) -> grid_coords "
                 "or a native_partition_fn")
-        p._h = stf_data_place_composite(grid._h, <stf_get_executor_fn>ptr_val)
+        with nogil:
+            p._h = stf_data_place_composite(grid._h, <stf_get_executor_fn>ptr_val)
         if p._h == NULL:
             _raise_last_error("failed to create composite data_place")
         # The composite place references the grid's sub-place handles and the
@@ -2683,7 +2754,8 @@ cdef class data_place:
         allocate with ``allocate(dims, elemsize=...)`` using those extents.
         """
         cdef data_place p = data_place.__new__(data_place)
-        p._h = stf_data_place_composite_cute(grid._h, partition._h)
+        with nogil:
+            p._h = stf_data_place_composite_cute(grid._h, partition._h)
         if p._h == NULL:
             _raise_last_error("failed to create cute composite data_place")
         # The C++ place copies the exec_place (a shared handle) and the
@@ -2738,9 +2810,14 @@ cdef class data_place:
         cdef cudaStream_t s = <cudaStream_t>s_val
         cdef stf_dim4 dims
         cdef void* ptr
+        cdef uint64_t c_elemsize
+        cdef uint64_t c_nbytes
+        cdef ptrdiff_t c_size
         if isinstance(size_or_dims, (tuple, list)):
             _fill_dim4_c_order(size_or_dims, &dims, u"extents")
-            ptr = stf_data_place_allocate_nd(self._h, &dims, <uint64_t>elemsize, s)
+            c_elemsize = <uint64_t>elemsize
+            with nogil:
+                ptr = stf_data_place_allocate_nd(self._h, &dims, c_elemsize, s)
             # A Python mapper failure during a composite allocation cannot
             # cross the C boundary: it is stashed in the callback state (the
             # native side falls back to place 0). Surface it here, before the
@@ -2752,7 +2829,9 @@ cdef class data_place:
                     nbytes_alloc = <uint64_t>elemsize
                     for e in size_or_dims:
                         nbytes_alloc *= <uint64_t>e
-                    stf_data_place_deallocate(self._h, ptr, <size_t>nbytes_alloc, s)
+                    c_nbytes = <uint64_t>nbytes_alloc
+                    with nogil:
+                        stf_data_place_deallocate(self._h, ptr, <size_t>c_nbytes, s)
                 self._mapper_callback.raise_if_error()
             if ptr == NULL:
                 _raise_last_error(
@@ -2762,7 +2841,9 @@ cdef class data_place:
                 raise ValueError("elemsize is only meaningful with the extents form; pass a tuple of extents")
             if size_or_dims < 0:
                 raise ValueError(f"byte count must be non-negative, got {size_or_dims}")
-            ptr = stf_data_place_allocate(self._h, <ptrdiff_t>size_or_dims, s)
+            c_size = <ptrdiff_t>size_or_dims
+            with nogil:
+                ptr = stf_data_place_allocate(self._h, c_size, s)
             if ptr == NULL:
                 _raise_last_error(f"data_place.allocate failed for {size_or_dims} bytes")
         return <uintptr_t>ptr
@@ -2779,9 +2860,12 @@ cdef class data_place:
         stream : optional
             CUDA stream for stream-ordered deallocation.
         """
+        cdef stf_error_t err
         cdef uintptr_t s_val = _get_stream_pointer(stream)
         cdef cudaStream_t s = <cudaStream_t>s_val
-        _check(stf_data_place_deallocate(self._h, <void*>ptr, nbytes, s), "stf_data_place_deallocate")
+        with nogil:
+            err = stf_data_place_deallocate(self._h, <void*>ptr, nbytes, s)
+        _check(err, "stf_data_place_deallocate")
 
     @property
     def allocation_is_stream_ordered(self):
@@ -2868,7 +2952,8 @@ cdef class task:
     cdef int _grid_rank
 
     def __cinit__(self, context ctx):
-        self._t = stf_task_create(ctx._ctx)
+        with nogil:
+            self._t = stf_task_create(ctx._ctx)
         if self._t == NULL:
             _raise_last_error("failed to create STF task")
         self._ctx = ctx._ctx
@@ -2885,18 +2970,22 @@ cdef class task:
         # be treated as "context already gone" rather than "no parent".
         if self._t != NULL and self._alive is not None and self._alive.alive:
             try:
-                stf_task_destroy(self._t)
+                with nogil:
+                    stf_task_destroy(self._t)
             except Exception as e:
                 print(f"stf.task: cleanup failed: {e}")
         self._t = NULL
 
     def start(self):
+        cdef stf_error_t err
         if self._has_default_dplace_dep:
             _reject_ranked_mapper_on_task_path(self._default_mapper_states)
         # This is ignored if this is not a graph task
         _check(stf_task_enable_capture(self._t), "stf_task_enable_capture")
 
-        _check(stf_task_start(self._t), "stf_task_start")
+        with nogil:
+            err = stf_task_start(self._t)
+        _check(err, "stf_task_start")
         # If a composite partition mapper failed during placement, the ctypes
         # callback could not raise; surface it now and end the started task so
         # we do not execute with mis-placed data.
@@ -2905,13 +2994,18 @@ cdef class task:
                 _raise_first_mapper_error(self._mapper_states)
             except BaseException:
                 try:
-                    _check(stf_task_end(self._t), "stf_task_end")
+                    with nogil:
+                        err = stf_task_end(self._t)
+                    _check(err, "stf_task_end")
                 except Exception:
                     pass
                 raise
 
     def end(self):
-        _check(stf_task_end(self._t), "stf_task_end")
+        cdef stf_error_t err
+        with nogil:
+            err = stf_task_end(self._t)
+        _check(err, "stf_task_end")
 
     def add_dep(self, object d):
         """
@@ -3119,7 +3213,8 @@ cdef class cuda_kernel:
     cdef _AliveFlag _alive
 
     def __cinit__(self, context ctx):
-        self._k = stf_cuda_kernel_create(ctx._ctx)
+        with nogil:
+            self._k = stf_cuda_kernel_create(ctx._ctx)
         if self._k == NULL:
             _raise_last_error("failed to create STF cuda_kernel")
         self._ctx = ctx._ctx
@@ -3134,27 +3229,36 @@ cdef class cuda_kernel:
         # be treated as "context already gone" rather than "no parent".
         if self._k != NULL and self._alive is not None and self._alive.alive:
             try:
-                stf_cuda_kernel_destroy(self._k)
+                with nogil:
+                    stf_cuda_kernel_destroy(self._k)
             except Exception as e:
                 print(f"stf.cuda_kernel: cleanup failed: {e}")
         self._k = NULL
 
     def start(self):
+        cdef stf_error_t err
         if self._lds_args:
             _reject_ranked_mapper_on_task_path(self._mapper_states)
-        _check(stf_cuda_kernel_start(self._k), "stf_cuda_kernel_start")
+        with nogil:
+            err = stf_cuda_kernel_start(self._k)
+        _check(err, "stf_cuda_kernel_start")
         if self._mapper_states:
             try:
                 _raise_first_mapper_error(self._mapper_states)
             except BaseException:
                 try:
-                    _check(stf_cuda_kernel_end(self._k), "stf_cuda_kernel_end")
+                    with nogil:
+                        err = stf_cuda_kernel_end(self._k)
+                    _check(err, "stf_cuda_kernel_end")
                 except Exception:
                     pass
                 raise
 
     def end(self):
-        _check(stf_cuda_kernel_end(self._k), "stf_cuda_kernel_end")
+        cdef stf_error_t err
+        with nogil:
+            err = stf_cuda_kernel_end(self._k)
+        _check(err, "stf_cuda_kernel_end")
         self._arg_holders.clear()
 
     def add_dep(self, object d):
@@ -3328,13 +3432,15 @@ cdef class async_resources:
     cdef stf_async_resources_handle _h
 
     def __cinit__(self):
-        self._h = stf_async_resources_create()
+        with nogil:
+            self._h = stf_async_resources_create()
         if self._h == NULL:
             _raise_last_error("failed to create stf async_resources handle")
 
     def __dealloc__(self):
         if self._h != NULL:
-            stf_async_resources_destroy(self._h)
+            with nogil:
+                stf_async_resources_destroy(self._h)
             self._h = <stf_async_resources_handle>NULL
 
     def __repr__(self):
@@ -3441,11 +3547,14 @@ cdef class context:
                 self._handle_ref = handle
             else:
                 opts.handle = <stf_async_resources_handle>NULL
-            self._ctx = stf_ctx_create_ex(&opts)
+            with nogil:
+                self._ctx = stf_ctx_create_ex(&opts)
         elif use_graph:
-            self._ctx = stf_ctx_create_graph()
+            with nogil:
+                self._ctx = stf_ctx_create_graph()
         else:
-            self._ctx = stf_ctx_create()
+            with nogil:
+                self._ctx = stf_ctx_create()
 
         if self._ctx == NULL:
             self._handle_ref = None
@@ -3853,7 +3962,10 @@ cdef class context:
         can; the graph backend's node allocator cannot and the call raises)."""
         if self._ctx == NULL:
             raise STFError("context handle is NULL")
-        cdef void* p = stf_ctx_allocate(self._ctx, size, _data_place_or_current_device(where)._h, 1 if cached else 0)
+        cdef data_place dp = _data_place_or_current_device(where)
+        cdef void* p
+        with nogil:
+            p = stf_ctx_allocate(self._ctx, size, dp._h, 1 if cached else 0)
         if p == NULL:
             _raise_last_error("stf_ctx_allocate")
         return <size_t> p
@@ -3863,10 +3975,11 @@ cdef class context:
         memory must no longer be in use."""
         if self._ctx == NULL:
             raise STFError("context handle is NULL")
-        _check(
-            stf_ctx_deallocate(self._ctx, <void*> ptr, size, _data_place_or_current_device(where)._h, 1 if cached else 0),
-            "stf_ctx_deallocate",
-        )
+        cdef data_place dp = _data_place_or_current_device(where)
+        cdef stf_error_t err
+        with nogil:
+            err = stf_ctx_deallocate(self._ctx, <void*> ptr, size, dp._h, 1 if cached else 0)
+        _check(err, "stf_ctx_deallocate")
 
     def token(self):
         return logical_data.token(self)
@@ -3992,7 +4105,9 @@ cdef class context:
 
         cdef stf_host_launch_handle h
         cdef int mode_ce
-        h = stf_host_launch_create(self._ctx)
+        cdef stf_error_t err
+        with nogil:
+            h = stf_host_launch_create(self._ctx)
         if h == NULL:
             Py_XDECREF(<PyObject*>payload)
             _raise_last_error("failed to create STF host_launch")
@@ -4006,9 +4121,17 @@ cdef class context:
                 _check(stf_host_launch_add_dep(h, ldata._ld, <stf_access_mode>mode_ce), "stf_host_launch_add_dep")
             _check(stf_host_launch_set_user_data(
                 h, &payload_ptr, sizeof(PyObject*), _python_payload_destructor), "stf_host_launch_set_user_data")
-            _check(stf_host_launch_submit(h, _host_launch_trampoline), "stf_host_launch_submit")
+            # Submit may enter a CUDA call that waits for a running host
+            # function. If that function is the Python callback of an earlier
+            # host_launch, it is waiting for the GIL: release it here (see the
+            # GIL policy above the extern block).
+            with nogil:
+                err = stf_host_launch_submit(h, _host_launch_trampoline)
+            _check(err, "stf_host_launch_submit")
         finally:
-            _check(stf_host_launch_destroy(h), "stf_host_launch_destroy")
+            with nogil:
+                err = stf_host_launch_destroy(h)
+            _check(err, "stf_host_launch_destroy")
 
 
 # ===========================================================================
@@ -4068,9 +4191,11 @@ cdef class stackable_logical_data:
         if self._ld != NULL and self._alive is not None and self._alive.alive:
             try:
                 if self._is_token:
-                    stf_stackable_token_destroy(self._ld)
+                    with nogil:
+                        stf_stackable_token_destroy(self._ld)
                 else:
-                    stf_stackable_logical_data_destroy(self._ld)
+                    with nogil:
+                        stf_stackable_logical_data_destroy(self._ld)
             except Exception as e:
                 print(f"stf.stackable_logical_data: cleanup failed: {e}")
         self._ld = NULL
@@ -4160,6 +4285,7 @@ cdef class stackable_logical_data:
             Data placement for the imported view. ``None`` (default) uses the
             default placement.
         """
+        cdef stf_error_t err
         cdef int m = int(mode)
         if self._readonly and (m & <int>STF_WRITE):
             raise ValueError(
@@ -4169,7 +4295,9 @@ cdef class stackable_logical_data:
         cdef stf_data_place_handle dh = NULL
         if dplace is not None:
             dh = dplace._h
-        _check(stf_stackable_logical_data_push(self._ld, <stf_access_mode>m, dh), "stf_stackable_logical_data_push")
+        with nogil:
+            err = stf_stackable_logical_data_push(self._ld, <stf_access_mode>m, dh)
+        _check(err, "stf_stackable_logical_data_push")
 
     @property
     def readonly(self):
@@ -4197,7 +4325,8 @@ cdef class stackable_logical_data:
 
     def empty_like(self):
         cdef stackable_logical_data out = stackable_logical_data.__new__(stackable_logical_data)
-        out._ld = stf_stackable_logical_data_empty(self._ctx, self._len)
+        with nogil:
+            out._ld = stf_stackable_logical_data_empty(self._ctx, self._len)
         if out._ld == NULL:
             _raise_last_error("failed to create empty stackable_logical_data")
         out._ctx   = self._ctx
@@ -4228,7 +4357,8 @@ cdef class stackable_task:
     cdef _AliveFlag _alive
 
     def __cinit__(self, stackable_context ctx):
-        self._t = stf_stackable_task_create(ctx._ctx)
+        with nogil:
+            self._t = stf_stackable_task_create(ctx._ctx)
         if self._t == NULL:
             _raise_last_error("failed to create STF stackable task")
         self._ctx = ctx._ctx
@@ -4242,28 +4372,38 @@ cdef class stackable_task:
         # be treated as "context already gone" rather than "no parent".
         if self._t != NULL and self._alive is not None and self._alive.alive:
             try:
-                stf_task_destroy(self._t)
+                with nogil:
+                    stf_task_destroy(self._t)
             except Exception as e:
                 print(f"stf.stackable_task: cleanup failed: {e}")
         self._t = NULL
 
     def start(self):
+        cdef stf_error_t err
         _check(stf_task_enable_capture(self._t), "stf_task_enable_capture")
-        _check(stf_task_start(self._t), "stf_task_start")
+        with nogil:
+            err = stf_task_start(self._t)
+        _check(err, "stf_task_start")
         if self._mapper_states:
             try:
                 _raise_first_mapper_error(self._mapper_states)
             except BaseException:
                 try:
-                    _check(stf_task_end(self._t), "stf_task_end")
+                    with nogil:
+                        err = stf_task_end(self._t)
+                    _check(err, "stf_task_end")
                 except Exception:
                     pass
                 raise
 
     def end(self):
-        _check(stf_task_end(self._t), "stf_task_end")
+        cdef stf_error_t err
+        with nogil:
+            err = stf_task_end(self._t)
+        _check(err, "stf_task_end")
 
     def add_dep(self, object d):
+        cdef stf_error_t err
         if not isinstance(d, dep):
             raise TypeError("add_dep expects read(ld), write(ld) or rw(ld)")
         if not isinstance(d.ld, stackable_logical_data):
@@ -4281,14 +4421,16 @@ cdef class stackable_task:
             raise ValueError("dep stackable_logical_data belongs to a different context")
 
         if d.dplace is None:
-            _check(stf_stackable_task_add_dep(self._ctx, self._t, ldata._ld, mode_ce),
-                   "stf_stackable_task_add_dep")
+            with nogil:
+                err = stf_stackable_task_add_dep(self._ctx, self._t, ldata._ld, mode_ce)
+            _check(err, "stf_stackable_task_add_dep")
         else:
             if not isinstance(d.dplace, data_place):
                 raise TypeError("dep data_place override must be a data_place")
             dp = <data_place> d.dplace
-            _check(stf_stackable_task_add_dep_with_dplace(
-                self._ctx, self._t, ldata._ld, mode_ce, dp._h), "stf_stackable_task_add_dep_with_dplace")
+            with nogil:
+                err = stf_stackable_task_add_dep_with_dplace(self._ctx, self._t, ldata._ld, mode_ce, dp._h)
+            _check(err, "stf_stackable_task_add_dep_with_dplace")
             # Retain the override data place for the task's lifetime.
             self._owners.append(dp)
             _collect_mapper_states_from(dp, self._mapper_states, set())
@@ -4349,8 +4491,22 @@ cdef class stackable_task:
 # Small cdef helpers so we can keep the C-typed locals out of the Python
 # context-manager classes below.
 
+cdef _push_graph_impl(stf_ctx_handle ctx):
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_push_graph(ctx)
+    _check(err, "stf_stackable_push_graph")
+
+cdef _pop_impl(stf_ctx_handle ctx):
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_pop(ctx)
+    _check(err, "stf_stackable_pop")
+
 cdef uintptr_t _push_while_impl(stf_ctx_handle ctx) except? 0:
-    cdef stf_while_scope_handle scope = stf_stackable_push_while(ctx)
+    cdef stf_while_scope_handle scope
+    with nogil:
+        scope = stf_stackable_push_while(ctx)
     if scope == NULL:
         _raise_last_error("stf_stackable_push_while failed")
     return <uintptr_t>scope
@@ -4359,16 +4515,24 @@ cdef uint64_t _get_cond_handle_impl(uintptr_t scope_ptr):
     return stf_while_scope_get_cond_handle(<stf_while_scope_handle>scope_ptr)
 
 cdef _pop_while_impl(uintptr_t scope_ptr):
-    _check(stf_stackable_pop_while(<stf_while_scope_handle>scope_ptr), "stf_stackable_pop_while")
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_pop_while(<stf_while_scope_handle>scope_ptr)
+    _check(err, "stf_stackable_pop_while")
 
 cdef uintptr_t _push_repeat_impl(stf_ctx_handle ctx, size_t count) except? 0:
-    cdef stf_repeat_scope_handle scope = stf_stackable_push_repeat(ctx, count)
+    cdef stf_repeat_scope_handle scope
+    with nogil:
+        scope = stf_stackable_push_repeat(ctx, count)
     if scope == NULL:
         _raise_last_error("stf_stackable_push_repeat failed")
     return <uintptr_t>scope
 
 cdef _pop_repeat_impl(uintptr_t scope_ptr):
-    _check(stf_stackable_pop_repeat(<stf_repeat_scope_handle>scope_ptr), "stf_stackable_pop_repeat")
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_pop_repeat(<stf_repeat_scope_handle>scope_ptr)
+    _check(err, "stf_stackable_pop_repeat")
 
 cdef _while_cond_multi_impl(stf_ctx_handle ctx, uintptr_t scope_ptr,
                              list leaves, str combiner_str):
@@ -4393,22 +4557,26 @@ cdef _while_cond_multi_impl(stf_ctx_handle ctx, uintptr_t scope_ptr,
         terms[i].threshold = <double>leaf._threshold
         terms[i].dtype = <stf_dtype>_cond_dtype_code(sld._dtype)
         terms[i].negate = 1 if leaf._negate else 0
-    _check(stf_stackable_while_cond_multi(
-        ctx,
-        <stf_while_scope_handle>scope_ptr,
-        terms,
-        n,
-        STF_COND_ALL if combiner_str == "all" else STF_COND_ANY), "stf_stackable_while_cond_multi")
+    cdef stf_cond_combiner combiner = STF_COND_ALL if combiner_str == "all" else STF_COND_ANY
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_while_cond_multi(ctx, <stf_while_scope_handle>scope_ptr, terms, n, combiner)
+    _check(err, "stf_stackable_while_cond_multi")
 
 
 cdef uintptr_t _pop_prologue_impl(stf_ctx_handle ctx) except? 0:
-    cdef stf_launchable_graph_handle h = stf_stackable_pop_prologue(ctx)
+    cdef stf_launchable_graph_handle h
+    with nogil:
+        h = stf_stackable_pop_prologue(ctx)
     if h == NULL:
         _raise_last_error("stf_stackable_pop_prologue failed")
     return <uintptr_t>h
 
 cdef _pop_epilogue_impl(stf_ctx_handle ctx):
-    _check(stf_stackable_pop_epilogue(ctx), "stf_stackable_pop_epilogue")
+    cdef stf_error_t err
+    with nogil:
+        err = stf_stackable_pop_epilogue(ctx)
+    _check(err, "stf_stackable_pop_epilogue")
 
 cdef _launchable_launch_impl(uintptr_t h):
     cdef stf_launchable_graph_handle handle = <stf_launchable_graph_handle>h
@@ -4418,23 +4586,37 @@ cdef _launchable_launch_impl(uintptr_t h):
     _check(err, "stf_launchable_graph_launch")
 
 cdef uintptr_t _launchable_exec_impl(uintptr_t h):
-    return <uintptr_t>stf_launchable_graph_exec(<stf_launchable_graph_handle>h)
+    # The first call instantiates the graph.
+    cdef cudaGraphExec_t exec_graph
+    with nogil:
+        exec_graph = stf_launchable_graph_exec(<stf_launchable_graph_handle>h)
+    return <uintptr_t>exec_graph
 
 cdef uintptr_t _launchable_stream_impl(uintptr_t h):
     return <uintptr_t>stf_launchable_graph_stream(<stf_launchable_graph_handle>h)
 
 cdef uintptr_t _launchable_graph_impl(uintptr_t h):
-    return <uintptr_t>stf_launchable_graph_graph(<stf_launchable_graph_handle>h)
+    # The first call orders the support stream behind the scope's events.
+    cdef cudaGraph_t graph
+    with nogil:
+        graph = stf_launchable_graph_graph(<stf_launchable_graph_handle>h)
+    return <uintptr_t>graph
 
 cdef _launchable_destroy_impl(uintptr_t h):
-    _check(stf_launchable_graph_destroy(<stf_launchable_graph_handle>h), "stf_launchable_graph_destroy")
+    cdef stf_error_t err
+    with nogil:
+        err = stf_launchable_graph_destroy(<stf_launchable_graph_handle>h)
+    _check(err, "stf_launchable_graph_destroy")
 
 
 # ---- Shared-ownership flavor -----------------------------------------------
 
 cdef uintptr_t _pop_prologue_shared_impl(stf_ctx_handle ctx) except? 0:
+    cdef stf_error_t err
     cdef stf_launchable_graph_shared h = NULL
-    _check(stf_stackable_pop_prologue_shared(ctx, &h), "stf_stackable_pop_prologue_shared")
+    with nogil:
+        err = stf_stackable_pop_prologue_shared(ctx, &h)
+    _check(err, "stf_stackable_pop_prologue_shared")
     return <uintptr_t>h
 
 cdef uintptr_t _launchable_shared_dup_impl(uintptr_t h) except? 0:
@@ -4453,13 +4635,21 @@ cdef _launchable_shared_launch_impl(uintptr_t h):
     _check(err, "stf_launchable_graph_shared_launch")
 
 cdef uintptr_t _launchable_shared_exec_impl(uintptr_t h):
-    return <uintptr_t>stf_launchable_graph_shared_exec(<stf_launchable_graph_shared>h)
+    # The first call instantiates the graph.
+    cdef cudaGraphExec_t exec_graph
+    with nogil:
+        exec_graph = stf_launchable_graph_shared_exec(<stf_launchable_graph_shared>h)
+    return <uintptr_t>exec_graph
 
 cdef uintptr_t _launchable_shared_stream_impl(uintptr_t h):
     return <uintptr_t>stf_launchable_graph_shared_stream(<stf_launchable_graph_shared>h)
 
 cdef uintptr_t _launchable_shared_graph_impl(uintptr_t h):
-    return <uintptr_t>stf_launchable_graph_shared_graph(<stf_launchable_graph_shared>h)
+    # The first call orders the support stream behind the scope's events.
+    cdef cudaGraph_t graph
+    with nogil:
+        graph = stf_launchable_graph_shared_graph(<stf_launchable_graph_shared>h)
+    return <uintptr_t>graph
 
 
 cdef class LaunchableGraph:
@@ -4613,13 +4803,13 @@ class _GraphScope:
         self._ctx = ctx
 
     def __enter__(self):
-        _check(stf_stackable_push_graph((<stackable_context>self._ctx)._ctx), "stf_stackable_push_graph")
+        _push_graph_impl((<stackable_context>self._ctx)._ctx)
         (<stackable_context>self._ctx)._scope_opened()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:
-            _check(stf_stackable_pop((<stackable_context>self._ctx)._ctx), "stf_stackable_pop")
+            _pop_impl((<stackable_context>self._ctx)._ctx)
         finally:
             (<stackable_context>self._ctx)._scope_closed()
         return False
@@ -4650,7 +4840,7 @@ class _LaunchableGraphScope:
         self._h = 0
 
     def __enter__(self):
-        _check(stf_stackable_push_graph((<stackable_context>self._ctx)._ctx), "stf_stackable_push_graph")
+        _push_graph_impl((<stackable_context>self._ctx)._ctx)
         (<stackable_context>self._ctx)._scope_opened()
         return self
 
@@ -4973,7 +5163,8 @@ cdef class stackable_context:
 
         self._pin = None
         self._pin = _PrimaryContextPin()
-        self._ctx = stf_stackable_ctx_create()
+        with nogil:
+            self._ctx = stf_stackable_ctx_create()
         if self._ctx == NULL:
             self._pin.release()
             self._pin = None
@@ -5076,6 +5267,7 @@ cdef class stackable_context:
         out._alive = self._alive
         out._source_buf = buf
         cdef int flags
+        cdef uintptr_t cai_ptr
 
         if dplace is None:
             dplace = data_place.host()
@@ -5095,8 +5287,9 @@ cdef class stackable_context:
             for dim in out._shape:
                 total_items *= dim
             out._len = total_items * itemsize
-            out._ld = stf_stackable_logical_data_with_place(
-                self._ctx, <void*><uintptr_t>data_ptr, out._len, dplace._h)
+            cai_ptr = <uintptr_t>data_ptr
+            with nogil:
+                out._ld = stf_stackable_logical_data_with_place(self._ctx, <void*>cai_ptr, out._len, dplace._h)
         else:
             # Require C-contiguous memory: STF registers view.buf/view.len as
             # a flat byte range interpreted with the stored (C-order) shape,
@@ -5117,8 +5310,9 @@ cdef class stackable_context:
                 out._shape = tuple(<Py_ssize_t>out._view.shape[i] for i in range(out._view.ndim))
                 out._dtype = np.dtype(out._view.format)
                 out._readonly = bool(out._view.readonly)
-                out._ld = stf_stackable_logical_data_with_place(
-                    self._ctx, out._view.buf, out._view.len, dplace._h)
+                with nogil:
+                    out._ld = stf_stackable_logical_data_with_place(
+                        self._ctx, out._view.buf, out._view.len, dplace._h)
             except:
                 PyBuffer_Release(&out._view)
                 out._has_view = False
@@ -5162,9 +5356,11 @@ cdef class stackable_context:
             total_items *= dim
         out._len = total_items * out._dtype.itemsize
         if no_export:
-            out._ld = stf_stackable_logical_data_no_export_empty(self._ctx, out._len)
+            with nogil:
+                out._ld = stf_stackable_logical_data_no_export_empty(self._ctx, out._len)
         else:
-            out._ld = stf_stackable_logical_data_empty(self._ctx, out._len)
+            with nogil:
+                out._ld = stf_stackable_logical_data_empty(self._ctx, out._len)
         if out._ld == NULL:
             _raise_last_error("failed to create empty stackable_logical_data")
 
@@ -5222,7 +5418,10 @@ cdef class stackable_context:
         the next request at once."""
         if self._ctx == NULL:
             raise STFError("stackable_context handle is NULL")
-        cdef void* p = stf_stackable_allocate(self._ctx, size, _data_place_or_current_device(where)._h, 1 if cached else 0)
+        cdef data_place dp = _data_place_or_current_device(where)
+        cdef void* p
+        with nogil:
+            p = stf_stackable_allocate(self._ctx, size, dp._h, 1 if cached else 0)
         if p == NULL:
             _raise_last_error("stf_stackable_allocate")
         return <size_t> p
@@ -5234,10 +5433,11 @@ cdef class stackable_context:
         still being recorded; otherwise the memory must no longer be in use."""
         if self._ctx == NULL:
             raise STFError("stackable_context handle is NULL")
-        _check(
-            stf_stackable_deallocate(self._ctx, <void*> ptr, size, _data_place_or_current_device(where)._h, 1 if cached else 0),
-            "stf_stackable_deallocate",
-        )
+        cdef data_place dp = _data_place_or_current_device(where)
+        cdef stf_error_t err
+        with nogil:
+            err = stf_stackable_deallocate(self._ctx, <void*> ptr, size, dp._h, 1 if cached else 0)
+        _check(err, "stf_stackable_deallocate")
 
     def token(self):
         """Create a synchronization token."""
@@ -5249,7 +5449,8 @@ cdef class stackable_context:
         out._ndim = 0
         out._len = 0
         out._is_token = True
-        out._ld = stf_stackable_token(self._ctx)
+        with nogil:
+            out._ld = stf_stackable_token(self._ctx)
         if out._ld == NULL:
             _raise_last_error("failed to create stackable token")
         return out
@@ -5298,12 +5499,12 @@ cdef class stackable_context:
         :class:`LaunchableGraph` from :meth:`pop_prologue_shared` can
         decouple the push from the final release.
         """
-        _check(stf_stackable_push_graph(self._ctx), "stf_stackable_push_graph")
+        _push_graph_impl(self._ctx)
         self._scope_opened()
 
     def pop(self):
         """Pop the innermost graph scope (matches an unmatched :meth:`push`)."""
-        _check(stf_stackable_pop(self._ctx), "stf_stackable_pop")
+        _pop_impl(self._ctx)
         self._scope_closed()
 
     def launchable_graph_scope(self):
@@ -5388,12 +5589,15 @@ cdef class stackable_context:
         Py_INCREF(payload)
         cdef PyObject* payload_ptr = <PyObject*>payload
 
-        cdef stf_host_launch_handle h = stf_stackable_host_launch_create(self._ctx)
+        cdef stf_host_launch_handle h
+        with nogil:
+            h = stf_stackable_host_launch_create(self._ctx)
         if h == NULL:
             Py_XDECREF(<PyObject*>payload)
             _raise_last_error("failed to create stackable host_launch")
 
         cdef int mode_ce
+        cdef stf_error_t err
         try:
             if symbol is not None:
                 sym_bytes = symbol.encode("utf-8")
@@ -5401,13 +5605,19 @@ cdef class stackable_context:
             for d in deps:
                 sldata = <stackable_logical_data>d.ld
                 mode_ce = <int>d.mode
-                _check(stf_stackable_host_launch_add_dep(
-                    self._ctx, h, sldata._ld, <stf_access_mode>mode_ce), "stf_stackable_host_launch_add_dep")
+                with nogil:
+                    err = stf_stackable_host_launch_add_dep(self._ctx, h, sldata._ld, <stf_access_mode>mode_ce)
+                _check(err, "stf_stackable_host_launch_add_dep")
             _check(stf_host_launch_set_user_data(
                 h, &payload_ptr, sizeof(PyObject*), _python_payload_destructor), "stf_host_launch_set_user_data")
-            _check(stf_stackable_host_launch_submit(h, _host_launch_trampoline), "stf_stackable_host_launch_submit")
+            # See context.host_launch: submit must not hold the GIL.
+            with nogil:
+                err = stf_stackable_host_launch_submit(h, _host_launch_trampoline)
+            _check(err, "stf_stackable_host_launch_submit")
         finally:
-            _check(stf_stackable_host_launch_destroy(h), "stf_stackable_host_launch_destroy")
+            with nogil:
+                err = stf_stackable_host_launch_destroy(h)
+            _check(err, "stf_stackable_host_launch_destroy")
 
 
 # ---------------------------------------------------------------------------
