@@ -40,6 +40,7 @@ class __feistel_bijection
   uint64_t __R_mask_{};
   uint64_t __L_mask_{};
   uint32_t __keys_[__num_rounds] = {};
+  uint32_t __final_gate_         = {};
 
   struct __from_total_bits_tag
   {};
@@ -63,12 +64,14 @@ public:
             8, ::cuda::std::bit_width(::cuda::std::max(static_cast<uint64_t>(1), __num_elements) - 1))),
           __from_total_bits_tag{})
   {
-    ::cuda::std::uniform_int_distribution<uint32_t> __dist{}; // NOLINT(misc-const-correctness)
+    // NOLINTNEXTLINE(misc-const-correctness)
+    ::cuda::std::uniform_int_distribution<uint32_t> __dist{0, static_cast<uint32_t>(__L_mask_)};
     _CCCL_PRAGMA_UNROLL_FULL()
     for (auto& __key : __keys_)
     {
       __key = __dist(__gen);
     }
+    __final_gate_ = __dist(__gen, decltype(__dist)::param_type{0, 1}); // Control flip
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
@@ -95,7 +98,9 @@ public:
       __R                      = __R_prime & __R_mask_;
     }
     // Combine the left and right sides together to get result
-    return (static_cast<uint64_t>(__L) << __R_bits_) | static_cast<uint64_t>(__R);
+    const uint64_t __result = (static_cast<uint64_t>(__L) << __R_bits_) | static_cast<uint64_t>(__R);
+    // Conditionally swap first two items to allow odd permutations to be reachable
+    return __result ^ (__final_gate_ && __result < 2);
   }
 };
 
