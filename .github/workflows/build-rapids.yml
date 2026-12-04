@@ -176,7 +176,8 @@ jobs:
 
           # Bound local NVCC parallelism while sccache handles host compiles.
           # Serialize device images to avoid CUDA 13.3 time-trace temporary-file races.
-          mkdir -p "$RUNNER_TEMP/artifact_upload_stage"
+          # Initialize and mount the same artifact paths as workflow-run-job-linux.
+          source ci/util/artifacts/common.sh
           .devcontainer/launch.sh \
             --docker \
             --cuda ${{matrix.cuda}} \
@@ -203,7 +204,8 @@ jobs:
             | jq -r '.token')" \
             --env "NVCC_APPEND_FLAGS=${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--threads=1" \
             --env "PARALLEL_LEVEL=$(nproc --ignore=1)" \
-            --volume "$RUNNER_TEMP/artifact_upload_stage:$RUNNER_TEMP/artifact_upload_stage" \
+            --volume "$ARTIFACT_ARCHIVES:$ARTIFACT_ARCHIVES" \
+            --volume "$ARTIFACT_UPLOAD_STAGE:$ARTIFACT_UPLOAD_STAGE" \
             --volume "$RUNNER_TEMP/ci.sh:/ci.sh" \
             -- ./ci/rapids/rapids-entrypoint.sh /ci.sh
 
