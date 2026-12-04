@@ -707,13 +707,16 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
 
       // ipt_21.tpb_512 1.002873  0.994608  1.004196  1.019301
       // todo(@gonidelis): insignificant performance gain, need more runs.
-      if (key_size == 4) return onesweep_tuning_values{512,21};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 4) return onesweep_tuning_values{512,21};
 
       // ipt_18.tpb_288 1.049258  0.985085  1.042400  1.107771
-      if (key_size == 8 && key_type ==  type_t::float64) return onesweep_tuning_values{288,18};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8 && key_type ==  type_t::float64) return onesweep_tuning_values{288,18};
 
       // ipt_14.tpb_320 1.256020  1.000000  1.228182  1.486711
-      if (key_size == 8) return onesweep_tuning_values{320,14};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8) return onesweep_tuning_values{320,14};
 
       // if (key_size == 16) // same as previous tuning
 
@@ -734,10 +737,12 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
       // if (key_size == 4) // same as previous tuning
 
       // ipt_21.tpb_256 1.068590  0.986635  1.059704  1.144921
-      if (key_size == 8 && key_type == type_t::float64) return onesweep_tuning_values{256,21};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8 && key_type == type_t::float64) return onesweep_tuning_values{256,21};
 
       // ipt_18.tpb_320 1.248354  1.000000  1.220666  1.446929
-      if (key_size == 8) return onesweep_tuning_values{320,18};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8) return onesweep_tuning_values{320,18};
 
       // if (key_size == 16) // same as previous tuning
 
@@ -826,7 +831,8 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_21.tpb_416 1.237956  1.001909  1.210882  1.469981
-    if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{416,21};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{416,21};
 
     // ipt_17.tpb_512 1.022121  1.012346  1.022439  1.038524
     if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{512,17};
@@ -835,7 +841,8 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{448,20};
 
     // ipt_15.tpb_384 1.006872  0.998651  1.008374  1.026118
-    if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{384,15};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{384,15};
 
     // if (value_size == 16 && offset_size == 4) // same as previous tuning
 
@@ -843,13 +850,16 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{512,17};
 
     // ipt_15.tpb_384 1.068529  1.000000  1.062277  1.135281
-    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{384,15};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{384,15};
 
     // ipt_21.tpb_448  1.080642  0.927713  1.064758  1.191177
-    if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{448,21};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{448,21};
 
     // ipt_13.tpb_448 1.019046  0.991228  1.016971  1.039712
-    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{448,13};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{448,13};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
@@ -862,13 +872,16 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_17.tpb_256 1.276445  1.025562  1.248511  1.496947
-    if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{256, 17};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{256, 17};
 
     // ipt_12.tpb_352 1.128086  1.040000  1.117960  1.207254
-    if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{352, 12};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{352, 12};
 
     // ipt_12.tpb_352 1.132699  1.040000  1.122676  1.207716
-    if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{352, 12};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{352, 12};
 
     // ipt_18.tpb_256 1.266745  0.995432  1.237754  1.460538
     if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{256, 18};
@@ -879,7 +892,8 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{384, 15};
 
     // ipt_14.tpb_256 1.186477  1.012683  1.167150  1.332313
-    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{256, 14};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{256, 14};
 
     // ipt_21.tpb_256 1.220607  1.000239  1.196400  1.390471
     if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{256, 21};
@@ -1904,9 +1918,15 @@ struct policy_selector
 
     if (key_size == 4)
     {
-      return {384,
-              __keys_only() ? 20 - offset_64bit - key_is_float
-                            : (value_size < 8 ? (offset_64bit ? 17 : 23) : (offset_64bit ? 29 : 30))};
+      if (__keys_only())
+      {
+        return {384, 20 - offset_64bit - key_is_float};
+      }
+      if (value_size < 8)
+      {
+        return {384, offset_64bit ? 17 : 23};
+      }
+      return {384, offset_64bit ? 29 : 30};
     }
     return {384, value_size < 8 ? 30 : 24};
   }
