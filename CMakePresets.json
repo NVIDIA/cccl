@@ -583,7 +583,8 @@
         "libcudacxx.test.cmath.ptx",
         "libcudacxx.test.simd.ptx",
         "libcudacxx.test.warp.sass",
-        "libcudacxx.test.simd.sass"
+        "libcudacxx.test.simd.sass",
+        "libcudacxx.test.work_stealing.sass"
       ]
     },
     {
