@@ -39,7 +39,6 @@
 #include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__type_traits/is_trivially_destructible.h>
-#include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__utility/integer_sequence.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -98,6 +97,9 @@ inline constexpr bool __is_trivially_copyable_v<::cuda::std::complex<_Tp>> = tru
 template <typename _Tp>
 using __is_trivially_copyable_callable _CCCL_NODEBUG = ::cuda::std::bool_constant<__is_trivially_copyable_v<_Tp>>;
 
+template <typename>
+_CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(...) -> ::cuda::std::false_type;
+
 #if _CCCL_COMPILER(MSVC)
 // MSVC can select the copy constructor even when both constructors are present. Deduce the
 // return type to require a move assignment that an assignment template alone cannot supply.
@@ -108,11 +110,14 @@ template <typename _Tp>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(int)
   -> decltype(::cuda::__match_move_assignment<_Tp>(&_Tp::operator=));
 
+template <typename _Tp>
+inline constexpr bool __has_aggregate_move_v = decltype(::cuda::__has_move_assignment<_Tp>(0))::value;
+
 #else // ^^^^ _CCCL_COMPILER(MSVC) / vvvv !_CCCL_COMPILER(MSVC) vvvv
 
 template <typename _Tp>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(int)
-  -> decltype(static_cast<_Tp& (_Tp::*)(_Tp&&)>(&_Tp::operator=), ::cuda::std::true_type{});
+  -> decltype(static_cast<_Tp& (_Tp::*) (_Tp&&)>(&_Tp::operator=), ::cuda::std::true_type{});
 
 // A user-declared copy or move assignment suppresses the implicit move constructor. This argument can
 // call a copy constructor alone. Adding a move constructor makes the call ill-formed.
@@ -122,19 +127,12 @@ struct __aggregate_copy_or_move
   _CCCL_NODEBUG_API _CCCL_CONSTEVAL operator _Tp&() const;
   operator _Tp&&() const = delete;
 };
-#endif // ^^^^ !_CCCL_COMPILER(MSVC)
-
-template <typename>
-_CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(...) -> ::cuda::std::false_type;
 
 template <typename _Tp>
 inline constexpr bool __has_aggregate_move_v =
-#if _CCCL_COMPILER(MSVC)
-  decltype(::cuda::__has_move_assignment<_Tp>(0))::value;
-#else // _CCCL_COMPILER(MSVC)
   !::cuda::std::is_constructible_v<_Tp, __aggregate_copy_or_move<_Tp>>
   && (!::cuda::std::is_assignable_v<_Tp&, _Tp&> || decltype(::cuda::__has_move_assignment<_Tp>(0))::value);
-#endif // _CCCL_COMPILER(MSVC)
+#endif // ^^^^ !_CCCL_COMPILER(MSVC)
 
 struct __copyable_member_arg
 {
@@ -151,9 +149,7 @@ struct __copyable_member_arg
 template <template <typename> class _Trait>
 struct __noncopyable_member_arg
 {
-  template <typename _Tp,
-            ::cuda::std::size_t                                                          = sizeof(_Tp),
-            ::cuda::std::enable_if_t<!_Trait<::cuda::std::remove_cv_t<_Tp>>::value, int> = 0>
+  template <typename _Tp, ::cuda::std::size_t = sizeof(_Tp), ::cuda::std::enable_if_t<!_Trait<_Tp>::value, int> = 0>
   _CCCL_NODEBUG_API _CCCL_CONSTEVAL operator _Tp() &&;
 #if !_CCCL_COMPILER(MSVC)
   // Copying a reference does not copy the referred-to object. On MSVC, a reference member
@@ -180,7 +176,7 @@ _CCCL_NODEBUG_API _CCCL_CONSTEVAL bool __all_copyable_members(::cuda::std::index
   return !(decltype(::cuda::__has_noncopyable_member<_Tp, _Trait, _Is>(__indices, 0))::value || ...);
 }
 
-template <typename _Tp, bool _CheckStdMembers, ::cuda::std::size_t... _Is>
+template <typename _Tp, ::cuda::std::size_t... _Is>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto
 __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...> __indices, int) noexcept
   -> decltype(static_cast<void>(_Tp{(static_cast<void>(_Is), __copyable_member_arg{})...}), bool{})
@@ -188,9 +184,10 @@ __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...> __indices, in
   if constexpr (sizeof...(_Is) <= ::cuda::std::__aggregate_max_arity)
   {
     const bool __all_cuda_copyable = ::cuda::__all_copyable_members<_Tp, __is_trivially_copyable_callable>(__indices);
-    if constexpr (_CheckStdMembers) // i.e. is trivially copy constructible, so if all members are STD trivially
-                                    // copyable, it means there is another reason that prevents trivially copyable. For
-                                    // example a user-defined operator=
+    // If copy construction is trivial, at least one member must need the cuda-specific check. If all members are STD
+    // trivially copyable, it means there is another reason that prevents trivially copyable. For example a
+    // user-defined operator=
+    if constexpr (::cuda::std::is_trivially_copy_constructible_v<_Tp>)
     {
       // NOLINTNEXTLINE(cccl-prefer-cuda-traits)
       return __all_cuda_copyable && !::cuda::__all_copyable_members<_Tp, ::cuda::std::is_trivially_copyable>(__indices);
@@ -204,13 +201,13 @@ __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...> __indices, in
 
 // long overload: it is called when _Tp{...} of the above function fails (SFINAE), for example struct A { __half2 x; },
 // the search starts with __aggregate_max_arity initializers, but only 1 is needed
-template <typename _Tp, bool _CheckStdMembers, ::cuda::std::size_t... _Is>
+template <typename _Tp, ::cuda::std::size_t... _Is>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL bool __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...>, long) noexcept
 {
   if constexpr (sizeof...(_Is) > 1)
   {
     using __indices_t = ::cuda::std::make_index_sequence<sizeof...(_Is) - 1>;
-    return ::cuda::__trivially_copyable_aggregate<_Tp, _CheckStdMembers>(__indices_t{}, 0);
+    return ::cuda::__trivially_copyable_aggregate<_Tp>(__indices_t{}, 0);
   }
   return false;
 }
@@ -232,9 +229,7 @@ template <typename _Tp>
                      && __has_aggregate_move_v<_Tp>)
   {
     using __indices_t = ::cuda::std::make_index_sequence<::cuda::std::__aggregate_max_arity + 1>;
-    // If copy construction is trivial, at least one member must need the cuda-specific check
-    constexpr bool __check_std_members = ::cuda::std::is_trivially_copy_constructible_v<_Tp>;
-    return ::cuda::__trivially_copyable_aggregate<_Tp, __check_std_members>(__indices_t{}, 0);
+    return ::cuda::__trivially_copyable_aggregate<_Tp>(__indices_t{}, 0);
   }
   return false;
 }
