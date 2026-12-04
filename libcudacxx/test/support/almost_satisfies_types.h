@@ -474,4 +474,31 @@ public:
   TEST_FUNC bool operator()(Iter&, Iter&) const;
 };
 
+// `EqualityOnlyA == EqualityOnlyB` compiles, but the two types share no common reference, so they don't model
+// equality_comparable_with. ranges::equal_to, and every algorithm that defaults to it, must reject the pair even
+// though `operator==` works.
+class EqualityOnlyB
+{
+public:
+  TEST_FUNC bool operator==(const EqualityOnlyB&) const;
+  TEST_FUNC bool operator!=(const EqualityOnlyB&) const;
+};
+
+class EqualityOnlyA
+{
+public:
+  TEST_FUNC bool operator==(const EqualityOnlyA&) const;
+  TEST_FUNC bool operator!=(const EqualityOnlyA&) const;
+
+  TEST_FUNC friend bool operator==(const EqualityOnlyA&, const EqualityOnlyB&);
+  TEST_FUNC friend bool operator==(const EqualityOnlyB&, const EqualityOnlyA&);
+  TEST_FUNC friend bool operator!=(const EqualityOnlyA&, const EqualityOnlyB&);
+  TEST_FUNC friend bool operator!=(const EqualityOnlyB&, const EqualityOnlyA&);
+};
+
+static_assert(cuda::std::equality_comparable<EqualityOnlyA>);
+static_assert(cuda::std::equality_comparable<EqualityOnlyB>);
+static_assert(cuda::std::__weakly_equality_comparable_with<EqualityOnlyA, EqualityOnlyB>);
+static_assert(!cuda::std::equality_comparable_with<EqualityOnlyA, EqualityOnlyB>);
+
 #endif // ALMOST_SATISFIES_TYPES_H
