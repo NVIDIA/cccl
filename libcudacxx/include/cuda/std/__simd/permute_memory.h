@@ -184,13 +184,13 @@ _CCCL_REQUIRES(__gather_constraints<_Vp, _Range, _Ip, _IAbi>)
     const auto __range_size = ::cuda::std::ranges::size(__range);
     _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__range_size),
                  "cuda::std::simd::unchecked_gather_from: ranges::size(in) is not representable as __simd_size_type");
-    const auto __size = static_cast<__simd_size_type>(__range_size);
+    [[maybe_unused]] const auto __size = static_cast<__simd_size_type>(__range_size);
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < __simd_size_v<_Ip, _IAbi>; ++__i)
     {
       if (__mask[__i])
       {
-        const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
+        [[maybe_unused]] const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
         _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__indices[__i])
                        && ::cuda::in_range(__idx, __simd_size_type{0}, __size),
                      "cuda::std::simd::unchecked_gather_from: indices[i] must be in [0, ranges::size(in)) for every "
@@ -306,13 +306,13 @@ _CCCL_HOST_DEVICE_API constexpr void unchecked_scatter_to(
     const auto __range_size = ::cuda::std::ranges::size(__range);
     _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__range_size),
                  "cuda::std::simd::unchecked_scatter_to: ranges::size(out) is not representable as __simd_size_type");
-    const auto __size = static_cast<__simd_size_type>(__range_size);
+    [[maybe_unused]] const auto __size = static_cast<__simd_size_type>(__range_size);
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < basic_vec<_Tp, _Abi>::__size; ++__i)
     {
       if (__mask[__i])
       {
-        const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
+        [[maybe_unused]] const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
         _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__indices[__i])
                        && ::cuda::in_range(__idx, __simd_size_type{0}, __size),
                      "cuda::std::simd::unchecked_scatter_to: indices[i] must be in [0, ranges::size(out)) for every "
