@@ -95,6 +95,18 @@ struct ConvertibleToValue
   }
 };
 
+// Converts only from a non-const lvalue.
+template <class T>
+struct MutableConvertibleToValue
+{
+  T val_;
+
+  TEST_FUNC constexpr operator T() noexcept
+  {
+    return val_;
+  }
+};
+
 template <class T, class U>
 TEST_FUNC constexpr void test()
 {
@@ -131,6 +143,7 @@ TEST_FUNC constexpr bool test()
   test<int, ConvertibleToReference<int>&>();
   test<int, ConvertibleToValue<int>&>();
   test<int, const ConvertibleToValue<int>&>();
+  test<int, MutableConvertibleToValue<int>&>();
 
   return true;
 }
