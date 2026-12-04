@@ -14,7 +14,7 @@
 
 #include <cub/util_namespace.cuh>
 
-#include <cuda/__memcpy_async/elect_one.h>
+#include <cuda/__memcpy_async/make_warp_uniform.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
