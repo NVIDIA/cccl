@@ -3,12 +3,12 @@
 
 #include <cuda_fp16.h>
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/bit>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
@@ -21,6 +21,7 @@
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_set_ref.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>

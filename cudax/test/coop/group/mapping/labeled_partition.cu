@@ -8,7 +8,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__cccl_config>
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
