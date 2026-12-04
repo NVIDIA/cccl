@@ -47,8 +47,8 @@
 
     Power:
     - pow(x,y)  : Power function x^y - dedicated fp32mp2
-    - cbrt(x)   : Cube root - dedicated fp32mp2
-    - rcbrt(x)  : Reciprocal cube root 1/cbrt(x) - dedicated fp32mp2
+    - cbrt(x)   : Cube root - dedicated fp32mp2 and fp64mp2
+    - rcbrt(x)  : Reciprocal cube root 1/cbrt(x) - dedicated fp32mp2 and fp64mp2
 
     Trigonometric:
     - sin(x)    : Sine - dedicated fp32mp2
@@ -264,6 +264,17 @@
       sign is restored at the end.  A subnormal high limb is scaled on
       its bits, so the result is the same where subnormal operands are
       treated as zero (--use_fast_math, DAZ).
+
+    cbrt(x), rcbrt(x) for fp64mp2:
+      The same reduction and no division.  rcbrt is the fp32mp2 kernel
+      with double limbs, its polish a cubic step.  cbrt forms
+      c = r s^2 (1 - u)^(-2/3), u = 1 - r s^3, from the float seed s,
+      whose square is exact in a double: c is the double nearest the
+      root but for a rounding tie.  One Halley step follows with
+      r - c^3 as an error-free pair and 1/(3 c^2) as a product of s^2,
+      so the cube root of a cube is exact.  Both take the polynomial
+      seed on the host and the device and return the same results on
+      both: within 1.5u^2 (cbrt) and 1.6u^2 (rcbrt), u = 2^-53.
 
     sinh(x), cosh(x), tanh(x) for fp32mp2:
       On the reduction and tables of exp and expm1: |x| is reduced to a
@@ -591,9 +602,9 @@
       limb, +0 when they cancel.
 
     fp64mp2 implementations:
-    - exp, exp2, exp10, expm1, log, log2, log10, log1p, sin, cos, tan, sincos, asin, acos,
-      atan and atan2 are the double-double kernels described above, the same on the host
-      and the device. The functions that have no kernel of their own:
+    - exp, exp2, exp10, expm1, log, log2, log10, log1p, cbrt, rcbrt, sin, cos, tan, sincos,
+      asin, acos, atan and atan2 are the double-double kernels described above, the same on
+      the host and the device. The functions that have no kernel of their own:
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=1, route through __float128 (libquadmath
       on host, CUDA fp128 intrinsics on device) for ~113-bit accuracy.
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=0, fall back to double-precision math.
