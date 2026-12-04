@@ -193,7 +193,9 @@ private:
     }
 
     // Parameter structure for cudaGraphAddMemAllocNode - most values are constants.
-    static cudaMemAllocNodeParams params = [] {
+    // This is not static: threads may add allocation nodes concurrently (in
+    // different graph contexts), and each call sets its own parameters.
+    cudaMemAllocNodeParams params = [] {
       cudaMemAllocNodeParams result{};
       result.poolProps.allocType               = cudaMemAllocationTypePinned;
       result.poolProps.handleTypes             = cudaMemHandleTypeNone;

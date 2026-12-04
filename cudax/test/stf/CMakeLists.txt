@@ -129,6 +129,8 @@ set(
   stress/task_bench.cu
   threads/axpy-threads-2.cu
   # threads/axpy-threads.cu
+  threads/own_contexts.cu
+  threads/own_contexts_dot.cu
   utility/exception_policy_c_headers.cu
   utility/timing_with_fences.cu
   utility/source_location_map.cu
