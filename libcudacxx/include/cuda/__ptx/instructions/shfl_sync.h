@@ -131,9 +131,7 @@ shfl_sync_idx(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, 
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__idx, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.idx.b32 %0, %1, %2, %3, %4;                  \n\t\t"
-               "}"
+  asm volatile("shfl.sync.idx.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
@@ -199,9 +197,7 @@ shfl_sync_down(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask,
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.down.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-               "}"
+  asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
@@ -234,12 +230,9 @@ shfl_sync_bfly(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask,
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__bfly, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile( //
-    "{                                                      \n\t\t"
-    "shfl.sync.bfly.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-    "}"
-    : "=r"(__ret)
-    : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
+  asm volatile("shfl.sync.bfly.b32 %0, %1, %2, %3, %4;"
+               : "=r"(__ret)
+               : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 
