@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,6 +17,7 @@
 
 #include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/thread/thread_scan.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__functional/operations.h>
@@ -37,7 +38,7 @@ struct agent_t
     unsigned bin_work_offsets[capacities_t::size + 1];
   };
 
-  template <typename Key, typename BeginIterator, typename EndIterator>
+  template <bool Descending, typename Key, typename BeginIterator, typename EndIterator>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void process(
     partition_result partition,
     BeginIterator begins,
@@ -101,7 +102,7 @@ struct agent_t
       const auto segment_idx =
         partition.bin_offsets[bin_idx] + ((work_id - bin_work_offsets[bin_idx]) * segments_per_group)
         + (thread_idx_in_group / config.threads_per_segment);
-      implementation_t::invoke(
+      implementation_t::template invoke<Descending>(
         segment_idx < partition.bin_offsets[bin_idx + 1] ? segment_idx : ~0u,
         config,
         partition,

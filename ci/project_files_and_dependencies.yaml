@@ -128,11 +128,8 @@ projects:
   python_v2:
     name: "Python (cuda.compute on v2/HostJIT)"
     matrix_project: "python_v2"
-    # cccl_c_parallel_v2 already pulls in libcudacxx/cub/thrust, so listing
-    # it here transitively triggers python_v2 on any of those upstream
-    # changes too. Direct includes catch Python-only edits.
-    lite_dependencies: [cccl_c_parallel_v2]
-    full_dependencies: []
+    lite_dependencies: []
+    full_dependencies: [cccl_c_parallel_v2]
     include_regexes:
       - "python/cuda_cccl/"
       - "pyproject\\.toml"
@@ -164,8 +161,8 @@ projects:
   python:
     name: "Python"
     matrix_project: "python"
-    lite_dependencies: [cccl_c_parallel_public, cccl_c_stf]
-    full_dependencies: []
+    lite_dependencies: []
+    full_dependencies: [cccl_c_parallel_public, cccl_c_stf]
     include_regexes:
     - "python/cuda_cccl/"
     - "python/cuda_stf/"
@@ -178,11 +175,14 @@ projects:
     lite_dependencies: [libcudacxx_public, cub_public, thrust_public]
     full_dependencies: []
     include_regexes:
+      - '^\.github/workflows/release-(wheels|cuda-coop-cutlass)\.yml$'
       - 'python/cuda_coop_cutlass/'
+      - '^docs/python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$'
       - 'ci/(build|test)_cuda_coop_cutlass\.sh$'
       - 'ci/windows/build_cuda_coop_cutlass\.ps1$'
       - 'ci/cuda_coop_cutlass_requirements\.txt$'
       - 'ci/validate_cuda_coop_cutlass_artifacts\.py$'
+      - 'ci/verify_cuda_coop_cutlass_index\.py$'
       - 'ci/test/test_cuda_coop_cutlass_ci\.py$'
 
   packaging:
@@ -298,7 +298,8 @@ ignore_regexes:
   - '\.github/workflows/git-bisect\.yml'
   - '^\.github/workflows/new-version-tagging\.yml$'
   - '\.github/workflows/project_automation.*\.yml'
-  - '\.github/workflows/release.*\.yml'
+  # The CUTLASS compile job tests the wheel uploader and its release builder.
+  - '\.github/workflows/release(?!-(wheels|cuda-coop-cutlass)\.yml$).*\.yml'
   - '^\.github/workflows/secret-scan-pulse\.yml$'
   - '\.github/workflows/triage_rotation\.yml'
   - '^\.github/workflows/update-branch-version\.yml$'
@@ -318,7 +319,7 @@ ignore_regexes:
   - 'ci/pytorch/'
   - 'ci/rapids/'
   - '^ci/util/pre-commit/'
-  - 'docs/'
+  - 'docs/(?!python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$)'
   - '^LICENSE$'
   - '^cub/LICENSE\.TXT$'
   - '^cudax/LICENSE\.TXT$'

@@ -18,8 +18,12 @@ toolkit installations.
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import re
+import subprocess
+import sys
+import sysconfig
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -62,6 +66,12 @@ class _ToolkitRootCandidates:
     toolkit_root: Path
     nvrtc_pairs: tuple[tuple[Path, Path], ...]
     nvjitlink: tuple[Path, ...]
+
+
+# A successful Windows builtins load pins its NVRTC pair. The linker list
+# stays empty until the native linker loads. Later identity or version
+# failures must retry validation against those same resident handles.
+_PRELOADED_WINDOWS_CANDIDATES: _ToolkitRootCandidates | None = None
 
 
 @dataclass(frozen=True)
@@ -130,57 +140,59 @@ def _toolkit_version(
 def _library_dirs(root: Path) -> tuple[Path, ...]:
     """List existing library directories for supported toolkit layouts."""
 
-    result: list[Path] = []
-    names = ("lib", "lib64", "bin")
+    dirs = ("lib", "lib64", "bin")
     if os.name == "nt":
-        names += ("bin/x64", "bin/x86_64")
-    for name in names:
-        candidate = root / name
-        if candidate.is_dir():
-            result.append(candidate)
-    return tuple(result)
+        # The system toolkit and CUDA 13 wheels use different x64 spellings.
+        arch_dirs = {
+            "win-amd64": ("bin/x64", "bin/x86_64"),
+            "win-arm64": ("bin/arm64",),
+        }.get(sysconfig.get_platform().lower().replace("_", "-"), ())
+        dirs = (*arch_dirs, "bin", "lib", "lib64")
+    return tuple(path for name in dirs if (path := root / name).is_dir())
+
+
+def _toolkit_root(include_dir: Path) -> Path:
+    """Identify the header installation, including CUDA 12 sibling wheels."""
+
+    root = include_dir.parent.resolve()
+    if (
+        include_dir.name == "include"
+        and root.name == "cuda_runtime"
+        and root.parent.name == "nvidia"
+    ):
+        return root.parent
+    return root
+
+
+def _component_roots(root: Path, include_dir: Path) -> tuple[Path, Path]:
+    """Return NVRTC and nvJitLink roots for this header installation."""
+
+    if root != include_dir.parent:
+        return root / "cuda_nvrtc", root / "nvjitlink"
+    return root, root
 
 
 def _toolkit_library_layout(include_dir: Path) -> _ToolkitLibraryLayout:
-    """Locate compiler libraries beside the selected CUDA headers.
+    """Locate compiler libraries beside the selected CUDA headers."""
 
-    CUDA 12 wheels split runtime, compiler, and linker files into sibling
-    packages. Treat their shared ``nvidia`` directory as the installation
-    root; do not search other Python environments for missing components.
-    """
-
-    toolkit_root = include_dir.parent.resolve()
-    if (
-        include_dir.name == "include"
-        and toolkit_root.name == "cuda_runtime"
-        and toolkit_root.parent.name == "nvidia"
-    ):
-        # CUDA 12 wheels install Toolkit components into sibling namespace
-        # packages below one ``site-packages/nvidia`` anchor. Treat that anchor
-        # as the Toolkit root without searching any other site-packages tree.
-        toolkit_root = toolkit_root.parent
-        return _ToolkitLibraryLayout(
-            toolkit_root=toolkit_root,
-            nvrtc_dirs=_library_dirs(toolkit_root / "cuda_nvrtc"),
-            nvjitlink_dirs=_library_dirs(toolkit_root / "nvjitlink"),
-        )
-
-    library_dirs = _library_dirs(toolkit_root)
-    return _ToolkitLibraryLayout(
-        toolkit_root=toolkit_root,
-        nvrtc_dirs=library_dirs,
-        nvjitlink_dirs=library_dirs,
+    root = _toolkit_root(include_dir)
+    nvrtc_root, linker_root = _component_roots(root, include_dir)
+    nvrtc_dirs = _library_dirs(nvrtc_root)
+    linker_dirs = (
+        nvrtc_dirs if linker_root == nvrtc_root else _library_dirs(linker_root)
     )
+    return _ToolkitLibraryLayout(root, nvrtc_dirs, linker_dirs)
 
 
 def _library_names(kind: str, major: int) -> tuple[str, ...]:
     """Name platform libraries for the requested major release."""
 
     if os.name == "nt":
-        version = major * 10
-        if kind == "nvrtc":
-            return (f"nvrtc64_{version}_0.dll",)
-        return (f"nvJitLink_{version}_0.dll",)
+        return (
+            (f"nvrtc64_{major}0_0.dll",)
+            if kind == "nvrtc"
+            else (f"nvJitLink_{major}0_0.dll",)
+        )
     if kind == "nvrtc":
         return (f"libnvrtc.so.{major}",)
     return (f"libnvJitLink.so.{major}",)
@@ -194,6 +206,225 @@ def _nvrtc_builtins_names(major: int, minor: int) -> tuple[str, ...]:
     return (f"libnvrtc-builtins.so.{major}.{minor}",)
 
 
+# Pathfinder locates a Windows DLL by loading it. Probe in a disposable process
+# so a missing component or a DLL from another toolkit cannot claim this one.
+_WINDOWS_PROBE_TIMEOUT_SECONDS = 30
+_WINDOWS_PROBE_RESULT = "CCCL Windows toolkit probe: "
+
+
+def _windows_dll_path(raw_path: str | None, kind: str, root: Path) -> Path:
+    if raw_path is None or not Path(raw_path).is_absolute():
+        raise RuntimeError(
+            f"Windows CUDA Pathfinder returned no absolute path for "
+            f"{kind} in {root}: {raw_path!r}"
+        )
+    path = Path(_exact_candidate_path(Path(raw_path), root))
+    if not path.is_file():
+        raise RuntimeError(f"missing {kind} DLL: {path}")
+    return path
+
+
+def _validated_windows_dll(
+    group: tuple[str, ...], name: str, root: Path, headers: tuple[int, int]
+) -> tuple[str, ...]:
+    path = str(_windows_dll_path(group[0], name, root))
+    handle = ctypes.CDLL(path)
+    if name == "nvrtc":
+        _check_nvrtc_header_version(path, headers, _nvrtc_version(path, handle))
+        builtins = str(_windows_dll_path(group[1], "NVRTC builtins", root))
+        ctypes.CDLL(builtins)
+        return path, builtins
+    version = _nvjitlink_version(path, handle)
+    _check_windows_nvjitlink_version(path, version)
+    _check_nvjitlink_header_version(path, headers, version)
+    return (path,)
+
+
+def _find_windows_compiler_dll(
+    name: str,
+    root: Path,
+    headers: tuple[int, int],
+    candidates: list[tuple[str, ...]],
+    *,
+    exact: bool = False,
+) -> tuple[str, ...]:
+    groups = [tuple(group) for group in candidates]
+    if exact:
+        (group,) = groups
+        return _validated_windows_dll(group, name, root, headers)
+
+    from cuda.pathfinder import load_nvidia_dynamic_lib
+
+    try:
+        raw_path = load_nvidia_dynamic_lib(name).abs_path
+        preferred = _windows_dll_path(raw_path, name, root)
+        # Pathfinder may report a symlink target. Its builtins belong to the
+        # installation directory where we found the pair.
+        group = next(
+            (entry for entry in groups if Path(entry[0]) == preferred), None
+        )
+        if group is None:
+            group = (str(preferred),)
+            if name == "nvrtc":
+                builtins = Path(raw_path).with_name(
+                    f"nvrtc-builtins64_{headers[0]}{headers[1]}.dll"
+                )
+                group += (str(builtins),)
+        groups.insert(0, group)
+    except (OSError, RuntimeError):
+        if not groups:
+            raise
+    for group in dict.fromkeys(groups):
+        try:
+            return _validated_windows_dll(group, name, root, headers)
+        except (OSError, RuntimeError) as exc:
+            failure = exc
+    raise failure
+
+
+def _probe_windows_compiler_paths() -> None:
+    import site
+
+    finder_site, candidates, wheel_site, headers, exact = json.load(sys.stdin)
+    sys.path.insert(0, finder_site)
+    site.PREFIXES[:] = [wheel_site] if wheel_site else []
+    root = Path(os.environ["CUDA_PATH"])
+    paths = [
+        _find_windows_compiler_dll(
+            name, root, tuple(headers), files, exact=exact
+        )
+        for name, files in candidates.items()
+    ]
+    # Frame the response between startup and shutdown output.
+    print("\n" + _WINDOWS_PROBE_RESULT + json.dumps(paths))
+
+
+def _windows_compiler_paths(
+    toolkit_root: Path,
+    candidates: dict[str, list[tuple[str, ...]]],
+    headers: tuple[int, int],
+    wheel_site: Path | None = None,
+    *,
+    exact: bool = False,
+) -> list[list[str]]:
+    """Scope Pathfinder discovery to the selected installation."""
+
+    import cuda.pathfinder
+
+    finder_site = Path(cuda.pathfinder.__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env.pop("CONDA_PREFIX", None)
+    env.pop("CUDA_HOME", None)
+    env.update(CUDA_PATH=str(toolkit_root), PATH="")
+    try:
+        probe = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", __file__],
+            input=json.dumps(
+                (
+                    str(finder_site),
+                    candidates,
+                    str(wheel_site) if wheel_site else None,
+                    headers,
+                    exact,
+                )
+            ),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            cwd=Path(sys.executable).parent,
+            timeout=_WINDOWS_PROBE_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"Windows CUDA Pathfinder probe timed out after {exc.timeout}s "
+            f"for {toolkit_root}"
+        ) from exc
+    except OSError as exc:
+        raise RuntimeError(
+            f"Cannot start Windows CUDA Pathfinder probe for {toolkit_root}: "
+            f"{exc}"
+        ) from exc
+    if probe.returncode:
+        raise RuntimeError(
+            f"Windows CUDA Pathfinder probe failed for {toolkit_root}: "
+            f"{probe.stderr.strip() or f'exit code {probe.returncode}'}"
+        )
+    try:
+        _, _, response = probe.stdout.partition("\n" + _WINDOWS_PROBE_RESULT)
+        return json.loads(response.partition("\n")[0])
+    except ValueError as exc:
+        raise RuntimeError(
+            f"Invalid Windows CUDA Pathfinder probe output for {toolkit_root}"
+        ) from exc
+
+
+def _rooted_windows_candidates(
+    root: Path, groups: Iterable[tuple[Path, ...]]
+) -> list[tuple[str, ...]]:
+    """Keep candidate libraries and builtins belonging to this root."""
+
+    paths = []
+    failure = None
+    for group in groups:
+        try:
+            rooted = tuple(_exact_candidate_path(path, root) for path in group)
+        except RuntimeError as exc:
+            failure = exc
+        else:
+            paths.append(rooted)
+    if not paths and failure is not None:
+        raise failure
+    return paths
+
+
+def _windows_toolkit_candidates(
+    include_dir: Path,
+    candidates: _ToolkitRootCandidates,
+    headers: tuple[int, int],
+) -> _ToolkitRootCandidates:
+    """Check candidate versions in isolation after the file preflight."""
+
+    root = candidates.toolkit_root
+    nvrtc_root, linker_root = _component_roots(root, include_dir)
+    nvrtc = _rooted_windows_candidates(nvrtc_root, candidates.nvrtc_pairs)
+    linkers = _rooted_windows_candidates(
+        linker_root, ((path,) for path in candidates.nvjitlink)
+    )
+    pinned = _PRELOADED_WINDOWS_CANDIDATES is not None
+    wheel_site = (
+        root.parent.parent
+        if root.parent.name == "nvidia" and root.name == f"cu{headers[0]}"
+        else None
+    )
+    if nvrtc_root != linker_root or pinned:
+        # A split toolkit needs separate CUDA_PATH values. A retry must use
+        # the exact pinned NVRTC while still discovering the linker.
+        (selected_nvrtc,) = _windows_compiler_paths(
+            nvrtc_root, {"nvrtc": nvrtc}, headers, exact=pinned
+        )
+        (selected_linker,) = _windows_compiler_paths(
+            linker_root, {"nvJitLink": linkers}, headers, wheel_site
+        )
+    else:
+        selected_nvrtc, selected_linker = _windows_compiler_paths(
+            root, {"nvrtc": nvrtc, "nvJitLink": linkers}, headers, wheel_site
+        )
+    library, builtins = selected_nvrtc
+    pair = (
+        _windows_dll_path(library, "NVRTC", nvrtc_root),
+        _windows_dll_path(builtins, "NVRTC builtins", nvrtc_root),
+    )
+    (raw_linker,) = selected_linker
+    linker = _windows_dll_path(raw_linker, "nvJitLink", linker_root)
+    pairs = [pair, *((Path(lib), Path(builtins)) for lib, builtins in nvrtc)]
+    ordered_linkers = [linker, *(Path(path) for (path,) in linkers)]
+    return _ToolkitRootCandidates(
+        root, tuple(dict.fromkeys(pairs)), tuple(dict.fromkeys(ordered_linkers))
+    )
+
+
 def _toolkit_root_candidates(
     include_dir: Path,
     *,
@@ -204,9 +435,14 @@ def _toolkit_root_candidates(
 
     Pair NVRTC with builtins in the same directory, then look for nvJitLink in
     that installation. Return either the candidates or a missing-file
-    diagnostic. This stage checks paths only; loading and version checks
-    happen later.
+    diagnostic. On Windows a helper process checks DLL versions before the
+    caller loads any DLL.
     """
+
+    # The caller holds the preload lock and has verified the process selection.
+    claimed = _PRELOADED_WINDOWS_CANDIDATES if os.name == "nt" else None
+    if claimed is not None and claimed.nvjitlink:
+        return claimed, ""
 
     layout = _toolkit_library_layout(include_dir)
     nvrtc_pairs: list[tuple[Path, Path]] = []
@@ -228,6 +464,18 @@ def _toolkit_root_candidates(
                 unpaired_nvrtc.append(nvrtc)
             else:
                 nvrtc_pairs.append((nvrtc, builtins))
+
+    if claimed is not None:
+        ((library, builtins),) = claimed.nvrtc_pairs
+        if any(
+            not path.is_file() or path.resolve() != path
+            for path in (library, builtins)
+        ):
+            return None, (
+                "previously claimed Windows NVRTC pair is unavailable: "
+                f"{library}, {builtins}"
+            )
+        nvrtc_pairs = [(library, builtins)]
 
     nvjitlink = tuple(
         candidate
@@ -254,16 +502,39 @@ def _toolkit_root_candidates(
     if not nvjitlink:
         expected_nvjitlink = ", ".join(_library_names("nvJitLink", major))
         missing.append(f"nvJitLink ({expected_nvjitlink})")
+    # A nonstandard monolithic installation has no known layout to preflight.
+    # Trust Pathfinder's public load-only API in the helper for these roots.
+    # A directory containing only headers can be rejected without probing.
+    if (
+        missing
+        and os.name == "nt"
+        and layout.toolkit_root == include_dir.parent
+        and not layout.nvrtc_dirs
+        and any(
+            path.is_dir() and path != include_dir
+            for path in layout.toolkit_root.iterdir()
+        )
+    ):
+        missing.clear()
     if missing:
         return None, f"{layout.toolkit_root}: missing {'; '.join(missing)}"
-    return (
-        _ToolkitRootCandidates(
-            toolkit_root=layout.toolkit_root,
-            nvrtc_pairs=tuple(nvrtc_pairs),
-            nvjitlink=nvjitlink,
-        ),
-        "",
+    candidates = _ToolkitRootCandidates(
+        layout.toolkit_root, tuple(nvrtc_pairs), nvjitlink
     )
+    if os.name == "nt":
+        try:
+            candidates = _windows_toolkit_candidates(
+                include_dir, candidates, (major, minor)
+            )
+        except RuntimeError as exc:
+            return None, str(exc)
+        except (OSError, ValueError) as exc:
+            return (
+                None,
+                f"Windows CUDA Pathfinder probe failed for "
+                f"{layout.toolkit_root}: {exc}",
+            )
+    return candidates, ""
 
 
 def _claim_process_toolkit(root: Path, version: tuple[int, int]) -> None:
@@ -294,7 +565,7 @@ def _exact_candidate_path(candidate: Path, toolkit_root: Path) -> str:
 
     exact_path = Path(os.path.realpath(candidate))
     try:
-        exact_path.relative_to(toolkit_root.resolve())
+        exact_path.relative_to(toolkit_root)
     except ValueError as exc:
         raise RuntimeError(
             f"resolved CUDA Toolkit library escapes {toolkit_root}: "
@@ -320,11 +591,35 @@ def _load_exact_candidate(candidate: Path, *, toolkit_root: Path) -> str:
     return exact_path
 
 
+def _can_try_fallback(
+    group: tuple[Path, ...],
+    component_root: Path,
+    name: str,
+    version: tuple[int, int],
+    failures: list[tuple[Path, OSError | RuntimeError]],
+) -> bool:
+    """Probe an alternate Windows DLL only after its predecessor failed."""
+
+    if os.name == "nt" and failures:
+        try:
+            _windows_compiler_paths(
+                component_root,
+                {name: [tuple(map(str, group))]},
+                version,
+                exact=True,
+            )
+        except RuntimeError as exc:
+            failures.append((group[0], exc))
+            return False
+    return True
+
+
 def _preload_toolkit_root(
     candidates: _ToolkitRootCandidates,
     *,
+    include_dir: Path,
     version: tuple[int, int],
-    builtins_failures: list[tuple[Path, OSError]],
+    builtins_failures: list[tuple[Path, OSError | RuntimeError]],
 ) -> tuple[str, str, str] | None:
     """Load builtins, NVRTC, and nvJitLink from the selected installation.
 
@@ -334,25 +629,47 @@ def _preload_toolkit_root(
     Return the loaded paths, or ``None`` if every builtins candidate failed.
     """
 
+    global _PRELOADED_WINDOWS_CANDIDATES
+
+    if candidates is _PRELOADED_WINDOWS_CANDIDATES:
+        # File preflight returns the cached object only for a complete set of
+        # resident handles. A retry still checks Pathfinder and their versions.
+        ((nvrtc, builtins),) = candidates.nvrtc_pairs
+        (linker,) = candidates.nvjitlink
+        return str(nvrtc), str(builtins), str(linker)
+
+    nvrtc_root = linker_root = candidates.toolkit_root
+    if os.name == "nt":
+        nvrtc_root, linker_root = _component_roots(
+            candidates.toolkit_root, include_dir
+        )
     selected_nvrtc: tuple[str, str] | None = None
     for nvrtc, builtins in candidates.nvrtc_pairs:
+        if not _can_try_fallback(
+            (nvrtc, builtins), nvrtc_root, "nvrtc", version, builtins_failures
+        ):
+            continue
         try:
             builtins_path = _load_exact_candidate(
                 builtins,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=nvrtc_root,
             )
         except OSError as exc:
             builtins_failures.append((builtins, exc))
             continue
 
-        # A successfully loaded builtins library is now process-global. Claim
-        # its Toolkit before loading anything else so no later attempt can mix
-        # roots after a partial failure.
+        # Windows may satisfy a same-name DLL dependency with the already
+        # loaded builtins, even when the next NVRTC comes from another folder.
+        # Keep this pair together after builtins have become process-global.
         _claim_process_toolkit(candidates.toolkit_root, version)
+        if os.name == "nt" and _PRELOADED_WINDOWS_CANDIDATES is None:
+            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+                candidates.toolkit_root, ((nvrtc, Path(builtins_path)),), ()
+            )
         try:
             nvrtc_path = _load_exact_candidate(
                 nvrtc,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=nvrtc_root,
             )
         except OSError as exc:
             raise RuntimeError(
@@ -365,16 +682,27 @@ def _preload_toolkit_root(
     if selected_nvrtc is None:
         return None
 
-    nvjitlink_failures: list[tuple[Path, OSError]] = []
+    nvjitlink_failures: list[tuple[Path, OSError | RuntimeError]] = []
     for nvjitlink in candidates.nvjitlink:
+        if not _can_try_fallback(
+            (nvjitlink,), linker_root, "nvJitLink", version, nvjitlink_failures
+        ):
+            continue
         try:
             nvjitlink_path = _load_exact_candidate(
                 nvjitlink,
-                toolkit_root=candidates.toolkit_root,
+                toolkit_root=linker_root,
             )
         except OSError as exc:
             nvjitlink_failures.append((nvjitlink, exc))
             continue
+        if os.name == "nt":
+            nvrtc_path, builtins_path = selected_nvrtc
+            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+                candidates.toolkit_root,
+                ((Path(nvrtc_path), Path(builtins_path)),),
+                (Path(nvjitlink_path),),
+            )
         return (*selected_nvrtc, nvjitlink_path)
 
     rendered = "; ".join(
@@ -389,20 +717,16 @@ def _preload_toolkit_root(
 def _exact_library_handle(path: str, *, kind: str) -> object:
     """Get the retained library handle without another loader search."""
 
-    exact_path = os.path.realpath(path)
     try:
-        return _EXACT_LIBRARY_HANDLES[exact_path]
+        return _EXACT_LIBRARY_HANDLES[path]
     except KeyError as exc:
         raise RuntimeError(
-            f"the exact {kind} handle was not retained for validation: "
-            f"{exact_path}"
+            f"the exact {kind} handle was not retained for validation: {path}"
         ) from exc
 
 
-def _nvrtc_version(path: str) -> tuple[int, int]:
-    """Query the exact loaded NVRTC while ``_PRELOAD_LOCK`` is held."""
-
-    handle = _exact_library_handle(path, kind="NVRTC")
+def _nvrtc_version(path: str, handle: object) -> tuple[int, int]:
+    """Query the version of the given NVRTC handle."""
     try:
         version = handle.nvrtcVersion
     except AttributeError as exc:
@@ -422,10 +746,9 @@ def _nvrtc_version(path: str) -> tuple[int, int]:
     return major.value, minor.value
 
 
-def _nvjitlink_version(path: str) -> tuple[int, int]:
-    """Query the exact loaded nvJitLink while ``_PRELOAD_LOCK`` is held."""
+def _nvjitlink_version(path: str, handle: object) -> tuple[int, int]:
+    """Query the version of the given nvJitLink handle."""
 
-    handle = _exact_library_handle(path, kind="nvJitLink")
     try:
         version = handle.nvJitLinkVersion
     except AttributeError as exc:
@@ -460,8 +783,10 @@ def preload_toolkit_compiler_libraries(
     Loading is serialized and can fix the process's toolkit selection even if
     a later library fails. Successful calls return exact library paths and
     versions after checking the headers and the libraries selected by
-    Pathfinder. Incompatible paths, versions, or later toolkit selections
-    raise an error.
+    Pathfinder. On Windows the linker must report CUDA 13.5 or later in the
+    CUDA 13 series and be at least as recent as the headers. This applies
+    when preparing or caching a provider, before linking the CuTe trace.
+    Incompatible paths, versions, or later toolkit selections raise an error.
     """
 
     # Keep CUDA bindings out of root import. Pathfinder is loaded only once a
@@ -483,30 +808,7 @@ def preload_toolkit_compiler_libraries(
     # a later include root must not silently replace it, even at the same
     # reported Toolkit version.
     primary_include = cuda_include_dirs[0]
-    primary_root = _toolkit_library_layout(primary_include).toolkit_root
-    candidate, diagnostic = _toolkit_root_candidates(
-        primary_include,
-        major=major,
-        minor=minor,
-    )
-    if candidate is None:
-        other_roots = tuple(
-            _toolkit_library_layout(include_dir).toolkit_root
-            for include_dir in cuda_include_dirs[1:]
-            if _toolkit_library_layout(include_dir).toolkit_root != primary_root
-        )
-        ignored = (
-            "; later ordered CUDA header roots are not eligible: "
-            + ", ".join(str(root) for root in other_roots)
-            if other_roots
-            else ""
-        )
-        raise RuntimeError(
-            "resolved CUDA headers require NVRTC, nvrtc-builtins, and "
-            f"nvJitLink from one CUDA Toolkit root: {diagnostic}{ignored}"
-        )
-    candidates = [candidate]
-
+    primary_root = _toolkit_root(primary_include)
     with _PRELOAD_LOCK:
         if _PROCESS_TOOLKIT_SELECTION is not None:
             selected_root, selected_version = _PROCESS_TOOLKIT_SELECTION
@@ -517,42 +819,52 @@ def preload_toolkit_compiler_libraries(
                     f"{selected_version[1]}); resolved headers report "
                     f"{major}.{minor}"
                 )
-            candidates = [
-                candidate
-                for candidate in candidates
-                if str(candidate.toolkit_root) == selected_root
-            ]
-            if not candidates:
+            if str(primary_root) != selected_root:
                 raise RuntimeError(
                     "CUDA compiler libraries are already process-global from "
                     f"Toolkit {selected_root}; "
                     "resolved headers select different Toolkit roots"
                 )
 
-        builtins_failures: list[tuple[Path, OSError]] = []
-        selected: tuple[_ToolkitRootCandidates, tuple[str, str, str]] | None = (
-            None
+        candidate, diagnostic = _toolkit_root_candidates(
+            primary_include,
+            major=major,
+            minor=minor,
         )
-        for candidate in candidates:
-            paths = _preload_toolkit_root(
-                candidate,
-                version=toolkit_version,
-                builtins_failures=builtins_failures,
+        if candidate is None:
+            other_roots = tuple(
+                root
+                for include_dir in cuda_include_dirs[1:]
+                if (root := _toolkit_root(include_dir)) != primary_root
             )
-            if paths is not None:
-                selected = candidate, paths
-                break
-        if selected is None:
+            ignored = (
+                "; later ordered CUDA header roots are not eligible: "
+                + ", ".join(str(root) for root in other_roots)
+                if other_roots
+                else ""
+            )
+            raise RuntimeError(
+                "resolved CUDA headers require NVRTC, nvrtc-builtins, and "
+                f"nvJitLink from one CUDA Toolkit root: {diagnostic}{ignored}"
+            )
+
+        builtins_failures: list[tuple[Path, OSError | RuntimeError]] = []
+        paths = _preload_toolkit_root(
+            candidate,
+            include_dir=primary_include,
+            version=toolkit_version,
+            builtins_failures=builtins_failures,
+        )
+        if paths is None:
             rendered = "; ".join(
-                f"{candidate}: {error}"
-                for candidate, error in builtins_failures
+                f"{path}: {error}" for path, error in builtins_failures
             )
             raise RuntimeError(
                 "failed loading all same-root CUDA Toolkit NVRTC builtins "
                 f"candidates: {rendered}"
             ) from builtins_failures[-1][1]
 
-        root_candidates, (nvrtc_path, builtins_path, nvjitlink_path) = selected
+        nvrtc_path, builtins_path, nvjitlink_path = paths
         exact_paths = {
             "nvrtc": nvrtc_path,
             "nvJitLink": nvjitlink_path,
@@ -562,7 +874,7 @@ def preload_toolkit_compiler_libraries(
             for kind in ("nvrtc", "nvJitLink")
         }
         actual_paths = {
-            kind: os.path.realpath(result.abs_path)
+            kind: os.path.realpath(result.abs_path) if result.abs_path else None
             for kind, result in loaded.items()
         }
         for kind, exact_path in exact_paths.items():
@@ -572,10 +884,15 @@ def preload_toolkit_compiler_libraries(
                     f"but the process uses {actual_paths[kind]} for {kind}"
                 )
 
-        nvrtc_version = _nvrtc_version(nvrtc_path)
-        nvjitlink_version = _nvjitlink_version(nvjitlink_path)
+        nvrtc_version = _nvrtc_version(
+            nvrtc_path, _exact_library_handle(nvrtc_path, kind="NVRTC")
+        )
+        nvjitlink_version = _nvjitlink_version(
+            nvjitlink_path,
+            _exact_library_handle(nvjitlink_path, kind="nvJitLink"),
+        )
         libraries = ToolkitCompilerLibraries(
-            toolkit_root=str(root_candidates.toolkit_root),
+            toolkit_root=str(candidate.toolkit_root),
             nvrtc_path=nvrtc_path,
             nvrtc_builtins_path=builtins_path,
             nvjitlink_path=nvjitlink_path,
@@ -594,13 +911,20 @@ def validate_nvrtc_version(
 ) -> None:
     """Require NVRTC to match the selected CUDA headers exactly."""
 
-    expected = libraries.toolkit_version
+    _check_nvrtc_header_version(
+        libraries.nvrtc_path, libraries.toolkit_version, actual_version
+    )
+
+
+def _check_nvrtc_header_version(
+    path: str, expected: tuple[int, int], actual_version: tuple[int, int]
+) -> None:
     if actual_version == expected:
         return
     raise RuntimeError(
         "resolved CUDA headers report Toolkit "
         f"{expected[0]}.{expected[1]}, but loaded NVRTC "
-        f"{libraries.nvrtc_path} reports "
+        f"{path} reports "
         f"{actual_version[0]}.{actual_version[1]}"
     )
 
@@ -609,15 +933,37 @@ def validate_nvjitlink_version(
     libraries: ToolkitCompilerLibraries,
     actual_version: tuple[int, int],
 ) -> None:
-    """Require nvJitLink to be the same major as the headers and no older."""
+    """Check nvJitLink against the headers and the Windows provider minimum."""
 
-    expected = libraries.toolkit_version
+    _check_nvjitlink_header_version(
+        libraries.nvjitlink_path, libraries.toolkit_version, actual_version
+    )
+    if os.name == "nt":
+        _check_windows_nvjitlink_version(
+            libraries.nvjitlink_path, actual_version
+        )
+
+
+def _check_windows_nvjitlink_version(
+    path: str, version: tuple[int, int]
+) -> None:
+    major, minor = version
+    if major != 13 or minor < 5:
+        raise RuntimeError(
+            f"CuTe caller LTO-IR requires nvJitLink 13.5 or later "
+            f"in the CUDA 13 series, but {path} reports {major}.{minor}"
+        )
+
+
+def _check_nvjitlink_header_version(
+    path: str, expected: tuple[int, int], actual_version: tuple[int, int]
+) -> None:
     if actual_version[0] == expected[0] and actual_version[1] >= expected[1]:
         return
     raise RuntimeError(
         "resolved CUDA headers report Toolkit "
         f"{expected[0]}.{expected[1]}, but loaded nvJitLink "
-        f"{libraries.nvjitlink_path} reports "
+        f"{path} reports "
         f"{actual_version[0]}.{actual_version[1]}; "
         "nvJitLink must use the same major release "
         "and be no older than the headers"
@@ -630,3 +976,7 @@ __all__ = [
     "validate_nvjitlink_version",
     "validate_nvrtc_version",
 ]
+
+
+if __name__ == "__main__":
+    _probe_windows_compiler_paths()

@@ -106,8 +106,7 @@ public:
       // free leaks it and is reported, it cannot become a second exception.
       SCOPE(fail)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaFreeHost>(result);
         };
       };
@@ -122,8 +121,7 @@ public:
         cuda_try(cudaMalloc(&result, s));
         SCOPE(fail)
         {
-          ON_THROW(notify)
-          {
+          sump::notify->*[&] {
             cuda_try<cudaFree>(result);
           };
         };
@@ -157,6 +155,12 @@ public:
       out = cuda_try<cudaGraphAddMemFreeNode>(graph, nodes.data(), nodes.size(), ptr);
     }
     reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
+  }
+
+  // Allocations are graph nodes: only work ordered after the node may use them.
+  _CCCL_HOST_API bool allocation_is_stream_ordered(backend_ctx_untyped&) const override
+  {
+    return false;
   }
 
   _CCCL_HOST_API ::std::string to_string() const override
@@ -332,6 +336,11 @@ class graph_ctx : public backend_ctx<graph_ctx>
     /* By default, the finalize operation is blocking, unless user provided
      * a stream when creating the context */
     bool blocking_finalize = true;
+
+    _CCCL_HOST_API bool finalize_is_blocking() const override
+    {
+      return blocking_finalize;
+    }
   };
 
 public:
@@ -413,9 +422,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)
@@ -619,7 +627,7 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[]() {};
+      host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
@@ -680,8 +688,7 @@ private:
     auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
       if (*pGraphExec)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphExecDestroy>(*pGraphExec);
         };
       }
@@ -708,8 +715,7 @@ private:
     auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
       if (*pGraph)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphDestroy>(*pGraph);
         };
       }

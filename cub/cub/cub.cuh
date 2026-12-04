@@ -10,7 +10,7 @@
 #pragma once
 
 // Static configuration
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 #  if _CCCL_COMPILER(NVRTC)
@@ -95,6 +95,7 @@
 #include <cub/warp/warp_merge_sort.cuh>
 #include <cub/warp/warp_reduce.cuh>
 #include <cub/warp/warp_scan.cuh>
+#include <cub/warp/warp_shuffle_sort.cuh>
 #include <cub/warp/warp_store.cuh>
 
 // Iterator

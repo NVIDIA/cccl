@@ -141,7 +141,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_if_n(
   typename _Ref::size_type* __num_successes,
   _Ref __ref)
 {
-  using __block_reduce = CUB_NS_QUALIFIER::BlockReduce<typename _Ref::size_type, _BlockSize>;
+  using __block_reduce _CCCL_NODEBUG = CUB_NS_QUALIFIER::BlockReduce<typename _Ref::size_type, _BlockSize>;
   __shared__ typename __block_reduce::TempStorage __temp_storage;
   typename _Ref::size_type __thread_num_successes = 0;
 
@@ -152,7 +152,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_if_n(
   {
     if (__pred(*(__stencil + __idx)))
     {
-      using __value_t = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+      using __value_t _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
       const __value_t __insert_element{*(__first + __idx)};
       if constexpr (_CgSize == 1)
       {
@@ -194,7 +194,7 @@ __insert_if_n(_InputIt __first, ::cuda::std::size_t __n, _StencilIt __stencil, _
   {
     if (__pred(*(__stencil + __idx)))
     {
-      using __value_t = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+      using __value_t _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
       const __value_t __insert_element{*(__first + __idx)};
       const auto __tile = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(
         ::cooperative_groups::this_thread_block());
@@ -220,10 +220,10 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __contains_if_n(
 
   while (__idx < __n)
   {
-    const auto __tile     = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(__block);
-    using __value_t       = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
-    const __value_t __key = *(__first + __idx);
-    const auto __found    = __pred(*(__stencil + __idx)) ? __ref.contains(__tile, __key) : false;
+    const auto __tile = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(__block);
+    using __value_t _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+    const __value_t __key         = *(__first + __idx);
+    const auto __found            = __pred(*(__stencil + __idx)) ? __ref.contains(__tile, __key) : false;
     if (__tile.thread_rank() == 0)
     {
       *(__output_begin + __idx) = __found;
@@ -236,14 +236,14 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __contains_if_n(
 template <class _Container, class = void>
 struct __find_buffer
 {
-  using type = typename _Container::key_type;
+  using type _CCCL_NODEBUG = typename _Container::key_type;
 };
 
 //! @brief Helper to determine the buffer type for the find kernel when `mapped_type` exists.
 template <class _Container>
 struct __find_buffer<_Container, ::cuda::std::void_t<typename _Container::mapped_type>>
 {
-  using type = typename _Container::mapped_type;
+  using type _CCCL_NODEBUG = typename _Container::mapped_type;
 };
 
 //! @brief Converts a find result to the output value or the appropriate empty sentinel.
@@ -285,7 +285,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_and_find_n
   const auto __loop_stride = detail::__grid_stride() / _CgSize;
   auto __idx               = detail::__global_thread_id() / _CgSize;
 
-  using __output_type = typename __find_buffer<_Ref>::type;
+  using __output_type _CCCL_NODEBUG = typename __find_buffer<_Ref>::type;
   __shared__ ::cuda::__uninitialized<__output_type[_BlockSize / _CgSize]> __found_buffer;
   __shared__ bool __inserted_buffer[_BlockSize / _CgSize];
 
@@ -295,7 +295,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_and_find_n
     {
       if (__idx < __n)
       {
-        using __value_type = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+        using __value_type _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
         const __value_type __value{*(__first + __idx)};
         const auto [__found, __inserted] = __ref.insert_and_find(__value);
 
@@ -318,7 +318,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_and_find_n
       const auto __tile = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(__block);
       if (__idx < __n)
       {
-        using __value_type = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+        using __value_type _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
         const __value_type __value{*(__first + __idx)};
         const auto [__found, __inserted] = __ref.insert_and_find(__tile, __value);
 
@@ -348,7 +348,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __find_if_n(
   const auto __loop_stride = detail::__grid_stride() / _CgSize;
   auto __idx               = detail::__global_thread_id() / _CgSize;
 
-  using __output_type = typename __find_buffer<_Ref>::type;
+  using __output_type _CCCL_NODEBUG = typename __find_buffer<_Ref>::type;
   __shared__ __output_type __output_buffer[_BlockSize / _CgSize];
 
   while ((__idx - __thread_idx / _CgSize) < __n)
@@ -357,10 +357,10 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __find_if_n(
     {
       if (__idx < __n)
       {
-        using __value_t       = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
-        const __value_t __key = *(__first + __idx);
-        const auto __selected = __pred(*(__stencil + __idx));
-        const auto __found    = __selected ? __ref.find(__key) : __ref.end();
+        using __value_t _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+        const __value_t __key         = *(__first + __idx);
+        const auto __selected         = __pred(*(__stencil + __idx));
+        const auto __found            = __selected ? __ref.find(__key) : __ref.end();
         /*
          * The ld.relaxed.gpu instruction causes L1 to flush more frequently, causing increased
          * sector stores from L2 to global memory. By writing results to shared memory and then
@@ -380,8 +380,8 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __find_if_n(
       const auto __tile = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(__block);
       if (__idx < __n)
       {
-        using __value_t       = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
-        const __value_t __key = *(__first + __idx);
+        using __value_t _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+        const __value_t __key         = *(__first + __idx);
 
         bool __selected = false;
         if (__tile.thread_rank() == 0)
@@ -445,7 +445,7 @@ template <int _BlockSize, class _StorageRef, class _ContainerRef, class _Predica
 _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void
 __rehash(_StorageRef __old_storage, _ContainerRef __container_ref, _Predicate __is_filled)
 {
-  using __value_type = typename _ContainerRef::value_type;
+  using __value_type _CCCL_NODEBUG = typename _ContainerRef::value_type;
 
   // `__value_type` is not trivially default constructible, so a plain `__shared__` array would
   // require initialization, which is not allowed for shared variables.

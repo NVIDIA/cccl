@@ -12,6 +12,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
@@ -19,7 +20,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {
@@ -30,14 +31,14 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
 {
   // Assert that Group satisfies the group concept.
   static_assert(cudax::coop::group<Group>);
-  using LevelType = typename Group::level_type;
-  static_assert(Group::static_rank(LevelType{}) == 0);
+  using Bound = typename Group::boundary_level;
+  static_assert(Group::static_rank(Bound{}) == 0);
   static_assert(
     Group::static_rank(cuda::grid) == (Group::static_count(cuda::grid) == 1 ? 0 : cuda::std::dynamic_extent));
 
   // Test types
-  static_assert(cuda::std::is_same_v<Level, typename Group::unit_type>);
-  static_assert(cuda::std::is_same_v<Level, typename Group::level_type>);
+  static_assert(cuda::std::is_same_v<Level, typename Group::unit_level>);
+  static_assert(cuda::std::is_same_v<Level, typename Group::boundary_level>);
 
   // Test Group::arrival_token.
   using ArrivalToken = typename Group::arrival_token;
@@ -259,7 +260,7 @@ __device__ void test_this_queries(const cudax::coop::this_grid<Hierarchy>& group
 }
 
 template <template <class> class GroupTempl, class Level, class Config>
-__device__ void test_this_group(const Level& level, const Config& config)
+__device__ void test_this_group(const Level&, const Config& config)
 {
   GroupTempl group{config};
   // nvcc 12.0 doesn't evaluate these static asserts correctly
