@@ -74,12 +74,27 @@ struct benchmark_op_t
   }
 };
 
+template <int BlockSize, int Rounds, typename Action, typename T>
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void block_reduce_sum_kernel(const Action action)
+{
+  const T seed = generate_per_thread_data<T>();
+  T data       = seed;
+  for (int i = 0; i < Rounds; ++i)
+  {
+    const T aggregate = action(data);
+    // BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC returns the same shared-memory word to every thread. Feeding that
+    // uniform value back would let the compiler fold the next round's warp shuffles, so only thread zero carries it.
+    data = threadIdx.x == 0 ? aggregate : seed;
+  }
+  sink(data);
+}
+
 template <typename T, int BlockSize, cub::BlockReduceAlgorithm Algorithm>
 void run_block_reduce(nvbench::state& state)
 {
   using action_t              = benchmark_op_t<BlockSize, Algorithm>;
   constexpr int unroll_factor = 128; // compromise between compile time and noise
-  const auto& kernel          = benchmark_kernel<BlockSize, unroll_factor, action_t, T, false>;
+  const auto& kernel          = block_reduce_sum_kernel<BlockSize, unroll_factor, action_t, T>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, BlockSize, 0));
