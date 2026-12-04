@@ -83,6 +83,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
   PolicySelector policy_selector              = {},
   [[maybe_unused]] KernelSource kernel_source = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
   {

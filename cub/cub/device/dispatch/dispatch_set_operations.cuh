@@ -172,6 +172,11 @@ template <typename KeysIt1,
   const TuningEnvT&                      = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using scan_tile_state_t = ScanTileState<Offset>;
 
   // Resolve the tuning policy selector from the (optional) tuning environment, defaulting to the type-derived selector.

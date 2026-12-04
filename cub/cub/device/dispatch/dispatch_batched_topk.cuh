@@ -552,6 +552,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
     {
       return error;
     }
+
     if (cc < ::cuda::compute_capability{9, 0})
     {
       return cudaErrorNotSupported;
@@ -1006,6 +1007,11 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   const TuningEnvT&                      = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   // The selection direction is a compile-time constant carried as `::cuda::args::constant<Dir>`. Wrap it into the
   // internal discrete param the kernel/agent expect (both host arms take the wrapped form).
   // Type derived from the parameter type rather than `decltype(select_directions)`: GCC 7 rejects the latter ("use of
@@ -1245,6 +1251,11 @@ _CCCL_HOST_API cudaError_t dispatch(
   const TuningEnvT& tuning_env           = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   // Rebuild the annotated parameters from the information that survives nvcc's host re-emission (see
   // params::normalize_param) *before* any kernel or policy-selector type is named: from here on only the normalized
   // parameters and their types take part in a kernel's identity. Types are derived through declval rather than from

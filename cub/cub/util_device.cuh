@@ -569,6 +569,52 @@ CUB_RUNTIME_FUNCTION inline cudaError_t DebugSyncStream([[maybe_unused]] cudaStr
 #  endif // ^^^ !CUB_DEBUG_SYNC ^^^
 }
 
+//! @brief Validates that @p stream belongs to the current CUDA device.
+//!
+//! CUB dispatch routines query properties (such as the PTX version or the available shared memory) of the
+//! current device, but launch their kernels on the user-provided @p stream. If that stream belongs to a
+//! different device, the queried properties may not apply to the device the kernels run on. This helper
+//! detects that mismatch.
+//!
+//! The check is only performed in host code, only when assertions are enabled (see
+//! `CCCL_ENABLE_ASSERTIONS`), and only with CUDA 12.8 or later, which introduced `cudaStreamGetDevice`.
+//! It can be opted out of by defining `CCCL_DISABLE_STREAM_DEVICE_CHECK`. In all other cases, and for
+//! streams that belong to the current device (including the legacy and per-thread streams, which follow
+//! the current device), this function returns `cudaSuccess` without doing anything.
+//!
+//! @param[in] stream The CUDA stream to validate against the current device.
+//!
+//! @return `cudaSuccess` if the stream belongs to the current device or the check is disabled,
+//!         `cudaErrorInvalidDevice` if it belongs to a different device, or the error returned by the
+//!         CUDA runtime while querying the stream's device.
+CUB_RUNTIME_FUNCTION inline cudaError_t validate_stream_device([[maybe_unused]] cudaStream_t stream) noexcept
+{
+#  if defined(CCCL_ENABLE_ASSERTIONS) && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) && _CCCL_CTK_AT_LEAST(12, 8)
+  NV_IF_TARGET(NV_IS_HOST, ({
+                 int stream_device = -1;
+                 if (const auto error = CubDebug(cudaStreamGetDevice(stream, &stream_device)))
+                 {
+                   return error;
+                 }
+
+                 int current_device = -1;
+                 if (const auto error = CubDebug(cudaGetDevice(&current_device)))
+                 {
+                   return error;
+                 }
+
+                 // Note: this deliberately returns an error instead of asserting, so that callers (and tests) can
+                 // handle a mismatched stream gracefully instead of aborting inside a library call.
+                 if (current_device != stream_device)
+                 {
+                   return cudaErrorInvalidDevice;
+                 }
+               }))
+#  endif // CCCL_ENABLE_ASSERTIONS && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) && _CCCL_CTK_AT_LEAST(12, 8)
+
+  return cudaSuccess;
+}
+
 /** \brief Gets whether the current device supports unified addressing */
 CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
 {
