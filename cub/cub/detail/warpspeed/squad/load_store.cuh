@@ -18,11 +18,11 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__async_copy>
+#include <cuda/__memcpy_async/elect_one.h>
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/__ptx/instructions/cp_async_bulk_commit_group.h>
 #include <cuda/__ptx/instructions/cp_async_bulk_wait_group.h>
-#include <cuda/__ptx/instructions/elect_sync.h>
 #include <cuda/__ptx/instructions/fence.h>
 #include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/cstdint>
@@ -103,7 +103,7 @@ _CCCL_DEVICE_API void squadStoreBulkSync(
     ::cuda::ptx::fence_proxy_async(::cuda::ptx::space_shared);
     // both pointers point to the data, which starts ptrGmem.__head_padding_ bytes after a 16-byte boundary
     ::cuda::device::__bulk_store_unaligned(
-      const_cast<OutputT*>(ptrGmem.data()), srcSmem, bytes, squad.threadRank(), ::cuda::ptx::elect_sync(~0));
+      const_cast<OutputT*>(ptrGmem.data()), srcSmem, bytes, squad.threadRank(), ::cuda::device::__warp_elect_one());
     // wait for the stores to have completed reading from shared memory
     ::cuda::ptx::cp_async_bulk_commit_group();
     ::cuda::ptx::cp_async_bulk_wait_group_read(::cuda::ptx::n32_t<0>{});
