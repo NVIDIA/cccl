@@ -400,31 +400,44 @@ public:
     // save old flags
     const typename ios_base::fmtflags __flags = __is.flags();
 
-    __is.flags(ios_base::dec);
+    __is.flags(ios_base::dec | ios_base::skipws);
+    auto __parsed = __e;
 
     // input counter array (__x_)
     for (size_t __i = 0; __i < word_count; ++__i)
     {
-      __is >> __e.__x_[__i];
+      __is >> __parsed.__x_[__i];
     }
 
     // input key array (__k_)
     for (size_t __i = 0; __i < word_count / 2; ++__i)
     {
-      __is >> __e.__k_[__i];
+      __is >> __parsed.__k_[__i];
     }
 
     // input output buffer (__y_)
     for (size_t __i = 0; __i < word_count; ++__i)
     {
-      __is >> __e.__y_[__i];
+      __is >> __parsed.__y_[__i];
     }
 
     // input current position
-    __is >> __e.__j_;
+    __is >> __parsed.__j_;
 
     // restore flags
     __is.flags(__flags);
+
+    if (!__is.fail())
+    {
+      if (__parsed.__j_ < word_count)
+      {
+        __e = __parsed;
+      }
+      else
+      {
+        __is.setstate(ios_base::failbit);
+      }
+    }
 
     return __is;
   }
