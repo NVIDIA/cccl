@@ -627,13 +627,24 @@ jobs:
     permissions:
       actions: read
     runs-on: ubuntu-slim
+    outputs:
+      blocked: ${{ steps.check.outputs.blocked }}
     steps:
       - name: Check results
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.build-workflow.outputs.pr_number }}
         run: |
           status="success"
+
+          # The PR comment prints each reason to block merging on purpose.
+          block() {
+            echo "::error::$1"
+            blocked+="- $1"$'\n'
+            printf 'blocked<<EOF\n%sEOF\n' "${blocked}" >> "${GITHUB_OUTPUT}"
+            status="failed"
+          }
 
           check_result() {
             name=$1
@@ -674,28 +685,26 @@ jobs:
             check_result "sass-results"       "skipped" "${{needs.sass-results.result}}"
           fi
 
-          if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]]; then
-            echo "::error::The job matrix did not run. Remove [skip-matrix] or [bench-only] from the commit message before merging."
-            status="failed"
+          if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]] \
+            || [[ "${{ needs.build-workflow.outputs.vdc_enabled }}" == "false" ]] \
+            || [[ "${{ needs.build-workflow.outputs.docs_enabled }}" == "false" ]]; then
+            block "Part of CI did not run. Remove [bench-only], [skip-matrix], [skip-vdc] or [skip-docs] from the commit message before merging."
           fi
 
           if [[ "${{ needs.build-workflow.outputs.override }}" == "true" ]]; then
-            echo "::error::ci/matrix.yaml has an override matrix. Reset workflows.override to empty before merging."
-            status="failed"
+            block "ci/matrix.yaml has an override matrix. Reset workflows.override to empty before merging."
           fi
 
           bench_enabled="${{ needs.build-workflow.outputs.bench_enabled }}"
           if [[ "${bench_enabled}" == "true" ]]; then
-            echo "::error::ci/bench.yaml differs from ci/bench.template.yaml. Benchmark requests are temporary — reset ci/bench.yaml to match the template before merging."
-            status="failed"
+            block "ci/bench.yaml differs from ci/bench.template.yaml. Benchmark requests are temporary — reset ci/bench.yaml to match the template before merging."
           fi
 
           # sass-diff-approve.yml records an approval as an artifact with this name.
           if [[ "${{ needs.sass-results.outputs.outcome }}" == "CHANGE" ]]; then
             approvals="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=sass-approval-pr-${PR_NUMBER}-${GITHUB_SHA}" --jq '.total_count')"
             if [[ "${approvals}" -eq 0 ]]; then
-              echo "::error::SASS changes require approval with /sass diff ok ${GITHUB_SHA}"
-              status="failed"
+              block "SASS changes require approval with \`/sass diff ok ${GITHUB_SHA}\`"
             fi
           fi
 
@@ -824,6 +833,8 @@ jobs:
             ### ${{ needs.ci.result == 'success' && '🟩 Passed' || '🟥 Failed' }}${{ steps.time.outputs.result && format(' in {0}', steps.time.outputs.result) || '' }}
 
             See results [here](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
+
+            ${{ needs.ci.outputs.blocked }}
 
             ${{ needs.analyze-failures.result != 'skipped' && (needs.analyze-failures.outputs.github_comment || '**AI failure analysis unavailable.** See the workflow run for details.') || '' }}
           hide_and_recreate: true
