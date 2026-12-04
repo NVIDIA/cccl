@@ -218,6 +218,7 @@ set(
   # threads/axpy-threads-pfor.cu   # Currently has a difficult-to-reproduce concurrency problem
   threads/axpy-threads-graph.cu
   threads/axpy-threads-graph-capture.cu
+  threads/graph_shared_data_threads.cu
 )
 
 # Examples using CUBLAS, CUSOLVER...
