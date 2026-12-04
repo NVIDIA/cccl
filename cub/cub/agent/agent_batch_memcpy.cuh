@@ -34,6 +34,8 @@
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/round_up.h>
+#include <cuda/__ptx/instructions/shl.h>
+#include <cuda/__ptx/instructions/shr.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/type_identity.h>
@@ -443,13 +445,9 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (uint32_t i = 0; i < NUM_TOTAL_UNITS; ++i)
     {
-      // In case the bit-offset of the counter at <index> is larger than the bit range of the
-      // current unit, the bit_shift amount will be larger than the bits provided by this unit. As
-      // C++'s bit-shift has undefined behaviour if the bits being shifted exceed the operand width,
-      // we use the PTX instruction `shr` to make sure behaviour is well-defined.
-      // Negative bit-shift amounts wrap around in unsigned integer math and are ultimately clamped.
+      // For units after the counter, the unsigned offset wraps and the shift produces zero.
       const uint32_t bit_shift = target_offset - (i * USED_BITS_PER_UNIT);
-      val |= _CUB::detail::LogicShiftRight(data[i], bit_shift) & ITEM_MASK;
+      val |= ::cuda::ptx::shr(static_cast<uint32_t>(data[i]), bit_shift) & ITEM_MASK;
     }
     return val;
   }
@@ -461,13 +459,9 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (uint32_t i = 0; i < NUM_TOTAL_UNITS; ++i)
     {
-      // In case the bit-offset of the counter at <index> is larger than the bit range of the
-      // current unit, the bit_shift amount will be larger than the bits provided by this unit. As
-      // C++'s bit-shift has undefined behaviour if the bits being shifted exceed the operand width,
-      // we use the PTX instruction `shl` to make sure behaviour is well-defined.
-      // Negative bit-shift amounts wrap around in unsigned integer math and are ultimately clamped.
+      // For units after the counter, the unsigned offset wraps and the shift produces zero.
       const uint32_t bit_shift = target_offset - (i * USED_BITS_PER_UNIT);
-      data[i] += _CUB::detail::LogicShiftLeft(value, bit_shift) & UNIT_MASK;
+      data[i] += ::cuda::ptx::shl(value, bit_shift) & UNIT_MASK;
     }
   }
 

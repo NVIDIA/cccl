@@ -32,6 +32,7 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
+#include <cuda/__ptx/instructions/exit.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -487,7 +488,7 @@ struct AgentRadixSortOnesweep
     }
 
     // exit early
-    _CUB::ThreadExit();
+    ::cuda::ptx::exit();
   }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void

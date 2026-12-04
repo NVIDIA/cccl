@@ -17,7 +17,6 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_sort.cuh>
-#include <cub/util_math.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
@@ -45,7 +44,11 @@ MergePath(KeyIt1 keys1, KeyIt2 keys2, OffsetT keys1_count, OffsetT keys2_count, 
 
   while (keys1_begin < keys1_end)
   {
-    const OffsetT mid = _CUB::MidPoint<OffsetT>(keys1_begin, keys1_end);
+    // Passing the bounds by value preserves code generation in find-bound kernels.
+    const auto midpoint = [](OffsetT first, OffsetT last) {
+      return first + (last - first) / 2;
+    };
+    const OffsetT mid = midpoint(keys1_begin, keys1_end);
     // pull copies of the keys before calling binary_pred so proxy references are unwrapped
     const detail::it_value_t<KeyIt1> key1 = keys1[mid];
     const detail::it_value_t<KeyIt2> key2 = keys2[diag - 1 - mid];

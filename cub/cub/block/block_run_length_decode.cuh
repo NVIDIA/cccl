@@ -15,7 +15,6 @@
 
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_math.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
@@ -277,7 +276,8 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i <= log2_max_num_items; i++)
     {
-      OffsetT mid = _CUB::MidPoint<OffsetT>(lower_bound, upper_bound);
+      // The search bounds are nonnegative and ordered, so their difference fits in OffsetT.
+      OffsetT mid = lower_bound + (upper_bound - lower_bound) / 2;
       mid         = (::cuda::std::min) (mid, num_items - 1);
 
       if (val < input[mid])
