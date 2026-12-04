@@ -171,6 +171,9 @@ __clmad64_hi(uint64_t __x, uint64_t __y, uint64_t __a) noexcept
   return __ret;
 }
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_NVHPC(nodiscard_doesnt_apply)
+
 template <bool _Widen, class _Tp>
 [[nodiscard]] _CCCL_DEVICE_API auto __clmul_impl_sm80(_Tp __x, _Tp __y) noexcept
 {
@@ -224,6 +227,8 @@ template <bool _Widen, class _Tp>
     }
   }
 }
+
+_CCCL_DIAG_POP
 #endif // __cccl_ptx_isa >= 930 && !_CCCL_TILE_COMPILATION()
 
 _CCCL_TEMPLATE(class _Tp)
