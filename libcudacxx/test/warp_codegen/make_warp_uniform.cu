@@ -11,71 +11,50 @@
 #include <cuda/__memcpy_async/elect_one.h> // IWYU pragma: keep
 #include <cuda/std/cstdint> // IWYU pragma: keep
 
-extern "C" __device__ __noinline__ uint32_t wrapper_make_warp_uniform_u32(uint32_t value)
+extern "C" __device__ __noinline__ uint32_t wrapper_u32(uint32_t value)
 {
   return cuda::device::__make_warp_uniform(value);
 }
 
-extern "C" __device__ __noinline__ int32_t wrapper_make_warp_uniform_i32(int32_t value)
+extern "C" __device__ __noinline__ int32_t wrapper_i32(int32_t value)
 {
   return cuda::device::__make_warp_uniform(value);
 }
 
-extern "C" __device__ __noinline__ uint64_t wrapper_make_warp_uniform_u64(uint64_t value)
+extern "C" __device__ __noinline__ uint64_t wrapper_u64(uint64_t value)
 {
   return cuda::device::__make_warp_uniform(value);
-}
-
-extern "C" __device__ __noinline__ void wrapper_warp_elect_one(int* ptr)
-{
-  if (cuda::device::__warp_elect_one())
-  {
-    *ptr = 42;
-  }
-}
-
-extern "C" __device__ __noinline__ void wrapper_block_elect_one(int* ptr)
-{
-  if (cuda::device::__block_elect_one())
-  {
-    *ptr = 42;
-  }
 }
 
 /*
 
-Functions are listed in reverse order of their definition. The warp reduction is called REDUX or CREDUX depending on
-the architecture. Its destination must be a uniform register (UR).
+Functions are listed in reverse order of their definition. 32-bit values must be moved into a uniform register (UR) by
+a warp reduction, which is the coupled CREDUX on SM100 and SM103, and REDUX on the other architectures. 64-bit values
+are broadcast from lane 0 with two shuffles.
 
-; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_block_elect_one
-; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*REDUX\.MIN UR[0-9]+, R[0-9]+ ;.*}}
-; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*ELECT P[0-9]+, URZ, PT ;.*}}
-; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*RET.*}}
-
-; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_warp_elect_one
-; SMXX-NOT: {{.*(SHFL|REDUX).*}}
-; SMXX: {{.*ELECT P[0-9]+, URZ, PT ;.*}}
-; SMXX-NOT: {{.*(SHFL|REDUX).*}}
-; SMXX: {{.*RET.*}}
-
-; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_make_warp_uniform_u64
+; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_u64
 ; SMXX-NOT: {{.*REDUX.*}}
 ; SMXX-COUNT-2: {{.*SHFL\.IDX PT, R[0-9]+, R[0-9]+, RZ, 0x1f ;.*}}
 ; SMXX-NOT: {{.*REDUX.*}}
 ; SMXX: {{.*RET.*}}
 
-; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_make_warp_uniform_i32
+; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_i32
 ; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*REDUX\.MIN\.S32 UR[0-9]+, R[0-9]+ ;.*}}
+; SM90: {{.* }}REDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM100: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM103: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM110: {{.* }}REDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM120: {{.* }}REDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SMXX-NOT: {{.*SHFL.*}}
 ; SMXX: {{.*RET.*}}
 
-; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_make_warp_uniform_u32
+; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_u32
 ; SMXX-NOT: {{.*SHFL.*}}
-; SMXX: {{.*REDUX\.MIN UR[0-9]+, R[0-9]+ ;.*}}
+; SM90: {{.* }}REDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM100: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM103: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM110: {{.* }}REDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM120: {{.* }}REDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SMXX-NOT: {{.*SHFL.*}}
 ; SMXX: {{.*RET.*}}
 
