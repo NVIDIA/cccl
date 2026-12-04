@@ -12,9 +12,9 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/detail/warpspeed/make_warp_uniform.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__memcpy_async/elect_one.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
@@ -37,7 +37,7 @@ struct SpecialRegisters
 {
   ::cuda::std::uint32_t clusterCtaRank = ::cuda::ptx::get_sreg_cluster_ctarank();
   ::cuda::std::uint32_t threadIdxX     = threadIdx.x;
-  ::cuda::std::uint32_t warpIdx        = _CUB::detail::warpspeed::makeWarpUniform(threadIdxX / 32);
+  ::cuda::std::uint32_t warpIdx        = ::cuda::device::__make_warp_uniform(threadIdxX / 32);
   return {clusterCtaRank, blockIdx.x, threadIdxX, warpIdx, ::cuda::ptx::get_sreg_laneid()};
 }
 } // namespace detail::warpspeed
