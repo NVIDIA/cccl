@@ -107,7 +107,9 @@ _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __match_move_assignment(_Up (_Tp::*)(_Tp&
 template <typename _Tp>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(int)
   -> decltype(::cuda::__match_move_assignment<_Tp>(&_Tp::operator=));
-#else // _CCCL_COMPILER(MSVC)
+
+#else // ^^^^ _CCCL_COMPILER(MSVC) / vvvv !_CCCL_COMPILER(MSVC) vvvv
+
 template <typename _Tp>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(int)
   -> decltype(static_cast<_Tp& (_Tp::*)(_Tp&&)>(&_Tp::operator=), ::cuda::std::true_type{});
@@ -120,7 +122,7 @@ struct __aggregate_copy_or_move
   _CCCL_NODEBUG_API _CCCL_CONSTEVAL operator _Tp&() const;
   operator _Tp&&() const = delete;
 };
-#endif // _CCCL_COMPILER(MSVC)
+#endif // ^^^^ !_CCCL_COMPILER(MSVC)
 
 template <typename>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(...) -> ::cuda::std::false_type;
