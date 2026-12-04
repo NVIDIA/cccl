@@ -359,7 +359,15 @@ public:
   _CCCL_DEVICE_API bool
   insert(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, value_type __value) noexcept
   {
-    return __insert_with<_Flavor>(__stripes_.__part(__value.first), __group, __value, __overflow_);
+    if constexpr (cg_size == 1)
+    {
+      // nvcc 12.0 does not compile the group insert of one thread over a window of 64 slots within half an hour.
+      return insert(__value);
+    }
+    else
+    {
+      return __insert_with<_Flavor>(__stripes_.__part(__value.first), __group, __value, __overflow_);
+    }
   }
 #endif // _CCCL_CUDA_COMPILATION()
 
