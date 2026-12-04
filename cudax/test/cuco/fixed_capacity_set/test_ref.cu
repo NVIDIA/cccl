@@ -15,6 +15,7 @@
 #include <cuda/std/span>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/type_traits>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
@@ -83,6 +84,17 @@ struct constant_hash
   }
 };
 
+// Whether `insert_and_find` returned the expected insertion status and an iterator to a stored key equivalent to
+// `key`.
+template <class Ref, class Result>
+[[nodiscard]] _CCCL_DEVICE_API bool
+found_stored_key(const Ref& ref, Result result, typename Ref::key_type key, bool expected_inserted)
+{
+  static_assert(cuda::std::is_same_v<Result, cuda::std::pair<typename Ref::const_iterator, bool>>);
+  const auto [found, inserted] = result;
+  return inserted == expected_inserted && found >= ref.begin() && found < ref.end() && ref.key_eq()(key, *found);
+}
+
 // Counts the callbacks given a key equivalent to `expected` through a non-const call operator.
 template <class Ref>
 struct count_matches
@@ -124,20 +136,23 @@ struct exercise_ref
     for (int i = 0; i < capacity; ++i)
     {
       const auto key = make_ref_key<key_type>(i);
+      // Odd keys are inserted by insert_and_find, even keys by insert.
+      const bool use_insert_and_find = i % 2 != 0;
       bool inserted;
       if constexpr (Ref::cg_size == 1)
       {
         success  = !ref.contains(key) && success;
         success  = ref.find(key) == ref.end() && success;
         success  = count_for_each<false>(ref, group, key) == 0 && success;
-        inserted = ref.insert(key);
+        inserted = use_insert_and_find ? found_stored_key(ref, ref.insert_and_find(key), key, true) : ref.insert(key);
       }
       else
       {
         success  = !ref.contains(group, key) && success;
         success  = ref.find(group, key) == ref.end() && success;
         success  = count_for_each<true>(ref, group, key) == 0 && success;
-        inserted = ref.insert(group, key);
+        inserted = use_insert_and_find ? found_stored_key(ref, ref.insert_and_find(group, key), key, true)
+                                       : ref.insert(group, key);
       }
       group.sync();
       success = inserted && success;
@@ -147,26 +162,31 @@ struct exercise_ref
       static_assert(cuda::std::is_same_v<decltype(ref.find(group, key)), typename Ref::const_iterator>);
       const auto found = ref.find(group, key);
       success          = found != ref.end() && ref.key_eq()(key, *found) && success;
+      success          = found_stored_key(ref, ref.insert_and_find(group, key), key, false) && success;
       success          = count_for_each<true>(ref, group, key) == 1 && success;
       if constexpr (Ref::cg_size == 1)
       {
         static_assert(cuda::std::is_same_v<decltype(ref.find(key)), typename Ref::const_iterator>);
         success = ref.find(key) == found && success;
+        success = found_stored_key(ref, ref.insert_and_find(key), key, false) && success;
         success = count_for_each<false>(ref, group, key) == 1 && success;
       }
       group.sync();
     }
 
     const auto absent = make_ref_key<key_type>(capacity);
+    const auto full   = cuda::std::pair{typename Ref::const_iterator{ref.end()}, false};
     success           = !ref.insert(group, absent) && success;
     success           = !ref.contains(group, absent) && success;
     success           = ref.find(group, absent) == ref.end() && success;
+    success           = ref.insert_and_find(group, absent) == full && success;
     success           = count_for_each<true>(ref, group, absent) == 0 && success;
     if constexpr (Ref::cg_size == 1)
     {
       success = !ref.insert(absent) && success;
       success = !ref.contains(absent) && success;
       success = ref.find(absent) == ref.end() && success;
+      success = ref.insert_and_find(absent) == full && success;
       success = count_for_each<false>(ref, group, absent) == 0 && success;
     }
     group.sync();
