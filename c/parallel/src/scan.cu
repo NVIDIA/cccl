@@ -12,14 +12,19 @@
 #include <cub/detail/future_value.cuh>
 #include <cub/detail/launcher/cuda_driver.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/warpspeed/look_ahead.cuh>
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>
 #include <cub/util_temporary_storage.cuh>
 
+#include <cuda/__cmath/ceil_div.h>
+#include <cuda/__cmath/pow2.h>
+#include <cuda/__cmath/round_up.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -92,7 +97,7 @@ static bool jit_can_compile_lookahead(cuda::compute_capability cc)
   {
     return false;
   }
-  const int version = major * 100 + minor;
+  const int version = (major * 100) + minor;
   return version >= 1208 && (cc != cuda::compute_capability{12, 0} || version >= 1304);
 }
 
@@ -246,6 +251,15 @@ std::string get_scan_kernel_name(
     init_t); // 9
 }
 
+using policy_ptr = std::unique_ptr<cub::ScanPolicy, decltype(&std::free)>;
+
+static policy_ptr allocate_policy()
+{
+  // The C build result owns a malloc-allocated policy after publication.
+  // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+  return {static_cast<cub::ScanPolicy*>(std::malloc(sizeof(cub::ScanPolicy))), std::free};
+}
+
 struct scan_kernel_source
 {
   cccl_device_scan_build_result_t& build;
@@ -293,16 +307,23 @@ struct scan_kernel_source
     return {build.description_bytes_per_tile, build.payload_bytes_per_tile};
   }
 
-  std::size_t lookahead_tile_state_size() const
+  std::size_t lookahead_tile_state_size(int num_tiles) const
   {
-    return lookahead_tile_state_alignment();
+    if (build.description_bytes_per_tile == 0)
+    {
+      return cub::detail::warpspeed::tile_state_size(num_tiles, AccumSize());
+    }
+
+    // Older serialized kernels used one aligned {uint32_t status, AccumT value} per tile.
+    const auto stride = ::cuda::next_power_of_two(::cuda::round_up(sizeof(std::uint32_t), AccumAlign()) + AccumSize());
+    return static_cast<std::size_t>(num_tiles) * stride;
   }
 
-  std::size_t lookahead_tile_state_alignment() const
+  int lookahead_init_items(int num_tiles) const
   {
-    constexpr int state_size = alignof(cub::detail::warpspeed::scan_state);
-    return ::cuda::next_power_of_two(
-      ::cuda::round_up(state_size, build.accumulator_type.alignment) + build.accumulator_type.size);
+    return build.description_bytes_per_tile == 0
+           ? ::cuda::ceil_div(num_tiles, cub::detail::warpspeed::tiles_per_state_word)
+           : num_tiles;
   }
 
   static auto make_tile_state_kernel_arg(scan_tile_state ts)
@@ -316,9 +337,8 @@ struct scan_kernel_source
   {
     // we can ignore passing a wrong AccumT, since we only store a pointer, and the kernel will have the right type
     cub::detail::scan::tile_state_kernel_arg_t<scan_tile_state, char> arg;
-    ::cuda::std::__construct_at(&arg.lookahead,
-                                cub::detail::scan::lookahead_tile_state_arg_t<char>{
-                                  static_cast<cub::detail::warpspeed::tile_state_t<char>*>(ts), atomic_counter});
+    ::cuda::std::__construct_at(
+      &arg.lookahead, cub::detail::scan::lookahead_tile_state_arg_t<char>{static_cast<char*>(ts), atomic_counter});
     return arg;
   }
 };
@@ -450,14 +470,9 @@ struct device_scan_policy {{
     final_src.insert(0, "#define __FORCE_INCLUDE_CUDA_BF16_HPP_FROM_BF16_H__\n");
   }
 
-#if false // CCCL_DEBUGGING_SWITCH
-    fflush(stderr);
-    printf("\nCODE4NVRTC BEGIN\n%sCODE4NVRTC END\n", final_src.c_str());
-    fflush(stdout);
-#endif
-
-  std::string init_kernel_name = scan::get_init_kernel_name(input_it, output_it, op, init);
-  std::string scan_kernel_name = scan::get_scan_kernel_name(input_it, output_it, op, init, force_inclusive, init_kind);
+  const std::string init_kernel_name = scan::get_init_kernel_name(input_it, output_it, op, init);
+  const std::string scan_kernel_name =
+    scan::get_scan_kernel_name(input_it, output_it, op, init, force_inclusive, init_kind);
   std::string init_kernel_lowered_name;
   std::string scan_kernel_lowered_name;
 
@@ -477,7 +492,9 @@ struct device_scan_policy {{
 
   cccl::detail::extend_args_with_build_config(args, config);
 
-  constexpr size_t num_lto_args   = 2;
+  constexpr size_t num_lto_args = 2;
+  // The JIT linker accepts its options as const char**.
+  // NOLINTNEXTLINE(misc-const-correctness)
   const char* lopts[num_lto_args] = {"-lto", arch.c_str()};
 
   const bool kernel_only = is_custom_op(op);
@@ -492,26 +509,19 @@ struct device_scan_policy {{
 
   auto post_build =
     begin_linking_nvrtc_program(kernel_only ? 0 : num_lto_args, kernel_only ? nullptr : lopts)
-      ->add_program(nvrtc_translation_unit{final_src.c_str(), name})
+      ->add_program(nvrtc_translation_unit{final_src, name})
       ->add_expression({init_kernel_name})
       ->add_expression({scan_kernel_name})
       ->compile_program({args.data(), args.size()})
       ->get_name({init_kernel_name, init_kernel_lowered_name})
       ->get_name({scan_kernel_name, scan_kernel_lowered_name});
 
-  auto [description_bytes_per_tile,
-        payload_bytes_per_tile] = get_tile_state_bytes_per_tile(accum_t, accum_cpp, args.data(), args.size(), arch);
+  const auto [description_bytes_per_tile, payload_bytes_per_tile] = get_tile_state_bytes_per_tile(
+    accum_t, accum_cpp, args.data(), args.size(), arch, active_policy.algorithm == cub::ScanAlgorithm::lookahead);
 
-  struct free_deleter
-  {
-    void operator()(void* p) const
-    {
-      std::free(p);
-    }
-  };
   static_assert(::cuda::is_trivially_copyable_v<cub::ScanPolicy>);
   const size_t policy_size = sizeof(active_policy);
-  std::unique_ptr<void, free_deleter> policy_ptr(std::malloc(policy_size));
+  auto policy_ptr          = scan::allocate_policy();
   if (!policy_ptr)
   {
     return CUDA_ERROR_OUT_OF_MEMORY;
@@ -576,7 +586,7 @@ try
   {
     return CUDA_ERROR_INVALID_VALUE;
   }
-  CUresult status =
+  const CUresult status =
     cuLibraryLoadData(&build_ptr->library, build_ptr->payload, nullptr, nullptr, 0, nullptr, nullptr, 0);
   if (status != CUDA_SUCCESS)
   {
@@ -589,7 +599,7 @@ try
   }
   catch (...)
   {
-    cuLibraryUnload(build_ptr->library);
+    static_cast<void>(cuLibraryUnload(build_ptr->library));
     build_ptr->library = nullptr;
     throw;
   }
@@ -607,7 +617,7 @@ template <cub::ForceInclusive EnforceInclusive, typename InitValueT>
 CUresult cccl_device_scan(
   cccl_device_scan_build_result_t build,
   void* d_temp_storage,
-  size_t* temp_storage_bytes,
+  size_t& temp_storage_bytes,
   cccl_iterator_t d_in,
   cccl_iterator_t d_out,
   uint64_t num_items,
@@ -626,7 +636,7 @@ CUresult cccl_device_scan(
 
     auto exec_status = cub::detail::scan::dispatch_with_accum<void, EnforceInclusive>(
       d_temp_storage,
-      *temp_storage_bytes,
+      temp_storage_bytes,
       indirect_arg_t{d_in},
       indirect_arg_t{d_out},
       indirect_arg_t{op},
@@ -667,7 +677,7 @@ CUresult cccl_device_exclusive_scan(
   assert(!build.force_inclusive);
   assert(build.init_kind == cccl_init_kind_t::CCCL_VALUE_INIT);
   return cccl_device_scan<cub::ForceInclusive::No>(
-    build, d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
+    build, d_temp_storage, *temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
 }
 
 CUresult cccl_device_inclusive_scan(
@@ -684,7 +694,7 @@ CUresult cccl_device_inclusive_scan(
   assert(build.force_inclusive);
   assert(build.init_kind == cccl_init_kind_t::CCCL_VALUE_INIT);
   return cccl_device_scan<cub::ForceInclusive::Yes>(
-    build, d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
+    build, d_temp_storage, *temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
 }
 
 CUresult cccl_device_exclusive_scan_future_value(
@@ -701,7 +711,7 @@ CUresult cccl_device_exclusive_scan_future_value(
   assert(!build.force_inclusive);
   assert(build.init_kind == cccl_init_kind_t::CCCL_FUTURE_VALUE_INIT);
   return cccl_device_scan<cub::ForceInclusive::No>(
-    build, d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
+    build, d_temp_storage, *temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
 }
 
 CUresult cccl_device_inclusive_scan_future_value(
@@ -718,7 +728,7 @@ CUresult cccl_device_inclusive_scan_future_value(
   assert(build.force_inclusive);
   assert(build.init_kind == cccl_init_kind_t::CCCL_FUTURE_VALUE_INIT);
   return cccl_device_scan<cub::ForceInclusive::Yes>(
-    build, d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
+    build, d_temp_storage, *temp_storage_bytes, d_in, d_out, num_items, op, init, stream);
 }
 
 CUresult cccl_device_inclusive_scan_no_init(
@@ -734,7 +744,7 @@ CUresult cccl_device_inclusive_scan_no_init(
   assert(build.force_inclusive);
   assert(build.init_kind == cccl_init_kind_t::CCCL_NO_INIT);
   return cccl_device_scan<cub::ForceInclusive::Yes, cub::NullType>(
-    build, d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, op, cub::NullType{}, stream);
+    build, d_temp_storage, *temp_storage_bytes, d_in, d_out, num_items, op, cub::NullType{}, stream);
 }
 
 CUresult cccl_device_scan_build_ex(
@@ -753,7 +763,7 @@ CUresult cccl_device_scan_build_ex(
   const char* ctk_path,
   const cccl_build_config* config)
 {
-  CUresult r = cccl_device_scan_compile(
+  const CUresult r = cccl_device_scan_compile(
     build_ptr,
     d_in,
     d_out,
@@ -772,10 +782,10 @@ CUresult cccl_device_scan_build_ex(
   {
     return r;
   }
-  CUresult load_r = cccl_device_scan_load(build_ptr);
+  const CUresult load_r = cccl_device_scan_load(build_ptr);
   if (load_r != CUDA_SUCCESS)
   {
-    cccl_device_scan_cleanup(build_ptr);
+    static_cast<void>(cccl_device_scan_cleanup(build_ptr));
   }
   return load_r;
 }
@@ -819,10 +829,10 @@ try
   {
     return CUDA_ERROR_INVALID_VALUE;
   }
-  std::unique_ptr<char[]> payload(reinterpret_cast<char*>(build_ptr->payload));
-  std::free(build_ptr->runtime_policy);
-  std::unique_ptr<char[]> init_name(build_ptr->init_kernel_lowered_name);
-  std::unique_ptr<char[]> scan_name(build_ptr->scan_kernel_lowered_name);
+  const std::unique_ptr<char[]> payload(reinterpret_cast<char*>(build_ptr->payload));
+  const scan::policy_ptr policy{static_cast<cub::ScanPolicy*>(build_ptr->runtime_policy), std::free};
+  const std::unique_ptr<char[]> init_name(build_ptr->init_kernel_lowered_name);
+  const std::unique_ptr<char[]> scan_name(build_ptr->scan_kernel_lowered_name);
   if (build_ptr->library != nullptr)
   {
     check(cuLibraryUnload(build_ptr->library));
@@ -960,8 +970,7 @@ try
     throw std::runtime_error("serialization blob: empty payload");
   }
 
-  std::unique_ptr<cub::ScanPolicy, decltype(&std::free)> policy(
-    static_cast<cub::ScanPolicy*>(std::malloc(sizeof(cub::ScanPolicy))), std::free);
+  auto policy = scan::allocate_policy();
   if (!policy)
   {
     return CUDA_ERROR_OUT_OF_MEMORY;

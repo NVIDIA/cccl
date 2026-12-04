@@ -49,6 +49,7 @@
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
 #include <cuda/__memory/is_aligned.h>
+#include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
@@ -158,14 +159,29 @@ struct DeviceScanKernelSource
     return sizeof(scan_batch_state<AccumT>);
   }
 
-  CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_size()
+  CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_size(int num_tiles)
   {
-    return sizeof(warpspeed::tile_state_t<AccumT>);
+    if constexpr (warpspeed::tile_state_t<AccumT>::uses_packed_storage)
+    {
+      return _CUB::detail::warpspeed::tile_state_size(num_tiles, sizeof(AccumT));
+    }
+    else
+    {
+      return static_cast<::cuda::std::size_t>(num_tiles) * sizeof(warpspeed::tile_descriptor<AccumT>);
+    }
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_alignment()
   {
-    return alignof(warpspeed::tile_state_t<AccumT>);
+    using storage_type = typename warpspeed::tile_state_t<AccumT>::storage_type;
+    return (::cuda::std::max) (alignof(storage_type), alignof(::cuda::std::uint32_t));
+  }
+
+  CUB_RUNTIME_FUNCTION static constexpr int lookahead_init_items(int num_tiles)
+  {
+    return warpspeed::tile_state_t<AccumT>::uses_packed_storage
+           ? ::cuda::ceil_div(num_tiles, warpspeed::tiles_per_state_word)
+           : num_tiles;
   }
 
   CUB_RUNTIME_FUNCTION static constexpr auto make_tile_state_kernel_arg(ScanTileStateT ts)
@@ -180,8 +196,7 @@ struct DeviceScanKernelSource
   {
     tile_state_kernel_arg_t<ScanTileStateT, AccumT> arg;
     ::cuda::std::__construct_at(
-      &arg.lookahead,
-      lookahead_tile_state_arg_t<AccumT>{static_cast<warpspeed::tile_state_t<AccumT>*>(ts), atomic_counter});
+      &arg.lookahead, lookahead_tile_state_arg_t<AccumT>{static_cast<AccumT*>(ts), atomic_counter});
     return arg;
   }
 };
@@ -546,7 +561,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
 
     if (d_temp_storage == nullptr)
     {
-      temp_storage_bytes = static_cast<size_t>(grid_dim) * kernel_source.lookahead_tile_state_size();
+      temp_storage_bytes = kernel_source.lookahead_tile_state_size(grid_dim);
       return cudaSuccess;
     }
 
@@ -634,7 +649,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     // Invoke init kernel
     {
       constexpr auto init_kernel_threads = 128;
-      const auto init_grid_size          = ::cuda::ceil_div(grid_dim, init_kernel_threads);
+      const auto init_grid_size = ::cuda::ceil_div(kernel_source.lookahead_init_items(grid_dim), init_kernel_threads);
 
       _CUB_LOG_KERNEL_LAUNCH("DeviceScanInitKernel", init_grid_size, 1, 1, init_kernel_threads, 0, stream, "");
 
@@ -1284,9 +1299,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   const int num_tiles =
     static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(lookahead_policy.tile_size())));
 
-  size_t allocation_sizes[2] = {
-    static_cast<size_t>(num_tiles) * kernel_source.lookahead_tile_state_size(), sizeof(::cuda::std::uint32_t)};
-  void* allocations[2] = {};
+  size_t allocation_sizes[2] = {kernel_source.lookahead_tile_state_size(num_tiles), sizeof(::cuda::std::uint32_t)};
+  void* allocations[2]       = {};
   if (const auto error =
         CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
@@ -1379,7 +1393,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   // Invoke init kernel
   {
     constexpr auto init_kernel_threads = 128;
-    const auto init_grid_size          = ::cuda::ceil_div(num_tiles, init_kernel_threads);
+    const auto init_grid_size = ::cuda::ceil_div(kernel_source.lookahead_init_items(num_tiles), init_kernel_threads);
 
     _CUB_LOG_KERNEL_LAUNCH("DeviceScanInitKernel", init_grid_size, 1, 1, init_kernel_threads, 0, stream, "");
 

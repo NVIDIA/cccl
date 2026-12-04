@@ -14,19 +14,18 @@
 
 #include <cub/detail/iket_support.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/detail/strong_load.cuh>
-#include <cub/detail/strong_store.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/detail/uninitialized_copy.cuh>
 #include <cub/detail/warpspeed/special_registers.cuh>
-#include <cub/thread/thread_load.cuh>
-#include <cub/thread/thread_store.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_redux.cuh> // IWYU pragma: keep
 #include <cub/warp/warp_reduce.cuh>
 
+#include <cuda/__atomic/atomic.h>
+#include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__cmath/round_up.h>
 #include <cuda/__functional/operator_properties.h>
-#include <cuda/__memory/is_aligned.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
@@ -34,13 +33,9 @@
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/underlying_type.h>
 #include <cuda/std/cstdint>
-
-#if !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-#  include <cuda/atomic>
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
 
 #include <nv/target>
 
@@ -50,133 +45,133 @@ namespace detail::warpspeed
 {
 _CCCL_IKET_CREATE_PUSH_POP_RANGE(LoadTileStates);
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL ::cuda::std::size_t max_native_atomic_size() noexcept
-{
-#if _CCCL_CUDA_COMPILER(NVHPC)
-  return 8;
-#else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / vvv !_CCCL_CUDA_COMPILER(NVHPC)  vvv
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return 16;), (return 8;))
-#endif // !_CCCL_CUDA_COMPILER(NVHPC)
-}
-
-enum class scan_state : ::cuda::std::uint32_t
-{
-  empty          = 0,
-  tile_aggregate = 1,
-};
+// Each word publishes up to 32 independently produced tile aggregates.
+inline constexpr int tiles_per_state_word = 32;
 
 template <typename AccumT>
-struct tile_state_unaligned_t
+struct tile_partial
 {
-  scan_state state;
+  ::cuda::std::uint32_t ready;
   AccumT value;
 };
 
-// some older nvcc versions do not evaluate next_power_of_two() at compile time when called inside an attribute, so we
-// have to force constant evaluation by assigning the result to a template parameter
-template <typename AccumT,
-          ::cuda::std::size_t Alignment = ::cuda::next_power_of_two(sizeof(tile_state_unaligned_t<AccumT>))>
-struct alignas(Alignment) tile_state_t : tile_state_unaligned_t<AccumT>
+// Passing the alignment as a template argument forces constant evaluation on older NVCCs.
+template <typename AccumT, ::cuda::std::size_t Alignment = ::cuda::next_power_of_two(sizeof(tile_partial<AccumT>))>
+struct alignas(Alignment) tile_descriptor : tile_partial<AccumT>
 {};
+
+template <typename AccumT>
+struct tile_state_t
+{
+  // Lookahead runs on SM90 and newer. A native atomic descriptor avoids a separate acquire and payload load.
+  // NVHPC supports native atomic descriptors up to eight bytes.
+  static constexpr bool uses_packed_storage =
+    sizeof(tile_partial<AccumT>) > (_CCCL_CUDA_COMPILER(NVHPC) ? 8 : 16) || !::cuda::is_trivially_copyable_v<AccumT>;
+  using storage_type = ::cuda::std::conditional_t<uses_packed_storage, AccumT, tile_descriptor<AccumT>>;
+
+  storage_type* data;
+  // Packed storage places the bitmap after the contiguous partials. Native descriptors carry their own ready flag.
+  ::cuda::std::uint32_t* ready;
+};
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t
+ready_offset(::cuda::std::size_t num_tiles, ::cuda::std::size_t accum_size)
+{
+  return ::cuda::round_up(num_tiles * accum_size, alignof(::cuda::std::uint32_t));
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t
+tile_state_size(::cuda::std::size_t num_tiles, ::cuda::std::size_t accum_size)
+{
+  return _CUB::detail::warpspeed::ready_offset(num_tiles, accum_size)
+       + (::cuda::ceil_div(num_tiles, tiles_per_state_word) * sizeof(::cuda::std::uint32_t));
+}
+
+template <typename AccumT>
+[[nodiscard]] _CCCL_HOST_DEVICE_API tile_state_t<AccumT> make_tile_state(AccumT* partials, int num_tiles)
+{
+  if constexpr (tile_state_t<AccumT>::uses_packed_storage)
+  {
+    auto* ready = reinterpret_cast<char*>(partials) + _CUB::detail::warpspeed::ready_offset(num_tiles, sizeof(AccumT));
+    return {partials, reinterpret_cast<::cuda::std::uint32_t*>(ready)};
+  }
+  else
+  {
+    return {reinterpret_cast<tile_descriptor<AccumT>*>(partials), nullptr};
+  }
+}
 
 #if __cccl_ptx_isa >= 860
 
 template <typename AccumT>
-_CCCL_DEVICE_API void
-storeTileAggregate(tile_state_t<AccumT>* ptrTileStates, scan_state scanState, AccumT aggr, int index, int num_tiles)
+_CCCL_DEVICE_API void storeTileAggregate(tile_state_t<AccumT> tiles, AccumT aggr, int index)
 {
-  _CCCL_ASSERT(::cuda::is_aligned(ptrTileStates, alignof(tile_state_t<AccumT>)), "");
-  _CCCL_ASSERT(index >= 0 && index < num_tiles, "Reading out of bounds tile state");
-
-  if constexpr (sizeof(tile_state_t<AccumT>) <= _CUB::detail::warpspeed::max_native_atomic_size()
-                && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
+  if constexpr (tile_state_t<AccumT>::uses_packed_storage)
   {
-    static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
-    tile_state_t<AccumT> tmp{scanState, aggr};
-
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-    __nv_atomic_store(ptrTileStates + index, &tmp, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-    ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{ptrTileStates[index]}.store(
-      tmp, ::cuda::std::memory_order_relaxed);
-#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+    _CUB::detail::uninitialized_copy_single(tiles.data + index, aggr);
+    // The RMW preserves neighboring bits and extends their release sequences, so readers can
+    // synchronize with this publication even after another tile has updated the same word.
+    ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{tiles.ready[index / tiles_per_state_word]}
+      .fetch_or(1u << (index % tiles_per_state_word), ::cuda::std::memory_order_release);
   }
   else
   {
-    _CUB::ThreadStore<STORE_CG>(&ptrTileStates[index].value, aggr);
-    using state_int = ::cuda::std::underlying_type_t<scan_state>;
-    _CUB::detail::store_release(
-      reinterpret_cast<state_int*>(&ptrTileStates[index].state), static_cast<state_int>(scanState));
-  }
-}
-
-template <typename AccumT>
-_CCCL_DEVICE_API tile_state_t<AccumT> loadTileAggregate(tile_state_t<AccumT>* ptrTileStates, int index, int num_tiles)
-{
-  _CCCL_ASSERT(::cuda::is_aligned(ptrTileStates, alignof(tile_state_t<AccumT>)), "");
-  _CCCL_ASSERT(index >= 0 && index < num_tiles, "Reading out of bounds tile state");
-
-  tile_state_t<AccumT> res;
-  if constexpr (sizeof(tile_state_t<AccumT>) <= _CUB::detail::warpspeed::max_native_atomic_size()
-                && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
-  {
-    static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
+    tile_descriptor<AccumT> descriptor{1, aggr};
 #  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-    __nv_atomic_load(ptrTileStates + index, &res, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-    res = ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{ptrTileStates[index]}.load(
-      ::cuda::std::memory_order_relaxed);
-#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+    __nv_atomic_store(tiles.data + index, &descriptor, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#  else
+    ::cuda::atomic_ref<tile_descriptor<AccumT>, ::cuda::thread_scope_device>{tiles.data[index]}.store(
+      descriptor, ::cuda::std::memory_order_relaxed);
+#  endif
   }
-  else
-  {
-    using state_int = ::cuda::std::underlying_type_t<scan_state>;
-    res.state       = static_cast<scan_state>(
-      _CUB::detail::load_acquire(reinterpret_cast<const state_int*>(&ptrTileStates[index].state)));
-    res.value = _CUB::ThreadLoad<LOAD_CG>(&ptrTileStates[index].value);
-  }
-  return res;
 }
 
-// warpLoadLookahead loads tmp states:
-//   idxTileCur + [0; 32 * NumTileStatesPerThread[
-//
-// The states are loaded in laneId order and warp-strided:
-//
-// outTmpStates[0] contains:
-//   Lane 0:  idxTileCur + 0
-//   Lane 1:  idxTileCur + 1
-//   ...
-//   Lane 31: idxTileCur + 31
-//
-// outTmpStates[1] contains:
-//   Lane 0: idxTileCur + 32
-//   ...
-//   Lane 31 idxTileCur + 63
-//
-// If the index idxTileCur + ii of the loaded state is equal to or exceeds idxTileNext, i.e., idxTileCur + ii >=
-// idxTileNext, then the state is not loaded from memory and set to empty.
+// Load consecutive tiles in lane order. Each warp-wide load of packed readiness bits touches at most two words.
 template <int NumTileStatesPerThread, typename AccumT>
 _CCCL_DEVICE_API void warpLoadLookahead(
   int laneIdx,
-  tile_state_t<AccumT> (&outTileStates)[NumTileStatesPerThread],
-  tile_state_t<AccumT>* ptrTileStates,
+  tile_partial<AccumT> (&outTileStates)[NumTileStatesPerThread],
+  tile_state_t<AccumT> tiles,
   int idxTileCur,
-  int idxTileNext,
-  int num_tiles)
+  int idxTileNext)
 {
   _CCCL_IKET_RANGE_PUSH(LoadTileStates);
   for (int i = 0; i < NumTileStatesPerThread; ++i)
   {
-    const int idxTileLookahead = idxTileCur + (32 * i) + laneIdx;
-    if (idxTileLookahead < idxTileNext)
+    const unsigned int tile = idxTileCur + (32u * i) + laneIdx;
+    if (tile < static_cast<unsigned int>(idxTileNext))
     {
-      outTileStates[i] = _CUB::detail::warpspeed::loadTileAggregate(ptrTileStates, idxTileLookahead, num_tiles);
+      if constexpr (tile_state_t<AccumT>::uses_packed_storage)
+      {
+        const auto mask =
+          ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{
+            tiles.ready[tile / tiles_per_state_word]}
+            .load(::cuda::std::memory_order_relaxed);
+        outTileStates[i].ready = mask & (1u << (tile % tiles_per_state_word));
+      }
+      else
+      {
+        tile_descriptor<AccumT> descriptor;
+#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+        __nv_atomic_load(tiles.data + tile, &descriptor, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#  else
+        descriptor = ::cuda::atomic_ref<tile_descriptor<AccumT>, ::cuda::thread_scope_device>{tiles.data[tile]}.load(
+          ::cuda::std::memory_order_relaxed);
+#  endif
+        outTileStates[i] = descriptor;
+      }
     }
-    else
+  }
+  if constexpr (tile_state_t<AccumT>::uses_packed_storage)
+  {
+    // One acquire fence covers every publication observed by this lane's preceding bitmap loads.
+    ::cuda::atomic_thread_fence(::cuda::std::memory_order_acquire, ::cuda::thread_scope_device);
+    for (int i = 0; i < NumTileStatesPerThread; ++i)
     {
-      // If we are looking ahead of idxTileNext, then set state to empty
-      outTileStates[i].state = scan_state::empty;
+      if (outTileStates[i].ready != 0)
+      {
+        outTileStates[i].value = tiles.data[idxTileCur + (32 * i) + laneIdx];
+      }
     }
   }
   _CCCL_IKET_RANGE_POP();
@@ -186,7 +181,7 @@ _CCCL_DEVICE_API void warpLoadLookahead(
 // aggregate is NOT included in aggrExclusiveCtaPrev), and computes the aggrExclusiveCta for the next tile of interest,
 // idxTileNext (where the returned value will NOT include the aggregate of idxTileNext).
 //
-// It does so by loading states in chunks of 32 * NumTileStatesPerThread elements, starting from idxTilePrev + 1. From
+// It does so by loading states in chunks of 32 * NumTileStatesPerThread elements, starting at idxTilePrev. From
 // the chunk of states, it tries to advance its knowledge of aggrExclusiveCta as much as possible. It loops until it can
 // calculate the value of aggrExclusiveCta from the preceding states.
 //
@@ -194,12 +189,11 @@ _CCCL_DEVICE_API void warpLoadLookahead(
 template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE AccumT warpIncrementalLookahead(
   SpecialRegisters specialRegisters,
-  tile_state_t<AccumT>* ptrTileStates,
+  tile_state_t<AccumT> tiles,
   const int idxTilePrev,
   const AccumT aggrExclusiveCtaPrev,
   const int idxTileNext,
-  ScanOpT& scan_op,
-  const int num_tiles)
+  ScanOpT& scan_op)
 {
   const int laneIdx                                       = static_cast<int>(specialRegisters.laneIdx);
   [[maybe_unused]] const ::cuda::std::uint32_t lanemaskEq = ::cuda::ptx::get_sreg_lanemask_eq();
@@ -214,14 +208,13 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 
   while (idxTileCur < idxTileNext)
   {
-    tile_state_t<AccumT> regTmpStates[NumTileStatesPerThread];
-    _CUB::detail::warpspeed::warpLoadLookahead(laneIdx, regTmpStates, ptrTileStates, idxTileCur, idxTileNext, num_tiles);
+    tile_partial<AccumT> regTmpStates[NumTileStatesPerThread]{};
+    _CUB::detail::warpspeed::warpLoadLookahead(laneIdx, regTmpStates, tiles, idxTileCur, idxTileNext);
 
     for (int idx = 0; idx < NumTileStatesPerThread; ++idx)
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
-      const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+      const ::cuda::std::uint32_t warp_has_aggregate_mask = __ballot_sync(0xffffffffu, regTmpStates[idx].ready != 0);
 
       // Bitmask with 1 bits for all rightmost lanes having a tile aggregate
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
@@ -280,12 +273,11 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE AccumT warpIncrementalLookaheadStable(
   SpecialRegisters specialRegisters,
-  tile_state_t<AccumT>* ptrTileStates,
+  tile_state_t<AccumT> tiles,
   int& idxTilePrev,
   AccumT& aggrExclusiveCtaPrev,
   const int idxTileNext,
-  ScanOpT& scan_op,
-  const int num_tiles)
+  ScanOpT& scan_op)
 {
   const int laneIdx                      = static_cast<int>(specialRegisters.laneIdx);
   const ::cuda::std::uint32_t lanemaskEq = ::cuda::ptx::get_sreg_lanemask_eq();
@@ -300,14 +292,13 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 
   while (idxTileCur < idxTileNext)
   {
-    tile_state_t<AccumT> regTmpStates[NumTileStatesPerThread];
-    _CUB::detail::warpspeed::warpLoadLookahead(laneIdx, regTmpStates, ptrTileStates, idxTileCur, idxTileNext, num_tiles);
+    tile_partial<AccumT> regTmpStates[NumTileStatesPerThread]{};
+    _CUB::detail::warpspeed::warpLoadLookahead(laneIdx, regTmpStates, tiles, idxTileCur, idxTileNext);
 
     for (int idx = 0; idx < NumTileStatesPerThread; ++idx)
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
-      const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+      const ::cuda::std::uint32_t warp_has_aggregate_mask = __ballot_sync(0xffffffffu, regTmpStates[idx].ready != 0);
 
       // Bitmask with 1 bits for the contiguous run of lanes having a tile aggregate starting from LSB
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);

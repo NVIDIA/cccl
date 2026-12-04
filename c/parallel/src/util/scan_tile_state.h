@@ -24,22 +24,19 @@ struct scan_tile_state
   // Both specializations ScanTileStateT<T, true> and ScanTileStateT<T, false> - where the
   // bool parameter indicates whether `T` is primitive - are combined into a single type.
 
-  void* d_tile_status; // d_tile_descriptors
-  void* d_tile_partial;
-  void* d_tile_inclusive;
+  void* d_tile_status{}; // d_tile_descriptors
+  void* d_tile_partial{};
+  void* d_tile_inclusive{};
 
   size_t description_bytes_per_tile;
   size_t payload_bytes_per_tile;
 
-  scan_tile_state(size_t description_bytes_per_tile, size_t payload_bytes_per_tile)
-      : d_tile_status(nullptr)
-      , d_tile_partial(nullptr)
-      , d_tile_inclusive(nullptr)
-      , description_bytes_per_tile(description_bytes_per_tile)
+  _CCCL_HOST_API scan_tile_state(size_t description_bytes_per_tile, size_t payload_bytes_per_tile)
+      : description_bytes_per_tile(description_bytes_per_tile)
       , payload_bytes_per_tile(payload_bytes_per_tile)
   {}
 
-  cudaError_t Init(int num_tiles, void* d_temp_storage, size_t temp_storage_bytes)
+  _CCCL_HOST_API cudaError_t Init(int num_tiles, void* d_temp_storage, size_t temp_storage_bytes)
   {
     void* allocations[3] = {};
     auto status          = cub::detail::tile_state_init(
@@ -54,7 +51,7 @@ struct scan_tile_state
     return cudaSuccess;
   }
 
-  cudaError_t AllocationSize(int num_tiles, size_t& temp_storage_bytes) const
+  _CCCL_HOST_API cudaError_t AllocationSize(int num_tiles, size_t& temp_storage_bytes) const
   {
     return cub::detail::tile_state_allocation_size(
       temp_storage_bytes, description_bytes_per_tile, payload_bytes_per_tile, num_tiles);
@@ -66,4 +63,5 @@ std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
   const std::string& accum_cpp,
   const char** ptx_args,
   size_t num_ptx_args,
-  const std::string& arch);
+  const std::string& arch,
+  bool lookahead = false);
