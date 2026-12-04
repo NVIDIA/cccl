@@ -57,7 +57,7 @@ template <class _Key,
           class _Policy                  = bloom_filter_policy<_Key>>
 class bloom_filter_ref
 {
-  using __impl_type = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
+  using __impl_type _CCCL_NODEBUG = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
 
   __impl_type __impl; ///< Object containing the Blocked Bloom filter implementation
 
