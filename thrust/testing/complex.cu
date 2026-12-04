@@ -1,11 +1,13 @@
 #include <thrust/complex.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/transform.h>
 
 #include <cuda/std/type_traits>
 
 #include <complex>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <type_traits>
 #include <vector>
@@ -68,6 +70,14 @@ template <typename T1, typename T2>
 {
   CHECK(a == Catch::Approx(b).margin(DEFAULT_ABSOLUTE_TOL).epsilon(DEFAULT_RELATIVE_TOL));
 }
+struct divide_complex
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& x, const thrust::complex<T>& y) const
+  {
+    return x / y;
+  }
+};
 } // anonymous namespace
 
 TEMPLATE_LIST_TEST_CASE("ComplexSizeAndAlignment", "[complex]", FloatingPointTypes)
@@ -517,6 +527,46 @@ TEMPLATE_LIST_TEST_CASE("ComplexBinaryArithmetic", "[complex]", FloatingPointTyp
     require_almost_equal(a_thrust - real_T1, a_std - real_T0);
     require_almost_equal(real_T0 - b_thrust, real_T0 - b_std);
   }
+}
+
+TEMPLATE_LIST_TEST_CASE("ComplexDivisionExtremeDivisors", "[complex]", FloatingPointTypes)
+{
+  using T            = TestType;
+  using complex_type = thrust::complex<T>;
+
+  const T large = std::numeric_limits<T>::max() * T(0.75);
+  const T inf   = std::numeric_limits<T>::infinity();
+
+  const thrust::host_vector<complex_type> numerator{
+    {large, large}, {large, -large}, {T(3), T(4)}, {large, large}, {T(3), T(4)}};
+  const thrust::host_vector<complex_type> denominator{
+    {large, large}, {large, large}, {inf, T(0)}, {inf, inf}, {T(1), T(2)}};
+  const thrust::host_vector<complex_type> expected{
+    {T(1), T(0)}, {T(0), T(-1)}, {T(0), T(0)}, {T(0), T(0)}, {T(2.2), T(-0.4)}};
+
+  const thrust::device_vector<complex_type> device_num = numerator;
+  const thrust::device_vector<complex_type> device_den = denominator;
+  thrust::device_vector<complex_type> device_result(numerator.size());
+  thrust::transform(device_num.begin(), device_num.end(), device_den.begin(), device_result.begin(), divide_complex{});
+
+  const thrust::host_vector<complex_type> result = device_result;
+  for (size_t i = 0; i < numerator.size(); ++i)
+  {
+    CAPTURE(i);
+    require_almost_equal(numerator[i] / denominator[i], expected[i]);
+    require_almost_equal(result[i], expected[i]);
+  }
+}
+
+TEMPLATE_LIST_TEST_CASE("ComplexDivisionSubnormalDivisors", "[complex]", FloatingPointTypes)
+{
+  using T            = TestType;
+  using complex_type = thrust::complex<T>;
+
+  // CUDA fast-math configurations can flush subnormal float inputs to zero.
+  const T small = std::numeric_limits<T>::min() * T(0.125);
+  require_almost_equal(complex_type(small) / complex_type(small), complex_type(T(1)));
+  require_almost_equal(complex_type(small, -small) / complex_type(small, small), complex_type(T(0), T(-1)));
 }
 
 TEMPLATE_LIST_TEST_CASE("ComplexUnaryArithmetic", "[complex]", FloatingPointTypes)
