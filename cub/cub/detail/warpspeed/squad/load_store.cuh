@@ -50,7 +50,7 @@ _CCCL_DEVICE_API void squadLoadBulk(
   if constexpr (alignof(Tp) >= 16)
   {
     // for alignments larger than 16, we can just bulk copy, even just a single element
-    _CCCL_ASSERT(ptrGmem.__head_padding == 0, "");
+    _CCCL_ASSERT(ptrGmem.__head_padding_ == 0, "");
     if (squad.isLeaderThread())
     {
       ::cuda::device::__bulk_load(ptrSmem, ptrGmem.data(), bytes, ptrBar);
@@ -64,8 +64,8 @@ _CCCL_DEVICE_API void squadLoadBulk(
     ::cuda::std::uint32_t copied = 0;
     if (squad.isLeaderThread())
     {
-      copied =
-        ::cuda::device::__bulk_load_unaligned_ignore_oob(ptrSmem, ptrGmem.__ptr, bytes, ptrGmem.__head_padding, ptrBar);
+      copied = ::cuda::device::__bulk_load_unaligned_ignore_oob(
+        ptrSmem, ptrGmem.__ptr_, bytes, ptrGmem.__head_padding_, ptrBar);
     }
     refDestSmem.squadIncreaseTxCount(squad, copied);
 #  else // __cccl_ptx_isa >= 920
@@ -74,10 +74,10 @@ _CCCL_DEVICE_API void squadLoadBulk(
     _CCCL_ASSERT(static_cast<int>(16 / alignof(Tp)) <= squad.threadCount(), "");
     ::cuda::std::uint32_t copied = 0;
     ::cuda::device::__bulk_load_unaligned_precise<16, alignof(Tp)>(
-      ptrSmem + ptrGmem.__head_padding,
+      ptrSmem + ptrGmem.__head_padding_,
       ptrGmem.data(),
       bytes,
-      ptrGmem.__head_padding,
+      ptrGmem.__head_padding_,
       ptrBar,
       squad.threadRank(),
       squad.isLeaderThread(),
@@ -101,7 +101,7 @@ _CCCL_DEVICE_API void squadStoreBulkSync(
     // Make the generic-proxy writes to shared memory visible to the async proxy. Executed by the full warp to avoid
     // BSSY/BSYNC around the elected copies.
     ::cuda::ptx::fence_proxy_async(::cuda::ptx::space_shared);
-    // both pointers point to the data, which starts ptrGmem.__head_padding bytes after a 16-byte boundary
+    // both pointers point to the data, which starts ptrGmem.__head_padding_ bytes after a 16-byte boundary
     ::cuda::device::__bulk_store_unaligned(
       const_cast<OutputT*>(ptrGmem.data()), srcSmem, bytes, squad.threadRank(), ::cuda::ptx::elect_sync(~0));
     // wait for the stores to have completed reading from shared memory

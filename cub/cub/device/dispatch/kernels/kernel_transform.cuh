@@ -500,7 +500,7 @@ copy_and_return_smem_dst(AlignedPtr aligned_ptr, unsigned& smem_offset, Offset o
   {
     smem_offset = ::cuda::__round_up_pow2(smem_offset, unsigned{alignof(T)});
   }
-  const char* const src = aligned_ptr.__ptr + (offset * sizeof(T));
+  const char* const src = aligned_ptr.__ptr_ + (offset * sizeof(T));
   char* const dst       = smem + smem_offset;
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(src), "");
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(dst), "");
@@ -510,17 +510,17 @@ copy_and_return_smem_dst(AlignedPtr aligned_ptr, unsigned& smem_offset, Offset o
   {
     static_assert(::cuda::is_power_of_two(ldgsts_size_and_align));
     bytes_to_copy =
-      ::cuda::__round_up_pow2(aligned_ptr.__head_padding + (unsigned{sizeof(T)} * valid_items), ldgsts_size_and_align);
+      ::cuda::__round_up_pow2(aligned_ptr.__head_padding_ + (unsigned{sizeof(T)} * valid_items), ldgsts_size_and_align);
   }
   else
   {
-    _CCCL_ASSERT(aligned_ptr.__head_padding == 0, "");
+    _CCCL_ASSERT(aligned_ptr.__head_padding_ == 0, "");
     bytes_to_copy = unsigned{sizeof(T)} * valid_items;
   }
 
   smem_offset += bytes_to_copy; // leaves aligned address for follow-up copy
   _CUB::detail::transform::memcpy_async_aligned<ThreadsPerBlock>(dst, src, bytes_to_copy);
-  const char* const dst_start_of_data = dst + (alignof(T) < ldgsts_size_and_align ? aligned_ptr.__head_padding : 0);
+  const char* const dst_start_of_data = dst + (alignof(T) < ldgsts_size_and_align ? aligned_ptr.__head_padding_ : 0);
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<alignof(T)>(dst_start_of_data), "");
   return reinterpret_cast<const T*>(dst_start_of_data);
 }
@@ -540,10 +540,10 @@ _CCCL_DEVICE_API auto copy_and_return_smem_dst_fallback(
   {
     smem_offset = ::cuda::__round_up_pow2(smem_offset, unsigned{alignof(T)});
   }
-  _CCCL_ASSERT(alignof(T) < ldgsts_size_and_align || aligned_ptr.__head_padding == 0, "");
-  const unsigned head_padding = alignof(T) < ldgsts_size_and_align ? aligned_ptr.__head_padding : 0;
+  _CCCL_ASSERT(alignof(T) < ldgsts_size_and_align || aligned_ptr.__head_padding_ == 0, "");
+  const unsigned head_padding = alignof(T) < ldgsts_size_and_align ? aligned_ptr.__head_padding_ : 0;
 
-  const char* src = aligned_ptr.__ptr + (offset * sizeof(T)) + head_padding;
+  const char* src = aligned_ptr.__ptr_ + (offset * sizeof(T)) + head_padding;
   char* dst       = smem + smem_offset + head_padding;
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<alignof(T)>(src), "");
   _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<alignof(T)>(dst), "");
@@ -729,7 +729,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
 
       auto bulk_copy_tile = [&](auto aligned_ptr) {
         using T         = typename decltype(aligned_ptr)::value_type;
-        const char* src = aligned_ptr.__ptr + offset * sizeof(T);
+        const char* src = aligned_ptr.__ptr_ + offset * sizeof(T);
         char* dst       = smem;
         _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<bulk_copy_alignment>(src), "");
         _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<bulk_copy_alignment>(dst), "");
@@ -737,11 +737,11 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         unsigned head_padding = 0;
         if constexpr (alignof(T) < bulk_copy_size_multiple)
         {
-          head_padding = aligned_ptr.__head_padding;
+          head_padding = aligned_ptr.__head_padding_;
         }
         else
         {
-          _CCCL_ASSERT(aligned_ptr.__head_padding == 0, "");
+          _CCCL_ASSERT(aligned_ptr.__head_padding_ == 0, "");
         }
         const unsigned bytes_to_copy = ::cuda::device::__bulk_load_unaligned_ignore_oob(
           dst, src, unsigned{sizeof(T)} * valid_items, head_padding, &bar);
@@ -788,7 +788,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         // turning this lambda into a function does not change SASS
         auto bulk_copy_tile = [&](auto aligned_ptr) {
           using T         = typename decltype(aligned_ptr)::value_type;
-          const char* src = aligned_ptr.__ptr + (offset * sizeof(T));
+          const char* src = aligned_ptr.__ptr_ + (offset * sizeof(T));
           char* dst       = smem;
           _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<bulk_copy_alignment>(src), "");
           _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<bulk_copy_alignment>(dst), "");
@@ -799,11 +799,11 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
           {
             static_assert(::cuda::is_power_of_two(bulk_copy_size_multiple));
             bytes_to_copy = ::cuda::__round_up_pow2(
-              aligned_ptr.__head_padding + (unsigned{sizeof(T)} * tile_size), bulk_copy_size_multiple);
+              aligned_ptr.__head_padding_ + (unsigned{sizeof(T)} * tile_size), bulk_copy_size_multiple);
           }
           else
           {
-            _CCCL_ASSERT(aligned_ptr.__head_padding == 0, "");
+            _CCCL_ASSERT(aligned_ptr.__head_padding_ == 0, "");
             bytes_to_copy = unsigned{sizeof(T)} * tile_size;
           }
 
@@ -856,10 +856,10 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       auto bulk_copy_tile_fallback = [&](auto aligned_ptr) {
         using T = typename decltype(aligned_ptr)::value_type;
 
-        _CCCL_ASSERT(alignof(T) < bulk_copy_alignment || aligned_ptr.__head_padding == 0, "");
-        const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+        _CCCL_ASSERT(alignof(T) < bulk_copy_alignment || aligned_ptr.__head_padding_ == 0, "");
+        const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding_ : 0;
 
-        const char* src = aligned_ptr.__ptr + (offset * sizeof(T)) + head_padding;
+        const char* src = aligned_ptr.__ptr_ + (offset * sizeof(T)) + head_padding;
         char* dst       = smem + head_padding;
         _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<alignof(T)>(src), "");
         _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<alignof(T)>(dst), "");
@@ -921,7 +921,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   if constexpr (vectorize_eligible)
   {
     can_vectorize = ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out)
-                 && (... && (aligned_ptrs.__head_padding % (int{sizeof(InTs)} * store_vec_size) == 0));
+                 && (... && (aligned_ptrs.__head_padding_ % (int{sizeof(InTs)} * store_vec_size) == 0));
   }
 
   // all threads wait for bulk copy
@@ -959,12 +959,12 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
           // In this case, head_padding is provably 0. Compiler can constant fold this.
           // 2. alignof(T) < bulk_copy_alignment. The type's own alignment is weaker than the bulk-copy boundary,
           // so in_ptr can sit anywhere, i.e. head_padding can be nonzero. Must use the real runtime
-          // aligned_ptr.__head_padding.
+          // aligned_ptr.__head_padding_.
           //
           // NOTE: we only require the size of the output type to be < 16B; there are no bounds on the size of the input
           // type; case 1 can definitely happen!
-          _CCCL_ASSERT(alignof(T) < bulk_copy_alignment || aligned_ptr.__head_padding == 0, "");
-          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+          _CCCL_ASSERT(alignof(T) < bulk_copy_alignment || aligned_ptr.__head_padding_ == 0, "");
+          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding_ : 0;
           const T* base               = reinterpret_cast<const T*>(smem + head_padding);
           smem += tile_padding + (int{sizeof(T)} * tile_size);
           // Gather this input's store_vec_size elements for output-vector v into a register array.
@@ -1020,7 +1020,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
           using T                     = typename decltype(aligned_ptr)::value_type;
-          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding_ : 0;
           const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
           return reinterpret_cast<const T*>(src)[idx];
@@ -1047,7 +1047,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         const char* smem   = smem_base;
         auto fetch_operand = [&](auto aligned_ptr) {
           using T                     = typename decltype(aligned_ptr)::value_type;
-          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding : 0;
+          const unsigned head_padding = alignof(T) < bulk_copy_alignment ? aligned_ptr.__head_padding_ : 0;
           const char* src             = smem + head_padding;
           smem += tile_padding + (int{sizeof(T)} * tile_size);
           return reinterpret_cast<const T*>(src)[idx];

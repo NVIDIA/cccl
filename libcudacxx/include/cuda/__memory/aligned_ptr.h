@@ -28,24 +28,24 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
 //! @brief A pointer to a contiguous range of @c _Tp, aligned down to the alignment a bulk copy needs, together with the
-//! distance back to the first element. Bulk copies start at @c __ptr; the elements start at @c __ptr + @c
-//! __head_padding.
+//! distance back to the first element. Bulk copies start at @c __ptr_; the elements start at @c __ptr_ + @c
+//! __head_padding_.
 template <typename _Tp>
 struct __aligned_ptr
 {
   using value_type = _Tp;
 
-  const char* __ptr; // aligned down from the element pointer, may not be aligned to alignof(_Tp)
-  unsigned __head_padding; // bytes from __ptr to the first element, in [0, alignment)
+  const char* __ptr_; // aligned down from the element pointer, may not be aligned to alignof(_Tp)
+  unsigned __head_padding_; // bytes from __ptr_ to the first element, in [0, alignment)
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API const _Tp* data() const noexcept
   {
-    return reinterpret_cast<const _Tp*>(__ptr + __head_padding);
+    return reinterpret_cast<const _Tp*>(__ptr_ + __head_padding_);
   }
 
   _CCCL_HOST_DEVICE_API friend bool operator==(const __aligned_ptr& __a, const __aligned_ptr& __b) noexcept
   {
-    return __a.__ptr == __b.__ptr && __a.__head_padding == __b.__head_padding;
+    return __a.__ptr_ == __b.__ptr_ && __a.__head_padding_ == __b.__head_padding_;
   }
 };
 

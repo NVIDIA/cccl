@@ -819,7 +819,7 @@ struct StringMaker<cuda::device::__aligned_ptr<T>>
   static auto convert(cuda::device::__aligned_ptr<T> abp) -> std::string
   {
     std::stringstream ss;
-    ss << "{ptr: " << static_cast<const void*>(abp.__ptr) << ", head_padding: " << abp.__head_padding << "}";
+    ss << "{ptr: " << static_cast<const void*>(abp.__ptr_) << ", head_padding: " << abp.__head_padding_ << "}";
     return ss.str();
   }
 };
