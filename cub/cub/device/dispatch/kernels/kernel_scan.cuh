@@ -61,7 +61,7 @@ struct scan_batch_state
 template <typename AccumT>
 struct lookahead_tile_state_arg_t
 {
-  warpspeed::tile_state_t<AccumT>* tile_states;
+  AccumT* partials;
   ::cuda::std::uint32_t* atomic_counter;
 };
 
@@ -106,7 +106,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(128) void DeviceScanInitKernel(
   if constexpr (policy.algorithm == ScanAlgorithm::lookahead)
   {
     _CUB::detail::scan::device_scan_init_lookahead_body(
-      tile_state.lookahead.tile_states, num_tiles, tile_state.lookahead.atomic_counter);
+      tile_state.lookahead.partials, num_tiles, tile_state.lookahead.atomic_counter);
   }
   else
 #endif // _CCCL_CUDACC_AT_LEAST(12, 8)
@@ -279,14 +279,20 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     static_assert(::cuda::std::__always_false_v<InputIteratorT>,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead when compiling for < sm_90");
 #  endif
-    NV_IF_TARGET(
-      NV_PROVIDES_SM_90, ({
-        auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
-          d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
-        _CUB::detail::scan::
-          device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
-            scan_params, scan_op, init_value);
-      }));
+    NV_IF_TARGET(NV_PROVIDES_SM_90, ({
+                   const auto num_tiles =
+                     static_cast<int>(::cuda::ceil_div(num_items, active_policy.lookahead.tile_size()));
+                   auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
+                     d_in,
+                     d_out,
+                     _CUB::detail::warpspeed::make_tile_state(tile_state.lookahead.partials, num_tiles),
+                     tile_state.lookahead.atomic_counter,
+                     num_items,
+                     num_stages};
+                   _CUB::detail::scan::
+                     device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
+                       scan_params, scan_op, init_value);
+                 }));
 #else
     static_assert(sizeof(d_in) == 0,
                   "Implementation bug: Tuning policy selected lookahead, but CUDA compiler does not support it");

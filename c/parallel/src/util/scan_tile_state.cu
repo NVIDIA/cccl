@@ -33,7 +33,7 @@ static constexpr auto ptx_u64_assignment_regex = R"(\.visible\s+\.global\s+\.ali
 
 std::optional<size_t> find_size_t(char* ptx, std::string_view name)
 {
-  std::regex regex(std::format(ptx_u64_assignment_regex, name));
+  const std::regex regex(std::format(ptx_u64_assignment_regex, name));
   std::cmatch match;
   if (std::regex_search(ptx, match, regex))
   {
@@ -48,7 +48,8 @@ std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
   const std::string& accum_cpp,
   const char** ptx_args,
   size_t num_ptx_args,
-  const std::string& arch)
+  const std::string& arch,
+  bool lookahead)
 {
   constexpr size_t num_ptx_lto_args       = 3;
   const char* ptx_lopts[num_ptx_lto_args] = {"-lto", arch.c_str(), "-ptx"};
@@ -62,14 +63,36 @@ std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
         __device__ size_t payload_bytes_per_tile = cub::ScanTileState<{2}>::payload_bytes_per_tile;
         )XXX";
 
-  const std::string ptx_src = std::format(ptx_src_template, accum_t.size, accum_t.alignment, accum_cpp);
+  std::string ptx_src = std::format(ptx_src_template, accum_t.size, accum_t.alignment, accum_cpp);
+  if (lookahead)
+  {
+    // Older CUB headers publish one descriptor per tile and have no packed-storage trait.
+    ptx_src += std::format(R"(
+#include <cub/detail/warpspeed/look_ahead.cuh>
+template <class State>
+constexpr bool uses_packed_storage() {{
+  if constexpr (requires {{ State::uses_packed_storage; }}) {{
+    return State::uses_packed_storage;
+  }}
+  return false;
+}}
+__device__ size_t packed_lookahead = uses_packed_storage<cub::detail::warpspeed::tile_state_t<{}>>();
+)",
+                           accum_cpp);
+  }
   auto compile_result =
     begin_linking_nvrtc_program(num_ptx_lto_args, ptx_lopts)
-      ->add_program(nvrtc_translation_unit{ptx_src.c_str(), "tile_state_info"})
+      ->add_program(nvrtc_translation_unit{ptx_src, "tile_state_info"})
       ->compile_program({ptx_args, num_ptx_args})
       ->link_program()
       ->finalize_program();
   auto ptx_code = compile_result.data.get();
+
+  if (lookahead && find_size_t(ptx_code, "packed_lookahead").value_or(0) != 0)
+  {
+    // Zero descriptor bytes distinguish packed kernels in serialized C scan plans.
+    return {};
+  }
 
   size_t description_bytes_per_tile;
   size_t payload_bytes_per_tile;

@@ -42,8 +42,8 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__utility/to_underlying.h>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -90,7 +90,7 @@ struct scanKernelParams
 {
   const InputT* ptrIn;
   OutputT* ptrOut;
-  warpspeed::tile_state_t<AccumT>* ptrTileStates;
+  warpspeed::tile_state_t<AccumT> tile_states;
   ::cuda::std::uint32_t* atomicCounter;
   ::cuda::std::size_t numElem;
   int numStages;
@@ -359,8 +359,7 @@ struct lookahead_scan_closure
     bool is_first_tile,
     int& idxTilePrev,
     AccumT& AggrExclusiveCtaPrev,
-    int idxTile,
-    int num_tiles) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
+    int idxTile) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
   {
     warpspeed::SmemRef refAggrExclusiveCtaW = phaseAggrExclusiveCtaW.acquireRef();
 
@@ -371,7 +370,7 @@ struct lookahead_scan_closure
         // The stable-order version updates idxTilePrev/AggrExclusiveCtaPrev itself
         AccumT regAggrExclusiveCta =
           _CUB::detail::warpspeed::warpIncrementalLookaheadStable<lookahead_items_per_thread>(
-            specialRegisters, params.ptrTileStates, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op, num_tiles);
+            specialRegisters, params.tile_states, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op);
         if (squad.isLeaderThread())
         {
           refAggrExclusiveCtaW.data() = regAggrExclusiveCta;
@@ -380,7 +379,7 @@ struct lookahead_scan_closure
       else
       {
         AccumT regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookahead<lookahead_items_per_thread>(
-          specialRegisters, params.ptrTileStates, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op, num_tiles);
+          specialRegisters, params.tile_states, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op);
         if (squad.isLeaderThread())
         {
           refAggrExclusiveCtaW.data() = regAggrExclusiveCta;
@@ -399,8 +398,7 @@ struct lookahead_scan_closure
     bool is_first_tile,
     bool is_last_tile, // TODO(bgruber): should we dispatch on is_last_tile outside this function and compile it twice?
     const warpspeed::CpAsyncOobInfo<InputT>& loadInfo,
-    int idxTile,
-    int num_tiles) const
+    int idxTile) const
   {
     const int valid_items_this_thread =
       cuda::std::clamp(valid_items - (squad.threadRank() * elemPerThread), 0, +elemPerThread);
@@ -490,8 +488,7 @@ struct lookahead_scan_closure
     _CCCL_IKET_RANGE_PUSH(StoreTileAggregate);
     if (squad.isLeaderThread())
     {
-      _CUB::detail::warpspeed::storeTileAggregate(
-        params.ptrTileStates, warpspeed::scan_state::tile_aggregate, regSquadAggr, idxTile, num_tiles);
+      _CUB::detail::warpspeed::storeTileAggregate(params.tile_states, regSquadAggr, idxTile);
     }
     _CCCL_IKET_RANGE_POP();
 
@@ -884,15 +881,7 @@ struct lookahead_scan_closure
       {
         _CCCL_IKET_RANGE_START(SquadReduce);
         reduce_tile(
-          squad,
-          phaseInOutRW,
-          phaseThreadAndWarpAggrW,
-          valid_items,
-          is_first_tile,
-          is_last_tile,
-          loadInfo,
-          idxTile,
-          numTiles);
+          squad, phaseInOutRW, phaseThreadAndWarpAggrW, valid_items, is_first_tile, is_last_tile, loadInfo, idxTile);
         _CCCL_IKET_RANGE_END(SquadReduce);
       }
 
@@ -900,7 +889,7 @@ struct lookahead_scan_closure
       if (squad == squadLookahead) // NOLINT(cppcoreguidelines-slicing)
       {
         _CCCL_IKET_RANGE_START(SquadLookahead);
-        lookahead(squad, phaseAggrExclusiveCtaW, is_first_tile, idxTilePrev, AggrExclusiveCtaPrev, idxTile, numTiles);
+        lookahead(squad, phaseAggrExclusiveCtaW, is_first_tile, idxTilePrev, AggrExclusiveCtaPrev, idxTile);
         _CCCL_IKET_RANGE_END(SquadLookahead);
       }
 
@@ -1015,48 +1004,33 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
 }
 
 template <typename AccumT>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_lookahead_body(
-  warpspeed::tile_state_t<AccumT>* tile_states,
-  const int num_temp_states,
-  [[maybe_unused]] ::cuda::std::uint32_t* atomic_counter)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void
+device_scan_init_lookahead_body(AccumT* partials, int num_tiles, [[maybe_unused]] ::cuda::std::uint32_t* atomic_counter)
 {
-  const int tile_id = static_cast<int>((blockDim.x * blockIdx.x) + threadIdx.x);
+  const auto word = (blockDim.x * blockIdx.x) + threadIdx.x;
 
   // The atomic counter is only used (and thus only needs zeroing) on SM90.
   NV_IF_TARGET(NV_PROVIDES_SM_100, (), ({
-                 if (tile_id == 0 && atomic_counter != nullptr)
+                 if (word == 0 && atomic_counter != nullptr)
                  {
                    *atomic_counter = 0;
                  }
                }));
 
-  if (tile_id >= num_temp_states)
+  const auto tiles = _CUB::detail::warpspeed::make_tile_state(partials, num_tiles);
+  if constexpr (warpspeed::tile_state_t<AccumT>::uses_packed_storage)
   {
-    return;
+    if (word < ::cuda::ceil_div(static_cast<unsigned int>(num_tiles), warpspeed::tiles_per_state_word))
+    {
+      tiles.ready[word] = 0;
+    }
   }
-  // we strive to initialize the padding bits to avoid compute-sanitizer's initcheck to report reading uninitialized
-  // data when reading the tile state. We use a single atomic load/store up until 16 bytes.
-  // Zero initialization requires the empty state to have value zero.
-  static_assert(::cuda::std::to_underlying(warpspeed::scan_state::empty) == 0);
-  if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 2)
+  else if (word < static_cast<unsigned int>(num_tiles))
   {
-    *reinterpret_cast<::cuda::std::uint16_t*>(tile_states + tile_id) = 0;
-  }
-  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 4)
-  {
-    *reinterpret_cast<::cuda::std::uint32_t*>(tile_states + tile_id) = 0;
-  }
-  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 8)
-  {
-    *reinterpret_cast<::cuda::std::uint64_t*>(tile_states + tile_id) = 0;
-  }
-  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 16)
-  {
-    *reinterpret_cast<uint4*>(tile_states + tile_id) = {};
-  }
-  else
-  {
-    tile_states[tile_id] = warpspeed::tile_state_t<AccumT>{};
+    // The atomic load reads the whole descriptor, including padding.
+    using word_t = ::cuda::std::conditional_t<sizeof(*tiles.data) == 16, uint4, ::cuda::std::uint64_t>;
+    static_assert(sizeof(word_t) == sizeof(*tiles.data));
+    *reinterpret_cast<word_t*>(tiles.data + word) = {};
   }
 }
 
