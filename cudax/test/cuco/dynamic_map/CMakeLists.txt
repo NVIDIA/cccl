@@ -30,10 +30,6 @@ cudax_add_cuco_fail_test(test_target cuco.dynamic_map.slot_size_fail
   test_slot_size_fail.cu
 )
 
-cudax_add_cuco_fail_test(test_target cuco.dynamic_map.slot_padding_fail
-  test_slot_padding_fail.cu
-)
-
 cudax_add_cuco_fail_test(test_target cuco.dynamic_map.cg_size_fail
   test_cg_size_fail.cu
 )

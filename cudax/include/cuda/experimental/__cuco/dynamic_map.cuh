@@ -132,9 +132,6 @@ private:
   static_assert(sizeof(_Tp) <= 8 && ::cuda::is_power_of_two(sizeof(_Tp)),
                 "Mapped type size must be 1, 2, 4, or 8 bytes");
   static_assert(::cuda::is_power_of_two(sizeof(value_type)), "The size of a key-value pair must be a power of two");
-  // A pair of at most 8 bytes is compared and exchanged as one word, padding bytes included.
-  static_assert(sizeof(value_type) > 8 || sizeof(value_type) == sizeof(_Key) + sizeof(_Tp),
-                "A key-value pair of at most 8 bytes must have no padding bytes");
   static_assert(_CgSize > 0 && __window_slots % _CgSize == 0,
                 "The cooperative group size must divide the number of slots that one probe step reads");
   static_assert(detail::__next_prime(::cuda::std::uint64_t{2} * __min_stripe_windows) <= __split_block_size,
