@@ -33,12 +33,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
-//! Moves a value that is identical in all threads of the warp into a uniform register. This is a code generation hint:
-//! the compiler cannot prove on its own that a value computed per thread is the same across the warp, so it would
-//! otherwise emit per-thread instructions and non-uniform branches for everything derived from it.
-//!
-//! For 32-bit values on SM90+, this uses a warp reduction (CREDUX), which is coupled and has a constant latency.
-//! 64-bit values are broadcast from lane 0. Before SM90, 32-bit values are returned unchanged.
+//! Hints to the compiler to move a value that is identical in all threads of the warp into a uniform register.
 //!
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
