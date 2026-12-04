@@ -73,7 +73,8 @@ public:
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
   {
-    return 1ull << (__L_bits_ + __R_bits_);
+    // Zero denotes the full 64-bit domain, whose cardinality is not representable.
+    return (uint64_t{1} << __L_bits_) << __R_bits_;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t operator()(const uint64_t __val) const noexcept
@@ -90,7 +91,7 @@ public:
       const uint32_t __B_k     = static_cast<uint32_t>(__product);
       const uint32_t __L_prime = __F_k ^ __R;
 
-      const uint32_t __R_prime = (__B_k << (__R_bits_ - __L_bits_)) | __R >> __L_bits_;
+      const uint32_t __R_prime = (__B_k << (__R_bits_ - __L_bits_)) | (uint64_t{__R} >> __L_bits_);
       __L                      = __L_prime & __L_mask_;
       __R                      = __R_prime & __R_mask_;
     }
