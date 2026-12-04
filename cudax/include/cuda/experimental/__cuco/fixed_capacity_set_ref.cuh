@@ -99,8 +99,8 @@ public:
 private:
   static constexpr size_type __storage_alignment = sizeof(key_type) < 4 ? 4 : sizeof(key_type);
 
-  using __storage_ref_type = __open_addressing::__slot_storage_ref<value_type, _BucketSize, _Capacity>;
-  using __impl_type =
+  using __storage_ref_type _CCCL_NODEBUG = __open_addressing::__slot_storage_ref<value_type, _BucketSize, _Capacity>;
+  using __impl_type _CCCL_NODEBUG =
     __open_addressing::__open_addressing_ref_impl<_Key, _Scope, _KeyEqual, _ProbingScheme, __storage_ref_type, false>;
 
   __impl_type __impl_;
@@ -191,7 +191,8 @@ public:
   template <class _NewKeyEqual>
   [[nodiscard]] _CCCL_HOST_DEVICE_API auto rebind_key_eq(const _NewKeyEqual& __predicate) const
   {
-    using __rebound_ref = fixed_capacity_set_ref<_Key, _Scope, _NewKeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
+    using __rebound_ref _CCCL_NODEBUG =
+      fixed_capacity_set_ref<_Key, _Scope, _NewKeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
     return __rebound_ref{
       empty_key<_Key>{empty_key_sentinel()}, __predicate, probing_scheme(), storage_span_type{data(), capacity()}};
   }
@@ -207,7 +208,7 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API auto rebind_hash_function(const _NewHash& __hash) const
   {
     const auto __probing_scheme = probing_scheme().rebind_hash_function(__hash);
-    using __rebound_ref =
+    using __rebound_ref _CCCL_NODEBUG =
       fixed_capacity_set_ref<_Key,
                              _Scope,
                              _KeyEqual,

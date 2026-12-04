@@ -20,6 +20,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 __global__ void axpy(double a, slice<const double> x, slice<double> y)
