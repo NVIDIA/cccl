@@ -213,6 +213,41 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "cuda-pathfinder<1.6.1; 'win32' == sys_platform and python_version == '3.10'",
             "Unsupported marker for cuda-pathfinder",
         ),
+        (
+            "nvidia-nvjitlink>=13.5,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "nvidia-nvjitlink>=13.4.92,<14; sys_platform == 'win32' and extra == 'cu13'",
+            "Windows \\[cu13\\] must require nvidia-nvjitlink>=13\\.5,<14",
+        ),
+        (
+            "nvidia-nvjitlink>=13.5,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "nvidia-nvjitlink>=13.5,<14; extra == 'cu13'",
+            "Unsupported marker for nvidia-nvjitlink",
+        ),
+        (
+            "nvidia-nvjitlink>=13.5,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "nvidia-nvjitlink>=13.5,<14; sys_platform == 'win32' and python_version >= '3.11' and extra == 'cu13'",
+            "Unsupported marker for nvidia-nvjitlink",
+        ),
+        (
+            "nvidia-nvjitlink>=13.5,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "nvidia-nvjitlink>=13.5,<14; os_name == 'nt' and 'cu13' == extra",
+            None,
+        ),
+        (
+            "nvidia-nvjitlink>=13.5,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "numpy; extra == 'cu13'",
+            "Windows \\[cu13\\] must require nvidia-nvjitlink>=13\\.5,<14",
+        ),
+        (
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<13.5; (sys_platform != 'win32') and extra == 'cu13'",
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<14; (sys_platform != 'win32') and extra == 'cu13'",
+            "Linux \\[cu13\\] must require cuda-toolkit>=13\\.1,<13\\.5",
+        ),
+        (
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.4,<14; (sys_platform == 'win32') and extra == 'cu13'",
+            "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]==13.4.*; (sys_platform == 'win32') and extra == 'cu13'",
+            "Windows \\[cu13\\] must require cuda-toolkit>=13\\.4,<14",
+        ),
     ],
 )
 def test_artifact_requires_dependencies_on_both_platforms(
@@ -224,21 +259,39 @@ def test_artifact_requires_dependencies_on_both_platforms(
     validator = runpy.run_path(str(ROOT / "ci/validate_cuda_coop_cutlass_artifacts.py"))
     with (ROOT / "python/cuda_coop_cutlass/pyproject.toml").open("rb") as f:
         project = tomllib.load(f)["project"]
+
+    def extra_requirement(extra, req):
+        head, sep, marker = req.partition(";")
+        if sep:
+            return f"{head.strip()}; ({marker.strip()}) and extra == '{extra}'"
+        return f"{req}; extra == '{extra}'"
+
     fields = [
         f"Name: {project['name']}",
         f"Requires-Python: {project['requires-python']}",
         *(f"Provides-Extra: {extra}" for extra in project["optional-dependencies"]),
         *(f"Requires-Dist: {req}" for req in project["dependencies"]),
+        *(
+            f"Requires-Dist: {extra_requirement(extra, req)}"
+            for extra, reqs in project["optional-dependencies"].items()
+            for req in reqs
+        ),
     ]
     metadata = "\n".join(fields)
     validator["_metadata"](metadata.encode(), None)
     if dependency is None:
         modified = metadata + f"\nRequires-Dist: {replacement}"
     else:
-        assert metadata.count(f"Requires-Dist: {dependency}") == 1
-        modified = metadata.replace(
-            f"Requires-Dist: {dependency}", f"Requires-Dist: {replacement}"
+        target = f"Requires-Dist: {dependency}"
+        matches = [i for i, line in enumerate(fields) if line == target] or [
+            i for i, line in enumerate(fields) if line.startswith(target)
+        ]
+        assert len(matches) == 1
+        updated = list(fields)
+        updated[matches[0]] = updated[matches[0]].replace(
+            target, f"Requires-Dist: {replacement}", 1
         )
+        modified = "\n".join(updated)
     with pytest.raises(SystemExit, match=error) if error else nullcontext():
         validator["_metadata"](modified.encode(), None)
 

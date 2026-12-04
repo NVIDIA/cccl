@@ -92,7 +92,7 @@ public:
   using ref_type = fixed_capacity_set_ref<_Key, _Scope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
 
 private:
-  using __impl_type = __open_addressing::
+  using __impl_type _CCCL_NODEBUG = __open_addressing::
     __open_addressing_impl<_Key, value_type, _Scope, _KeyEqual, _ProbingScheme, _BucketSize, _MemoryResource>;
 
   ::cuda::std::unique_ptr<__impl_type> __impl_;
