@@ -21,6 +21,7 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 

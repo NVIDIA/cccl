@@ -96,13 +96,13 @@ template <class _Key,
 class __open_addressing_impl
 {
 public:
-  using __key_type            = _Key;
-  using __value_type          = _Value;
-  using __probing_scheme_type = _ProbingScheme;
-  using __hasher              = typename __probing_scheme_type::hasher;
-  using __size_type           = ::cuda::std::size_t;
-  using __key_equal           = _KeyEqual;
-  using __storage_ref_type    = __slot_storage_ref<__value_type, _BucketSize>;
+  using __key_type _CCCL_NODEBUG            = _Key;
+  using __value_type _CCCL_NODEBUG          = _Value;
+  using __probing_scheme_type _CCCL_NODEBUG = _ProbingScheme;
+  using __hasher _CCCL_NODEBUG              = typename __probing_scheme_type::hasher;
+  using __size_type _CCCL_NODEBUG           = ::cuda::std::size_t;
+  using __key_equal _CCCL_NODEBUG           = _KeyEqual;
+  using __storage_ref_type _CCCL_NODEBUG    = __slot_storage_ref<__value_type, _BucketSize>;
 
   static constexpr auto __has_payload  = !::cuda::std::is_same_v<_Key, _Value>;
   static constexpr auto __cg_size      = _ProbingScheme::cg_size;
@@ -331,7 +331,8 @@ public:
     const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
     const auto __config    = ::cuda::make_config(
       ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-    using __kernel_type = void (*)(_InputIt, __size_type, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
+    using __kernel_type _CCCL_NODEBUG =
+      void (*)(_InputIt, __size_type, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
     const __kernel_type __kernel = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
     ::cuda::launch(
       __stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __counter.data(), __container_ref);
@@ -378,8 +379,8 @@ public:
       const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
       const auto __config    = ::cuda::make_config(
         ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-      using __kernel_type          = void (*)(_InputIt, __size_type, _StencilIt, _Predicate, _Ref);
-      const __kernel_type __kernel = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
+      using __kernel_type _CCCL_NODEBUG = void (*)(_InputIt, __size_type, _StencilIt, _Predicate, _Ref);
+      const __kernel_type __kernel      = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
       ::cuda::launch(__stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __container_ref);
     }
   }
@@ -685,8 +686,8 @@ public:
       const auto __new_ref     = __container.ref();
       const auto __is_filled = __slot_is_filled<__has_payload, __key_type>{empty_key_sentinel(), erased_key_sentinel()};
 
-      using __new_ref_type   = decltype(__container.ref());
-      using __predicate_type = __slot_is_filled<__has_payload, __key_type>;
+      using __new_ref_type _CCCL_NODEBUG   = decltype(__container.ref());
+      using __predicate_type _CCCL_NODEBUG = __slot_is_filled<__has_payload, __key_type>;
       const auto __config =
         ::cuda::make_config(::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<__block_size>());
       const auto& __kernel =
