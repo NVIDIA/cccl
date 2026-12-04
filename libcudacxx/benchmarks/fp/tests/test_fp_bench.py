@@ -316,3 +316,50 @@ def test_the_program_a_cache_names_is_not_run(tmp_path):
     }
     assert fp_bench.tree_is_current(have, root, str(tmp_path))
     assert not marker.exists()
+
+
+def test_git_ignores_the_repository_an_inherited_environment_names(
+    tmp_path, monkeypatch
+):
+    """Under a hook or `git rebase --exec`, GIT_DIR and GIT_WORK_TREE name the checkout; the
+    clean-up of the reference worktree must not run there."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    header = "libcudacxx/test/support/fpmp/ops.h"
+    _commit(repo, header, "first")
+    _commit(repo, "libcudacxx/benchmarks/fp/fp_table.py", "tool")
+    first = _sha(repo)
+    _commit(repo, header, "second")
+    second = _sha(repo)
+    # what a clean-up in the checkout itself would destroy: an edit and a file of its own
+    (repo / header).write_text("an uncommitted edit")
+    scratch = repo / "libcudacxx" / "benchmarks" / "scratch.txt"
+    scratch.write_text("untracked")
+    monkeypatch.setattr(fp_bench, "warn_ref_distance", lambda *a: None)
+    out = tmp_path / "out"
+    fp_bench.ref_tree(str(repo), str(out), first)
+    monkeypatch.setenv("GIT_DIR", str(repo / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(repo))
+    fp_bench.ref_tree(str(repo), str(out), second)
+    monkeypatch.delenv("GIT_DIR")
+    monkeypatch.delenv("GIT_WORK_TREE")
+    assert _sha(out / "ref" / "src") == second
+    assert (repo / header).read_text() == "an uncommitted edit"
+    assert scratch.read_text() == "untracked"
+
+
+def test_a_cmake_that_does_not_run_costs_no_build_tree(tmp_path):
+    build = tmp_path / "build"
+    build.mkdir()
+    (build / "build.ninja").write_text("")
+    root = str(tmp_path / "cccl")
+    os.makedirs(root)
+    (build / "CMakeCache.txt").write_text(
+        f"CMAKE_HOME_DIRECTORY:INTERNAL={root}\nCMAKE_CUDA_ARCHITECTURES:STRING=80;90\n"
+    )
+    ok = fp_bench.configure(
+        root, str(build), str(tmp_path), "", "/nonexistent/cmake", "", "", ""
+    )
+    assert not ok
+    assert (build / "CMakeCache.txt").exists() and (build / "build.ninja").exists()

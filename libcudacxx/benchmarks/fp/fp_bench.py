@@ -80,9 +80,38 @@ def run(cmd, **kw):
     return r.returncode == 0
 
 
+# `git rev-parse --local-env-vars`: what ties a git process to one repository. Inherited (from a
+# hook, from `git rebase --exec`), GIT_DIR and GIT_WORK_TREE make `git -C <dir>` work on the
+# repository they name, not on <dir>: the reference worktree's clean-up would then run in the
+# checkout itself.
+GIT_LOCAL_ENV = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+)
+
+
+def git_run(where, *args, **kw):
+    """`git -C where ...` without the repository an inherited environment names."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_ENV}
+    return subprocess.run(["git", "-C", where, *args], env=env, **kw)
+
+
 def git(root, *args):
-    return subprocess.run(
-        ["git", "-C", root, *args], capture_output=True, text=True, check=True
+    return git_run(
+        root, *args, capture_output=True, text=True, check=True
     ).stdout.strip()
 
 
@@ -283,6 +312,11 @@ def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc, cuda_flags):
     """Configure the preset into `build` unless it is configured for this tree already; an
     existing tree keeps its architectures unless --arch names others, and is configured
     again when the CUDA flags differ (which rebuilds everything)."""
+    # first that the cmake to configure with runs at all: without it a tree reads as not
+    # current, and a mistyped --cmake must not cost a tree that it could never have replaced
+    if cmake_version(shutil.which(cmake) or cmake) is None:
+        log(f"  [FAIL] {cmake} does not run: nothing configured, {build} left as it is")
+        return False
     have = cache_vars(build)
     if tree_is_current(have, root, build, cmake):
         have_arch = have.get("CMAKE_CUDA_ARCHITECTURES", "")
@@ -472,11 +506,11 @@ def foreign_library_commits(root, sha):
     """The fp library commits of the checkout that the ref lacks and that somebody else wrote: the
     configured git user's own commits are the change under test, the others' are changes merged
     since the ref, which a stale ref hides in the comparison. 0 when no user is configured."""
-    name = subprocess.run(
-        ["git", "-C", root, "config", "user.name"], capture_output=True, text=True
+    name = git_run(
+        root, "config", "user.name", capture_output=True, text=True
     ).stdout.strip()
-    email = subprocess.run(
-        ["git", "-C", root, "config", "user.email"], capture_output=True, text=True
+    email = git_run(
+        root, "config", "user.email", capture_output=True, text=True
     ).stdout.strip()
     if not name and not email:
         return 0
@@ -534,30 +568,15 @@ def ref_tree(root, out, ref):
         # with files of their own, and git keeps both from a checkout that touches them. Undo
         # the overlay there, and only there: a change anywhere else still stops the checkout.
         for d in OVERLAY_DIRS:
-            subprocess.run(
-                ["git", "-C", src, "clean", "-q", "-fdx", "--", d], check=True
-            )
-            tracked = subprocess.run(
-                ["git", "-C", src, "ls-tree", "--name-only", "HEAD", "--", d],
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout.strip()
-            if tracked:
-                subprocess.run(
-                    ["git", "-C", src, "checkout", "-q", "HEAD", "--", d], check=True
-                )
-        subprocess.run(
-            ["git", "-C", src, "checkout", "-q", "--detach", sha], check=True
-        )
+            git_run(src, "clean", "-q", "-fdx", "--", d, check=True)
+            if git(src, "ls-tree", "--name-only", "HEAD", "--", d):
+                git_run(src, "checkout", "-q", "HEAD", "--", d, check=True)
+        git_run(src, "checkout", "-q", "--detach", sha, check=True)
     else:
         shutil.rmtree(src, ignore_errors=True)  # a leftover without .git
         git(root, "worktree", "prune")
         os.makedirs(os.path.dirname(src), exist_ok=True)
-        subprocess.run(
-            ["git", "-C", root, "worktree", "add", "-q", "--detach", src, sha],
-            check=True,
-        )
+        git_run(root, "worktree", "add", "-q", "--detach", src, sha, check=True)
     for d in OVERLAY_DIRS:
         shutil.rmtree(os.path.join(src, d), ignore_errors=True)
         shutil.copytree(
