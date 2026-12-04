@@ -8,7 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/concepts>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <system_error>
 
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"

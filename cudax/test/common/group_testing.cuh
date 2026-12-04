@@ -11,8 +11,10 @@
 #ifndef COMMON_GROUP_CUH
 #define COMMON_GROUP_CUH
 
+#include <cuda/atomic>
 #include <cuda/barrier>
 #include <cuda/hierarchy>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
