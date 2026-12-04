@@ -165,8 +165,8 @@ jobs:
               core.setFailed("SASS approval requires repository write access.");
             }
 
-      - name: Find the SASS approval Job
-        id: job
+      - name: Find the CI run
+        id: run
         if: steps.authorization.outputs.authorized == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
@@ -202,49 +202,13 @@ jobs:
               return;
             }
 
-            core.info(`List jobs for workflow run ${run.id}: status=${run.status}, conclusion=${run.conclusion}.`);
-
-            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-              ...context.repo,
-              run_id: run.id,
-              filter: "latest",
-              // Pages of 100 jobs can cause GitHub to return HTTP 502.
-              per_page: 50,
-            });
-
-            // This name must match the approval job in ci-workflow-pull-request.yml.
-            const job = jobs.find((job) => job.name === "Require SASS approval");
-
-            core.info(`Found ${jobs.length} jobs. SASS approval job: ${job?.id ?? "none"}.`);
-            if (job) core.info(`Job ${job.id}: status=${job.status}, conclusion=${job.conclusion}.`);
-
-            if (!job || job.status !== "completed") {
-              core.info("The SASS approval job is not ready. Ask the reviewer to comment again.");
-
-              await github.rest.issues.createComment({
-                request: { retries: 0 },
-                ...context.repo,
-                issue_number: issue.number,
-                body:
-                  `Error: @${comment.user.login}, the SASS approval job is not ready. ` +
-                  "Wait for the \"Require SASS approval\" job to finish, then post " +
-                  `\`/sass diff ok ${process.env.SHA}\` again if it fails.`,
-              });
-
-              core.setFailed("The SASS approval job is not ready.");
-              return;
-            }
-
-            if (job.conclusion !== "failure") {
-              core.info("The SASS approval job does not need a rerun.");
-              return;
-            }
-
-            core.setOutput("job_id", job.id);
+            core.info(`CI run ${run.id}: status=${run.status}, conclusion=${run.conclusion}.`);
+            core.setOutput("run_id", run.id);
+            core.setOutput("ended", run.status === "completed");
 
       - name: Find the report and record approval
         id: approval
-        if: steps.job.outputs.job_id != ''
+        if: steps.run.outputs.run_id != ''
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHA: ${{ steps.request.outputs.sha }}
@@ -306,7 +270,8 @@ jobs:
                 issue_number: issue.number,
                 body:
                   `Error: @${comment.user.login}, no visible matching SASS report precedes your approval command. ` +
-                  "Review the current SASS report, make sure it is visible, then post " +
+                  "CI posts the report when the SASS comparison of a commit finds a change. " +
+                  "Review that report, make sure it is visible, then post " +
                   `\`/sass diff ok ${process.env.SHA}\` again.`,
               });
 
@@ -321,7 +286,7 @@ jobs:
             core.setOutput("accepted", true);
             core.info(`Recorded approval by @${comment.user.login} for report ${report.fullDatabaseId}.`);
 
-      # Upload before the rerun so the job can read the validated approval immediately.
+      # Upload before the rerun so that CI finds the approval.
       - name: Upload approval
         if: steps.approval.outputs.accepted == 'true'
         uses: actions/upload-artifact@v4
@@ -332,49 +297,39 @@ jobs:
           retention-days: 5
           overwrite: true
 
-      - name: Rerun the SASS approval job
+      - name: Rerun the failed jobs
         if: steps.approval.outputs.accepted == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
-          JOB_ID: ${{ steps.job.outputs.job_id }}
+          RUN_ID: ${{ steps.run.outputs.run_id }}
+          RUN_ENDED: ${{ steps.run.outputs.ended }}
         with:
           retries: 5
           script: |
             const { comment } = context.payload;
-            const job_id = Number(process.env.JOB_ID);
 
-            // GitHub also reruns dependent jobs, including the CI branch protection job.
-            core.info(`Request a rerun of SASS approval job ${job_id} and its dependent jobs.`);
-
-            try {
-              await github.rest.actions.reRunJobForWorkflowRun({
+            // CI reads the approval when it runs. GitHub rejects a rerun while the run is in progress.
+            if (process.env.RUN_ENDED !== "true") {
+              await github.rest.issues.createComment({
                 request: { retries: 0 },
                 ...context.repo,
-                job_id,
+                issue_number: context.payload.issue.number,
+                body:
+                  `@${comment.user.login}, your SASS approval is recorded. ` +
+                  "If the current run fails because the approval was missing, rerun its failed jobs after the run has ended.",
               });
-            } catch (error) {
-              if (error.status === 403) {
-                // The artifact records approval even when GitHub rejects the rerun.
-                core.info("CI is currently in progress, so rerun request returned 403. User will manually have to rerun CI once it finishes.");
-                await github.rest.issues.createComment({
-                  request: { retries: 0 },
-                  ...context.repo,
-                  issue_number: context.payload.issue.number,
-                  body:
-                    `@${comment.user.login}, your SASS approval is recorded, but GitHub rejects CI rerun requests while it is running. ` +
-                    "After the current CI run finishes, rerun its failed jobs to apply the approval.",
-                });
-
-                return;
-              }
-
-              throw error;
+              return;
             }
 
-            core.info(`Requested SASS approval and CI reruns for comment ${comment.id}.`);
+            await github.rest.actions.reRunWorkflowFailedJobs({
+              request: { retries: 0 },
+              ...context.repo,
+              run_id: process.env.RUN_ID,
+            });
+            core.info(`Requested a rerun of the failed jobs of CI run ${process.env.RUN_ID} for comment ${comment.id}.`);
 
       - name: Acknowledge successful command
-        if: success() && (steps.approval.outputs.accepted == 'true' || steps.job.outputs.ci_passed == 'true')
+        if: success() && (steps.approval.outputs.accepted == 'true' || steps.run.outputs.ci_passed == 'true')
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           retries: 5
