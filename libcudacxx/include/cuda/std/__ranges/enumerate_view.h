@@ -58,6 +58,17 @@ _CCCL_CONCEPT __range_with_movable_references = _CCCL_REQUIRES_EXPR((_Range))(
   requires(move_constructible<range_reference_t<_Range>>),
   requires(move_constructible<range_rvalue_reference_t<_Range>>));
 
+// LWG 4116: only a forward iterator can support `*it++`, so only it is a C++17 iterator.
+template <class _Base, class = void>
+struct __enumerate_view_iterator_category_base
+{};
+
+template <class _Base>
+struct __enumerate_view_iterator_category_base<_Base, enable_if_t<forward_range<_Base>>>
+{
+  using iterator_category = input_iterator_tag;
+};
+
 _LIBCUDACXX_BEGIN_HIDDEN_FRIEND_NAMESPACE
 
 #if _CCCL_HAS_CONCEPTS()
@@ -76,7 +87,7 @@ public:
 
   // [range.enumerate.iterator]
   template <bool _Const>
-  class __iterator
+  class __iterator : public __enumerate_view_iterator_category_base<__maybe_const<_Const, _View>>
   {
     using _Base _CCCL_NODEBUG = __maybe_const<_Const, _View>;
 
@@ -86,7 +97,6 @@ public:
     friend class enumerate_view;
 
   public:
-    using iterator_category = input_iterator_tag;
     using iterator_concept =
       conditional_t<random_access_range<_Base>,
                     random_access_iterator_tag,

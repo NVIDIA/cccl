@@ -43,38 +43,61 @@ _CCCL_CONCEPT CanEnumerate =
 
 struct ImmovableReference
 {
+  ImmovableReference()                     = default;
   ImmovableReference(ImmovableReference&&) = delete;
 
   TEST_FUNC operator int();
 };
 
-struct IteratorWithImmovableReferences
+// An input iterator whose `iter_reference_t` is `Reference` and whose `iter_rvalue_reference_t` is `RvalueReference`.
+template <class Reference, class RvalueReference>
+struct IteratorWithReferences
 {
   using value_type      = int;
   using difference_type = cuda::std::ptrdiff_t;
 
-  TEST_FUNC ImmovableReference operator*() const;
-  TEST_FUNC IteratorWithImmovableReferences& operator++();
+  TEST_FUNC Reference operator*() const;
+  TEST_FUNC friend RvalueReference iter_move(const IteratorWithReferences&)
+  {
+    return RvalueReference{};
+  }
+  TEST_FUNC IteratorWithReferences& operator++();
   TEST_FUNC void operator++(int);
   TEST_FUNC bool operator==(cuda::std::default_sentinel_t) const;
 #if TEST_STD_VER <= 2017
   TEST_FUNC bool operator!=(cuda::std::default_sentinel_t) const;
-  TEST_FUNC friend bool operator==(cuda::std::default_sentinel_t, const IteratorWithImmovableReferences&);
-  TEST_FUNC friend bool operator!=(cuda::std::default_sentinel_t, const IteratorWithImmovableReferences&);
+  TEST_FUNC friend bool operator==(cuda::std::default_sentinel_t, const IteratorWithReferences&)
+  {
+    return true;
+  }
+  TEST_FUNC friend bool operator!=(cuda::std::default_sentinel_t, const IteratorWithReferences&)
+  {
+    return false;
+  }
 #endif // TEST_STD_VER <= 2017
 };
 
-static_assert(cuda::std::input_iterator<IteratorWithImmovableReferences>);
+template <class Reference, class RvalueReference>
+using RangeWithReferences =
+  cuda::std::ranges::subrange<IteratorWithReferences<Reference, RvalueReference>, cuda::std::default_sentinel_t>;
 
-using NonEnumeratableRangeWithImmmovabaleReferences =
-  cuda::std::ranges::subrange<IteratorWithImmovableReferences, cuda::std::default_sentinel_t>;
+// Each of `range_reference_t` and `range_rvalue_reference_t` must be move-constructible on its own.
+using RangeWithImmovableReference       = RangeWithReferences<ImmovableReference, int>;
+using RangeWithImmovableRvalueReference = RangeWithReferences<int, ImmovableReference>;
+using RangeWithMovableReferences        = RangeWithReferences<int, int>;
 
-static_assert(cuda::std::ranges::input_range<NonEnumeratableRangeWithImmmovabaleReferences>);
-static_assert(!CanEnumerate<NonEnumeratableRangeWithImmmovabaleReferences>);
+static_assert(cuda::std::ranges::input_range<RangeWithImmovableReference>);
+static_assert(!cuda::std::move_constructible<cuda::std::ranges::range_reference_t<RangeWithImmovableReference>>);
+static_assert(cuda::std::move_constructible<cuda::std::ranges::range_rvalue_reference_t<RangeWithImmovableReference>>);
+static_assert(!CanEnumerate<RangeWithImmovableReference>);
+
+static_assert(cuda::std::ranges::input_range<RangeWithImmovableRvalueReference>);
+static_assert(cuda::std::move_constructible<cuda::std::ranges::range_reference_t<RangeWithImmovableRvalueReference>>);
 static_assert(
-  !cuda::std::move_constructible<cuda::std::ranges::range_reference_t<NonEnumeratableRangeWithImmmovabaleReferences>>);
-static_assert(!cuda::std::move_constructible<
-              cuda::std::ranges::range_rvalue_reference_t<NonEnumeratableRangeWithImmmovabaleReferences>>);
+  !cuda::std::move_constructible<cuda::std::ranges::range_rvalue_reference_t<RangeWithImmovableRvalueReference>>);
+static_assert(!CanEnumerate<RangeWithImmovableRvalueReference>);
+
+static_assert(CanEnumerate<RangeWithMovableReferences>);
 
 template <typename View, typename T>
 using ExpectedViewElement = cuda::std::tuple<typename cuda::std::ranges::iterator_t<View>::difference_type, T>;

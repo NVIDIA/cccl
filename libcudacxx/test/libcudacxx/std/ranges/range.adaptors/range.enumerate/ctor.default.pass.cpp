@@ -48,38 +48,33 @@ static_assert(cuda::std::is_default_constructible_v<cuda::std::ranges::enumerate
 static_assert(
   !cuda::std::is_default_constructible_v<cuda::std::ranges::enumerate_view<DefaultConstructibleView<false>>>);
 
+using EnumerateView = cuda::std::ranges::enumerate_view<DefaultConstructibleView<true>>;
+
+// The default-constructed base views `buff[0, 1)`, so the view has exactly one element, `(0, 0)`.
+TEST_FUNC constexpr void checkDefaultView(EnumerateView& view)
+{
+  using Element = cuda::std::tuple<cuda::std::ranges::iterator_t<EnumerateView>::difference_type, int>;
+
+  auto it = view.begin();
+  assert((*it == Element{0, 0}));
+
+  auto [i, v] = *it;
+  assert(i == 0);
+  assert(v == 0);
+
+  ++it;
+  assert(it == view.end());
+}
+
 TEST_FUNC constexpr bool test()
 {
-  using EnumerateView = cuda::std::ranges::enumerate_view<DefaultConstructibleView<true>>;
-  using Element       = cuda::std::tuple<cuda::std::ranges::iterator_t<EnumerateView>::difference_type, int>;
-
   {
     EnumerateView view;
-
-    assert((*view.begin() == Element{0, 0}));
-    assert((*view.end() == Element{1, 1}));
-
-    auto [bi, bv] = *view.begin();
-    assert(bi == 0);
-    assert(bv == 0);
-
-    auto [ei, ev] = *view.end();
-    assert(ei == 1);
-    assert(ev == 1);
+    checkDefaultView(view);
   }
   {
     EnumerateView view = {};
-
-    assert((*view.begin() == Element{0, 0}));
-    assert((*view.end() == Element{1, 1}));
-
-    auto [bi, bv] = *view.begin();
-    assert(bi == 0);
-    assert(bv == 0);
-
-    auto [ei, ev] = *view.end();
-    assert(ei == 1);
-    assert(ev == 1);
+    checkDefaultView(view);
   }
 
   return true;

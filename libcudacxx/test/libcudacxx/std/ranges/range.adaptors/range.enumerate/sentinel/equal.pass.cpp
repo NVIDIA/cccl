@@ -221,7 +221,7 @@ TEST_FUNC constexpr bool test()
 
   {
     // underlying const/non-const sentinel cannot be compared with non-const/const iterator
-    using View = cuda::std::ranges::enumerate_view<ComparableView>;
+    using View = cuda::std::ranges::enumerate_view<ConstIncompatibleView>;
     static_assert(!cuda::std::ranges::common_range<View>);
     static_assert(!simple_view<View>);
 
@@ -232,13 +232,14 @@ TEST_FUNC constexpr bool test()
     using Sentinel      = cuda::std::ranges::sentinel_t<View>;
     using ConstSentinel = cuda::std::ranges::sentinel_t<const View>;
     static_assert(!cuda::std::is_same_v<Sentinel, ConstSentinel>);
+    static_assert(!cuda::std::convertible_to<Iter, ConstIter>);
 
     static_assert(weakly_equality_comparable_with<Iter, Sentinel>);
-    static_assert(weakly_equality_comparable_with<ConstIter, Sentinel>);
-    static_assert(weakly_equality_comparable_with<Iter, ConstSentinel>);
+    static_assert(!weakly_equality_comparable_with<ConstIter, Sentinel>);
+    static_assert(!weakly_equality_comparable_with<Iter, ConstSentinel>);
     static_assert(weakly_equality_comparable_with<ConstIter, ConstSentinel>);
 
-    View ev{ComparableView(buffer)};
+    View ev{ConstIncompatibleView(buffer)};
 
     assert(ev.begin() != ev.end());
     assert(ev.begin() + 5 == ev.end());

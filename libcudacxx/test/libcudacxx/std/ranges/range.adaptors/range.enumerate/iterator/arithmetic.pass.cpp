@@ -46,13 +46,14 @@ _CCCL_CONCEPT HasMinusEqual = _CCCL_REQUIRES_EXPR((T, U), T t, U u)((t -= u));
 template <typename T, typename U>
 _CCCL_CONCEPT HasPlus = _CCCL_REQUIRES_EXPR((T, U), T t, U u)((t + u));
 
-// If T and U are both interators, the result is a difference_type otherwise it is an interator.
-template <typename T, typename U>
-using MinusResult = cuda::std::conditional_t<cuda::std::same_as<T, U>, cuda::std::iter_difference_t<T>, T>;
+// `iterator - difference_type` yields an iterator.
+template <typename T>
+_CCCL_CONCEPT HasMinusOffset = _CCCL_REQUIRES_EXPR((T), T t, cuda::std::iter_difference_t<T> n)(_Same_as(T)(t - n));
 
+// `iterator - iterator`, `iterator - sentinel` and `sentinel - iterator` yield a distance. Every base range below has
+// `ptrdiff_t` as its difference type.
 template <typename T, typename U>
-_CCCL_CONCEPT HasMinus = _CCCL_REQUIRES_EXPR((T, U), T t, U u)(
-  requires(cuda::std::input_or_output_iterator<T>), _Same_as(MinusResult<T, U>)(t - u));
+_CCCL_CONCEPT HasMinusDistance = _CCCL_REQUIRES_EXPR((T, U), T t, U u)(_Same_as(cuda::std::ptrdiff_t)(t - u));
 
 // Iterator types.
 
@@ -73,8 +74,9 @@ static_assert(HasPlusEqual<EnumerateIter<CommonRandomAccessRange>, int>);
 static_assert(HasMinusEqual<EnumerateIter<CommonRandomAccessRange>, int>);
 static_assert(HasPlus<EnumerateIter<CommonRandomAccessRange>, int>);
 static_assert(HasPlus<int, EnumerateIter<CommonRandomAccessRange>>);
-static_assert(HasMinus<EnumerateIter<CommonRandomAccessRange>, int>);
-static_assert(HasMinus<EnumerateIter<CommonRandomAccessRange>, EnumerateSent<CommonRandomAccessRange>>);
+static_assert(HasMinusOffset<EnumerateIter<CommonRandomAccessRange>>);
+static_assert(cuda::std::same_as<EnumerateIter<CommonRandomAccessRange>, EnumerateSent<CommonRandomAccessRange>>);
+static_assert(HasMinusDistance<EnumerateIter<CommonRandomAccessRange>, EnumerateIter<CommonRandomAccessRange>>);
 
 using NonCommonRandomAccessRange =
   cuda::std::ranges::subrange<cuda::std::counted_iterator<int*>, cuda::std::default_sentinel_t>;
@@ -86,8 +88,11 @@ static_assert(HasPlusEqual<EnumerateIter<NonCommonRandomAccessRange>, int>);
 static_assert(HasMinusEqual<EnumerateIter<NonCommonRandomAccessRange>, int>);
 static_assert(HasPlus<EnumerateIter<NonCommonRandomAccessRange>, int>);
 static_assert(HasPlus<int, EnumerateIter<NonCommonRandomAccessRange>>);
-static_assert(HasMinus<EnumerateIter<NonCommonRandomAccessRange>, int>);
-static_assert(!HasMinus<EnumerateIter<NonCommonRandomAccessRange>, EnumerateSent<NonCommonRandomAccessRange>>);
+static_assert(HasMinusOffset<EnumerateIter<NonCommonRandomAccessRange>>);
+static_assert(HasMinusDistance<EnumerateIter<NonCommonRandomAccessRange>, EnumerateIter<NonCommonRandomAccessRange>>);
+// `counted_iterator` is a sized sentinel for `default_sentinel_t`.
+static_assert(HasMinusDistance<EnumerateIter<NonCommonRandomAccessRange>, EnumerateSent<NonCommonRandomAccessRange>>);
+static_assert(HasMinusDistance<EnumerateSent<NonCommonRandomAccessRange>, EnumerateIter<NonCommonRandomAccessRange>>);
 
 using NonRandomAccessRange = cuda::std::ranges::subrange<bidirectional_iterator<int*>>;
 static_assert(!cuda::std::ranges::random_access_range<NonRandomAccessRange>);
@@ -98,8 +103,13 @@ static_assert(!HasPlusEqual<EnumerateIter<NonRandomAccessRange>, int>);
 static_assert(!HasMinusEqual<EnumerateIter<NonRandomAccessRange>, int>);
 static_assert(!HasPlus<EnumerateIter<NonRandomAccessRange>, int>);
 static_assert(!HasPlus<int, EnumerateIter<NonRandomAccessRange>>);
-static_assert(!HasMinus<EnumerateIter<NonRandomAccessRange>, int>);
-static_assert(!HasMinus<EnumerateIter<NonRandomAccessRange>, EnumerateSent<NonRandomAccessRange>>);
+static_assert(!HasMinusOffset<EnumerateIter<NonRandomAccessRange>>);
+// The base is not sized, so `end()` returns a sentinel, and the base iterators cannot measure the distance to it.
+static_assert(!cuda::std::same_as<EnumerateIter<NonRandomAccessRange>, EnumerateSent<NonRandomAccessRange>>);
+static_assert(!HasMinusDistance<EnumerateIter<NonRandomAccessRange>, EnumerateSent<NonRandomAccessRange>>);
+static_assert(!HasMinusDistance<EnumerateSent<NonRandomAccessRange>, EnumerateIter<NonRandomAccessRange>>);
+// The distance between two iterators comes from their indices, so it needs nothing from the base.
+static_assert(HasMinusDistance<EnumerateIter<NonRandomAccessRange>, EnumerateIter<NonRandomAccessRange>>);
 
 template <typename Iter>
 TEST_FUNC constexpr void test_with_common_range()
@@ -273,7 +283,37 @@ TEST_FUNC constexpr void test_with_noncommon_range()
   }
 
   //    friend constexpr difference_type operator-(const iterator& x, const iterator& y) noexcept;
-  // Not applicable, see SFINAE.
+  {
+    auto it1 = ev.begin();
+    auto it2 = ev.begin() + DifferenceT{3};
+
+    decltype(auto) result = (it2 - it1);
+    static_assert(cuda::std::same_as<decltype(result), DifferenceT>);
+    static_assert(noexcept(it2 - it1));
+
+    assert(result == DifferenceT{3});
+    assert((it1 - it2) == DifferenceT{-3});
+  }
+}
+
+// friend constexpr range_difference_t<Base> operator-(const iterator& x, const sentinel& y)
+//   requires sized_sentinel_for<sentinel_t<Base>, iterator_t<Base>>;
+// friend constexpr range_difference_t<Base> operator-(const sentinel& x, const iterator& y)
+//   requires sized_sentinel_for<sentinel_t<Base>, iterator_t<Base>>;
+TEST_FUNC constexpr void test_with_counted_range()
+{
+  int arr[] = {94, 1, 2, 82};
+  NonCommonRandomAccessRange range{cuda::std::counted_iterator<int*>{arr, 4}, cuda::std::default_sentinel};
+
+  auto ev           = range | cuda::std::views::enumerate;
+  using DifferenceT = cuda::std::ranges::range_difference_t<decltype(ev)>;
+
+  auto it = ev.begin() + DifferenceT{1};
+  auto st = ev.end();
+  static_assert(cuda::std::same_as<decltype(it - st), DifferenceT>);
+  static_assert(cuda::std::same_as<decltype(st - it), DifferenceT>);
+  assert((st - it) == DifferenceT{3});
+  assert((it - st) == DifferenceT{-3});
 }
 
 TEST_FUNC constexpr bool test()
@@ -287,6 +327,8 @@ TEST_FUNC constexpr bool test()
   test_with_noncommon_range<contiguous_iterator<int*>>();
   test_with_noncommon_range<int*>();
   test_with_noncommon_range<int const*>();
+
+  test_with_counted_range();
 
   return true;
 }

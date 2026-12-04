@@ -74,10 +74,10 @@ TEST_FUNC constexpr void test()
       cuda::std::is_same_v<EnumerateIteratorFor<int*>::iterator_concept, cuda::std::random_access_iterator_tag>);
   }
 
-  // Check iterator_category for various categories of ranges
+  // Check iterator_category for various categories of ranges. LWG 4116: input-only bases have none.
   {
-    static_assert(HasIteratorCategory<EnumerateIteratorFor<cpp17_input_iterator<int*>>>);
-    static_assert(HasIteratorCategory<EnumerateIteratorFor<cpp20_input_iterator<int*>>>);
+    static_assert(!HasIteratorCategory<EnumerateIteratorFor<cpp17_input_iterator<int*>>>);
+    static_assert(!HasIteratorCategory<EnumerateIteratorFor<cpp20_input_iterator<int*>>>);
     static_assert(cuda::std::is_same_v<EnumerateIteratorFor<ForwardIteratorWithInputCategory>::iterator_category,
                                        cuda::std::input_iterator_tag>);
     static_assert(cuda::std::is_same_v<EnumerateIteratorFor<forward_iterator<int*>>::iterator_category,

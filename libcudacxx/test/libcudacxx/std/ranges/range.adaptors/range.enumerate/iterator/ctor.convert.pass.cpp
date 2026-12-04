@@ -97,6 +97,21 @@ TEST_FUNC constexpr bool test()
     // We cannot create a non-const iterator from a const iterator.
     static_assert(!cuda::std::is_constructible_v<decltype(it), decltype(const_it)>);
   }
+  {
+    // Converting away from the start keeps both the index and the underlying iterator.
+    cuda::std::ranges::enumerate_view v(NonSimpleCommon{buffer});
+    auto it = v.begin();
+    ++it;
+
+    cuda::std::ranges::iterator_t<const decltype(v)> const_it = it;
+    static_assert(cuda::std::same_as<decltype(const_it.base()), const int* const&>);
+    assert(const_it.index() == 1);
+    assert(const_it.base() == buffer + 1);
+
+    auto [index, value] = *const_it;
+    assert(index == 1);
+    assert(value == 2);
+  }
 
   test<cpp17_input_iterator<int*>>();
   test<cpp20_input_iterator<int*>>();
