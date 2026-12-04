@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cub/warp/warp_reduce.cuh>
+
 #include <cuda/__cccl_config>
 
 #include <cuda_runtime_api.h>
