@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__memcpy_async/elect_one.h> // IWYU pragma: keep
+#include <cuda/__memcpy_async/make_warp_uniform.h> // IWYU pragma: keep
 #include <cuda/std/cstdint> // IWYU pragma: keep
 
 extern "C" __device__ __noinline__ uint32_t wrapper_u32(uint32_t value)

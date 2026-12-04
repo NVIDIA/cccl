@@ -23,37 +23,15 @@
 #endif // no system header
 
 #include <cuda/__memcpy_async/group_traits.h>
+#include <cuda/__memcpy_async/make_warp_uniform.h>
 #include <cuda/__ptx/instructions/elect_sync.h> // IWYU pragma: keep
 #include <cuda/__ptx/instructions/get_sreg.h> // IWYU pragma: keep
-#include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
 
 #if _CCCL_CUDA_COMPILATION()
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
-
-//! Hints to the compiler to move a value that is identical in all threads of the warp into a uniform register.
-//!
-//! @pre All threads of the warp must call this function together and pass the same value.
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(~0u, __x);), (return __x;));
-}
-
-//! @copydoc __make_warp_uniform(int)
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t
-__make_warp_uniform(::cuda::std::uint32_t __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(~0u, __x);), (return __x;));
-}
-
-//! @copydoc __make_warp_uniform(int)
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint64_t
-__make_warp_uniform(::cuda::std::uint64_t __x) noexcept
-{
-  return ::__shfl_sync(~0u, __x, 0);
-}
 
 //! Elects a single leader thread from the calling warp. For SM90+ will use ptx::elect_sync(), otherwise just selects
 //! lane 0. If the returned value is used as condition for an if statement, the compiler will emit a uniform data path
