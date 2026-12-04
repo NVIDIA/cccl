@@ -412,7 +412,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __count_if_n(
   typename _Ref::size_type* __count,
   _Ref __ref)
 {
-  using __block_reduce = CUB_NS_QUALIFIER::BlockReduce<typename _Ref::size_type, _BlockSize>;
+  using __block_reduce _CCCL_NODEBUG = CUB_NS_QUALIFIER::BlockReduce<typename _Ref::size_type, _BlockSize>;
   __shared__ typename __block_reduce::TempStorage __temp_storage;
 
   typename _Ref::size_type __thread_count = 0;
