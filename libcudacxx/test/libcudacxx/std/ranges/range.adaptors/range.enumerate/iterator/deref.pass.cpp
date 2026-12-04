@@ -80,8 +80,39 @@ TEST_FUNC constexpr void test()
   }
 }
 
+// The element of the dereferenced tuple refers to the source element, so writes reach the source range.
+TEST_FUNC constexpr void testWriteThrough()
+{
+  cuda::std::array<int, 3> array{1, 2, 3};
+  for (auto [index, value] : cuda::std::views::enumerate(array))
+  {
+    value = static_cast<int>(index) * 10;
+  }
+  assert((array == cuda::std::array<int, 3>{0, 10, 20}));
+}
+
+// A const source range yields const element references.
+TEST_FUNC constexpr void testConstSource()
+{
+  const cuda::std::array<int, 3> array{5, 6, 7};
+  auto view = cuda::std::views::enumerate(array);
+  static_assert(cuda::std::same_as<cuda::std::ranges::range_reference_t<decltype(view)>,
+                                   cuda::std::tuple<cuda::std::ptrdiff_t, const int&>>);
+
+  cuda::std::ptrdiff_t total = 0;
+  for (auto [index, value] : view)
+  {
+    assert(&value == &array[static_cast<cuda::std::size_t>(index)]);
+    total += index * value;
+  }
+  assert(total == 0 * 5 + 1 * 6 + 2 * 7);
+}
+
 TEST_FUNC constexpr bool tests()
 {
+  testWriteThrough();
+  testConstSource();
+
   test<cpp17_input_iterator<int*>>();
   test<cpp20_input_iterator<int*>>();
   test<forward_iterator<int*>>();

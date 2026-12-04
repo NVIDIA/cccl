@@ -14,6 +14,7 @@
 // cuda::std::views::enumerate;
 
 #include <cuda/std/algorithm>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/cstddef>
@@ -134,6 +135,14 @@ static_assert(!cuda::std::is_invocable_v<decltype(cuda::std::views::enumerate), 
 static_assert(cuda::std::is_invocable_v<decltype(cuda::std::views::enumerate), MoveOnlyView>);
 static_assert(!cuda::std::is_invocable_v<decltype(cuda::std::views::enumerate), const MoveOnlyView>);
 
+struct IsEven
+{
+  TEST_FUNC constexpr bool operator()(int x) const noexcept
+  {
+    return x % 2 == 0;
+  }
+};
+
 TEST_FUNC constexpr bool test()
 {
   // Test `views::enumerate_view(v)`
@@ -191,6 +200,46 @@ TEST_FUNC constexpr bool test()
     }
   }
 
+  // An rvalue container is owned by the view through views::all's owning_view, so it does not dangle.
+  {
+    using Array  = cuda::std::array<int, 3>;
+    using Result = cuda::std::ranges::enumerate_view<cuda::std::ranges::owning_view<Array>>;
+
+    decltype(auto) result = cuda::std::views::enumerate(Array{4, 5, 6});
+    static_assert(cuda::std::same_as<decltype(result), Result>);
+    compareViews(cuda::std::move(result), {{0, 4}, {1, 5}, {2, 6}});
+
+    decltype(auto) piped = Array{4, 5, 6} | cuda::std::views::enumerate;
+    static_assert(cuda::std::same_as<decltype(piped), Result>);
+    compareViews(cuda::std::move(piped), {{0, 4}, {1, 5}, {2, 6}});
+  }
+
+  return true;
+}
+
+// Chained after a filter, whose result is neither sized nor random access, enumerate counts the
+// elements the filter keeps and ends at a sentinel.
+TEST_FUNC constexpr bool testAfterFilter()
+{
+  {
+    auto evens = cuda::std::views::iota(0, 6) | cuda::std::views::filter(IsEven{});
+    auto view  = evens | cuda::std::views::enumerate;
+    static_assert(!cuda::std::ranges::sized_range<decltype(view)>);
+    static_assert(!cuda::std::ranges::random_access_range<decltype(view)>);
+    static_assert(cuda::std::ranges::bidirectional_range<decltype(view)>);
+    static_assert(!cuda::std::ranges::common_range<decltype(view)>);
+
+    int expected[]             = {0, 2, 4};
+    cuda::std::ptrdiff_t count = 0;
+    for (auto [index, value] : view)
+    {
+      assert(index == count);
+      assert(value == expected[count]);
+      ++count;
+    }
+    assert(count == 3);
+  }
+
   return true;
 }
 
@@ -198,6 +247,11 @@ int main(int, char**)
 {
   test();
   static_assert(test());
+
+  testAfterFilter();
+#if TEST_STD_VER >= 2020 && defined(_CCCL_BUILTIN_ADDRESSOF)
+  static_assert(testAfterFilter());
+#endif // TEST_STD_VER >= 2020 && defined(_CCCL_BUILTIN_ADDRESSOF)
 
   return 0;
 }
