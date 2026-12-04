@@ -150,6 +150,7 @@ workflows:
     - {jobs: ['test_gpu'], project: 'thrust', cmake_options: '-DTHRUST_DISPATCH_TYPE=Force32bit', gpu: 'rtx4090'}
     - {jobs: ['nvrtc'], project: 'libcudacxx', std: 'all', gpu: 't4', sm: 'gpu'}
     - {jobs: ['verify_codegen'], project: 'libcudacxx'}
+    - {jobs: ['release_headers'], project: 'libcudacxx', std: 20, cxx: ['gcc', 'clang'], ctk: '13.X'}
     # libcu++ Codegen FileCheck: PRs use one GCC host compiler per CTK.
     # Suite-specific architectures are added separately.
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.0', cxx: 'gcc12', codegen_target: ['atomics-ptx', 'atomics-sass'], sm: [75, 80, 90]}
@@ -812,6 +813,7 @@ jobs:
   # libcudacxx:
   nvrtc: { gpu: true, name: 'NVRTC' }
   verify_codegen: { gpu: false, name: 'VerifyCodegen' }
+  release_headers: { gpu: false, name: 'Release host headers', invoke: { prefix: 'build', args: 'release-headers -pedantic' } }
   codegen_filecheck: { gpu: false, name: 'libcu++ Codegen FileCheck' }
 
   # cudax:
