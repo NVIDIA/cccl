@@ -769,7 +769,7 @@ __fpmp2_math_arg_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpT
  * without a branch. A zero keeps its sign. The fp32mp2 atan2 does the same for its operands at
  * every level. The fp64mp2 kernels are long enough for the test above, so their arguments and
  * the operands of atan2 go through __fpmp2_math_arg instead. For rhypot and the norms see
- * __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high
+ * __fpmp2_norm_arg. sqrt, rsqrt, and the fp32mp2 cbrt, rcbrt, hypot, pow and fmod read the high
  * limb alone.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
@@ -821,7 +821,8 @@ __fpmp2_math_arg_zero_high_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __
  * the same, and the sign of a zero does not matter to a norm.
  *
  * frexp, ilogb and logb take the exponent from the high limb and read their argument the same
- * way. Two zero limbs are not exchanged, so a zero keeps its sign.
+ * way, as do the fp64mp2 cbrt and rcbrt. Two zero limbs are not exchanged, so a zero keeps its
+ * sign.
  *
  * The fp64mp2 test is on the bits: an FP64 comparison costs as much as an FP64 multiplication
  * on a GPU with a reduced FP64 rate.
@@ -849,6 +850,29 @@ __fpmp2_norm_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
     }
     *__x_hi = __loose ? __x.lo() : __x.hi();
     *__x_lo = __loose ? __x.hi() : __x.lo();
+  }
+}
+
+/*
+ * The argument of cbrt and rcbrt. The fp64mp2 kernel takes the special cases and the size of the
+ * argument from the high limb, so at fpmp2_accuracy::low it reads its argument as the norms do: a
+ * zero high limb over a nonzero low limb is not taken for a zero. The test costs no measurable
+ * throughput, where the renormalization of __fpmp2_math_arg cost the fp64mp2_low kernels 11% on
+ * GPUs with a reduced FP64 rate. The fp32mp2 kernels read the high limb alone, as sqrt and rsqrt
+ * do.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    *__x_hi = __x.hi();
+    *__x_lo = __x.lo();
+  }
+  else
+  {
+    ::cuda::__fpmp2_norm_arg(__x, __x_hi, __x_lo);
   }
 }
 
@@ -915,8 +939,9 @@ pow(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y) no
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> cbrt(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_cbrt(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_cbrt_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_cbrt(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1460,8 +1485,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> normcdf(const f
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> rcbrt(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_rcbrt(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_cbrt_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_rcbrt(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
