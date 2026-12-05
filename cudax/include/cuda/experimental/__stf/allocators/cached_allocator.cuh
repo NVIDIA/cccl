@@ -354,7 +354,7 @@ public:
   /**
    * @brief Returns a string representation of the allocator.
    *
-   * @return std::string The string "cached_block_allocator".
+   * @return std::string The string "cached_block_allocator_fifo".
    */
   bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
   {
