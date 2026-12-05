@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <random>
@@ -18,6 +20,7 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
+#include <c2h/extended_types.h>
 
 namespace capacity    = cub::detail::segmented_sort_lrb;
 constexpr int sm90_cc = cuda::compute_capability{9, 0}.get();
@@ -134,10 +137,14 @@ static void check_kernel_retry(
       std::fill(retry.begin() + begins[segment], retry.begin() + ends[segment], Key{-99});
     }
   }
-  d_out = retry;
+  d_out                     = retry;
+  int first_radix_bin       = kernel_capacities_t::size;
+  size_t dynamic_smem_bytes = 0;
   REQUIRE(capacity::configure_sort_kernel<kernel_t, Order, Key, long long*, long long*>(
-            cub::detail::TripleChevronFactory{}, policy_getter_t{})
+            cub::detail::TripleChevronFactory{}, policy_getter_t{}, 0, first_radix_bin, dynamic_smem_bytes)
           == cudaSuccess);
+  // Every architecture from SM75 provides the scratch for all bins of these key types.
+  REQUIRE(first_radix_bin == kernel_capacities_t::size);
   REQUIRE(
     capacity::launch_sort_kernel<kernel_t, Order>(
       {bins.bin_offsets + first_bin, bins.segment_ids},
@@ -146,6 +153,7 @@ static void check_kernel_retry(
       d_in,
       thrust::raw_pointer_cast(d_out.data()),
       1,
+      dynamic_smem_bytes,
       stream,
       cub::detail::TripleChevronFactory{},
       policy_getter_t{})
@@ -247,15 +255,7 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
       result,
       stream);
   };
-  const auto query_status = run(nullptr);
-  cuda::compute_capability cc{};
-  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
-  {
-    REQUIRE(query_status == cudaErrorNotSupported);
-    return;
-  }
-  REQUIRE(query_status == cudaSuccess);
+  REQUIRE(run(nullptr) == cudaSuccess);
   c2h::device_vector<unsigned char> storage(bytes);
   REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
   REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
@@ -351,13 +351,6 @@ CUB_TEST("Capacity sort reconstructs work prefixes in each CTA",
 
 CUB_TEST("LRB partition storage is capped at one window", "[segmented][sort][device]", CUB_SMALL)
 {
-  cuda::compute_capability cc{};
-  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (!capacity::can_use_lrb<int>(cc))
-  {
-    SKIP("LRB requires a compiled SM90-or-newer target.");
-  }
-
   capacity::partition_result result;
   size_t bytes     = 0;
   int* ptr         = nullptr;
@@ -397,12 +390,6 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   using key_t      = c2h::get<0, TestType>;
   using order_t    = c2h::get<1, TestType>;
   using compare_op = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
-  cuda::compute_capability cc{};
-  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (!capacity::can_use_lrb<key_t>(cc))
-  {
-    SKIP("LRB requires a compiled SM90-or-newer target.");
-  }
 
   constexpr int window_size = 4;
   // Two mixed windows, an empty window, and a partial window with both sort paths.
@@ -475,6 +462,233 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   REQUIRE(ids[1] == 1);
 }
 
+// Report at most max_bytes of dynamic shared memory for each kernel, like a device with a lower limit. Check that no
+// launch requests more, and record the largest request.
+struct capped_smem_factory : cub::detail::TripleChevronFactory
+{
+  int max_bytes = std::numeric_limits<int>::max();
+  // Dispatch copies the factory, so the record lives outside it.
+  std::size_t* largest_request = nullptr;
+
+  template <typename Kernel>
+  cudaError_t max_dynamic_smem_size_for(int& max_dynamic_smem_size, Kernel kernel)
+  {
+    const auto error      = cub::detail::TripleChevronFactory::max_dynamic_smem_size_for(max_dynamic_smem_size, kernel);
+    max_dynamic_smem_size = (std::min) (max_dynamic_smem_size, max_bytes);
+    return error;
+  }
+
+  auto operator()(dim3 grid, dim3 block, std::size_t shared_mem, cudaStream_t stream) const
+  {
+    REQUIRE(shared_mem <= static_cast<std::size_t>(max_bytes));
+    *largest_request = (std::max) (*largest_request, shared_mem);
+    return cub::detail::TripleChevronFactory::operator()(grid, block, shared_mem, stream);
+  }
+};
+
+// Shared memory that a block-wide GroupMerge kernel needs for bins of up to items_per_thread items per thread.
+template <typename Key>
+constexpr int block_scratch_bytes(int threads_per_block, int items_per_thread)
+{
+  return int{sizeof(Key)} * ((threads_per_block * items_per_thread) + 1);
+}
+
+// Budgets: the device's own, and the exact large-kernel requests for 12 and 14 items per thread. Every device provides
+// 48 KB per block. So only wider keys can keep just the first large bin, lose the large kernel, or lose every
+// GroupMerge kernel, which happens one byte below the warp request.
+template <typename Key>
+std::vector<int> smem_budgets(int large_threads, int min_ipt, int warp_request)
+{
+  std::vector<int> budgets{std::numeric_limits<int>::max(),
+                           block_scratch_bytes<Key>(large_threads, 12),
+                           block_scratch_bytes<Key>(large_threads, 14)};
+  const int first_bin_request = block_scratch_bytes<Key>(large_threads, min_ipt);
+  if (first_bin_request >= 48 * 1024)
+  {
+    budgets.insert(budgets.end(), {first_bin_request, first_bin_request - 1, warp_request - 1});
+  }
+  return budgets;
+}
+
+// The large kernel needs the most shared memory, and wider keys need more than some devices provide.
+#if TEST_INT128()
+using smem_budget_key_types = c2h::type_list<std::uint32_t, std::int64_t, __int128_t>;
+#else // ^^^ TEST_INT128() ^^^ / vvv !TEST_INT128() vvv
+using smem_budget_key_types = c2h::type_list<std::uint32_t, std::int64_t>;
+#endif // !TEST_INT128()
+
+// A device may not provide the scratch for every bin. Radix must then sort the first such bin and every later bin.
+CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
+         "[segmented][sort][device]",
+         CUB_SMALL,
+         smem_budget_key_types,
+         sort_orders)
+{
+  using key_type        = c2h::get<0, TestType>;
+  using order_t         = c2h::get<1, TestType>;
+  using compare_op      = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
+  using kernels_t       = capacity::group_merge_sort_kernels_t<key_type>;
+  using policy_getter_t = cub::detail::policy_getter<capacity::policy_selector<key_type>, sm90_cc>;
+  using capacities      = typename kernels_t::template capacities_t<policy_getter_t>;
+  using warp_kernel_t   = typename kernels_t::template kernel_t<0>;
+  constexpr auto warp_policy     = cub::detail::policy_getter<typename warp_kernel_t::policy_selector, sm90_cc>{}();
+  constexpr int large_kernel_idx = kernels_t::size - 1;
+  using large_kernel_t           = typename kernels_t::template kernel_t<large_kernel_idx>;
+  constexpr auto large_policy    = cub::detail::policy_getter<typename large_kernel_t::policy_selector, sm90_cc>{}();
+  constexpr int first_large_bin  = kernels_t::template kernel_bin_begin_idx<policy_getter_t>(large_kernel_idx);
+  constexpr int min_ipt          = large_policy.min_items_per_thread;
+  constexpr int max_ipt          = large_policy.max_items_per_thread;
+  constexpr int large_threads    = large_policy.threads_per_block;
+  // Each warp has its own keys for the largest items per thread, plus one prefetch slot.
+  constexpr int warp_request =
+    int{sizeof(key_type)}
+    * ((warp_policy.threads_per_block * warp_policy.max_items_per_thread) + (warp_policy.threads_per_block / 32));
+
+  const auto budgets   = smem_budgets<key_type>(large_threads, min_ipt, warp_request);
+  const int max_bytes  = GENERATE_COPY(from_range(budgets));
+  const bool overwrite = GENERATE(false, true);
+  // One window, and windows of 16 segments: each window needs its own offset update.
+  const int window_size       = GENERATE(std::numeric_limits<int>::max(), 16);
+  std::size_t largest_request = 0;
+  capped_smem_factory factory;
+  factory.max_bytes       = max_bytes;
+  factory.largest_request = &largest_request;
+
+  // The first bin that does not fit follows from the budgets that dispatch sees. Without the warp scratch no
+  // GroupMerge kernel runs. With it, the small_block scratch also fits, and the large kernel decides.
+  int warp_budget  = 0;
+  int large_budget = 0;
+  REQUIRE(factory.max_dynamic_smem_size_for(
+            warp_budget, capacity::sort_kernel<warp_kernel_t, order_t::value, key_type, long long*, long long*>)
+          == cudaSuccess);
+  REQUIRE(factory.max_dynamic_smem_size_for(
+            large_budget, capacity::sort_kernel<large_kernel_t, order_t::value, key_type, long long*, long long*>)
+          == cudaSuccess);
+  const int fitting_ipt = (std::min) (max_ipt, ((large_budget / int{sizeof(key_type)}) - 1) / large_threads);
+  const int first_radix_bin =
+    warp_budget < warp_request ? 0
+    : fitting_ipt == max_ipt   ? int{capacities::size}
+    : fitting_ipt < min_ipt
+      ? first_large_bin
+      : first_large_bin + (fitting_ipt - min_ipt + 1);
+  const int longest_merge_length = first_radix_bin ? capacities::bounds[static_cast<size_t>(first_radix_bin - 1)] : 0;
+  CAPTURE(c2h::type_name<key_type>(),
+          max_bytes,
+          overwrite,
+          window_size,
+          warp_budget,
+          large_budget,
+          first_radix_bin,
+          longest_merge_length);
+
+  // Cover each large-kernel boundary, several segments per large bin, and segments that overflow on any device.
+  std::vector<int> lengths{0, 1, 37};
+  for (int bin = first_large_bin - 1; bin < capacities::size; ++bin)
+  {
+    const int bound = capacities::bounds[static_cast<size_t>(bin)];
+    lengths.insert(lengths.end(), {bound - 1, bound, bound + 1, bound - 7, bound - 7});
+  }
+  lengths.push_back((2 * capacities::bounds.back()) + 5);
+
+  c2h::host_vector<long long> begins;
+  c2h::host_vector<long long> ends;
+  c2h::host_vector<key_type> input;
+  std::mt19937_64 random{12345};
+  for (const int length : lengths)
+  {
+    input.push_back(key_type{17}); // Gap between segments.
+    begins.push_back(static_cast<long long>(input.size()));
+    for (int i = 0; i < length; ++i)
+    {
+      // Random bits in every byte make each radix pass and the sign change the order.
+      const std::uint64_t words[2]{random(), random()};
+      key_type key{};
+      std::memcpy(&key, words, sizeof(key_type));
+      input.push_back(key);
+    }
+    ends.push_back(static_cast<long long>(input.size()));
+  }
+  auto expected = input;
+  for (size_t segment = 0; segment < lengths.size(); ++segment)
+  {
+    std::sort(expected.begin() + begins[segment], expected.begin() + ends[segment], compare_op{});
+  }
+
+  c2h::device_vector<long long> d_begins = begins;
+  c2h::device_vector<long long> d_ends   = ends;
+  c2h::device_vector<key_type> d_input   = input;
+  c2h::device_vector<key_type> d_alternate(input.size(), key_type{17});
+  auto* in        = thrust::raw_pointer_cast(d_input.data());
+  auto* alternate = thrust::raw_pointer_cast(d_alternate.data());
+  cub::DoubleBuffer<key_type> keys(in, alternate);
+  capacity::partition_result result;
+  size_t bytes            = 0;
+  const auto stream_owner = c2h::make_current_device_stream();
+  const auto run          = [&](void* storage) {
+    return capacity::dispatch<order_t::value>(
+      storage,
+      bytes,
+      thrust::raw_pointer_cast(d_begins.data()),
+      thrust::raw_pointer_cast(d_ends.data()),
+      static_cast<std::int64_t>(lengths.size()),
+      static_cast<std::int64_t>(input.size()),
+      keys,
+      overwrite,
+      result,
+      stream_owner.get(),
+      factory,
+      window_size);
+  };
+  REQUIRE(run(nullptr) == cudaSuccess);
+  c2h::device_vector<unsigned char> storage(bytes);
+  REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
+  REQUIRE(cudaStreamSynchronize(stream_owner.get()) == cudaSuccess);
+
+  // Report the position of a wrong key, not the keys: the buffers are long, and Catch2 cannot print 128-bit keys.
+  const c2h::host_vector<key_type> output(keys.Current() == in ? d_input : d_alternate);
+  const auto first_mismatch = std::mismatch(output.begin(), output.end(), expected.begin()).first - output.begin();
+  const auto mismatch_segment =
+    std::upper_bound(ends.begin(), ends.end(), static_cast<long long>(first_mismatch)) - ends.begin();
+  CAPTURE(first_mismatch, mismatch_segment);
+  REQUIRE(static_cast<size_t>(first_mismatch) == output.size());
+  if (!overwrite)
+  {
+    REQUIRE(keys.Current() == alternate);
+    REQUIRE((c2h::host_vector<key_type>(d_input) == input));
+  }
+
+  // The largest launch is the large kernel with exactly the scratch for the bins that it still sorts. Without the warp
+  // scratch, no GroupMerge kernel is launched.
+  if (first_radix_bin == 0)
+  {
+    REQUIRE(largest_request == 0);
+  }
+  else if (fitting_ipt >= min_ipt)
+  {
+    REQUIRE(largest_request == static_cast<size_t>(block_scratch_bytes<key_type>(large_threads, fitting_ipt)));
+  }
+
+  // The partition views describe the last window. GroupMerge sees every bin from the first one that does not fit as
+  // empty. Radix receives their segments together with the overflow segments, and the earlier bins keep theirs.
+  c2h::host_vector<unsigned> offsets(capacities::size + 2);
+  REQUIRE(cudaMemcpy(offsets.data(), result.bin_offsets, offsets.size() * sizeof(unsigned), cudaMemcpyDeviceToHost)
+          == cudaSuccess);
+  const size_t window     = static_cast<size_t>(window_size);
+  const auto window_begin = lengths.begin() + static_cast<std::ptrdiff_t>(((lengths.size() - 1) / window) * window);
+  const auto num_nonempty = static_cast<unsigned>(std::count_if(window_begin, lengths.end(), [](int length) {
+    return length > 0;
+  }));
+  const auto num_radix    = static_cast<unsigned>(std::count_if(window_begin, lengths.end(), [&](int length) {
+    return length > longest_merge_length;
+  }));
+  for (int bin = first_radix_bin; bin < capacities::size; ++bin)
+  {
+    REQUIRE(offsets[static_cast<size_t>(bin)] == offsets[static_cast<size_t>(bin) + 1]);
+  }
+  REQUIRE(offsets.back() - offsets[capacities::size] == num_radix);
+  REQUIRE(offsets[static_cast<size_t>(first_radix_bin)] == num_nonempty - num_radix);
+}
+
 // Check supported floating-point comparisons without imposing radix-sort signed-zero ordering.
 CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent",
          "[segmented][sort][device]",
@@ -511,15 +725,7 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
       result,
       stream);
   };
-  const auto query_status = run(nullptr);
-  cuda::compute_capability cc{};
-  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
-  if (cc < cuda::compute_capability{9, 0})
-  {
-    REQUIRE(query_status == cudaErrorNotSupported);
-    return;
-  }
-  REQUIRE(query_status == cudaSuccess);
+  REQUIRE(run(nullptr) == cudaSuccess);
   c2h::device_vector<unsigned char> storage(bytes);
   REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
   REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);

@@ -1228,20 +1228,12 @@ void call_cub_segmented_sort_api(
     {
       SKIP("The internal LRB backend currently supports only host launches.");
     }
-    else if constexpr (!cub::detail::segmented_sort_lrb::can_use_lrb<unwrap_value_t<KeyT>>(
-                         ::cuda::compute_capability{9, 0})
-                       || !cuda::std::is_same_v<ValueT, cub::NullType>)
+    else if constexpr (!cuda::std::is_same_v<ValueT, cub::NullType>)
     {
-      SKIP("The shared LRB tests support keys up to eight bytes without associated values.");
+      SKIP("The internal LRB backend sorts keys without associated values.");
     }
     else
     {
-      ::cuda::compute_capability cc{};
-      REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
-      if (!cub::detail::segmented_sort_lrb::can_use_lrb<unwrap_value_t<KeyT>>(cc))
-      {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
-      }
       INFO("Backend: internal LRB segmented sort; existing input generation and validation.");
       const auto run = [&](auto launcher) {
         launch(launcher,
@@ -1392,11 +1384,7 @@ void test_segments_derived(const c2h::device_vector<int>& d_offsets_vec)
     &values_selector);
 
   // Unsupported LRB configurations skip in the API helper; omit their unreachable validation.
-  if constexpr (!test_lrb
-                || (test_host_launch
-                    && cub::detail::segmented_sort_lrb::can_use_lrb<unwrap_value_t<KeyT>>(
-                      ::cuda::compute_capability{9, 0})
-                    && cuda::std::is_same_v<ValueT, cub::NullType>) )
+  if constexpr (!test_lrb || (test_host_launch && cuda::std::is_same_v<ValueT, cub::NullType>) )
   {
     auto& keys   = (keys_selector || !sort_buffers) ? keys_output : keys_input;
     auto& values = (values_selector || !sort_buffers) ? values_output : values_input;
