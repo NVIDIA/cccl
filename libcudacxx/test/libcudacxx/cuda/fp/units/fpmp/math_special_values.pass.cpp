@@ -825,12 +825,12 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   for (int i = 0; i < 4; ++i)
   {
     const D q = overlap[i];
-    const D n = normalized[i];
-    assert(same_limbs(sin(q), sin(n)) && same_limbs(cos(q), cos(n)) && same_limbs(tan(q), tan(n)));
-    assert(same_limbs(asin(q), asin(n)) && same_limbs(acos(q), acos(n)) && same_limbs(atan(q), atan(n)));
-    assert(same_limbs(log(q), log(n)) && same_limbs(log2(q), log2(n)) && same_limbs(log10(q), log10(n)));
-    assert(same_limbs(log1p(q), log1p(n)) && same_limbs(expm1(q), expm1(n)));
-    assert(same_limbs(atan2(q, D(1.0)), atan2(n, D(1.0))) && same_limbs(atan2(D(1.0), q), atan2(D(1.0), n)));
+    const D r = normalized[i];
+    assert(same_limbs(sin(q), sin(r)) && same_limbs(cos(q), cos(r)) && same_limbs(tan(q), tan(r)));
+    assert(same_limbs(asin(q), asin(r)) && same_limbs(acos(q), acos(r)) && same_limbs(atan(q), atan(r)));
+    assert(same_limbs(log(q), log(r)) && same_limbs(log2(q), log2(r)) && same_limbs(log10(q), log10(r)));
+    assert(same_limbs(log1p(q), log1p(r)) && same_limbs(expm1(q), expm1(r)));
+    assert(same_limbs(atan2(q, D(1.0)), atan2(r, D(1.0))) && same_limbs(atan2(D(1.0), q), atan2(D(1.0), r)));
   }
   assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
   assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
