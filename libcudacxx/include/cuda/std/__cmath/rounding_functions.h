@@ -955,7 +955,7 @@ _CCCL_API inline long double nextafterl(long double __x, long double __y) noexce
 template <class _Tp, enable_if_t<is_same_v<_Tp, __float128>, int> = 0>
 [[nodiscard]] _CCCL_API __float128 nextafter(_Tp __x, _Tp __y) noexcept
 {
-#  if defined(_CCCL_BUILTIN_NEXTAFTERF128)
+#  ifdef _CCCL_BUILTIN_NEXTAFTERF128
   return _CCCL_BUILTIN_NEXTAFTERF128(__x, __y);
 #  else // ^^^ _CCCL_BUILTIN_NEXTAFTERF128 ^^^ / vvv !_CCCL_BUILTIN_NEXTAFTERF128 vvv
   return ::cuda::std::__nextafter_fp128_impl(__x, __y);
