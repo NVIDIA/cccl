@@ -102,8 +102,6 @@ jobs:
 
           .devcontainer/launch.sh \
             --docker \
-            --cuda 13.4 \
-            --host gcc14 \
             --cuda-ext \
             --env "AWS_ROLE_ARN=" \
             --env "PARALLEL_LEVEL=$(ulimit -Hn)" \

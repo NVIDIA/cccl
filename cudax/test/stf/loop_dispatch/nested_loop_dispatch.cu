@@ -13,6 +13,8 @@
 #include <cuda/experimental/__stf/internal/loop_dispatch.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main()

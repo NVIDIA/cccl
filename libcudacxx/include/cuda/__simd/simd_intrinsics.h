@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU()
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
 #  include <cuda/std/cstdint>
 
@@ -31,20 +31,20 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 
-#  if _CCCL_HAS_SIMD_SAT()
-
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_u16x2(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-#    if _CCCL_HAS_SIMD_SAT_INTRINSICS()
+#  if _CCCL_HAS_SIMD_SAT_INTRINSICS()
   _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vaddus2(__lhs, __rhs);)
-#    elif _CCCL_HAS_SIMD_SAT_PTX()
+#  elif _CCCL_HAS_SIMD_SAT_PTX()
   _CCCL_DISPATCH_SIMD_8BIT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.u16x2 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#    endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
+#  endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
+  // In each lane, ~lhs is the largest value that can be added to lhs without overflow
+  NV_IF_TARGET(NV_PROVIDES_SM_90, (return ::__vadd2(__lhs, ::__vminu2(~__lhs, __rhs));))
   _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_u16x2: Unsupported architecture");
   return ::cuda::std::uint32_t{};
 }
@@ -52,52 +52,43 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_s16x2(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-#    if _CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vaddss2(__lhs, __rhs);)
-#    elif _CCCL_HAS_SIMD_SAT_PTX()
+#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
   _CCCL_DISPATCH_SIMD_8BIT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.s16x2 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#    endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
+#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+  NV_IF_TARGET(NV_PROVIDES_SM_90, (return ::__vaddss2(__lhs, __rhs);))
   _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_s16x2: Unsupported architecture");
   return ::cuda::std::uint32_t{};
 }
 
-[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_u8x4(
-  [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vadd_sat_u8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
 {
-#    if _CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vaddus4(__lhs, __rhs);)
-#    elif _CCCL_HAS_SIMD_SAT_PTX()
+#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
   _CCCL_DISPATCH_SIMD_8BIT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#    endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
-  _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_u8x4: Unsupported architecture");
-  return ::cuda::std::uint32_t{};
+#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+  return ::__vaddus4(__lhs, __rhs);
 }
 
-[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_s8x4(
-  [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vadd_sat_s8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
 {
-#    if _CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vaddss4(__lhs, __rhs);)
-#    elif _CCCL_HAS_SIMD_SAT_PTX()
+#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
   _CCCL_DISPATCH_SIMD_8BIT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#    endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
-  _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_s8x4: Unsupported architecture");
-  return ::cuda::std::uint32_t{};
+#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+  return ::__vaddss4(__lhs, __rhs);
 }
-
-#  endif // _CCCL_HAS_SIMD_SAT()
 
 #  if _CCCL_HAS_SIMD_IDOT()
 
@@ -377,5 +368,5 @@ _CCCL_END_NAMESPACE_CUDA_SIMD
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU()
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 #endif // _CUDA___SIMD_SIMD_INTRINSICS_H
