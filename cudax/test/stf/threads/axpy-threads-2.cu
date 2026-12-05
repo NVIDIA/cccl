@@ -17,8 +17,10 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <mutex>
+#include <cmath>
+#include <cstddef>
 #include <thread>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

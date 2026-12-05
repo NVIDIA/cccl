@@ -8,9 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__cccl_config>
 #include <cuda/devices>
 #include <cuda/functional>
+#include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/std/array>
 #include <cuda/std/bit>
@@ -18,6 +18,8 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>

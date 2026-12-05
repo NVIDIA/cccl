@@ -37,18 +37,17 @@ def link_lto(
     load_nvidia_dynamic_lib("nvJitLink")
     from cuda.bindings import nvjitlink
 
-    # The caller LTO-IR emitted by stock CuTe DSL 4.9 needs the CUDA 13.4
-    # reader even when NVRTC compiled its provider using older headers.
+    # CuTe emits current NVVM IR even for pre-Blackwell targets, and
+    # nvJitLink 13.5 adds the public -nvvm-latest option to read it.
     major, minor = nvjitlink.version()
-    if (major, minor) < (13, 4):
+    if major != 13 or minor < 5:
         raise RuntimeError(
-            "CuTe caller LTO-IR on Windows requires nvJitLink 13.4 or "
-            f"newer, but the loaded library is {major}.{minor}"
+            "CuTe caller LTO-IR on Windows requires nvJitLink 13.5 or "
+            f"newer in the CUDA 13 series, but the loaded library is "
+            f"{major}.{minor}"
         )
 
-    # CuTe emits current NVVM IR even for targets whose default reader is
-    # the legacy NVVM implementation (for example, sm_80).
-    options = [f"-arch={arch}", "-lto", "-nvvm-version=nvvm-latest"]
+    options = [f"-arch={arch}", "-lto", "-nvvm-latest"]
     if ptxas_options:
         # CuTe's string options parser wraps --ptxas-options in outer single
         # quotes so argparse does not treat flags as outer options.

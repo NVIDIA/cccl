@@ -8,13 +8,17 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/execution.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
+
+#include <cstddef>
 
 #include <testing.cuh>
 

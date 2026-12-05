@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <thrust/detail/config.h>
+
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
@@ -9,11 +11,18 @@
 #include <cub/util_type.cuh>
 #include <cub/util_vsmem.cuh>
 
-#include <cuda/__cccl_config>
-#include <cuda/__cmath/ceil_div.h>
+#include <thrust/memory.h>
+#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
+
+#include <cuda/cmath>
+
+#include <cstddef>
+#include <cstdint>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 //----------------------------------------------------------------------------
 // Helper section
