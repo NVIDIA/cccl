@@ -54,7 +54,7 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
       __output_iter[__r] = *__first;
     }
   }
-  return __output_iter + ::cuda::std::min(__n, __k);
+  return __output_iter + (::cuda::std::min) (__n, __k);
 }
 
 template <class _PopulationIterator, class _SampleIterator, class _Distance, class _UniformRandomNumberGenerator>
@@ -67,7 +67,7 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
   forward_iterator_tag)
 {
   _Distance __unsampled_sz = ::cuda::std::distance(__first, __last);
-  for (__n = ::cuda::std::min(__n, __unsampled_sz); __n != 0; ++__first)
+  for (__n = (::cuda::std::min) (__n, __unsampled_sz); __n != 0; ++__first)
   {
     _Distance __r = ::cuda::std::uniform_int_distribution<_Distance>(0, --__unsampled_sz)(__g);
     if (__r < __n)

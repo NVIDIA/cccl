@@ -149,7 +149,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_contiguous_kernel(
 [[nodiscard]] _CCCL_HOST_API inline int __elem_per_thread(int __access_bytes, int __bytes_in_flight)
 {
   const auto __threads_per_sm = ::cuda::__max_threads_per_sm();
-  return ::cuda::std::max(__bytes_in_flight / (__access_bytes * __threads_per_sm), 1);
+  return (::cuda::std::max) (__bytes_in_flight / (__access_bytes * __threads_per_sm), 1);
 }
 
 // Dispatch a callable with a compile-time tile size derived from a runtime value.

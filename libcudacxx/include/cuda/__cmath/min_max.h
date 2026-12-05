@@ -29,6 +29,18 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_COMPILER(MSVC) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_COMPILER(MSVC) && defined(min)
+#if _CCCL_COMPILER(MSVC) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_COMPILER(MSVC) && defined(max)
+
 _CCCL_BEGIN_NAMESPACE_CUDA
 
 //! @brief Returns the smaller of two values. Floating-point values are compared like with `cuda::std::fmin`, so NaN is
@@ -86,6 +98,15 @@ _CCCL_API _Tp max(_Tp, _Up) = delete;
 #endif // _CCCL_COMPILER(MSVC)
 
 _CCCL_END_NAMESPACE_CUDA
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

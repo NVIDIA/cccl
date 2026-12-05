@@ -34,6 +34,18 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_COMPILER(MSVC) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _CUDAX_POP_MACRO_min
+#endif // _CCCL_COMPILER(MSVC) && defined(min)
+#if _CCCL_COMPILER(MSVC) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _CUDAX_POP_MACRO_max
+#endif // _CCCL_COMPILER(MSVC) && defined(max)
+
 namespace cuda::experimental
 {
 // The engine implementation follows Sebastiano Vigna's MWC64X/32 and MWC128X/32:
@@ -339,6 +351,15 @@ using mwc64x32 = __mwc_engine<1, 0xFFF145F8u>;
 //! The period is approximately 2^127
 using mwc128x32 = __mwc_engine<3, 0xFFCCCC66u>;
 } // namespace cuda::experimental
+
+#ifdef _CUDAX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _CUDAX_POP_MACRO_max
+#endif // defined(_CUDAX_POP_MACRO_max)
+#ifdef _CUDAX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _CUDAX_POP_MACRO_min
+#endif // defined(_CUDAX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 
