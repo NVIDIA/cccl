@@ -8,7 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/utility>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <thread>
 
 #include "common/checked_receiver.cuh" // IWYU pragma: keep
 #include "common/dummy_scheduler.cuh" // IWYU pragma: keep

@@ -18,7 +18,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <class Config>
 __device__ void test_coalesced_group(Config config)
