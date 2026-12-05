@@ -55,14 +55,14 @@ _CCCL_REQUIRES(__simd_vec_type<_Vec> _CCCL_AND __cccl_is_unsigned_integer_v<type
 }
 
 // Keeping the whole reference type non-deduced lets older NVCC versions order the three overloads.
-_CCCL_TEMPLATE(class _Vec)
+_CCCL_TEMPLATE(class _Vec, int = 1)
 _CCCL_REQUIRES(__simd_vec_type<_Vec> _CCCL_AND __cccl_is_unsigned_integer_v<typename _Vec::value_type>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Vec clmul(type_identity_t<const _Vec&> __a, const _Vec& __b) noexcept
 {
   return ::cuda::std::simd::clmul(__a, __b);
 }
 
-_CCCL_TEMPLATE(class _Vec)
+_CCCL_TEMPLATE(class _Vec, int = 2)
 _CCCL_REQUIRES(__simd_vec_type<_Vec> _CCCL_AND __cccl_is_unsigned_integer_v<typename _Vec::value_type>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Vec clmul(const _Vec& __a, type_identity_t<const _Vec&> __b) noexcept
 {
