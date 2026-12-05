@@ -33,7 +33,6 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
-#include <cuda/__cmath/round_up.h>
 #include <cuda/__ptx/instructions/shl.h>
 #include <cuda/__ptx/instructions/shr.h>
 #include <cuda/std/__functional/operations.h>
@@ -228,7 +227,9 @@ GetAlignedPtrs(const void* in_begin, void* out_begin, ByteOffsetT num_bytes)
   const uint32_t in_offset_req = in_extra_bytes;
 
   // Bytes after `out_chars_aligned` to the first VectorT-aligned address at or after `out_begin`
-  const uint32_t out_start_aligned = ::cuda::round_up(in_offset_req + alignment_offset, out_datatype_size);
+  // With CUDA 13.5, the power-of-two mask in cuda::round_up slowed large batched copies with 32-bit sizes on SM80.
+  const uint32_t out_start_aligned =
+    ::cuda::ceil_div(in_offset_req + alignment_offset, out_datatype_size) * out_datatype_size;
 
   // Compute the beginning of the aligned ranges (output and input pointers)
   VectorT* out_aligned_begin   = reinterpret_cast<VectorT*>(out_chars_aligned + out_start_aligned);
