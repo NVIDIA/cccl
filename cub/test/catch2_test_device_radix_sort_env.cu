@@ -3466,7 +3466,8 @@ CUB_TEST("Test RadixSortPolicy properties", "[radix_sort][device]", CUB_SMALL)
           == "RadixSortOnesweepPolicy { .threads_per_block = 256, .items_per_thread = 21"
              ", .store_algorithm = RADIX_SORT_STORE_DIRECT"
              ", .rank_algorithm = RADIX_RANK_MATCH_EARLY_COUNTS_ANY"
-             ", .scan_algorithm = BLOCK_SCAN_WARP_SCANS, .rank_private_partitions = 1, .radix_bits = 8 }");
+             ", .scan_algorithm = BLOCK_SCAN_WARP_SCANS, .rank_private_partitions = 1, .radix_bits = 8, "
+             ".min_blocks_per_sm = 0 }");
   REQUIRE(to_string(p1_downsweep)
           == "RadixSortDownsweepPolicy { .threads_per_block = 256, .items_per_thread = 25"
              ", .load_algorithm = BLOCK_LOAD_TRANSPOSE, .load_modifier = LOAD_DEFAULT"
@@ -3496,7 +3497,7 @@ CUB_TEST("Test RadixSortPolicy properties", "[radix_sort][device]", CUB_SMALL)
        ", .exclusive_sum = RadixSortExclusiveSumPolicy { .threads_per_block = 256, .radix_bits = 8 }"
        ", .onesweep = RadixSortOnesweepPolicy { .threads_per_block = 256, .items_per_thread = 21, .store_algorithm = "
        "RADIX_SORT_STORE_DIRECT, .rank_algorithm = RADIX_RANK_MATCH_EARLY_COUNTS_ANY, .scan_algorithm = "
-       "BLOCK_SCAN_WARP_SCANS, .rank_private_partitions = 1, .radix_bits = 8 }"
+       "BLOCK_SCAN_WARP_SCANS, .rank_private_partitions = 1, .radix_bits = 8, .min_blocks_per_sm = 0 }"
        ", .scan = ScanPolicy { .algorithm = ScanAlgorithm::lookback"
        ", .lookback = ScanLookbackPolicy { .threads_per_block = 512, .items_per_thread = 23, .load_algorithm = "
        "BLOCK_LOAD_WARP_TRANSPOSE, .load_modifier = LOAD_DEFAULT, .store_algorithm = BLOCK_STORE_WARP_TRANSPOSE, "
