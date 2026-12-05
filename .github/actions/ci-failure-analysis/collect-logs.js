@@ -6,18 +6,18 @@
 // Arguments:
 //   github, context, core   as actions/github-script provides them
 //   runId                   the workflow run to examine
-//   pullNumber              the pull request whose diff to collect; may be empty
+//   pullNumber              the pull request of the run; may be empty
 //   outputDir               the directory to write to; emptied first
 //
 // Files written to outputDir:
 //   run.json       GitHub's record of the run
-//   jobs.json      the failed jobs, with their annotations and log paths
+//   jobs.json      the failed jobs except the required check, with their annotations and log paths
 //   job-<ID>.log   each failed job's log
 //   pr.diff        the pull request's diff
 //
 // Step outputs:
 //   has_evidence                whether any log or annotation was collected
-//   unlisted_failed_job_count   failed jobs that jobs.json does not list
+//   unlisted_failed_job_count   failed jobs that the collector could not list
 
 'use strict';
 
@@ -26,7 +26,7 @@ const fs = require('node:fs');
 // This query has GitHub list only the jobs with the given conclusions in the run's latest
 // attempt, each with its annotations. A check run's databaseId is the job's ID.
 const JOBS = `
-  query($run: URI!, $conclusions: [CheckConclusionState!], $cursor: String) {
+  query($run: URI!, $conclusions: [CheckConclusionState!], $cursor: String, $pull: Int, $hasPull: Boolean!) {
     resource(url: $run) { ... on WorkflowRun { checkSuite {
       checkRuns(
         first: 100
@@ -39,6 +39,7 @@ const JOBS = `
           databaseId
           name
           conclusion
+          isRequired(pullRequestNumber: $pull) @include(if: $hasPull)
           annotations(first: 100) {
             nodes { annotationLevel message title path location { start { line } end { line } } }
           }
@@ -99,6 +100,10 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   }
 
   const jobs = new Map();
+  // The check that branch protection requires may fail when nothing is broken, so it is
+  // left out. GitHub says which check that is only for a pull request.
+  const pull = { pull: Number(pullNumber), hasPull: Boolean(pullNumber) };
+  let required = 0;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${runId}`;
   // Add to jobs the run's jobs that have one of these conclusions and that `wanted`
   // accepts. If a page cannot be read, warn and keep the jobs from the pages before it.
@@ -109,13 +114,14 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
       // Read at most twenty pages, which hold 2,000 jobs. The limit also stops a listing
       // whose cursor never advances.
       for (let page = 1, cursor = null; page <= 20; page++) {
-        const { resource } = await ask(options => github.graphql(JOBS, { run: runUrl, conclusions, cursor, ...options }));
+        const { resource } = await ask(options => github.graphql(JOBS, { run: runUrl, conclusions, cursor, ...pull, ...options }));
         if (!resource?.checkSuite) throw new Error('GitHub returned no workflow run that this token may see');
         const { totalCount, pageInfo, nodes } = resource.checkSuite.checkRuns;
         total = totalCount;
         for (const node of nodes ?? []) {
           // GitHub's schema allows a null entry and a check run without a job ID. Skip both.
           if (!node?.databaseId) continue;
+          if (node.isRequired) { required++; continue; }
           const job = {
             id: node.databaseId,
             name: node.name,
@@ -139,7 +145,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
     return total;
   };
   const total = await list(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED'], 'failed job');
-  const listed = jobs.size;
+  const listed = jobs.size + required;
   // GitHub reports a job that it stopped at a time limit as cancelled, like a job that a
   // person cancelled. Only the job that was stopped has this annotation.
   await list(['CANCELLED'], 'job stopped at a time limit', job =>
@@ -158,7 +164,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   save('jobs.json', JSON.stringify(failed, null, 2));
 
   // Tell the next steps whether there is anything to triage, and how many failed jobs
-  // GitHub counted that jobs.json does not list ("null" if no page of the list was read).
+  // GitHub counted that the collector could not list ("null" if no page of the list was read).
   core.setOutput('has_evidence', failed.some(job => job.log_path || job.annotations.length > 0));
   core.setOutput('unlisted_failed_job_count', total === null ? 'null' : Math.max(total - listed, 0));
 };
