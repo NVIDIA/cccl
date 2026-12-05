@@ -153,10 +153,10 @@ template <typename Kernel,
           typename KernelLauncherFactory>
 _CCCL_HOST_API cudaError_t configure_sort_kernel(KernelLauncherFactory launcher_factory, PolicyGetter)
 {
-  constexpr auto kernel               = sort_kernel<Kernel, Order, Key, BeginIterator, EndIterator>;
-  using implementation_t              = typename Kernel::template implementation_t<PolicyGetter>;
-  constexpr auto tuning               = implementation_t::policy;
-  constexpr size_t dynamic_smem_bytes = implementation_t::template scratch_bytes<Key>();
+  constexpr auto kernel                = sort_kernel<Kernel, Order, Key, BeginIterator, EndIterator>;
+  using implementation_t _CCCL_NODEBUG = typename Kernel::template implementation_t<PolicyGetter>;
+  constexpr auto tuning                = implementation_t::policy;
+  constexpr size_t dynamic_smem_bytes  = implementation_t::template scratch_bytes<Key>();
   // Explicit opt-in is required by the larger merge kernels. Infeasible tunings fail.
   if (const auto error =
         CubDebug(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
@@ -192,11 +192,11 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel(
   KernelLauncherFactory launcher_factory,
   PolicyGetter)
 {
-  constexpr auto kernel               = sort_kernel<Kernel, Order, Key, BeginIterator, EndIterator>;
-  using implementation_t              = typename Kernel::template implementation_t<PolicyGetter>;
-  constexpr auto tuning               = implementation_t::policy;
-  constexpr size_t dynamic_smem_bytes = implementation_t::template scratch_bytes<Key>();
-  const unsigned long long grid_size  = static_cast<unsigned long long>(sm_count) * tuning.grid_size_multiplier;
+  constexpr auto kernel                = sort_kernel<Kernel, Order, Key, BeginIterator, EndIterator>;
+  using implementation_t _CCCL_NODEBUG = typename Kernel::template implementation_t<PolicyGetter>;
+  constexpr auto tuning                = implementation_t::policy;
+  constexpr size_t dynamic_smem_bytes  = implementation_t::template scratch_bytes<Key>();
+  const auto grid_size                 = static_cast<::cuda::std::uint64_t>(sm_count) * tuning.grid_size_multiplier;
   if (const auto error = CubDebug(
         launcher_factory(static_cast<unsigned>(grid_size), tuning.threads_per_block, dynamic_smem_bytes, stream)
           .doit(kernel, bins, begins, ends, in, out)))
@@ -302,9 +302,9 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
   {
     return error;
   }
-  using selector_t      = segmented_sort::policy_selector_from_types<Key, NullType>;
-  using offset_t        = choose_signed_offset_t<common_iterator_value_t<BeginIterator, EndIterator>>;
-  constexpr auto kernel = segmented_sort::
+  using selector_t _CCCL_NODEBUG = segmented_sort::policy_selector_from_types<Key, NullType>;
+  using offset_t _CCCL_NODEBUG   = choose_signed_offset_t<common_iterator_value_t<BeginIterator, EndIterator>>;
+  constexpr auto kernel          = segmented_sort::
     DeviceSegmentedSortKernelLarge<Order, selector_t, Key, NullType, BeginIterator, EndIterator, offset_t>;
   for (unsigned i = bounds[0]; i < bounds[1];)
   {
@@ -377,10 +377,10 @@ _CCCL_HOST_API cudaError_t dispatch(
       return cudaErrorNotSupported;
     }
     return dispatch_compute_cap(PolicySelector{}, cc, [&](auto policy_getter) -> cudaError_t {
-      using policy_getter_t  = decltype(policy_getter);
-      using kernels_t        = group_merge_sort_kernels_t<Key, PolicySelector>;
-      using capacities_t     = typename kernels_t::template capacities_t<policy_getter_t>;
-      const auto window_size = [&](segmented_sort::global_segment_offset_t remaining) {
+      using policy_getter_t _CCCL_NODEBUG = decltype(policy_getter);
+      using kernels_t _CCCL_NODEBUG       = group_merge_sort_kernels_t<Key, PolicySelector>;
+      using capacities_t _CCCL_NODEBUG    = typename kernels_t::template capacities_t<policy_getter_t>;
+      const auto window_size              = [&](segmented_sort::global_segment_offset_t remaining) {
         return static_cast<unsigned>(
           (::cuda::std::min) (remaining, segmented_sort::global_segment_offset_t{max_segments_per_invocation}));
       };
