@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -25,9 +25,11 @@
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
-#include <cuda/__cmath/round_up.h> // IWYU pragma: keep
+#include <cuda/__cmath/ceil_div.h> // IWYU pragma: keep
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/tie_break.h>
 #include <cuda/std/__algorithm/min.h>
@@ -486,7 +488,9 @@ device_batched_topk_kernel(
        // `base_padding_bytes` for this.
        {
          ::cuda::std::uint32_t smem32 = __cvta_generic_to_shared(key_slots);
-         smem32 = ::cuda::round_up(smem32, static_cast<::cuda::std::uint32_t>(agent_t::slot_alignment));
+         constexpr auto alignment     = ::cuda::std::uint32_t{agent_t::slot_alignment};
+         // With CUDA 13.5, the power-of-two mask in cuda::round_up slowed indexed cluster top-k on SM100 and SM120.
+         smem32 = ::cuda::ceil_div(smem32, alignment) * alignment;
          asm("" : "+r"(smem32));
          key_slots = static_cast<char*>(__cvta_shared_to_generic(smem32));
        }

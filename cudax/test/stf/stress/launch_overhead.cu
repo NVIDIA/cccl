@@ -10,6 +10,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <chrono>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;

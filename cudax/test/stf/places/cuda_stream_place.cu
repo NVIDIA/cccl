@@ -17,6 +17,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+
 #include "nvtx3/nvToolsExtCudaRt.h"
 
 using namespace cuda::experimental::stf;

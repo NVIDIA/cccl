@@ -12,6 +12,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
@@ -21,7 +22,7 @@
 #include <cuda/experimental/coop/algorithm>
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {
