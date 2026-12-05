@@ -671,7 +671,7 @@ public:
     // - 1 multiplied by the grow factor is 1 and thus the buffer never
     //   grows.
     _Alloc __alloc;
-    auto __result = ::cuda::std::allocate_at_least(__alloc, ::cuda::std::max(__size_hint, 256 / sizeof(_CharT)));
+    auto __result = ::cuda::std::allocate_at_least(__alloc, (::cuda::std::max) (__size_hint, 256 / sizeof(_CharT)));
     __ptr_        = __result.ptr;
     __capacity_   = __result.count;
   }
