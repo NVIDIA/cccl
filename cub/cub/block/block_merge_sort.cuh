@@ -46,7 +46,7 @@ MergePath(KeyIt1 keys1, KeyIt2 keys2, OffsetT keys1_count, OffsetT keys2_count, 
   {
     // Passing the bounds by value preserves code generation in find-bound kernels.
     const auto midpoint = [](OffsetT first, OffsetT last) {
-      return first + (last - first) / 2;
+      return first + ((last - first) / 2);
     };
     const OffsetT mid = midpoint(keys1_begin, keys1_end);
     // pull copies of the keys before calling binary_pred so proxy references are unwrapped
