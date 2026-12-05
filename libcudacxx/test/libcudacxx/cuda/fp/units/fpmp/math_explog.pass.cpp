@@ -106,6 +106,7 @@ TEST_HOST_DEVICE_FUNC void test_accuracy()
     {fn_exp2, -0x1.4ba2c2p+5f, -0x1.f1ad8p-20f, 0x1.75a5433c4cd34p-42, 0x1.37700ef2ce3ffp-97},
     {fn_exp2, 0x1.c63f42p+6f, -0x1.f195c2p-19f, 0x1.79e06b0dc4a88p+113, 0x1.f7ee4d74516a9p+58},
     {fn_exp2, 0x1.fep+6f, 0x1.d5c316p-19f, 0x1.6a0a1ff796a8dp+127, -0x1.382b4c1b155eap+69},
+    {fn_exp2, 0x1p+7f, -0x1p-24f, 0x1.fffffe9d1bd09p+127, -0x1.2929c46de197bp+73}, // rounds to FLT_MAX
 #if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
     {fn_exp2, -0x1.69p+6f, 0x1.27476cp-20f, 0x1.ae8a0f1920baap-91, -0x1.eed818b358c1ep-149},
     {fn_exp2, -0x1.8ep+6f, 0x0p+0f, 0x1.6a09e667f3bcdp-100, -0x1.bdd3413b26456p-154},
@@ -399,6 +400,7 @@ TEST_HOST_DEVICE_FUNC void test_accuracy_fp64()
     {fn_exp, -0x1.2c2p+9, -0x1p-46, 0x1.03fcf33f2b226p-866, 0x1.48365d2b6af34p-927, 0x1.c0ac9691bd99fp-982},
     {fn_exp2, 0x1.8p-3, 0x1p-60, 0x1.2387a6e756238p+0, 0x1.9e30364cd708bp-54, 0x1.1b74e0e242bb3p-108},
     {fn_exp2, 0x1.ffep+9, 0x1p-44, 0x1.ae89f995ad4d8p+1023, -0x1.a18bd2fd6d80fp+968, -0x1.5d8b153c25bd1p+913},
+    {fn_exp2, 0x1p+10, -0x1p-53, 0x1.fffffffffffffp+1023, 0x1.3a37a020b8c22p+969, 0x1.00c7f1125153dp+913}, // DBL_MAX
     {fn_exp2, -0x1.c24p+9, 0x1p-46, 0x1.6a09e667f3c0bp-901, 0x1.345f5a9aa34cp-955, -0x1.e4469ad296a1cp-1009},
     {fn_exp10, 0x1.999999999999ap-4, 0x1p-59, 0x1.4248ef8fc2604p+0, -0x1.ce975d9a5d54p-55, -0x1.e60c89e5ade44p-110},
     {fn_exp10, 0x1.344p+8, -0x1p-46, 0x1.fa788589d80afp+1023, 0x1.56a8cd97f143ap+969, 0x1.1fe762d69f0b3p+914},

@@ -407,9 +407,10 @@ high limb for its low limb, as ``atan2`` does for its operands at every level. T
 ``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
 overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
 limbs of their argument. ``rhypot``,
-``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d`` and the ``fp64mp2`` ``hypot`` read a ``low``
-operand whose low limb is the larger one in magnitude with its limbs exchanged. That covers a
-zero high limb, a high limb far below the low one, and an infinity in the low limb alone.
+``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb`` and the
+``fp64mp2`` ``hypot`` read a ``low`` operand whose low limb is the larger one in magnitude with
+its limbs exchanged. That covers a zero high limb, a high limb far below the low one, and an
+infinity in the low limb alone.
 ``sqrt``, ``rsqrt``, ``cbrt``, ``rcbrt``, the ``fp32mp2`` ``hypot``, ``pow`` and ``fmod`` read the
 high limb alone: renormalize such an argument before the call. Below the
 threshold the domain of a function is decided on the high limb, except for ``acosh``, which
