@@ -123,9 +123,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
     __rem <<= 1;
   }
   // Adding __root, which still carries the implicit bit, increments the exponent field by one
-  const auto __exp_field = static_cast<__storage_t>(__exp / 2 + __exp_bias - 1);
-  const auto __result =
-    ::cuda::std::__fp_from_storage<__float128>(static_cast<__storage_t>((__exp_field << __mant_nbits) + __root));
+  const auto __exp_field = static_cast<__storage_t>((__exp / 2) + __exp_bias - 1);
+  const auto __result    = ::cuda::std::__fp_from_storage<__float128>((__exp_field << __mant_nbits) + __root);
   if (__rem == 0)
   {
     return __result;
