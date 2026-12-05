@@ -385,8 +385,10 @@ fp32mp2
     rounds the remaining terms once each: 13 instructions at ``low`` and 16 at ``mid``, against 19
     at ``mid`` for the two operations written out, and it is more accurate than they are. At
     ``high`` they differ: ``mad`` is a product followed by a ``high`` addition, 28 instructions,
-    and ``fma`` keeps the cross terms exact, at 37, more than the separate operations, so it
-    belongs where a cancellation between ``x·y`` and ``z`` has to be survived.
+    and ``fma`` keeps the cross terms exact, at 37, more than the separate operations. No level
+    of either keeps a relative bound when ``x·y`` nearly cancels ``z``: the error is then bounded
+    by a few ``u²`` of ``|x·y| + |z|`` (:ref:`error bounds
+    <libcudacxx-extended-api-fp-fpmp-error-bounds>`).
   - **Hoist divisions.** Division is the most expensive basic operation and the least accurate. A
     loop-invariant divisor is a reciprocal computed once and multiplied, at the price of one extra
     rounding, and where a square root feeds a division, ``rsqrt`` and a multiply replace the pair.

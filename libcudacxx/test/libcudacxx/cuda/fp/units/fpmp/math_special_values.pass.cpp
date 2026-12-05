@@ -706,8 +706,24 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(atanh(T(-1.0f, 0.25f))), -0.97295507452765662));
   assert(is_pos_zero(erfinv(T(2.0f, -2.0f))));
 
+  // frexp, ilogb and logb take the exponent from the larger limb. fma leaves a zero high limb
+  // when the high limbs of x y and z cancel: x y - z is 2^-46 here.
+  const T f = fma(T(0x1.000002p0f), T(0x1.000002p0f), T(-0x1.000004p0f));
+  int n     = 0;
+  T fr      = frexp(f, &n);
+  assert(fr.hi() == 0.5f && fr.lo() == 0.0f && n == -45);
+  assert(ilogb(f) == -46 && logb(f).hi() == -46.0f);
+  fr = frexp(m, &n);
+  assert(fr.hi() == -0.5f && fr.lo() == 0.0f && n == -29);
+  assert(ilogb(m) == -30 && logb(m).hi() == -30.0f);
+  fr = frexp(T(-0.0f), &n);
+  assert(is_neg_zero(fr) && n == 0);
+
   using D = cuda::fp64mp2_low;
   const D w(0.0, 0.25);
+  D frd = frexp(D(0.0, -0x1p-600), &n);
+  assert(frd.hi() == -0.5 && frd.lo() == 0.0 && n == -599);
+  assert(ilogb(w) == -2 && logb(-w).hi() == -2.0);
   // fp64mp2_low hypot, rhypot and the norms, also next to an operand whose high limb is far below it
   assert(approx_eq(static_cast<double>(hypot(w, D(0.0))), 0.25));
   assert(approx_eq(static_cast<double>(hypot(w, D(0x1p-600))), 0.25));
