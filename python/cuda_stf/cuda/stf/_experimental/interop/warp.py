@@ -27,14 +27,16 @@ a scope but outside a task is a record-time error: Warp's current stream is
 then a poison stream whose handle raises on work submission. Without it the
 launch would run eagerly, outside the graph, and silently race.
 
-The context argument is optional. :func:`scope` given a context makes it the
-current one while the scope is open; :func:`warp_task`, :func:`scope`,
+A library uses the adapter in one of two ways.
+
+**Ordered by tokens, transparent.** Warp owns the arrays, tokens carry the
+order, and the calls take no context: :func:`scope` given a context makes it
+the current one while the scope is open, and :func:`warp_task`, :func:`scope`,
 :func:`token` and :func:`scope_token` called without a context use the current
-one (:func:`current_context`). Called that way they do nothing when there is
-no current context (the code is not being recorded) and when a task is already
-open (the code runs as part of that task), so a library written with them
-also runs unchanged from callers that do not record, or that wrap the whole
-call in one task:
+one. Called that way they do nothing when there is no current context (the
+code is not being recorded) and when a task is already open (the code runs as
+part of that task), so the library also runs unchanged from callers that do
+not record, or that wrap the whole call in one task:
 
 >>> def step(self):                              # a library
 ...     s = scope_token()
@@ -45,6 +47,22 @@ call in one task:
 >>> with scope(ctx, launchable=True) as graph:   # the code that records
 ...     solver.step()
 >>> graph.launch()
+
+**Using logical data, under a test.** A logical data exists only in a
+context, and its ``wp.array`` view only inside a task, so that code cannot run
+when nothing is recorded. It is written under a test of
+:func:`current_context` and names the context:
+
+>>> ctx = current_context()
+>>> if ctx is None:
+...     self.step_plain()                        # plain Warp arrays and launches
+... else:
+...     lx = ctx.logical_data(...)
+...     with warp_task(ctx, scope_token().read(), lx.rw()) as (s, (x,)): ...
+
+With an explicit context a task or a scope opened inside a task raises: such a
+library cannot be folded into its caller's task. :func:`warp_task` without a
+context raises when it is given a logical data and there is no task to open.
 
 A library that records tasks is called from a scope, not from inside a task;
 its caller gives it a scope of its own (``scope(reads=..., writes=...)``)
@@ -279,16 +297,8 @@ def _wp_dtype_from_typestr(typestr):
         ) from exc
 
 
-def get_arg_warp(task, index, dtype=None, shape=None, device=None):
-    """Alias task argument ``index`` as a ``wp.array`` (no copy, no ownership).
-
-    ``wp.array(data=...)`` rejects objects that only expose the CUDA Array
-    Interface, so the view is built from ``ptr``. ``dtype`` defaults to the
-    scalar type of the argument; pass a Warp vector/matrix type and ``shape``
-    to reinterpret. The view is valid for the duration of the task.
-    """
+def _array_from_cai(cai, dtype=None, shape=None, device=None):
     wp = _import_warp()
-    cai = task.get_arg_cai(index)
     iface = cai.__cuda_array_interface__
     if dtype is None:
         dtype = _wp_dtype_from_typestr(iface["typestr"])
@@ -300,15 +310,30 @@ def get_arg_warp(task, index, dtype=None, shape=None, device=None):
     )
 
 
+def get_arg_warp(task, index, dtype=None, shape=None, device=None):
+    """Alias task argument ``index`` as a ``wp.array`` (no copy, no ownership).
+
+    ``wp.array(data=...)`` rejects objects that only expose the CUDA Array
+    Interface, so the view is built from ``ptr``. ``dtype`` defaults to the
+    scalar type of the argument; pass a Warp vector/matrix type and ``shape``
+    to reinterpret. The view is valid for the duration of the task. ``index``
+    counts every dependency of the task; a token has no view.
+    """
+    return _array_from_cai(task.get_arg_cai(index), dtype, shape, device)
+
+
 def warp_arguments(task, dtypes=None):
-    """All task buffer arguments as ``wp.array`` views, as a tuple (empty for
-    a token-only task). ``dtypes`` optionally gives one dtype per argument."""
+    """The logical-data arguments of the task as ``wp.array`` views, in the
+    order of the dependencies, as a tuple (empty for a token-only task).
+    Tokens have no view and are skipped. ``dtypes`` optionally gives one dtype
+    per view."""
     out = task.args_cai()
     if out is None:
         return ()
-    n = len(out) if isinstance(out, tuple) else 1
-    dtypes = dtypes or (None,) * n
-    return tuple(get_arg_warp(task, i, dtypes[i]) for i in range(n))
+    if not isinstance(out, tuple):
+        out = (out,)
+    dtypes = dtypes or (None,) * len(out)
+    return tuple(_array_from_cai(cai, dtype) for cai, dtype in zip(out, dtypes))
 
 
 # ---------------------------------------------------------------------------
@@ -747,10 +772,15 @@ def warp_task(*args, symbol=None, capture="auto", dtypes=None):
     ``None`` deps (from an inert token) are dropped. A task that declares
     nothing is independent of every other task.
 
+    ``arrays`` holds one view per logical data, in the order of the
+    dependencies; tokens have none.
+
     Without ``ctx`` the body runs as is on Warp's current stream, with empty
     ``arrays``, when there is no current context and when a task is already
-    open (the code runs as part of that task). With ``ctx``, a task opened
-    inside another task raises.
+    open (the code runs as part of that task). That form is for tasks ordered
+    by tokens: given a logical data it raises, because there is no view to
+    yield (test :func:`current_context` and pass the context). With ``ctx``, a
+    task opened inside another task raises.
 
     ``capture``: ``"auto"`` (default) adopts the capture as an external Warp
     capture when the task stream is capturing (graph scopes), so Warp's
@@ -770,12 +800,22 @@ def warp_task(*args, symbol=None, capture="auto", dtypes=None):
     else:
         ctx = current_context()
     deps = [a for a in args if a is not None]
-    if ctx is None:
+    if ctx is None or (_open_tasks and not explicit):
+        # no task to open: the code is not recorded, or runs as part of the open task
+        if any(not getattr(d.ld, "_is_token", True) for d in deps):
+            why = (
+                "nothing is being recorded"
+                if ctx is None
+                else f"task {_open_tasks[-1].symbol!r} is already open"
+            )
+            raise RuntimeError(
+                f"warp_task {symbol!r} was given a logical data but {why}, so there is "
+                "no task to give its array. Code that uses logical data tests "
+                "current_context() and passes the context to warp_task"
+            )
         return _no_task(wp)
     if _serialize():
         deps = [_as_rw(d) for d in deps]
-    if _open_tasks and not explicit:
-        return _no_task(wp)  # the code runs as part of the open task
     if _in_task(ctx):
         raise RuntimeError(
             f"task {symbol!r} opened inside task {_open_tasks[-1].symbol!r}: it would not "

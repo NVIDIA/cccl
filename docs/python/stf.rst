@@ -207,15 +207,34 @@ current stream is then a poison stream whose handle raises on work submission)::
     with warp_task(s.read(), symbol="solve-b"): ...
     with warp_task(s.rw()): update()                # waits for both
 
-The context argument is optional: a scope given a context makes it the current one
-while it is open, and ``warp_task``, ``scope``, ``token`` and ``scope_token`` called
-without one use it (``current_context()``), so a library takes no context argument.
-Called that way they do nothing when no scope is open (the code is not being recorded)
-and inside a task (the code runs as part of that task): the same library code runs
-unrecorded, or from a caller that wraps the whole call in one task. With an explicit
-context, a task or a scope opened inside a task of that context raises. A library that
-records its own tasks is called from a scope; its caller gives it a scope of its own
-(``scope(writes=(s,))``) where the library's sequence must not be the caller's.
+A library uses the adapter in one of two ways. Code **ordered by tokens** is
+transparent: Warp owns the arrays and the calls take no context. A scope given a
+context makes it the current one while it is open, and ``warp_task``, ``scope``,
+``token`` and ``scope_token`` called without one use it. Called that way they do
+nothing when no scope is open (the code is not being recorded) and inside a task (the
+code runs as part of that task): the same library code runs unrecorded, or from a
+caller that wraps the whole call in one task.
+
+Code that **uses logical data** cannot be transparent: a logical data exists only in a
+context, and its ``wp.array`` view only inside a task. It is written under a test of
+``current_context()``, which is ``None`` when nothing is recorded, and names the
+context::
+
+    ctx = current_context()
+    if ctx is None:
+        step_plain()                                # plain Warp arrays and launches
+    else:
+        lx = ctx.logical_data(...)
+        with warp_task(ctx, scope_token().read(), lx.rw()) as (s, (x,)):
+            ...                                     # one view per logical data
+
+With an explicit context, a task or a scope opened inside a task of that context
+raises: such a library cannot be folded into its caller's task. ``warp_task`` without
+a context raises when it is given a logical data and there is no task to open.
+
+A library that records its own tasks is called from a scope; its caller gives it a
+scope of its own (``scope(writes=(s,))``) where the library's sequence must not be the
+caller's.
 
 When the task stream is capturing (graph scopes), the block runs under a Warp external
 capture so Warp's capture-aware paths (allocations, ``capture_if`` / ``capture_while``)

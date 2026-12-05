@@ -136,6 +136,47 @@ def test_warp_task_logical_data_arrays():
     ctx.finalize()
 
 
+def test_warp_task_token_and_logical_data():
+    """A task that takes tokens and logical data yields one view per logical
+    data; ``get_arg_warp`` counts every dependency."""
+    n = 256
+    ctx = stf.context()
+    t = ctx.token()
+    lx = ctx.logical_data(np.full(n, 2.0, dtype=np.float32))
+    ly = ctx.logical_data(np.ones(n, dtype=np.float32))
+    with warp_task(ctx, lx.read(), t.rw(), ly.rw(), dtypes=(None, wp.float32)) as (
+        _,
+        (x, y),
+    ):
+        assert x.shape == (n,) and y.shape == (n,)
+        wp.launch(axpy, dim=n, inputs=[3.0, x, y])
+    with ctx.task(t.read(), ly.read()) as task:
+        assert get_arg_warp(task, 1).shape == (n,)
+        with pytest.raises(RuntimeError, match="token"):
+            get_arg_warp(task, 0)
+    ctx.wait(ly)
+    ctx.finalize()
+
+
+def test_logical_data_needs_a_task():
+    """``warp_task`` without a context is for tasks ordered by tokens: given a
+    logical data when there is no task to open, it says so."""
+    ctx = stf.stackable_context()
+    lx = ctx.logical_data(np.zeros(8, dtype=np.float32))
+    assert current_context() is None
+    with pytest.raises(RuntimeError, match="nothing is being recorded"):
+        warp_task(lx.rw())
+    with scope(ctx, launchable=True):
+        with warp_task(symbol="caller"):
+            with pytest.raises(RuntimeError, match="'caller' is already open"):
+                warp_task(lx.rw())
+            with warp_task(scope_token().rw(), token(ctx).read()) as (_, arrays):
+                assert arrays == ()  # tokens: part of the open task
+        with warp_task(lx.rw()) as (_, (x,)):  # a task of the current context
+            assert x.shape == (8,)
+    ctx.finalize()
+
+
 def test_get_arg_warp_dtype_override():
     ctx = stf.context()
     lx = ctx.logical_data(np.zeros(12, dtype=np.float32))
