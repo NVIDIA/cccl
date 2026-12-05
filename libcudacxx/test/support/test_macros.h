@@ -133,7 +133,8 @@ TEST_FUNC inline void DoNotOptimize(Tp& value)
 #elif TEST_COMPILER(MSVC)
   NV_IF_TARGET(NV_IS_HOST, ({ _ReadWriteBarrier(); }))
 #else
-  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m,r"(value) : : "memory"); }))
+  // With separate "+m,r" alternatives, GCC can drop the store that initializes value at -O2.
+  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m"(value) : : "memory"); }))
 #endif
 }
 
