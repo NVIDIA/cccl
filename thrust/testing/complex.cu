@@ -569,6 +569,45 @@ TEMPLATE_LIST_TEST_CASE("ComplexDivisionSubnormalDivisors", "[complex]", Floatin
   require_almost_equal(complex_type(small, -small) / complex_type(small, small), complex_type(T(0), T(-1)));
 }
 
+TEMPLATE_LIST_TEST_CASE("ComplexDivisionSmallestNumerators", "[complex]", FloatingPointTypes)
+{
+  using T            = TestType;
+  using complex_type = thrust::complex<T>;
+
+  const T denorm = std::numeric_limits<T>::denorm_min();
+  const T small  = std::numeric_limits<T>::min() * T(0.25);
+  const T ratio  = denorm / small * T(0.5);
+
+  const thrust::host_vector<complex_type> numerator{{denorm, T(0)}, {denorm, T(0)}, {-denorm, denorm}};
+  const thrust::host_vector<complex_type> denominator{{small, small}, {denorm, denorm}, {denorm, -denorm}};
+  const thrust::host_vector<complex_type> expected{{ratio, -ratio}, {T(0.5), T(-0.5)}, {T(-1), T(0)}};
+
+  for (size_t i = 0; i < numerator.size(); ++i)
+  {
+    CAPTURE(i);
+    const complex_type quotient = numerator[i] / denominator[i];
+    CHECK(quotient.real() == expected[i].real());
+    CHECK(quotient.imag() == expected[i].imag());
+  }
+
+  // Test the GPU path with double, which is not affected by CUDA float flush-to-zero.
+  if constexpr (std::is_same_v<T, double>)
+  {
+    const thrust::device_vector<complex_type> device_num = numerator;
+    const thrust::device_vector<complex_type> device_den = denominator;
+    thrust::device_vector<complex_type> device_result(numerator.size());
+    thrust::transform(device_num.begin(), device_num.end(), device_den.begin(), device_result.begin(), divide_complex{});
+
+    const thrust::host_vector<complex_type> result = device_result;
+    for (size_t i = 0; i < result.size(); ++i)
+    {
+      CAPTURE(i);
+      CHECK(result[i].real() == expected[i].real());
+      CHECK(result[i].imag() == expected[i].imag());
+    }
+  }
+}
+
 TEMPLATE_LIST_TEST_CASE("ComplexUnaryArithmetic", "[complex]", FloatingPointTypes)
 {
   using T = TestType;
