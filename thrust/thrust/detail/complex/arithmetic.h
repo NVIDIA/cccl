@@ -124,6 +124,21 @@ _CCCL_HOST_DEVICE_API complex<::cuda::std::common_type_t<T0, T1>> operator/(cons
         b *= T(0.5);
       }
 
+      const T divisor_size = abs_c + abs_d;
+      if (T(0) < divisor_size && divisor_size < limits::min() && ::cuda::std::abs(a) < T(0.125)
+          && ::cuda::std::abs(b) < T(0.125))
+      {
+        // libcu++ scales only the divisor first, so a subnormal numerator
+        // can round to zero before it applies the final exponent adjustment.
+        // Lift both operands by the same power of two, leaving enough
+        // headroom for products with the normalized divisor and their sum.
+        constexpr T scale = T(1) / limits::min();
+        a *= scale;
+        b *= scale;
+        c *= scale;
+        d *= scale;
+      }
+
       // libcu++ scales tiny divisors by exponent and handles infinities
       // without taking the reciprocal of a zero, subnormal, or infinite sum.
       const auto quot = ::cuda::std::complex<T>(a, b) / ::cuda::std::complex<T>(c, d);
