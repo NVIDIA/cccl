@@ -1108,6 +1108,9 @@ _CCCL_HOST_API cudaError_t dispatch_select(
         // a hard compile error by default, deferred to a runtime cudaErrorNotSupported only under the escape hatches.
 #if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
+        // The condition must depend on `policy_getter`. `deterministic` is known as soon as `dispatch_select` is
+        // instantiated, so some compilers (e.g. nvcc 13.0) evaluate `static_assert(!deterministic)` right away,
+        // before the enclosing `if constexpr` can discard this branch.
         static_assert(
           active_policy.backend != topk_algorithm::baseline,
           "cub::DeviceBatchedTopK: a tuned policy selector forced the baseline backend for a deterministic "
