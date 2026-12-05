@@ -19,8 +19,10 @@
 //  with the Payne-Hanek range, the hyperbolic functions, cbrt, rcbrt, hypot,
 //  rhypot, fdim, modf, the error and probability functions, boys_f0, the six
 //  rounding functions (fp32mp2 and fp64mp2, whose zero result carries the sign
-//  of the argument) and the classification predicates on loose pairs. Values
-//  are compared against the double reference where one is in ISO <cmath>.
+//  of the argument), ldexp and frexp up to the ends of the exponent range, the
+//  fp64mp2 division by a divisor next to the largest finite value, and the
+//  classification predicates on loose pairs. Values are compared against the
+//  double reference where one is in ISO <cmath>.
 //
 //  Left out on purpose:
 //    - sqrt and rsqrt take no branch for special arguments and return NaN
@@ -96,6 +98,13 @@ TEST_HOST_DEVICE_FUNC bool is_minus_one(MP2 r)
 TEST_HOST_DEVICE_FUNC bool approx_eq(double a, double b)
 {
   return cuda::std::fabs(a - b) <= 1e-9 * cuda::std::fabs(b);
+}
+
+// Both limbs equal.
+template <class MP2>
+TEST_HOST_DEVICE_FUNC bool same_limbs(MP2 a, MP2 b)
+{
+  return a.hi() == b.hi() && a.lo() == b.lo();
 }
 
 // ---- log, log2, log10 --------------------------------------------------------
@@ -519,6 +528,19 @@ TEST_HOST_DEVICE_FUNC void test_fdim_fp64mp2()
   assert(is_nan(fdim(nl::quiet_NaN(), T(1.0))));
 }
 
+// A low operation can leave a NaN in the low limb alone. fdim returns NaN for it in either
+// operand, whichever way the high limbs compare.
+
+template <typename T>
+TEST_HOST_DEVICE_FUNC void test_fdim_nan_low_limb()
+{
+  using F     = decltype(T{}.hi());
+  const F nan = cuda::std::numeric_limits<F>::quiet_NaN();
+  const T x   = T(F(1), nan);
+  assert(is_nan_both(fdim(x, T(F(2)))) && is_nan_both(fdim(x, T(F(0.5)))));
+  assert(is_nan_both(fdim(T(F(2)), x)) && is_nan_both(fdim(T(F(0.5)), x)));
+}
+
 // ---- error and probability functions ------------------------------------------
 
 TEST_HOST_DEVICE_FUNC void test_erf_family()
@@ -684,8 +706,24 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(atanh(T(-1.0f, 0.25f))), -0.97295507452765662));
   assert(is_pos_zero(erfinv(T(2.0f, -2.0f))));
 
+  // frexp, ilogb and logb take the exponent from the larger limb. fma leaves a zero high limb
+  // when the high limbs of x y and z cancel: x y - z is 2^-46 here.
+  const T f = fma(T(0x1.000002p0f), T(0x1.000002p0f), T(-0x1.000004p0f));
+  int n     = 0;
+  T fr      = frexp(f, &n);
+  assert(fr.hi() == 0.5f && fr.lo() == 0.0f && n == -45);
+  assert(ilogb(f) == -46 && logb(f).hi() == -46.0f);
+  fr = frexp(m, &n);
+  assert(fr.hi() == -0.5f && fr.lo() == 0.0f && n == -29);
+  assert(ilogb(m) == -30 && logb(m).hi() == -30.0f);
+  fr = frexp(T(-0.0f), &n);
+  assert(is_neg_zero(fr) && n == 0);
+
   using D = cuda::fp64mp2_low;
   const D w(0.0, 0.25);
+  D frd = frexp(D(0.0, -0x1p-600), &n);
+  assert(frd.hi() == -0.5 && frd.lo() == 0.0 && n == -599);
+  assert(ilogb(w) == -2 && logb(-w).hi() == -2.0);
   // fp64mp2_low hypot, rhypot and the norms, also next to an operand whose high limb is far below it
   assert(approx_eq(static_cast<double>(hypot(w, D(0.0))), 0.25));
   assert(approx_eq(static_cast<double>(hypot(w, D(0x1p-600))), 0.25));
@@ -694,6 +732,101 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(rnorm3d(D(0x1p-600), D(0.0), -w)), 4.0));
   assert(approx_eq(static_cast<double>(norm4d(D(0x1p-600), w, D(0.0), w)), 0.35355339059327379));
   assert(approx_eq(static_cast<double>(norm3d(w, D(3.0), D(4.0))), 5.0062460986251967));
+
+  // A low limb above the high limb in magnitude: the norms read the operand with its limbs
+  // exchanged, so a high limb far below the low one does not set the scale, and an infinity
+  // in the low limb alone is an infinite operand.
+  const float finf = cuda::std::numeric_limits<float>::infinity();
+  const T below(0x1p-80f, 3.0f);
+  assert(approx_eq(static_cast<double>(rhypot(below, T(4.0f))), 0.2));
+  assert(approx_eq(static_cast<double>(norm3d(T(0.0f), below, T(4.0f))), 5.0));
+  assert(approx_eq(static_cast<double>(rnorm4d(T(4.0f), T(0.0f), T(0.0f), -below)), 0.2));
+  assert(is_zero(rhypot(T(1.0f, finf), T(0.0f))) && is_pos_inf(norm3d(T(-1.0f, finf), T(2.0f), T(0.0f))));
+  assert(is_pos_inf(norm4d(T(0.0f), T(1.0f, -finf), T(0.0f), T(0.0f)))
+         && is_zero(rnorm3d(T(1.0f, finf), T(2.0f), T(0.0f))));
+
+  const double dinf = cuda::std::numeric_limits<double>::infinity();
+  const D dbelow(0x1p-600, 3.0);
+  assert(approx_eq(static_cast<double>(hypot(dbelow, D(4.0))), 5.0));
+  assert(approx_eq(static_cast<double>(rhypot(dbelow, D(4.0))), 0.2));
+  assert(approx_eq(static_cast<double>(norm3d(D(0.0), dbelow, D(4.0))), 5.0));
+  assert(approx_eq(static_cast<double>(rnorm4d(D(4.0), D(0.0), D(0.0), -dbelow)), 0.2));
+  assert(is_pos_inf(hypot(D(1.0, dinf), D(0.0))) && is_pos_inf(hypot(D(-1.0, dinf), D(2.0))));
+  assert(is_zero(rhypot(D(1.0, dinf), D(0.0))) && is_pos_inf(norm3d(D(-1.0, dinf), D(2.0), D(0.0))));
+  assert(is_pos_inf(norm4d(D(0.0), D(1.0, -dinf), D(0.0), D(0.0))) && is_zero(rnorm3d(D(1.0, dinf), D(2.0), D(0.0))));
+
+  // The fp64mp2_low functions that share the fp32mp2 kernels repair their argument the same way.
+  const D loose64[] = {D(0.0, 0.25), D(-0.0, 0.25), D(0x1p53, 0.25) - D(0x1p53)};
+  for (int i = 0; i < 3; ++i)
+  {
+    const D q = loose64[i];
+    assert(approx_eq(static_cast<double>(expm1(q)), 0.2840254166877415));
+    assert(approx_eq(static_cast<double>(log1p(q)), 0.22314355131420976));
+    assert(approx_eq(static_cast<double>(expm1(-q)), -0.22119921692859512));
+    assert(approx_eq(static_cast<double>(log1p(-q)), -0.2876820724517809));
+    assert(approx_eq(static_cast<double>(log(q)), -1.3862943611198906));
+    assert(approx_eq(static_cast<double>(log2(q)), -2.0));
+    assert(approx_eq(static_cast<double>(log10(q)), -0.6020599913279624));
+    assert(approx_eq(static_cast<double>(sin(q)), 0.24740395925452294));
+    assert(approx_eq(static_cast<double>(cos(q)), 0.9689124217106447));
+    assert(approx_eq(static_cast<double>(tan(q)), 0.25534192122103627));
+    assert(approx_eq(static_cast<double>(asin(q)), 0.25268025514207865));
+    assert(approx_eq(static_cast<double>(acos(q)), 1.318116071652818));
+    assert(approx_eq(static_cast<double>(atan(q)), 0.24497866312686414));
+    assert(approx_eq(static_cast<double>(sin(-q)), -0.24740395925452294));
+    assert(approx_eq(static_cast<double>(atan(-q)), -0.24497866312686414));
+    assert(approx_eq(static_cast<double>(exp(q)), 1.2840254166877414));
+    assert(approx_eq(static_cast<double>(exp2(q)), 1.189207115002721));
+    assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
+    assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
+    assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
+    // these add the limbs of their argument, so they need no repair
+    assert(approx_eq(static_cast<double>(sinh(q)), 0.2526123168081683));
+    assert(approx_eq(static_cast<double>(tanh(q)), 0.24491866240370913));
+    assert(approx_eq(static_cast<double>(asinh(q)), 0.24746646154726346));
+    assert(approx_eq(static_cast<double>(atanh(q)), 0.25541281188299536));
+    assert(approx_eq(static_cast<double>(acosh(q + D(1.0))), 0.6931471805599453));
+    assert(approx_eq(static_cast<double>(sinpi(q)), 0.7071067811865476));
+    assert(approx_eq(static_cast<double>(cospi(q)), 0.7071067811865476));
+  }
+  // limbs of like size that do not cancel: the sum of two normalized pairs is (2, -1.5), which is 0.5
+  const D v = D(0x1.0000000000001p53, -0.75) + D(-0x1p53, -0.75);
+  assert(approx_eq(static_cast<double>(v), 0.5));
+  assert(approx_eq(static_cast<double>(sin(v)), 0.479425538604203));
+  assert(approx_eq(static_cast<double>(cos(v)), 0.8775825618903728));
+  assert(approx_eq(static_cast<double>(asin(v)), 0.5235987755982989));
+  assert(approx_eq(static_cast<double>(acos(v)), 1.0471975511965979));
+  assert(approx_eq(static_cast<double>(atan(v)), 0.4636476090008061));
+  assert(approx_eq(static_cast<double>(atan2(D(1.0), v)), 1.1071487177940904));
+  assert(approx_eq(static_cast<double>(atan2(v, D(1.0))), 0.4636476090008061));
+  assert(approx_eq(static_cast<double>(log(v)), -0.6931471805599453));
+  assert(approx_eq(static_cast<double>(expm1(v)), 0.6487212707001282));
+  // limbs that overlap by a few bits: (1 + 2^-52, -9 * 2^-55) is 1 - 2^-55, inside the domain of
+  // asin and acos although its high limb is above 1
+  const D below_one(0x1.0000000000001p+0, -0x1.2p-52);
+  assert(approx_eq(static_cast<double>(asin(below_one)), 1.5707963193443160));
+  assert(approx_eq(static_cast<double>(acos(below_one)), 7.450580596923828e-09));
+  assert(approx_eq(static_cast<double>(asin(-below_one)), -1.5707963193443160));
+  // any overlap is taken out: a pair that is not normalized gives the result of the normalized
+  // pair of the same value, limb for limb
+  const D overlap[]    = {D(0.5, 0x1p-30), D(0.5, -0x1p-25), D(0x1.8p-1, 0x1p-50), D(0x1.0000000000001p-1, -0x1.2p-53)};
+  const D normalized[] = {
+    D(0x1.00000008p-1, 0.0), D(0x1.fffffep-2, 0.0), D(0x1.8000000000008p-1, 0.0), D(0.5, -0x1p-56)};
+  for (int i = 0; i < 4; ++i)
+  {
+    const D q = overlap[i];
+    const D n = normalized[i];
+    assert(same_limbs(sin(q), sin(n)) && same_limbs(cos(q), cos(n)) && same_limbs(tan(q), tan(n)));
+    assert(same_limbs(asin(q), asin(n)) && same_limbs(acos(q), acos(n)) && same_limbs(atan(q), atan(n)));
+    assert(same_limbs(log(q), log(n)) && same_limbs(log2(q), log2(n)) && same_limbs(log10(q), log10(n)));
+    assert(same_limbs(log1p(q), log1p(n)) && same_limbs(expm1(q), expm1(n)));
+    assert(same_limbs(atan2(q, D(1.0)), atan2(n, D(1.0))) && same_limbs(atan2(D(1.0), q), atan2(D(1.0), n)));
+  }
+  assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
+  assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
+  assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));
+  assert(is_neg_zero(tan(D(-0.0))) && is_neg_zero(asin(D(-0.0))) && is_neg_zero(atan(D(-0.0))));
+  assert(is_nan(expm1(D(0.0, cuda::std::numeric_limits<double>::quiet_NaN()))));
 }
 
 // ---- llrint and llround at the ends of long long --------------------------------
@@ -774,6 +907,137 @@ TEST_HOST_DEVICE_FUNC void test_modf_and_classify()
   assert(llround(T(-0x1p63f, -1.0f)) == ::cuda::std::llround(-0x1p63));
 }
 
+// ---- ldexp and frexp ----------------------------------------------------------
+//
+// Both scale the limbs by a power of two, which is exact: one multiplication per limb where
+// 2^n is a normal number, the limb format's own ldexp otherwise. A result in the subnormal
+// range is rounded once, an overflowing one is an infinity with a zero low limb, and zeros,
+// infinities and NaN come back as they are.
+template <typename MP2>
+TEST_HOST_DEVICE_FUNC void test_ldexp_frexp()
+{
+  using F               = decltype(MP2().hi());
+  using nl              = cuda::std::numeric_limits<F>;
+  constexpr int digits  = nl::digits;
+  constexpr int max_exp = nl::max_exponent; // 2^(max_exp - 1) is the largest power of two
+  constexpr int min_exp = nl::min_exponent; // 2^(min_exp - 1) is the smallest normal number
+
+  F lo   = cuda::std::ldexp(F(0.375), -digits);
+  MP2 x  = MP2(F(1.25), lo);
+  MP2 r1 = ldexp(x, 7);
+  assert(r1.hi() == F(160) && r1.lo() == cuda::std::ldexp(lo, 7));
+  MP2 r2 = ldexp(x, -9);
+  assert(r2.hi() == F(1.25) / F(512) && r2.lo() == cuda::std::ldexp(lo, -9));
+  assert(scalbn(x, 7) == r1 && scalbln(x, -9L) == r2);
+
+  // Next to the ends of the one-multiplication range, and beyond them
+  assert(ldexp(x, max_exp - 2).hi() == cuda::std::ldexp(F(1.25), max_exp - 2));
+  assert(ldexp(x, max_exp - 2).lo() == cuda::std::ldexp(lo, max_exp - 2));
+  assert(ldexp(MP2(F(0.25)), max_exp).hi() == cuda::std::ldexp(F(1), max_exp - 2));
+  // the smallest exponent that leaves the low limb a normal number
+  assert(ldexp(x, min_exp + digits + 2).hi() == cuda::std::ldexp(F(1.25), min_exp + digits + 2));
+  assert(ldexp(x, min_exp + digits + 2).lo() == cuda::std::ldexp(lo, min_exp + digits + 2));
+  assert(ldexp(ldexp(x, max_exp - 2), -(max_exp + 3)) == ldexp(x, -5));
+
+  // Overflow and underflow, at the first exponent that reaches them and far beyond it
+  assert(is_pos_inf(ldexp(x, max_exp)) && ldexp(x, max_exp).lo() == 0);
+  assert(is_neg_inf(ldexp(-x, max_exp)) && ldexp(-x, max_exp).lo() == 0);
+  assert(is_pos_inf(ldexp(x, INT_MAX)) && ldexp(x, INT_MAX).lo() == 0);
+  assert(is_zero(ldexp(x, INT_MIN)) && is_zero(ldexp(x, 2 * min_exp - 2 * digits)));
+
+  // Zeros keep their sign; infinities and NaN are returned
+  assert(is_pos_zero(ldexp(MP2(F(0)), 5)) && is_neg_zero(ldexp(MP2(-F(0)), -5)));
+  assert(is_neg_zero(ldexp(MP2(-F(0)), INT_MAX)) && is_pos_zero(ldexp(MP2(F(0)), INT_MIN)));
+  assert(is_pos_inf(ldexp(MP2(nl::infinity()), -3)) && is_neg_inf(ldexp(MP2(-nl::infinity()), INT_MIN)));
+  assert(is_nan(ldexp(MP2(nl::quiet_NaN()), 3)) && is_nan(ldexp(MP2(nl::quiet_NaN()), INT_MAX)));
+
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal results: flushed to zero on the device
+  // 3 * 2^(min_exp - digits) is a subnormal number: the scaling down and up again are exact,
+  // and a subnormal result is rounded once, to the nearest multiple of the smallest one
+  MP2 tiny = ldexp(MP2(F(1.5)), min_exp - digits + 1);
+  assert(tiny.hi() == 3 * nl::denorm_min() && tiny.lo() == 0);
+  assert(ldexp(tiny, digits - min_exp - 1) == MP2(F(1.5)));
+  assert(ldexp(MP2(F(1.25)), min_exp - digits).hi() == nl::denorm_min());
+  assert(ldexp(MP2(F(1.75)), min_exp - digits).hi() == 2 * nl::denorm_min());
+  assert(ldexp(ldexp(MP2(F(1.75)), max_exp - 1), min_exp - digits - max_exp + 1).hi() == 2 * nl::denorm_min());
+#endif // !TEST_HAS_CUDA_FAST_MATH
+
+  // frexp: the exponent is that of the pair, the mantissa the pair scaled by it, exactly
+  int e   = 0;
+  MP2 big = ldexp(x, max_exp - 1); // in the top binade
+  MP2 m   = frexp(big, &e);
+  assert(e == max_exp && m.hi() == F(0.625) && m.lo() == cuda::std::ldexp(lo, -1));
+  m = frexp(ldexp(x, min_exp + digits + 2), &e);
+  assert(e == min_exp + digits + 3 && m.hi() == F(0.625) && m.lo() == cuda::std::ldexp(lo, -1));
+  // just below a power of two: the mantissa is next to 1, not next to 1/2
+  m = frexp(MP2(F(4), -cuda::std::ldexp(F(1), -digits)), &e);
+  assert(e == 2 && m.hi() == F(1) && m.lo() == -cuda::std::ldexp(F(1), -digits - 2));
+  m = frexp(MP2(F(0)), &e);
+  assert(e == 0 && is_pos_zero(m));
+  m = frexp(MP2(nl::infinity()), &e);
+  assert(is_pos_inf(m) && m.lo() == 0);
+
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal results: flushed to zero on the device
+  // In the top binade the low limb can scale into the subnormal range, where it is rounded
+  // once: 23/16 of the smallest subnormal number goes to 1 of it. Scaling in two steps that
+  // both round gives 6/4 and then 2.
+  m = frexp(MP2(cuda::std::ldexp(F(1), max_exp - 1), cuda::std::ldexp(F(23), max_exp + min_exp - digits - 4)), &e);
+  assert(e == max_exp && m.hi() == F(0.5) && m.lo() == nl::denorm_min());
+#endif // !TEST_HAS_CUDA_FAST_MATH
+}
+
+// ---- fp64mp2 division next to the ends of the exponent range -------------------
+//
+// On the device the division starts from an approximate reciprocal, which flushes subnormal
+// numbers to zero. A divisor whose reciprocal is subnormal (from 2^1022 on), or within a
+// binade of that (from 2^1021 on), takes the correctly rounded reciprocal instead, and the
+// quotient does not collapse to zero: 64 u^2 allows for the bits the subnormal reciprocal is
+// short of at the low accuracy level. So does the default division of a dividend below 2^-915.
+template <typename MP2>
+TEST_HOST_DEVICE_FUNC void test_division_ends_fp64mp2()
+{
+  constexpr double u2        = 0x1p-106;
+  constexpr double scales[3] = {0x1p+1021, 0x1p+1022, 0x1p+1023}; // both sides of 2^1022, and the top binade
+  for (double scale : scales)
+  {
+    // the dividend is 3/4 of the divisor, exactly
+    MP2 d      = MP2(1.5 * scale, 1.25 * scale * 0x1p-54);
+    MP2 n      = MP2(1.125 * scale, 0.9375 * scale * 0x1p-54);
+    MP2 q      = n / d;
+    double err = (q.hi() - 0.75) + q.lo();
+    assert(cuda::std::fabs(err) <= 64 * u2);
+    // a one-limb divisor: (3/4) (1.5 + 1.25 2^-54) / 1.5 = 3/4 + (5/8) 2^-54
+    q   = n / (1.5 * scale);
+    err = (q.hi() - 0.75) + (q.lo() - 0.625 * 0x1p-54);
+    assert(cuda::std::fabs(err) <= 64 * u2);
+  }
+  MP2 big = MP2(cuda::std::numeric_limits<double>::max());
+  MP2 one = big / big;
+  assert(cuda::std::fabs((one.hi() - 1.0) + one.lo()) <= 64 * u2);
+  // the divisor next below 2^1022: its reciprocal is the normal number next above 2^-1022
+  constexpr double edge = 0x1.fffffffffffffp+1021;
+  MP2 half              = MP2(0.5 * edge) / MP2(edge);
+  assert(cuda::std::fabs((half.hi() - 0.5) + half.lo()) <= 64 * u2);
+  half = MP2(0.5 * edge) / edge;
+  assert(cuda::std::fabs((half.hi() - 0.5) + half.lo()) <= 64 * u2);
+
+  // A dividend next to and in the subnormal range, where the residual that corrects the
+  // approximate reciprocal is rounded away: the quotient keeps the accuracy of a double division.
+  constexpr double tiny[4]    = {0x1.2p-1000, 0x1.2p-1022, 0x1.2p-1040, 0x1.2p-1070};
+  constexpr double tiny_q[4]  = {0x1.8p-461, 0x1.8p-483, 0x1.8p-501, 0x1.8p-531}; // tiny / (1.5 * 2^-540)
+  constexpr double double_ulp = 0x1p-52;
+  for (int i = 0; i < 4; ++i)
+  {
+    MP2 q = MP2(tiny[i]) / MP2(0x1.8p-540, 0x1.4p-594);
+    assert(cuda::std::fabs((q.hi() - tiny_q[i]) + q.lo()) <= 4 * double_ulp * tiny_q[i]);
+    q = MP2(tiny[i]) / 0x1.8p-540;
+    assert(cuda::std::fabs((q.hi() - tiny_q[i]) + q.lo()) <= 4 * double_ulp * tiny_q[i]);
+  }
+  MP2 q              = MP2(2.17e-311) / MP2(0x1.0006568b58a60p-540, 0x1.87f4d72bf86d1p-594);
+  constexpr double r = 2.17e-311 / 0x1.0006568b58a60p-540;
+  assert(cuda::std::fabs((q.hi() - r) + q.lo()) <= 4 * double_ulp * r);
+}
+
 int main(int, char**)
 {
   // force_include.h makes this main __host__ __device__ and runs it twice, on the
@@ -802,6 +1066,12 @@ int main(int, char**)
   test_norm_specials<cuda::fp32mp2_low>();
   test_norm_specials<cuda::fp32mp2_high>();
   test_fdim_fp64mp2();
+  test_fdim_nan_low_limb<cuda::fp32mp2>();
+  test_fdim_nan_low_limb<cuda::fp32mp2_low>();
+  test_fdim_nan_low_limb<cuda::fp32mp2_high>();
+  test_fdim_nan_low_limb<cuda::fp64mp2>();
+  test_fdim_nan_low_limb<cuda::fp64mp2_low>();
+  test_fdim_nan_low_limb<cuda::fp64mp2_high>();
   test_erf_family();
   test_erfc_ends<cuda::fp32mp2>();
   test_erfc_ends<cuda::fp32mp2_low>();
@@ -809,5 +1079,11 @@ int main(int, char**)
   test_loose_zero_high_limb();
   test_llrint_ends();
   test_modf_and_classify();
+  test_ldexp_frexp<cuda::fp32mp2>();
+  test_ldexp_frexp<cuda::fp32mp2_low>();
+  test_ldexp_frexp<cuda::fp64mp2>();
+  test_division_ends_fp64mp2<cuda::fp64mp2>();
+  test_division_ends_fp64mp2<cuda::fp64mp2_low>();
+  test_division_ends_fp64mp2<cuda::fp64mp2_high>();
   return 0;
 }
