@@ -713,6 +713,9 @@ __fpmp2_math_arg_zero_high(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi,
  * far below the low one, and an infinity in the low limb alone. The value of the operand is
  * the same, and the sign of a zero does not matter to a norm.
  *
+ * frexp, ilogb and logb take the exponent from the high limb and read their argument the same
+ * way. Two zero limbs are not exchanged, so a zero keeps its sign.
+ *
  * The fp64mp2 test is on the bits: an FP64 comparison costs as much as an FP64 multiplication
  * on a GPU with a reduced FP64 rate.
  */
@@ -1118,8 +1121,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> expm1(const fpm
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> logb(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_logb(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_norm_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_logb(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1641,8 +1645,9 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
 frexp(const fpmp2<_FpType, _TypeAcc>& __x, int* __nptr) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_frexp(__x.hi(), __x.lo(), &__res_hi, &__res_lo, __nptr);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_norm_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_frexp(__x_hi, __x_lo, &__res_hi, &__res_lo, __nptr);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1660,7 +1665,9 @@ modf(const fpmp2<_FpType, _TypeAcc>& __x, fpmp2<_FpType, _TypeAcc>* __iptr) noex
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int ilogb(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  return ::cuda::__fpmp2_ilogb(__x.hi(), __x.lo());
+  _FpType __x_hi, __x_lo;
+  ::cuda::__fpmp2_norm_arg(__x, &__x_hi, &__x_lo);
+  return ::cuda::__fpmp2_ilogb(__x_hi, __x_lo);
 }
 
 template <typename _FpType, fpmp2_accuracy _TypeAcc>

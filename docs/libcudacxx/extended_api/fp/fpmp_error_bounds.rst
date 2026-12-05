@@ -402,9 +402,10 @@ need no such step: they take the size of the argument and the multiple of their 
 the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``, ``sincos``,
 ``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument with a zero
 high limb for its low limb, as ``atan2`` does for its operands at every level. ``rhypot``,
-``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d`` and the ``fp64mp2`` ``hypot`` read a ``low``
-operand whose low limb is the larger one in magnitude with its limbs exchanged. That covers a
-zero high limb, a high limb far below the low one, and an infinity in the low limb alone.
+``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb`` and the
+``fp64mp2`` ``hypot`` read a ``low`` operand whose low limb is the larger one in magnitude with
+its limbs exchanged. That covers a zero high limb, a high limb far below the low one, and an
+infinity in the low limb alone.
 ``sqrt``, ``rsqrt``, ``cbrt``, ``rcbrt``, the ``fp32mp2`` ``hypot``, ``pow`` and ``fmod`` read the
 high limb alone: renormalize such an argument before the call. Below the
 threshold the domain of a function is decided on the high limb, except for ``acosh``, which
