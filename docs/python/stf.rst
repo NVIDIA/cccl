@@ -176,13 +176,15 @@ task arguments to tensors if you manage the task block yourself.
 
 **Warp** (``cuda.stf._experimental.interop.warp``) -- Warp work enters a task graph as
 ordinary cuda.stf: tasks, scopes, and tokens or logical data for the order between
-tasks. ``warp_task(ctx, *deps)`` opens ``ctx.task(*deps)``, makes the task's CUDA stream
-the current Warp stream (``wp.ScopedStream``) for the block, and yields
-``(stream, arrays)`` where ``arrays`` are ``wp.array`` views of the logical-data
-arguments. ``scope(ctx, launchable=...)`` is ``ctx.graph_scope()`` /
+tasks. ``warp_task(*deps)`` opens a task of the current context (``warp_task(ctx, *deps)``
+names the context), makes the task's CUDA stream the current Warp stream
+(``wp.ScopedStream``) for the block, and yields ``(stream, arrays)`` where ``arrays``
+are ``wp.array`` views of the logical-data arguments (``dtypes=`` gives one Warp type
+per argument where the scalar type of the data is not the one wanted).
+``scope(ctx, launchable=...)`` is ``ctx.graph_scope()`` /
 ``ctx.launchable_graph_scope()``: a flat context for the code inside, one node for its
 parent, ordered by the ``reads`` / ``writes`` it is given. When Warp owns the arrays
-there is no logical data to declare and tokens carry the order: ``token(ctx)``, and
+there is no logical data to declare and tokens carry the order: ``token()``, and
 ``scope_token()``, a token of the current scope that is created the first time it is
 asked for and stays the same until the scope closes. Inside a scope every Warp launch
 belongs to a task: plain Warp code outside one is a **record-time error** (Warp's
@@ -210,13 +212,16 @@ while it is open, and ``warp_task``, ``scope``, ``token`` and ``scope_token`` ca
 without one use it (``current_context()``), so a library takes no context argument.
 Called that way they do nothing when no scope is open (the code is not being recorded)
 and inside a task (the code runs as part of that task): the same library code runs
-unrecorded, or from a caller that wraps the whole call in one task. A library that
+unrecorded, or from a caller that wraps the whole call in one task. With an explicit
+context, a task or a scope opened inside a task of that context raises. A library that
 records its own tasks is called from a scope; its caller gives it a scope of its own
 (``scope(writes=(s,))``) where the library's sequence must not be the caller's.
 
 When the task stream is capturing (graph scopes), the block runs under a Warp external
 capture so Warp's capture-aware paths (allocations, ``capture_if`` / ``capture_while``)
-see the right state; Warp's conditional captures need a capture-*origin* stream, which
+see the right state. This is ``capture="auto"``, the default of ``warp_task``;
+``capture="never"`` issues no Warp capture call and ``capture="always"`` requires a
+capturing stream. Warp's conditional captures need a capture-*origin* stream, which
 task streams of a graph scope are and streams forked inside a Warp-owned capture are
 not. While a scope is open, Warp's device allocator is routed
 (``wp.set_device_allocator``) to the scope's own allocator
@@ -227,11 +232,28 @@ Python-level allocations (``wp.zeros``, ``wp.empty``, array temporaries). Warp's
 capture-time temporaries (radix sort scratch, BVH and hash-grid buffers) bypass the
 device allocator hook in current Warp releases and still allocate on the capturing
 stream, so a scope nested inside another scope records only if its body does not sort or
-rebuild a BVH, until Warp routes those temporaries through the hook as well.
+rebuild a BVH, until Warp routes those temporaries through the hook as well. The
+adapter's allocator declares ``serves_capture_allocations = True`` for a Warp that does;
+released Warp ignores the attribute.
+
+There is nothing to release by hand. The ``Graph`` handle that ``wp.capture_end``
+returns for a captured task wraps STF's own graph: the adapter takes the graph out of
+the handle and keeps the handle, which retains the kernel modules, until the context
+object is collected. The ``wp.Stream`` of a task is unregistered from Warp when the
+task ends, so it must not be kept beyond the block.
+
+To look for a missing dependency, set ``CUDA_STF_WARP_SERIALIZE=1`` in the environment
+of the code that records: every ``read()`` dependency of a ``warp_task`` and every
+``reads`` entry of a ``scope`` is then recorded read-write, so tasks that share a token
+or a logical data run one after the other, in program order. If the results differ
+from those of the normal recording, two tasks that were allowed to overlap depend on
+each other. ``current_task_symbol()`` gives the symbol of the open ``warp_task``, for
+tools that attribute Warp events to the task that recorded them.
+
 ``get_arg_warp(task, index)`` and ``warp_arguments(task)`` convert one or all task
 arguments if you manage the task block yourself, and ``wrap_stream`` returns the
-``wp.Stream`` of a raw task stream, valid until the task ends. See ``tests/stf/interop/test_warp_adapter.py`` for
-complete programs.
+``wp.Stream`` of a raw task stream, valid until the task ends. See
+``tests/stf/interop/test_warp_adapter.py`` for complete programs.
 
 **Numba** (``cuda.stf._experimental.interop.numba``) -- ``numba_task`` opens a task and
 yields ``(numba_arrays, stream)``, where ``stream`` can be passed straight to

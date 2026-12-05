@@ -61,6 +61,17 @@ the ``cudaGraph_t`` out of the handle, and keeps the handle, which retains
 the kernel modules the graph uses, for as long as the context object lives.
 There is nothing to release by hand.
 
+While a scope is open, Warp's device allocator (``wp.set_device_allocator``)
+is the scope's own allocator, ``stackable_context.allocate()``: an allocation
+made under capture is served outside the capture and released when the scope
+is popped, so no allocation node enters the graph (a CUDA child graph cannot
+hold one). Allocations made by Warp's native code under capture (sort, BVH and
+hash-grid temporaries) do not go through that allocator in released Warp.
+
+The ``wp.Stream`` that wraps a task stream (the ``stream`` that
+:func:`warp_task` yields, :func:`wrap_stream`) is unregistered from Warp when
+the task ends: it must not be kept beyond the task.
+
 To look for a missing dependency, set ``CUDA_STF_WARP_SERIALIZE=1`` in the
 environment of the code that records: every ``read()`` dependency of a
 :func:`warp_task` and every ``reads`` entry of a :func:`scope` is then
@@ -573,7 +584,8 @@ def scope(ctx=None, launchable=False, reads=(), writes=(), symbol=None):
 
     While the scope is open, ``ctx`` is the current context
     (:func:`current_context`) and Warp's current stream is the poison stream
-    (see module docstring). Without ``ctx`` the scope is opened on the current
+    (see module docstring), and Warp's device allocator is the scope's.
+    Without ``ctx`` the scope is opened on the current
     context; it is a no-op yielding ``None`` when there is none, and inside a
     task, where the code runs as part of that task.
 
