@@ -36,9 +36,9 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT wide_result
   _Tp __low_;
 
 public:
-  _CCCL_API constexpr wide_result(_Tp __high, _Tp __low) noexcept
-      : __high_(__high)
-      , __low_(__low)
+  _CCCL_API constexpr wide_result(const _Tp __high, const _Tp __low) noexcept
+      : __high_{__high}
+      , __low_{__low}
   {}
 
   [[nodiscard]] _CCCL_API constexpr _Tp high() const noexcept

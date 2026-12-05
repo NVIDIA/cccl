@@ -15,6 +15,7 @@
 #include <cuda/std/numeric>
 #include <cuda/std/type_traits>
 
+#include "clmul_reference.h"
 #include "test_macros.h"
 
 struct widening_clmul_function
@@ -31,16 +32,14 @@ static_assert(!cuda::std::is_invocable_v<widening_clmul_function, float, float>)
 static_assert(!cuda::std::is_invocable_v<widening_clmul_function, unsigned, unsigned long>);
 
 template <class T>
-TEST_FUNC constexpr void check_product(T x, T y, T high, T low)
+TEST_FUNC constexpr void check_product(T x, T y)
 {
   if (!cuda::std::__cccl_default_is_constant_evaluated())
   {
     DoNotOptimize(x);
     DoNotOptimize(y);
   }
-  const auto product = cuda::std::widening_clmul(x, y);
-  assert(product.high() == high);
-  assert(product.low() == low);
+  assert(cuda::std::widening_clmul(x, y) == clmul_reference(x, y));
 }
 
 template <class T>
@@ -52,23 +51,23 @@ TEST_FUNC constexpr void test()
   constexpr T ones        = cuda::std::numeric_limits<T>::max();
   constexpr T highest_bit = T{1} << (cuda::std::numeric_limits<T>::digits - 1);
   constexpr T middle_bit  = T{1} << (cuda::std::numeric_limits<T>::digits / 2);
-  constexpr T alternating = ones / 3; // 0101...0101
 
-  check_product<T>(0, ones, 0, 0);
-  check_product<T>(ones, 1, 0, ones);
-  check_product<T>(0b1011, 0b1101, 0, 0b1111111);
-  check_product<T>(highest_bit, 2, 1, 0);
-  check_product<T>(highest_bit, highest_bit, highest_bit >> 1, 0);
-  check_product<T>(3, ones, 1, 1);
-  check_product<T>(ones, ones, alternating, alternating);
+  check_product<T>(0, ones);
+  check_product<T>(ones, 1);
+  check_product<T>(0b1011, 0b1101);
+  check_product<T>(highest_bit, 2);
+  check_product<T>(highest_bit, highest_bit);
+  check_product<T>(3, ones);
+  check_product<T>(ones, ones);
+  check_product<T>(ones / 3, ones / 5);
 
   // Isolate each cross product, with nonzero bits in both halves of the result.
-  check_product<T>(highest_bit | middle_bit, 3, 1, highest_bit | (middle_bit * 3));
-  check_product<T>(3, highest_bit | middle_bit, 1, highest_bit | (middle_bit * 3));
-  check_product<T>(middle_bit, middle_bit, 1, 0);
+  check_product<T>(highest_bit | middle_bit, 3);
+  check_product<T>(3, highest_bit | middle_bit);
+  check_product<T>(middle_bit, middle_bit);
 
   // Cross terms from the two half-width limbs cancel on both sides of the word boundary.
-  check_product<T>(highest_bit | middle_bit | 3, (middle_bit << 1) | 5, middle_bit, highest_bit | (middle_bit * 3) | 15);
+  check_product<T>(highest_bit | middle_bit | 3, (middle_bit << 1) | 5);
 }
 
 TEST_FUNC constexpr bool test()

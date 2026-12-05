@@ -49,12 +49,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // product counts terms of the polynomial product in separate bit fields. Keep their parity bits.
 // For 16- and 32-bit operands the largest counts are six and eight, fitting in three and four bits.
 template <class _Result, class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Result __clmul_interleaved(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Result __clmul_interleaved(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr int __nbits  = __num_bits_v<_Tp>;
   constexpr int __stride = __nbits == 8 ? 2 : (__nbits == 16 ? 3 : 4);
 
-  using _Word                 = __make_nbit_uint_t<__nbits <= 32 ? 32 : 64>;
+  using _Word _CCCL_NODEBUG   = __make_nbit_uint_t<__nbits <= 32 ? 32 : 64>;
   constexpr auto __mask       = ::cuda::std::bit_repeat(_Result{1}, __stride);
   constexpr auto __input_mask = static_cast<_Word>(__mask);
 
@@ -78,7 +78,8 @@ template <class _Result, class _Tp>
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr wide_result<_Tp> __widening_clmul_impl_generic(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr wide_result<_Tp>
+__widening_clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr int __nbits = __num_bits_v<_Tp>;
 
@@ -91,14 +92,14 @@ template <class _Tp>
   }
   else if constexpr (__nbits <= 32)
   {
-    using _Wide          = __make_nbit_uint_t<2 * __nbits>;
-    const auto __product = ::cuda::std::__clmul_interleaved<_Wide>(__x, __y);
+    using _Wide _CCCL_NODEBUG = __make_nbit_uint_t<2 * __nbits>;
+    const auto __product      = ::cuda::std::__clmul_interleaved<_Wide>(__x, __y);
     return {static_cast<_Tp>(__product >> __nbits), static_cast<_Tp>(__product)};
   }
   else
   {
-    constexpr int __half = __num_bits_v<_Tp> / 2;
-    using _Half          = __make_nbit_uint_t<__half>;
+    constexpr int __half      = __num_bits_v<_Tp> / 2;
+    using _Half _CCCL_NODEBUG = __make_nbit_uint_t<__half>;
 
     const auto __x_lo = static_cast<_Half>(__x);
     const auto __x_hi = static_cast<_Half>(__x >> __half);
@@ -116,13 +117,14 @@ template <class _Tp>
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Tp __clmul_impl_generic(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Tp __clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr auto __nbits = __num_bits_v<_Tp>;
 
   if constexpr (__nbits == 8)
   {
     _Tp __ret = 0;
+    _CCCL_PRAGMA_UNROLL_FULL()
     for (int __i = __nbits - 1; __i >= 0; --__i)
     {
       __ret = static_cast<_Tp>((__ret << 1) ^ (((__y >> __i) & 1) ? __x : 0));
@@ -132,13 +134,13 @@ template <class _Tp>
   else if constexpr (__nbits <= 64)
   {
     // For 64-bit operands, sixteen terms first coincide at bit 60. The carry into bit 64 is discarded.
-    using _Word = __make_nbit_uint_t<__nbits <= 32 ? 32 : 64>;
+    using _Word _CCCL_NODEBUG = __make_nbit_uint_t<__nbits <= 32 ? 32 : 64>;
     return static_cast<_Tp>(::cuda::std::__clmul_interleaved<_Word>(__x, __y));
   }
   else
   {
-    constexpr int __half = __nbits / 2;
-    using _Half          = __make_nbit_uint_t<__half>;
+    constexpr int __half      = __nbits / 2;
+    using _Half _CCCL_NODEBUG = __make_nbit_uint_t<__half>;
 
     const auto __x_lo = static_cast<_Half>(__x);
     const auto __x_hi = static_cast<_Half>(__x >> __half);
@@ -155,8 +157,8 @@ template <class _Tp>
 #endif // !_CCCL_TILE_COMPILATION()
 
 #if __cccl_ptx_isa >= 930 && !_CCCL_TILE_COMPILATION()
-[[nodiscard]]
-_CCCL_CONST _CCCL_DEVICE_API inline uint64_t __clmad64_lo(uint64_t __x, uint64_t __y, uint64_t __a) noexcept
+[[nodiscard]] _CCCL_CONST
+  _CCCL_DEVICE_API inline uint64_t __clmad64_lo(const uint64_t __x, const uint64_t __y, const uint64_t __a) noexcept
 {
   uint64_t __ret;
   asm("clmad.lo.u64 %0, %1, %2, %3;" : "=l"(__ret) : "l"(__x), "l"(__y), "l"(__a));
@@ -164,7 +166,7 @@ _CCCL_CONST _CCCL_DEVICE_API inline uint64_t __clmad64_lo(uint64_t __x, uint64_t
 }
 
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline uint64_t
-__clmad64_hi(uint64_t __x, uint64_t __y, uint64_t __a) noexcept
+__clmad64_hi(const uint64_t __x, const uint64_t __y, const uint64_t __a) noexcept
 {
   uint64_t __ret;
   asm("clmad.hi.u64 %0, %1, %2, %3;" : "=l"(__ret) : "l"(__x), "l"(__y), "l"(__a));
@@ -175,7 +177,7 @@ _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_NVHPC(nodiscard_doesnt_apply)
 
 template <bool _Widen, class _Tp>
-[[nodiscard]] _CCCL_DEVICE_API auto __clmul_impl_sm80(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_DEVICE_API auto __clmul_impl_sm80(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr int __nbits = __num_bits_v<_Tp>;
 
@@ -233,7 +235,7 @@ _CCCL_DIAG_POP
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr wide_result<_Tp> widening_clmul(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr wide_result<_Tp> widening_clmul(const _Tp __x, const _Tp __y) noexcept
 {
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -252,18 +254,18 @@ _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
   constexpr int __nbits = __num_bits_v<_Tp>;
   if constexpr (__nbits <= (_CCCL_HAS_INT128() ? 64 : 32))
   {
-    using _Wide          = __make_nbit_uint_t<2 * __nbits>;
-    const auto __product = _CCCL_BUILTIN_ELEMENTWISE_CLMUL(_Wide{__x}, _Wide{__y});
+    using _Wide _CCCL_NODEBUG = __make_nbit_uint_t<2 * __nbits>;
+    const auto __product      = _CCCL_BUILTIN_ELEMENTWISE_CLMUL(_Wide{__x}, _Wide{__y});
     return {static_cast<_Tp>(__product >> __nbits), static_cast<_Tp>(__product)};
   }
   else
   {
-    constexpr int __half = __nbits / 2;
-    using _Half          = __make_nbit_uint_t<__half>;
-    const _Tp __x_lo     = static_cast<_Half>(__x);
-    const _Tp __y_lo     = static_cast<_Half>(__y);
-    const _Tp __x_hi     = __x >> __half;
-    const _Tp __y_hi     = __y >> __half;
+    constexpr int __half      = __nbits / 2;
+    using _Half _CCCL_NODEBUG = __make_nbit_uint_t<__half>;
+    const _Tp __x_lo          = static_cast<_Half>(__x);
+    const _Tp __y_lo          = static_cast<_Half>(__y);
+    const _Tp __x_hi          = __x >> __half;
+    const _Tp __y_hi          = __y >> __half;
 
     // Each half-width product fits in _Tp, including the mixed product in Karatsuba's identity.
     const auto __ll  = _CCCL_BUILTIN_ELEMENTWISE_CLMUL(__x_lo, __y_lo);
@@ -278,7 +280,7 @@ _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr _Tp clmul(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr _Tp clmul(const _Tp __x, const _Tp __y) noexcept
 {
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
