@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
+#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -18,12 +19,10 @@
 
 #include <cuda/experimental/mgmn/segmented_reduce>
 
-#include <exception>
-#include <future>
-#include <numeric>
 #include <vector>
 
 #include <algorithm_common.h>
+#include <cuda.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 
