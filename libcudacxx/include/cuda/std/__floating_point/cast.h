@@ -26,6 +26,7 @@
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/__type_traits/is_enum.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -1080,63 +1081,14 @@ template <class _To, class _From>
       return static_cast<long double>(__v);
     }
 #  endif // _CCCL_HAS_LONG_DOUBLE()
-#  if _CCCL_HAS_NVFP16()
-    else if constexpr (is_same_v<_To, __half>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP16()
-#  if _CCCL_HAS_NVBF16()
-    else if constexpr (is_same_v<_To, __nv_bfloat16>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVBF16()
-#  if _CCCL_HAS_NVFP8_E4M3()
-    else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E4M3()
-#  if _CCCL_HAS_NVFP8_E5M2()
-    else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E5M2()
-#  if _CCCL_HAS_NVFP8_UE5M3()
-    else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_UE5M3()
-#  if _CCCL_HAS_NVFP8_E8M0()
-    else if constexpr (is_same_v<_To, __nv_fp8_e8m0>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E8M0()
-#  if _CCCL_HAS_NVFP6_E2M3()
-    else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP6_E2M3()
-#  if _CCCL_HAS_NVFP6_E3M2()
-    else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP6_E3M2()
-#  if _CCCL_HAS_NVFP4_E2M1()
-    else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
-    {
-      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __float128>)
     {
       return __v;
+    }
+    else if constexpr (__is_extended_floating_point_v<_To>)
+    {
+      // The types of the CUDA Toolkit have no conversion from __float128, so convert through float
+      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
     }
     else
     {
