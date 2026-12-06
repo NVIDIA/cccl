@@ -363,7 +363,11 @@ void check_scans_across_the_wrap(
         cuda::counting_iterator(cuda::std::int64_t{0}),
         expected_three_segment_ones_sum{first_items, second_items, inclusive});
       const auto d_out = cuda::make_tabulate_output_iterator(make_wrapped_write_op(
-        detail::make_checking_write_op(expected, thrust::raw_pointer_cast(helper.correctness_flags.data())),
+        detail::make_checking_write_op(
+          expected,
+          thrust::raw_pointer_cast(helper.correctness_flags.data()),
+          thrust::raw_pointer_cast(helper.out_of_range_writes.data()),
+          total_items),
         first,
         first_items,
         offset_min,
@@ -592,7 +596,11 @@ try
       cuda::counting_iterator(cuda::std::int64_t{0}),
       expected_back_to_back_ones_sum{cuda::std::int64_t{segment_items}, num_segments - 1});
     const auto d_out = cuda::make_tabulate_output_iterator(make_bounded_write_op(
-      detail::make_checking_write_op(expected, thrust::raw_pointer_cast(helper.correctness_flags.data())),
+      detail::make_checking_write_op(
+        expected,
+        thrust::raw_pointer_cast(helper.correctness_flags.data()),
+        thrust::raw_pointer_cast(helper.out_of_range_writes.data()),
+        total_items),
       first_position,
       total_items,
       thrust::raw_pointer_cast(stray_writes.data())));
