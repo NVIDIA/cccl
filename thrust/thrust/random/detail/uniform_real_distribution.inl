@@ -18,6 +18,7 @@
 #include <thrust/random/uniform_real_distribution.h>
 
 #include <cuda/std/__cmath/lerp.h>
+#include <cuda/std/__cmath/rounding_functions.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 
 THRUST_NAMESPACE_BEGIN
@@ -56,14 +57,24 @@ uniform_real_distribution<RealType>::operator()(UniformRandomNumberGenerator& ur
   // call the urng & map its result to [0,1)
   result_type result = static_cast<result_type>(urng() - (traits::min) ());
 
-  // adding one to the denominator ensures that the interval is half-open at 1.0
+  // adding one to the denominator is meant to keep the interval half-open at 1.0
   // XXX adding 1.0 to a potentially large floating point number seems like a bad idea
   // XXX OTOH adding 1 to what is potentially UINT_MAX also seems like a bad idea
   // XXX we could statically check if 1u + (max - min) is representable and do that, otherwise use the current
   // implementation
   result /= (result_type(1) + static_cast<result_type>((traits::max) () - (traits::min) ()));
 
-  return ::cuda::std::lerp(parm.first, parm.second, result);
+  const result_type value = ::cuda::std::lerp(parm.first, parm.second, result);
+
+  // When result_type has fewer digits than the urng's range (e.g. float with a 31 or 32 bit engine), the conversions
+  // above round, so result can be exactly 1.0 and lerp then returns b. lerp can also round up to b when result is just
+  // below 1.0. Return the largest value below b instead, so the result stays in [a, b).
+  if (parm.first < parm.second && !(value < parm.second))
+  {
+    return ::cuda::std::nextafter(parm.second, parm.first);
+  }
+
+  return value;
 } // end uniform_real::operator()()
 
 template <typename RealType>
