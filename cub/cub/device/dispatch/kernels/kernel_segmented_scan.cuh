@@ -332,7 +332,7 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
     {
-      temp_storage.head_flags[tid * items_per_thread + item] = 0;
+      temp_storage.head_flags[(tid * items_per_thread) + item] = 0;
     }
     if (tid == 0)
     {
@@ -429,7 +429,7 @@ public:
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int item = 0; item < items_per_thread; ++item)
         {
-          const int local_index  = tid * items_per_thread + item;
+          const int local_index  = (tid * items_per_thread) + item;
           const head_flag_t flag = temp_storage.head_flags[local_index];
           // A head at the tile's first item is never flagged.
           heads[item]                          = local_index == 0 ? begins_at_head : flag != 0;
@@ -460,7 +460,7 @@ public:
         for (int item = 0; item < items_per_thread; ++item)
         {
           thread_values[item] =
-            (tid * items_per_thread + item < tile_size) ? static_cast<AccumT>(d_in[indices[item]]) : AccumT{};
+            ((tid * items_per_thread) + item < tile_size) ? static_cast<AccumT>(d_in[indices[item]]) : AccumT{};
         }
       }
       if constexpr (loads_via_smem)
@@ -543,7 +543,7 @@ public:
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int item = 0; item < items_per_thread; ++item)
         {
-          if (tid * items_per_thread + item < tile_size)
+          if ((tid * items_per_thread) + item < tile_size)
           {
             d_out[indices[item]] = thread_values[item];
           }

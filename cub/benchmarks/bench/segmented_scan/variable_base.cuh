@@ -223,7 +223,7 @@ variable_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvb
     return;
   }
   const auto input_elements =
-    static_cast<::cuda::std::int64_t>(elements) + gap_size * static_cast<::cuda::std::int64_t>(num_segments);
+    static_cast<::cuda::std::int64_t>(elements) + (gap_size * static_cast<::cuda::std::int64_t>(num_segments));
   const auto gap = static_cast<OffsetT>(gap_size);
 
   auto& summary = state.add_summary("user/derived/segment_count");

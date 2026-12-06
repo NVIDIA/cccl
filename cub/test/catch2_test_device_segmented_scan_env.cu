@@ -802,7 +802,7 @@ CUB_TEST("Device segmented scan with load balancing scans segments near the offs
   for (int item = 1; item < 64; ++item)
   {
     expected[item] = prefix;
-    prefix += item % 7 + 1;
+    prefix += (item % 7) + 1;
   }
 
   const auto schedule_env = stdexec::env{cub::segmented_scan_load_balancing};
@@ -1043,7 +1043,7 @@ CUB_TEST("Device segmented scan with load balancing treats output begins equal t
     int sum = 0;
     for (int item = h_offsets[segment]; item < h_offsets[segment + 1]; ++item)
     {
-      h_in[item] = item % 7 + 1;
+      h_in[item] = (item % 7) + 1;
       sum += h_in[item];
       expected[item] = sum;
     }
@@ -1180,7 +1180,7 @@ CUB_TEST("Device segmented scan with schedule properties handles segments that a
   c2h::host_vector<offset_t> h_out_begins(num_segments);
   for (::cuda::std::int64_t segment = 0; segment < num_segments; ++segment)
   {
-    h_begins[segment]     = static_cast<offset_t>(3 + (segment * 7) % 40);
+    h_begins[segment]     = static_cast<offset_t>(3 + ((segment * 7) % 40));
     h_ends[segment]       = reversed ? static_cast<offset_t>(h_begins[segment] - 1 - segment % 3) : h_begins[segment];
     h_out_begins[segment] = static_cast<offset_t>((segment * 11) % 60);
   }

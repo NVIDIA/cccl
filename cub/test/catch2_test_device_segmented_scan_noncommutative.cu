@@ -250,10 +250,10 @@ CUB_TEST("Device segmented scan with num_items works with non-commutative operat
   {
     sizes[i] = static_cast<unsigned>(i * 7 % 41);
   }
-  sizes[5]                = 3 * tile_items + 17;
+  sizes[5]                = (3 * tile_items) + 17;
   sizes[13]               = 0;
   sizes[50]               = tile_items + 1;
-  sizes[100]              = 2 * tile_items - 3;
+  sizes[100]              = (2 * tile_items) - 3;
   const auto num_segments = static_cast<::cuda::std::int64_t>(sizes.size());
 
   // Segments in order, with a gap before each in the input and in the output.
@@ -395,16 +395,16 @@ CUB_TEST("Device segmented scan with load balancing works with non-commutative o
   {
     push(i * 7 % 41);
   }
-  push(range_items - num_items % range_items);
+  push(range_items - (num_items % range_items));
   const auto boundary_head = num_items;
-  push(5 * range_items + 17);
+  push((5 * range_items) + 17);
   const size_t reversed_segment = sizes.size();
   push(0);
   for (unsigned i = 0; i < 40; ++i)
   {
     push(i * 11 % 37);
   }
-  push(range_items - num_items % range_items);
+  push(range_items - (num_items % range_items));
   REQUIRE(boundary_head % range_items == 0);
   REQUIRE(num_items % range_items == 0);
   const auto num_segments = static_cast<::cuda::std::int64_t>(sizes.size());

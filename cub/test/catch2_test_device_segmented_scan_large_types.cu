@@ -70,7 +70,7 @@ ValueT filled_value(cuda::std::uint32_t seed, cuda::std::uint32_t step)
   ValueT result;
   for (int word = 0; word < static_cast<int>(sizeof(ValueT) / sizeof(cuda::std::uint32_t)); ++word)
   {
-    const cuda::std::uint32_t mixed = seed * 0x9e3779b1u + static_cast<cuda::std::uint32_t>(word) * step;
+    const cuda::std::uint32_t mixed = (seed * 0x9e3779b1u) + (static_cast<cuda::std::uint32_t>(word) * step);
     result.v[word]                  = mixed ^ (mixed >> 15);
   }
   return result;
@@ -126,13 +126,14 @@ template <typename OffsetT>
 segment_layout<OffsetT>
 make_layout(cuda::std::int64_t target_items, cuda::std::int64_t tile_items, arrangement segment_arrangement)
 {
-  const cuda::std::int64_t pattern[] = {0, 1, tile_items - 1, tile_items, tile_items + 1, 2, 0, 3 * tile_items + 5, 17};
-  constexpr size_t pattern_size      = sizeof(pattern) / sizeof(pattern[0]);
-  constexpr size_t long_segment      = 3;
-  constexpr size_t tile_segment      = 7;
+  const cuda::std::int64_t pattern[] = {
+    0, 1, tile_items - 1, tile_items, tile_items + 1, 2, 0, (3 * tile_items) + 5, 17};
+  constexpr size_t pattern_size = sizeof(pattern) / sizeof(pattern[0]);
+  constexpr size_t long_segment = 3;
+  constexpr size_t tile_segment = 7;
 
   std::vector<cuda::std::int64_t> sizes{5, 0, 1, target_items / 2};
-  cuda::std::int64_t total            = 1 + 5 + target_items / 2;
+  cuda::std::int64_t total            = 1 + 5 + (target_items / 2);
   const cuda::std::int64_t base_total = target_items - 37;
   for (size_t index = 0; total < base_total; ++index)
   {
@@ -167,7 +168,7 @@ make_layout(cuda::std::int64_t target_items, cuda::std::int64_t tile_items, arra
       ends.push_back(begin + size);
     };
     add(begins[long_segment] - 2, tile_items + 7);
-    add(begins[long_segment] + tile_items / 2, 2 * tile_items + 3);
+    add(begins[long_segment] + (tile_items / 2), (2 * tile_items) + 3);
     add(begins[tile_segment], sizes[tile_segment]);
   }
 

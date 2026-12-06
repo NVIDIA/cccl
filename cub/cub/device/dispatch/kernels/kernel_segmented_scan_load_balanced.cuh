@@ -456,7 +456,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(work_index_threads) void device_segmen
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int item = 0; item < work_index_items_per_thread; ++item)
   {
-    const auto segment = tile_begin + item * work_index_threads + static_cast<int>(threadIdx.x);
+    const auto segment = tile_begin + (item * work_index_threads) + static_cast<int>(threadIdx.x);
     const auto index   = static_cast<OffsetT>(segment);
     OffsetT begin{};
     OffsetT end{};
@@ -525,7 +525,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(work_index_threads) void device_segmen
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int item = 0; item < work_index_items_per_thread; ++item)
   {
-    const auto segment = tile_begin + item * work_index_threads + static_cast<int>(threadIdx.x);
+    const auto segment = tile_begin + (item * work_index_threads) + static_cast<int>(threadIdx.x);
     if (segment < segments)
     {
       work_index[segment + 1] = sizes[item].value;
@@ -745,7 +745,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
     {
-      shared_head_flags[static_cast<int>(threadIdx.x) * items_per_thread + item] = 0;
+      shared_head_flags[(static_cast<int>(threadIdx.x) * items_per_thread) + item] = 0;
     }
     if (threadIdx.x == 0)
     {
@@ -953,7 +953,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
     {
-      const int local_index          = static_cast<int>(threadIdx.x) * items_per_thread + item;
+      const int local_index          = (static_cast<int>(threadIdx.x) * items_per_thread) + item;
       head_counts[item]              = shared_head_flags[local_index];
       shared_head_flags[local_index] = 0;
     }
@@ -980,7 +980,7 @@ private:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < items_per_thread; ++item)
       {
-        const int local_index = static_cast<int>(threadIdx.x) * items_per_thread + item;
+        const int local_index = (static_cast<int>(threadIdx.x) * items_per_thread) + item;
         values[item] =
           local_index < valid_items
             ? static_cast<AccumT>(
@@ -1060,7 +1060,7 @@ private:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < items_per_thread; ++item)
       {
-        const int local_index = static_cast<int>(threadIdx.x) * items_per_thread + item;
+        const int local_index = (static_cast<int>(threadIdx.x) * items_per_thread) + item;
         if (local_index < valid_items)
         {
           d_out[position<PositionT>(tile_begin + static_cast<work_t>(local_index), table[entries[item]])] =
@@ -1123,7 +1123,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
     {
-      const int local_index          = static_cast<int>(threadIdx.x) * items_per_thread + item;
+      const int local_index          = (static_cast<int>(threadIdx.x) * items_per_thread) + item;
       const bool is_head             = shared_head_flags[local_index] != 0;
       shared_head_flags[local_index] = 0;
       items[item]                    = flag_value_t{static_cast<int>(is_head), values[item]};
@@ -1171,7 +1171,7 @@ private:
           __syncthreads();
         }
 
-        const int thread_items = valid_items - static_cast<int>(threadIdx.x) * items_per_thread;
+        const int thread_items = valid_items - (static_cast<int>(threadIdx.x) * items_per_thread);
         AccumT partial         = values[0];
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int item = 1; item < items_per_thread; ++item)
@@ -1265,7 +1265,7 @@ private:
 
       // With one tail, the thread holding the tile's last valid item records its inclusive pair for the next tile.
       const int last_thread                = (valid_items - 1) / items_per_thread;
-      [[maybe_unused]] const int last_item = valid_items - 1 - last_thread * items_per_thread;
+      [[maybe_unused]] const int last_item = valid_items - 1 - (last_thread * items_per_thread);
       const bool full_tile                 = valid_items == items_per_tile;
       auto& tails                          = temp_storage.tails.Alias();
       if constexpr (is_inclusive || per_thread_tails)
@@ -1303,7 +1303,7 @@ private:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < items_per_thread; ++item)
       {
-        const int local_index = static_cast<int>(threadIdx.x) * items_per_thread + item;
+        const int local_index = (static_cast<int>(threadIdx.x) * items_per_thread) + item;
         if (local_index < valid_items)
         {
           if constexpr (is_inclusive)
@@ -1445,6 +1445,7 @@ template <typename PolicyGetter,
           bool ForceInclusive,
           typename AddressingT>
 inline constexpr ::cuda::std::size_t load_balanced_kernel_smem_bytes =
+  // NOLINTNEXTLINE(readability-redundant-typename): Clang 22 misidentifies required dependent types.
   sizeof(typename agent_segmented_scan_load_balanced<
          PolicyGetter,
          InputIteratorT,

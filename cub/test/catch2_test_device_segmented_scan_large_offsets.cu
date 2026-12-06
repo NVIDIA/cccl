@@ -49,7 +49,7 @@ struct expected_ones_sum
 
   __host__ __device__ item_t operator()(cuda::std::int64_t index) const
   {
-    return static_cast<item_t>(index % segment_size + 1);
+    return static_cast<item_t>((index % segment_size) + 1);
   }
 };
 
@@ -143,6 +143,7 @@ bounded_write_op<CheckOpT> make_bounded_write_op(
   CheckOpT check_op,
   cuda::std::int64_t first_position,
   cuda::std::int64_t num_positions,
+  // NOLINTNEXTLINE(readability-non-const-parameter)
   unsigned long long* stray_writes)
 {
   return bounded_write_op<CheckOpT>{check_op, first_position, num_positions, stray_writes};
@@ -158,7 +159,7 @@ struct expected_back_to_back_ones_sum
   __host__ __device__ int operator()(cuda::std::int64_t position) const
   {
     const cuda::std::int64_t segment = cuda::std::min(position / segment_items, last_segment);
-    return static_cast<int>(position - segment * segment_items + 1);
+    return static_cast<int>(position - (segment * segment_items) + 1);
   }
 };
 
@@ -208,7 +209,7 @@ void check_outputs_either_side_of_the_wrap(
   const OffsetT* d_begins                  = thrust::raw_pointer_cast(begins.data());
   const OffsetT* d_ends                    = thrust::raw_pointer_cast(ends.data());
   const OffsetT* d_out_begin               = thrust::raw_pointer_cast(out_begin.data());
-  const auto d_in                          = cuda::counting_iterator(int{1});
+  const auto d_in                          = cuda::counting_iterator(1);
 
   c2h::device_vector<int> slots(5);
   c2h::device_vector<unsigned long long> stray_writes(1);
@@ -293,6 +294,7 @@ wrapped_write_op<CheckOpT> make_wrapped_write_op(
   cuda::std::int64_t first_items,
   cuda::std::int64_t second,
   cuda::std::int64_t later_items,
+  // NOLINTNEXTLINE(readability-non-const-parameter)
   unsigned long long* stray_writes)
 {
   return wrapped_write_op<CheckOpT>{check_op, first, first_items, second, later_items, stray_writes};
@@ -522,7 +524,7 @@ try
 
   c2h::device_vector<item_t> d_out(static_cast<size_t>(total_items));
   // Output position 0 is the middle of the buffer, so position -2^31 is its first item.
-  item_t* d_out_ptr = thrust::raw_pointer_cast(d_out.data()) + total_items / 2;
+  item_t* d_out_ptr = thrust::raw_pointer_cast(d_out.data()) + (total_items / 2);
 
   const auto run = [&](const auto& schedule_env) {
     const size_t bytes = schedule_allocation_size<cub::ForceInclusive::No, false>(
@@ -576,7 +578,7 @@ try
       ? cuda::std::int64_t{cuda::std::numeric_limits<cuda::std::int32_t>::min()}
       : cuda::std::int64_t{0};
   const auto output_begin = [](cuda::std::int64_t segment) {
-    return static_cast<test_offset_t>(first_position + segment * cuda::std::int64_t{segment_items});
+    return static_cast<test_offset_t>(first_position + (segment * cuda::std::int64_t{segment_items}));
   };
   const c2h::device_vector<test_offset_t> begins    = {0, 0, 0, 0};
   const c2h::device_vector<test_offset_t> ends      = {segment_items, segment_items, segment_items, segment_items + 1};
@@ -585,7 +587,7 @@ try
   const test_offset_t* d_begins             = thrust::raw_pointer_cast(begins.data());
   const test_offset_t* d_ends               = thrust::raw_pointer_cast(ends.data());
   const test_offset_t* d_out_begin          = thrust::raw_pointer_cast(out_begin.data());
-  const auto d_in                           = cuda::constant_iterator<int>(int{1});
+  const auto d_in                           = cuda::constant_iterator<int>(1);
   constexpr cuda::std::int64_t num_segments = 4;
 
   c2h::device_vector<unsigned long long> stray_writes(1);
@@ -781,7 +783,7 @@ CUB_TEST("Device segmented scan handles a segment ending at the offset maximum",
   const unsigned_offset_t* d_begins                     = thrust::raw_pointer_cast(begins.data());
   const unsigned_offset_t* d_ends                       = thrust::raw_pointer_cast(ends.data());
   const unsigned_offset_t* d_out_begin                  = thrust::raw_pointer_cast(out_begin.data());
-  const auto d_in                                       = cuda::constant_iterator<int>(int{1});
+  const auto d_in                                       = cuda::constant_iterator<int>(1);
   constexpr cuda::std::int64_t num_segments             = 1;
 
   c2h::device_vector<int> d_out(static_cast<size_t>(segment_items + guard_items), guard_value);
@@ -800,7 +802,7 @@ CUB_TEST("Device segmented scan handles a segment ending at the offset maximum",
       num_segments,
       cuda::std::execution::env{expected_allocation_size(bytes), schedule_env});
 
-    const auto expected = cuda::counting_iterator(int{1});
+    const auto expected = cuda::counting_iterator(1);
     REQUIRE(thrust::equal(d_out.cbegin(), d_out.cbegin() + segment_items, expected));
     const auto guard = cuda::constant_iterator<int>(guard_value);
     REQUIRE(thrust::equal(d_out.cbegin() + segment_items, d_out.cend(), guard));
