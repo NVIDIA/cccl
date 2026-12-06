@@ -29,7 +29,6 @@
 #  include <cuda/__memory/address_space.h>
 #  include <cuda/__ptx/ptx_helper_functions.h>
 #  include <cuda/std/__atomic/scopes.h>
-#  include <cuda/std/__floating_point/cuda_fp_types.h>
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/cstdint>
