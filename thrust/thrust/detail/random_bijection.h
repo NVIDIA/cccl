@@ -34,11 +34,13 @@ public:
       , r_mask((std::uint64_t{1} << r_bits) - 1)
       , l_mask((std::uint64_t{1} << l_bits) - 1)
   {
-    thrust::uniform_int_distribution<std::uint32_t> dist; // NOLINT(misc-const-correctness)
+    // NOLINTNEXTLINE(misc-const-correctness)
+    thrust::uniform_int_distribution<std::uint32_t> dist{0, static_cast<std::uint32_t>(l_mask)};
     for (auto& k : key)
     {
       k = dist(g);
     }
+    final_gate = dist(g, decltype(dist)::param_type{0, 1});
   }
 
   _CCCL_HOST_DEVICE_API std::uint64_t size() const
@@ -67,7 +69,8 @@ public:
       R                      = R_prime & r_mask;
     }
     // Combine the left and right sides together to get result
-    return (static_cast<uint64_t>(L) << r_bits) | static_cast<uint64_t>(R);
+    const uint64_t result = (static_cast<uint64_t>(L) << r_bits) | static_cast<uint64_t>(R);
+    return result ^ (final_gate && result < 2);
   }
 
 private:
@@ -84,6 +87,7 @@ private:
   std::uint64_t r_mask;
   std::uint64_t l_mask;
   std::uint32_t key[num_rounds];
+  std::uint32_t final_gate;
 };
 
 //! \brief Adaptor for a bijection to work with any size problem. It achieves this by iterating the bijection until
