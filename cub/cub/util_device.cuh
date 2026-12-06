@@ -22,6 +22,7 @@
 #include <cub/detail/device_count.cuh>
 #include <cub/detail/per_device_attribute_cache.cuh>
 #include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sm_version.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
@@ -54,71 +55,6 @@
 CUB_NAMESPACE_BEGIN
 
 #if !_CCCL_COMPILER(NVRTC)
-struct SmVersionCacheTag
-{};
-
-/**
- * \brief Retrieves the SM version (i.e. compute capability) of \p device (major * 100 + minor * 10)
- */
-CUB_RUNTIME_FUNCTION inline cudaError_t SmVersionUncached(int& sm_version, int device = _CUB::CurrentDevice())
-{
-  cudaError_t error = cudaSuccess;
-  do
-  {
-    int major = 0;
-    int minor = 0;
-    error     = CubDebug(cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
-    if (cudaSuccess != error)
-    {
-      break;
-    }
-
-    error = CubDebug(cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
-    if (cudaSuccess != error)
-    {
-      break;
-    }
-    sm_version = (major * 100) + (minor * 10);
-  } while (false);
-
-  return error;
-}
-
-/**
- * \brief Retrieves the SM version (i.e. compute capability) of \p device (major * 100 + minor * 10).
- *
- * \note This function may cache the result internally.
- * \note This function is thread safe.
- */
-CUB_RUNTIME_FUNCTION inline cudaError_t SmVersion(int& sm_version, int device = _CUB::CurrentDevice())
-{
-  cudaError_t result = cudaErrorUnknown;
-#  if _CCCL_HOSTED()
-  NV_IF_ELSE_TARGET(NV_IS_HOST,
-                    ({
-                      auto const payload = _CUB::GetPerDeviceAttributeCache<SmVersionCacheTag>()(
-                        // If this call fails, then we get the error code back in the payload, which we check with
-                        // `CubDebug` below.
-                        [=](int& pv) {
-                          return _CUB::SmVersionUncached(pv, device);
-                        },
-                        device);
-
-                      if (!CubDebug(payload.error))
-                      {
-                        sm_version = payload.attribute;
-                      };
-
-                      result = payload.error;
-                    }),
-                    (result = _CUB::SmVersionUncached(sm_version, device);));
-#  else // ^^^ _CCCL_HOSTED() ^^^ / vvv !_CCCL_HOSTED() vvv
-  result = _CUB::SmVersionUncached(sm_version, device);
-#  endif // !_CCCL_HOSTED()
-
-  return result;
-}
-
 //! Synchronize the specified \p stream when called in host code. Otherwise, does nothing.
 CUB_RUNTIME_FUNCTION inline cudaError_t SyncStream([[maybe_unused]] cudaStream_t stream)
 {

@@ -15,6 +15,7 @@
 
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sm_version.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
