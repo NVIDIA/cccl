@@ -22,7 +22,6 @@
 #include <cub/device/dispatch/kernels/kernel_for_each.cuh>
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>

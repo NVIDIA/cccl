@@ -31,7 +31,6 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 

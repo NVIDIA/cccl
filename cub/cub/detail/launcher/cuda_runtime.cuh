@@ -19,7 +19,6 @@
 #include <cub/detail/ptx_version.cuh>
 #include <cub/detail/sm_version.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <thrust/system/cuda/detail/core/triple_chevron_launch.h>

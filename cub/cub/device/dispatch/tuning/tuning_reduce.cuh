@@ -23,7 +23,6 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
 

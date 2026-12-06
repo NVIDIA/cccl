@@ -23,7 +23,6 @@
 #include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_math.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_load.cuh>

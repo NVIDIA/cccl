@@ -17,48 +17,19 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/detail/bulk_copy.cuh>
-#include <cub/detail/chained_policy.cuh>
-#include <cub/detail/current_device.cuh>
-#include <cub/detail/detect_cuda_runtime.cuh>
-#include <cub/detail/device_count.cuh>
-#include <cub/detail/has_uva.cuh>
-#include <cub/detail/max_sm_occupancy.cuh>
-#include <cub/detail/per_device_attribute_cache.cuh>
-#include <cub/detail/policy_selector_concept.cuh>
-#include <cub/detail/policy_wrapper.cuh>
-#include <cub/detail/ptx_version.cuh>
-#include <cub/detail/sm_version.cuh>
-#include <cub/detail/sync_stream.cuh>
-#include <cub/util_arch.cuh>
-#include <cub/util_debug.cuh>
-#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
-#include <cub/util_namespace.cuh>
-
-#include <cuda/__cmath/round_up.h>
-#include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__limits/numeric_limits.h>
-#include <cuda/std/__type_traits/type_identity.h>
+#include <cub/detail/bulk_copy.cuh> // IWYU pragma: export
+#include <cub/detail/chained_policy.cuh> // IWYU pragma: export
+#include <cub/detail/current_device.cuh> // IWYU pragma: export
+#include <cub/detail/device_count.cuh> // IWYU pragma: export
+#include <cub/detail/has_uva.cuh> // IWYU pragma: export
+#include <cub/detail/max_sm_occupancy.cuh> // IWYU pragma: export
+#include <cub/detail/per_device_attribute_cache.cuh> // IWYU pragma: export
+#include <cub/detail/policy_selector_concept.cuh> // IWYU pragma: export
+#include <cub/detail/policy_wrapper.cuh> // IWYU pragma: export
+#include <cub/detail/ptx_version.cuh> // IWYU pragma: export
+#include <cub/detail/sm_version.cuh> // IWYU pragma: export
+#include <cub/detail/sync_stream.cuh> // IWYU pragma: export
 
 // for backward compatibility
 #include <cub/util_policy_wrapper_t.cuh> // IWYU pragma: export
 #include <cub/util_temporary_storage.cuh> // IWYU pragma: export
-
-#include <cuda/__device/compute_capability.h>
-#include <cuda/__memory/is_valid_alignment.h>
-#include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/cassert>
-
-#include <nv/target>
-
-#if _CCCL_HAS_CONCEPTS()
-#  include <cuda/std/__concepts/regular.h>
-#  include <cuda/std/__concepts/same_as.h>
-#endif // _CCCL_HAS_CONCEPTS()
-
-CUB_NAMESPACE_BEGIN
-
-CUB_NAMESPACE_END

@@ -20,7 +20,6 @@
 #include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/structural_inplace_vector.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/min_max.h>
