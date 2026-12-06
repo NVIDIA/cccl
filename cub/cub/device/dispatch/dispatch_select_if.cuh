@@ -28,12 +28,14 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
+#include <cub/detail/max_sm_occupancy.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_select_if.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>

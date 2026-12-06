@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/bulk_copy.cuh>
 #include <cub/util_namespace.cuh>
 
 #if __cccl_ptx_isa >= 920
