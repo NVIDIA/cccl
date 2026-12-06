@@ -1894,6 +1894,69 @@ CUB_TEST_CASE("Device segmented inclusive scan init two-phase works with custom 
   }
 }
 
+// Input segments [4, 9), [0, 2) and the empty [3, 3), out of order with gaps; the scan writes only the segments
+CUB_TEST_CASE("Device segmented scan two-phase accepts schedule properties", "[segmented_scan][device]", CUB_SMALL)
+{
+  constexpr int canary                    = -1;
+  const ::cuda::std::int64_t num_segments = 3;
+  const c2h::device_vector<int> d_begins{4, 0, 3};
+  const c2h::device_vector<int> d_ends{9, 2, 3};
+  const int* begins = thrust::raw_pointer_cast(d_begins.data());
+  const int* ends   = thrust::raw_pointer_cast(d_ends.data());
+  const c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1, 2, 4};
+  c2h::device_vector<int> d_out(d_in.size(), canary);
+  const c2h::device_vector<int> inclusive{8, 14, canary, canary, 3, 3, 12, 13, 15, canary};
+  const c2h::device_vector<int> exclusive{100, 108, canary, canary, 100, 103, 103, 112, 113, canary};
+
+  // Explicit capture: gcc 7 can ICE when a generic lambda captures num_segments implicitly
+  const auto run = [&, num_segments](const auto& env) {
+    thrust::fill(c2h::device_policy, d_out.begin(), d_out.end(), canary);
+    run_two_phase(env, [&](void* d_temp_storage, size_t& temp_storage_bytes) {
+      return cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+        d_temp_storage, temp_storage_bytes, d_in.begin(), d_out.begin(), begins, ends, num_segments, env);
+    });
+    REQUIRE(d_out == inclusive);
+
+    thrust::fill(c2h::device_policy, d_out.begin(), d_out.end(), canary);
+    run_two_phase(env, [&](void* d_temp_storage, size_t& temp_storage_bytes) {
+      return cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_in.begin(),
+        d_out.begin(),
+        begins,
+        ends,
+        num_segments,
+        cuda::std::plus<>{},
+        100,
+        env);
+    });
+    REQUIRE(d_out == exclusive);
+  };
+  run(stdexec::env{cub::segmented_scan_load_balancing});
+  run(stdexec::env{cub::segmented_scan_num_items(7), cub::segmented_scan_load_balancing});
+
+  // A size query without load balancing reports less storage than the load-balanced execution needs
+  size_t temp_storage_bytes = 0;
+  REQUIRE(cudaSuccess
+          == cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+            nullptr, temp_storage_bytes, d_in.begin(), d_out.begin(), begins, ends, num_segments, stdexec::env{}));
+  c2h::device_vector<cuda::std::uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
+  thrust::fill(c2h::device_policy, d_out.begin(), d_out.end(), canary);
+  REQUIRE(
+    cudaErrorInvalidValue
+    == cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage_bytes,
+      d_in.begin(),
+      d_out.begin(),
+      begins,
+      ends,
+      num_segments,
+      stdexec::env{cub::segmented_scan_load_balancing}));
+  REQUIRE(d_out == c2h::device_vector<int>(d_in.size(), canary));
+}
+
 #endif // TEST_LAUNCH == 0
 
 // The graph launch appends its own stream argument, which cannot be combined with an environment

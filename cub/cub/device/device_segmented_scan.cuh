@@ -323,6 +323,8 @@ _CCCL_GLOBAL_CONSTANT auto segmented_scan_load_balancing = ::cuda::std::executio
 //!   every negative output position. For a total of 2^32 or more, use 64-bit offsets or pass ``num_items``.
 //! - With either option, each input segment's length (its end offset minus its begin offset) must be representable by
 //!   the offset type.
+//! - With either option, the overloads that take ``d_temp_storage`` must be given the same environment in the size
+//!   query and the execution call, because the required temporary storage depends on these properties.
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_scan_env_api.cu
 //!      :language: c++
