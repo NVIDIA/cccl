@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/bulk_copy.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>

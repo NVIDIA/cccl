@@ -16,6 +16,7 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/bulk_copy.cuh>
 #include <cub/device/dispatch/tuning/structural_inplace_vector.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>

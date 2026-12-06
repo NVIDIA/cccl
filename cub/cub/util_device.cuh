@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/bulk_copy.cuh>
 #include <cub/detail/current_device.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_count.cuh>
@@ -57,48 +58,8 @@
 
 CUB_NAMESPACE_BEGIN
 
-/******************************************************************************
- * Bulk copy helpers
- ******************************************************************************/
 namespace detail
 {
-// This should stay an implementation detail even when below functions become public.
-inline constexpr int bulk_copy_min_align = 16;
-
-// Maximum pending transaction count (bytes) of an mbarrier phase; the same for `.layout::v0` and `.layout::v1`.
-inline constexpr int mbarrier_max_tx_count = (1 << 20) - 1;
-
-//! @brief Returns the alignment needed for the shared memory destination buffer of BlockLoadToShared.
-//! @tparam T
-//!   Value type to be loaded.
-template <typename T>
-_CCCL_HOST_DEVICE_API constexpr int LoadToSharedBufferAlignBytes()
-{
-  return (::cuda::std::max) (int{alignof(T)}, detail::bulk_copy_min_align);
-}
-
-//! @brief Returns the size needed for the shared memory destination buffer of BlockLoadToShared.
-//! @tparam T
-//!   Value type to be loaded.
-//! @tparam GmemAlign
-//!   Guaranteed alignment in bytes of the source range (both begin and end) in global memory
-//! @param[in] num_items
-//!   Size of the source range in global memory
-template <typename T, ::cuda::std::size_t GmemAlign = alignof(T)>
-_CCCL_HOST_DEVICE_API constexpr int LoadToSharedBufferSizeBytes(::cuda::std::size_t num_items)
-{
-  static_assert(::cuda::__is_valid_alignment<T>(GmemAlign));
-  _CCCL_ASSERT(num_items <= ::cuda::std::size_t{(::cuda::std::numeric_limits<int>::max)()},
-               "num_items must fit into an int");
-  const int num_bytes = static_cast<int>(num_items) * int{sizeof(T)};
-  if constexpr (GmemAlign >= static_cast<::cuda::std::size_t>(detail::bulk_copy_min_align))
-  {
-    return num_bytes;
-  }
-  const int extra_space = (num_bytes == 0) ? 0 : detail::bulk_copy_min_align;
-  return ::cuda::round_up(num_bytes, detail::bulk_copy_min_align) + extra_space;
-}
-
 #ifdef CUB_DEFINE_RUNTIME_POLICIES
 // TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
 #  if !_CCCL_HAS_CONCEPTS()
