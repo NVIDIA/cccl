@@ -4,7 +4,12 @@
 // Allow nested NVTX ranges for this algorithm
 // #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
+#include <cub/detail/mdspan_utils.cuh>
+
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/std/mdspan>
 
 // MSVC doesn't support __device__ lambdas
 #if !_CCCL_COMPILER(MSVC)

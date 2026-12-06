@@ -12,11 +12,14 @@
 #include <cuda/devices>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include <vector>
 
 #include <nccl_test_common.h>
+
+#include <c2h/catch2_test_helper.h>
 
 namespace
 {

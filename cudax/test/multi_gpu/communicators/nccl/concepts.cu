@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/functional>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 
 #include <cuda/experimental/mgmn/concepts>
