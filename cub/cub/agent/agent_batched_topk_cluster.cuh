@@ -83,7 +83,6 @@
 #include <cuda/__ptx/instructions/mbarrier_wait.h>
 #include <cuda/__ptx/instructions/red_async.h>
 #include <cuda/__ptx/instructions/st_async.h>
-#include <cuda/atomic>
 #include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
@@ -105,6 +104,7 @@
 #if __cccl_ptx_isa >= 860 && !defined(_CCCL_DISABLE_SEGTOPK_MBARRIER_SYNC)
 #  define _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() 1
 #else // ^^^ mbarrier sync ^^^ / vvv barrier.cluster sync vvv
+#  include <cuda/atomic>
 #  define _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() 0
 #endif // __cccl_ptx_isa >= 860 && !defined(_CCCL_DISABLE_SEGTOPK_MBARRIER_SYNC)
 
