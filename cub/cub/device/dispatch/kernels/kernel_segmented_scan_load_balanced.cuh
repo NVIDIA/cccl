@@ -1275,7 +1275,7 @@ private:
           if (local_begin < valid_items)
           {
             const int thread_items     = valid_items - local_begin;
-            const int thread_last_item = (::cuda::std::min) (thread_items, items_per_thread) - 1;
+            const int thread_last_item = (::cuda::std::min) (thread_items, int{items_per_thread}) - 1;
             tails[threadIdx.x]         = full_tile ? items[items_per_thread - 1] : select_item(items, thread_last_item);
           }
         }
