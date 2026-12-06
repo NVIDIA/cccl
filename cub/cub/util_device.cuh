@@ -20,6 +20,7 @@
 #include <cub/detail/current_device.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_count.cuh>
+#include <cub/detail/has_uva.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
 #include <cub/detail/per_device_attribute_cache.cuh>
 #include <cub/detail/ptx_version.cuh>
@@ -55,33 +56,6 @@
 #endif // _CCCL_HAS_CONCEPTS()
 
 CUB_NAMESPACE_BEGIN
-
-#if !_CCCL_COMPILER(NVRTC)
-namespace detail
-{
-/** \brief Gets whether the current device supports unified addressing */
-CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
-{
-  has_uva           = false;
-  int device        = -1;
-  cudaError_t error = CubDebug(cudaGetDevice(&device));
-  if (cudaSuccess != error)
-  {
-    return error;
-  }
-
-  int uva = 0;
-  error   = CubDebug(cudaDeviceGetAttribute(&uva, cudaDevAttrUnifiedAddressing, device));
-  if (cudaSuccess != error)
-  {
-    return error;
-  }
-  has_uva = uva == 1;
-  return error;
-}
-} // namespace detail
-
-#endif // !_CCCL_COMPILER(NVRTC)
 
 /******************************************************************************
  * Bulk copy helpers
