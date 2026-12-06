@@ -17,6 +17,13 @@
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/tabulate.h>
 
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+
+#  include <cuda/std/__cmath/fma.h>
+#  include <cuda/std/__type_traits/is_same.h>
+#endif // _CCCL_HAS_NVFP16()
+
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__utility/move.h>
@@ -39,6 +46,15 @@ struct compute_sequence_value
     {
       return init + step * static_cast<T>(i);
     }
+#if _CCCL_HAS_NVFP16()
+    else if constexpr (::cuda::std::is_same_v<T, __half>)
+    {
+      // Converting the index to half would overflow at 65520, even for a zero step.
+      // Round the float FMA result to half; the float rounding can affect ties.
+      const float value = ::cuda::std::fma(::__half2float(step), static_cast<float>(i), ::__half2float(init));
+      return ::__float2half_rn(value);
+    }
+#endif // _CCCL_HAS_NVFP16()
     else
     {
       return init + step * i;

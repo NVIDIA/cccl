@@ -27,6 +27,7 @@
 #include <cub/grid/grid_mapping.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/thread/thread_operators.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
@@ -38,6 +39,8 @@
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_assignable.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
 
 CUB_NAMESPACE_BEGIN
@@ -253,6 +256,21 @@ struct AgentReduceImpl
   // Utility
   //---------------------------------------------------------------------
 
+  // Identity reduction may need two conversions: proxy to input value, then input value to accumulator.
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr decltype(auto) scalar_load_op()
+  {
+    using Reference _CCCL_NODEBUG = decltype(d_in[OffsetT{}]);
+    if constexpr (::cuda::std::is_same_v<TransformOp, ::cuda::std::identity>
+                  && !::cuda::std::is_assignable_v<AccumT&, Reference>)
+    {
+      return CastOp<InputT>{};
+    }
+    else
+    {
+      return (transform_op);
+    }
+  }
+
   // Whether the input is aligned with the vector type
   template <typename Iterator, bool AttemptVectorization = ATTEMPT_VECTORIZATION>
   [[nodiscard]] _CCCL_DEVICE_API static bool IsAligned(Iterator d_in) noexcept
@@ -318,7 +336,7 @@ struct AgentReduceImpl
     }
     else
     {
-      _CUB::detail::load_transform_direct_striped<NumThreads>(lane_id, d_in + block_offset, items, transform_op);
+      _CUB::detail::load_transform_direct_striped<NumThreads>(lane_id, d_in + block_offset, items, scalar_load_op());
     }
     // Reduce items within each thread stripe
     thread_aggregate =
@@ -341,7 +359,8 @@ struct AgentReduceImpl
     // Read first item
     if (IsFirstTile && (thread_offset < valid_items))
     {
-      thread_aggregate = transform_op(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
+      thread_aggregate =
+        scalar_load_op()(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
 
