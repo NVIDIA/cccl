@@ -26,6 +26,7 @@
 #include <cub/detail/logging.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/type_size.cuh>
 #include <cub/device/dispatch/tuning/tuning_find.cuh>
 #include <cub/util_arch.cuh>

@@ -15,6 +15,7 @@
 
 #include <thrust/system/cuda/config.h>
 
+#include <cub/detail/sync_stream.cuh>
 #include <cub/util_device.cuh>
 
 #include <cuda/std/__exception/terminate.h>

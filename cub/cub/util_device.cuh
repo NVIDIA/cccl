@@ -23,6 +23,7 @@
 #include <cub/detail/per_device_attribute_cache.cuh>
 #include <cub/detail/ptx_version.cuh>
 #include <cub/detail/sm_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
@@ -55,12 +56,6 @@
 CUB_NAMESPACE_BEGIN
 
 #if !_CCCL_COMPILER(NVRTC)
-//! Synchronize the specified \p stream when called in host code. Otherwise, does nothing.
-CUB_RUNTIME_FUNCTION inline cudaError_t SyncStream([[maybe_unused]] cudaStream_t stream)
-{
-  NV_IF_ELSE_TARGET(NV_IS_HOST, (return CubDebug(cudaStreamSynchronize(stream));), (return cudaErrorNotSupported;))
-}
-
 //! @brief Computes the maximum potential dynamic shared memory size per block for kernel @p kernel_ptr taking into
 //!        account the amount of kernel's static and CUDA Driver's reserved shared memory.
 //!
@@ -109,19 +104,6 @@ MaxPotentialDynamicSmemBytes(int& max_dyn_smem_bytes, KernelPtr kernel_ptr) noex
 
 namespace detail
 {
-//! If CUB_DEBUG_SYNC is defined and this function is called from host code, a sync is performed and the
-//! sync result is returned. Otherwise, does nothing.
-CUB_RUNTIME_FUNCTION inline cudaError_t DebugSyncStream([[maybe_unused]] cudaStream_t stream)
-{
-#  ifdef CUB_DEBUG_SYNC
-  NV_IF_ELSE_TARGET(NV_IS_HOST,
-                    (_CubLog("%s", "Synchronizing...\n"); return _CUB::SyncStream(stream);),
-                    (_CubLog("%s", "WARNING: Skipping CUB debug synchronization in device code"); return cudaSuccess;));
-#  else // ^^^ CUB_DEBUG_SYNC / !CUB_DEBUG_SYNC vvv
-  return cudaSuccess;
-#  endif // ^^^ !CUB_DEBUG_SYNC ^^^
-}
-
 /** \brief Gets whether the current device supports unified addressing */
 CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
 {
