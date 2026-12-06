@@ -23,7 +23,6 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h> // IWYU pragma: keep
 #include <cuda/std/__host_stdlib/iosfwd>
 
 CUB_NAMESPACE_BEGIN
