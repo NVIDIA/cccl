@@ -3,7 +3,7 @@ compile_time:
     - id: public-headers-gcc13
       name: Public headers compile-time bench
       gpu: t4
-      launch_args: "--cuda 13.4 --host gcc13"
+      launch_args: "--cuda 13.5 --host gcc13"
       baseline_ref: origin/main
       preset: all-dev
       targets:
@@ -77,9 +77,9 @@ workflows:
   #   # Use project 'target'.
   #   # args are passed to ci/util/build_and_test_targets.sh. See that script for available options.
   #   - { jobs: ['run_cpu'], project: 'target', ctk: ['12.X', '13.X'], cxx: ['gcc', 'clang', 'msvc'],
-  #       args: '--preset cub-cpp20 --build-targets "cub.cpp20.test.iterator"' }
+  #       args: '--preset cub-cpp20 --build-targets "cub.test.iterator"' }
   #   - { jobs: ['run_gpu'], project: 'target', ctk: ['12.X', '13.X'], cxx: ['gcc', 'clang'], gpu: 'rtxa6000',
-  #       args: '--preset cub-cpp20 --build-targets "cub.cpp20.test.iterator" --ctest-targets "cub.cpp20.test.iterator"' }
+  #       args: '--preset cub-cpp20 --build-targets "cub.test.iterator" --ctest-targets "cub.test.iterator"' }
   #   - { jobs: ['run_cpu'], project: 'target', ctk: ['12.X', '13.X'], cxx: ['gcc', 'clang', 'msvc'],
   #       args: '--preset libcudacxx --lit-precompile-tests "cuda/utility/basic_any.pass.cpp"' }
   #   - { jobs: ['run_gpu'], project: 'target', ctk: ['12.X', '13.X'], cxx: ['gcc', 'clang'], gpu: 't4',
@@ -95,15 +95,10 @@ workflows:
 
   pull_request:
     # Old CTK: Oldest/newest supported host compilers:
-    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'minmax', ctk: '12.0', cxx: ['gcc12', 'clang14',            'msvc2019', 'msvc14.39']}
-    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'minmax', ctk: '12.0', cxx: 'gcc7'}
+    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'minmax', ctk: '12.0', cxx: ['gcc7',  'gcc12',   'clang14',            'msvc2019', 'msvc14.39']}
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'minmax', ctk: '12.X', cxx: ['gcc7',  'gcc14',   'clang14', 'clang19', 'msvc2019', 'msvc2022' ]}
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'minmax', ctk: '13.0', cxx: ['gcc11', 'gcc15',   'clang15', 'clang20', 'msvc2019', 'msvc2022' ]}
-    - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                   std: 'minmax', ctk: '12.0', cxx: ['gcc12', 'clang14',            'msvc2019', 'msvc14.39']}
-    - {jobs: ['build_nolid'],               project: 'cub',                   std: 'minmax', ctk: '12.0', cxx: 'gcc7'}
-    # CTK12.0/GCC7 CUB host-launch builds are memory-heavy with benchmarks enabled; keep this shard below
-    # the 61 GiB linux-amd64-cpu16 runner limit.
-    - {jobs: ['build_lid0'],                project: 'cub',                   std: 'minmax', ctk: '12.0', cxx: 'gcc7', environment: ['PARALLEL_LEVEL=8']}
+    - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                   std: 'minmax', ctk: '12.0', cxx: ['gcc7',  'gcc12',   'clang14',            'msvc2019', 'msvc14.39']}
     - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                   std: 'minmax', ctk: '12.X', cxx: ['gcc7',  'gcc14',   'clang14', 'clang19', 'msvc2019', 'msvc2022' ]}
     - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                   std: 'minmax', ctk: '13.0', cxx: ['gcc11', 'gcc15',   'clang15', 'clang20', 'msvc2019', 'msvc2022' ]}
     # Old CTK: cudax has a different support matrix:
@@ -158,15 +153,19 @@ workflows:
     # libcu++ Codegen FileCheck: PRs use one GCC host compiler per CTK.
     # Suite-specific architectures are added separately.
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.0', cxx: 'gcc12', codegen_target: ['atomics-ptx', 'atomics-sass'], sm: [75, 80, 90]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: 'gcc14', codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: 'gcc14', codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: 'gcc14', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: 'gcc14', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: 'gcc14', codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: 'gcc15', codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: 'gcc15', codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: 'gcc15', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: 'gcc15', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: 'gcc15', codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: 'gcc', codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: 'gcc14', sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: 'gcc15', sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: 'gcc', sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'], project: 'cccl_c_parallel', ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'], project: 'cccl_c_parallel', ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4', 'l4', 'h100']}
@@ -218,12 +217,10 @@ workflows:
     - {jobs: ['test_py_compute_minimal'], project: 'python_tsan', ctk: '13.X', py_version: '3.14t', gpu: 'l4', cxx: 'gcc13'}
     # cuda.cccl.headers: CPU-only (gpu:false), arch-insensitive
     - {jobs: ['test_headers'], project: 'python', ctk: ['12.X', '13.X'], py_version: '3.14', cxx: ['gcc13', 'msvc2022'], py_ctk_mode: ['pinned', 'latest', 'sysctk']}
-    # cuda.coop: installed-wheel host contracts, GPU-free compilation, one
-    # representative runtime lane, and Windows universal-wheel endpoints.
-    - {jobs: ['test_py_coop_host'], project: 'cuda_coop_python', ctk: '13.X', py_version: ['3.10', '3.14'], cxx: 'gcc13'}
-    - {jobs: ['test_py_coop_numba_mlir_compile'], project: 'cuda_coop_python', ctk: '13.X', py_version: '3.14', cxx: 'gcc13'}
-    - {jobs: ['test_py_coop_numba_mlir_runtime'], project: 'cuda_coop_python', ctk: '13.X', py_version: '3.14', gpu: 'l4', cxx: 'gcc13'}
-    - {jobs: ['build'], project: 'cuda_coop_python', ctk: '13.X', py_version: ['3.10', '3.14'], cxx: 'msvc2022'}
+    # Standalone CUTLASS wheels: CPU qualification precedes GPU allocation.
+    - {jobs: ['build_py_coop_cutlass_host'], project: 'cuda_coop_cutlass', ctk: '13.X', py_version: ['3.10', '3.14'], cxx: 'gcc13'}
+    - {jobs: ['build_py_coop_cutlass_windows'], project: 'cuda_coop_cutlass', ctk: '13.X', py_version: '3.12', cxx: 'msvc2022'}
+    - {jobs: ['test_py_coop_cutlass'], project: 'cuda_coop_cutlass', ctk: '13.X', py_version: '3.12', gpu: 'l4', cxx: 'gcc13'}
     # CCCL packaging:
     - {jobs: ['test'], project: 'packaging', ctk: '12.0', cxx: ['gcc10', 'clang14'], gpu: 't4', args: '-min-cmake'}
     - {jobs: ['test'], project: 'packaging', ctk: '12.X', cxx: ['gcc10', 'clang14'], gpu: 't4'}
@@ -287,13 +284,7 @@ workflows:
     - {project: 'cccl_c_parallel', jobs: ['test'], ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: 't4', sm: 'gpu'}
     - {project: 'cccl_c_parallel', jobs: ['test'], ctk: '13.X', cxx: 'gcc13', gpu: 'rtxpro6000', sm: 'gpu'}
     - {project: 'cccl_c_stf',      jobs: ['test'], ctk: '13.X', cxx: 'gcc13',               gpu: 't4', sm: 'gpu'}
-    - {project: 'python', jobs: ['test'], ctk: '13.X', py_version: '3.14', gpu: 'l4', cxx: ['gcc13', 'msvc2022']}
-    - {project: 'python', jobs: ['test_headers'], ctk: '13.X', py_version: '3.14', cxx: ['gcc13', 'msvc2022']}
-    - {project: 'python', jobs: ['test_py_stf'], ctk: '13.X', py_version: '3.14', gpu: 'l4', cxx: 'gcc13'}
-    # Test the installed `cuda-coop` wheel when its dependencies change.
-    - {project: 'cuda_coop_python', jobs: ['test_py_coop_host'], ctk: '13.X', py_version: '3.14', cxx: 'gcc13'}
-    - {project: 'cuda_coop_python', jobs: ['test_py_coop_numba_mlir_compile'], ctk: '13.X', py_version: '3.14', cxx: 'gcc13'}
-    - {project: 'cuda_coop_python', jobs: ['test_py_coop_numba_mlir_runtime'], ctk: '13.X', py_version: '3.14', gpu: 'l4', cxx: 'gcc13'}
+    - {jobs: ['test_py_coop_cutlass_smoke'], project: 'cuda_coop_cutlass', ctk: '13.X', py_version: '3.12', gpu: 'l4', cxx: 'gcc13'}
     # Packaging / install
     - {project: 'packaging', jobs: ['test'], ctk: '13.X', cxx: ['gcc', 'clang'], gpu: 't4', sm: 'gpu'}
     - {project: 'packaging', jobs: ['test'], args: '-min-cmake', gpu: 't4', sm: 'gpu'}
@@ -302,9 +293,6 @@ workflows:
     - {project: 'nvbench_helper', jobs: ['test'], ctk: '13.X', cxx: ['gcc', 'clang'], gpu: 't4'}
     # c.parallel v2 (HostJIT-based).
     - {jobs: ['test'], project: 'cccl_c_parallel_v2', ctk: '13.X', cxx: 'gcc13', gpu: 't4'}
-    - {jobs: ['test'], project: 'cccl_c_parallel_v2', ctk: '13.X', cxx: 'msvc', gpu: 'l4'}
-    # Python against c.parallel v2 (HostJIT-based)
-    - {jobs: ['test'], project: 'python_v2', ctk: '13.X', py_version: '3.14', gpu: 'l4', cxx: 'gcc13'}
 
   nightly:
     # CTK 12.0 full matrix build: default projects
@@ -344,6 +332,8 @@ workflows:
     - {jobs: ['build'], project: 'cudax', std: 'all', ctk: '13.X', cxx: ['msvc2022', 'msvc2026']}
     # CTK '13.X' full matrix build with tile support: cudax
     - {jobs: ['build'], project: 'cudax', ctk: '13.X', std: 'all', cxx: ['gcc', 'clang', 'msvc'], args: '-enable-tile'}
+    # Compile-time trace of every nvcc compile:
+    - {jobs: ['build'], project: ['libcudacxx', 'cub', 'thrust', 'cudax'], ctk: '13.X', std: 'max', cxx: 'gcc', args: '-trace'}
     # CTK 12.X testing:
     - {jobs: ['test'], project: 'libcudacxx', ctk: '12.X', std: 'max', cxx: ['gcc14', 'clang19', 'msvc2022'], gpu: 't4'}
     - {jobs: ['test'], project: 'cub',        ctk: '12.X', std: 'max', cxx: ['gcc14', 'clang19', 'msvc2022'], gpu: 'rtxa6000'}
@@ -382,15 +372,19 @@ workflows:
     # libcu++ Codegen FileCheck: nightly covers the GCC and Clang host compilers
     # supported by each CTK. Suite-specific architectures are added separately.
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.0', cxx: ['gcc12', 'clang14'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: [75, 80, 90]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang'], codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: ['gcc', 'clang'], sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['rtx2080', 'l4', 'h100']}
@@ -441,13 +435,6 @@ workflows:
     - {jobs: ['test_py_compute_minimal'], project: 'python', ctk: ['12.0', '12.X', '13.0', '13.X'], py_version: '3.14t', gpu: 'l4', cxx: ['gcc13', 'msvc2022'], py_ctk_mode: 'sysctk'}
     # cuda.cccl.headers (CPU-only): all CTK x source x OS, py endpoints 3.10 + 3.14
     - {jobs: ['test_headers'], project: 'python', ctk: ['12.0', '12.X', '13.0', '13.X'], py_version: ['3.10', '3.14'], cxx: ['gcc13', 'msvc2022'], py_ctk_mode: ['pinned', 'latest', 'sysctk']}
-    # cuda.coop: run the older supported CUDA major in `nightly`. The CUDA 13
-    # compiler/runtime counterparts run in `pull_request`, while the pure wheel
-    # is checked at both Python endpoints on Linux and Windows in both.
-    - {jobs: ['test_py_coop_host'], project: 'cuda_coop_python', ctk: '13.X', py_version: ['3.10', '3.14'], cxx: 'gcc13'}
-    - {jobs: ['test_py_coop_numba_mlir_compile'], project: 'cuda_coop_python', ctk: '12.X', py_version: '3.14', cxx: 'gcc13'}
-    - {jobs: ['test_py_coop_numba_mlir_runtime'], project: 'cuda_coop_python', ctk: '12.X', py_version: '3.14', gpu: 'l4', cxx: 'gcc13'}
-    - {jobs: ['build'], project: 'cuda_coop_python', ctk: '13.X', py_version: ['3.10', '3.14'], cxx: 'msvc2022'}
     # CCCL packaging:
     - {jobs: ['test'], project: 'packaging', ctk: '12.0', cxx: ['gcc10', 'clang14'], gpu: 't4', args: '-min-cmake'}
     - {jobs: ['test'], project: 'packaging', ctk: '12.X', cxx: ['gcc10', 'clang14'], gpu: 'rtx2080'}
@@ -536,15 +523,19 @@ workflows:
     # libcu++ Codegen FileCheck: weekly covers the GCC and Clang host compilers
     # supported by each CTK. Suite-specific architectures are added separately.
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.0', cxx: ['gcc12', 'clang14'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: [75, 80, 90]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], codegen_target: 'simd-sass', sm: [103, '120f']}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
-    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass'], sm: 75}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx', 'simd-ptx', 'simd-sass'], sm: [80, 90, 100, 120]}
+    - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: ['atomics-ptx', 'atomics-sass', 'cmath-ptx'], sm: 75}
     - {jobs: ['codegen_filecheck'], project: 'libcudacxx', std: 'max', cxx: ['gcc', 'clang21'], codegen_target: 'simd-sass', sm: [103, '120f']}
+    # cudax random engine SASS checks.
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '12.X', cxx: ['gcc14', 'clang19'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', ctk: '13.0', cxx: ['gcc15', 'clang20'], sm: [80, 90, 100, 120]}
+    - {jobs: ['random_sass'], project: 'cudax', std: 'max', cxx: ['gcc', 'clang21'], sm: [80, 90, 100, 120]}
     # c.parallel -- pinned to gcc13 / msvc2022 to match python
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '12.X', cxx: ['gcc13', 'msvc2022'], gpu: ['t4']}
     - {jobs: ['test'],  project: ['cccl_c_parallel'], ctk: '13.X', cxx: ['gcc13', 'msvc2022'], gpu: ['rtx2080', 'l4', 'h100']}
@@ -578,6 +569,7 @@ workflows:
     - {jobs: ['test_py_compute_minimal'], project: 'python', ctk: ['12.0', '12.X', '13.0', '13.X'], py_version: '3.14t', gpu: 'l4', cxx: ['gcc13', 'msvc2022'], py_ctk_mode: 'sysctk'}
     # cuda.cccl.headers (CPU-only): all CTK x source x OS, py endpoints 3.10 + 3.14
     - {jobs: ['test_headers'], project: 'python', ctk: ['12.0', '12.X', '13.0', '13.X'], py_version: ['3.10', '3.14'], cxx: ['gcc13', 'msvc2022'], py_ctk_mode: ['pinned', 'latest', 'sysctk']}
+    - {jobs: ['test_py_coop_cutlass_full'], project: 'cuda_coop_cutlass', ctk: '13.X', py_version: '3.12', gpu: ['l4', 'h100'], cxx: 'gcc13'}
     # CCCL packaging:
     - {jobs: ['test'], project: 'packaging', ctk: '12.0', cxx: ['gcc10', 'clang14'], gpu: 't4', args: '-min-cmake'}
     - {jobs: ['test'], project: 'packaging', ctk: '12.X', cxx: ['gcc10', 'clang14'], gpu: 'rtx2080'}
@@ -611,8 +603,7 @@ workflows:
     # deliberately absent (like the TSan lanes below): the experimental
     # cuda-stf wheel must not be published, and the combined STF producer's
     # cuda_cccl wheel would collide with the release one in dist/. STF
-    # coverage lives in the pull_request/nightly/weekly workflows. cuda.coop
-    # is also absent until cuda-coop has a registered release target.
+    # coverage lives in the pull_request/nightly/weekly workflows.
     - {jobs: ['test'], project: 'python', ctk: ['12.0', '12.X', '13.0', '13.X'], py_version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.14t'], gpu: 'l4', cxx: 'gcc13'}
     - {jobs: ['test'], project: 'python', ctk: ['12.X', '13.0', '13.X'], py_version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.14t'], gpu: 'l4', cxx: 'msvc2022'}
     # Windows + CTK 12.0: compute only, no examples (NVBug 6706273; see the nightly comment).
@@ -657,7 +648,7 @@ workflows:
 
 
 # The version of the devcontainer images to use from https://hub.docker.com/r/rapidsai/devcontainers
-devcontainer_version: '26.12'
+devcontainer_version: '27.02'
 
 # Devcontainer image configuration.
 #
@@ -682,10 +673,11 @@ devcontainer_image_includes_version: true
 # CPU-only and GPU jobs. They support {placeholder} substitution.
 #
 # CPU template variables:
-#   {os}   - 'linux' or 'windows'
-#   {cpu}  - 'amd64' or 'arm64'
+#   {os}          - 'linux' or 'windows'
+#   {cpu}         - 'amd64' or 'arm64'
+#   {runner_size} - The CPU runner size from `runner_sizes` (e.g. 'cpu16')
 #
-# GPU template variables (in addition to the CPU variables):
+# GPU template variables (in addition to {os} and {cpu}):
 #   {gpu_id}      - The GPU identifier (the key in `gpus`, or `runner_id` if set)
 #   {gpu_runner}  - The base runner name from the `gpus` map (e.g. 't4-latest')
 #   {gpu_count}   - Number of GPUs on the runner (e.g. 1 or 2). Authoritative for
@@ -693,10 +685,10 @@ devcontainer_image_includes_version: true
 #   {gpu_name}    - The GPU display name (e.g. 'T4', 'H100 2-GPU')
 #   {gpu_testing} - '-testing' if the GPU is in a testing pool, '' otherwise
 #
-# Default cpu: '{os}-{cpu}-cpu16'
+# Default cpu: '{os}-{cpu}-{runner_size}'
 # Default gpu: '{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}'
 runner_labels:
-  cpu: '{os}-{cpu}-cpu16'
+  cpu: '{os}-{cpu}-{runner_size}'
   gpu: '{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}'
 
 # Compiler versions used for the cuda99.X internal builds:
@@ -718,7 +710,7 @@ ctk_versions:
   '13.0': { stds: [17, 20] }
   '13.2': { stds: [17, 20], alias: ['nvhpc-prev']}
   '13.3': { stds: [17, 20, 23], alias: ['nvhpc']}
-  '13.4': { stds: [17, 20, 23], alias: ['13.X'] }
+  '13.5': { stds: [17, 20, 23], alias: ['13.X'] }
 
 device_compilers:
   nvcc: # Version / stds are taken from CTK
@@ -772,7 +764,7 @@ host_compilers:
       '14.29': { stds: [17,   ], alias: '2019' }
       '14.39': { stds: [17, 20] } # CTK 12.0 doesn't recognize >14.39 as MSVC 2022.
       '14.44': { stds: [17, 20], alias: '2022' }
-      '14.50': { stds: [17, 20], alias: '2026' }
+      '14.52': { stds: [17, 20], alias: '2026' }
 
   nvhpc:
     name: 'NVHPC'
@@ -792,6 +784,7 @@ host_compilers:
 #   - These jobs are automatically added if needed:
 #     - Eg. "jobs: ['test']" in the workflow def will also create the required 'build' jobs.
 # - gpu: Whether the job requires a GPU runner. Default is false.
+# - runner_size: CPU runner size from `runner_sizes`, used when `gpu` is false. Default is 'cpu16'.
 # - ext: Devcontainer extensions [cuda, tidy]. Defaults to the project's ext; [] disables extensions.
 # - invoke:
 #   - Map the job type to the script invocation spec:
@@ -808,7 +801,7 @@ host_compilers:
 
 jobs:
   # General:
-  build:        { gpu: false }
+  build:        { gpu: false, runner_size: 'cpu32' }
   test:         { gpu: true, needs: 'build' }
   install:      { gpu: false }
 
@@ -821,11 +814,14 @@ jobs:
   verify_codegen: { gpu: false, name: 'VerifyCodegen' }
   codegen_filecheck: { gpu: false, name: 'libcu++ Codegen FileCheck' }
 
+  # cudax:
+  random_sass: { gpu: false, name: 'Random SASS FileCheck', invoke: { prefix: 'build', args: '-cmake-options "-Dcudax_RANDOM_CODEGEN_ONLY=ON -DCCCL_ENABLE_CUDA_SMOKE_TESTS=OFF"' } }
+
   # CUB:
-  build_nolid: { name: 'BuildNoLaunch',     gpu: false, invoke: { prefix: 'build', args: '-no-lid'} }
-  build_lid0:  { name: 'BuildHostLaunch',   gpu: false, invoke: { prefix: 'build', args: '-lid0'} }
-  build_lid1:  { name: 'BuildDeviceLaunch', gpu: false, invoke: { prefix: 'build', args: '-lid1'} }
-  build_lid2:  { name: 'BuildGraphCapture', gpu: false, invoke: { prefix: 'build', args: '-lid2'} }
+  build_nolid: { name: 'BuildNoLaunch',     gpu: false, runner_size: 'cpu32', invoke: { prefix: 'build', args: '-no-lid'} }
+  build_lid0:  { name: 'BuildHostLaunch',   gpu: false, runner_size: 'cpu32', invoke: { prefix: 'build', args: '-lid0'} }
+  build_lid1:  { name: 'BuildDeviceLaunch', gpu: false, runner_size: 'cpu32', invoke: { prefix: 'build', args: '-lid1'} }
+  build_lid2:  { name: 'BuildGraphCapture', gpu: false, runner_size: 'cpu32', invoke: { prefix: 'build', args: '-lid2'} }
   # NoLid -> The string `lid_X` doesn't appear in the test name. Mostly warp/block tests, old device tests, and examples.
   test_nolid: { name: 'TestNoLaunch',      gpu: true, needs: 'build_nolid', invoke: { prefix: 'test', args: '-no-lid --test-par 8'} }
   # CUB uses `lid` to indicate launch strategies: whether CUB algorithms are:
@@ -860,9 +856,14 @@ jobs:
   test_py_compute_minimal: { name: "Test cuda.compute minimal", gpu: true, needs: 'build_py_wheel', force_producer_ctk: "pybuild", invoke: { prefix: 'test_cuda_compute_minimal'} }
   test_py_examples: { name: "Test cuda.cccl.examples",     gpu: true,  needs: 'build_py_wheel', force_producer_ctk: "pybuild", invoke: { prefix: 'test_cuda_cccl_examples'} }
   test_py_stf:      { name: "Test cuda.stf._experimental", gpu: true,  needs: 'build_py_stf_wheel', force_producer_ctk: "pybuild", invoke: { prefix: 'test_cuda_stf'} }
-  test_py_coop_host: { name: "Test cuda.coop (host)", gpu: false, needs: 'build', force_producer_ctk: "pybuild", invoke: { prefix: 'test', args: '-stage contracts'} }
-  test_py_coop_numba_mlir_compile: { name: "Compile cuda.coop Numba-CUDA-MLIR (GPU hidden)", gpu: false, needs: 'build', force_producer_ctk: "pybuild", invoke: { prefix: 'test', args: '-stage numba-mlir-compile'} }
-  test_py_coop_numba_mlir_runtime: { name: "Test cuda.coop Numba-CUDA-MLIR (L4)", gpu: true, needs: 'build', force_producer_ctk: "pybuild", invoke: { prefix: 'test', args: '-stage numba-mlir-runtime'} }
+
+  # The GPU tests consume the wheel qualified by the CPU compiler checks.
+  build_py_coop_cutlass_host:    { name: "Build cuda.coop.cutlass", gpu: false, invoke: { prefix: 'test', args: '-stage host'} }
+  build_py_coop_cutlass_windows: { name: "Build cuda.coop.cutlass", gpu: false, invoke: { prefix: 'build'} }
+  build_py_coop_cutlass_wheel:   { name: "Build cuda.coop.cutlass", gpu: false, invoke: { prefix: 'test', args: '-stage compile'} }
+  test_py_coop_cutlass:       { name: "Test cuda.coop.cutlass",       gpu: true, needs: 'build_py_coop_cutlass_wheel', invoke: { prefix: 'test', args: '-stage runtime -suite pr'} }
+  test_py_coop_cutlass_smoke: { name: "Test cuda.coop.cutlass smoke", gpu: true, needs: 'build_py_coop_cutlass_wheel', invoke: { prefix: 'test', args: '-stage runtime -suite smoke'} }
+  test_py_coop_cutlass_full:  { name: "Test cuda.coop.cutlass full",  gpu: true, needs: 'build_py_coop_cutlass_wheel', invoke: { prefix: 'test', args: '-stage runtime'} }
 
   # Run jobs for 'target' project (ci/util/build_and_test_targets.sh):
   run_cpu: { gpu: false }
@@ -872,9 +873,11 @@ jobs:
   dc:     { gpu: false }
   dc_ext: { gpu: false, ext: [cuda] }
 
+# FileCheck suites for `codegen_filecheck` jobs. A target's `runner_size` overrides the job's.
 codegen_targets:
   atomics-ptx: { name: 'Atomics PTX', cmake_target: 'libcudacxx.test.atomics.ptx' }
-  atomics-sass: { name: 'Atomics SASS', cmake_target: 'libcudacxx.test.atomics.sass' }
+  atomics-sass: { name: 'Atomics SASS', cmake_target: 'libcudacxx.test.atomics.sass', runner_size: 'cpu32' }
+  cmath-ptx: { name: 'cmath PTX', cmake_target: 'libcudacxx.test.cmath.ptx' }
   simd-ptx: { name: 'SIMD PTX', cmake_target: 'libcudacxx.test.simd.ptx' }
   simd-sass: { name: 'SIMD SASS', cmake_target: 'libcudacxx.test.simd.sass' }
 
@@ -946,8 +949,8 @@ projects:
     job_map:
       build: ['build_py_wheel']
       test:  ['test_py_compute_minimal']
-  cuda_coop_python:
-    name: "Python (cuda.coop)"
+  cuda_coop_cutlass:
+    name: "Python (cuda.coop.cutlass)"
   cccl_c_parallel:
     name: 'CCCL C Parallel'
     stds: [20]
@@ -974,8 +977,8 @@ projects:
   # Use the override workflow and supply arguments via the `args` tag.
   # Example:
   #   override:
-  #     - { jobs: ['run'], project: 'target', ctk: ['12.X', '13.X'], cxx: 'gcc', gpu: 't4',
-  #         args: '--preset cub-cpp20 --build-targets "cub.cpp20.test.iterator" --ctest-targets "cub.cpp20.test.iterator"' }
+  #     - { jobs: ['run_gpu'], project: 'target', ctk: ['12.X', '13.X'], cxx: 'gcc', gpu: 't4',
+  #         args: '--preset cub-cpp20 --build-targets "cub.test.iterator" --ctest-targets "cub.test.iterator"' }
   target:
     name: 'Target'
     stds: [17, 20, 23]
@@ -986,6 +989,9 @@ projects:
     name: 'clang-tidy'
     stds: [17]
     ext: [tidy]
+
+# CPU runner sizes: `cpuN` has N cores and 4 GiB of memory per core; `cpuNm` has 8 GiB per core.
+runner_sizes: ['cpu4', 'cpu8', 'cpu16', 'cpu32', 'cpu4m', 'cpu8m', 'cpu16m', 'cpu32m']
 
 # name -> Display name for generated job labels.
 # runner -> GPU/driver/count segment of the GHA runner label.

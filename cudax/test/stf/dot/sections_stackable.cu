@@ -15,6 +15,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef> // IWYU pragma: keep
+
 using namespace cuda::experimental::stf;
 
 int main()

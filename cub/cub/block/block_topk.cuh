@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,6 +16,7 @@
 #include <cub/block/specializations/block_topk_air.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/util_namespace.cuh>
 
 CUB_NAMESPACE_BEGIN
 
@@ -25,7 +26,6 @@ namespace detail
 template <typename KeyT, int BlockDimX, int ItemsPerThread, typename ValueT = NullType>
 class block_topk
 {
-private:
   using internal_block_topk_t = block_topk_air<KeyT, BlockDimX, ItemsPerThread, ValueT>;
 
 public:

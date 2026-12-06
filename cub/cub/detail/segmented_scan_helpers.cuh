@@ -3,15 +3,17 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -39,7 +41,7 @@ template <typename ToT>
 struct initial_value_converter
 {
   template <typename FromT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE static constexpr ToT cast(FromT v) noexcept
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static constexpr ToT cast(FromT v) noexcept
   {
     return static_cast<ToT>(v);
   }
@@ -49,7 +51,7 @@ template <typename ToValueT, typename ToFlagT>
 struct initial_value_converter<augmented_value_t<ToValueT, ToFlagT>>
 {
   template <typename FromValueT, typename FromFlagT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE static constexpr augmented_value_t<ToValueT, ToFlagT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static constexpr augmented_value_t<ToValueT, ToFlagT>
   cast(augmented_value_t<FromValueT, FromFlagT> fv) noexcept
   {
     return {static_cast<ToValueT>(fv.value), static_cast<ToFlagT>(fv.flag)};
@@ -57,7 +59,7 @@ struct initial_value_converter<augmented_value_t<ToValueT, ToFlagT>>
 };
 
 template <typename ToT, typename FromT>
-_CCCL_DEVICE _CCCL_FORCEINLINE constexpr ToT convert_initial_value(FromT v) noexcept
+_CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr ToT convert_initial_value(FromT v) noexcept
 {
   return initial_value_converter<ToT>::cast(v);
 }
@@ -68,7 +70,7 @@ struct schwarz_scan_op
   using fv_t = augmented_value_t<ValueT, FlagT>;
   mutable BinaryOpT scan_op;
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE fv_t operator()(fv_t o1, fv_t o2) const
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE fv_t operator()(fv_t o1, fv_t o2) const
   {
     if (o2.flag)
     {
@@ -83,7 +85,7 @@ struct schwarz_scan_op
 template <typename V, typename F = bool>
 struct packer
 {
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
   {
     return augmented_value_t<V, F>{v, f};
   }
@@ -95,7 +97,7 @@ struct packer_iv
   mutable ScanOp op;
   V init_v;
 
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
   {
     V res = v;
     if (f)
@@ -111,9 +113,9 @@ struct projector_iv
 {
   V init_v;
 
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr auto operator()(V v, F f) const
   {
-    return (f) ? init_v : v;
+    return f ? init_v : v;
   }
 };
 
@@ -123,12 +125,12 @@ struct worker_prefix_callback_t
   PrefixT& m_exclusive_prefix;
   BinaryOpT m_scan_op;
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE worker_prefix_callback_t(PrefixT& prefix, BinaryOpT& op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE worker_prefix_callback_t(PrefixT& prefix, BinaryOpT& op)
       : m_exclusive_prefix(prefix)
       , m_scan_op(op)
   {}
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE PrefixT operator()(PrefixT block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE PrefixT operator()(PrefixT block_aggregate)
   {
     const PrefixT previous_prefix = m_exclusive_prefix;
     m_exclusive_prefix            = m_scan_op(m_exclusive_prefix, block_aggregate);

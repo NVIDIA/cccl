@@ -8,13 +8,23 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_rle.cuh>
+#include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
 #include <cub/device/dispatch/dispatch_rle.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/functional>
 
+#include <cstddef>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 using namespace cub;
 
@@ -55,27 +65,31 @@ CUB_TEST("DeviceRleDispatch::Dispatch: custom policy hub", "[device][run_length_
   using dispatch_t   = DeviceRleDispatch<input_t*, offset_t*, length_t*, offset_t*, equal_t, offset_t, policy_hub_t>;
 
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    thrust::raw_pointer_cast(d_in.data()),
-    thrust::raw_pointer_cast(d_offsets.data()),
-    thrust::raw_pointer_cast(d_lengths.data()),
-    thrust::raw_pointer_cast(d_num_runs.data()),
-    equal_t{},
-    num_items,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_offsets.data()),
+      thrust::raw_pointer_cast(d_lengths.data()),
+      thrust::raw_pointer_cast(d_num_runs.data()),
+      equal_t{},
+      num_items,
+      /* stream */ nullptr));
   c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    thrust::raw_pointer_cast(d_in.data()),
-    thrust::raw_pointer_cast(d_offsets.data()),
-    thrust::raw_pointer_cast(d_lengths.data()),
-    thrust::raw_pointer_cast(d_num_runs.data()),
-    equal_t{},
-    num_items,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_offsets.data()),
+      thrust::raw_pointer_cast(d_lengths.data()),
+      thrust::raw_pointer_cast(d_num_runs.data()),
+      equal_t{},
+      num_items,
+      /* stream */ nullptr));
 
   const offset_t num_runs = d_num_runs[0];
   CHECK(num_runs == static_cast<offset_t>(expected_offsets.size()));

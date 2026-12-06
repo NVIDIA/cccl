@@ -15,6 +15,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <tuple>
+
 using namespace cuda::experimental::stf;
 
 __host__ __device__ double x0(size_t i, size_t j)
@@ -48,7 +52,7 @@ int main()
     {
       for (size_t jj = 0; jj < 2; jj++)
       {
-        sy(i, j) += sx(2 * i + ii, 2 * j + jj);
+        sy(i, j) += sx((2 * i) + ii, (2 * j) + jj);
       }
     }
   };

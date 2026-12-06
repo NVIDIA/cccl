@@ -9,21 +9,26 @@
 #include <thrust/functional.h>
 #include <thrust/memory.h>
 #include <thrust/random.h>
+#include <thrust/random/uniform_int_distribution.h>
 #include <thrust/shuffle.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/cmath>
 #include <cuda/iterator>
+#include <cuda/std/algorithm>
 #include <cuda/std/iterator>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 
 #include <c2h/catch2_test_helper.h>
 #include <c2h/cpu_timer.h>
 #include <c2h/device_policy.h>
+#include <c2h/generator_common.h>
 #include <c2h/generators.h> // seed_t
 #include <c2h/vector.h>
 
@@ -265,7 +270,7 @@ struct large_array_sort_helper
     TIME(timer.print_elapsed_seconds_and_reset("Host allocate"));
 
     {
-      using range_t = typename thrust::random::uniform_int_distribution<std::size_t>::param_type;
+      using range_t = thrust::random::uniform_int_distribution<std::size_t>::param_type;
       constexpr range_t run_range{1, 256};
 
       thrust::default_random_engine rng(static_cast<std::uint32_t>(seed.get()));

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -39,12 +39,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 
 _CCCL_BEGIN_NAMESPACE_CPO(__rbegin)
 
-#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 // A deleted declaration suppresses ADL on these compilers.
 _CCCL_HOST_DEVICE void rbegin();
-#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51) ^^^ / vvv deleted declaration vvv
+#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC) ^^^ / vvv deleted declaration vvv
 _CCCL_HOST_DEVICE void rbegin() = delete;
-#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp>
@@ -66,11 +66,10 @@ concept __can_reverse =
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __member_rbegin_,
-  requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                      requires(__workaround_52970<_Tp>),
-                      requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(__t.rbegin()))>)));
+_CCCL_CONCEPT_FRAGMENT(__member_rbegin_,
+                       requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
+                                           requires(__workaround_52970<_Tp>),
+                                           _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(__t.rbegin())));
 
 template <class _Tp>
 _CCCL_CONCEPT __member_rbegin = _CCCL_FRAGMENT(__member_rbegin_, _Tp);
@@ -81,7 +80,7 @@ _CCCL_CONCEPT_FRAGMENT(
   requires(_Tp&& __t)(requires(!__member_rbegin<_Tp>),
                       requires(__can_borrow<_Tp>),
                       requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(rbegin(__t)))>)));
+                      _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(rbegin(__t))));
 
 template <class _Tp>
 _CCCL_CONCEPT __unqualified_rbegin = _CCCL_FRAGMENT(__unqualified_rbegin_, _Tp);
@@ -89,12 +88,11 @@ _CCCL_CONCEPT __unqualified_rbegin = _CCCL_FRAGMENT(__unqualified_rbegin_, _Tp);
 template <class _Tp>
 _CCCL_CONCEPT_FRAGMENT(
   __can_reverse_,
-  requires(_Tp&& __t)(
-    requires(__can_borrow<_Tp>),
-    requires(!__member_rbegin<_Tp>),
-    requires(!__unqualified_rbegin<_Tp>),
-    requires(same_as<decltype(::cuda::std::ranges::end(__t)), decltype(::cuda::std::ranges::begin(__t))>),
-    requires(bidirectional_iterator<decltype(::cuda::std::ranges::begin(__t))>)));
+  requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
+                      requires(!__member_rbegin<_Tp>),
+                      requires(!__unqualified_rbegin<_Tp>),
+                      _Same_as(decltype(::cuda::std::ranges::end(__t)))::cuda::std::ranges::begin(__t),
+                      _Satisfies(bidirectional_iterator)::cuda::std::ranges::begin(__t)));
 
 template <class _Tp>
 _CCCL_CONCEPT __can_reverse = _CCCL_FRAGMENT(__can_reverse_, _Tp);

@@ -1,27 +1,29 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/util_macro.cuh>
 #include <cub/warp/warp_reduce.cuh>
 #include <cub/warp/warp_reduce_batched.cuh>
 
 #include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>
-#include <cuda/ptx>
+#include <cuda/std/array>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
 #include <numeric>
 
 #include <test_util.h>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/check_results.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/generator_common.h>
 #include <c2h/operator.cuh>
 
 // %PARAM% TEST_TYPES types 0:1:2
@@ -58,7 +60,7 @@ warp_reduce_batched_kernel(input_2d_mdspan_t<T> input_md, cuda::std::span<T> out
   auto inputs = cuda::std::array<T, Batches>{};
   for (int batch_idx = 0; batch_idx < Batches; ++batch_idx)
   {
-    inputs[batch_idx] = input_md(logical_warp_id * Batches + batch_idx, lane_id);
+    inputs[batch_idx] = input_md((logical_warp_id * Batches) + batch_idx, lane_id);
   }
 
   constexpr int out_per_thread = cuda::ceil_div(Batches, LogicalWarpThreads);
@@ -80,11 +82,11 @@ warp_reduce_batched_kernel(input_2d_mdspan_t<T> input_md, cuda::std::span<T> out
   {
     const auto batch_idx =
       (Mode == WarpReduceBatchedMode::ToBlocked)
-        ? (idx + lane_id * out_per_thread)
-        : (idx * LogicalWarpThreads + lane_id);
+        ? (idx + (lane_id * out_per_thread))
+        : ((idx * LogicalWarpThreads) + lane_id);
     if (batch_idx < Batches)
     {
-      output[static_cast<std::size_t>(logical_warp_id) * Batches + batch_idx] = outputs[idx];
+      output[(static_cast<std::size_t>(logical_warp_id) * Batches) + batch_idx] = outputs[idx];
     }
   }
 }
@@ -101,7 +103,7 @@ __global__ void sum_batched_kernel(input_2d_mdspan_t<T> input_md, cuda::std::spa
   auto inputs = cuda::std::array<T, Batches>{};
   for (int batch_idx = 0; batch_idx < Batches; ++batch_idx)
   {
-    inputs[batch_idx] = input_md(logical_warp_id * Batches + batch_idx, lane_id);
+    inputs[batch_idx] = input_md((logical_warp_id * Batches) + batch_idx, lane_id);
   }
 
   constexpr int out_per_thread = cuda::ceil_div(Batches, LogicalWarpThreads);
@@ -123,11 +125,11 @@ __global__ void sum_batched_kernel(input_2d_mdspan_t<T> input_md, cuda::std::spa
   {
     const auto batch_idx =
       (Mode == WarpReduceBatchedMode::ToBlocked)
-        ? (idx + lane_id * out_per_thread)
-        : (idx * LogicalWarpThreads + lane_id);
+        ? (idx + (lane_id * out_per_thread))
+        : ((idx * LogicalWarpThreads) + lane_id);
     if (batch_idx < Batches)
     {
-      output[static_cast<std::size_t>(logical_warp_id) * Batches + batch_idx] = outputs[idx];
+      output[(static_cast<std::size_t>(logical_warp_id) * Batches) + batch_idx] = outputs[idx];
     }
   }
 }
@@ -157,7 +159,7 @@ warp_reduce_batched_cond_part_kernel(input_2d_mdspan_t<T> input_md, cuda::std::s
     auto inputs = cuda::std::array<T, Batches>{};
     for (int batch_idx = 0; batch_idx < Batches; ++batch_idx)
     {
-      inputs[batch_idx] = input_md(participant_idx * Batches + batch_idx, lane_id);
+      inputs[batch_idx] = input_md((participant_idx * Batches) + batch_idx, lane_id);
     }
 
     constexpr int out_per_thread = cuda::ceil_div(Batches, LogicalWarpThreads);
@@ -179,11 +181,11 @@ warp_reduce_batched_cond_part_kernel(input_2d_mdspan_t<T> input_md, cuda::std::s
     {
       const auto batch_idx =
         (Mode == WarpReduceBatchedMode::ToBlocked)
-          ? (idx + lane_id * out_per_thread)
-          : (idx * LogicalWarpThreads + lane_id);
+          ? (idx + (lane_id * out_per_thread))
+          : ((idx * LogicalWarpThreads) + lane_id);
       if (batch_idx < Batches)
       {
-        output[static_cast<std::size_t>(participant_idx) * Batches + batch_idx] = outputs[idx];
+        output[(static_cast<std::size_t>(participant_idx) * Batches) + batch_idx] = outputs[idx];
       }
     }
   }

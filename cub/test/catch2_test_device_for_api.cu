@@ -6,22 +6,28 @@
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
 #include <cuda/std/mdspan>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
 
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // example-begin bulk-square-t
 struct square_t
 {
   int* d_ptr;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     d_ptr[i] *= d_ptr[i];
   }
@@ -43,7 +49,7 @@ struct odd_count_t
 {
   int* d_count;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     if (i % 2 == 1)
     {
@@ -82,7 +88,11 @@ CUB_TEST("Device bulk works with temporary storage", "[bulk][device]", CUB_SMALL
   // 1) Get temp storage size
   std::uint8_t* d_temp_storage{};
   std::size_t temp_storage_bytes{};
-  cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, vec.size(), op);
+  const auto query_error = cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, vec.size(), op);
+  if (query_error != cudaSuccess)
+  {
+    std::cerr << "cub::DeviceFor::Bulk failed with status: " << query_error << '\n';
+  }
 
   // 2) Allocate temp storage
   c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
@@ -97,6 +107,7 @@ CUB_TEST("Device bulk works with temporary storage", "[bulk][device]", CUB_SMALL
 
   const c2h::device_vector<int> expected = {1, 4, 9, 16};
   // example-end bulk-temp-storage
+  REQUIRE(query_error == cudaSuccess);
 
   REQUIRE(vec == expected);
 }

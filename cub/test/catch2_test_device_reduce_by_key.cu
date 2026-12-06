@@ -5,11 +5,24 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/functional>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+
+#include <cstdint>
+#include <tuple>
+
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/extended_types.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ReduceByKey, device_reduce_by_key);
 

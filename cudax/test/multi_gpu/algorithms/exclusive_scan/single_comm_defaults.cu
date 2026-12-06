@@ -13,9 +13,9 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/scan>
 

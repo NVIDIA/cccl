@@ -15,13 +15,13 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
+#include <cuda/std/span>
+#include <cuda/stream>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/reduce>
 
 #include <algorithm>
-#include <exception>
-#include <future>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -144,6 +144,7 @@ MULTI_GPU_TEST("reduce single-comm deferred documentation example", c2h::type_li
     if (const auto& err_str = failed[i]; !err_str.empty())
     {
       INFO("rank: " << i);
+      // NOLINTNEXTLINE(readability-container-size-empty)
       REQUIRE(err_str == ""); // Should print the full error string
     }
   }

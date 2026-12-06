@@ -4,10 +4,10 @@
 #ifndef CUDAX_TEST_CUCO_FIXED_CAPACITY_SET_TEST_COMMON_CUH
 #define CUDAX_TEST_CUCO_FIXED_CAPACITY_SET_TEST_COMMON_CUH
 
-#include <cuda/__cccl_config>
 #include <cuda/devices>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>

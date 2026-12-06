@@ -1,19 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
-#include <thrust/sequence.h>
+#include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/std/utility>
+
+#include <cstddef>
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/utility.h>
 #include <catch2_test_launch_helper.h>
 

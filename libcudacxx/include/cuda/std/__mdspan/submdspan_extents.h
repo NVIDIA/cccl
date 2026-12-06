@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,10 +28,12 @@
 #include <cuda/std/__mdspan/concepts.h>
 #include <cuda/std/__mdspan/extents.h>
 #include <cuda/std/__mdspan/submdspan_helper.h>
+#include <cuda/std/__tuple_dir/tuple_element.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/remove_cv.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/integer_sequence.h>
-#include <cuda/std/tuple>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -175,7 +177,7 @@ _CCCL_REQUIRES((_Extents::rank() == sizeof...(_Slices)))
 }
 
 template <class _Extents, class... _Slices>
-using __get_subextents_t =
+using __get_subextents_t _CCCL_NODEBUG =
   decltype(::cuda::std::submdspan_extents(::cuda::std::declval<_Extents>(), ::cuda::std::declval<_Slices>()...));
 
 _CCCL_END_NAMESPACE_CUDA_STD

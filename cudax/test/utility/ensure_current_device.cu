@@ -8,11 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stream/stream.cuh>
+#include <cuda/devices>
+
 #include <cuda/experimental/__utility/ensure_current_device.cuh>
 #include <cuda/experimental/launch.cuh>
+#include <cuda/experimental/stream.cuh>
 
 #include <utility.cuh>
+
+#include "testing.cuh"
 
 namespace driver = cuda::__driver;
 

@@ -28,7 +28,7 @@
 template <typename AccumT>
 struct policy_selector_t
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability cc) const
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const
     -> cub::SegmentedScanPolicy
   {
     auto policy = cub::detail::segmented_scan::policy_selector_from_types<AccumT>{}(cc);
@@ -54,7 +54,7 @@ struct policy_selector_t
 template <typename AccumT>
 struct load_balanced_policy_selector_t
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const
     -> cub::SegmentedScanLoadBalancedPolicy
   {
     constexpr int pair_size = int{sizeof(cub::KeyValuePair<int, AccumT>)};
@@ -145,7 +145,7 @@ struct cumulative_to_offset
 };
 
 template <typename OffsetT>
-[[nodiscard]] thrust::device_vector<OffsetT>
+[[nodiscard]] _CCCL_HOST_API thrust::device_vector<OffsetT>
 generate_pareto_segment_offsets(OffsetT elements, OffsetT num_segments, double alpha, seed_type shuffle_seed)
 {
   const auto count = static_cast<::cuda::std::uint64_t>(num_segments);
@@ -179,7 +179,7 @@ struct uniform_offset
 };
 
 template <typename OffsetT>
-[[nodiscard]] thrust::device_vector<OffsetT>
+[[nodiscard]] _CCCL_HOST_API thrust::device_vector<OffsetT>
 generate_uniform_segment_offsets(OffsetT elements, OffsetT num_segments, OffsetT segment_size)
 {
   auto offsets = thrust::device_vector<OffsetT>(num_segments + 1, thrust::no_init);
@@ -200,7 +200,8 @@ struct add_gaps
 
 // Gap{io} unused items follow every segment, in the input and in the output.
 template <bool Uniform, typename T, typename OffsetT, schedule Schedule>
-void variable_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>>)
+_CCCL_HOST_API void
+variable_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>>)
 {
   if (state.get_int64("Elements{io}") <= 0 || state.get_int64("MeanSegmentSize{io}") <= 0)
   {
@@ -213,7 +214,7 @@ void variable_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT
   const auto gap_size          = state.get_int64("Gap{io}");
   const auto num_segments      = ::cuda::ceil_div(elements, mean_segment_size);
 
-  const auto max_offset = static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<OffsetT>::max());
+  const auto max_offset = static_cast<::cuda::std::int64_t>((::cuda::std::numeric_limits<OffsetT>::max)());
   if (gap_size < 0
       || gap_size > (max_offset - static_cast<::cuda::std::int64_t>(elements))
                       / static_cast<::cuda::std::int64_t>(num_segments))
@@ -337,13 +338,15 @@ void variable_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT
 }
 
 template <typename T, typename OffsetT, schedule Schedule>
-void skewed_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>> types)
+_CCCL_HOST_API void
+skewed_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>> types)
 {
   variable_size_segments<false>(state, types);
 }
 
 template <typename T, typename OffsetT, schedule Schedule>
-void uniform_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>> types)
+_CCCL_HOST_API void
+uniform_size_segments(nvbench::state& state, nvbench::type_list<T, OffsetT, nvbench::enum_type<Schedule>> types)
 {
   variable_size_segments<true>(state, types);
 }

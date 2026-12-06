@@ -3,12 +3,27 @@
 
 #include <cub/device/device_select.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/algorithm>
 
-#include <limits>
+#include <cstdint>
 
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_select_if.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_TRANSPOSE trp 0:2:1
 // %RANGE% TUNE_LOAD ld 0:1:1
@@ -62,7 +77,7 @@ static void unique(nvbench::state& state, nvbench::type_list<T, InPlace>)
     d_num_unique,
     static_cast<offset_t>(elements),
     ::cuda::std::equal_to<>{});
-  cudaDeviceSynchronize();
+  _CCCL_TRY_RUNTIME_API(cudaDeviceSynchronize, "Sync failed");
   const offset_t num_unique = num_unique_out[0];
 
   state.add_element_count(elements);

@@ -16,6 +16,7 @@
 #include <thrust/scan.h>
 #include <thrust/sequence.h>
 
+#include <cuda/cmath>
 #include <cuda/std/algorithm>
 #include <cuda/std/bit>
 #include <cuda/std/functional>
@@ -23,9 +24,12 @@
 
 #include <array>
 #include <climits>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include <c2h/catch2_test_helper.h>
+#include <c2h/generator_common.h>
 #include <c2h/generators.h>
 #include <c2h/utility.h>
 #include <c2h/vector.h>
@@ -188,7 +192,7 @@ c2h::host_vector<KeyT> get_striped_keys(const c2h::host_vector<KeyT>& h_keys, in
 
     if constexpr (::cuda::is_floating_point_v<KeyT>)
     {
-      const bit_ordered_t negative_zero = bit_ordered_t(1) << bit_ordered_t(sizeof(bit_ordered_t) * 8 - 1);
+      const bit_ordered_t negative_zero = bit_ordered_t(1) << bit_ordered_t((sizeof(bit_ordered_t) * 8) - 1);
 
       if (key == negative_zero)
       {

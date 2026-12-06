@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,6 +27,7 @@
 #  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
+#  include <cuda/std/__fwd/span.h>
 #  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/span>
 
@@ -56,7 +57,7 @@ template <class _Key,
           class _Policy                  = bloom_filter_policy<_Key>>
 class bloom_filter_ref
 {
-  using __impl_type = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
+  using __impl_type _CCCL_NODEBUG = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
 
   __impl_type __impl; ///< Object containing the Blocked Bloom filter implementation
 

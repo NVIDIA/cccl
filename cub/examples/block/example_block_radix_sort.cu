@@ -16,9 +16,12 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_radix_sort.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/util_debug.cuh>
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
 
 #include "../../test/test_util.h"
@@ -235,18 +238,9 @@ void Test()
   fflush(stdout);
 
   // Cleanup
-  if (h_in)
-  {
-    delete[] h_in;
-  }
-  if (h_reference)
-  {
-    delete[] h_reference;
-  }
-  if (h_elapsed)
-  {
-    delete[] h_elapsed;
-  }
+  delete[] h_in;
+  delete[] h_reference;
+  delete[] h_elapsed;
   if (d_in)
   {
     CubDebugExit(cudaFree(d_in));

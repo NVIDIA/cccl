@@ -3,11 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#include <cub/util_namespace.cuh>
-
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,6 +15,7 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
@@ -28,6 +27,8 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -38,6 +39,7 @@
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__optional/nullopt.h>
+#include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_empty.h>
@@ -222,7 +224,7 @@ inline constexpr bool default_load_balanced_policy_fits =
 // Most segments the work index holds. The work-index kernel launches one block per work_index_tile_items segments, and
 // each block initializes tile state at the int index blockIdx.x * work_index_threads + threadIdx.x.
 inline constexpr ::cuda::std::int64_t max_work_index_segments =
-  ::cuda::std::int64_t{::cuda::std::numeric_limits<int>::max() / work_index_threads} * work_index_tile_items;
+  ::cuda::std::int64_t{(::cuda::std::numeric_limits<int>::max)() / work_index_threads} * work_index_tile_items;
 
 struct work_index_plan
 {
@@ -274,7 +276,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_work_index(
     {
       return error;
     }
-    if (const auto error = CubDebug(DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -296,7 +298,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_work_index(
   {
     return error;
   }
-  return CubDebug(DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 template <typename ScanOpT, typename InitValueT, typename InputValueT>
@@ -335,7 +337,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_blocks(
   cudaStream_t stream,
   KernelLauncherFactory& launcher_factory)
 {
-  detail::log_dispatch("DeviceSegmentedScan", cc, active_policy);
+  _CUB::detail::log_dispatch("DeviceSegmentedScan", cc, active_policy);
 
   if (d_temp_storage == nullptr)
   {
@@ -351,7 +353,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_blocks(
   _CCCL_ASSERT(segments_per_block <= active_policy.block.max_segments,
                "Number of segments per block exceeds maximum value");
 
-  static constexpr auto int32_max                       = ::cuda::std::numeric_limits<::cuda::std::int32_t>::max();
+  static constexpr auto int32_max                       = (::cuda::std::numeric_limits<::cuda::std::int32_t>::max)();
   static constexpr auto max_num_segments_per_invocation = static_cast<::cuda::std::int64_t>(int32_max);
 
   const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, max_num_segments_per_invocation);
@@ -360,7 +362,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_blocks(
   {
     const auto current_seg_offset          = invocation_index * max_num_segments_per_invocation;
     const auto next_seg_offset             = current_seg_offset + max_num_segments_per_invocation;
-    const auto num_segments_per_invocation = ::cuda::std::min(next_seg_offset, num_segments) - current_seg_offset;
+    const auto num_segments_per_invocation = (::cuda::std::min) (next_seg_offset, num_segments) - current_seg_offset;
 
     _CCCL_ASSERT(num_segments_per_invocation <= max_num_segments_per_invocation,
                  "data loss during narrowing: num_segments_per_invocation exceeds int32_t range");
@@ -401,7 +403,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_blocks(
       output_begin_offsets += num_segments_per_invocation;
     }
 
-    if (const auto error = CubDebug(DebugSyncStream(stream)); cudaSuccess != error)
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)); cudaSuccess != error)
     {
       return error;
     }
@@ -580,7 +582,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_with_num_items(
       segments_per_block_for_mean(tile_items, active_policy.block.max_segments, num_segments, num_items);
     // A block of several segments places its items in make_unsigned_t<OffsetT>, and its last tile must not wrap.
     using logical_offset_t = ::cuda::std::make_unsigned_t<OffsetT>;
-    if (::cuda::std::cmp_greater(num_items, ::cuda::std::numeric_limits<logical_offset_t>::max() - tile_items))
+    if (::cuda::std::cmp_greater(num_items, (::cuda::std::numeric_limits<logical_offset_t>::max)() - tile_items))
     {
       segments_per_block = 1;
     }
@@ -772,7 +774,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       // The work index holds num_segments + 1 prefixes indexed by OffsetT, and at most max_work_index_segments
       // segments. Calls with more segments take one block per segment, which launches in pieces of at most INT32_MAX
       // segments.
-      constexpr auto offset_max = ::cuda::std::numeric_limits<OffsetT>::max();
+      constexpr auto offset_max = (::cuda::std::numeric_limits<OffsetT>::max)();
       const bool fits_load_balanced =
         ::cuda::std::cmp_less(num_segments, offset_max) && num_segments <= max_work_index_segments;
       if (!fits_load_balanced)
@@ -787,7 +789,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       }
 
       const SegmentedScanLoadBalancedPolicy active_policy = load_balanced_policy_selector(cc);
-      log_dispatch("DeviceSegmentedScan", cc, active_policy);
+      _CUB::detail::log_dispatch("DeviceSegmentedScan", cc, active_policy);
 
       _CCCL_ASSERT((active_policy.load_modifier != CacheLoadModifier::LOAD_LDG),
                    "The memory consistency model does not apply to texture accesses");
@@ -891,7 +893,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       {
         return error;
       }
-      return CubDebug(DebugSyncStream(stream));
+      return CubDebug(_CUB::detail::DebugSyncStream(stream));
     }
   };
 
@@ -899,7 +901,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
   using work_t = typename KernelSource::work_t;
   if constexpr (has_num_items && !::cuda::std::is_same_v<work_t, typename WideKernelSource::work_t>)
   {
-    if (::cuda::std::cmp_greater(num_items, ::cuda::std::numeric_limits<work_t>::max()))
+    if (::cuda::std::cmp_greater(num_items, (::cuda::std::numeric_limits<work_t>::max)()))
     {
       return dispatch_balanced(wide_kernel_source);
     }

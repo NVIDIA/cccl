@@ -14,7 +14,6 @@
 #include <cuda/buffer>
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
-#include <cuda/std/functional>
 #include <cuda/std/utility>
 #include <cuda/stream>
 

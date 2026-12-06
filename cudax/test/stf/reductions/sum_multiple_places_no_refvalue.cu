@@ -17,6 +17,8 @@
 #include <cuda/experimental/__stf/stream/reduction.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 using scalar_t = slice<int>;
@@ -42,7 +44,6 @@ __global__ void add_val(T* inout_addr, T val)
 
 class scalar_sum_t : public stream_reduction_operator<scalar_t>
 {
-private:
   void op(const scalar_t& in, scalar_t& inout, const exec_place& e, cudaStream_t s) override
   {
     if (e.affine_data_place().is_host())

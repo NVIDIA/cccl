@@ -3,21 +3,27 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/future_value.cuh>
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/device/device_scan.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 
 #include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/std/limits>
+#include <cuda/std/tuple>
+
+#include <nv/target>
 
 #include <cstdint>
+#include <ostream>
 
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/custom_type.h>
+#include <c2h/catch2_test_helper.h>
 #include <c2h/vector.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScan, device_exclusive_scan);
@@ -98,7 +104,7 @@ struct merge_segments_op
       : error_counts_{error_counts}
   {}
 
-  __device__ bool check_inputs(segment left, segment right)
+  __device__ bool check_inputs(segment left, segment right) const
   {
     // Can't avoid left == right check due to potential zero-initialized segments.
     if (left.end != right.begin || left == right)
@@ -123,7 +129,7 @@ struct merge_segments_op
     return false;
   }
 
-  __host__ __device__ segment operator()(segment left, segment right)
+  __host__ __device__ segment operator()(segment left, segment right) const
   {
     bool error_found = false;
     NV_IF_TARGET(NV_IS_DEVICE, (error_found = check_inputs(left, right);));
@@ -133,7 +139,7 @@ struct merge_segments_op
     }
     return {left.begin, right.end};
   }
-  __host__ __device__ primitive_t operator()(primitive_t p_left, primitive_t p_right)
+  __host__ __device__ primitive_t operator()(primitive_t p_left, primitive_t p_right) const
   {
     const auto left  = dangerous_bit_cast<segment>(p_left);
     const auto right = dangerous_bit_cast<segment>(p_right);

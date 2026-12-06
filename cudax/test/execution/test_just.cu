@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/type_traits>
+
 #include <cuda/experimental/execution.cuh>
 
 #include <system_error>

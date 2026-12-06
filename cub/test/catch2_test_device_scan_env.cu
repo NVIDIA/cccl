@@ -10,23 +10,42 @@ struct stream_registry_factory_t;
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/future_value.cuh>
 #include <cub/device/device_scan.cuh>
+#include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/device/dispatch/tuning/tuning_scan.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/equal.h>
 #include <thrust/host_vector.h>
+#include <thrust/iterator/counting_iterator.h>
+#include <thrust/memory.h>
 
-#include <cuda/__device/compute_capability.h>
 #include <cuda/__functional/call_or.h>
+#include <cuda/argument>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
-#include <c2h/generators.h>
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScan, device_scan_exclusive);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSum, device_scan_exclusive_sum);
@@ -42,8 +61,8 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::InclusiveScanInit, device_scan_inclusive
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 
 #include "cub_test_macros.h"
 
@@ -154,6 +173,18 @@ struct scan_tuning
   }
 };
 
+template <int ThreadsPerBlock>
+struct scan_tuning_transform
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ScanPolicy policy) const
+    -> cub::ScanPolicy
+  {
+    policy.algorithm                  = cub::ScanAlgorithm::lookback;
+    policy.lookback.threads_per_block = ThreadsPerBlock;
+    return policy;
+  }
+};
+
 // Lookback delays are only slept (via __nanosleep) if the grid has at least 500 blocks, and are replaced by a thread
 // fence otherwise. __nanosleep sleeps at most 1 ms per call, so delays above INT_MAX (the largest an int can hold) are
 // cheap to run, but they cannot be asserted to have elapsed (the sleep is only guaranteed to be in [0, 2 * t]).
@@ -221,12 +252,38 @@ CUB_TEST("Device scan exclusive-scan can be tuned", "[scan][device]", CUB_SMALL,
   auto num_items = 3;
   auto d_in      = cuda::constant_iterator(1);
   auto d_out     = c2h::device_vector<int>(num_items);
-  auto init      = int{42};
+  auto init      = 42;
 
   // We are expecting that `unrelated_tuning` is ignored
   auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveScan(d_in, d_out.begin(), block_size_check, init, num_items, env));
+
+  REQUIRE(thrust::equal(d_out.begin(), d_out.end(), thrust::make_counting_iterator(init)));
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST("Device scan exclusive-scan tuning can be modified", "[scan][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  c2h::device_vector<unsigned int> d_block_size(1);
+  const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
+
+  auto num_items = 3;
+  auto d_in      = cuda::constant_iterator(1);
+  auto d_out     = c2h::device_vector<int>(num_items, thrust::no_init);
+  auto init      = 42;
+
+  {
+    device_scan_exclusive(d_in, d_out.begin(), block_size_check, init, num_items, stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  auto env = cuda::execution::tune(scan_tuning_transform<target_block_size>{});
+
+  device_scan_exclusive(d_in, d_out.begin(), block_size_check, init, num_items, env);
 
   REQUIRE(thrust::equal(d_out.begin(), d_out.end(), thrust::make_counting_iterator(init)));
   REQUIRE(d_block_size[0] == target_block_size);

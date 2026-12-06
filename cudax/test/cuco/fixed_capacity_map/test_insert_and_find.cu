@@ -8,7 +8,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/functional>
@@ -16,19 +15,25 @@
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
+#include <cuda/experimental/__cuco/detail/utility/traits.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -283,7 +288,7 @@ C2H_TEST("fixed_capacity_map insert_and_find reports launch failures", "[contain
     ::cuda::thread_scope_device,
     ::cuda::std::equal_to<key_type>,
     probing_type>;
-  using value_type = typename map_type::value_type;
+  using value_type = map_type::value_type;
   using index_type = ::cuda::std::int64_t;
 
   const ::cuda::stream stream{::cuda::device_ref{0}};
@@ -300,7 +305,8 @@ C2H_TEST("fixed_capacity_map insert_and_find reports launch failures", "[contain
   REQUIRE(invalid_grid_x <= ::cuda::std::numeric_limits<unsigned>::max());
   const index_type num_inputs =
     invalid_grid_x * cudax::cuco::detail::__default_stride * cudax::cuco::detail::__default_block_size;
-  REQUIRE(cudax::cuco::detail::__grid_size(num_inputs, map_type::cg_size) == invalid_grid_x);
+  REQUIRE(cudax::cuco::detail::__grid_size(num_inputs, map_type::cg_size)
+          == static_cast<::cuda::std::size_t>(invalid_grid_x));
 
   const auto first   = ::cuda::constant_iterator<value_type, index_type>{value_type{key_type{0}, key_type{7}}};
   const auto last    = first + num_inputs;

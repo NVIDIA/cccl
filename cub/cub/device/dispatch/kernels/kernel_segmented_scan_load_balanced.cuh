@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,6 +28,7 @@
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 
@@ -94,7 +95,7 @@ inline constexpr int max_factor = 5;
 // Returns min(tiles, F x resident_blocks), where
 // F = clamp(floor(tiles / (min_tiles_per_block x resident_blocks)), 1, max_factor).
 template <typename WorkT>
-_CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr int
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr int
 load_balanced_block_count(WorkT total_work, WorkT tile_size, int resident_blocks)
 {
   const WorkT tiles      = ::cuda::ceil_div(total_work, tile_size);
@@ -109,7 +110,8 @@ load_balanced_block_count(WorkT total_work, WorkT tile_size, int resident_blocks
 // 100 items in 32 parts: parts 0, 1, 8, 16, 24 and 32 begin at 0, 3, 25, 50, 75 and 100, and parts 7, 15, 23 and 31
 // hold four items, the rest three.
 template <typename WorkT>
-_CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr WorkT even_split_boundary(WorkT total_work, int partitions, int partition)
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr WorkT
+even_split_boundary(WorkT total_work, int partitions, int partition)
 {
   const WorkT quotient              = total_work / static_cast<WorkT>(partitions);
   const WorkT remainder             = total_work % static_cast<WorkT>(partitions);
@@ -119,7 +121,7 @@ _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr WorkT even_split_boundary(WorkT to
 }
 
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>
-_CCCL_HOST_DEVICE _CCCL_FORCEINLINE OffsetT
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE OffsetT
 upper_bound_offset_in_range(OffsetIteratorT offsets, OffsetT first, OffsetT last, ValueT value)
 {
   OffsetT count = last - first;
@@ -141,7 +143,7 @@ upper_bound_offset_in_range(OffsetIteratorT offsets, OffsetT first, OffsetT last
 }
 
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>
-_CCCL_DEVICE _CCCL_FORCEINLINE OffsetT
+_CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT
 warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, ValueT value)
 {
   constexpr unsigned int warp_mask = 0xffffffffu;
@@ -178,7 +180,7 @@ warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Valu
 // Finds the upper bounds of both values as warp_k_way_upper_bound_offset does, in the same rounds, and resolves the
 // last at most warp_threads candidates of each with one more round.
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>
-_CCCL_DEVICE _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
   OffsetIteratorT offsets, OffsetT num_offsets, const ValueT (&values)[2], OffsetT (&first)[2])
 {
   constexpr unsigned int warp_mask = 0xffffffffu;
@@ -241,7 +243,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
 
 // Run by a full warp. range_begin is less than range_end.
 template <typename OffsetT, typename WorkT>
-_CCCL_DEVICE _CCCL_FORCEINLINE boundary_record<OffsetT, WorkT>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE boundary_record<OffsetT, WorkT>
 make_even_boundary_record(const WorkT* offsets, OffsetT num_segments, WorkT range_begin, WorkT range_end)
 {
   using work_t           = WorkT;
@@ -296,7 +298,7 @@ struct contiguity_work_index_value
 template <typename WorkT>
 struct contiguity_work_index_plus
 {
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE contiguity_work_index_value<WorkT>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE contiguity_work_index_value<WorkT>
   operator()(contiguity_work_index_value<WorkT> lhs, contiguity_work_index_value<WorkT> rhs) const
   {
     return {static_cast<WorkT>(lhs.value + rhs.value),
@@ -312,7 +314,7 @@ inline constexpr unsigned int contiguous_output_flag      = 2;
 inline constexpr unsigned int output_reaches_maximum_flag = 4;
 
 template <typename WorkT, typename OffsetT>
-_CCCL_DEVICE _CCCL_FORCEINLINE WorkT make_work_index_value(OffsetT begin, OffsetT end)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE WorkT make_work_index_value(OffsetT begin, OffsetT end)
 {
   using unsigned_offset_t = ::cuda::std::make_unsigned_t<OffsetT>;
   if (end <= begin)
@@ -325,7 +327,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE WorkT make_work_index_value(OffsetT begin, Offset
 // Whether a segment of size items at begin is followed by a segment beginning at next, modulo 2^n for n-bit positions,
 // as the main kernel adds address deltas.
 template <typename PositionT, typename WorkT>
-_CCCL_DEVICE _CCCL_FORCEINLINE bool is_followed_by(PositionT begin, WorkT size, PositionT next)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE bool is_followed_by(PositionT begin, WorkT size, PositionT next)
 {
   using unsigned_position_t = ::cuda::std::make_unsigned_t<PositionT>;
   return static_cast<unsigned_position_t>(
@@ -336,13 +338,13 @@ _CCCL_DEVICE _CCCL_FORCEINLINE bool is_followed_by(PositionT begin, WorkT size, 
 // Whether a segment of size items at begin holds the last position of PositionT. Only then can a segment that follows
 // it modulo 2^n for n-bit positions begin at PositionT's first position.
 template <typename PositionT, typename WorkT>
-_CCCL_DEVICE _CCCL_FORCEINLINE bool reaches_maximum(PositionT begin, WorkT size)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE bool reaches_maximum(PositionT begin, WorkT size)
 {
   using unsigned_position_t = ::cuda::std::make_unsigned_t<PositionT>;
   return size != WorkT{0}
       && static_cast<unsigned_position_t>(
            static_cast<unsigned_position_t>(begin) + static_cast<unsigned_position_t>(size - WorkT{1}))
-           == static_cast<unsigned_position_t>(::cuda::std::numeric_limits<PositionT>::max());
+           == static_cast<unsigned_position_t>((::cuda::std::numeric_limits<PositionT>::max)());
 }
 
 //! @brief Scans segment sizes with a decoupled look-back into the work index, where work_index[i] is the number of
@@ -692,7 +694,7 @@ private:
     && sizeof(storage_t<threads_per_block>) + sizeof(boundary_record<OffsetT, work_t>) + sizeof(range_split<work_t>)
          <= max_smem_per_block;
 
-  using _TempStorage = storage_t<per_thread_tails ? threads_per_block : 1>;
+  using _TempStorage _CCCL_NODEBUG = storage_t<per_thread_tails ? threads_per_block : 1>;
 
   _TempStorage& temp_storage;
   wrapped_input_iterator_t d_in;
@@ -703,25 +705,25 @@ private:
   pair_scan_op_t pair_scan_op;
   AddressingT addressing;
 
-  [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE static delta_t make_delta(OffsetT begin, work_t work)
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static delta_t make_delta(OffsetT begin, work_t work)
   {
     return static_cast<delta_t>(begin) - static_cast<delta_t>(work);
   }
 
-  [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE static output_delta_t make_output_delta(OffsetT begin, work_t work)
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static output_delta_t make_output_delta(OffsetT begin, work_t work)
   {
     return static_cast<output_delta_t>(static_cast<output_position_t>(begin)) - static_cast<output_delta_t>(work);
   }
 
   // The position of work under delta, of type PositionT, whose unsigned type is DeltaT.
   template <typename PositionT, typename DeltaT>
-  [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE static PositionT position(work_t work, DeltaT delta)
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static PositionT position(work_t work, DeltaT delta)
   {
     return static_cast<PositionT>(static_cast<DeltaT>(work) + delta);
   }
 
   // unrolled select keeps items in registers; a run-time index moves the array to local memory
-  [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE static flag_value_t
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static flag_value_t
   select_item(const flag_value_t (&items)[items_per_thread], int index)
   {
     flag_value_t result = items[items_per_thread - 1];
@@ -736,7 +738,7 @@ private:
     return result;
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   initialize_cursor([[maybe_unused]] work_t range_begin, [[maybe_unused]] OffsetT num_segments, OffsetT first_segment)
   {
     auto& shared_head_flags = temp_storage.head_flags.Alias();
@@ -772,11 +774,11 @@ private:
   // Run by the first warp. Flags the head of every nonempty segment in [tile_begin, tile_end) and numbers the heads
   // from 1 in segment order, recording each head's deltas under its number where asked. Each round reads the work
   // index of one segment per lane. Returns the number of heads to every lane.
-  _CCCL_DEVICE _CCCL_FORCEINLINE int
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE int
   discover_heads(work_t tile_begin, work_t tile_end, OffsetT num_segments, bool records_input, bool records_output)
   {
     constexpr unsigned int warp_mask   = 0xffffffffu;
-    constexpr work_t past_last_segment = ::cuda::std::numeric_limits<work_t>::max();
+    constexpr work_t past_last_segment = (::cuda::std::numeric_limits<work_t>::max)();
     if (temp_storage.next_head >= tile_end)
     {
       return 0;
@@ -860,7 +862,7 @@ private:
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void finish_tile_deltas(int entry_count, work_t tile_begin, work_t tile_end)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void finish_tile_deltas(int entry_count, work_t tile_begin, work_t tile_end)
   {
     const int lane        = static_cast<int>(threadIdx.x);
     auto& deltas          = temp_storage.deltas;
@@ -897,7 +899,7 @@ private:
           if (lane == 0 && deltas.output_reaches_maximum && deltas.output_is_uniform)
           {
             const output_delta_t positions_after_start =
-              static_cast<output_delta_t>(::cuda::std::numeric_limits<output_position_t>::max())
+              static_cast<output_delta_t>((::cuda::std::numeric_limits<output_position_t>::max)())
               - static_cast<output_delta_t>(position<output_position_t>(tile_begin, deltas.uniform_output));
             deltas.output_is_uniform = positions_after_start >= static_cast<output_delta_t>(tile_end - tile_begin - 1);
           }
@@ -906,7 +908,7 @@ private:
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   discover_noncontiguous_heads(work_t tile_begin, work_t tile_end, OffsetT num_segments)
   {
     if (threadIdx.x >= detail::warp_threads)
@@ -935,7 +937,7 @@ private:
     finish_tile_deltas(entry_count, tile_begin, tile_end);
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void load_noncontiguous_tile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_noncontiguous_tile(
     work_t tile_begin,
     work_t tile_end,
     OffsetT num_segments,
@@ -1015,7 +1017,7 @@ private:
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void store_tile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_tile(
     work_t tile_begin, int valid_items, AccumT (&output_items)[items_per_thread], const int (&entries)[items_per_thread])
   {
     auto& deltas = temp_storage.deltas;
@@ -1044,7 +1046,7 @@ private:
   }
 
   template <typename PositionT, typename DeltaT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void store_items(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_items(
     work_t tile_begin,
     int valid_items,
     AccumT (&output_items)[items_per_thread],
@@ -1078,7 +1080,7 @@ private:
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void load_tile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile(
     work_t tile_begin,
     work_t tile_end,
     OffsetT num_segments,
@@ -1094,7 +1096,7 @@ private:
     load_noncontiguous_tile(tile_begin, tile_end, num_segments, items, entries);
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void load_contiguous_tile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_contiguous_tile(
     work_t tile_begin, work_t tile_end, OffsetT num_segments, flag_value_t (&items)[items_per_thread], delta_t delta)
   {
     const int valid_items    = static_cast<int>(tile_end - tile_begin);
@@ -1136,7 +1138,8 @@ private:
   }
 
   // Reduces a range that lies inside first_segment and does not begin at its head. Only thread 0 holds the result.
-  _CCCL_DEVICE _CCCL_FORCEINLINE flag_value_t reduce_range(work_t range_begin, work_t range_end, OffsetT first_segment)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE flag_value_t
+  reduce_range(work_t range_begin, work_t range_end, OffsetT first_segment)
   {
     const delta_t delta =
       make_delta(static_cast<OffsetT>(addressing.input_begin[first_segment]), offsets[first_segment]);
@@ -1192,7 +1195,7 @@ private:
     return flag_value_t{0, range_aggregate};
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE flag_value_t
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE flag_value_t
   obtain_prefix(flag_value_t range_aggregate, int tile_idx, scan_tile_state_t& tile_state)
   {
     _CCCL_ASSERT(tile_idx > 0, "the first block begins at a segment head");
@@ -1206,7 +1209,7 @@ private:
     return prefix_op.GetExclusivePrefix();
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE flag_value_t obtain_predecessor_prefix(int tile_idx, scan_tile_state_t& tile_state)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE flag_value_t obtain_predecessor_prefix(int tile_idx, scan_tile_state_t& tile_state)
   {
     _CCCL_ASSERT(tile_idx > 0, "the first block begins at a segment head");
 
@@ -1238,7 +1241,7 @@ private:
     return temp_storage.tails.Alias()[0];
   }
 
-  [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE flag_value_t scan_range(
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE flag_value_t scan_range(
     work_t range_begin, work_t range_end, OffsetT num_segments, flag_value_t range_prefix, OffsetT first_segment)
   {
     initialize_cursor(range_begin, num_segments, first_segment);
@@ -1330,7 +1333,7 @@ private:
     return running_prefix;
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void consume_forward_range(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void consume_forward_range(
     work_t range_begin,
     work_t range_end,
     OffsetT num_segments,
@@ -1347,7 +1350,7 @@ public:
   using TempStorage   = Uninitialized<_TempStorage>;
   using ScanTileState = scan_tile_state_t;
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE agent_segmented_scan_load_balanced(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE agent_segmented_scan_load_balanced(
     TempStorage& temp_storage,
     InputIteratorT d_in,
     OutputIteratorT d_out,
@@ -1367,7 +1370,7 @@ public:
 
   // Run by thread 0 once per block, before the first barrier: records the contiguity flags and the uniform deltas
   // they imply, which hold for every range the block scans.
-  _CCCL_DEVICE _CCCL_FORCEINLINE void initialize_addressing(OffsetT num_segments)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void initialize_addressing(OffsetT num_segments)
   {
     // Reads every origin it may need before testing the flags.
     const work_t contiguity         = offsets[num_segments + OffsetT{1}];
@@ -1395,7 +1398,7 @@ public:
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void consume_suffix_first_range(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void consume_suffix_first_range(
     const boundary_record<OffsetT, work_t>& range,
     work_t range_end,
     OffsetT num_segments,
@@ -1533,7 +1536,7 @@ template <typename LoadBalancedPolicySelector,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_scan_load_balanced_policy_selector<LoadBalancedPolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(current_policy<LoadBalancedPolicySelector>().threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void device_segmented_scan_load_balanced_kernel(
     InputIteratorT d_in,
     OutputIteratorT d_out,
@@ -1547,14 +1550,14 @@ __launch_bounds__(current_policy<LoadBalancedPolicySelector>().threads_per_block
     AddressingT addressing)
 {
   using work_t                 = WorkT;
-  static constexpr auto policy = current_policy<LoadBalancedPolicySelector>();
+  static constexpr auto policy = _CUB::detail::current_policy<LoadBalancedPolicySelector>();
   static_assert(policy.load_modifier != CacheLoadModifier::LOAD_LDG,
                 "The memory consistency model does not apply to texture accesses");
   static_assert(policy.threads_per_block >= detail::warp_threads, "load-balanced segmented scan requires a full warp");
   static_assert(policy.items_per_thread > 0, "Policy value for items_per_thread is not positive");
   struct policy_getter
   {
-    constexpr auto operator()() const
+    _CCCL_HOST_DEVICE_API constexpr auto operator()() const
     {
       return policy;
     }
@@ -1591,7 +1594,7 @@ __launch_bounds__(current_policy<LoadBalancedPolicySelector>().threads_per_block
     "The load-balanced segmented scan's shared memory exceeds max_smem_per_block: reduce the accumulator "
     "size, the policy's tile or the offset width");
 
-  _CCCL_ASSERT(num_segments < ::cuda::std::numeric_limits<OffsetT>::max(), "the work index is indexed by OffsetT");
+  _CCCL_ASSERT(num_segments < (::cuda::std::numeric_limits<OffsetT>::max)(), "the work index is indexed by OffsetT");
 
   const ActualInitValueT actual_init_value = init_value;
   agent_t agent(temp_storage, d_in, d_out, work_index, scan_op, actual_init_value, addressing);

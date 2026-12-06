@@ -33,10 +33,16 @@
  * of the programming guide with some additions like error checking.
  */
 
+#include <cuda/hierarchy>
+
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <random>
 
 // For the CUDA runtime routines (prefixed with "cuda_")
+#include <cuda/devices>
 #include <cuda/std/span>
 
 #include <cuda/experimental/launch.cuh>
@@ -58,7 +64,7 @@ using cudax::out;
  */
 __global__ void vectorAdd(cudax::span<const float> A, cudax::span<const float> B, cudax::span<float> C)
 {
-  const int i = static_cast<int>(blockDim.x * blockIdx.x + threadIdx.x);
+  const int i = static_cast<int>((blockDim.x * blockIdx.x) + threadIdx.x);
 
   if (i < A.size())
   {

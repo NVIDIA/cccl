@@ -1,16 +1,30 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/block_store.cuh>
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
+#include <cub/thread/thread_load.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/fill.h>
+#include <thrust/memory.h>
 #include <thrust/tabulate.h>
 
-#include <cuda/__execution/tune.h>
+#include <cuda/execution.tune.h>
+#include <cuda/functional>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
+#include <cstddef>
+
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
-#include <catch2_test_device_scan.cuh>
+#include <c2h/catch2_test_helper.h>
 
 /* Consider free monoid with two generators, ``q`` and ``p``, modulo defining relationship (``p * q == 1``).
  * Elements of this algebra are ``q^m * p^n``, identified by a pair of integral exponents. The identity
@@ -80,7 +94,7 @@ struct populate_input
 CUB_TEST("Device inclusive segmented scan works with non-commutative operator", "[segmented][scan][device]", CUB_SMALL)
 {
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
-  using pair_t = typename op_t::pair_t;
+  using pair_t = op_t::pair_t;
 
   const unsigned num_items = 1'234'567;
   c2h::device_vector<unsigned> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
@@ -149,7 +163,7 @@ CUB_TEST("Device inclusive segmented scan with schedule properties works with no
          CUB_SMALL)
 {
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
-  using pair_t = typename op_t::pair_t;
+  using pair_t = op_t::pair_t;
 
   // Segments of 1 to 40 items over the first half of the input, then one segment that holds the other half.
   const unsigned num_items = 300'000;
@@ -222,7 +236,7 @@ CUB_TEST("Device segmented scan with num_items works with non-commutative operat
          segments_per_block_list)
 {
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
-  using pair_t = typename op_t::pair_t;
+  using pair_t = op_t::pair_t;
 
   constexpr int segments_per_block = c2h::get<0, TestType>::value;
   constexpr unsigned tile_items    = 128 * 4;
@@ -362,7 +376,7 @@ CUB_TEST("Device segmented scan with load balancing works with non-commutative o
          CUB_SMALL)
 {
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
-  using pair_t = typename op_t::pair_t;
+  using pair_t = op_t::pair_t;
 
   constexpr unsigned range_items = 64 * 2;
   const unsigned input_gap       = GENERATE(values({0u, 3u}));

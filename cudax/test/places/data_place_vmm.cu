@@ -20,6 +20,9 @@
  */
 
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cuda.h>
 
 #if _CCCL_CTK_AT_LEAST(12, 4)
 #  include <cuda/experimental/__places/exec/green_context.cuh>
@@ -31,16 +34,16 @@ using namespace cuda::experimental::places;
 
 __global__ void init_kernel(int* ptr, int n, int value)
 {
-  const int tid = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid < n)
   {
     ptr[tid] = value + tid;
   }
 }
 
-__global__ void check_kernel(int* ptr, int n, int value, int* result)
+__global__ void check_kernel(const int* ptr, int n, int value, int* result)
 {
-  const int tid = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid < n)
   {
     if (ptr[tid] != value + tid)
@@ -243,7 +246,8 @@ void test_multi_segment_vmm()
   auto place = data_place::device(dev_id);
 
   // Create two physical allocations
-  CUmemGenericAllocationHandle handle1, handle2;
+  CUmemGenericAllocationHandle handle1;
+  CUmemGenericAllocationHandle handle2;
   cuda_try(place.mem_create(&handle1, segment_size));
   cuda_try(place.mem_create(&handle2, segment_size));
 

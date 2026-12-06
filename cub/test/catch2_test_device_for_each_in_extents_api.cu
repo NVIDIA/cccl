@@ -4,18 +4,21 @@
 // Allow nested NVTX ranges for this algorithm
 // #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
+#include <cub/detail/mdspan_utils.cuh>
+
+#include <cuda/__cccl_config>
+
+#include <c2h/catch2_test_helper.h>
 
 // MSVC doesn't support __device__ lambdas
 #if !_CCCL_COMPILER(MSVC)
 
 #  include <cub/device/device_for.cuh>
 
-#  include <thrust/detail/raw_pointer_cast.h>
 #  include <thrust/device_vector.h>
-#  include <thrust/equal.h>
 #  include <thrust/fill.h>
 #  include <thrust/host_vector.h>
+#  include <thrust/memory.h>
 
 #  include <cuda/std/array>
 #  include <cuda/std/mdspan>
@@ -33,7 +36,7 @@ struct linear_store_3D
 
   cuda::std::span<data_t> d_output1_raw;
 
-  __device__ void operator()(int idx, int x, int y, int z)
+  __device__ void operator()(int idx, int x, int y, int z) const
   {
     d_output1_raw[idx] = {x, y, z};
   }
@@ -62,10 +65,15 @@ CUB_TEST("Device ForEachInExtents", "[ForEachInExtents][device]", CUB_SMALL)
   // d_output1 is now filled with the expected values
 
   thrust::fill(d_output2.begin(), d_output2.end(), data_t{});
-  cub::DeviceFor::ForEachInExtents(extents, linear_store_3D{d_output2_raw});
+  const auto error = cub::DeviceFor::ForEachInExtents(extents, linear_store_3D{d_output2_raw});
+  if (error != cudaSuccess)
+  {
+    std::cerr << "cub::DeviceFor::ForEachInExtents failed with status: " << error << '\n';
+  }
   // d_output2 is now filled with the expected values
 
   // example-end for-each-in-extents-example
+  REQUIRE(error == cudaSuccess);
   thrust::host_vector<data_t> h_output1(cub::detail::size(extents), thrust::no_init);
   thrust::host_vector<data_t> h_output2(cub::detail::size(extents), thrust::no_init);
   h_output1 = d_output1;

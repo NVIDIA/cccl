@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,7 +27,9 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__atomic/atomic.h>
 #include <cuda/__cmath/ceil_div.h>
@@ -126,6 +128,14 @@ private:
     !(store_algorithm == BLOCK_STORE_DIRECT || store_algorithm == BLOCK_STORE_STRIPED
       || store_algorithm == BLOCK_STORE_VECTORIZE);
 
+  // The block-wide scan requires the items in a blocked arrangement
+  static_assert(load_algorithm != BLOCK_LOAD_STRIPED,
+                "SegmentedScanBlockPolicy: load_algorithm must not be BLOCK_LOAD_STRIPED, since the scan requires a "
+                "blocked arrangement");
+  static_assert(store_algorithm != BLOCK_STORE_STRIPED,
+                "SegmentedScanBlockPolicy: store_algorithm must not be BLOCK_STORE_STRIPED, since the scan produces a "
+                "blocked arrangement");
+
   using block_load_t  = BlockLoad<AccumT, threads_per_block, items_per_thread, load_algorithm>;
   using block_store_t = BlockStore<AccumT, threads_per_block, items_per_thread, store_algorithm>;
   using block_scan_t  = BlockScan<AccumT, threads_per_block, scan_algorithm>;
@@ -183,7 +193,7 @@ private:
     _multi_segment_algorithms_storage_t reused;
   };
 
-  using _TempStorage =
+  using _TempStorage _CCCL_NODEBUG =
     ::cuda::std::conditional_t<multi_segment_enabled, _multi_segment_temp_storage_t, _single_segment_temp_storage_t>;
 
   _TempStorage& temp_storage; ///< Reference to temp_storage
@@ -200,7 +210,7 @@ public:
   // Constructor
   //---------------------------------------------------------------------
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE agent_segmented_scan(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE agent_segmented_scan(
     TempStorage& temp_storage, InputIteratorT d_in, OutputIteratorT d_out, ScanOpT scan_op, InitValueT initial_value)
       : temp_storage(temp_storage.Alias())
       , d_in(d_in)
@@ -220,10 +230,10 @@ public:
   //! @param output_begin_idx
   //!  Index of start of the segment's prefix scan result in the output array
   //!
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   scan_one_segment(OffsetT input_begin_idx, OffsetT input_end_idx, OffsetT output_begin_idx)
   {
-    const OffsetT segment_items = ::cuda::std::max(input_end_idx, input_begin_idx) - input_begin_idx;
+    const OffsetT segment_items = (::cuda::std::max) (input_end_idx, input_begin_idx) - input_begin_idx;
     const OffsetT n_chunks      = ::cuda::ceil_div(segment_items, tile_items);
 
     AccumT exclusive_prefix{};
@@ -301,7 +311,7 @@ public:
             typename OutputBeginOffsetIteratorT,
             ::cuda::std::size_t NumSegments                  = max_segments,
             ::cuda::std::enable_if_t<(NumSegments > 1), int> = 0>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void scan_segments(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void scan_segments(
     InputBeginOffsetIteratorT input_begin_idx_it,
     InputEndOffsetIteratorT input_end_idx_it,
     OutputBeginOffsetIteratorT output_begin_idx_it,
@@ -333,7 +343,7 @@ public:
 
     // cooperatively compute inclusive scan of sizes of segments to be processed by this block
     {
-      n_segments                        = ::cuda::std::min(n_segments, static_cast<int>(NumSegments));
+      n_segments                        = (::cuda::std::min) (n_segments, static_cast<int>(NumSegments));
       const int n_chunks                = ::cuda::ceil_div(n_segments, threads_per_block);
       logical_offset_t exclusive_prefix = 0;
       using plus_t                      = ::cuda::std::plus<>;
@@ -342,12 +352,12 @@ public:
 
       for (int chunk_id = 0; chunk_id < n_chunks; ++chunk_id)
       {
-        const int work_id = chunk_id * threads_per_block + tid;
+        const int work_id = (chunk_id * threads_per_block) + tid;
 
         const OffsetT input_segment_begin = (work_id < n_segments) ? input_begin_idx_it[work_id] : 0;
         const OffsetT input_segment_end   = (work_id < n_segments) ? input_end_idx_it[work_id] : 0;
         const logical_offset_t segment_size =
-          static_cast<logical_offset_t>(::cuda::std::max(input_segment_end, input_segment_begin))
+          static_cast<logical_offset_t>((::cuda::std::max) (input_segment_end, input_segment_begin))
           - static_cast<logical_offset_t>(input_segment_begin);
 
         block_logical_offset_scan_t offset_scanner(temp_storage.reused.logical_offset_scan);
@@ -555,7 +565,7 @@ private:
   // where the tile begins and whether a later segment starts in it, and every segment starting later in the tile
   // flags its head.
   template <typename InputBeginOffsetIteratorT, typename OutputBeginOffsetIteratorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void mark_tile_heads(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void mark_tile_heads(
     InputBeginOffsetIteratorT input_begin_idx_it,
     OutputBeginOffsetIteratorT output_begin_idx_it,
     int n_segments,
@@ -589,7 +599,7 @@ private:
 
   // The segment each of the thread's items lies in. A flagged head's segment is already in segments; the block's
   // segments are searched only for a first item that is not one. Items past the block's end are left unknown.
-  _CCCL_DEVICE _CCCL_FORCEINLINE void item_segments_from_heads(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void item_segments_from_heads(
     int n_segments,
     logical_offset_t tile_begin,
     const bool (&heads)[items_per_thread],
@@ -628,7 +638,7 @@ private:
   // Where each of the thread's items lies through begin_idx_it, reading a begin only for the thread's first item and
   // for a head.
   template <typename BeginOffsetIteratorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void item_indices_from_segments(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void item_indices_from_segments(
     BeginOffsetIteratorT begin_idx_it,
     int n_segments,
     logical_offset_t tile_begin,
@@ -667,7 +677,7 @@ private:
             typename ScanOpTy,
             bool IsInclusive = is_inclusive,
             bool HasInit     = has_init>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void scan_first_tile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void scan_first_tile(
     ScannerT& scanner,
     ItemTy (&items)[items_per_thread],
     InitValueTy init_value,
@@ -676,7 +686,7 @@ private:
   {
     if constexpr (HasInit)
     {
-      const ItemTy converted_init_value = convert_initial_value<ItemTy>(init_value);
+      const ItemTy converted_init_value = _CUB::detail::segmented_scan::convert_initial_value<ItemTy>(init_value);
       if constexpr (IsInclusive)
       {
         scanner.InclusiveScan(items, items, converted_init_value, scan_op, block_aggregate);
@@ -695,7 +705,7 @@ private:
   }
 
   template <typename ScannerT, typename ItemTy, typename ScanOpTy, typename PrefixCallback, bool IsInclusive = is_inclusive>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   scan_later_tile(ScannerT& scanner, ItemTy (&items)[items_per_thread], ScanOpTy scan_op, PrefixCallback& prefix_op)
   {
     if constexpr (IsInclusive)
@@ -713,7 +723,7 @@ private:
 template <typename PolicySelector, bool MultiSegment>
 [[nodiscard]] _CCCL_DEVICE_API constexpr SegmentedScanPolicy kernel_policy()
 {
-  SegmentedScanPolicy policy = current_policy<PolicySelector>();
+  SegmentedScanPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   if (!MultiSegment)
   {
     policy.block.max_segments = 1;
@@ -739,7 +749,7 @@ template <typename PolicySelector,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_scan_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(current_policy<PolicySelector>().block.threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().block.threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void device_segmented_scan_kernel(
     const InputIteratorT d_in,
     const OutputIteratorT d_out,
@@ -757,7 +767,7 @@ __launch_bounds__(current_policy<PolicySelector>().block.threads_per_block)
 
   struct policy_getter
   {
-    constexpr auto operator()() const
+    _CCCL_HOST_DEVICE_API constexpr auto operator()() const
     {
       return policy;
     }

@@ -13,17 +13,16 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/ranges>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/scan>
 
 #include <numeric>
 #include <vector>
 
-#include <algorithm_common.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 

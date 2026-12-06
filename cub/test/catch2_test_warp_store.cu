@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/iterator/cache_modified_output_iterator.cuh>
+#include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_store.cuh>
 
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/fill_striped.h>
+#include <c2h/generator_common.h>
 
 template <cub::WarpStoreAlgorithm StoreAlgorithm,
           int LogicalWarpThreads,
@@ -29,7 +35,7 @@ __global__ void warp_store_kernel(OutputIteratorT output_iterator, ActionT actio
 
   for (int item = 0; item < ItemsPerThread; item++)
   {
-    reg[item] = static_cast<T>(tid * ItemsPerThread + item); // NOLINT(bugprone-misplaced-widening-cast)
+    reg[item] = static_cast<T>((tid * ItemsPerThread) + item); // NOLINT(bugprone-misplaced-widening-cast)
   }
 
   const int warp_id = tid / LogicalWarpThreads;

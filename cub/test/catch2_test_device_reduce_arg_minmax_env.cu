@@ -7,17 +7,29 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
 #include <cub/device/device_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/devices>
 #include <cuda/execution>
 #include <cuda/iterator>
+#include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <cstddef>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceReduce::ArgMinMax, device_arg_minmax);
@@ -58,6 +70,18 @@ struct reduce_tuning
     const auto policy =
       cub::ReducePassPolicy{ThreadsPerBlock, 1, 1, cub::BLOCK_REDUCE_WARP_REDUCTIONS, cub::LOAD_DEFAULT};
     return {policy, policy};
+  }
+};
+
+template <int ThreadsPerBlock>
+struct reduce_tuning_transform
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ReducePolicy policy) const
+    -> cub::ReducePolicy
+  {
+    policy.multi_tile.threads_per_block  = ThreadsPerBlock;
+    policy.single_tile.threads_per_block = ThreadsPerBlock;
+    return policy;
   }
 };
 
@@ -234,6 +258,47 @@ CUB_TEST("Device ArgMin[Last]Max can be tuned", "[reduce][device]", CUB_SMALL, b
   REQUIRE(min_index[0] == 3);
   REQUIRE(max_out[0] == 4);
   REQUIRE(max_index[0] == expected_max_index);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST_CASE("Device ArgMin[Last]Max tuning can be modified", "[reduce][device]", CUB_SMALL)
+{
+  const bool last_max                      = GENERATE(false, true);
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+
+  c2h::device_vector<unsigned int> d_block_size(1);
+  using compare_t = block_size_extracting_op<cuda::std::less<>>;
+  const compare_t compare_op{thrust::raw_pointer_cast(d_block_size.data())};
+
+  auto input     = c2h::device_vector<int>{3, 4, 4, 0, 2};
+  auto min_out   = c2h::device_vector<int>(1, thrust::no_init);
+  auto min_index = c2h::device_vector<cuda::std::int64_t>(1, thrust::no_init);
+  auto max_out   = c2h::device_vector<int>(1, thrust::no_init);
+  auto max_index = c2h::device_vector<cuda::std::int64_t>(1, thrust::no_init);
+
+  const auto n = static_cast<int>(input.size());
+
+  auto env = cuda::execution::tune(reduce_tuning_transform<target_block_size>{});
+
+  {
+    call_argminmax_launch_wrapper(
+      last_max,
+      input.begin(),
+      min_out.begin(),
+      min_index.begin(),
+      max_out.begin(),
+      max_index.begin(),
+      n,
+      compare_op,
+      stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  call_argminmax_launch_wrapper(
+    last_max, input.begin(), min_out.begin(), min_index.begin(), max_out.begin(), max_index.begin(), n, compare_op, env);
+  REQUIRE(max_out[0] == 4);
   REQUIRE(d_block_size[0] == target_block_size);
 }
 #endif // TEST_LAUNCH != 1

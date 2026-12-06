@@ -10,7 +10,10 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cstddef>
 #include <iostream>
+#include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -26,7 +29,8 @@ int main(int argc, char** argv)
 
   const size_t total_mem_ref = prop.totalGlobalMem;
 
-  size_t free_mem, total_mem;
+  size_t free_mem;
+  size_t total_mem;
   cuda_safe_call(cudaMemGetInfo(&free_mem, &total_mem));
 
   std::cout

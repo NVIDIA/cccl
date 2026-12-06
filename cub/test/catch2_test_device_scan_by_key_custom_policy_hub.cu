@@ -8,13 +8,28 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_scan_by_key.cuh>
+#include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_scan_by_key.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
+
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+
 #include "catch2_test_device_scan.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 using namespace cub;
 
@@ -58,29 +73,33 @@ CUB_TEST("DispatchScanByKey::Dispatch: custom policy hub", "[scan_by_key][device
     DispatchScanByKey<key_t*, value_t*, value_t*, eq_op_t, scan_op_t, NullType, offset_t, accum_t, policy_hub_t>;
 
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    thrust::raw_pointer_cast(d_keys.data()),
-    thrust::raw_pointer_cast(d_values.data()),
-    thrust::raw_pointer_cast(d_out.data()),
-    eq_op_t{},
-    scan_op_t{},
-    NullType{},
-    static_cast<offset_t>(d_values.size()),
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      thrust::raw_pointer_cast(d_keys.data()),
+      thrust::raw_pointer_cast(d_values.data()),
+      thrust::raw_pointer_cast(d_out.data()),
+      eq_op_t{},
+      scan_op_t{},
+      NullType{},
+      static_cast<offset_t>(d_values.size()),
+      /* stream */ nullptr));
   c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    thrust::raw_pointer_cast(d_keys.data()),
-    thrust::raw_pointer_cast(d_values.data()),
-    thrust::raw_pointer_cast(d_out.data()),
-    eq_op_t{},
-    scan_op_t{},
-    NullType{},
-    static_cast<offset_t>(d_values.size()),
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      thrust::raw_pointer_cast(d_keys.data()),
+      thrust::raw_pointer_cast(d_values.data()),
+      thrust::raw_pointer_cast(d_out.data()),
+      eq_op_t{},
+      scan_op_t{},
+      NullType{},
+      static_cast<offset_t>(d_values.size()),
+      /* stream */ nullptr));
 
   REQUIRE(d_out == expected);
 }

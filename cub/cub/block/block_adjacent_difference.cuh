@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,6 +20,7 @@
 
 #include <cub/detail/binary_op_has_idx_param.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
 CUB_NAMESPACE_BEGIN
@@ -101,7 +102,6 @@ CUB_NAMESPACE_BEGIN
 template <typename T, int BlockDimX, int BlockDimY = 1, int BlockDimZ = 1>
 class BlockAdjacentDifference
 {
-private:
   /// The thread block size in threads
   static constexpr int BLOCK_THREADS = BlockDimX * BlockDimY * BlockDimZ;
 
@@ -113,7 +113,7 @@ private:
   };
 
   /// Internal storage allocator
-  _CCCL_DEVICE _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
   {
     __shared__ _TempStorage private_storage;
     return private_storage;
@@ -124,7 +124,7 @@ private:
   struct ApplyOp
   {
     // Apply flag operator
-    static _CCCL_DEVICE _CCCL_FORCEINLINE T FlagT(FlagOp flag_op, const T& a, const T& b, int idx)
+    _CCCL_DEVICE_API static _CCCL_FORCEINLINE T FlagT(FlagOp flag_op, const T& a, const T& b, int idx)
     {
       return flag_op(b, a, idx);
     }
@@ -135,7 +135,7 @@ private:
   struct ApplyOp<FlagOp, false>
   {
     // Apply flag operator
-    static _CCCL_DEVICE _CCCL_FORCEINLINE T FlagT(FlagOp flag_op, const T& a, const T& b, int /*idx*/)
+    _CCCL_DEVICE_API static _CCCL_FORCEINLINE T FlagT(FlagOp flag_op, const T& a, const T& b, int /*idx*/)
     {
       return flag_op(b, a);
     }
@@ -153,7 +153,7 @@ private:
      * @param[in] flag_op Binary boolean flag predicate
      */
     template <int ItemsPerThread, typename FlagT, typename FlagOp>
-    static _CCCL_DEVICE _CCCL_FORCEINLINE void FlagHeads(
+    _CCCL_DEVICE_API static _CCCL_FORCEINLINE void FlagHeads(
       int linear_tid,
       FlagT (&flags)[ItemsPerThread],
       T (&input)[ItemsPerThread],
@@ -176,7 +176,7 @@ private:
      * @param[in] flag_op Binary boolean flag predicate
      */
     template <int ItemsPerThread, typename FlagT, typename FlagOp>
-    static _CCCL_DEVICE _CCCL_FORCEINLINE void
+    _CCCL_DEVICE_API static _CCCL_FORCEINLINE void
     FlagTails(int linear_tid, FlagT (&flags)[ItemsPerThread], T (&input)[ItemsPerThread], FlagOp flag_op)
     {
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -206,9 +206,9 @@ public:
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //! @endrst
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockAdjacentDifference()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockAdjacentDifference()
       : temp_storage(PrivateStorage())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @brief Collective constructor using the specified memory allocation as temporary storage
@@ -219,9 +219,9 @@ public:
   //! @endrst
   //!
   //! @param[in] temp_storage Reference to memory allocation having layout type TempStorage
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockAdjacentDifference(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockAdjacentDifference(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -291,7 +291,7 @@ public:
   //! @param[in] difference_op
   //!   Binary difference operator
   template <int ItemsPerThread, typename OutputType, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   SubtractLeft(T (&input)[ItemsPerThread], OutputType (&output)[ItemsPerThread], DifferenceOpT difference_op)
   {
     // Share last item
@@ -390,7 +390,7 @@ public:
   //!   (*input*\ :sub:`0` from *thread*\ :sub:`0`).
   //!   @endrst
   template <int ItemsPerThread, typename OutputT, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SubtractLeft(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SubtractLeft(
     T (&input)[ItemsPerThread], OutputT (&output)[ItemsPerThread], DifferenceOpT difference_op, T tile_predecessor_item)
   {
     // Share last item
@@ -484,7 +484,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in thread block
   template <int ItemsPerThread, typename OutputType, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SubtractLeftPartialTile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SubtractLeftPartialTile(
     T (&input)[ItemsPerThread], OutputType (&output)[ItemsPerThread], DifferenceOpT difference_op, int valid_items)
   {
     // Share last item
@@ -505,7 +505,7 @@ public:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = ItemsPerThread - 1; item > 0; item--)
       {
-        const int idx = linear_tid * ItemsPerThread + item;
+        const int idx = (linear_tid * ItemsPerThread) + item;
 
         if (idx < valid_items)
         {
@@ -606,7 +606,7 @@ public:
   //!   (*input*\ :sub:`0` from *thread*\ :sub:`0`).
   //!   @endrst
   template <int ItemsPerThread, typename OutputType, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SubtractLeftPartialTile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SubtractLeftPartialTile(
     T (&input)[ItemsPerThread],
     OutputType (&output)[ItemsPerThread],
     DifferenceOpT difference_op,
@@ -631,7 +631,7 @@ public:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = ItemsPerThread - 1; item > 0; item--)
       {
-        const int idx = linear_tid * ItemsPerThread + item;
+        const int idx = (linear_tid * ItemsPerThread) + item;
 
         if (idx < valid_items)
         {
@@ -727,7 +727,7 @@ public:
   //! @param[in] difference_op
   //!   Binary difference operator
   template <int ItemsPerThread, typename OutputT, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   SubtractRight(T (&input)[ItemsPerThread], OutputT (&output)[ItemsPerThread], DifferenceOpT difference_op)
   {
     // Share first item
@@ -827,7 +827,7 @@ public:
   //!   (*input*\ :sub:`ItemsPerThread` from *thread*\ :sub:`BLOCK_THREADS`).
   //!   @endrst
   template <int ItemsPerThread, typename OutputT, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SubtractRight(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SubtractRight(
     T (&input)[ItemsPerThread], OutputT (&output)[ItemsPerThread], DifferenceOpT difference_op, T tile_successor_item)
   {
     // Share first item
@@ -919,7 +919,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in thread block
   template <int ItemsPerThread, typename OutputT, typename DifferenceOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SubtractRightPartialTile(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SubtractRightPartialTile(
     T (&input)[ItemsPerThread], OutputT (&output)[ItemsPerThread], DifferenceOpT difference_op, int valid_items)
   {
     // Share first item
@@ -942,7 +942,7 @@ public:
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < ItemsPerThread; item++)
       {
-        const int idx = linear_tid * ItemsPerThread + item;
+        const int idx = (linear_tid * ItemsPerThread) + item;
 
         // Right element of input[valid_items - 1] is out of bounds.
         // According to the API it's copied into output array

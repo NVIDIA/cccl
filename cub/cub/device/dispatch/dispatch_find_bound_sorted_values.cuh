@@ -7,9 +7,9 @@
 //! Dispatch for cub::DeviceFind::LowerBoundSortedValues / UpperBoundSortedValues (merge-path partition + per-tile
 //! search).
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,16 +19,21 @@
 
 #include <cub/agent/agent_find_bound_sorted_values.cuh>
 #include <cub/block/block_merge_sort.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/device/dispatch/tuning/tuning_find_bound_sorted_values.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
+#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__limits/numeric_limits.h>
 
@@ -52,7 +57,7 @@ _CCCL_KERNEL_ATTRIBUTES void device_partition_find_bound_sorted_values_kernel(
   _CCCL_GRID_CONSTANT Offset* const range_beg_offsets,
   PartitionCompOp partition_comp)
 {
-  constexpr FindBoundSortedValuesPolicy policy = current_policy<PolicySelector>();
+  constexpr FindBoundSortedValuesPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   constexpr int tile_size                      = policy.threads_per_block * policy.items_per_thread;
 
   const Offset diagonal_idx = static_cast<Offset>(blockDim.x) * (start_block + blockIdx.x) + threadIdx.x;
@@ -63,7 +68,7 @@ _CCCL_KERNEL_ATTRIBUTES void device_partition_find_bound_sorted_values_kernel(
     const Offset diagonal =
       diagonal_idx == num_diagonals - 1 ? range_count + values_count : diagonal_idx * static_cast<Offset>(tile_size);
     range_beg_offsets[diagonal_idx] =
-      cub::MergePath(d_range, d_values, range_count, values_count, diagonal, partition_comp);
+      _CUB::MergePath(d_range, d_values, range_count, values_count, diagonal, partition_comp);
   }
 }
 
@@ -74,7 +79,7 @@ template <typename PolicySelector,
           typename OutputIt,
           typename Offset,
           typename CompareOp>
-__launch_bounds__(int(current_policy<PolicySelector>().threads_per_block))
+__launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void device_find_bound_sorted_values_kernel(
     _CCCL_GRID_CONSTANT const HaystackIt d_range,
     _CCCL_GRID_CONSTANT const NeedlesIt d_values,
@@ -85,7 +90,7 @@ __launch_bounds__(int(current_policy<PolicySelector>().threads_per_block))
     _CCCL_GRID_CONSTANT Offset* const range_beg_offsets,
     CompareOp comp)
 {
-  constexpr FindBoundSortedValuesPolicy policy = current_policy<PolicySelector>();
+  constexpr FindBoundSortedValuesPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   using AgentT =
     agent_t<policy.threads_per_block,
             policy.items_per_thread,
@@ -135,10 +140,10 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   const auto active_policy = policy_selector(cc);
 
-  detail::log_dispatch("DeviceFind (bound sorted values)", cc, active_policy);
+  _CUB::detail::log_dispatch("DeviceFind (bound sorted values)", cc, active_policy);
 
   const Offset tile_size = static_cast<Offset>(active_policy.threads_per_block) * active_policy.items_per_thread;
-  if (range_count > cuda::std::numeric_limits<Offset>::max() - values_count)
+  if (range_count > (cuda::std::numeric_limits<Offset>::max)() - values_count)
   {
     return cudaErrorInvalidValue;
   }
@@ -149,7 +154,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   void* allocations[1]             = {nullptr};
   const size_t allocation_sizes[1] = {static_cast<size_t>(num_diagonals) * sizeof(Offset)};
   if (const auto error =
-        CubDebug(cub::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
     return error;
   }
@@ -176,7 +181,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   {
     // Lightweight pass; not worth exposing through the tuning system.
     const int partition_grid_size =
-      static_cast<int>(::cuda::std::min(static_cast<Offset>(max_dim_x), num_partition_blocks - start_block));
+      static_cast<int>((::cuda::std::min) (static_cast<Offset>(max_dim_x), num_partition_blocks - start_block));
 
     if (const auto error = CubDebug(
           launcher_factory(partition_grid_size, threads_per_partition_block, 0, stream)
@@ -196,7 +201,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(cub::detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -206,7 +211,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   for (Offset start_tile = 0; start_tile < num_tiles;)
   {
     const int search_grid_size =
-      static_cast<int>(::cuda::std::min(static_cast<Offset>(max_dim_x), num_tiles - start_tile));
+      static_cast<int>((::cuda::std::min) (static_cast<Offset>(max_dim_x), num_tiles - start_tile));
     if (const auto error = CubDebug(
           launcher_factory(search_grid_size, active_policy.threads_per_block, 0, stream)
             .doit(
@@ -222,7 +227,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(cub::detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }

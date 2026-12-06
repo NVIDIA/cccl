@@ -8,18 +8,17 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
 #include <cuda/buffer>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 #include <cuda/functional>
-#include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/limits>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/scan>
 

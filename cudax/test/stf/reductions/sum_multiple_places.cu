@@ -11,6 +11,8 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 template <typename T>
@@ -54,7 +56,7 @@ int main()
 
   // Check result
   ctx.host_launch(var_handle.read())->*[&](auto var) {
-    const int expected = 42 + (N * (N - 1)) / 2 * (ndevs + 1);
+    const int expected = 42 + ((N * (N - 1)) / 2 * (ndevs + 1));
     EXPECT(var(0) == expected);
   };
 

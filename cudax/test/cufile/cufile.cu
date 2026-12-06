@@ -14,11 +14,13 @@
 #include <cuda/experimental/cufile.cuh>
 
 #include <cstdio>
+#include <stdexcept>
 
 #include <testing.cuh>
 #include <unistd.h>
 
 #include "common.h"
+#include <sys/types.h>
 
 #if _CCCL_COMPILER(GCC, >=, 13)
 _CCCL_DIAG_SUPPRESS_GCC("-Wself-move")

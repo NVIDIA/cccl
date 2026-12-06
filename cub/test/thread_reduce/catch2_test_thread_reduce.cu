@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/detail/type_traits.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_macro.cuh>
+
+#include <thrust/memory.h>
 
 #include <cuda/functional>
 #include <cuda/std/array>
+#include <cuda/std/concepts>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/mdspan>
@@ -15,12 +16,12 @@
 
 #include <cstring>
 #include <functional>
-#include <limits>
 #include <numeric>
 
 #include "c2h/extended_types.h"
-#include "c2h/generators.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 /***********************************************************************************************************************
@@ -103,43 +104,43 @@ struct cub_operator_to_std;
 template <typename T>
 struct cub_operator_to_std<T, cuda::std::plus<>>
 {
-  using type = ::std::plus<T>; // T: MSVC complains about possible loss of data
+  using type _CCCL_NODEBUG = ::std::plus<T>; // T: MSVC complains about possible loss of data
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::std::multiplies<>>
 {
-  using type = ::std::multiplies<T>; // T: MSVC complains about possible loss of data
+  using type _CCCL_NODEBUG = ::std::multiplies<T>; // T: MSVC complains about possible loss of data
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::std::bit_and<>>
 {
-  using type = ::std::bit_and<T>; // T: MSVC complains about possible loss of data
+  using type _CCCL_NODEBUG = ::std::bit_and<T>; // T: MSVC complains about possible loss of data
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::std::bit_or<>>
 {
-  using type = ::std::bit_or<T>; // T: MSVC complains about possible loss of data
+  using type _CCCL_NODEBUG = ::std::bit_or<T>; // T: MSVC complains about possible loss of data
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::std::bit_xor<>>
 {
-  using type = ::std::bit_xor<T>; // T: MSVC complains about possible loss of data
+  using type _CCCL_NODEBUG = ::std::bit_xor<T>; // T: MSVC complains about possible loss of data
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::minimum<>>
 {
-  using type = cuda::minimum<>;
+  using type _CCCL_NODEBUG = cuda::minimum<>;
 };
 
 template <typename T>
 struct cub_operator_to_std<T, cuda::maximum<>>
 {
-  using type = cuda::maximum<>;
+  using type _CCCL_NODEBUG = cuda::maximum<>;
 };
 
 template <typename T, typename Operator>

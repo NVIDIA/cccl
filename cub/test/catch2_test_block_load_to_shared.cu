@@ -2,15 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cub/block/block_load_to_shared.cuh>
-#include <cub/util_allocator.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_device.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 
+#include <thrust/copy.h>
+#include <thrust/memory.h>
+
 #include <cuda/cmath>
+#include <cuda/ptxs/get_sreg.h>
+#include <cuda/std/algorithm>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 enum struct test_mode
 {
@@ -108,7 +116,7 @@ void test_block_load(const c2h::device_vector<T>& d_input, InputPointerT input)
   constexpr int max_num_items_first_copy = cuda::ceil_div(tile_size, num_copies);
   constexpr int buffer_align             = cub::detail::LoadToSharedBufferAlignBytes<T>();
   constexpr int buffer_size              = cub::detail::LoadToSharedBufferSizeBytes<T>(max_num_items_first_copy);
-  constexpr int total_smem = ::cuda::round_up(int{sizeof(storage_t)}, buffer_align) + num_buffers * buffer_size;
+  constexpr int total_smem = ::cuda::round_up(int{sizeof(storage_t)}, buffer_align) + (num_buffers * buffer_size);
   constexpr bool sufficient_resources = total_smem <= cub::detail::max_smem_per_block;
   if constexpr (sufficient_resources)
   {

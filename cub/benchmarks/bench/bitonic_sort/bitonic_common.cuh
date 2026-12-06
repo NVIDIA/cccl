@@ -7,6 +7,7 @@
 
 #include <cuda/std/limits>
 
+#include <cstddef>
 #include <string>
 
 #include <device_side_benchmark.cuh>
@@ -46,7 +47,7 @@ NVBENCH_DECLARE_ENUM_TYPE_STRINGS(
   })
 
 template <typename ActionT, Mode ModeValue, typename KeyT, typename ValueT, int Len>
-void run_bench(nvbench::state& state)
+_CCCL_HOST_API void run_bench(nvbench::state& state)
 {
   constexpr int items_per_thread = Len / warp_threads;
   const auto kernel              = benchmark_kernel<items_per_thread, KeyT, ValueT, ActionT, int>;
@@ -77,7 +78,7 @@ void run_bench(nvbench::state& state)
 struct CustomLess
 {
   template <typename T>
-  __device__ bool operator()(const T& lhs, const T& rhs) const
+  _CCCL_DEVICE_API bool operator()(const T& lhs, const T& rhs) const
   {
     return lhs < rhs;
   }

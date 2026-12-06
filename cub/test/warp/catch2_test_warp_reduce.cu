@@ -1,29 +1,31 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include <cub/util_macro.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
 #include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/ptx>
+#include <cuda/ptxs/get_sreg.h>
 #include <cuda/std/__floating_point/arithmetic.h>
 #include <cuda/std/__floating_point/cast.h>
-#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <array>
+#include <cstdint>
 #include <numeric>
 
 #include <test_util.h>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/check_results.cuh>
 #include <c2h/custom_type.h>
 #include <c2h/operator.cuh>
+#include <c2h/vector_generators.h>
 
 /***********************************************************************************************************************
  * Constants
@@ -82,7 +84,7 @@ __global__ void warp_reduce_multiple_items_kernel(T* input, T* output, Reduction
   T thread_data[num_items_per_thread];
   for (int i = 0; i < num_items_per_thread; ++i)
   {
-    thread_data[i] = input[threadIdx.x * num_items_per_thread + i];
+    thread_data[i] = input[(threadIdx.x * num_items_per_thread) + i];
   }
   warp_reduce_function<LogicalWarpThreads>(thread_data, output, reduction_op);
 }
@@ -174,7 +176,8 @@ using full_type_list =
                  uchar3,
                  short2>;
 
-using builtin_type_list = c2h::type_list<uint8_t, uint16_t, int32_t, int64_t>;
+using builtin_type_list _CCCL_NODEBUG =
+  c2h::type_list<uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t>;
 
 // clang-format off
 using floating_point_redux_type_list = c2h::type_list<
@@ -245,10 +248,10 @@ void compute_host_reference(
     {
       auto start =
         h_in.begin()
-        + (i * warp_size + j * logical_warp_threads) * items_per_thread; // NOLINT(bugprone-misplaced-widening-cast)
+        + ((i * warp_size) + (j * logical_warp_threads)) * items_per_thread; // NOLINT(bugprone-misplaced-widening-cast)
       auto end = start + static_cast<long>(items_per_logical_warp) * items_per_thread;
       // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
-      h_out[i * logical_warps + j] = static_cast<T>(std::accumulate(start, end, identity, PredefinedOp{}));
+      h_out[(i * logical_warps) + j] = static_cast<T>(std::accumulate(start, end, identity, PredefinedOp{}));
     }
   }
 }
@@ -317,12 +320,12 @@ CUB_TEST("WarpReduce::Reduce, wide integers",
 CUB_TEST("WarpReduce::Sum/Max/Min, builtin types",
          "[reduce][warp][predefined_op][full]",
          CUB_SMALL,
-         builtin_type_list,
          predefined_op_list,
+         builtin_type_list,
          logical_warp_threads)
 {
-  using T                                       = c2h::get<0, TestType>;
-  using predefined_op                           = c2h::get<1, TestType>;
+  using T _CCCL_NODEBUG                         = c2h::get<1, TestType>;
+  using predefined_op _CCCL_NODEBUG             = c2h::get<0, TestType>;
   constexpr auto logical_warp_threads           = c2h::get<2, TestType>::value;
   auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
   CAPTURE(c2h::type_name<T>(), c2h::type_name<predefined_op>(), logical_warp_threads);
@@ -484,12 +487,12 @@ CUB_TEST("WarpReduce::CustomSum", "[reduce][warp][generic][full]", CUB_SMALL, fu
 CUB_TEST("WarpReduce::Sum/Max/Min Partial",
          "[reduce][warp][predefined_op][partial]",
          CUB_SMALL,
-         builtin_type_list,
          predefined_op_list,
+         builtin_type_list,
          logical_warp_threads)
 {
-  using T                                       = c2h::get<0, TestType>;
-  using predefined_op                           = c2h::get<1, TestType>;
+  using T _CCCL_NODEBUG                         = c2h::get<1, TestType>;
+  using predefined_op _CCCL_NODEBUG             = c2h::get<0, TestType>;
   constexpr auto logical_warp_threads           = c2h::get<2, TestType>::value;
   auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
   const int valid_items                         = GENERATE_COPY(take(2, random(1u, logical_warp_threads)));
@@ -557,12 +560,12 @@ CUB_TEST("WarpReduce::Sum", "[reduce][warp][generic][partial]", CUB_SMALL, full_
 CUB_TEST("WarpReduce::Sum/Max/Min Multiple Items Per Thread",
          "[reduce][warp][predefined_op][full]",
          CUB_SMALL,
-         builtin_type_list,
          predefined_op_list,
+         builtin_type_list,
          logical_warp_threads)
 {
-  using T                                       = c2h::get<0, TestType>;
-  using predefined_op                           = c2h::get<1, TestType>;
+  using T _CCCL_NODEBUG                         = c2h::get<1, TestType>;
+  using predefined_op _CCCL_NODEBUG             = c2h::get<0, TestType>;
   constexpr auto logical_warp_threads           = c2h::get<2, TestType>::value;
   auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads, num_items_per_thread);
   CAPTURE(c2h::type_name<T>(), c2h::type_name<predefined_op>(), logical_warp_threads);

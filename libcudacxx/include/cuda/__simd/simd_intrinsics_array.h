@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,8 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU() \
-  || _CCCL_HAS_SIMD_ADD_MIN_MAX()
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
 #  include <cuda/__simd/simd_intrinsics.h>
 #  include <cuda/std/__cstddef/types.h>
@@ -37,7 +36,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 //----------------------------------------------------------------------------------------------------------------------
 // device-only functions
 
+[[nodiscard]] _CCCL_DEVICE_API constexpr bool __use_packed_byte_saturation(::cuda::std::size_t __size) noexcept
+{
 #  if _CCCL_HAS_SIMD_SAT()
+  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return true;)
+#  endif // _CCCL_HAS_SIMD_SAT()
+  // For a single lane the scalar fallback needs fewer instructions.
+  return __size > 1;
+}
 
 template <typename _Tp, ::cuda::std::size_t _Np>
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vadd_sat_16bit_x2(
@@ -78,8 +84,6 @@ template <typename _Tp, ::cuda::std::size_t _Np>
   }
   return __result_u;
 }
-
-#  endif // _CCCL_HAS_SIMD_SAT()
 
 #  if _CCCL_HAS_SIMD_IDOT()
 
@@ -468,6 +472,5 @@ _CCCL_END_NAMESPACE_CUDA_SIMD
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU() ||
-       // _CCCL_HAS_SIMD_ADD_MIN_MAX()
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 #endif // _CUDA___SIMD_SIMD_INTRINSICS_ARRAY_H

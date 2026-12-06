@@ -13,11 +13,13 @@
 #include <cuda/devices>
 #include <cuda/std/cstddef>
 #include <cuda/std/optional>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <cuda/experimental/kernel.cuh>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // extern "C" __constant__ int const_data;
@@ -148,7 +150,7 @@ $L__BB1_2:
 #if _CCCL_CTK_AT_LEAST(12, 1)
 extern "C" __global__ void kernel_rt(int* data, int size)
 {
-  const auto idx = blockIdx.x * blockDim.x + threadIdx.x;
+  const auto idx = (blockIdx.x * blockDim.x) + threadIdx.x;
   if (idx < size)
   {
     data[idx] += 1;
