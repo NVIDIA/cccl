@@ -4,6 +4,7 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/block/block_reduce.cuh>
+#include <cub/detail/rfa.cuh>
 #include <cub/device/device_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/thread/thread_load.cuh>
@@ -454,4 +455,87 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     const c2h::host_vector<type> h_output = d_output;
     REQUIRE(h_expected == h_output);
   }
+}
+
+CUB_TEST("Deterministic Device reduce handles large double values and overflow", "[reduce][deterministic]", CUB_SMALL)
+{
+  constexpr int num_items = 1024;
+  constexpr double inf    = cuda::std::numeric_limits<double>::infinity();
+
+  struct test_case
+  {
+    double input;
+    double expected;
+  };
+
+  const auto test = GENERATE_COPY(
+    (test_case{0x1p100, 0x1p110}),
+    (test_case{-0x1p100, -0x1p110}),
+    (test_case{0x1p1000, 0x1p1010}),
+    (test_case{-0x1p1000, -0x1p1010}),
+    (test_case{0x1p1014, inf}),
+    (test_case{-0x1p1014, -inf}));
+
+  const cuda::constant_iterator<double> input(test.input);
+  c2h::device_vector<double> d_output(1);
+
+  const auto env   = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  const auto error = cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<double>{}, 0.0, env);
+
+  REQUIRE(error == cudaSuccess);
+
+  const double output = d_output[0];
+  CAPTURE(test.input, test.expected, output);
+  REQUIRE(output == test.expected);
+}
+
+template <typename T>
+__global__ void rfa_subtraction_kernel(T* output, int* reference_ok)
+{
+  using accumulator_t = cub::detail::rfa::ReproducibleFloatingAccumulator<T, 3>;
+
+  constexpr int num_bins = accumulator_t::max_index + accumulator_t::max_fold;
+  auto* bins             = cub::detail::rfa::get_shared_bin_array<T, num_bins>();
+
+  for (int i = threadIdx.x; i < num_bins; i += blockDim.x)
+  {
+    bins[i] = accumulator_t::initialize_bin(i);
+  }
+
+  __syncthreads();
+
+  if (threadIdx.x == 0)
+  {
+    accumulator_t lhs;
+    accumulator_t rhs;
+
+    lhs = T{128};
+    rhs = T{32};
+
+    auto& result = (lhs -= rhs);
+
+    *reference_ok = (&result == &lhs);
+    *output       = lhs.conv_to_fp();
+  }
+}
+
+CUB_TEST(
+  "RFA accumulator subtraction returns the left operand", "[reduce][deterministic][rfa]", CUB_SMALL, float_type_list)
+{
+  using type = typename c2h::get<0, TestType>;
+
+  c2h::device_vector<type> d_output(1);
+  c2h::device_vector<int> d_reference_ok(1);
+
+  rfa_subtraction_kernel<type>
+    <<<1, 128>>>(thrust::raw_pointer_cast(d_output.data()), thrust::raw_pointer_cast(d_reference_ok.data()));
+
+  REQUIRE(cudaGetLastError() == cudaSuccess);
+  REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
+
+  const type output      = d_output[0];
+  const int reference_ok = d_reference_ok[0];
+
+  REQUIRE(output == type{96});
+  REQUIRE(reference_ok == 1);
 }
