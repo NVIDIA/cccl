@@ -411,6 +411,8 @@ try
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/future_value.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
   char data[{0}];
 }};
