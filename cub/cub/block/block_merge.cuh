@@ -263,7 +263,7 @@ struct block_merge_policy
   using layout_t _CCCL_NODEBUG = _CUB::detail::block_merge_layout<BlockThreads, ItemsPerThread, UseWarpPairs>;
   using window_t _CCCL_NODEBUG = _CUB::detail::block_merge_window;
 
-  static constexpr unsigned items_per_thread = ItemsPerThread;
+  static constexpr int items_per_thread = ItemsPerThread;
 
   template <int Slots>
   using storage_t _CCCL_NODEBUG = _CUB::detail::block_merge_storage<KeyT, Slots>;

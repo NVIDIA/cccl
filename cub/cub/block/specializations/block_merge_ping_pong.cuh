@@ -32,7 +32,7 @@ class block_merge_ping_pong
   template <typename CompareOp>
   using cursor_t _CCCL_NODEBUG = typename MergePolicy::template cursor_t<CompareOp>;
 
-  static constexpr unsigned items_per_thread = MergePolicy::items_per_thread;
+  static constexpr int items_per_thread = MergePolicy::items_per_thread;
 
 public:
   using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<layout_t::tile_size + 1>;
@@ -66,7 +66,7 @@ private:
     }
 
     cursor_t<CompareOp> cursor(input, pair, window.begin, compare_op);
-    constexpr int capacity = int{items_per_thread} + 2;
+    constexpr int capacity = items_per_thread + 2;
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < capacity; ++item)
@@ -102,9 +102,9 @@ private:
       cursor_t<CompareOp> cursor(input, pair, position - pair.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (unsigned int item = 0; item < items_per_thread; ++item)
+      for (int item = 0; item < items_per_thread; ++item)
       {
-        if (static_cast<int>(item) < count)
+        if (item < count)
         {
           output[position + item] = cursor.next();
         }

@@ -34,8 +34,8 @@ class block_merge_register_staged
   template <typename CompareOp>
   using cursor_t _CCCL_NODEBUG = typename MergePolicy::template cursor_t<CompareOp>;
 
-  static constexpr unsigned items_per_thread = MergePolicy::items_per_thread;
-  static constexpr unsigned pair_capacity    = items_per_thread + 2;
+  static constexpr int items_per_thread = MergePolicy::items_per_thread;
+  static constexpr int pair_capacity    = items_per_thread + 2;
   const unsigned linear_tid;
 
   [[nodiscard]] _CCCL_DEVICE_API unsigned
@@ -68,7 +68,7 @@ class block_merge_register_staged
       const int max_length   = ::cuda::device::warp_shuffle_idx(warp_max, 0).data;
 
       const int threads = 1 << layout_t::pair_thread_log(log_runs, round);
-      mask |= max_length <= (int{items_per_thread} + 1) * threads ? 1u << round : 0u;
+      mask |= max_length <= (items_per_thread + 1) * threads ? 1u << round : 0u;
     }
     return mask;
   }
@@ -97,7 +97,7 @@ class block_merge_register_staged
       cursor_t<CompareOp> cursor(keys, pair, window.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (int item = 0; item < int{pair_capacity}; ++item)
+      for (int item = 0; item < pair_capacity; ++item)
       {
         if (item < count)
         {
@@ -127,7 +127,7 @@ class block_merge_register_staged
       cursor_t<CompareOp> cursor(keys, pair, position - pair.begin, compare_op);
 
       _CCCL_PRAGMA_UNROLL_FULL()
-      for (int item = 0; item < int{items_per_thread}; ++item)
+      for (int item = 0; item < items_per_thread; ++item)
       {
         const int rank = window.begin + item;
         if (rank >= position && rank < stop)
@@ -158,7 +158,7 @@ public:
       return;
     }
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int item = 0; item < int{items_per_thread}; ++item)
+    for (int item = 0; item < items_per_thread; ++item)
     {
       out[item] = key_t{};
     }
