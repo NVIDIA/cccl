@@ -208,9 +208,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
       {
         const auto __inner      = static_cast<__tile_extent_t>(__i) % __max_tile_size_32;
         const auto __outer      = static_cast<__tile_extent_t>(__i) / __max_tile_size_32;
-        const auto __src_offset = static_cast<_StrideTIn>(__inner) * __src_perm_src_strides[0]
-                                + static_cast<_StrideTIn>(__outer) * __src_perm_src_strides[1];
-        const auto __raw_offset = __inner * __tile_src_perm_smem_strides[0] + __outer * __tile_src_perm_smem_strides[1];
+        const auto __src_offset = (static_cast<_StrideTIn>(__inner) * __src_perm_src_strides[0])
+                                + (static_cast<_StrideTIn>(__outer) * __src_perm_src_strides[1]);
+        const auto __raw_offset =
+          (__inner * __tile_src_perm_smem_strides[0]) + (__outer * __tile_src_perm_smem_strides[1]);
         const auto __smem_offset = ::cuda::__smem_offset<true, _Tp, _MaxRankUZ>(__raw_offset);
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
         __smem[__smem_offset] = __src_accessor.access(const_cast<__src_value_type*>(__src_ptr), __src_offset);
@@ -241,9 +242,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
       {
         const auto __inner      = static_cast<__tile_extent_t>(__i) % __max_tile_size_32;
         const auto __outer      = static_cast<__tile_extent_t>(__i) / __max_tile_size_32;
-        const auto __dst_offset = static_cast<_StrideTOut>(__inner) * __dst_perm_dst_strides[0]
-                                + static_cast<_StrideTOut>(__outer) * __dst_perm_dst_strides[1];
-        const auto __raw_offset = __inner * __tile_dst_perm_smem_strides[0] + __outer * __tile_dst_perm_smem_strides[1];
+        const auto __dst_offset = (static_cast<_StrideTOut>(__inner) * __dst_perm_dst_strides[0])
+                                + (static_cast<_StrideTOut>(__outer) * __dst_perm_dst_strides[1]);
+        const auto __raw_offset =
+          (__inner * __tile_dst_perm_smem_strides[0]) + (__outer * __tile_dst_perm_smem_strides[1]);
         const auto __smem_offset                       = ::cuda::__smem_offset<true, _Tp, _MaxRankUZ>(__raw_offset);
         __dst_accessor.access(__dst_ptr, __dst_offset) = __smem[__smem_offset];
       }
