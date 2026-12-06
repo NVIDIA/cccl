@@ -477,7 +477,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   switch (worker_choice)
   {
     case worker::block:
-      return launch_blocks<OffsetT>(
+      return _CUB::detail::segmented_scan::launch_blocks<OffsetT>(
         d_temp_storage,
         temp_storage_bytes,
         kernel_source.segmented_scan_kernel(),
@@ -577,9 +577,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_with_num_items(
       return error;
     }
     const SegmentedScanPolicy active_policy = policy_selector(cc);
-    const int tile_items = active_policy.block.threads_per_block * active_policy.block.items_per_thread;
-    int segments_per_block =
-      segments_per_block_for_mean(tile_items, active_policy.block.max_segments, num_segments, num_items);
+    const int tile_items   = active_policy.block.threads_per_block * active_policy.block.items_per_thread;
+    int segments_per_block = _CUB::detail::segmented_scan::segments_per_block_for_mean(
+      tile_items, active_policy.block.max_segments, num_segments, num_items);
     // A block of several segments places its items in make_unsigned_t<OffsetT>, and its last tile must not wrap.
     using logical_offset_t = ::cuda::std::make_unsigned_t<OffsetT>;
     if (::cuda::std::cmp_greater(num_items, (::cuda::std::numeric_limits<logical_offset_t>::max)() - tile_items))
@@ -589,7 +589,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_with_num_items(
 
     if (segments_per_block > 1)
     {
-      return launch_blocks<OffsetT>(
+      return _CUB::detail::segmented_scan::launch_blocks<OffsetT>(
         d_temp_storage,
         temp_storage_bytes,
         kernel_source.segmented_scan_multi_segment_kernel(),
@@ -609,7 +609,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_with_num_items(
     }
   }
 
-  return dispatch<EnforceInclusive>(
+  return _CUB::detail::segmented_scan::dispatch<EnforceInclusive>(
     d_temp_storage,
     temp_storage_bytes,
     d_in,
@@ -709,7 +709,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
   }
 
   const auto dispatch_blocks = [&] {
-    using fallback_output_begin_t = decltype(output_begin_offsets(segments));
+    using fallback_output_begin_t = decltype(_CUB::detail::segmented_scan::output_begin_offsets(segments));
     return dispatch<EnforceInclusive,
                     InputIteratorT,
                     OutputIteratorT,
@@ -727,7 +727,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       num_segments,
       segments.begin,
       segments.end,
-      output_begin_offsets(segments),
+      _CUB::detail::segmented_scan::output_begin_offsets(segments),
       scan_op,
       init_value,
       worker::block,
@@ -820,7 +820,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
         {
           const work_t tile_size =
             static_cast<work_t>(threads_per_block) * static_cast<work_t>(active_policy.items_per_thread);
-          const int blocks = load_balanced_block_count(static_cast<work_t>(num_items), tile_size, resident_blocks);
+          const int blocks = _CUB::detail::segmented_scan::load_balanced_block_count(
+            static_cast<work_t>(num_items), tile_size, resident_blocks);
           return (::cuda::std::max) (1, blocks);
         }
         else
@@ -836,15 +837,15 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
         return error;
       }
       work_index_plan plan{};
-      if (const auto error = plan_work_index<source_t>(num_segments, plan))
+      if (const auto error = _CUB::detail::segmented_scan::plan_work_index<source_t>(num_segments, plan))
       {
         return error;
       }
 
       void* allocations[3]             = {};
       const size_t allocation_sizes[3] = {tile_state_bytes, plan.index_bytes, plan.scan_state_bytes};
-      if (const auto error =
-            CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+      if (const auto error = CubDebug(
+            _CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
       {
         return error;
       }
@@ -858,7 +859,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       {
         return error;
       }
-      if (const auto error = launch_work_index<OffsetT>(
+      if (const auto error = _CUB::detail::segmented_scan::launch_work_index<OffsetT>(
             plan,
             segments,
             num_segments,

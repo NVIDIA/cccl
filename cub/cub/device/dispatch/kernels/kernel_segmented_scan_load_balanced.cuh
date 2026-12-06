@@ -153,11 +153,12 @@ warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Valu
   OffsetT count = num_offsets;
   while (count > static_cast<OffsetT>(detail::warp_threads))
   {
-    const OffsetT probe_offset = even_split_boundary(count, detail::warp_threads, lane + 1) - OffsetT{1};
-    const OffsetT probe        = first + probe_offset;
-    const bool before          = offsets[probe] <= value;
-    const unsigned int mask    = __ballot_sync(warp_mask, before);
-    const int bucket           = __popc(mask);
+    const OffsetT probe_offset =
+      _CUB::detail::segmented_scan::even_split_boundary(count, detail::warp_threads, lane + 1) - OffsetT{1};
+    const OffsetT probe     = first + probe_offset;
+    const bool before       = offsets[probe] <= value;
+    const unsigned int mask = __ballot_sync(warp_mask, before);
+    const int bucket        = __popc(mask);
 
     if (bucket == detail::warp_threads)
     {
@@ -166,15 +167,19 @@ warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Valu
     }
     else
     {
-      const OffsetT bucket_begin = even_split_boundary(count, detail::warp_threads, bucket);
-      const OffsetT bucket_end   = even_split_boundary(count, detail::warp_threads, bucket + 1);
+      const OffsetT bucket_begin =
+        _CUB::detail::segmented_scan::even_split_boundary(count, detail::warp_threads, bucket);
+      const OffsetT bucket_end =
+        _CUB::detail::segmented_scan::even_split_boundary(count, detail::warp_threads, bucket + 1);
       first += bucket_begin;
       count = bucket_end - bucket_begin;
     }
   }
 
-  const OffsetT result = lane == 0 ? upper_bound_offset_in_range(offsets, first, first + count, value) : OffsetT{0};
-  return ShuffleIndex<detail::warp_threads>(result, 0, warp_mask);
+  const OffsetT result =
+    lane == 0 ? _CUB::detail::segmented_scan::upper_bound_offset_in_range(offsets, first, first + count, value)
+              : OffsetT{0};
+  return _CUB::ShuffleIndex<detail::warp_threads>(result, 0, warp_mask);
 }
 
 // Finds the upper bounds of both values as warp_k_way_upper_bound_offset does, in the same rounds, and resolves the
@@ -199,7 +204,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
       if (count[search] > warp_size)
       {
         const OffsetT probe =
-          first[search] + even_split_boundary(count[search], detail::warp_threads, lane + 1) - OffsetT{1};
+          first[search]
+          + _CUB::detail::segmented_scan::even_split_boundary(count[search], detail::warp_threads, lane + 1)
+          - OffsetT{1};
         before[search] = offsets[probe] <= values[search];
       }
     }
@@ -216,8 +223,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
         }
         else
         {
-          const OffsetT bucket_begin = even_split_boundary(count[search], detail::warp_threads, bucket);
-          const OffsetT bucket_end   = even_split_boundary(count[search], detail::warp_threads, bucket + 1);
+          const OffsetT bucket_begin =
+            _CUB::detail::segmented_scan::even_split_boundary(count[search], detail::warp_threads, bucket);
+          const OffsetT bucket_end =
+            _CUB::detail::segmented_scan::even_split_boundary(count[search], detail::warp_threads, bucket + 1);
           first[search] += bucket_begin;
           count[search] = bucket_end - bucket_begin;
         }
@@ -249,7 +258,7 @@ make_even_boundary_record(const WorkT* offsets, OffsetT num_segments, WorkT rang
   using work_t           = WorkT;
   const work_t values[2] = {range_begin, range_end - work_t{1}};
   OffsetT bounds[2];
-  warp_k_way_upper_bound_offsets(offsets, num_segments + OffsetT{1}, values, bounds);
+  _CUB::detail::segmented_scan::warp_k_way_upper_bound_offsets(offsets, num_segments + OffsetT{1}, values, bounds);
   const OffsetT first_segment = bounds[0] - OffsetT{1};
   const OffsetT tail_segment  = bounds[1] - OffsetT{1};
   const work_t head           = offsets[first_segment];
@@ -485,21 +494,23 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(work_index_threads) void device_segmen
         next_output_begin = static_cast<OffsetT>(output_begin_offsets[index + OffsetT{1}]);
       }
     }
-    const work_t size                  = make_work_index_value<work_t>(begin, end);
-    sizes[item].value                  = size;
-    sizes[item].noncontiguous_input    = has_next && !is_followed_by(begin, size, next_begin);
+    const work_t size = _CUB::detail::segmented_scan::make_work_index_value<work_t>(begin, end);
+    sizes[item].value = size;
+    sizes[item].noncontiguous_input =
+      has_next && !_CUB::detail::segmented_scan::is_followed_by(begin, size, next_begin);
     sizes[item].noncontiguous_output   = false;
     sizes[item].output_reaches_maximum = false;
     if constexpr (has_output_begins)
     {
       sizes[item].noncontiguous_output =
         has_next
-        && !is_followed_by(
+        && !_CUB::detail::segmented_scan::is_followed_by(
           static_cast<output_position_t>(output_begin), size, static_cast<output_position_t>(next_output_begin));
     }
     if constexpr (output_may_reach_maximum)
     {
-      sizes[item].output_reaches_maximum = reaches_maximum(static_cast<output_position_t>(output_begin), size);
+      sizes[item].output_reaches_maximum =
+        _CUB::detail::segmented_scan::reaches_maximum(static_cast<output_position_t>(output_begin), size);
     }
   }
   exchange_t(storage.tile.exchange).StripedToBlocked(sizes, sizes);
@@ -842,7 +853,7 @@ private:
       if (lanes_before_end != warp_mask)
       {
         const int stop         = __popc(lanes_before_end);
-        const work_t stop_head = ShuffleIndex<detail::warp_threads>(head, stop, warp_mask);
+        const work_t stop_head = _CUB::ShuffleIndex<detail::warp_threads>(head, stop, warp_mask);
         if (lane == 0)
         {
           temp_storage.segment_cursor = batch + static_cast<OffsetT>(stop);
@@ -852,12 +863,13 @@ private:
       }
 
       batch += static_cast<OffsetT>(detail::warp_threads);
-      const work_t run_head = ShuffleIndex<detail::warp_threads>(head, 0, warp_mask);
-      if (run_head == ShuffleIndex<detail::warp_threads>(next, detail::warp_threads - 1, warp_mask))
+      const work_t run_head = _CUB::ShuffleIndex<detail::warp_threads>(head, 0, warp_mask);
+      if (run_head == _CUB::ShuffleIndex<detail::warp_threads>(next, detail::warp_threads - 1, warp_mask))
       {
         // The batch lies in a run of empty segments: skip to the run's last segment.
         const OffsetT remaining = num_segments - batch + OffsetT{1};
-        batch += warp_k_way_upper_bound_offset(offsets + batch, remaining, run_head) - OffsetT{1};
+        batch += _CUB::detail::segmented_scan::warp_k_way_upper_bound_offset(offsets + batch, remaining, run_head)
+               - OffsetT{1};
       }
     }
   }
@@ -1234,7 +1246,7 @@ private:
 
       if (threadIdx.x == 0)
       {
-        detail::uninitialized_copy_single(&temp_storage.tails.Alias()[0], exclusive_prefix);
+        _CUB::detail::uninitialized_copy_single(&temp_storage.tails.Alias()[0], exclusive_prefix);
       }
     }
     __syncthreads();
@@ -1606,7 +1618,8 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
     agent.initialize_addressing(num_segments);
     split.total = work_index[num_segments];
     split.virtual_blocks =
-      (::cuda::std::min) (load_balanced_block_count(split.total, static_cast<work_t>(tile_size), resident_blocks),
+      (::cuda::std::min) (_CUB::detail::segmented_scan::load_balanced_block_count(
+                            split.total, static_cast<work_t>(tile_size), resident_blocks),
                           capacity);
   }
 
@@ -1616,9 +1629,10 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
     __syncwarp();
     if (block < split.virtual_blocks)
     {
-      const work_t begin = even_split_boundary(split.total, split.virtual_blocks, block);
-      const work_t end   = even_split_boundary(split.total, split.virtual_blocks, block + 1);
-      const auto record  = make_even_boundary_record(work_index, num_segments, begin, end);
+      const work_t begin = _CUB::detail::segmented_scan::even_split_boundary(split.total, split.virtual_blocks, block);
+      const work_t end =
+        _CUB::detail::segmented_scan::even_split_boundary(split.total, split.virtual_blocks, block + 1);
+      const auto record = _CUB::detail::segmented_scan::make_even_boundary_record(work_index, num_segments, begin, end);
       if (threadIdx.x == 0)
       {
         begin_record = record;
@@ -1634,7 +1648,7 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
   }
 
   const boundary_record<OffsetT, work_t> begin = begin_record;
-  const work_t end                             = even_split_boundary(split.total, virtual_blocks, block + 1);
+  const work_t end = _CUB::detail::segmented_scan::even_split_boundary(split.total, virtual_blocks, block + 1);
   agent.consume_suffix_first_range(begin, end, num_segments, block, tile_state);
 }
 } // namespace detail::segmented_scan

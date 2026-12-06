@@ -135,7 +135,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
 {
   if constexpr (::cuda::std::execution::__queryable_with<EnvT, get_segmented_scan_load_balancing_t>)
   {
-    const auto num_items = supplied_num_items(env);
+    const auto num_items = _CUB::detail::segmented_scan::supplied_num_items(env);
 
     using accum_t = deduced_accum_t<ScanOpT, InitValueT, it_value_t<InputIteratorT>>;
     using tuning_env_t =
@@ -148,7 +148,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
 
     if constexpr (ReuseInputBegin)
     {
-      return dispatch_load_balanced<EnforceInclusive>(
+      return _CUB::detail::segmented_scan::dispatch_load_balanced<EnforceInclusive>(
         d_temp_storage,
         temp_storage_bytes,
         d_in,
@@ -169,7 +169,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
       {
         if (input_begin_offsets == output_begin_offsets)
         {
-          return dispatch_from_env<EnforceInclusive, true>(
+          return _CUB::detail::segmented_scan::dispatch_from_env<EnforceInclusive, true>(
             env,
             d_temp_storage,
             temp_storage_bytes,
@@ -185,7 +185,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
             policy_selector);
         }
       }
-      return dispatch_load_balanced<EnforceInclusive>(
+      return _CUB::detail::segmented_scan::dispatch_load_balanced<EnforceInclusive>(
         d_temp_storage,
         temp_storage_bytes,
         d_in,
@@ -203,7 +203,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
   }
   else if constexpr (::cuda::std::execution::__queryable_with<EnvT, get_segmented_scan_num_items_t>)
   {
-    return dispatch_with_num_items<EnforceInclusive>(
+    return _CUB::detail::segmented_scan::dispatch_with_num_items<EnforceInclusive>(
       d_temp_storage,
       temp_storage_bytes,
       d_in,
@@ -220,7 +220,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_from_env(
   }
   else
   {
-    return dispatch<EnforceInclusive>(
+    return _CUB::detail::segmented_scan::dispatch<EnforceInclusive>(
       d_temp_storage,
       temp_storage_bytes,
       d_in,

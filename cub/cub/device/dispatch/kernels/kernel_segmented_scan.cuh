@@ -761,7 +761,7 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().block.threads_p
     const InitValueT init_value,
     [[maybe_unused]] const int num_segments_per_worker)
 {
-  static constexpr auto policy = kernel_policy<PolicySelector, MultiSegment>();
+  static constexpr auto policy = _CUB::detail::segmented_scan::kernel_policy<PolicySelector, MultiSegment>();
   static_assert(policy.block.load_modifier != CacheLoadModifier::LOAD_LDG,
                 "The memory consistency model does not apply to texture accesses");
 
