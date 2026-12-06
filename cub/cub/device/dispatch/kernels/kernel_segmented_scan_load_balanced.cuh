@@ -104,6 +104,10 @@ load_balanced_block_count(WorkT total_work, WorkT tile_size, int resident_blocks
   return static_cast<int>((::cuda::std::min) (tiles, factor * wave_tiles));
 }
 
+// Returns where part `partition` begins when `total_work` items are cut into `partitions` parts whose sizes differ by
+// at most one, the larger parts spread evenly. Part 0 begins at 0 and part `partitions` at `total_work`. For example,
+// 100 items in 32 parts: parts 0, 1, 8, 16, 24 and 32 begin at 0, 3, 25, 50, 75 and 100, and parts 7, 15, 23 and 31
+// hold four items, the rest three.
 template <typename WorkT>
 _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr WorkT even_split_boundary(WorkT total_work, int partitions, int partition)
 {
@@ -136,18 +140,9 @@ upper_bound_offset_in_range(OffsetIteratorT offsets, OffsetT first, OffsetT last
   return first;
 }
 
-template <typename OffsetT>
-_CCCL_DEVICE _CCCL_FORCEINLINE OffsetT warp_kary_partition_offset(OffsetT count, int partition)
-{
-  const OffsetT warp_size = static_cast<OffsetT>(detail::warp_threads);
-  const OffsetT quotient  = count / warp_size;
-  const OffsetT remainder = count % warp_size;
-  return quotient * static_cast<OffsetT>(partition) + (remainder * static_cast<OffsetT>(partition)) / warp_size;
-}
-
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>
 _CCCL_DEVICE _CCCL_FORCEINLINE OffsetT
-warp_kary_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, ValueT value)
+warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, ValueT value)
 {
   constexpr unsigned int warp_mask = 0xffffffffu;
   const int lane                   = static_cast<int>(threadIdx.x) & (detail::warp_threads - 1);
@@ -156,7 +151,7 @@ warp_kary_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Value
   OffsetT count = num_offsets;
   while (count > static_cast<OffsetT>(detail::warp_threads))
   {
-    const OffsetT probe_offset = warp_kary_partition_offset(count, lane + 1) - OffsetT{1};
+    const OffsetT probe_offset = even_split_boundary(count, detail::warp_threads, lane + 1) - OffsetT{1};
     const OffsetT probe        = first + probe_offset;
     const bool before          = offsets[probe] <= value;
     const unsigned int mask    = __ballot_sync(warp_mask, before);
@@ -169,8 +164,8 @@ warp_kary_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Value
     }
     else
     {
-      const OffsetT bucket_begin = warp_kary_partition_offset(count, bucket);
-      const OffsetT bucket_end   = warp_kary_partition_offset(count, bucket + 1);
+      const OffsetT bucket_begin = even_split_boundary(count, detail::warp_threads, bucket);
+      const OffsetT bucket_end   = even_split_boundary(count, detail::warp_threads, bucket + 1);
       first += bucket_begin;
       count = bucket_end - bucket_begin;
     }
@@ -180,10 +175,10 @@ warp_kary_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Value
   return ShuffleIndex<detail::warp_threads>(result, 0, warp_mask);
 }
 
-// Finds the upper bounds of both values as warp_kary_upper_bound_offset does, in the same rounds, and resolves the
+// Finds the upper bounds of both values as warp_k_way_upper_bound_offset does, in the same rounds, and resolves the
 // last at most warp_threads candidates of each with one more round.
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>
-_CCCL_DEVICE _CCCL_FORCEINLINE void warp_kary_upper_bound_offsets(
+_CCCL_DEVICE _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
   OffsetIteratorT offsets, OffsetT num_offsets, const ValueT (&values)[2], OffsetT (&first)[2])
 {
   constexpr unsigned int warp_mask = 0xffffffffu;
@@ -201,8 +196,9 @@ _CCCL_DEVICE _CCCL_FORCEINLINE void warp_kary_upper_bound_offsets(
     {
       if (count[search] > warp_size)
       {
-        const OffsetT probe = first[search] + warp_kary_partition_offset(count[search], lane + 1) - OffsetT{1};
-        before[search]      = offsets[probe] <= values[search];
+        const OffsetT probe =
+          first[search] + even_split_boundary(count[search], detail::warp_threads, lane + 1) - OffsetT{1};
+        before[search] = offsets[probe] <= values[search];
       }
     }
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -218,8 +214,8 @@ _CCCL_DEVICE _CCCL_FORCEINLINE void warp_kary_upper_bound_offsets(
         }
         else
         {
-          const OffsetT bucket_begin = warp_kary_partition_offset(count[search], bucket);
-          const OffsetT bucket_end   = warp_kary_partition_offset(count[search], bucket + 1);
+          const OffsetT bucket_begin = even_split_boundary(count[search], detail::warp_threads, bucket);
+          const OffsetT bucket_end   = even_split_boundary(count[search], detail::warp_threads, bucket + 1);
           first[search] += bucket_begin;
           count[search] = bucket_end - bucket_begin;
         }
@@ -251,7 +247,7 @@ make_even_boundary_record(const WorkT* offsets, OffsetT num_segments, WorkT rang
   using work_t           = WorkT;
   const work_t values[2] = {range_begin, range_end - work_t{1}};
   OffsetT bounds[2];
-  warp_kary_upper_bound_offsets(offsets, num_segments + OffsetT{1}, values, bounds);
+  warp_k_way_upper_bound_offsets(offsets, num_segments + OffsetT{1}, values, bounds);
   const OffsetT first_segment = bounds[0] - OffsetT{1};
   const OffsetT tail_segment  = bounds[1] - OffsetT{1};
   const work_t head           = offsets[first_segment];
@@ -724,6 +720,7 @@ private:
     return static_cast<PositionT>(static_cast<DeltaT>(work) + delta);
   }
 
+  // unrolled select keeps items in registers; a run-time index moves the array to local memory
   [[nodiscard]] _CCCL_DEVICE _CCCL_FORCEINLINE static flag_value_t
   select_item(const flag_value_t (&items)[items_per_thread], int index)
   {
@@ -858,7 +855,7 @@ private:
       {
         // The batch lies in a run of empty segments: skip to the run's last segment.
         const OffsetT remaining = num_segments - batch + OffsetT{1};
-        batch += warp_kary_upper_bound_offset(offsets + batch, remaining, run_head) - OffsetT{1};
+        batch += warp_k_way_upper_bound_offset(offsets + batch, remaining, run_head) - OffsetT{1};
       }
     }
   }
@@ -1270,17 +1267,7 @@ private:
       auto& tails                          = temp_storage.tails.Alias();
       if constexpr (is_inclusive || per_thread_tails)
       {
-        flag_value_t ignored_aggregate;
-        block_scan_t(temp_storage.tile.scan).InclusiveScan(items, items, pair_scan_op, ignored_aggregate);
-
-        _CCCL_PRAGMA_UNROLL_FULL()
-        for (int item = 0; item < items_per_thread; ++item)
-        {
-          if (items[item].key == 0)
-          {
-            items[item] = pair_scan_op(running_prefix, items[item]);
-          }
-        }
+        block_scan_t(temp_storage.tile.scan).InclusiveScan(items, items, running_prefix, pair_scan_op);
 
         if constexpr (per_thread_tails)
         {
@@ -1288,7 +1275,7 @@ private:
           if (local_begin < valid_items)
           {
             const int thread_items     = valid_items - local_begin;
-            const int thread_last_item = (thread_items < items_per_thread ? thread_items : items_per_thread) - 1;
+            const int thread_last_item = (::cuda::std::min) (thread_items, items_per_thread) - 1;
             tails[threadIdx.x]         = full_tile ? items[items_per_thread - 1] : select_item(items, thread_last_item);
           }
         }
@@ -1300,21 +1287,7 @@ private:
       else
       {
         const flag_value_t tail_input = full_tile ? items[items_per_thread - 1] : select_item(items, last_item);
-        // Leaves the first item of thread 0 undefined; it takes running_prefix.
-        block_scan_t(temp_storage.tile.scan).ExclusiveScan(items, items, pair_scan_op);
-
-        _CCCL_PRAGMA_UNROLL_FULL()
-        for (int item = 0; item < items_per_thread; ++item)
-        {
-          if (item == 0 && threadIdx.x == 0)
-          {
-            items[item] = running_prefix;
-          }
-          else if (items[item].key == 0)
-          {
-            items[item] = pair_scan_op(running_prefix, items[item]);
-          }
-        }
+        block_scan_t(temp_storage.tile.scan).ExclusiveScan(items, items, running_prefix, pair_scan_op);
 
         if (static_cast<int>(threadIdx.x) == last_thread)
         {
