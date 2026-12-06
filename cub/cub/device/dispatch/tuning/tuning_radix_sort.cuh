@@ -25,6 +25,7 @@
 #include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/detail/policy_wrapper.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>

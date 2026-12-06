@@ -20,6 +20,7 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/chained_policy.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>

@@ -25,6 +25,7 @@
 #include <cub/detail/has_uva.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
 #include <cub/detail/per_device_attribute_cache.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/detail/policy_wrapper.cuh>
 #include <cub/detail/ptx_version.cuh>
 #include <cub/detail/sm_version.cuh>
@@ -59,20 +60,5 @@
 #endif // _CCCL_HAS_CONCEPTS()
 
 CUB_NAMESPACE_BEGIN
-
-namespace detail
-{
-#if _CCCL_HAS_CONCEPTS()
-// TODO(bgruber): should we either drop the Policy template argument or rename it to policy_selector_for?
-template <typename T, typename Policy>
-concept policy_selector = requires(T pol_sel, ::cuda::compute_capability cc) {
-  requires ::cuda::std::regular<Policy>;
-  { pol_sel(cc) } -> _CCCL_CONCEPT_VSTD::same_as<Policy>;
-  // we cannot reliably check whether pol_sel(cc) is a constant expression, since it sometimes depends on the data
-  // member values whether it can be constant evaluated (e.g., a default constructed reduce::policy_selector will lead
-  // to a division by zero when evaluated)
-};
-#endif // _CCCL_HAS_CONCEPTS()
-} // namespace detail
 
 CUB_NAMESPACE_END
