@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>

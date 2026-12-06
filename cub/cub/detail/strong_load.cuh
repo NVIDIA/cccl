@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: BSD-3
 
 /**
- * @file Utilities for strong memory operations.
+ * @file
+ * Utilities for strong memory operations.
  */
 
 #pragma once
