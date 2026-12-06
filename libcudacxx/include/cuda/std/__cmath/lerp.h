@@ -21,9 +21,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/cuda_fp_types.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/promote.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -68,7 +70,9 @@ template <typename _Fp>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _CCCL_HAS_FLOAT128()
-[[nodiscard]] _CCCL_API constexpr __float128 lerp(__float128 __a, __float128 __b, __float128 __t) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __float128>)
+[[nodiscard]] _CCCL_API constexpr _Tp lerp(_Tp __a, _Tp __b, _Tp __t) noexcept
 {
   return ::cuda::std::__lerp(__a, __b, __t);
 }
