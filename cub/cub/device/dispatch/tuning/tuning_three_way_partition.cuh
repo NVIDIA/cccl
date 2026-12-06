@@ -17,6 +17,7 @@
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/policy_wrapper.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>

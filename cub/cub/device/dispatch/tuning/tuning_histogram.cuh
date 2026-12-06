@@ -15,6 +15,7 @@
 
 #include <cub/agent/agent_histogram.cuh>
 #include <cub/block/block_load.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/thread/thread_load.cuh>

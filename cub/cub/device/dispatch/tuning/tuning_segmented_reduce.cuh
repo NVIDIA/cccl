@@ -15,6 +15,7 @@
 
 #include <cub/agent/agent_reduce.cuh>
 #include <cub/block/block_reduce.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/thread/thread_load.cuh>

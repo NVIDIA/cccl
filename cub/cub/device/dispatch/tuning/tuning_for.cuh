@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/agent/agent_for.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 
