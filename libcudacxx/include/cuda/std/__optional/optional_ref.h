@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -74,7 +74,7 @@ class optional<_Tp&>
     return *__value_;
   }
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class _Up>
   static constexpr bool __from_temporary = reference_constructs_from_temporary_v<_Tp&, _Up>;
 #else
@@ -281,6 +281,11 @@ public:
     static_assert(is_copy_constructible_v<_Tp>, "optional<T&>::value_or: T must be copy constructible");
     static_assert(is_convertible_v<_Up, _Tp>, "optional<T&>::value_or: U must be convertible to T");
     return __value_ != nullptr ? *__value_ : static_cast<_Tp>(::cuda::std::forward<_Up>(__v));
+  }
+
+  [[nodiscard]] _CCCL_API constexpr _Tp* get_ptr() const noexcept
+  {
+    return __value_;
   }
 
   template <class _Func>

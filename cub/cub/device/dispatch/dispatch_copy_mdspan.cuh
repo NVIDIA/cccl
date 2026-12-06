@@ -4,9 +4,9 @@
 //! @file
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,8 +14,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/device/device_for.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__functional/always_true_false.h>
@@ -27,6 +29,7 @@
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__fwd/mdspan.h>
@@ -122,7 +125,7 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
 #if _CCCL_HOSTED()
         if (input.extents() != output.extents())
         {
-          _CCCL_THROW(::std::invalid_argument, "mdspan extents must be equal");
+          _CCCL_THROW_STD(invalid_argument, "mdspan extents must be equal");
         }
         if (input.size() == 0)
         {

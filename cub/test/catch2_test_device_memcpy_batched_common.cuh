@@ -5,12 +5,17 @@
 #include <cub/util_macro.cuh>
 
 #include <thrust/gather.h>
+#include <thrust/random.h>
 #include <thrust/scatter.h>
 #include <thrust/shuffle.h>
 
 #include <cuda/iterator>
+#include <cuda/std/cstddef>
+
+#include <cstdint>
 
 #include <c2h/catch2_test_helper.h>
+#include <c2h/generator_common.h>
 
 #pragma once
 

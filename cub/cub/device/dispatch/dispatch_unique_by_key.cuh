@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,6 +20,7 @@
 #endif // no system header
 
 #include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
@@ -28,6 +29,8 @@
 #include <cub/device/dispatch/tuning/tuning_unique_by_key.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 #include <cub/util_vsmem.cuh>
 
@@ -280,7 +283,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect::UniqueByKey
     }
 
     // Log init_kernel configuration
-    num_tiles                = ::cuda::std::max(1, num_tiles);
+    num_tiles                = (::cuda::std::max) (1, num_tiles);
     const int init_grid_size = ::cuda::ceil_div(num_tiles, INIT_KERNEL_THREADS);
 
     _CUB_LOG_KERNEL_LAUNCH("init_kernel", init_grid_size, 1, 1, INIT_KERNEL_THREADS, 0, stream, "");
@@ -317,7 +320,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect::UniqueByKey
     dim3 scan_grid_size;
     scan_grid_size.z = 1;
     scan_grid_size.y = ::cuda::ceil_div(num_tiles, max_dim_x);
-    scan_grid_size.x = ::cuda::std::min(num_tiles, max_dim_x);
+    scan_grid_size.x = (::cuda::std::min) (num_tiles, max_dim_x);
 
     // Log select_if_kernel configuration
 #ifdef CUB_DEBUG_LOG
@@ -580,7 +583,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     // Log init_kernel configuration
     static constexpr int init_kernel_threads = 128;
-    num_tiles                                = ::cuda::std::max(1, num_tiles);
+    num_tiles                                = (::cuda::std::max) (1, num_tiles);
     const int init_grid_size                 = ::cuda::ceil_div(num_tiles, init_kernel_threads);
 
     _CUB_LOG_KERNEL_LAUNCH("init_kernel", init_grid_size, 1, 1, init_kernel_threads, 0, stream, "");
@@ -615,7 +618,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     dim3 scan_grid_size;
     scan_grid_size.z = 1;
     scan_grid_size.y = ::cuda::ceil_div(num_tiles, max_dim_x);
-    scan_grid_size.x = ::cuda::std::min(num_tiles, max_dim_x);
+    scan_grid_size.x = (::cuda::std::min) (num_tiles, max_dim_x);
 
 #ifdef CUB_DEBUG_LOG
     constexpr bool cub_debug_log_unique_by_key_kernel = true;

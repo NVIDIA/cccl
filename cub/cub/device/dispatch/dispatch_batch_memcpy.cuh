@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,6 +20,7 @@
 #include <cub/agent/agent_batch_memcpy.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/lazy_trait.cuh>
@@ -30,6 +31,8 @@
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
@@ -350,8 +353,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
                        * static_cast<uint32_t>(active_policy.lookback.small_buffer.buffers_per_thread);
 
   constexpr auto max_num_buffers_per_invocation = ::cuda::std::int64_t{512 * 1024 * 1024};
-  static_assert(max_num_buffers_per_invocation <= ::cuda::std::numeric_limits<per_invocation_buffer_offset_t>::max());
-  const auto max_num_buffers = ::cuda::std::min(max_num_buffers_per_invocation, num_buffers);
+  static_assert(max_num_buffers_per_invocation <= (::cuda::std::numeric_limits<per_invocation_buffer_offset_t>::max)());
+  const auto max_num_buffers = (::cuda::std::min) (max_num_buffers_per_invocation, num_buffers);
   const auto max_num_tiles   = static_cast<BlockOffsetT>(::cuda::ceil_div(max_num_buffers, tile_size));
 
   using BlevBufferSrcsOutT =
@@ -480,7 +483,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   {
     const auto current_buffer_offset = invocation_index * max_num_buffers_per_invocation;
     const auto num_current_buffers =
-      ::cuda::std::min(max_num_buffers_per_invocation, num_buffers - current_buffer_offset);
+      (::cuda::std::min) (max_num_buffers_per_invocation, num_buffers - current_buffer_offset);
     const auto num_current_tiles = static_cast<BlockOffsetT>(::cuda::ceil_div(num_current_buffers, tile_size));
     const auto init_grid_size    = static_cast<BlockOffsetT>(::cuda::ceil_div(num_current_tiles, init_kernel_threads));
     const auto batch_memcpy_grid_size = num_current_tiles;

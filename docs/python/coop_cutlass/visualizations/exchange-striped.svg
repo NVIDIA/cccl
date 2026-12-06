@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 404" role="img" aria-labelledby="title desc">
+<title id="title">Striped-to-blocked exchange preserves logical value order</title>
+<desc id="desc">Eight illustrative threads own two values each. Striped pairs are zero and eight, one and nine, and so on. Shared scratch connects the two layouts so blocked pairs become zero and one, two and three, and so on.</desc>
+<rect width="1000" height="404" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif" fill="#172b3a">
+<text x="24" y="32" font-size="15" font-weight="bold">STRIPED INPUT</text>
+<text x="976" y="32" text-anchor="end" font-size="13.5" fill="#44556b">8 teaching threads · 2 items each</text>
+<text x="70" y="66" text-anchor="middle" font-size="13" font-weight="bold">T0</text>
+<rect x="24" y="78" width="92" height="44" rx="6" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+<text x="70" y="106" text-anchor="middle" font-size="18" font-weight="bold">0   8</text>
+<line x1="70.0" y1="122.0" x2="70.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="65.8,163.0 74.2,163.0 70.0,169.5" fill="#68798b"/>
+<text x="192" y="66" text-anchor="middle" font-size="13" font-weight="bold">T1</text>
+<rect x="146" y="78" width="92" height="44" rx="6" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+<text x="192" y="106" text-anchor="middle" font-size="18" font-weight="bold">1   9</text>
+<line x1="192.0" y1="122.0" x2="192.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="187.8,163.0 196.2,163.0 192.0,169.5" fill="#68798b"/>
+<text x="314" y="66" text-anchor="middle" font-size="13" font-weight="bold">T2</text>
+<rect x="268" y="78" width="92" height="44" rx="6" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+<text x="314" y="106" text-anchor="middle" font-size="18" font-weight="bold">2   10</text>
+<line x1="314.0" y1="122.0" x2="314.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="309.8,163.0 318.2,163.0 314.0,169.5" fill="#68798b"/>
+<text x="436" y="66" text-anchor="middle" font-size="13" font-weight="bold">T3</text>
+<rect x="390" y="78" width="92" height="44" rx="6" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+<text x="436" y="106" text-anchor="middle" font-size="18" font-weight="bold">3   11</text>
+<line x1="436.0" y1="122.0" x2="436.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="431.8,163.0 440.2,163.0 436.0,169.5" fill="#68798b"/>
+<text x="558" y="66" text-anchor="middle" font-size="13" font-weight="bold">T4</text>
+<rect x="512" y="78" width="92" height="44" rx="6" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+<text x="558" y="106" text-anchor="middle" font-size="18" font-weight="bold">4   12</text>
+<line x1="558.0" y1="122.0" x2="558.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="553.8,163.0 562.2,163.0 558.0,169.5" fill="#68798b"/>
+<text x="680" y="66" text-anchor="middle" font-size="13" font-weight="bold">T5</text>
+<rect x="634" y="78" width="92" height="44" rx="6" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+<text x="680" y="106" text-anchor="middle" font-size="18" font-weight="bold">5   13</text>
+<line x1="680.0" y1="122.0" x2="680.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="675.8,163.0 684.2,163.0 680.0,169.5" fill="#68798b"/>
+<text x="802" y="66" text-anchor="middle" font-size="13" font-weight="bold">T6</text>
+<rect x="756" y="78" width="92" height="44" rx="6" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+<text x="802" y="106" text-anchor="middle" font-size="18" font-weight="bold">6   14</text>
+<line x1="802.0" y1="122.0" x2="802.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="797.8,163.0 806.2,163.0 802.0,169.5" fill="#68798b"/>
+<text x="924" y="66" text-anchor="middle" font-size="13" font-weight="bold">T7</text>
+<rect x="878" y="78" width="92" height="44" rx="6" fill="#e0e7ef" stroke="#68798b" stroke-width="1.2"/>
+<text x="924" y="106" text-anchor="middle" font-size="18" font-weight="bold">7   15</text>
+<line x1="924.0" y1="122.0" x2="924.0" y2="163.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="919.8,163.0 928.2,163.0 924.0,169.5" fill="#68798b"/>
+<rect x="24" y="170" width="946" height="54" rx="8" fill="#e8edf5" stroke="#68798b" stroke-width="1.2"/>
+<text x="497" y="193" text-anchor="middle" font-size="14.5" font-weight="bold">SHARED SCRATCH</text>
+<text x="497" y="213" text-anchor="middle" font-size="13" fill="#33475b">Logical positions connect source threads to destination slots (padding omitted).</text>
+<line x1="70.0" y1="224.0" x2="70.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="65.8,267.0 74.2,267.0 70.0,273.5" fill="#68798b"/>
+<rect x="24" y="274" width="92" height="44" rx="6" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+<text x="70" y="302" text-anchor="middle" font-size="18" font-weight="bold">0   1</text>
+<text x="70" y="338" text-anchor="middle" font-size="13" font-weight="bold">T0</text>
+<line x1="192.0" y1="224.0" x2="192.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="187.8,267.0 196.2,267.0 192.0,273.5" fill="#68798b"/>
+<rect x="146" y="274" width="92" height="44" rx="6" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+<text x="192" y="302" text-anchor="middle" font-size="18" font-weight="bold">2   3</text>
+<text x="192" y="338" text-anchor="middle" font-size="13" font-weight="bold">T1</text>
+<line x1="314.0" y1="224.0" x2="314.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="309.8,267.0 318.2,267.0 314.0,273.5" fill="#68798b"/>
+<rect x="268" y="274" width="92" height="44" rx="6" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+<text x="314" y="302" text-anchor="middle" font-size="18" font-weight="bold">4   5</text>
+<text x="314" y="338" text-anchor="middle" font-size="13" font-weight="bold">T2</text>
+<line x1="436.0" y1="224.0" x2="436.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="431.8,267.0 440.2,267.0 436.0,273.5" fill="#68798b"/>
+<rect x="390" y="274" width="92" height="44" rx="6" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+<text x="436" y="302" text-anchor="middle" font-size="18" font-weight="bold">6   7</text>
+<text x="436" y="338" text-anchor="middle" font-size="13" font-weight="bold">T3</text>
+<line x1="558.0" y1="224.0" x2="558.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="553.8,267.0 562.2,267.0 558.0,273.5" fill="#68798b"/>
+<rect x="512" y="274" width="92" height="44" rx="6" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+<text x="558" y="302" text-anchor="middle" font-size="18" font-weight="bold">8   9</text>
+<text x="558" y="338" text-anchor="middle" font-size="13" font-weight="bold">T4</text>
+<line x1="680.0" y1="224.0" x2="680.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="675.8,267.0 684.2,267.0 680.0,273.5" fill="#68798b"/>
+<rect x="634" y="274" width="92" height="44" rx="6" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+<text x="680" y="302" text-anchor="middle" font-size="18" font-weight="bold">10   11</text>
+<text x="680" y="338" text-anchor="middle" font-size="13" font-weight="bold">T5</text>
+<line x1="802.0" y1="224.0" x2="802.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="797.8,267.0 806.2,267.0 802.0,273.5" fill="#68798b"/>
+<rect x="756" y="274" width="92" height="44" rx="6" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+<text x="802" y="302" text-anchor="middle" font-size="18" font-weight="bold">12   13</text>
+<text x="802" y="338" text-anchor="middle" font-size="13" font-weight="bold">T6</text>
+<line x1="924.0" y1="224.0" x2="924.0" y2="267.0" stroke="#68798b" stroke-width="1.5"/>
+<polygon points="919.8,267.0 928.2,267.0 924.0,273.5" fill="#68798b"/>
+<rect x="878" y="274" width="92" height="44" rx="6" fill="#e0e7ef" stroke="#68798b" stroke-width="1.2"/>
+<text x="924" y="302" text-anchor="middle" font-size="18" font-weight="bold">14   15</text>
+<text x="924" y="338" text-anchor="middle" font-size="13" font-weight="bold">T7</text>
+<text x="24" y="378" font-size="15" font-weight="bold">BLOCKED RESULT</text>
+<text x="976" y="378" text-anchor="end" font-size="13.5" fill="#44556b">Each thread receives two consecutive values.</text>
+</g>
+</svg>

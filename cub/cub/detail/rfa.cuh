@@ -3,15 +3,17 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
@@ -466,7 +468,7 @@ private:
     {
       const double scale_down = ::cuda::std::ldexpf(0.5f, 1 - ((2 * mant_dig) - bin_width));
       const double scale_up   = ::cuda::std::ldexpf(0.5f, 1 - ((2 * mant_dig) - bin_width));
-      const int scaled        = ::cuda::std::max(::cuda::std::min(Fold, ((3 * mant_dig) / bin_width) - X_index), 0);
+      const int scaled = (::cuda::std::max) ((::cuda::std::min) (Fold, ((3 * mant_dig) / bin_width) - X_index), 0);
       if (X_index == 0)
       {
         Y += carry(0) * ((binned_bins(0 + X_index) / 6.0) * scale_down * expansion);

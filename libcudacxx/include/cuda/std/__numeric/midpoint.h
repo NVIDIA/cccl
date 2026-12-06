@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -75,11 +75,11 @@ template <class _Fp>
          ? // typical case: overflow is impossible
            (__a + __b) / 2
          : // always correctly rounded
-           ::cuda::std::__fp_abs(__a) < __lo ? __a + __b / 2 : // not safe to halve a
+           ::cuda::std::__fp_abs(__a) < __lo ? __a + (__b / 2) : // not safe to halve a
              ::cuda::std::__fp_abs(__b) < __lo
-             ? __a / 2 + __b
+             ? (__a / 2) + __b
              : // not safe to halve b
-             __a / 2 + __b / 2; // otherwise correctly rounded
+             (__a / 2) + (__b / 2); // otherwise correctly rounded
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

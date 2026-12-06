@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,9 +19,12 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
 #include <cub/iterator/arg_index_input_iterator.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__utility/in_range.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/cstdint>
@@ -192,7 +195,12 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().large_reduce.th
       constexpr int segments_per_block = decltype(segments_per_block_tag)::value;
       const int sid_within_block       = tid / threads_per_warp;
       const int lane_id                = tid % threads_per_warp;
-      const int global_segment_id      = (bid * segments_per_block) + sid_within_block;
+      // The dispatch limits the number of segments per invocation to a multiple of segments_per_block, so
+      // the global segment id cannot overflow
+      _CCCL_ASSERT((static_cast<::cuda::std::int64_t>(bid) * segments_per_block) + sid_within_block
+                     <= (::cuda::std::numeric_limits<int>::max)(),
+                   "global segment id overflows int");
+      const int global_segment_id = (bid * segments_per_block) + sid_within_block;
 
       if (global_segment_id < num_segments)
       {
@@ -393,8 +401,13 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
 
   if (segment_size <= small_items_per_tile)
   {
-    const int sid_within_block  = tid / small_threads_per_warp;
-    const int lane_id           = tid % small_threads_per_warp;
+    const int sid_within_block = tid / small_threads_per_warp;
+    const int lane_id          = tid % small_threads_per_warp;
+    // The dispatch limits the number of segments per invocation to a multiple of segments_per_small_block, so
+    // the global segment id cannot overflow
+    _CCCL_ASSERT((static_cast<::cuda::std::int64_t>(bid) * segments_per_small_block) + sid_within_block
+                   <= (::cuda::std::numeric_limits<int>::max)(),
+                 "global segment id overflows int");
     const int global_segment_id = (bid * segments_per_small_block) + sid_within_block;
 
     const auto segment_begin = static_cast<::cuda::std::int64_t>(global_segment_id) * segment_size;
@@ -424,8 +437,13 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   }
   else if (segment_size <= medium_items_per_tile)
   {
-    const int sid_within_block  = tid / medium_threads_per_warp;
-    const int lane_id           = tid % medium_threads_per_warp;
+    const int sid_within_block = tid / medium_threads_per_warp;
+    const int lane_id          = tid % medium_threads_per_warp;
+    // The dispatch limits the number of segments per invocation to a multiple of segments_per_medium_block, so
+    // the global segment id cannot overflow
+    _CCCL_ASSERT((static_cast<::cuda::std::int64_t>(bid) * segments_per_medium_block) + sid_within_block
+                   <= (::cuda::std::numeric_limits<int>::max)(),
+                 "global segment id overflows int");
     const int global_segment_id = (bid * segments_per_medium_block) + sid_within_block;
 
     const auto segment_begin = static_cast<::cuda::std::int64_t>(global_segment_id) * segment_size;

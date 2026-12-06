@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/policy_selector.cuh>
@@ -22,6 +23,7 @@
 #include <cub/iterator/arg_index_input_iterator.cuh>
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__iterator/tabulate_output_iterator.h>
@@ -226,7 +228,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
 #  endif // _CCCL_HAS_CONCEPTS()
 
   // Upper bound at which we want to cut the input into multiple partitions. Align to 4096 bytes for performance reasons
-  static constexpr PerPartitionOffsetT max_offset_size = ::cuda::std::numeric_limits<PerPartitionOffsetT>::max();
+  static constexpr PerPartitionOffsetT max_offset_size = (::cuda::std::numeric_limits<PerPartitionOffsetT>::max)();
   static constexpr PerPartitionOffsetT max_partition_size =
     max_offset_size - (max_offset_size % PerPartitionOffsetT{4096});
 
@@ -382,7 +384,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
     if constexpr (::cuda::std::is_same_v<ReductionOpT, arg_min>
                   && ::cuda::std::numeric_limits<input_value_t>::is_specialized)
     {
-      return ::cuda::std::numeric_limits<input_value_t>::max();
+      return (::cuda::std::numeric_limits<input_value_t>::max)();
     }
     // The ArgMax overloads without a comparison operator use cuda::std::greater instead of swap_args<less>
     else if constexpr ((::cuda::std::is_same_v<ReductionOpT, arg_max>

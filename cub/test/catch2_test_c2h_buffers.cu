@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__algorithm/fill.h>
+#include <cuda/__container/resizable_buffer.h>
+#include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_resource>
@@ -11,6 +12,7 @@
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <algorithm>
 #include <array>
@@ -28,8 +30,11 @@
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/env.cuh>
 #include <c2h/device_and_stream.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 namespace
 {
@@ -158,7 +163,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
   REQUIRE(result.expected_size == num_items);
   REQUIRE(result.total_mismatches == mismatch_count);
 
-  const auto first_count = (std::min) (mismatch_count, std::size_t{5}); // NOLINT(readability-redundant-parentheses)
+  const auto first_count = (std::min) (mismatch_count, std::size_t{5});
   REQUIRE(result.first_mismatches.size() == first_count);
   for (std::size_t i = 0; i < first_count; ++i)
   {
@@ -172,8 +177,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
   REQUIRE(result.last_mismatches.has_value() == (mismatch_count > 5));
   if (result.last_mismatches)
   {
-    const auto last_count =
-      (std::min) (mismatch_count - first_count, std::size_t{5}); // NOLINT(readability-redundant-parentheses)
+    const auto last_count = (std::min) (mismatch_count - first_count, std::size_t{5});
     REQUIRE(result.last_mismatches->size() == last_count);
     for (std::size_t i = 0; i < last_count; ++i)
     {
@@ -185,10 +189,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
     }
   }
 
-  const auto good_count =
-    mismatch_count == 0
-      ? std::size_t{0}
-      : (std::min) (first_mismatch, std::size_t{3}); // NOLINT(readability-redundant-parentheses)
+  const auto good_count = mismatch_count == 0 ? std::size_t{0} : (std::min) (first_mismatch, std::size_t{3});
   REQUIRE(result.good_values.size() == good_count);
   for (std::size_t i = 0; i < good_count; ++i)
   {

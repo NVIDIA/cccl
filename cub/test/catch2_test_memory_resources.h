@@ -5,10 +5,9 @@
 
 #include <cub/detail/device_memory_resource.cuh>
 
-#include <cuda/__memory_resource/memory_resource_base.h>
-#include <cuda/__memory_resource/resource.h>
-#include <cuda/__stream/stream_ref.h>
+#include <cuda/memory_resource>
 #include <cuda/std/__exception/terminate.h>
+#include <cuda/stream>
 
 #include <cstddef>
 
@@ -32,11 +31,14 @@ struct device_memory_resource
       , bytes_deallocated(dealloc)
   {}
 
+  _CCCL_DIAG_PUSH
+  _CCCL_DIAG_SUPPRESS_MSVC(4702) // warning C4702: unreachable code after FAIL
   void* allocate_sync(size_t /* bytes */, size_t /* alignment */)
   {
     FAIL("CUB shouldn't use synchronous allocation");
     return nullptr;
   }
+  _CCCL_DIAG_POP
 
   void deallocate_sync(void* /* ptr */, size_t /* bytes */, size_t /* alignment */)
   {
@@ -89,11 +91,14 @@ static_assert(::cuda::mr::resource<device_memory_resource>);
 
 struct throwing_memory_resource
 {
+  _CCCL_DIAG_PUSH
+  _CCCL_DIAG_SUPPRESS_MSVC(4702) // warning C4702: unreachable code after FAIL
   void* allocate_sync(size_t /* bytes */, size_t /* alignment */)
   {
     FAIL("CUB shouldn't use synchronous allocation");
     return nullptr;
   }
+  _CCCL_DIAG_POP
 
   void deallocate_sync(void* /* ptr */, size_t /* bytes */, size_t /* alignment */)
   {

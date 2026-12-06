@@ -14,11 +14,11 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/execution>
 #include <cuda/std/span>
+#include <cuda/stream>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/segmented_reduce>
 
-#include <exception>
-#include <future>
 #include <numeric>
 #include <string>
 #include <vector>

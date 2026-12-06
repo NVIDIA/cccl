@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,9 +18,10 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>
 
-#include <cuda/__memory/uninitialized_array.h>
+#include <cuda/__memory/uninitialized.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__bit/popcount.h>
@@ -436,13 +437,13 @@ struct agent_set_op
 
     struct LoadStorage
     {
-      ::cuda::__uninitialized_array<int, block_threads> offset;
+      ::cuda::__uninitialized<int[block_threads]> offset;
       union
       {
         // Over-allocated by block_threads items so serial set operations can read one past their range (see
         // items_per_tile).
-        ::cuda::__uninitialized_array<key_type, items_per_tile + block_threads> keys_shared;
-        ::cuda::__uninitialized_array<value_type, items_per_tile + block_threads> values_shared;
+        ::cuda::__uninitialized<key_type[items_per_tile + block_threads]> keys_shared;
+        ::cuda::__uninitialized<value_type[items_per_tile + block_threads]> values_shared;
       };
     } load_storage;
   };

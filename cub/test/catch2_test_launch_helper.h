@@ -3,16 +3,20 @@
 
 #pragma once
 
+#include <cub/detail/detect_cuda_runtime.cuh>
+
 #include <cuda/__functional/call_or.h>
 #include <cuda/buffer>
 #include <cuda/devices>
-#include <cuda/launch>
+#include <cuda/launch> // IWYU pragma: keep
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/span>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <cstddef>
 #include <cstdint>
@@ -21,10 +25,10 @@
 #include <stream_registry_factory.h>
 
 #include <c2h/buffer_utils.cuh>
+#include <c2h/catch2_test_helper.h>
 #include <c2h/catch2_test_macros.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/device_and_stream.h>
-#include <catch2/generators/catch_generators_all.hpp>
 #include <catch2_test_memory_resources.h>
 
 //! @file
@@ -32,7 +36,7 @@
 //! environment-based APIs (using the wrapper macros suffixed with `_ENV`). See the "Launch wrappers" section of
 //! docs/cub/developer/test_overview.rst for usage.
 
-#if !defined(TEST_LAUNCH)
+#ifndef TEST_LAUNCH
 #  error Test file should contain %PARAM% TEST_LAUNCH lid 0:1:2
 #endif
 
@@ -317,7 +321,7 @@ void launch(ActionT action, Args&&... args)
   }
 }
 
-struct get_expected_allocation_size_t
+struct get_expected_allocation_size_t : cuda::std::execution::__basic_query<get_expected_allocation_size_t>
 {};
 
 [[nodiscard]] inline _CCCL_API cuda::std::execution::prop<get_expected_allocation_size_t, size_t>
@@ -465,7 +469,7 @@ void launch_env(ActionT action, Args... args)
 
   const size_t expected_bytes_allocated = env.query(get_expected_allocation_size_t{});
 
-  const auto stream = cuda::std::execution::__query_or(env, cuda::get_stream_t{}, c2h::default_stream_ref());
+  const auto stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
 
   auto d_error        = c2h::make_device_buffer<cudaError_t>(stream, 1, cudaErrorInvalidValue);
   auto d_temp_storage = c2h::make_device_buffer<cuda::std::uint8_t>(stream, expected_bytes_allocated, cuda::no_init);

@@ -14,6 +14,7 @@
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/coop/group>
@@ -24,7 +25,7 @@ template <class Group>
 __device__ void test_group_membership(const Group& group, cuda::std::uint32_t count, cuda::std::uint32_t rank)
 {
   static_assert(cudax::coop::group<Group>);
-  static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_type>);
+  static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
 
   REQUIRE(cuda::gpu_thread.count(group) == count);
   REQUIRE(cuda::gpu_thread.rank(group) == rank);

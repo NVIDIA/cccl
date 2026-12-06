@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -255,7 +255,7 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::array<word_type, _VerticalLayout>
   __pattern_impl(::cuda::std::uint32_t __hash) const noexcept
   {
-    using __pattern_array_t = ::cuda::std::array<word_type, _VerticalLayout>;
+    using __pattern_array_t _CCCL_NODEBUG = ::cuda::std::array<word_type, _VerticalLayout>;
 
     constexpr int __num_iterations = words_per_block / _VerticalLayout;
     static_assert(_LoopIndex < __num_iterations, "the loop index cannot exceed the number of loop iterations");
@@ -270,7 +270,7 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::array<word_type, _VerticalLayout>
   __pattern_impl(::cuda::std::uint32_t __hash, ::cuda::std::uint32_t __thread_index) const noexcept
   {
-    using __pattern_array_t = ::cuda::std::array<word_type, _VerticalLayout>;
+    using __pattern_array_t _CCCL_NODEBUG = ::cuda::std::array<word_type, _VerticalLayout>;
 
     constexpr int __num_iterations = words_per_block / (_HorizontalLayout * _VerticalLayout);
     static_assert(_LoopIndex < __num_iterations, "the loop index cannot exceed the number of loop iterations");

@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,8 +17,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/round_up.h>
 #include <cuda/std/__algorithm/max.h>
@@ -649,6 +652,9 @@ namespace detail
 // This should stay an implementation detail even when below functions become public.
 inline constexpr int bulk_copy_min_align = 16;
 
+// Maximum pending transaction count (bytes) of an mbarrier phase; the same for `.layout::v0` and `.layout::v1`.
+inline constexpr int mbarrier_max_tx_count = (1 << 20) - 1;
+
 //! @brief Returns the alignment needed for the shared memory destination buffer of BlockLoadToShared.
 //! @tparam T
 //!   Value type to be loaded.
@@ -669,7 +675,7 @@ template <typename T, ::cuda::std::size_t GmemAlign = alignof(T)>
 _CCCL_HOST_DEVICE_API constexpr int LoadToSharedBufferSizeBytes(::cuda::std::size_t num_items)
 {
   static_assert(::cuda::__is_valid_alignment<T>(GmemAlign));
-  _CCCL_ASSERT(num_items <= ::cuda::std::size_t{::cuda::std::numeric_limits<int>::max()},
+  _CCCL_ASSERT(num_items <= ::cuda::std::size_t{(::cuda::std::numeric_limits<int>::max)()},
                "num_items must fit into an int");
   const int num_bytes = static_cast<int>(num_items) * int{sizeof(T)};
   if constexpr (GmemAlign >= static_cast<::cuda::std::size_t>(detail::bulk_copy_min_align))
@@ -680,7 +686,7 @@ _CCCL_HOST_DEVICE_API constexpr int LoadToSharedBufferSizeBytes(::cuda::std::siz
   return ::cuda::round_up(num_bytes, detail::bulk_copy_min_align) + extra_space;
 }
 
-#if defined(CUB_DEFINE_RUNTIME_POLICIES)
+#ifdef CUB_DEFINE_RUNTIME_POLICIES
 // TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
 #  if !_CCCL_HAS_CONCEPTS()
 #    error Generation of runtime policy wrappers requires C++20 concepts.

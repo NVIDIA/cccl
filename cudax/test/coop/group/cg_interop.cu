@@ -19,8 +19,7 @@
 #include <cuda/experimental/coop/group>
 
 #include <cooperative_groups.h>
-
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace cg = cooperative_groups;
 
@@ -41,7 +40,7 @@ __device__ void test_cg_interop(Config config)
   }
 
   // Test cg::this_cluster().
-#if defined(_CG_HAS_CLUSTER_GROUP)
+#ifdef _CG_HAS_CLUSTER_GROUP
   {
     auto cg_group   = cg::this_cluster();
     auto cccl_group = cudax::coop::make_group(cg_group, config);

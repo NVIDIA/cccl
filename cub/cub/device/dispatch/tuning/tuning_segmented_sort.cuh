@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,14 +20,16 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>
 #include <cub/util_math.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_store.cuh>
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/void_t.h>
@@ -61,7 +63,9 @@ struct SegmentedSortRadixSortPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const SegmentedSortRadixSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const SegmentedSortRadixSortPolicy& p)
   {
     return os
         << "SegmentedSortRadixSortPolicy { .threads_per_block = " << p.threads_per_block
@@ -107,7 +111,9 @@ struct SegmentedSortSubWarpMergeSortPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const SegmentedSortSubWarpMergeSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const SegmentedSortSubWarpMergeSortPolicy& p)
   {
     return os
         << "SegmentedSortSubWarpMergeSortPolicy { .threads_per_block = " << p.threads_per_block
@@ -141,7 +147,9 @@ struct SegmentedSortPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const SegmentedSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const SegmentedSortPolicy& p)
   {
     return os << "SegmentedSortPolicy { .large_segment = " << p.large_segment
               << ", .medium_segment = " << p.medium_segment << ", .small_segment = " << p.small_segment
@@ -165,7 +173,7 @@ struct policy_selector
 
   _CCCL_HOST_DEVICE_API constexpr auto __dominant_size() const
   {
-    return ::cuda::std::max(key_size, value_size);
+    return (::cuda::std::max) (key_size, value_size);
   }
 
   _CCCL_HOST_DEVICE_API constexpr auto __make_scaled_segmented_radix_sort_policy(

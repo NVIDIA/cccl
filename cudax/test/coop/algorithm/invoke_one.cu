@@ -12,6 +12,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
@@ -21,7 +22,7 @@
 #include <cuda/experimental/coop/algorithm>
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {
@@ -63,6 +64,7 @@ __device__ void test_invoke_one(const Group& group)
       update_invoke_count();
     };
 
+    // NOLINTNEXTLINE(cccl-simplify-type-traits)
     static_assert(cuda::std::is_same_v<void, decltype(cudax::coop::invoke_one(group, callable))>);
 
     cudax::coop::invoke_one(group, callable);

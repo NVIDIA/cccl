@@ -33,10 +33,16 @@
  * of the programming guide with some additions like error checking.
  */
 
+#include <cuda/hierarchy>
+
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <random>
 
 // For the CUDA runtime routines (prefixed with "cuda_")
+#include <cuda/devices>
 #include <cuda/std/span>
 
 #include <cuda/experimental/launch.cuh>

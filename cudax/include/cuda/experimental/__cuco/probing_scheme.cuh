@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/span.h>
 #include <cuda/std/__mdspan/extents.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
@@ -55,7 +56,7 @@ namespace cuda::experimental::cuco
 template <int _CgSize, class _Hash>
 class linear_probing : detail::__probing_scheme_base<_CgSize>
 {
-  using __base_type = detail::__probing_scheme_base<_CgSize>;
+  using __base_type _CCCL_NODEBUG = detail::__probing_scheme_base<_CgSize>;
 
 public:
   static constexpr int cg_size = __base_type::__cg_size;
@@ -96,10 +97,10 @@ public:
   {
     static_assert(::cuda::std::is_same_v<typename _Capacity::index_type, ::cuda::std::size_t>,
                   "The capacity extent must use cuda::std::size_t as its index type");
-    using __size_type               = typename _Capacity::index_type;
-    using __step_extent             = ::cuda::std::extents<__size_type, _BucketSize>;
-    const __size_type __num_buckets = __cap.extent(0) / _BucketSize;
-    const __size_type __init        = detail::__hash_to_index(__hash(__probe_key), __num_buckets) * _BucketSize;
+    using __size_type _CCCL_NODEBUG   = typename _Capacity::index_type;
+    using __step_extent _CCCL_NODEBUG = ::cuda::std::extents<__size_type, _BucketSize>;
+    const __size_type __num_buckets   = __cap.extent(0) / _BucketSize;
+    const __size_type __init          = detail::__hash_to_index(__hash(__probe_key), __num_buckets) * _BucketSize;
     return detail::__probing_iterator<_Capacity, __step_extent>{__init, __step_extent{}, __cap};
   }
 
@@ -121,12 +122,12 @@ public:
   {
     static_assert(::cuda::std::is_same_v<typename _Capacity::index_type, ::cuda::std::size_t>,
                   "The capacity extent must use cuda::std::size_t as its index type");
-    using __size_type              = typename _Capacity::index_type;
-    constexpr __size_type __stride = static_cast<__size_type>(cg_size) * _BucketSize;
-    using __step_extent            = ::cuda::std::extents<__size_type, __stride>;
-    const __size_type __num_groups = __cap.extent(0) / __stride;
-    const __size_type __init       = detail::__hash_to_index(__hash(__probe_key), __num_groups) * __stride
-                                   + static_cast<__size_type>(__group.thread_rank()) * _BucketSize;
+    using __size_type _CCCL_NODEBUG   = typename _Capacity::index_type;
+    constexpr __size_type __stride    = static_cast<__size_type>(cg_size) * _BucketSize;
+    using __step_extent _CCCL_NODEBUG = ::cuda::std::extents<__size_type, __stride>;
+    const __size_type __num_groups    = __cap.extent(0) / __stride;
+    const __size_type __init          = detail::__hash_to_index(__hash(__probe_key), __num_groups) * __stride
+                                      + static_cast<__size_type>(__group.thread_rank()) * _BucketSize;
     return detail::__probing_iterator<_Capacity, __step_extent>{__init, __step_extent{}, __cap};
   }
 
@@ -160,7 +161,7 @@ private:
 template <int _CgSize, class _Hash1, class _Hash2 = _Hash1>
 class double_hashing : detail::__probing_scheme_base<_CgSize>
 {
-  using __base_type = detail::__probing_scheme_base<_CgSize>;
+  using __base_type _CCCL_NODEBUG = detail::__probing_scheme_base<_CgSize>;
 
 public:
   static constexpr int cg_size = __base_type::__cg_size;
@@ -197,9 +198,9 @@ public:
     static_assert(::cuda::std::__tuple_like<_NewHash> && ::cuda::std::tuple_size<_NewHash>::value == 2,
                   "The given hasher must be a tuple-like object with exactly two elements");
 
-    const auto& [__hash1, __hash2] = __hash;
-    using __hash1_type             = ::cuda::std::decay_t<decltype(__hash1)>;
-    using __hash2_type             = ::cuda::std::decay_t<decltype(__hash2)>;
+    const auto& [__hash1, __hash2]   = __hash;
+    using __hash1_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(__hash1)>;
+    using __hash2_type _CCCL_NODEBUG = ::cuda::std::decay_t<decltype(__hash2)>;
     return double_hashing<cg_size, __hash1_type, __hash2_type>{__hash1, __hash2};
   }
 
@@ -218,9 +219,9 @@ public:
   {
     static_assert(::cuda::std::is_same_v<typename _Capacity::index_type, ::cuda::std::size_t>,
                   "The capacity extent must use cuda::std::size_t as its index type");
-    using __size_type               = typename _Capacity::index_type;
-    using __step_extent             = ::cuda::std::extents<__size_type, ::cuda::std::dynamic_extent>;
-    const __size_type __num_buckets = __cap.extent(0) / _BucketSize;
+    using __size_type _CCCL_NODEBUG   = typename _Capacity::index_type;
+    using __step_extent _CCCL_NODEBUG = ::cuda::std::extents<__size_type, ::cuda::std::dynamic_extent>;
+    const __size_type __num_buckets   = __cap.extent(0) / _BucketSize;
     return detail::__probing_iterator<_Capacity, __step_extent>{
       detail::__hash_to_index(__hash1(__probe_key), __num_buckets) * _BucketSize,
       __step_extent{(detail::__hash_to_index(__hash2(__probe_key), __num_buckets - 1) + 1) * _BucketSize},
@@ -245,10 +246,10 @@ public:
   {
     static_assert(::cuda::std::is_same_v<typename _Capacity::index_type, ::cuda::std::size_t>,
                   "The capacity extent must use cuda::std::size_t as its index type");
-    using __size_type              = typename _Capacity::index_type;
-    constexpr __size_type __stride = static_cast<__size_type>(cg_size) * _BucketSize;
-    using __step_extent            = ::cuda::std::extents<__size_type, ::cuda::std::dynamic_extent>;
-    const __size_type __num_groups = __cap.extent(0) / __stride;
+    using __size_type _CCCL_NODEBUG   = typename _Capacity::index_type;
+    constexpr __size_type __stride    = static_cast<__size_type>(cg_size) * _BucketSize;
+    using __step_extent _CCCL_NODEBUG = ::cuda::std::extents<__size_type, ::cuda::std::dynamic_extent>;
+    const __size_type __num_groups    = __cap.extent(0) / __stride;
 
     return detail::__probing_iterator<_Capacity, __step_extent>{
       detail::__hash_to_index(__hash1(__probe_key), __num_groups) * __stride
