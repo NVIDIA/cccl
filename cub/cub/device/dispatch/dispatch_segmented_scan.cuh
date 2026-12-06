@@ -219,12 +219,10 @@ inline constexpr bool default_load_balanced_policy_fits =
     AddressingT>
   <= max_smem_per_block;
 
-// Most tiles a tile state holds: its allocation adds one warp of padding to an int tile count.
-inline constexpr int max_tile_state_tiles = ::cuda::std::numeric_limits<int>::max() - detail::warp_threads;
-
-// Most segments the work index holds, one scan tile per work_index_tile_items segments.
+// Most segments the work index holds. The work-index kernel launches one block per work_index_tile_items segments, and
+// each block initializes tile state at the int index blockIdx.x * work_index_threads + threadIdx.x.
 inline constexpr ::cuda::std::int64_t max_work_index_segments =
-  ::cuda::std::int64_t{max_tile_state_tiles} * work_index_tile_items;
+  ::cuda::std::int64_t{::cuda::std::numeric_limits<int>::max() / work_index_threads} * work_index_tile_items;
 
 struct work_index_plan
 {
@@ -771,8 +769,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
     }
     else
     {
-      // The work index holds num_segments + 1 prefixes indexed by OffsetT, scanned in at most max_tile_state_tiles
-      // tiles. Calls with more segments take one block per segment, which launches in pieces of at most INT32_MAX
+      // The work index holds num_segments + 1 prefixes indexed by OffsetT, and at most max_work_index_segments
+      // segments. Calls with more segments take one block per segment, which launches in pieces of at most INT32_MAX
       // segments.
       constexpr auto offset_max = ::cuda::std::numeric_limits<OffsetT>::max();
       const bool fits_load_balanced =
