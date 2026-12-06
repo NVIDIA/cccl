@@ -296,6 +296,12 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceAdjacentDifference"
         break;
       }
 
+      error = CubDebug(detail::validate_stream_device(stream));
+      if (cudaSuccess != error)
+      {
+        break;
+      }
+
       // Create dispatch functor
       DispatchAdjacentDifference dispatch(
         d_temp_storage, temp_storage_bytes, d_input, d_output, num_items, difference_op, stream);
@@ -333,6 +339,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   TuningEnvT                             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using input_t                   = detail::it_value_t<InputIteratorT>;
   using offset_t                  = detail::choose_offset_t<NumItemsT>;
   using default_policy_selector_t = policy_selector_from_types<InputIteratorT, AliasOpt == MayAlias::Yes>;

@@ -650,6 +650,12 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
         break;
       }
 
+      error = CubDebug(detail::validate_stream_device(stream));
+      if (cudaSuccess != error)
+      {
+        break;
+      }
+
       // Create dispatch functor
       DispatchSegmentedRadixSort dispatch(
         d_temp_storage,
@@ -924,6 +930,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   DecomposerT decomposer = {},
   TuningEnvT             = {})
 {
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<KeyT, ValueT, SegmentSizeT>;
   using policy_selector_t =
     policy_selector_from_tuning_env_t<TuningEnvT, SegmentedRadixSortPolicy, default_policy_selector_t>;

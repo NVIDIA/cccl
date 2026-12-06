@@ -150,6 +150,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
+  if (const auto error = CubDebug(detail::validate_stream_device(stream)))
+  {
+    return error;
+  }
+
   const SegmentedScanPolicy active_policy = policy_selector(cc);
 
   _CUB::detail::log_dispatch("DeviceSegmentedScan", cc, active_policy);
