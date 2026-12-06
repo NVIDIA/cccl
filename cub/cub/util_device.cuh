@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/current_device.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
@@ -71,55 +72,6 @@ _CCCL_KERNEL_ATTRIBUTES void EmptyKernel()
 #endif // _CCCL_DOXYGEN_INVOKED
 
 #if !_CCCL_COMPILER(NVRTC)
-/**
- * \brief Returns the current device or -1 if an error occurred.
- */
-CUB_RUNTIME_FUNCTION inline int CurrentDevice()
-{
-  int device = -1;
-  if (CubDebug(cudaGetDevice(&device)))
-  {
-    return -1;
-  }
-  return device;
-}
-
-#  ifndef _CCCL_DOXYGEN_INVOKED // Do not document
-
-//! @brief RAII helper which saves the current device and switches to the specified device on construction and switches
-//! to the saved device on destruction.
-class [[maybe_unused]] SwitchDevice
-{
-  int target_device_;
-  int original_device_;
-
-public:
-  //! @brief Queries the current device and if that is different than @p target_device sets the current device to
-  //! @p target_device
-  _CCCL_HOST_API SwitchDevice(const int target_device)
-      : target_device_(target_device)
-      , original_device_(target_device)
-  {
-    static_cast<void>(CubDebug(cudaGetDevice(&original_device_)));
-    if (original_device_ != target_device_)
-    {
-      static_cast<void>(CubDebug(cudaSetDevice(target_device_)));
-    }
-  }
-
-  //! @brief If the @p original_device was not equal to @p target_device sets the current device back to
-  //! @p original_device
-  _CCCL_HOST_API ~SwitchDevice()
-  {
-    if (original_device_ != target_device_)
-    {
-      static_cast<void>(CubDebug(cudaSetDevice(original_device_)));
-    }
-  }
-};
-
-#  endif // _CCCL_DOXYGEN_INVOKED
-
 namespace detail
 {
 // TODO(bgruber): remove in CCCL 4.0
