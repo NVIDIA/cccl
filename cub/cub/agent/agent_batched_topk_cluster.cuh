@@ -104,6 +104,7 @@
 #if __cccl_ptx_isa >= 860 && !defined(_CCCL_DISABLE_SEGTOPK_MBARRIER_SYNC)
 #  define _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() 1
 #else // ^^^ mbarrier sync ^^^ / vvv barrier.cluster sync vvv
+#  include <cuda/atomic>
 #  define _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() 0
 #endif // __cccl_ptx_isa >= 860 && !defined(_CCCL_DISABLE_SEGTOPK_MBARRIER_SYNC)
 
@@ -684,13 +685,11 @@ struct agent_batched_topk_cluster
     bool is_idle_rank;
     chunk_partition local_partition;
     unsigned leader_rank;
-    // `shared::cluster` addresses of the leader's `state` and `hist[0]`, remapped via `mapa` in
+    // `shared::cluster` address of the leader's `state`, remapped via `mapa` in
     // `compute_segment_layout` (barrier path only, PTX ISA < 8.6). Every block reads the leader's per-pass
-    // results from `leader_state32`; a cluster block also reduces histograms into `leader_hist32 + i *
-    // sizeof(offset_t)` (unused on the single-CTA path, which never reduces).
+    // results from `leader_state32`.
     ::cuda::std::uint32_t leader_state32;
-    ::cuda::std::uint32_t leader_hist32;
-    // The leader's storage in this block's DSMEM window, the fold target (mbarrier path, multi-CTA only).
+    // The leader's storage in this block's DSMEM window, the fold target (multi-CTA only).
     _TempStorage* leader_storage;
     offset_t num_local_resident_chunks;
     offset_t num_local_overflow_chunks;
@@ -837,42 +836,37 @@ private:
     }
   }
 
+  // Generic DSMEM pointer to `*ptr`'s counterpart in cluster block `rank`. The intrinsic is only declared for SM 9.0+
+  // device passes, the only ones that reach the agent (see `Process`).
+  template <typename T>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static T* map_to_rank(T* ptr, [[maybe_unused]] unsigned rank)
+  {
+    T* remote = ptr;
+    NV_IF_TARGET(NV_PROVIDES_SM_90, (remote = static_cast<T*>(::__cluster_map_shared_rank(ptr, rank));));
+    return remote;
+  }
+
   // Adds `num_local_selected_for_scan`/`num_local_tied_for_scan` into the selected/tie placement counters of the CTA at
   // cluster rank `target_rank` through DSMEM (mirrors the Step 2 histogram reduction). The mbarrier path uses one
   // `red.async` per counter, both completing on the target's `prefix_mbar` (8 bytes per push); the `barrier.cluster`
-  // path uses `mapa` to `target_rank`, then a cluster-scope `red.add` per counter.
+  // path uses `mapa` to `target_rank`, then a cluster-scope `fetch_add` per counter.
   // Two independent 32-bit reductions rather than one 64-bit one: `red.add.u64` on shared memory is emulated with a
   // CAS spin loop, whereas `red.add.u32` is a native shared-memory atomic. Drives the cross-CTA selected/tied
   // prefix scan (see `prime_placement_counters`).
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   add_remote_prefix(unsigned target_rank, offset_t num_local_selected_for_scan, offset_t num_local_tied_for_scan)
   {
-#if _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
     _TempStorage* const remote = map_to_rank(&temp_storage, target_rank);
+#if _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
     ::cuda::ptx::red_async(
       ::cuda::ptx::op_add, &remote->selected_offset_counter, num_local_selected_for_scan, &remote->prefix_mbar);
     ::cuda::ptx::red_async(
       ::cuda::ptx::op_add, &remote->tie_offset_counter, num_local_tied_for_scan, &remote->prefix_mbar);
 #else // ^^^ _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() ^^^ / vvv !_CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() vvv
-    const ::cuda::std::uint32_t own_selected =
-      static_cast<::cuda::std::uint32_t>(__cvta_generic_to_shared(&temp_storage.selected_offset_counter));
-    const ::cuda::std::uint32_t own_tied =
-      static_cast<::cuda::std::uint32_t>(__cvta_generic_to_shared(&temp_storage.tie_offset_counter));
-    // `mapa` is affine (adds the target window's base delta, independent of the address), so one remap serves both
-    // counters: map `selected`, then reach `tied` by the same intra-CTA offset `own_tied - own_selected`. Both `cvta`s
-    // are symbol-relative offsets off the same `temp_storage` base, so NVVM cancels the base and folds the difference
-    // to a compile-time constant -- the emitted PTX is one base materialization, one `mapa`, and a constant `add`.
-    ::cuda::std::uint32_t remote_selected;
-    asm("mapa.shared::cluster.u32 %0, %1, %2;" : "=r"(remote_selected) : "r"(own_selected), "r"(target_rank));
-    const ::cuda::std::uint32_t remote_tied = remote_selected + (own_tied - own_selected);
-    asm volatile("red.relaxed.cluster.shared::cluster.add.u32 [%0], %1;"
-                 :
-                 : "r"(remote_selected), "r"(num_local_selected_for_scan)
-                 : "memory");
-    asm volatile("red.relaxed.cluster.shared::cluster.add.u32 [%0], %1;"
-                 :
-                 : "r"(remote_tied), "r"(num_local_tied_for_scan)
-                 : "memory");
+    ::cuda::atomic_ref<offset_t, ::cuda::thread_scope_cluster>{remote->selected_offset_counter}.fetch_add(
+      num_local_selected_for_scan, ::cuda::std::memory_order_relaxed);
+    ::cuda::atomic_ref<offset_t, ::cuda::thread_scope_cluster>{remote->tie_offset_counter}.fetch_add(
+      num_local_tied_for_scan, ::cuda::std::memory_order_relaxed);
 #endif // _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
   }
 
@@ -1306,16 +1300,6 @@ private:
     {
     }
     ::cuda::ptx::fence_sync_restrict(::cuda::ptx::sem_acquire, ::cuda::ptx::space_cluster, ::cuda::ptx::scope_cluster);
-  }
-
-  // Generic DSMEM pointer to `*ptr`'s counterpart in cluster block `rank`. The intrinsic is only declared for SM 9.0+
-  // device passes, the only ones that reach the agent (see `Process`).
-  template <typename T>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static T* map_to_rank(T* ptr, [[maybe_unused]] unsigned rank)
-  {
-    T* remote = ptr;
-    NV_IF_TARGET(NV_PROVIDES_SM_90, (remote = static_cast<T*>(::__cluster_map_shared_rank(ptr, rank));));
-    return remote;
   }
 
   // Step 2 of the mbarrier path: every working non-leader delivers exactly `num_buckets * sizeof(offset_t)` bytes to
@@ -3026,27 +3010,17 @@ private:
     // `state`, `hist[0]`, and `leader_rank` are all loop-invariant across the radix passes, so the DSMEM remaps the
     // blocks use to reach the leader (its per-pass `state` and the Step 2 histogram reduction target) are hoisted here,
     // once per segment, rather than repeated every pass.
-#if _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
     // Only the fold targets the leader; the single CTA never folds.
     layout.leader_storage = is_single_cta ? &temp_storage : map_to_rank(&temp_storage, layout.leader_rank);
-#else // ^^^ _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() ^^^ / vvv !_CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() vvv
+#if !_CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
     // `leader_state32` is always mapped -- the single-CTA path runs in a size-1 cluster, so rank 0 maps to itself and
-    // the state reads take the same `ld.shared::cluster` path as a wide cluster. `leader_hist32` is skipped there
-    // because the single CTA never reduces (`cluster_block_rank == leader_rank`).
+    // the state reads take the same `ld.shared::cluster` path as a wide cluster.
     const ::cuda::std::uint32_t state_smem32 =
       static_cast<::cuda::std::uint32_t>(__cvta_generic_to_shared(&temp_storage.state));
     asm("mapa.shared::cluster.u32 %0, %1, %2;"
         : "=r"(layout.leader_state32)
         : "r"(state_smem32), "r"(layout.leader_rank));
-    if (!is_single_cta)
-    {
-      const ::cuda::std::uint32_t hist_smem32 =
-        static_cast<::cuda::std::uint32_t>(__cvta_generic_to_shared(temp_storage.hist));
-      asm("mapa.shared::cluster.u32 %0, %1, %2;"
-          : "=r"(layout.leader_hist32)
-          : "r"(hist_smem32), "r"(layout.leader_rank));
-    }
-#endif // _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
+#endif // !_CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC()
 
     // Resident vs. streaming split, decided independently per CTA (CTAs need not agree -- cross-CTA traffic and every
     // cluster barrier is reached uniformly). A CTA whose chunks fit its resident slots (`local_partition.num_chunks <=
@@ -3231,11 +3205,11 @@ private:
 #else // ^^^ _CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() ^^^ / vvv !_CCCL_SEGTOPK_ENABLE_MBARRIER_SYNC() vvv
       if (cluster_block_rank != layout.leader_rank && !layout.is_idle_rank)
       {
-        // Reduce each non-zero bucket into the leader's `hist` through DSMEM: `layout.leader_hist32` is this block's
-        // `hist[0]` remapped to the leader's `shared::cluster` window (identical per-CTA layouts, `mapa` hoisted into
-        // `compute_segment_layout`), so bucket `i` is reached by the constant offset `i * sizeof(offset_t)` and a
-        // cluster-scope `red.add` accumulates it -- no 64-bit pointer, no memory descriptor. Cluster scope makes it
+        // Reduce each non-zero bucket into the leader's `hist` through DSMEM: `layout.leader_storage` is this block's
+        // `temp_storage` remapped to the leader's `shared::cluster` window (identical per-CTA layouts, `mapa` hoisted
+        // into `compute_segment_layout`). Cluster scope makes it
         // mutually atomic with the leader's own `hist` `atomicAdd`s (see `load_and_histogram_first_pass`).
+        // NVVM can retain shared addressing; the inline PTX backend uses generic addresses.
         //
         // Same split as `reset_hist`: unroll the full strided rounds, then (only when there's a remainder) at most one
         // more guarded reduction.
@@ -3243,12 +3217,8 @@ private:
           const offset_t num_local_bucket_keys = temp_storage.hist[i];
           if (num_local_bucket_keys != 0)
           {
-            const ::cuda::std::uint32_t remote =
-              layout.leader_hist32 + static_cast<::cuda::std::uint32_t>(i) * sizeof(offset_t);
-            asm volatile("red.relaxed.cluster.shared::cluster.add.u32 [%0], %1;"
-                         :
-                         : "r"(remote), "r"(num_local_bucket_keys)
-                         : "memory");
+            ::cuda::atomic_ref<offset_t, ::cuda::thread_scope_cluster>{layout.leader_storage->hist[i]}.fetch_add(
+              num_local_bucket_keys, ::cuda::std::memory_order_relaxed);
           }
         };
         constexpr int full_rounds = num_buckets / policy.threads_per_block;
