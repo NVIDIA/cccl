@@ -73,7 +73,8 @@ public:
     {
       __key = __dist(__gen);
     }
-    __final_gate_ = __dist(__gen, decltype(__dist)::param_type{0, 1}); // Control flip
+    const ::cuda::std::uniform_int_distribution<uint32_t>::param_type __gate_params{0, 1};
+    __final_gate_ = __dist(__gen, __gate_params); // Control flip
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept

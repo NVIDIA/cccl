@@ -40,7 +40,8 @@ public:
     {
       k = dist(g);
     }
-    final_gate = dist(g, decltype(dist)::param_type{0, 1});
+    const thrust::uniform_int_distribution<std::uint32_t>::param_type gate_params{0, 1};
+    final_gate = dist(g, gate_params);
   }
 
   _CCCL_HOST_DEVICE_API std::uint64_t size() const
