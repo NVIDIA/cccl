@@ -19,6 +19,7 @@
 
 #include <cub/detail/current_device.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/device_count.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
@@ -72,75 +73,6 @@ _CCCL_KERNEL_ATTRIBUTES void EmptyKernel()
 #endif // _CCCL_DOXYGEN_INVOKED
 
 #if !_CCCL_COMPILER(NVRTC)
-namespace detail
-{
-// TODO(bgruber): remove in CCCL 4.0
-CUB_RUNTIME_FUNCTION inline int device_count_uncached()
-{
-  int count = -1;
-  if (CubDebug(cudaGetDeviceCount(&count)))
-  {
-    // CUDA makes no guarantees about the state of the output parameter if
-    // `cudaGetDeviceCount` fails; in practice, they don't, but out of
-    // paranoia we'll reset `count` to `-1`.
-    count = -1;
-  }
-  return count;
-}
-
-// TODO(bgruber): remove in CCCL 4.0
-_CCCL_HOST_API inline int device_count_cached_value()
-{
-  static const int count = _CUB::detail::device_count_uncached();
-  return count;
-}
-
-// TODO(bgruber): remove in CCCL 4.0
-CUB_RUNTIME_FUNCTION inline int device_count()
-{
-  int result = -1;
-
-  NV_IF_ELSE_TARGET(NV_IS_HOST, ({ result = _CUB::detail::device_count_cached_value(); }), ({
-                      result = _CUB::detail::device_count_uncached();
-                    }));
-
-  return result;
-}
-} // namespace detail
-
-// TODO(bgruber): remove in CCCL 4.0
-/**
- * \brief Returns the number of CUDA devices available or -1 if an error
- *        occurred.
- * Deprecated [Since 3.5]
- */
-CCCL_DEPRECATED_BECAUSE("Use cuda::devices.size() instead") CUB_RUNTIME_FUNCTION inline int DeviceCountUncached()
-{
-  return _CUB::detail::device_count_uncached();
-}
-
-// TODO(bgruber): remove in CCCL 4.0
-// Host code. This is a separate function to avoid defining a local static in a host/device function.
-CCCL_DEPRECATED_BECAUSE("Use cuda::devices.size() instead") _CCCL_HOST_API inline int DeviceCountCachedValue()
-{
-  return _CUB::detail::device_count_cached_value();
-}
-
-// TODO(bgruber): remove in CCCL 4.0
-/**
- * \brief Returns the number of CUDA devices available.
- *
- * \note This function may cache the result internally.
- *
- * \note This function is thread safe.
- *
- * Deprecated [Since 3.5]
- */
-CCCL_DEPRECATED_BECAUSE("Use cuda::devices.size() instead") CUB_RUNTIME_FUNCTION inline int DeviceCount()
-{
-  return _CUB::detail::device_count();
-}
-
 #  if _CCCL_HOSTED()
 #    ifndef _CCCL_DOXYGEN_INVOKED // Do not document
 /**
