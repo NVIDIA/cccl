@@ -23,8 +23,11 @@
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <testing.cuh>
@@ -171,6 +174,21 @@ void test_exclusive_scan(
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
+  cuda::std::fill(policy, output.begin(), output.end(), -1);
+  { // wide iterator difference type
+    using value_type = cuda::std::int64_t;
+
+    const cuda::counting_iterator first{value_type{1}};
+    const auto last = first + size;
+
+    static_assert(sizeof(decltype(last - first)) > sizeof(cuda::std::uint32_t));
+
+    auto res = cuda::std::transform_exclusive_scan(
+      policy, first, last, output.begin(), 42, cuda::std::plus<int>{}, plus_two<int>{});
+
+    CHECK(res == output.end());
+    CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
+  }
 }
 
 C2H_TEST("cuda::std::transform_exclusive_scan(Iter1, Iter1, Iter2, Init)", "[parallel algorithm]")
@@ -207,4 +225,54 @@ C2H_TEST("cuda::std::transform_exclusive_scan(Iter1, Iter1, Iter2, Init)", "[par
       cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, device_resource);
     test_exclusive_scan(policy, input, output);
   }
+}
+
+template <class Expected, class Count>
+void test_offset_dispatch(Count count)
+{
+  int calls = 0;
+
+  cuda::std::execution::__pstl_dispatch_exclusive_scan_offset(count, [&](auto selected_count) {
+    ++calls;
+    CHECK((cuda::std::is_same_v<decltype(selected_count), Expected>) );
+    CHECK(static_cast<Count>(selected_count) == count);
+  });
+
+  CHECK(calls == 1);
+}
+
+C2H_TEST("Exclusive scan offset dispatch", "[parallel algorithm]")
+{
+  using u32 = cuda::std::uint32_t;
+  using i32 = cuda::std::int32_t;
+  using i64 = cuda::std::int64_t;
+  using u64 = cuda::std::uint64_t;
+
+  constexpr i64 max_u32 = (cuda::std::numeric_limits<u32>::max)();
+
+  // Preserve existing narrow count types.
+  test_offset_dispatch<i32>(i32{1000});
+  test_offset_dispatch<u32>(u32{1000});
+
+  // Narrow representable wide counts.
+  test_offset_dispatch<u32>(i64{0});
+  test_offset_dispatch<u32>(i64{1});
+  test_offset_dispatch<u32>(i64{1000});
+  test_offset_dispatch<u32>(i64{268435456});
+  test_offset_dispatch<u32>(i64{2147483647});
+  test_offset_dispatch<u32>(i64{2147483648});
+  test_offset_dispatch<u32>(max_u32 - 1);
+  test_offset_dispatch<u32>(max_u32);
+
+  // Preserve wide counts outside the 32-bit unsigned range.
+  test_offset_dispatch<i64>(i64{-1});
+  test_offset_dispatch<i64>((cuda::std::numeric_limits<i64>::min)());
+  test_offset_dispatch<i64>(max_u32 + 1);
+  test_offset_dispatch<i64>(max_u32 + 2);
+  test_offset_dispatch<i64>((cuda::std::numeric_limits<i64>::max)());
+
+  // Cover unsigned wide counts as well.
+  test_offset_dispatch<u32>(static_cast<u64>(max_u32));
+  test_offset_dispatch<u64>(static_cast<u64>(max_u32) + 1);
+  test_offset_dispatch<u64>((cuda::std::numeric_limits<u64>::max)());
 }

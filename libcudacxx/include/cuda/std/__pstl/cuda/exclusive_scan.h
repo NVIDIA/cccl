@@ -45,17 +45,50 @@ _CCCL_DIAG_POP
 #  include <cuda/std/__iterator/distance.h>
 #  include <cuda/std/__iterator/incrementable_traits.h>
 #  include <cuda/std/__iterator/iterator_traits.h>
+#  include <cuda/std/__limits/numeric_limits.h>
 #  include <cuda/std/__numeric/exclusive_scan.h>
 #  include <cuda/std/__pstl/cuda/ensure_current_context.h>
 #  include <cuda/std/__pstl/dispatch.h>
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__utility/move.h>
+#  include <cuda/std/cstdint>
 
 #  include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_EXECUTION
 
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
+
+template <class _Count, class _Launch>
+_CCCL_HOST_API constexpr void __pstl_dispatch_exclusive_scan_offset(_Count __count, _Launch&& __launch)
+{
+  // CUB selects architecture-specific scan policies based on the offset type.
+  // Prefer a 32-bit offset when the item count is representable.
+  if constexpr (sizeof(_Count) > sizeof(::cuda::std::uint32_t))
+  {
+    if constexpr (::cuda::std::numeric_limits<_Count>::is_signed)
+    {
+      if (__count < 0)
+      {
+        __launch(__count);
+        return;
+      }
+    }
+
+    if (__count <= (::cuda::std::numeric_limits<::cuda::std::uint32_t>::max)())
+    {
+      __launch(static_cast<::cuda::std::uint32_t>(__count));
+    }
+    else
+    {
+      __launch(__count);
+    }
+  }
+  else
+  {
+    __launch(__count);
+  }
+}
 
 template <>
 struct __pstl_dispatch<__pstl_algorithm::__exclusive_scan, __execution_backend::__cuda>
@@ -72,16 +105,19 @@ struct __pstl_dispatch<__pstl_algorithm::__exclusive_scan, __execution_backend::
     const auto __stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, __policy);
     const auto __ctx    = ::cuda::std::execution::__pstl_ensure_current_ctx_for(__policy);
 
-    // We pass the policy as an environment to DeviceScan
-    _CCCL_TRY_RUNTIME_API(
-      CUB_NS_QUALIFIER::DeviceScan::ExclusiveScan,
-      "__pstl_cuda_exclusive_scan: kernel launch of cub::DeviceScan::ExclusiveScan failed",
-      ::cuda::std::move(__first),
-      __result,
-      ::cuda::std::move(__binary_op),
-      __init,
-      __count,
-      __policy);
+    const auto __launch = [&](auto __num_items) {
+      _CCCL_TRY_RUNTIME_API(
+        CUB_NS_QUALIFIER::DeviceScan::ExclusiveScan,
+        "__pstl_cuda_exclusive_scan: kernel launch of cub::DeviceScan::ExclusiveScan failed",
+        ::cuda::std::move(__first),
+        __result,
+        ::cuda::std::move(__binary_op),
+        __init,
+        __num_items,
+        __policy);
+    };
+
+    ::cuda::std::execution::__pstl_dispatch_exclusive_scan_offset(__count, __launch);
 
     __stream.sync();
 
