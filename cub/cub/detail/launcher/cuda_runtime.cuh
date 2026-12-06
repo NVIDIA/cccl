@@ -15,6 +15,7 @@
 
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
+#include <cub/detail/policy_wrapper.cuh>
 #include <cub/detail/ptx_version.cuh>
 #include <cub/detail/sm_version.cuh>
 #include <cub/util_debug.cuh>

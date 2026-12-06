@@ -24,6 +24,7 @@
 #include <cub/detail/has_uva.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
 #include <cub/detail/per_device_attribute_cache.cuh>
+#include <cub/detail/policy_wrapper.cuh>
 #include <cub/detail/ptx_version.cuh>
 #include <cub/detail/sm_version.cuh>
 #include <cub/detail/sync_stream.cuh>
@@ -60,64 +61,6 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
-#ifdef CUB_DEFINE_RUNTIME_POLICIES
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-#  if !_CCCL_HAS_CONCEPTS()
-#    error Generation of runtime policy wrappers requires C++20 concepts.
-#  endif // !_CCCL_HAS_CONCEPTS()
-#endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-#define CUB_DETAIL_POLICY_WRAPPER_CONCEPT_TEST(field) , StaticPolicyT::_CCCL_PP_FIRST field
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-#define CUB_DETAIL_POLICY_WRAPPER_REFINE_CONCEPT(concept) concept<StaticPolicyT>&&
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-#define CUB_DETAIL_POLICY_WRAPPER_ACCESSOR(field)                     \
-  _CCCL_HOST_DEVICE_API static constexpr auto _CCCL_PP_SECOND field() \
-  {                                                                   \
-    return StaticPolicyT::_CCCL_PP_FIRST field;                       \
-  }
-
-template <typename T>
-_CCCL_CONCEPT always_true = true;
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-#define CUB_DETAIL_POLICY_WRAPPER_DEFINE(concept_name, refines, ...)                                                   \
-  template <typename StaticPolicyT>                                                                                    \
-  _CCCL_CONCEPT concept_name = _CCCL_PP_FOR_EACH(CUB_DETAIL_POLICY_WRAPPER_REFINE_CONCEPT, _CCCL_PP_EXPAND refines)    \
-    _CCCL_REQUIRES_EXPR((StaticPolicyT))(true _CCCL_PP_FOR_EACH(CUB_DETAIL_POLICY_WRAPPER_CONCEPT_TEST, __VA_ARGS__)); \
-  template <typename StaticPolicyT>                                                                                    \
-  struct concept_name##Wrapper : StaticPolicyT                                                                         \
-  {                                                                                                                    \
-    _CCCL_HOST_DEVICE_API constexpr concept_name##Wrapper(StaticPolicyT base)                                          \
-        : StaticPolicyT(base)                                                                                          \
-    {}                                                                                                                 \
-    _CCCL_PP_FOR_EACH(CUB_DETAIL_POLICY_WRAPPER_ACCESSOR, __VA_ARGS__)                                                 \
-  };                                                                                                                   \
-  _CCCL_TEMPLATE(typename StaticPolicyT)                                                                               \
-  _CCCL_REQUIRES(concept_name<StaticPolicyT>)                                                                          \
-  _CCCL_HOST_DEVICE_API constexpr concept_name##Wrapper<StaticPolicyT> MakePolicyWrapper(StaticPolicyT policy)         \
-  {                                                                                                                    \
-    return concept_name##Wrapper{policy};                                                                              \
-  }
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-// Generic agent policy
-CUB_DETAIL_POLICY_WRAPPER_DEFINE(
-  GenericAgentPolicy, (always_true), (BLOCK_THREADS, ThreadsPerBlock, int), (ITEMS_PER_THREAD, ItemsPerThread, int) )
-
-// TODO(bgruber): drop in CCCL 4.0 when we drop the dispatchers
-_CCCL_TEMPLATE(typename PolicyT)
-#if _CCCL_STD_VER < 2020
-_CCCL_REQUIRES((!GenericAgentPolicy<PolicyT>) ) // in C++20+ we get this by preferring constrained functions
-#endif
-_CCCL_HOST_DEVICE_API constexpr PolicyT MakePolicyWrapper(PolicyT policy)
-{
-  return policy;
-}
-
 template <typename T>
 struct get_active_policy
 {
