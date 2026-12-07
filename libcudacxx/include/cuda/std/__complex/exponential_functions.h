@@ -33,9 +33,8 @@
 #include <cuda/std/__cmath/signbit.h>
 #include <cuda/std/__complex/complex.h>
 #include <cuda/std/__complex/logarithms.h>
-#include <cuda/std/__complex/nvbf16.h>
-#include <cuda/std/__complex/nvfp16.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
@@ -47,8 +46,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // exp
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> exp(const complex<_Tp>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> exp(const complex<_Tp>& __x)
 {
   _Tp __i = __x.imag();
   if (__i == _Tp(0))
@@ -314,53 +314,35 @@ _CCCL_HOST_DEVICE_API inline complex<double> exp<double>(const complex<double>& 
 }
 
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> exp(const complex<__half>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> exp(const complex<_Tp>& __x)
 {
-  return complex<__half>{::cuda::std::exp(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::exp(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> exp(const complex<__nv_bfloat16>& __x)
-{
-  return complex<__nv_bfloat16>{::cuda::std::exp(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // pow
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> pow(const complex<_Tp>& __x, const complex<_Tp>& __y)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> pow(const complex<_Tp>& __x, const complex<_Tp>& __y)
 {
   return ::cuda::std::exp(__y * ::cuda::std::log(__x));
 }
 
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> pow(const complex<__half>& __x, const complex<__half>& __y)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> pow(const complex<_Tp>& __x, const complex<_Tp>& __y)
 {
-  // complex<__half>exp and complex<__half>log both call the fp32 version, as they are both
+  // exp and log of complex<__half> and complex<__nv_bfloat16> both call the fp32 version, as they are both
   // faster and more accurate.
-  // With this in mind it also makes sense for complex<__half>pow to call the fp32 version,
+  // With this in mind it also makes sense for pow to call the fp32 version,
   // avoiding the intermediate narrowing conversion and losing accuracy.
-  return complex<__half>{::cuda::std::pow(complex<float>{__x}, complex<float>{__y})};
+  return complex<_Tp>{::cuda::std::pow(complex<float>{__x}, complex<float>{__y})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16>
-pow(const complex<__nv_bfloat16>& __x, const complex<__nv_bfloat16>& __y)
-{
-  // complex<__nv_bfloat16>exp and complex<__nv_bfloat16>log both call the fp32 version, as they are both
-  // faster and more accurate.
-  // With this in mind it also makes sense for complex<__nv_bfloat16>pow to call the fp32 version,
-  // avoiding the intermediate narrowing conversion and losing accuracy.
-  return complex<__nv_bfloat16>{::cuda::std::pow(complex<float>{__x}, complex<float>{__y})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4244)
