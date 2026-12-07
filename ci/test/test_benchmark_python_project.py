@@ -16,6 +16,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "ci/bench/compare_paths.sh"
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="drives a bash script through POSIX shell tool stubs",
+)
+
 
 def _executable(path, content):
     path.write_text(content)
