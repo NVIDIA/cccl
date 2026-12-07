@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -27,11 +27,12 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/lazy_trait.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
-#include <cuda/__cmath/round_up.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/type_identity.h>
@@ -224,7 +225,9 @@ GetAlignedPtrs(const void* in_begin, void* out_begin, ByteOffsetT num_bytes)
   const uint32_t in_offset_req = in_extra_bytes;
 
   // Bytes after `out_chars_aligned` to the first VectorT-aligned address at or after `out_begin`
-  const uint32_t out_start_aligned = ::cuda::round_up(in_offset_req + alignment_offset, out_datatype_size);
+  // With CUDA 13.5, the power-of-two mask in cuda::round_up slowed large batched copies with 32-bit sizes on SM80.
+  const uint32_t out_start_aligned =
+    ::cuda::ceil_div(in_offset_req + alignment_offset, out_datatype_size) * out_datatype_size;
 
   // Compute the beginning of the aligned ranges (output and input pointers)
   VectorT* out_aligned_begin   = reinterpret_cast<VectorT*>(out_chars_aligned + out_start_aligned);
@@ -302,7 +305,7 @@ vectorized_copy(int32_t thread_rank, void* dest, ByteOffsetT num_bytes, const vo
 
     // Copy bytes in range `[aligned_range.out_begin, aligned_range.out_end)`
     VectorT* aligned_range_begin = aligned_range.out_begin + thread_rank;
-    const char* in_aligned_begin = aligned_range.in_begin + thread_rank * sizeof(VectorT);
+    const char* in_aligned_begin = aligned_range.in_begin + (thread_rank * sizeof(VectorT));
     while (aligned_range_begin < aligned_range.out_end)
     {
       // LoadVector fills the output object before it is copied.

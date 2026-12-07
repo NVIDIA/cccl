@@ -5,7 +5,7 @@
 //! cub::AgentTopK implements a stateful abstraction of CUDA thread blocks for participating in device-wide topK.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,6 +22,7 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/topk_helpers.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -272,7 +273,7 @@ struct AgentTopK
     const OffsetT last_block_id          = (total_num_blocks - 1) % gridDim.x;
 
     OffsetT tile_base = static_cast<OffsetT>(blockIdx.x * tile_items); // NOLINT(bugprone-misplaced-widening-cast)
-    OffsetT offset    = threadIdx.x * items_per_thread + tile_base;
+    OffsetT offset    = (threadIdx.x * items_per_thread) + tile_base;
 
     for (int i_block = static_cast<int>(blockIdx.x); i_block < total_num_blocks - 1;
          i_block += static_cast<int>(gridDim.x))

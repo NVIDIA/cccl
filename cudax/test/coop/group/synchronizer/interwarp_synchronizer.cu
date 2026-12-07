@@ -20,6 +20,7 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 #include <cuda/type_traits>
+#include <cuda/warp>
 
 #include <cuda/experimental/coop/group>
 

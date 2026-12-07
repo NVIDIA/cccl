@@ -21,10 +21,13 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
+#include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
@@ -94,35 +97,43 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half cos(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __half>)
+[[nodiscard]] _CCCL_API _Tp cos(_Tp __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return ::hcos(__x);), ({
-                      float __xf            = __half2float(__x);
-                      __xf                  = ::cuda::std::cosf(__xf);
-                      __half_raw __ret_repr = ::__float2half_rn(__xf);
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hcos(__x);), ({
+                      float __xf      = ::cuda::std::__nvfp16_to_float(__x);
+                      __xf            = ::cuda::std::cosf(__xf);
+                      auto __ret_repr = ::cuda::std::__fp_get_storage(__float2half_rn(__fp_adl_arg<float, _Tp>{__xf}));
 
-                      uint16_t __repr = __half_raw(__x).x;
+                      const auto __repr = ::cuda::std::__fp_get_storage(__x);
                       switch (__repr)
                       {
                         case 11132:
                         case 43900:
-                          __ret_repr.x += 1;
+                          __ret_repr += 1;
                           break;
 
                         default:;
                       }
 
-                      return __ret_repr;
+                      return ::cuda::std::__fp_from_storage<_Tp>(__ret_repr);
                     }))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 cos(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
+[[nodiscard]] _CCCL_API _Tp cos(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hcos(__x);), (return __float2bfloat16(::cuda::std::cosf(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hcos(__x);),
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::cosf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -194,39 +205,45 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half sin(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __half>)
+[[nodiscard]] _CCCL_API _Tp sin(_Tp __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return ::hsin(__x);), ({
-                      float __xf            = __half2float(__x);
-                      __xf                  = ::cuda::std::sinf(__xf);
-                      __half_raw __ret_repr = ::__float2half_rn(__xf);
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hsin(__x);), ({
+                      float __xf      = ::cuda::std::__nvfp16_to_float(__x);
+                      __xf            = ::cuda::std::sinf(__xf);
+                      auto __ret_repr = ::cuda::std::__fp_get_storage(__float2half_rn(__fp_adl_arg<float, _Tp>{__xf}));
 
-                      uint16_t __repr = __half_raw(__x).x;
+                      const auto __repr = ::cuda::std::__fp_get_storage(__x);
                       switch (__repr)
                       {
                         case 12979:
                         case 45747:
-                          __ret_repr.x += 1;
+                          __ret_repr += 1;
                           break;
 
                         case 23728:
                         case 56496:
-                          __ret_repr.x -= 1;
+                          __ret_repr -= 1;
                           break;
 
                         default:;
                       }
 
-                      return __ret_repr;
+                      return ::cuda::std::__fp_from_storage<_Tp>(__ret_repr);
                     }))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 sin(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
+[[nodiscard]] _CCCL_API _Tp sin(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hsin(__x);), (return __float2bfloat16(::cuda::std::sinf(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hsin(__x);),
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::sinf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
@@ -298,18 +315,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half tan(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp tan(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::tanf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::tanf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 tan(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::tanf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_API inline double tan(_Integer __x) noexcept

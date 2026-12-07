@@ -30,7 +30,7 @@ struct MyStruct
 TEST_GLOBAL_VARIABLE int global_var;
 __constant__ int constant_var;
 
-__global__ void test_kernel(const _CCCL_GRID_CONSTANT MyStruct grid_constant_var)
+TEST_DEVICE_FUNC void test_device()
 {
   using cuda::device::address_space;
   using cuda::device::is_address_from;
@@ -55,15 +55,25 @@ __global__ void test_kernel(const _CCCL_GRID_CONSTANT MyStruct grid_constant_var
     void* local_ptr = &local_var;
     assert(is_address_from(cuda::std::align(4, 10, local_ptr, space), address_space::local));
   }
-// Compilation with lang-14 with nvcc-12 stucks
-#  if _CCCL_HAS_GRID_CONSTANT() && !_CCCL_COMPILER(CLANG, <=, 14) && !_CCCL_CUDA_COMPILER(NVCC, ==, 12, 0)
-  {
-    void* grid_constant_ptr = const_cast<void*>(static_cast<const void*>(&grid_constant_var.v));
-    assert(is_address_from(cuda::std::align(4, 10, grid_constant_ptr, space), address_space::grid_constant));
-  }
-#  endif // _CCCL_HAS_GRID_CONSTANT() && !_CCCL_COMPILER(CLANG, <= 14)
   // todo: test address_space::cluster_shared
 }
+
+// A grid constant has to be passed as a kernel argument, so this check needs its own kernel, which the NVRTC runner
+// cannot launch.
+#  if !TEST_COMPILER(NVRTC)
+__global__ void test_grid_constant_kernel(const _CCCL_GRID_CONSTANT MyStruct grid_constant_var)
+{
+// Compilation with clang-14 and nvcc 12.0 gets stuck.
+#    if _CCCL_HAS_GRID_CONSTANT() && !_CCCL_COMPILER(CLANG, <=, 14) && !_CCCL_CUDA_COMPILER(NVCC, ==, 12, 0)
+  using cuda::device::address_space;
+  using cuda::device::is_address_from;
+
+  size_t space            = 20;
+  void* grid_constant_ptr = const_cast<void*>(static_cast<const void*>(&grid_constant_var.v));
+  assert(is_address_from(cuda::std::align(4, 10, grid_constant_ptr, space), address_space::grid_constant));
+#    endif // _CCCL_HAS_GRID_CONSTANT() && !_CCCL_COMPILER(CLANG, <= 14)
+}
+#  endif // !TEST_COMPILER(NVRTC)
 
 #endif // _CCCL_CUDA_COMPILATION()
 
@@ -136,7 +146,11 @@ int main(int, char**)
   assert(s == N);
 
 #if _CCCL_CUDA_COMPILATION()
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 1>>>(MyStruct{}); assert(cudaDeviceSynchronize() == cudaSuccess);))
+  NV_IF_TARGET(NV_IS_DEVICE, (test_device();))
+#  if !TEST_COMPILER(NVRTC)
+  NV_IF_TARGET(NV_IS_HOST,
+               (test_grid_constant_kernel<<<1, 1>>>(MyStruct{}); assert(cudaDeviceSynchronize() == cudaSuccess);))
+#  endif // !TEST_COMPILER(NVRTC)
 #endif // _CCCL_CUDA_COMPILATION()
 
   return 0;

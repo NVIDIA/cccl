@@ -26,6 +26,9 @@
 
 #include <cuda/experimental/coop/group>
 
+#include <cstdio>
+#include <exception>
+
 namespace cudax = cuda::experimental;
 
 // CUDA device function

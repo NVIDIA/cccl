@@ -68,6 +68,20 @@
 #undef MSVC2022
 #undef MSVC2026
 
+// Exercise the CUDA queries with a colliding name and an independently known compiler version.
+#define NVCC 1
+#if _CCCL_CUDA_COMPILATION() && defined(__NVCC__)
+static_assert(_CCCL_CUDA_COMPILER(NVCC));
+static_assert(_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__));
+static_assert(_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__ + 1));
+#else
+static_assert(!_CCCL_CUDA_COMPILER(NVCC));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, !=, 0));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, <, 99, 0));
+#endif
+#undef NVCC
+
 int main(int, char**)
 {
   static_assert(CCCL_HOST_COMPILER(NVHPC) == _CCCL_COMPILER(NVHPC));

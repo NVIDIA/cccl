@@ -20,6 +20,9 @@
  */
 
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cuda.h>
 
 #if _CCCL_CTK_AT_LEAST(12, 4)
 #  include <cuda/experimental/__places/exec/green_context.cuh>

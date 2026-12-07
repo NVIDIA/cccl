@@ -1,0 +1,25 @@
+name: Upload NVCC traces
+description: Pack compressed NVCC object traces for offline analysis.
+inputs:
+  name:
+    description: Artifact name
+    required: true
+  directory:
+    description: Directory containing the build traces
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Pack traces
+      id: pack
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        ci/util/pack_nvcc_traces.sh "$NAME" "$DIRECTORY"
+        artifacts=$(ci/util/artifacts/upload/print_matrix.sh)
+        echo "artifacts=$artifacts" >> "$GITHUB_OUTPUT"
+    - uses: ./.github/actions/upload-artifacts
+      with:
+        artifacts: ${{ steps.pack.outputs.artifacts }}
