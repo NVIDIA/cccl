@@ -208,9 +208,11 @@ def make_arrays(case, blocks):
     else:
         # An odd multiplier permutes our power-of-two tiles, making pair
         # association exact without relying on unspecified ordering of ties.
-        source = np.tile((np.arange(tile) * 17 + 3) % tile, groups).astype(
-            case.dtype
-        )
+        # Each group's keys are offset into their own range, so a kernel that
+        # reads another group's tile fails the check.
+        permutation = (np.arange(tile, dtype=np.int64) * 17 + 3) % tile
+        offsets = np.arange(groups, dtype=np.int64)[:, None] * tile
+        source = (permutation + offsets).ravel().astype(case.dtype)
         aux = np.arange(size, dtype=np.int32)
         order = np.argsort(source.reshape(groups, tile), axis=1)
         if case.options["descending"]:
