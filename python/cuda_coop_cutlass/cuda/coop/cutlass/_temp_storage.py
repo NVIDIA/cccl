@@ -111,10 +111,14 @@ it. The launch's shared-memory size includes the region, along with any
 tensors from CuTe's ``SmemAllocator``.
 
 To measure what a call needs in your own kernel, give that call a
-``TempStorage()`` of its own and call ``release()`` after it. The tensor it
-returns holds bytes, so ``cute.size`` of it is the call's scratch size.
-``cute.arch.dynamic_smem_size()`` returns the launch's shared-memory size.
-Both are CuTe values, so write them to global memory and read them on the
+``TempStorage()`` of its own and call ``release()`` after it. For storage-free
+calls (such as a block transpose with ``items_per_thread=1``), no scratch is
+needed (zero bytes) and this procedure fails to compile because ``release()``
+rejects an empty inferred region; it remains valid for calls that allocate
+scratch, including multi-item block transposes. When ``release()`` succeeds,
+the tensor it returns holds bytes, so ``cute.size`` of it is the call's scratch
+size. ``cute.arch.dynamic_smem_size()`` returns the launch's shared-memory
+size. Both are CuTe values, so write them to global memory and read them on the
 host.
 """
 
