@@ -101,7 +101,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_contiguous_kernel(
 
   for (auto __outer_idx = __block_idx.y; __outer_idx < __outer_size; __outer_idx += __grid_dim_y)
   {
-    const auto __base_idx = __outer_idx * __inner_size + __tile_offset + __thread_id;
+    const auto __base_idx = (__outer_idx * __inner_size) + __tile_offset + __thread_id;
     if (__remaining >= _TileSize)
     {
       _CCCL_PRAGMA_UNROLL_FULL()

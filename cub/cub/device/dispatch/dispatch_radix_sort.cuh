@@ -24,9 +24,12 @@
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
+#include <cub/detail/has_uva.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_radix_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
@@ -34,7 +37,6 @@
 #include <cub/grid/grid_even_share.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_runs_on.cuh>
@@ -734,7 +736,7 @@ private:
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          (::cuda::std::min) (num_items - portion * PORTION_SIZE, static_cast<OffsetT>(PORTION_SIZE)));
+          (::cuda::std::min) (num_items - (portion * PORTION_SIZE), static_cast<OffsetT>(PORTION_SIZE)));
 
         PortionOffsetT num_blocks       = ::cuda::ceil_div(portion_num_items, ONESWEEP_TILE_ITEMS);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * RADIX_DIGITS;
@@ -784,9 +786,9 @@ private:
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * RADIX_DIGITS : nullptr,
-                  d_bins + (portion * num_passes + pass) * RADIX_DIGITS,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * RADIX_DIGITS) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * RADIX_DIGITS),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * PORTION_SIZE),
                   d_values.Alternate(),
@@ -1876,7 +1878,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         const PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          (::cuda::std::min) (num_items - portion * portion_size, static_cast<OffsetT>(portion_size)));
+          (::cuda::std::min) (num_items - (portion * portion_size), static_cast<OffsetT>(portion_size)));
 
         const PortionOffsetT num_blocks = ::cuda::ceil_div(portion_num_items, onesweep_tile_items);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * radix_digits;
@@ -1926,9 +1928,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * radix_digits : nullptr,
-                  d_bins + (portion * num_passes + pass) * radix_digits,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * radix_digits) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * radix_digits),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * portion_size),
                   d_values.Alternate(),

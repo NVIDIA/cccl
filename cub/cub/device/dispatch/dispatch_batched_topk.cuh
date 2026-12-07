@@ -28,13 +28,13 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/detail/segmented_params.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_batched_topk.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
@@ -1108,6 +1108,9 @@ _CCCL_HOST_API cudaError_t dispatch_select(
         // a hard compile error by default, deferred to a runtime cudaErrorNotSupported only under the escape hatches.
 #if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
+        // The condition must depend on `policy_getter`. `deterministic` is known as soon as `dispatch_select` is
+        // instantiated, so some compilers (e.g. nvcc 13.0) evaluate `static_assert(!deterministic)` right away,
+        // before the enclosing `if constexpr` can discard this branch.
         static_assert(
           active_policy.backend != topk_algorithm::baseline,
           "cub::DeviceBatchedTopK: a tuned policy selector forced the baseline backend for a deterministic "

@@ -27,10 +27,15 @@
 #  include <cuda/std/__complex/tuple.h>
 #  include <cuda/std/__complex/vector_support.h>
 #  include <cuda/std/__cstddef/types.h>
-#  include <cuda/std/__floating_point/cuda_fp_types.h>
 #  include <cuda/std/__type_traits/enable_if.h>
 #  include <cuda/std/__type_traits/is_constructible.h>
 #  include <cuda/std/__utility/move.h>
+
+// complex<__half> stores a __half2, which requires the complete type. The push and pop keep the header from
+// changing the diagnostic state.
+_CCCL_DIAG_PUSH
+#  include <cuda_fp16.h>
+_CCCL_DIAG_POP
 
 // todo: find a way to get rid of this include
 #  if _CCCL_HOSTED()
