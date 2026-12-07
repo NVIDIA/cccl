@@ -3,6 +3,8 @@
 
 #include <cub/warp/warp_bitonic_topk.cuh>
 
+#include <cuda/__cccl_config>
+
 #include <cstdint>
 
 #include <nvbench_helper.cuh>

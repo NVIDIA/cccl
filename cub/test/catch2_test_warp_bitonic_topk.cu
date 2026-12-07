@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/detail/null_type.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/warp/warp_bitonic_topk.cuh>
 
