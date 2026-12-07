@@ -56,6 +56,7 @@
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivial.h>
+#include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
 #include <cuda/std/array>
@@ -964,7 +965,7 @@ struct values_transform_op
   template <typename... Values>
   _CCCL_DEVICE_API auto operator()(Values&&... values) const
   {
-    return f(values...);
+    return f(::cuda::std::forward<Values>(values)...);
   }
 };
 
@@ -979,9 +980,10 @@ struct predicated_values_transform_op
   template <typename... Values>
   _CCCL_DEVICE_API void operator()(Values&&... values) const
   {
+    // the predicate only observes the values, so it gets lvalues, and f gets the original value categories
     if (pred(values...))
     {
-      out[idx] = f(values...);
+      out[idx] = f(::cuda::std::forward<Values>(values)...);
     }
   }
 };

@@ -1259,3 +1259,35 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing no
   }
   REQUIRE(expected == result);
 }
+
+// the value category of what the iterator produces must reach the operation
+struct consume_rvalue_op
+{
+  __host__ __device__ int operator()(int&& x) const
+  {
+    return x + 1;
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs and an operation taking rvalues",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  using thrust::placeholders::_1;
+
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  c2h::device_vector<int> input(num_items, thrust::no_init);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(cuda::std::make_tuple(cuda::transform_iterator{thrust::raw_pointer_cast(input.data()), _1 * 2}),
+                 result.begin(),
+                 num_items,
+                 consume_rvalue_op{});
+
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = (2 * i) + 1;
+  }
+  REQUIRE(expected == result);
+}
