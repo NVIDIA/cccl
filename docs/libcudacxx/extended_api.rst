@@ -17,6 +17,7 @@ Extended API
    extended_api/memory_access_properties
    extended_api/functional
    extended_api/iterators
+   extended_api/ranges
    extended_api/type_traits
    extended_api/vector_tuple_protocol
    extended_api/numeric

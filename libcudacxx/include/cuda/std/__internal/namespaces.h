@@ -90,6 +90,10 @@
 #define _CCCL_END_NAMESPACE_CUDA_STD_RANGES   _CCCL_END_NAMESPACE(cuda::std::ranges)
 #define _CCCL_BEGIN_NAMESPACE_CUDA_STD_VIEWS  _CCCL_BEGIN_NAMESPACE(cuda::std::ranges::views)
 #define _CCCL_END_NAMESPACE_CUDA_STD_VIEWS    _CCCL_END_NAMESPACE(cuda::std::ranges::views)
+#define _CCCL_BEGIN_NAMESPACE_CUDA_RANGES     _CCCL_BEGIN_NAMESPACE(cuda::ranges)
+#define _CCCL_END_NAMESPACE_CUDA_RANGES       _CCCL_END_NAMESPACE(cuda::ranges)
+#define _CCCL_BEGIN_NAMESPACE_CUDA_VIEWS      _CCCL_BEGIN_NAMESPACE(cuda::ranges::views)
+#define _CCCL_END_NAMESPACE_CUDA_VIEWS        _CCCL_END_NAMESPACE(cuda::ranges::views)
 
 #define _CCCL_BEGIN_NAMESPACE_CPO(_CPO) \
   namespace _CPO                        \
