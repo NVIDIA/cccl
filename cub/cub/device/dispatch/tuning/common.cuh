@@ -21,6 +21,7 @@
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/__functional/operator_properties.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -123,17 +124,43 @@ struct iterator_info
   int value_type_alignment;
   bool value_type_is_trivially_relocatable;
   bool is_contiguous;
+  // Iterators that adapt a contiguous iterator and can be rebuilt over other storage (e.g. a transform_iterator over a
+  // pointer) can be unwrapped to the memory they read from. The elements in memory have the unwrapped_* properties,
+  // which differ from the iterator's value type. Only valid if can_unwrap_to_contiguous.
+  bool can_unwrap_to_contiguous                 = false;
+  int unwrapped_value_size                      = 0;
+  int unwrapped_value_alignment                 = 0;
+  bool unwrapped_value_is_trivially_relocatable = false;
+
+  // Properties of the elements in memory, i.e. what gets copied by the bulk copy kernels.
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int unwrapped_value_type_size() const
+  {
+    return can_unwrap_to_contiguous ? unwrapped_value_size : value_type_size;
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int unwrapped_value_type_alignment() const
+  {
+    return can_unwrap_to_contiguous ? unwrapped_value_alignment : value_type_alignment;
+  }
 };
 
 template <typename It>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_iterator_info() -> iterator_info
 {
   using vt = it_value_t<It>;
-  return iterator_info{
-    static_cast<int>(size_of<vt>),
-    static_cast<int>(align_of<vt>),
-    ::cuda::is_trivially_copyable_v<vt>,
-    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
+  iterator_info info{static_cast<int>(size_of<vt>),
+                     static_cast<int>(align_of<vt>),
+                     ::cuda::is_trivially_copyable_v<vt>,
+                     THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
+  if constexpr (::cuda::__iter_can_unwrap<It>)
+  {
+    using mt                                      = ::cuda::__unwrapped_iter_value_t<It>;
+    info.can_unwrap_to_contiguous                 = true;
+    info.unwrapped_value_size                     = static_cast<int>(size_of<mt>);
+    info.unwrapped_value_alignment                = static_cast<int>(align_of<mt>);
+    info.unwrapped_value_is_trivially_relocatable = ::cuda::is_trivially_copyable_v<mt>;
+  }
+  return info;
 }
 
 enum class primitive_key
