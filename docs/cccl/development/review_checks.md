@@ -518,12 +518,13 @@ The lit harness (`libcudacxx/test/libcudacxx/force_include.h`) runs the test's `
 again inside a kernel; the NVRTC runner (`libcudacxx/test/utils/nvidia/nvrtc/nvrtcc_common.h`) runs
 only the device `main`. When a diff adds a `.pass.cpp` test that defines its own `__global__` kernel
 and launches it from an `NV_IF_TARGET(NV_IS_HOST, ...)` branch of `main`, flag it: under NVRTC no
-check executes and the test still passes. Put device checks in a `TEST_DEVICE_FUNC` helper called from
-the `NV_IS_DEVICE` branch of `main`; if they need several threads, assign `cuda_thread_count` an
-integer literal in the host branch (nvrtcc regex-matches it), as in
-`cuda/memcpy_async/memcpy_async_block.pass.cpp`. Acceptable only when the harness kernel cannot
-express the launch (e.g. kernel arguments) and the test makes the NVRTC gap explicit: the kernel and
-its launch are guarded with `#if !_CCCL_COMPILER(NVRTC)`, or the test is marked `// UNSUPPORTED: nvrtc`.
+check executes and the test still passes. Put device checks, as `assert`s (the NVRTC kernel discards
+the return value of `main`), in a `TEST_DEVICE_FUNC` helper called from the `NV_IS_DEVICE` branch of
+`main`; if they need several threads, assign `cuda_thread_count` a decimal integer literal in the host
+branch (nvrtcc regex-matches it), as in `cuda/memcpy_async/memcpy_async_block.pass.cpp`. Acceptable
+only when the harness kernel cannot express the launch (e.g. kernel arguments) and the test makes the
+NVRTC gap explicit: the kernel and its launch are guarded with `#if !_CCCL_COMPILER(NVRTC)`, or the
+test is marked `// UNSUPPORTED: nvrtc`.
 
 ## perf.intrinsic-wrapper-codegen-parity (important, new generic wrappers over device intrinsics in libcudacxx/cub)
 
