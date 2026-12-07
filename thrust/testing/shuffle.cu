@@ -15,6 +15,7 @@
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 #include <thrust/sort.h>
+#include <thrust/transform.h>
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
@@ -24,8 +25,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <map>
+#include <vector>
 
 #include <unittest/unittest.h>
 
@@ -211,11 +214,22 @@ void test_function_is_bijection(size_t m)
   test_function_is_bijection_base<thrust::detail::feistel_bijection, T>(m);
 }
 template <typename T>
+void test_function_is_bijection_quadratic(size_t m)
+{
+  test_function_is_bijection_base<thrust::detail::quadratic_bijection, T>(m);
+  test_function_is_bijection_base<thrust::detail::quadratic_bijection_small, T>(m);
+  test_function_is_bijection_base<thrust::detail::random_bijection<uint64_t, thrust::detail::quadratic_bijection>, T>(
+    m);
+  test_function_is_bijection_base<thrust::detail::random_bijection<uint64_t, thrust::detail::quadratic_bijection_small>,
+                                  T>(m);
+}
+template <typename T>
 void test_function_is_bijection_iterator(size_t m)
 {
   test_function_is_bijection_base<thrust::detail::random_bijection<uint64_t>, T>(m);
 }
 DECLARE_INTEGRAL_VARIABLE_UNITTEST(test_function_is_bijection);
+DECLARE_INTEGRAL_VARIABLE_UNITTEST(test_function_is_bijection_quadratic);
 DECLARE_INTEGRAL_VARIABLE_UNITTEST(test_function_is_bijection_iterator);
 
 TEST_CASE("TestFeistelBijectionLength", "[shuffle]")
@@ -233,6 +247,110 @@ TEST_CASE("TestFeistelBijectionLength", "[shuffle]")
   m = 1;
   f = thrust::detail::feistel_bijection(m, g);
   REQUIRE(f.size() == uint64_t(256));
+}
+
+template <class Bijection>
+void test_quadratic_bijection_length()
+{
+  thrust::default_random_engine g(0xD5);
+
+  Bijection f(345, g);
+  REQUIRE(f.size() == uint64_t(512));
+  f = Bijection(256, g);
+  REQUIRE(f.size() == uint64_t(256));
+  f = Bijection(1, g);
+  REQUIRE(f.size() == uint64_t(256));
+  f = Bijection((uint64_t{1} << 32) + 1, g);
+  REQUIRE(f.size() == uint64_t{1} << 33);
+}
+
+TEST_CASE("TestQuadraticBijectionLength", "[shuffle]")
+{
+  test_quadratic_bijection_length<thrust::detail::quadratic_bijection>();
+  test_quadratic_bijection_length<thrust::detail::quadratic_bijection_small>();
+}
+
+TEST_CASE("TestQuadraticBijectionSmallSeed", "[shuffle]")
+{
+  const thrust::detail::quadratic_bijection_small a(1000, uint64_t{42});
+  const thrust::detail::quadratic_bijection_small b(1000, uint64_t{42});
+  const thrust::detail::quadratic_bijection_small c(1000, uint64_t{43});
+  bool differs = false;
+  for (uint64_t i = 0; i < a.size(); ++i)
+  {
+    REQUIRE(a(i) == b(i));
+    differs |= a(i) != c(i);
+  }
+  REQUIRE(differs);
+
+  const thrust::shuffle_iterator<uint64_t,
+                                 thrust::detail::random_bijection<uint64_t, thrust::detail::quadratic_bijection_small>>
+    it(1000, uint64_t{42});
+  const thrust::shuffle_iterator<uint64_t,
+                                 thrust::detail::random_bijection<uint64_t, thrust::detail::quadratic_bijection_small>>
+    it2(1000, uint64_t{42});
+  REQUIRE(thrust::equal(thrust::device, it, it + 1000, it2));
+}
+
+// The extremes of the range map to distinct in-range outputs
+template <class IndexType, class Bijection>
+void test_bijection_extremes(std::initializer_list<IndexType> sizes)
+{
+  thrust::default_random_engine g(0xD5);
+  for (const IndexType n : sizes)
+  {
+    const thrust::detail::random_bijection<IndexType, Bijection> f(n, g);
+    const uint64_t m = static_cast<uint64_t>(n);
+    std::vector<IndexType> in;
+    for (const uint64_t v : {uint64_t{0}, uint64_t{1}, uint64_t{2}, m / 2 - 1, m / 2, m - 3, m - 2, m - 1})
+    {
+      in.push_back(static_cast<IndexType>(v));
+    }
+    const thrust::device_vector<IndexType> d_in(in.begin(), in.end());
+    thrust::device_vector<IndexType> d_out(in.size());
+    thrust::transform(d_in.begin(), d_in.end(), d_out.begin(), f);
+    const thrust::host_vector<IndexType> out = d_out;
+    for (size_t i = 0; i < in.size(); ++i)
+    {
+      // Negative outputs fail as well, since they convert to large unsigned values.
+      REQUIRE(static_cast<uint64_t>(out[i]) < m);
+      REQUIRE(out[i] == f(in[i]));
+      for (size_t j = 0; j < i; ++j)
+      {
+        REQUIRE(out[i] != out[j]);
+      }
+    }
+  }
+}
+
+// The 64 bit paths, up to the largest size
+template <class Bijection>
+void test_bijection_wide()
+{
+  test_bijection_extremes<uint64_t, Bijection>({(uint64_t{1} << 32) + 1, (uint64_t{1} << 63) + 1, ~uint64_t{0}});
+}
+
+TEST_CASE("TestBijectionWide", "[shuffle]")
+{
+  test_bijection_wide<thrust::detail::feistel_bijection>();
+  test_bijection_wide<thrust::detail::quadratic_bijection>();
+  test_bijection_wide<thrust::detail::quadratic_bijection_small>();
+}
+
+// Signed index types, including int8_t whose range is smaller than the minimum bijection domain of 2^8
+template <class Bijection>
+void test_bijection_signed()
+{
+  test_bijection_extremes<int8_t, Bijection>({100, std::numeric_limits<int8_t>::max()});
+  test_bijection_extremes<int32_t, Bijection>({1000, std::numeric_limits<int32_t>::max()});
+  test_bijection_extremes<int64_t, Bijection>({(int64_t{1} << 32) + 1, std::numeric_limits<int64_t>::max()});
+}
+
+TEST_CASE("TestBijectionSigned", "[shuffle]")
+{
+  test_bijection_signed<thrust::detail::feistel_bijection>();
+  test_bijection_signed<thrust::detail::quadratic_bijection>();
+  test_bijection_signed<thrust::detail::quadratic_bijection_small>();
 }
 
 TEST_CASE("TestShuffleIteratorConstructibleFromBijection", "[shuffle]")

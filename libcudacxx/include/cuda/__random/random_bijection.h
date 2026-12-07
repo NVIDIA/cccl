@@ -23,6 +23,7 @@
 
 #include <cuda/__fwd/random.h>
 #include <cuda/__random/feistel_bijection.h> // IWYU pragma: keep
+#include <cuda/__random/quadratic_bijection.h> // IWYU pragma: keep
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -71,16 +72,24 @@ public:
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _IndexType operator()(_IndexType __n) const noexcept
   {
-    // The initial index must be be in the range [0, __num_elemments]
-    // If __n < __num_elements_ Iterating a __bijection_ like this will always terminate.
-    // If __n >= __num_elements_, then this may loop forever.
-    _CCCL_ASSERT(__n < __num_elements_, "random_bijection::operator(): index out of range");
+    // Iterate in the bijection's index type, since the bijection domain can exceed the range of _IndexType.
+    using __bijection_index_t = typename _Bijection::index_type;
+    auto __i                  = static_cast<__bijection_index_t>(__n);
+    const auto __num_elements = static_cast<__bijection_index_t>(__num_elements_);
+
+    // Iterating from __i >= __num_elements may loop forever.
+    if (__i >= __num_elements)
+    {
+      _CCCL_ASSERT(false, "random_bijection::operator(): index out of range");
+      return __n;
+    }
+
     do
     {
-      __n = static_cast<_IndexType>(__bijection_(__n));
-    } while (__n >= __num_elements_);
+      __i = __bijection_(__i);
+    } while (__i >= __num_elements);
 
-    return __n;
+    return static_cast<_IndexType>(__i);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _IndexType size() const noexcept
