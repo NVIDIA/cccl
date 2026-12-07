@@ -89,7 +89,9 @@ struct all_equal_to_t
 
 //! @brief Whether @c pred(proj(x), value) holds for every element @c x of a range; @c true for an empty range.
 //!
-//! It reads the range once, so it accepts input ranges.
+//! It is to @c ranges::contains as @c ranges::all_of is to @c ranges::any_of: @c contains asks whether some element
+//! equals @c value, and @c all_equal_to whether every element does. It reads the range once, so it accepts input
+//! ranges.
 _CCCL_GLOBAL_CONSTANT all_equal_to_t all_equal_to{};
 } // namespace cuda::experimental
 

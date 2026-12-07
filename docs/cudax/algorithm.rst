@@ -26,6 +26,9 @@ and takes an optional projection. They work on host and device.
 Returns ``true`` if ``pred(proj(x), value)`` holds for every element ``x``, and ``true`` for an empty range. It reads the
 range once, so it accepts input ranges.
 
+``all_equal_to`` is to ``cuda::std::ranges::contains`` as ``all_of`` is to ``any_of``: ``contains(r, value)`` asks
+whether some element equals ``value``, and ``all_equal_to(r, value)`` whether every element does.
+
 .. code:: cuda
 
     #include <cuda/experimental/algorithm.cuh>
