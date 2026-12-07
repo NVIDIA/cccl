@@ -73,6 +73,13 @@ from ._thread_data import (
 )
 from ._typing import BlockGroup
 
+_SampleT = TypeVar(
+    "_SampleT",
+    bound=(
+        "int | np.uint8 | np.int32 | np.uint32 | np.int64 | np.uint64"
+        " | CompilerIntegerLike"
+    ),
+)
 _Counter = TypeVar(
     "_Counter",
     "np.int32",
@@ -85,15 +92,7 @@ _Counter = TypeVar(
 
 def histogram(
     group: BlockGroup,
-    samples: ThreadData[
-        int
-        | np.uint8
-        | np.int32
-        | np.uint32
-        | np.int64
-        | np.uint64
-        | CompilerIntegerLike
-    ]
+    samples: ThreadData[_SampleT]
     | CutlassTensorSample
     | CutlassTensorSSASample,
     /,

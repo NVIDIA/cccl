@@ -59,6 +59,27 @@ coop.store(  # expected-error: [call-overload]
 )
 
 
+class _ReadOnlyValues:
+    """Expose readable items without being a payload, which is rejected."""
+
+    items_per_thread: int = 2
+    dtype: object | None = np.int32
+
+    def __len__(self) -> int:
+        return self.items_per_thread
+
+    def __getitem__(self, index: int, /) -> np.int32:
+        return np.int32(index)
+
+
+coop.store(  # expected-error: [call-overload]
+    block, object(), _ReadOnlyValues()
+)
+coop.store(  # expected-error: [call-overload]
+    warp, object(), _ReadOnlyValues()
+)
+
+
 def reject_structural_storage(storage: object) -> None:
     coop.store(  # expected-error: [call-overload]
         block, object(), values, temp_storage=storage

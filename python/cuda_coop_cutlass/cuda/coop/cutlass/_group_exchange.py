@@ -129,6 +129,8 @@ from ._typing import (
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
+_RankT = TypeVar("_RankT", bound=SignedIntegerScalar)
+_FlagT = TypeVar("_FlagT", bound=IntegralScalar)
 
 
 _SCOPE = "cuda.coop.cutlass"
@@ -172,11 +174,11 @@ def exchange(
     | Literal[
         "scatter_to_striped_guarded", "scatter_to_striped_flagged"
     ] = "striped_to_blocked",
-    ranks: ThreadData[SignedIntegerScalar]
+    ranks: ThreadData[_RankT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | None = None,
-    valid_flags: ThreadData[IntegralScalar]
+    valid_flags: ThreadData[_FlagT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | None = None,
