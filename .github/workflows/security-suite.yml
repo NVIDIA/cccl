@@ -4,7 +4,7 @@
 # CI security scanning via the NVIDIA/security-workflows suite: Pulse secret scan,
 # Pulse OSS vulnerability scan (SCA), Pulse malware scan, and CodeQL SAST.
 # Replaces secret-scan-pulse.yml. Pulse runs on Linux nv-gha-runners (OIDC/Vault).
-# Pinned by commit SHA to security-workflows main at 3ca38d8 (unreleased, after v0.6.1).
+# Pinned by commit SHA to the security-workflows v0.7.0 release.
 
 name: Security Suite (Secret, Vulnerability, Malware, SAST)
 
@@ -31,7 +31,7 @@ jobs:
     name: Security Suite
     # Pulse needs nv-gha-runners + Vault/nvcr vars; skip on forks.
     if: github.repository == 'NVIDIA/cccl'
-    uses: NVIDIA/security-workflows/.github/workflows/security-suite.yml@3ca38d8214c68dafa43312b922ab47c559f676b0  # main, unreleased
+    uses: NVIDIA/security-workflows/.github/workflows/security-suite.yml@ddcc8a3be26106f8cbef3ce01ea03b0bacd6c378  # v0.7.0
     with:
       enable-secret-scan: true
       # The Charon tenant authorizes only these refs; workflow_dispatch has no branch filter.
