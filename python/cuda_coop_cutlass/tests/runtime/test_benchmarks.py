@@ -257,6 +257,7 @@ def test_per_thread_seed(monkeypatch, dtype):
     Uniform seeds let the compiler fold warp shuffles. Floating-point seeds
     must have both signs and magnitudes in [0.5, 2.0), so sums stay finite.
     """
+    pytest.importorskip("cuda.bench", reason="benchmark runner dependency")
     monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
     device_side = importlib.import_module("_device_side")
     value_type = cutlass_dtype(dtype)
