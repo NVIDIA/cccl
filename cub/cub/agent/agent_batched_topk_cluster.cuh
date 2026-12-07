@@ -379,7 +379,7 @@ struct agent_batched_topk_cluster
   static_assert(policy.pipeline_stages > 0);
   // `load_phase` tracks one parity bit per stage in a 32-bit mask.
   static_assert(policy.pipeline_stages <= 32, "pipeline_stages must fit in the 32-bit per-stage phase mask");
-  // `__block_elect_one` elects via a full-warp `__shfl_sync` + `elect.sync`, so the block must be whole warps.
+  // `__block_elect_one` elects via a full-warp reduction + `elect.sync`, so the block must be whole warps.
   static_assert(policy.threads_per_block % detail::warp_threads == 0,
                 "threads_per_block must be a multiple of the warp size");
   static_assert(policy.copy_items_per_thread > 0, "copy_items_per_thread must be positive");
