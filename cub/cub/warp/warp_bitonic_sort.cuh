@@ -212,6 +212,10 @@ public:
   }
 
 private:
+  // WarpBitonicSort uses the lane index of its network to initialize the items beyond valid_items
+  template <typename, int, int, typename>
+  friend class WarpBitonicSort;
+
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
   static constexpr int first_half_len  = ::cuda::prev_power_of_two(ItemsPerThread - 1);
@@ -273,6 +277,10 @@ public:
   }
 
 private:
+  // WarpBitonicSort uses the lane index of its network to initialize the items beyond valid_items
+  template <typename, int, int, typename>
+  friend class WarpBitonicSort;
+
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
   // A logical warp of 2^n lanes is sorted by a network of n stages.
@@ -473,7 +481,7 @@ private:
 template <typename KeyT, int ItemsPerThread, int LogicalWarpThreads = detail::warp_threads, typename ValueT = NullType>
 class WarpBitonicSort
 {
-  // Repeated from WarpBitonicSortNetwork, which is only instantiated when Sort is called
+  // Repeated from WarpBitonicSortNetwork, so that a violation is reported for WarpBitonicSort itself
   static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
   static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
   static_assert(detail::is_valid_logical_warp_size_v<LogicalWarpThreads>,
@@ -486,10 +494,7 @@ class WarpBitonicSort
 public:
   using TempStorage = Uninitialized<_TempStorage>;
 
-  explicit _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSort(TempStorage&)
-  {
-    _CCCL_ASSUME(lane >= 0);
-  }
+  explicit _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSort(TempStorage&) {}
 
   //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
   //!
@@ -505,7 +510,7 @@ public:
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op) const
   {
-    NetworkT{}.template Sort<CompareOp, false>(keys, nullptr, compare_op);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op);
   }
 
   //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
@@ -535,12 +540,12 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if ((i * LogicalWarpThreads) + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i] = oob_default;
       }
     }
-    NetworkT{}.template Sort<CompareOp, false>(keys, nullptr, compare_op);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op);
   }
 
   //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
@@ -565,12 +570,12 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if ((i * LogicalWarpThreads) + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i] = KeyT{};
       }
     }
-    NetworkT{}.template Sort<CompareOp, false>(keys, nullptr, compare_op, valid_items);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op, valid_items);
   }
 
   //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
@@ -589,7 +594,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], CompareOp compare_op) const
   {
-    NetworkT{}.template Sort<CompareOp, false>(keys, values, compare_op);
+    network.template Sort<CompareOp, false>(keys, values, compare_op);
   }
 
   //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
@@ -624,13 +629,13 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if ((i * LogicalWarpThreads) + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i]   = oob_default;
         values[i] = ValueT{};
       }
     }
-    NetworkT{}.template Sort<CompareOp, false>(keys, values, compare_op);
+    network.template Sort<CompareOp, false>(keys, values, compare_op);
   }
 
   //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
@@ -655,17 +660,18 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if ((i * LogicalWarpThreads) + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i]   = KeyT{};
         values[i] = ValueT{};
       }
     }
-    NetworkT{}.template Sort<CompareOp, false>(keys, values, compare_op, valid_items);
+    network.template Sort<CompareOp, false>(keys, values, compare_op, valid_items);
   }
 
 private:
-  int lane = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
+  // The partial overloads use the lane index of this network instead of a second one of their own
+  NetworkT network;
 };
 } // namespace detail
 
