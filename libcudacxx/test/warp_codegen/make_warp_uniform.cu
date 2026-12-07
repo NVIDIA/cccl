@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__memcpy_async/make_warp_uniform.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/cp_async_bulk_prefetch.h> // IWYU pragma: keep
 #include <cuda/std/cstdint> // IWYU pragma: keep
 
 extern "C" __device__ __noinline__ uint32_t wrapper_u32(uint32_t value)
@@ -44,7 +45,7 @@ extern "C" __global__ void kernel_uniform_prefetch(const char* in, uint32_t size
 {
   // the warp index is identical in all threads of a warp, which the compiler cannot know
   const char* address = in + cuda::device::__make_warp_uniform(threadIdx.x / 32) * 4096;
-  asm volatile("cp.async.bulk.prefetch.L2.global [%0], %1;" : : "l"(address), "r"(size) : "memory");
+  cuda::ptx::cp_async_bulk_prefetch(address, size);
 }
 
 /*
@@ -61,7 +62,7 @@ single prefetch is issued.
 ; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
 ; SMXX: {{.* }}UIADD3.64 UR{{[0-9]+}}, {{(UPT, UPT, )?}}UR{{[0-9]+}}, UR{{[0-9]+}}, URZ ;{{.*}}
 ; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
-; SMXX: {{.* }}UBLK{{(PF\.L2|L2CCTL\.PF)}} [UR{{[0-9]+}}], UR{{[0-9]+}} ;{{.*}}
+; SMXX: {{.* }}UBLK{{(PF\.L2|L2CCTL\.PF)}} [UR{{[0-9]+}}], UR{{[0-9]+}}, desc[UR{{[0-9]+}}] ;{{.*}}
 ; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
 
 Without the hint, the compiler wraps the branch in divergence handling (BSSY before the branch and BSYNC where the
