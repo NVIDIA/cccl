@@ -22,6 +22,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
@@ -41,19 +42,18 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
-  // architectures only have the slower, decoupled REDUX, so we broadcast the value from lane 0 instead.
+  // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
+  // The vote relies on the warp being full: the bits of missing lanes would be lost.
   // The targets are listed from the newest architecture downwards, each covering all architectures down to the next.
-  //
-  // `__ballot_sync(0xFFFFFFFF, __x & lanemask_eq)`, where each lane votes on its own bit of the value, is faster than
-  // the shuffle. We do not use it, because it silently returns a wrong value when the warp is not full: the bits of the
-  // missing lanes are lost. The shuffle only depends on lane 0.
   NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_120,
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
     NV_PROVIDES_SM_110,
-    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
     NV_ANY_TARGET,
     (return __x;));
 }
@@ -62,14 +62,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t
 __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
 {
-  // see the overload for int
   NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_120,
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
     NV_PROVIDES_SM_110,
-    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
     NV_ANY_TARGET,
     (return __x;));
 }
