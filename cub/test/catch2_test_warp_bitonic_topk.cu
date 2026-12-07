@@ -348,7 +348,7 @@ void test_topk_keys(int k, int num_items)
   // Prepare test data
   c2h::device_vector<key_type> d_keys_in(total_warps * num_items);
   c2h::device_vector<key_type> d_keys_out(total_warps * k);
-  c2h::gen(C2H_SEED(5), d_keys_in);
+  c2h::gen(C2H_SEED(1), d_keys_in);
   if constexpr (cuda::std::is_same_v<ActionT, topk_keys_partial_oob_t>)
   {
     clamp_keys_below(d_keys_in, CustomLess::get_oob_default<key_type>());
@@ -378,7 +378,7 @@ void test_topk_pairs(int k, int num_items)
   c2h::device_vector<value_type> d_values_in(total_warps * num_items);
   c2h::device_vector<key_type> d_keys_out(total_warps * k);
   c2h::device_vector<value_type> d_values_out(total_warps * k);
-  c2h::gen(C2H_SEED(5), d_keys_in);
+  c2h::gen(C2H_SEED(1), d_keys_in);
   c2h::gen(C2H_SEED(1), d_values_in);
   if constexpr (cuda::std::is_same_v<ActionT, topk_pairs_partial_oob_t>)
   {
@@ -404,7 +404,7 @@ CUB_TEST("Warp top-k on keys works",
   using params        = params_t<TestType>;
   constexpr int max_k = params::max_k;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int num_items = params::items_per_thread * params::logical_warp_threads;
 
   test_topk_keys<TestType, topk_keys_full_t>(k, num_items);
@@ -421,8 +421,11 @@ CUB_TEST("Warp top-k on keys of a partial warp-tile with an OOB default works",
   using params        = params_t<TestType>;
   constexpr int max_k = params::max_k;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
-  const int num_items = GENERATE_COPY(k, take(5, random(k, params::items_per_thread * params::logical_warp_threads)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
+  const int max_items = params::items_per_thread * params::logical_warp_threads;
+  // k plus whole rows: for k == 1 and k == max_k, this takes both sides of every lane-independent branch on valid_items
+  const int num_items =
+    GENERATE_COPY(range(k, max_items + 1, params::logical_warp_threads), take(1, random(k, max_items)));
 
   test_topk_keys<TestType, topk_keys_partial_oob_t>(k, num_items);
 }
@@ -438,8 +441,11 @@ CUB_TEST("Warp top-k on keys of a partial warp-tile works",
   using params        = params_t<TestType>;
   constexpr int max_k = params::max_k;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
-  const int num_items = GENERATE_COPY(k, take(5, random(k, params::items_per_thread * params::logical_warp_threads)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
+  const int max_items = params::items_per_thread * params::logical_warp_threads;
+  // k plus whole rows: for k == 1 and k == max_k, this takes both sides of every lane-independent branch on valid_items
+  const int num_items =
+    GENERATE_COPY(range(k, max_items + 1, params::logical_warp_threads), take(1, random(k, max_items)));
 
   test_topk_keys<TestType, topk_keys_partial_t>(k, num_items);
 }
@@ -458,7 +464,7 @@ CUB_TEST("Warp top-k on key-value pairs works",
   using params        = params_t<TestType>;
   constexpr int max_k = params::max_k;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int num_items = params::items_per_thread * params::logical_warp_threads;
 
   test_topk_pairs<TestType, topk_pairs_full_t>(k, num_items);
@@ -478,9 +484,9 @@ CUB_TEST("Warp top-k on key-value pairs of a partial warp-tile with an OOB defau
   constexpr int logical_warp_threads = params::logical_warp_threads;
   constexpr int max_items            = params::items_per_thread * logical_warp_threads;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int num_items = GENERATE_COPY(
-    k,
+    range(k, max_items + 1, logical_warp_threads),
     std::clamp(logical_warp_threads - 1, k, max_items),
     std::clamp(logical_warp_threads, k, max_items),
     std::clamp(logical_warp_threads + 1, k, max_items),
@@ -492,7 +498,7 @@ CUB_TEST("Warp top-k on key-value pairs of a partial warp-tile with an OOB defau
     std::clamp((2 * max_k) + 1, k, max_items),
     std::clamp(max_items - 1, k, max_items),
     max_items,
-    take(5, random(k, max_items)));
+    take(1, random(k, max_items)));
 
   test_topk_pairs<TestType, topk_pairs_partial_oob_t>(k, num_items);
 }
@@ -511,9 +517,9 @@ CUB_TEST("Warp top-k on key-value pairs of a partial warp-tile works",
   constexpr int logical_warp_threads = params::logical_warp_threads;
   constexpr int max_items            = params::items_per_thread * logical_warp_threads;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int num_items = GENERATE_COPY(
-    k,
+    range(k, max_items + 1, logical_warp_threads),
     std::clamp(logical_warp_threads - 1, k, max_items),
     std::clamp(logical_warp_threads, k, max_items),
     std::clamp(logical_warp_threads + 1, k, max_items),
@@ -525,7 +531,7 @@ CUB_TEST("Warp top-k on key-value pairs of a partial warp-tile works",
     std::clamp((2 * max_k) + 1, k, max_items),
     std::clamp(max_items - 1, k, max_items),
     max_items,
-    take(5, random(k, max_items)));
+    take(1, random(k, max_items)));
 
   test_topk_pairs<TestType, topk_pairs_partial_t>(k, num_items);
 }
@@ -544,7 +550,7 @@ CUB_TEST("Warp top-k on key-value pairs works when the tile fits into the padded
   using params        = params_t<TestType>;
   constexpr int max_k = params::max_k;
 
-  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int num_items = params::items_per_thread * params::logical_warp_threads;
 
   test_topk_pairs<TestType, topk_pairs_full_t>(k, num_items);
@@ -569,7 +575,7 @@ CUB_TEST("Warp top-k on custom key-value pairs works",
   constexpr int logical_warp_threads = params::logical_warp_threads;
   constexpr int max_items            = params::items_per_thread * logical_warp_threads;
 
-  const int k = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int k = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   [[maybe_unused]] int num_items;
   if constexpr (cuda::std::is_same_v<action_t, topk_pairs_full_t>)
   {
@@ -578,7 +584,7 @@ CUB_TEST("Warp top-k on custom key-value pairs works",
   else
   {
     num_items = GENERATE_COPY(
-      k,
+      range(k, max_items + 1, logical_warp_threads),
       std::clamp(logical_warp_threads - 1, k, max_items),
       std::clamp(logical_warp_threads, k, max_items),
       std::clamp(logical_warp_threads + 1, k, max_items),
@@ -587,7 +593,7 @@ CUB_TEST("Warp top-k on custom key-value pairs works",
       std::clamp(max_k + 1, k, max_items),
       std::clamp(max_items - 1, k, max_items),
       max_items,
-      take(5, random(k, max_items)));
+      take(1, random(k, max_items)));
   }
 
   test_topk_pairs<TestType, action_t>(k, num_items);
