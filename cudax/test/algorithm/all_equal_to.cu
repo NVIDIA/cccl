@@ -1,0 +1,187 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+#include <cuda/std/cmath>
+#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/limits>
+#include <cuda/std/ranges>
+#include <cuda/std/span>
+
+#include <cuda/experimental/algorithm.cuh>
+
+#include <c2h/catch2_test_helper.h>
+
+using cuda::experimental::all_equal_to;
+
+// A single-pass iterator that counts how many elements it reads.
+struct counting_input_iterator
+{
+  using iterator_concept = cuda::std::input_iterator_tag;
+  using value_type       = int;
+  using difference_type  = cuda::std::ptrdiff_t;
+
+  int* ptr;
+  int* reads;
+
+  __host__ __device__ constexpr int operator*() const
+  {
+    ++*reads;
+    return *ptr;
+  }
+  __host__ __device__ constexpr counting_input_iterator& operator++()
+  {
+    ++ptr;
+    return *this;
+  }
+  __host__ __device__ constexpr void operator++(int)
+  {
+    ++ptr;
+  }
+};
+
+struct counting_input_sentinel
+{
+  int* end;
+
+  __host__ __device__ friend constexpr bool operator==(const counting_input_iterator& it, counting_input_sentinel s)
+  {
+    return it.ptr == s.end;
+  }
+#if _CCCL_STD_VER <= 2017
+  __host__ __device__ friend constexpr bool operator==(counting_input_sentinel s, const counting_input_iterator& it)
+  {
+    return it.ptr == s.end;
+  }
+  __host__ __device__ friend constexpr bool operator!=(const counting_input_iterator& it, counting_input_sentinel s)
+  {
+    return it.ptr != s.end;
+  }
+  __host__ __device__ friend constexpr bool operator!=(counting_input_sentinel s, const counting_input_iterator& it)
+  {
+    return it.ptr != s.end;
+  }
+#endif // _CCCL_STD_VER <= 2017
+};
+
+static_assert(cuda::std::input_iterator<counting_input_iterator>);
+static_assert(!cuda::std::forward_iterator<counting_input_iterator>);
+static_assert(cuda::std::sentinel_for<counting_input_sentinel, counting_input_iterator>);
+
+// Compares the low decimal digit only, and counts its calls.
+struct same_last_digit
+{
+  int* calls;
+
+  __host__ __device__ constexpr bool operator()(int x, int y) const
+  {
+    ++*calls;
+    return x % 10 == y % 10;
+  }
+};
+
+struct item
+{
+  int value;
+};
+
+template <class Range, class T>
+_CCCL_CONCEPT can_call_range = _CCCL_REQUIRES_EXPR((Range, T), Range&& range, const T& value)(
+  (all_equal_to(cuda::std::forward<Range>(range), value)));
+
+// Values that can't be compared with the elements, and non-ranges, are rejected.
+static_assert(can_call_range<cuda::std::span<int>, int>);
+static_assert(can_call_range<cuda::std::span<int>, long>);
+static_assert(!can_call_range<cuda::std::span<int>, item>);
+static_assert(!can_call_range<cuda::std::span<item>, int>);
+static_assert(!can_call_range<int, int>);
+
+__host__ __device__ constexpr bool test_all_equal_to()
+{
+  int sevens[] = {7, 7, 7};
+  int mixed[]  = {7, 8, 7};
+
+  // An empty range gives true, as all_of does.
+  if (!all_equal_to(cuda::std::span<int>{}, 7))
+  {
+    return false;
+  }
+  if (!all_equal_to(sevens, 7) || all_equal_to(sevens, 8) || all_equal_to(mixed, 7))
+  {
+    return false;
+  }
+
+  // The iterator and sentinel overload agrees.
+  if (!all_equal_to(sevens, sevens + 3, 7) || all_equal_to(mixed, mixed + 3, 7))
+  {
+    return false;
+  }
+
+  // A custom comparison is called as pred(element, value), once per element until one fails.
+  int calls    = 0;
+  int digits[] = {17, 27, 7};
+  if (!all_equal_to(digits, 37, same_last_digit{&calls}) || calls != 3)
+  {
+    return false;
+  }
+
+  // The element is the first argument and the value the second.
+  int small[] = {1, 2};
+  if (!all_equal_to(small, 5, cuda::std::ranges::less{}) || all_equal_to(small, 0, cuda::std::ranges::less{}))
+  {
+    return false;
+  }
+
+  // The comparison sees the projected element.
+  item items[] = {{7}, {7}};
+  if (!all_equal_to(items, 7, cuda::std::ranges::equal_to{}, &item::value))
+  {
+    return false;
+  }
+
+  // An input range is read once, and the search stops at the first mismatch.
+  int reads = 0;
+  if (!all_equal_to(counting_input_iterator{sevens, &reads}, counting_input_sentinel{sevens + 3}, 7) || reads != 3)
+  {
+    return false;
+  }
+  reads = 0;
+  if (all_equal_to(counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed + 3}, 7) || reads != 2)
+  {
+    return false;
+  }
+  return true;
+}
+
+__host__ __device__ bool test_all_equal_to_nan()
+{
+  // NaN equals nothing, not even NaN.
+  const float nan = cuda::std::numeric_limits<float>::quiet_NaN();
+  float nans[]    = {nan, nan};
+  float ones[]    = {1.0f, 1.0f};
+  return !all_equal_to(nans, nan) && !all_equal_to(ones, nan) && all_equal_to(ones, 1.0f);
+}
+
+__global__ void test_all_equal_to_on_device()
+{
+  REQUIRE_DEVICE(test_all_equal_to());
+  REQUIRE_DEVICE(test_all_equal_to_nan());
+}
+
+C2H_TEST("all_equal_to is true when every element compares equal to the value", "[algorithm]")
+{
+  static_assert(test_all_equal_to());
+  REQUIRE(test_all_equal_to());
+  REQUIRE(test_all_equal_to_nan());
+
+  test_all_equal_to_on_device<<<1, 1>>>();
+  REQUIRE_CUDART(cudaGetLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
+}
