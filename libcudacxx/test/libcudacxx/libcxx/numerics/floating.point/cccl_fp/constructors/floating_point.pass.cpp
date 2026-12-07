@@ -16,6 +16,7 @@
 #include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <cuda::std::__fp_format Fmt, class Fp>

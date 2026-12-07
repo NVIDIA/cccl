@@ -60,7 +60,7 @@ _CCCL_KERNEL_ATTRIBUTES void device_partition_find_bound_sorted_values_kernel(
   constexpr FindBoundSortedValuesPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   constexpr int tile_size                      = policy.threads_per_block * policy.items_per_thread;
 
-  const Offset diagonal_idx = static_cast<Offset>(blockDim.x) * (start_block + blockIdx.x) + threadIdx.x;
+  const Offset diagonal_idx = (static_cast<Offset>(blockDim.x) * (start_block + blockIdx.x)) + threadIdx.x;
   if (diagonal_idx < num_diagonals)
   {
     // the expression cuda::std::min(diagonal_idx * static_cast<Offset>(tile_size), range_count + values_count) can
