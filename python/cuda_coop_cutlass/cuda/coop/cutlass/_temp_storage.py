@@ -356,8 +356,13 @@ class TempStorage:
         it as a type with larger elements, or when nothing else uses it,
         pass ``alignment`` of at least the element size to
         ``TempStorage(...)``. An inferred region that nothing uses is empty
-        and is rejected. The object must have been constructed inside the
-        kernel.
+        and is rejected. Storage-free primitives (including block ``load`` and
+        ``store`` with ``"direct"``, ``"striped"``, ``"vectorize"``, or any
+        transpose algorithm when ``items_per_thread=1``) accept a
+        ``TempStorage`` descriptor without contributing capacity, so pass an
+        explicit ``size_in_bytes`` to ``TempStorage(...)`` or allocate with
+        CuTe's ``SmemAllocator`` if no other operation sizes the region before
+        ``release``. The object must have been constructed inside the kernel.
 
         After ``release`` the object is spent, under every name that refers
         to it. Using it again in a primitive, ``reserve``, ``sync`` or

@@ -713,6 +713,101 @@ void test_single_item_warp_striped_aliased_non_trivial()
   REQUIRE(d_distinct_out == d_in);
 }
 
+struct mutable_conversion_source
+{
+  int value{};
+
+  __host__ __device__ mutable_conversion_source() = default;
+  __host__ __device__ explicit mutable_conversion_source(int v)
+      : value(v)
+  {}
+  __host__ __device__ operator int()
+  {
+    return value;
+  }
+};
+
+struct construct_from_mutable_source
+{
+  int value{};
+
+  __host__ __device__ construct_from_mutable_source() = default;
+  __host__ __device__ construct_from_mutable_source(mutable_conversion_source& src)
+      : value(src.value)
+  {}
+  __host__ __device__ construct_from_mutable_source(const construct_from_mutable_source& other)
+      : value(other.value)
+  {}
+  construct_from_mutable_source& operator=(const construct_from_mutable_source&) = delete;
+};
+
+template <int BlockThreads, bool WarpTimeSlicing>
+__global__ void single_item_exchange_mutable_source_kernel(
+  const int* d_in, int* d_s2b, int* d_b2s, int* d_b2ws, int* d_ws2b, int* d_ws2b_ctor)
+{
+  using block_exchange_t = cub::BlockExchange<mutable_conversion_source, BlockThreads, 1, WarpTimeSlicing>;
+  __shared__ typename block_exchange_t::TempStorage temp_storage;
+  block_exchange_t exchange(temp_storage);
+
+  const int tid = static_cast<int>(threadIdx.x);
+  const mutable_conversion_source src[1]{mutable_conversion_source{d_in[tid]}};
+
+  int s2b_out[1]{};
+  int b2s_out[1]{};
+  int b2ws_out[1]{};
+  int ws2b_out[1]{};
+  exchange.StripedToBlocked(src, s2b_out);
+  exchange.BlockedToStriped(src, b2s_out);
+  exchange.BlockedToWarpStriped(src, b2ws_out);
+  exchange.WarpStripedToBlocked(src, ws2b_out);
+  d_s2b[tid]  = s2b_out[0];
+  d_b2s[tid]  = b2s_out[0];
+  d_b2ws[tid] = b2ws_out[0];
+  d_ws2b[tid] = ws2b_out[0];
+
+  if constexpr (!WarpTimeSlicing)
+  {
+    construct_from_mutable_source ws2b_ctor_out[1]{};
+    exchange.WarpStripedToBlocked(src, ws2b_ctor_out);
+    d_ws2b_ctor[tid] = ws2b_ctor_out[0].value;
+  }
+  else
+  {
+    d_ws2b_ctor[tid] = ws2b_out[0];
+  }
+}
+
+template <bool WarpTimeSlicing>
+void test_single_item_exchange_mutable_source()
+{
+  constexpr int block_threads = 128;
+
+  c2h::device_vector<int> d_in(block_threads);
+  c2h::gen(C2H_SEED(2), d_in);
+
+  c2h::device_vector<int> d_s2b(block_threads, 0);
+  c2h::device_vector<int> d_b2s(block_threads, 0);
+  c2h::device_vector<int> d_b2ws(block_threads, 0);
+  c2h::device_vector<int> d_ws2b(block_threads, 0);
+  c2h::device_vector<int> d_ws2b_ctor(block_threads, 0);
+
+  single_item_exchange_mutable_source_kernel<block_threads, WarpTimeSlicing><<<1, block_threads>>>(
+    thrust::raw_pointer_cast(d_in.data()),
+    thrust::raw_pointer_cast(d_s2b.data()),
+    thrust::raw_pointer_cast(d_b2s.data()),
+    thrust::raw_pointer_cast(d_b2ws.data()),
+    thrust::raw_pointer_cast(d_ws2b.data()),
+    thrust::raw_pointer_cast(d_ws2b_ctor.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  REQUIRE(d_s2b == d_in);
+  REQUIRE(d_b2s == d_in);
+  REQUIRE(d_b2ws == d_in);
+  REQUIRE(d_ws2b == d_in);
+  REQUIRE(d_ws2b_ctor == d_in);
+}
+
 CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, and cross-type outputs",
               "[exchange][block]",
               CUB_SMALL)
@@ -727,6 +822,8 @@ CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, an
   test_single_item_exchange_transpose<true>();
   test_single_item_exchange_conversion_semantics<false>();
   test_single_item_exchange_conversion_semantics<true>();
+  test_single_item_exchange_mutable_source<false>();
+  test_single_item_exchange_mutable_source<true>();
   test_single_item_warp_striped_aliased_non_trivial();
 }
 #endif // TEST_TYPES == 0

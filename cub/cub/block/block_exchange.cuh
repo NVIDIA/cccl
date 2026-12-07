@@ -30,6 +30,8 @@
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/is_assignable.h>
+#include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
@@ -812,6 +814,43 @@ private:
     }
   }
 
+  template <typename OutputT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void AssignSingleItem(const T& input_item, OutputT& output_item)
+  {
+    if constexpr (::cuda::std::is_assignable_v<OutputT&, const T&>)
+    {
+      output_item = input_item;
+    }
+    else
+    {
+      T mutable_item(input_item);
+      output_item = mutable_item;
+    }
+  }
+
+  template <typename OutputT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
+  ConstructSingleItem(const T& input_item, OutputT (&output_items)[ItemsPerThread])
+  {
+#if _CCCL_CUDA_COMPILER(NVHPC)
+    constexpr bool accepts_const = ::cuda::std::is_constructible_v<OutputT, const T&>;
+#else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / vvv !_CCCL_CUDA_COMPILER(NVHPC) vvv
+    constexpr bool accepts_const =
+      ::cuda::is_trivially_copyable_v<OutputT>
+        ? ::cuda::std::is_assignable_v<OutputT&, const T&>
+        : ::cuda::std::is_constructible_v<OutputT, const T&>;
+#endif // !_CCCL_CUDA_COMPILER(NVHPC)
+    if constexpr (accepts_const)
+    {
+      _CUB::detail::uninitialized_copy_single(output_items, input_item);
+    }
+    else
+    {
+      T mutable_item(input_item);
+      _CUB::detail::uninitialized_copy_single(output_items, mutable_item);
+    }
+  }
+
 public:
   //! @name Collective constructors
   //! @{
@@ -892,7 +931,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      output_items[0] = input_items[0];
+      AssignSingleItem(input_items[0], output_items[0]);
     }
     else
     {
@@ -973,7 +1012,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      output_items[0] = input_items[0];
+      AssignSingleItem(input_items[0], output_items[0]);
     }
     else
     {
@@ -1056,16 +1095,16 @@ public:
     {
       if constexpr (WarpTimeSlicing)
       {
-        output_items[0] = input_items[0];
+        AssignSingleItem(input_items[0], output_items[0]);
       }
       else if constexpr (!::cuda::std::is_same_v<T, OutputT> || ::cuda::is_trivially_copyable_v<T>)
       {
-        _CUB::detail::uninitialized_copy_single(output_items, input_items[0]);
+        ConstructSingleItem(input_items[0], output_items);
       }
       else if (static_cast<const T*>(input_items) != static_cast<const T*>(output_items))
       {
         // Avoid placement-constructing a non-trivially-copyable element over its own live storage.
-        _CUB::detail::uninitialized_copy_single(output_items, input_items[0]);
+        ConstructSingleItem(input_items[0], output_items);
       }
     }
     else
@@ -1150,7 +1189,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      output_items[0] = input_items[0];
+      AssignSingleItem(input_items[0], output_items[0]);
     }
     else
     {
