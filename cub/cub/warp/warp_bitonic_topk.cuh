@@ -86,7 +86,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void reverse_items(KeyT* keys, ValueT* values
     }
   }
 
-  // then exchange between between lanes with reversed indices
+  // then exchange between lanes with reversed indices
   const int src_lane = LogicalWarpThreads - lane - 1;
 
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -123,7 +123,8 @@ template <int ItemsPerThread, int LogicalWarpThreads, typename KeyT, typename Va
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 sort_partial(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items, int lane)
 {
-  initialize_invalid_items<ItemsPerThread, LogicalWarpThreads>(keys, values, valid_items, lane);
+  _CUB::detail::warp_bitonic_topk::initialize_invalid_items<ItemsPerThread, LogicalWarpThreads>(
+    keys, values, valid_items, lane);
   WarpBitonicSortNetwork<KeyT, ItemsPerThread, LogicalWarpThreads, ValueT>{}.template Sort<CompareOp, false>(
     keys, values, compare_op, valid_items);
 }
@@ -141,8 +142,10 @@ sort_partial(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items, 
 //!
 //!   TopK can also be performed by a "logical" warp of ``LogicalWarpThreads`` lanes, in which case each logical
 //!   warp selects its own items independently of the other logical warps in the same architectural warp.
-//!   All lanes of a logical warp must call the same TopK overload. The arguments ``k`` and ``valid_items``,
-//!   where applicable, must be uniform across the logical warp.
+//!   All lanes of a logical warp must call the same TopK overload with the same ``compare_op``, which must be a
+//!   strict weak ordering. The arguments ``k`` and ``valid_items``, where applicable, must be uniform across the
+//!   logical warp. The overloads that take ``valid_items`` without ``oob_default`` may call ``compare_op`` with a
+//!   value-initialized ``KeyT{}``. The result of such a call is ignored, but the call must be valid.
 //!
 //!   TopK operates on per-thread arrays. Input and output items use a striped arrangement across logical warp lanes.
 //!
@@ -260,8 +263,8 @@ public:
   //! ordered after any valid key must be provided.
   //!
   //! @par
-  //! - Prefer this overload to the overload without ``oob_default`` when a suitable sentinel is available, because
-  //!   using sentinel avoids validity checks.
+  //! - Prefer this overload to the overload without ``oob_default`` when a suitable sentinel is available,
+  //!   because a sentinel allows avoiding the validity checks.
   //!
   //! @tparam ItemsPerThread Number of keys per thread. Must satisfy: ItemsPerThread * LogicalWarpThreads >= MaxK.
   //! @tparam CompareOp Comparison functor type.
@@ -331,7 +334,7 @@ public:
       // MaxK is not a power of two here; otherwise, the previous branch would handle valid_items == MaxK.
       // Thus, MaxK < valid_items <= next_power_of_two(MaxK).
       // The general path (the next branch) would sort the first MaxK items and the remainder separately.
-      // The MaxK sorting network is conceptually padded to next_power_of_two(MaxK), which >= valid_items,
+      // The MaxK sorting network is conceptually padded to next_power_of_two(MaxK), which is at least valid_items,
       // so it's cheaper to sort the valid_items items directly.
       SortNetworkT<ItemsPerThread>{}.template Sort<CompareOp, false>(keys, values, compare_op);
     }
@@ -386,8 +389,8 @@ public:
   //! key ordered after any valid key must be provided.
   //!
   //! @par
-  //! - Prefer this overload to the overload without ``oob_default`` when a suitable sentinel is available, because
-  //!   using sentinel avoids validity checks.
+  //! - Prefer this overload to the overload without ``oob_default`` when a suitable sentinel is available,
+  //!   because a sentinel allows avoiding the validity checks.
   //!
   //! @tparam ItemsPerThread Number of key-value pairs per thread. Must satisfy: ItemsPerThread * LogicalWarpThreads >=
   //! MaxK.
