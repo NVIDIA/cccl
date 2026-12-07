@@ -198,3 +198,119 @@ CUB_TEST_CASE("Device reduce-by-key compares keys before converting them to the 
   REQUIRE(keys_out == c2h::device_vector<std::uint8_t>{1, 1, 1, 2});
   REQUIRE(values_out == c2h::device_vector<int>{1, 1, 1, 2});
 }
+
+#if TEST_TYPES == 0
+struct checked_argmin_op
+{
+  const int* data;
+  std::int64_t num_items;
+  unsigned int* oob_calls;
+
+  __device__ std::int64_t operator()(std::int64_t a, std::int64_t b) const
+  {
+    if (a < 0 || a >= num_items || b < 0 || b >= num_items)
+    {
+      atomicAdd(oob_calls, 1u);
+      return 0;
+    }
+    return data[a] <= data[b] ? a : b;
+  }
+};
+
+struct argmin_op
+{
+  const int* data;
+
+  __host__ __device__ std::int64_t operator()(std::int64_t a, std::int64_t b) const
+  {
+    return data[a] <= data[b] ? a : b;
+  }
+};
+
+// Partial last tiles must initialize out-of-bounds value slots so the user reduction operator
+// is never invoked on uninitialized values.
+CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialized partial-tile values",
+              "[by_key][reduce][device]",
+              CUB_SMALL)
+{
+  const int num_items = GENERATE(1, 37, 1000, 5000);
+  INFO("Test num_items: " << num_items);
+
+  c2h::host_vector<int> h_keys(num_items);
+  c2h::host_vector<int> h_data(num_items);
+  c2h::host_vector<std::int64_t> h_values(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    h_keys[i]   = i / 7;
+    h_data[i]   = (i * 7919) % 1000;
+    h_values[i] = i;
+  }
+
+  c2h::host_vector<int> expected_keys;
+  c2h::host_vector<std::int64_t> expected_aggregates;
+  for (int i = 0; i < num_items;)
+  {
+    std::int64_t best = i;
+    int j             = i + 1;
+    for (; j < num_items && h_keys[j] == h_keys[i]; ++j)
+    {
+      if (h_data[j] < h_data[best])
+      {
+        best = j;
+      }
+    }
+    expected_keys.push_back(h_keys[i]);
+    expected_aggregates.push_back(best);
+    i = j;
+  }
+  const int expected_num_runs = static_cast<int>(expected_keys.size());
+
+  const c2h::device_vector<int> keys_in          = h_keys;
+  const c2h::device_vector<int> data             = h_data;
+  const c2h::device_vector<std::int64_t> vals_in = h_values;
+
+  c2h::device_vector<int> keys_out(num_items, thrust::no_init);
+  c2h::device_vector<std::int64_t> aggs_out(num_items, thrust::no_init);
+  c2h::device_vector<int> num_unique_keys(1);
+
+  SECTION("checked bounds")
+  {
+    c2h::device_vector<unsigned int> oob_calls(1, 0u);
+    device_reduce_by_key(
+      thrust::raw_pointer_cast(keys_in.data()),
+      thrust::raw_pointer_cast(keys_out.data()),
+      thrust::raw_pointer_cast(vals_in.data()),
+      thrust::raw_pointer_cast(aggs_out.data()),
+      thrust::raw_pointer_cast(num_unique_keys.data()),
+      checked_argmin_op{thrust::raw_pointer_cast(data.data()),
+                        static_cast<std::int64_t>(num_items),
+                        thrust::raw_pointer_cast(oob_calls.data())},
+      num_items);
+
+    REQUIRE(oob_calls[0] == 0u);
+    REQUIRE(num_unique_keys[0] == expected_num_runs);
+    keys_out.resize(expected_num_runs);
+    aggs_out.resize(expected_num_runs);
+    REQUIRE(keys_out == expected_keys);
+    REQUIRE(aggs_out == expected_aggregates);
+  }
+
+  SECTION("direct indexing")
+  {
+    device_reduce_by_key(
+      thrust::raw_pointer_cast(keys_in.data()),
+      thrust::raw_pointer_cast(keys_out.data()),
+      thrust::raw_pointer_cast(vals_in.data()),
+      thrust::raw_pointer_cast(aggs_out.data()),
+      thrust::raw_pointer_cast(num_unique_keys.data()),
+      argmin_op{thrust::raw_pointer_cast(data.data())},
+      num_items);
+
+    REQUIRE(num_unique_keys[0] == expected_num_runs);
+    keys_out.resize(expected_num_runs);
+    aggs_out.resize(expected_num_runs);
+    REQUIRE(keys_out == expected_keys);
+    REQUIRE(aggs_out == expected_aggregates);
+  }
+}
+#endif // TEST_TYPES == 0
