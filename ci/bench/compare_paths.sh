@@ -429,9 +429,13 @@ setup_python_venv() {
   if [[ ! -d "${package_dir}" ]]; then
     die "Python source directory not found: ${package_dir}"
   fi
+  local -a pip_install_args=(-e)
   if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
     [[ "${cuda_major}" == 13 ]] || die "cuda_coop_cutlass benchmarks require CUDA 13."
-    package_extra="bench"
+    package_extra="bench,cu13"
+    pip_install_args+=(
+      "--config-settings=cmake.define.CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE=ON"
+    )
   fi
 
   local -a setup_cmds
@@ -440,11 +444,14 @@ setup_python_venv() {
   setup_cmds=(
     bash -c '
       set -euo pipefail
-      python3 -m venv "$1"
-      "$1/bin/pip" install --upgrade pip
-      "$1/bin/pip" install -e "$2[$3]"
-      "$1/bin/pip" install "cuda-bench[compare]>=0.3.0"
-    ' bash "${venv_path}" "${package_dir}" "${package_extra}"
+      venv="$1"
+      pkg="$2"
+      shift 2
+      python3 -m venv "$venv"
+      "$venv/bin/pip" install --upgrade pip
+      "$venv/bin/pip" install "$@" "$pkg"
+      "$venv/bin/pip" install "cuda-bench[compare]>=0.3.0"
+    ' bash "${venv_path}" "${package_dir}[${package_extra}]" "${pip_install_args[@]}"
   )
 
   run_grouped_logged_command \
@@ -1245,6 +1252,13 @@ validate_repo_path "${BASE_PATH}"
 validate_repo_path "${TEST_PATH}"
 validate_filter_array FILTERS "CUB"
 validate_filter_array PYTHON_FILTERS "Python"
+if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
+  for arg in "${NVBENCH_RUN_ARGS[@]}"; do
+    if [[ "${arg}" == "--compiled-kernels" || "${arg}" == --compiled-kernels=* ]]; then
+      die "--compiled-kernels replays one prebuilt bundle on both trees; omit it when comparing source trees."
+    fi
+  done
+fi
 
 # ============================================================================
 # Common setup

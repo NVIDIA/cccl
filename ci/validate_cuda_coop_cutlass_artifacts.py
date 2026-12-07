@@ -31,6 +31,7 @@ for variable, value, platforms in (
     ("sys_platform", "win32", ("win32",)),
     ("os_name", "nt", ("win32",)),
     ("platform_system", "Windows", ("win32",)),
+    ("extra", "bench", ()),
     ("extra", "cu13", ()),
     ("extra", "test", ()),
 ):
