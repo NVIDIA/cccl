@@ -74,6 +74,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/thread/thread_scan.cuh>
     #include <cub/thread/thread_sort.cuh>
     #include <cub/thread/thread_store.cuh>
+    #include <cub/warp/warp_bitonic_topk.cuh>
     #include <cub/warp/warp_reduce.cuh>
     #include <cub/warp/warp_scan.cuh>
     #include <cub/warp/warp_exchange.cuh>
@@ -165,6 +166,55 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
         for (int i = 0; i < items_per_thread; i++)
         {
           if (items[i] != (i * 32 + threadIdx.x))
+          {
+            atomicAdd(errors, 1);
+          }
+        }
+
+        // Test warp bitonic top-k: every overload selects the 32 smallest of the reversed keys (striped arrangement)
+        // in ascending order. The overloads that take valid_items only see the first 100 keys, 127 down to 28.
+        constexpr int max_k = 32;
+        constexpr int topk_valid_items = 100;
+        constexpr int topk_oob_default = 0x7fffffff;
+        using warp_bitonic_topk_t = cub::detail::WarpBitonicTopK<int, max_k>;
+        using warp_bitonic_topk_pairs_t = cub::detail::WarpBitonicTopK<int, max_k, 32, int>;
+        __shared__ warp_bitonic_topk_t::TempStorage warp_bitonic_topk_storage;
+        __shared__ warp_bitonic_topk_pairs_t::TempStorage warp_bitonic_topk_pairs_storage;
+        const warp_bitonic_topk_t topk(warp_bitonic_topk_storage);
+        const warp_bitonic_topk_pairs_t topk_pairs(warp_bitonic_topk_pairs_storage);
+        for (int overload = 0; overload < 6; overload++)
+        {
+          int topk_keys[items_per_thread];
+          int topk_values[items_per_thread];
+          for (int i = 0; i < items_per_thread; i++)
+          {
+            topk_keys[i] = (32 * items_per_thread - 1) - (i * 32 + threadIdx.x);
+            topk_values[i] = -topk_keys[i];
+          }
+          switch (overload)
+          {
+            case 0:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k);
+              break;
+            case 1:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k, topk_valid_items);
+              break;
+            case 2:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k, topk_valid_items, topk_oob_default);
+              break;
+            case 3:
+              topk_pairs.TopK(topk_keys, topk_values, ::cuda::std::less<>{}, max_k);
+              break;
+            case 4:
+              topk_pairs.TopK(topk_keys, topk_values, ::cuda::std::less<>{}, max_k, topk_valid_items);
+              break;
+            default:
+              topk_pairs.TopK(
+                topk_keys, topk_values, ::cuda::std::less<>{}, max_k, topk_valid_items, topk_oob_default);
+          }
+          const int smallest_key = overload % 3 == 0 ? 0 : 32 * items_per_thread - topk_valid_items;
+          const int expected_key = smallest_key + threadIdx.x;
+          if (topk_keys[0] != expected_key || (overload >= 3 && topk_values[0] != -expected_key))
           {
             atomicAdd(errors, 1);
           }
