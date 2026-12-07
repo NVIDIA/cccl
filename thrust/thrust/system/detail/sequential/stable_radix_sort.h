@@ -63,11 +63,14 @@ struct RadixEncoder<wchar_t>
 
   _CCCL_HOST_DEVICE_API encoded_type operator()(wchar_t x) const
   {
-    if (::cuda::std::numeric_limits<wchar_t>::is_signed)
+    if constexpr (::cuda::std::numeric_limits<wchar_t>::is_signed)
     {
       return static_cast<encoded_type>(x) ^ static_cast<encoded_type>(1) << ((8 * sizeof(encoded_type)) - 1);
     }
-    return static_cast<encoded_type>(x);
+    else
+    {
+      return static_cast<encoded_type>(x);
+    }
   }
 };
 

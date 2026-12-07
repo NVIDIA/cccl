@@ -142,24 +142,15 @@ TEST_CASE("TestSortWideCharHost", "[sort]")
     wchar_t{3},
     static_cast<wchar_t>(-2),
     wchar_t{0},
-    limits::max(),
+    (limits::max) (),
     static_cast<wchar_t>(-100),
-    limits::min(),
+    (limits::min) (),
     wchar_t{7}};
 
-  std::vector<int> order(keys.size());
-  std::iota(order.begin(), order.end(), 0);
-  std::sort(order.begin(), order.end(), [&](int a, int b) {
-    return keys[a] < keys[b];
-  });
-
-  thrust::host_vector<wchar_t> ref_keys(keys.size());
-  thrust::host_vector<int> ref_values(keys.size());
-  for (std::size_t i = 0; i < order.size(); ++i)
-  {
-    ref_keys[i]   = keys[order[i]];
-    ref_values[i] = order[i];
-  }
+  // where wchar_t is unsigned, (limits::min)() is 0 and ties with wchar_t{0}
+  std::vector<wchar_t> std_keys(keys.begin(), keys.end());
+  std::stable_sort(std_keys.begin(), std_keys.end());
+  const thrust::host_vector<wchar_t> ref_keys(std_keys.begin(), std_keys.end());
 
   thrust::host_vector<wchar_t> h_keys = keys;
   thrust::sort(h_keys.begin(), h_keys.end());
@@ -169,10 +160,18 @@ TEST_CASE("TestSortWideCharHost", "[sort]")
   thrust::stable_sort(thrust::seq, h_keys.begin(), h_keys.end());
   REQUIRE(h_keys == ref_keys);
 
+  // the values check the tie order, so the reference has to be stable too
+  std::vector<std::size_t> order(keys.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+    return keys[a] < keys[b];
+  });
+  const thrust::host_vector<std::size_t> ref_values(order.begin(), order.end());
+
   h_keys = keys;
-  thrust::host_vector<int> h_values(keys.size());
+  thrust::host_vector<std::size_t> h_values(keys.size());
   thrust::sequence(h_values.begin(), h_values.end());
-  thrust::sort_by_key(h_keys.begin(), h_keys.end(), h_values.begin());
+  thrust::stable_sort_by_key(h_keys.begin(), h_keys.end(), h_values.begin());
   REQUIRE(h_keys == ref_keys);
   REQUIRE(h_values == ref_values);
 
