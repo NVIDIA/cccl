@@ -652,7 +652,7 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 
   // The iterator to read the elements from, once they have been copied to staging memory (shared memory or registers).
   template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API T* rebind(T* unwrapped_ptr) const
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API const T* rebind(const T* unwrapped_ptr) const
   {
     return unwrapped_ptr;
   }
@@ -674,10 +674,11 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
   {}
 
   template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(T* unwrapped_ptr) const
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(const T* unwrapped_ptr) const
   {
     It it = original;
-    ::cuda::__rebind_iterator_adaptor(it, unwrapped_ptr);
+    // the staged elements are only read, but the iterator may have been built over a pointer to non-const
+    ::cuda::__rebind_iterator_adaptor(it, const_cast<T*>(unwrapped_ptr));
     return it;
   }
 };
@@ -919,7 +920,7 @@ struct ublkcp_load_in_vec_op
 template <int BulkCopyAlignment, int TilePadding>
 struct ublkcp_fetch_operand_op
 {
-  char*& smem;
+  const char*& smem;
   const int& tile_size;
   const int& idx;
 
@@ -928,10 +929,10 @@ struct ublkcp_fetch_operand_op
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
-    char* src                   = smem + head_padding;
+    const char* src             = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
     // pass on what the iterator produces, e.g. a reference, so elements are not copied until needed
-    return aligned_ptr.rebind(reinterpret_cast<T*>(src))[idx];
+    return aligned_ptr.rebind(reinterpret_cast<const T*>(src))[idx];
   }
 };
 
@@ -1011,7 +1012,7 @@ _CCCL_DEVICE_API void ublkcp_process_tile(
     const int idx = (j * ThreadsPerBlock) + threadIdx.x;
     if (full_tile || idx < valid_items)
     {
-      char* smem         = smem_base;
+      const char* smem   = smem_base;
       auto fetch_operand = ublkcp_fetch_operand_op<BulkCopyAlignment, TilePadding>{smem, tile_size, idx};
 
       // need to expand into a tuple for guaranteed order of evaluation
@@ -1295,7 +1296,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       // implies an always_true predicate, so we store unconditionally.
       for (int idx = (num_vecs * store_vec_size) + threadIdx.x; idx < valid_items; idx += ThreadsPerBlock)
       {
-        char* smem         = smem_base;
+        const char* smem   = smem_base;
         auto fetch_operand = ublkcp_fetch_operand_op<bulk_copy_alignment, tile_padding>{smem, tile_size, idx};
         // spell the element types, so a single input that produces a tuple is not flattened
         out[idx] = ::cuda::std::apply(
