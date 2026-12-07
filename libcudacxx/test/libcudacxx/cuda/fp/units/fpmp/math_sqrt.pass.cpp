@@ -1892,12 +1892,12 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
   // any other negative operand, the positive ones their root.
   if (is_high_type<T>)
   {
-    const F small                    = sizeof(F) == 4 ? F(0x1p-100) : F(0x1p-1000);
+    const F tiny_arg                 = sizeof(F) == 4 ? F(0x1p-100) : F(0x1p-1000);
     const exact_case<F> high_cases[] = {
-      {fn_sqrt, {small}, sizeof(F) == 4 ? F(0x1p-50) : F(0x1p-500)},
-      {fn_rsqrt, {small}, sizeof(F) == 4 ? F(0x1p50) : F(0x1p500)},
-      {fn_sqrt, {-small}, nan},
-      {fn_rsqrt, {-small}, nan},
+      {fn_sqrt, {tiny_arg}, sizeof(F) == 4 ? F(0x1p-50) : F(0x1p-500)},
+      {fn_rsqrt, {tiny_arg}, sizeof(F) == 4 ? F(0x1p50) : F(0x1p500)},
+      {fn_sqrt, {-tiny_arg}, nan},
+      {fn_rsqrt, {-tiny_arg}, nan},
       {fn_sqrt, {-minn}, nan},
       {fn_rsqrt, {-minn}, nan},
 #if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
