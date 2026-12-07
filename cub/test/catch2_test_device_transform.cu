@@ -214,7 +214,11 @@ using uncommon_types = c2h::type_list<
   short3,
   int3,
   longlong3,
-  overaligned_t<32>, // exceeds the memcpy_async (Hopper/Blackwell) and bulk copy alignments (only Blackwell)
+  // these exceed the memcpy_async (Hopper/Blackwell) and bulk copy alignments (only Blackwell), but are still smaller
+  // than the bulk copy alignment on Hopper, so their buffers can start with a head padding there
+  overaligned_t<16>,
+  overaligned_t<32>,
+  overaligned_t<64>,
 #if !_CCCL_COMPILER(MSVC) // error C2719: [...] formal parameter with requested alignment of 256 won't be aligned
   overaligned_t<256>, // exceeds copy alignment on Hopper
                       // and exhausts guaranteed shared memory on Hopper (threads_per_block = 256, req. smem = 64KiB)
@@ -238,7 +242,17 @@ struct uncommon_plus
     return r;
   }
 
+  __host__ __device__ auto operator()(int8_t a, const overaligned_t<16>& b) const -> overaligned_t<16>
+  {
+    return a + b;
+  }
+
   __host__ __device__ auto operator()(int8_t a, const overaligned_t<32>& b) const -> overaligned_t<32>
+  {
+    return a + b;
+  }
+
+  __host__ __device__ auto operator()(int8_t a, const overaligned_t<64>& b) const -> overaligned_t<64>
   {
     return a + b;
   }
@@ -259,21 +273,23 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
   using type = c2h::get<0, TestType>;
 
   const int num_items = GENERATE(0, 1, 100, 1'000, 100'000); // try to hit the small and full tile code paths
-  CAPTURE(num_items, c2h::type_name<type>());
+  // start the second buffer at an element offset, so it is not aligned to the copy alignment for overaligned types
+  const int offset_b = GENERATE(0, 1, 3);
+  CAPTURE(num_items, offset_b, c2h::type_name<type>());
 
   c2h::device_vector<int8_t> a(num_items, thrust::default_init); // put some bytes at the front, so SMEM has to handle
                                                                  // padding between tiles to align them
-  c2h::device_vector<type> b(num_items, thrust::default_init);
+  c2h::device_vector<type> b(num_items + offset_b, thrust::default_init);
   c2h::gen(C2H_SEED(1), a, int8_t{0}, int8_t{100});
   c2h::gen(C2H_SEED(1), b);
 
   c2h::device_vector<type> result(num_items, thrust::default_init);
-  transform_many(cuda::std::make_tuple(a.begin(), b.begin()), result.begin(), num_items, uncommon_plus{});
+  transform_many(cuda::std::make_tuple(a.begin(), b.begin() + offset_b), result.begin(), num_items, uncommon_plus{});
 
   c2h::host_vector<int8_t> a_h = a;
   c2h::host_vector<type> b_h   = b;
   c2h::host_vector<type> reference_h(num_items);
-  std::transform(a_h.begin(), a_h.end(), b_h.begin(), reference_h.begin(), uncommon_plus{});
+  std::transform(a_h.begin(), a_h.end(), b_h.begin() + offset_b, reference_h.begin(), uncommon_plus{});
   REQUIRE(c2h::host_vector<type>(result) == reference_h);
 }
 
