@@ -9,6 +9,7 @@ struct stream_registry_factory_t;
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_run_length_encode.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
@@ -785,6 +786,10 @@ CUB_TEST("Test RleEncodePolicy properties", "[run_length_encode][device]", CUB_S
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(
@@ -843,6 +848,10 @@ CUB_TEST("Test RleNonTrivialRunsPolicy properties", "[run_length_encode][device]
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

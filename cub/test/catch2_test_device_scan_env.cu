@@ -13,6 +13,7 @@ struct stream_registry_factory_t;
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/future_value.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_scan.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
@@ -1172,6 +1173,10 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_lb)

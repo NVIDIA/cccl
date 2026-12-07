@@ -9,6 +9,7 @@ struct stream_registry_factory_t;
 
 #include <cub/block/block_reduce.cuh>
 #include <cub/detail/key_value_pair.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
@@ -1508,6 +1509,10 @@ CUB_TEST("Test SegmentedReducePolicy properties", "[segmented_reduce][device]", 
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_large)

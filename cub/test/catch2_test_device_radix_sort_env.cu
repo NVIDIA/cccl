@@ -8,6 +8,7 @@ struct stream_registry_factory_t;
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/detail/double_buffer.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
@@ -3456,6 +3457,10 @@ CUB_TEST("Test RadixSortPolicy properties", "[radix_sort][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_histogram)

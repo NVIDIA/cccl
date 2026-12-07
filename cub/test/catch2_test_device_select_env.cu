@@ -9,6 +9,7 @@ struct stream_registry_factory_t;
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_select.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_select_if.cuh>
@@ -1061,6 +1062,10 @@ CUB_TEST("Test SelectPolicy properties", "[select][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(

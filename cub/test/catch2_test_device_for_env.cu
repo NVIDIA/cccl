@@ -7,6 +7,7 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_for.cuh>
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
 
@@ -1038,6 +1039,10 @@ CUB_TEST("Test ForPolicy properties", "[for][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it identically
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1) == "ForPolicy { .threads_per_block = 128, .items_per_thread = 4 }");
