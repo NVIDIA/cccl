@@ -44,7 +44,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
   // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
   // The vote relies on the warp being full: the bits of missing lanes would be lost.
-  // The targets are listed from the newest architecture downwards, each covering all architectures down to the next.
   NV_DISPATCH_TARGET(
     NV_PROVIDES_SM_120,
     (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
