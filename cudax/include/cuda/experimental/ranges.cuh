@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
 //
-// Part of libcu++, the C++ Standard Library for your entire system,
+// Part of CUDA Experimental in CUDA C++ Core Libraries,
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef _CUDA_RANGES
-#define _CUDA_RANGES
+#ifndef __CUDAX_RANGES_CUH
+#define __CUDAX_RANGES_CUH
 
 #include <cuda/std/detail/__config>
 
@@ -22,8 +22,7 @@
 #endif // no system header
 
 // IWYU pragma: begin_exports
-#include <cuda/__ranges/refs.h>
-#include <cuda/std/ranges>
+#include <cuda/experimental/__ranges/refs.cuh>
 // IWYU pragma: end_exports
 
-#endif // _CUDA_RANGES
+#endif // __CUDAX_RANGES_CUH
