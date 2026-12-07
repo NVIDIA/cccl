@@ -27,19 +27,15 @@ void print(const Vector& v)
 
 int main()
 {
-  int keys[]   = {0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 4, 4, 5, 5, 5}; // segments represented with keys
-  int flags[]  = {1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0}; // segments represented with head flags
-  int values[] = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}; // values corresponding to each key
-
-  const int N = sizeof(keys) / sizeof(int); // number of elements
-
-  // copy input data to device
-  thrust::device_vector<int> d_keys(keys, keys + N);
-  thrust::device_vector<int> d_flags(flags, flags + N);
-  thrust::device_vector<int> d_values(values, values + N);
+  // segments represented with keys
+  const thrust::device_vector<int> d_keys = {0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 4, 4, 5, 5, 5};
+  // segments represented with head flags
+  const thrust::device_vector<int> d_flags = {1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0};
+  // values corresponding to each key
+  const thrust::device_vector<int> d_values = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};
 
   // allocate storage for output
-  thrust::device_vector<int> d_output(N);
+  thrust::device_vector<int> d_output(d_keys.size());
 
   // inclusive scan using keys
   thrust::inclusive_scan_by_key(d_keys.begin(), d_keys.end(), d_values.begin(), d_output.begin());

@@ -31,6 +31,8 @@ _CCCL_DIAG_POP
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
+
 // cuda::std::bit_cast does not preserve padding bits, so if T has padding bits,
 // the results might not memcmp cleanly.
 template <bool HasUniqueObjectRepresentations = true, typename T>
