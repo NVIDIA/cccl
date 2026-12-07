@@ -548,37 +548,103 @@ def test_vector_host_items_take_their_dtype():
 
 
 @pytest.mark.parametrize(
-    "metadata, item",
+    "metadata, make_item, expected_type",
     [
-        (bool, lambda: Boolean(True)),
-        (np.bool_, lambda: Boolean(True)),
-        (np.float16, lambda: Float16(1.0)),
-        (Float16, lambda: Float16(1.0)),
-        (np.dtype("S4"), lambda: Int32(1)),
+        (bool, lambda: Boolean(True), Boolean),
+        (np.bool_, lambda: Boolean(True), Boolean),
+        (np.float16, lambda: Float16(1.0), Float16),
+        (Float16, lambda: Float16(1.0), Float16),
+        (np.dtype("S4"), lambda: Int32(1), Int32),
     ],
     ids=["bool", "np.bool_", "np.float16", "Float16", "opaque"],
 )
-def test_vector_metadata_outside_provider_types_is_not_misread(metadata, item):
+def test_vector_metadata_outside_provider_types_is_not_misread(
+    metadata, make_item, expected_type
+):
+    value = make_item()
+
     class Vector:
         shape = (1,)
         dtype = metadata
 
         def __getitem__(self, index):
-            return item()
+            return value
 
-    assert ThreadData.from_vector(Vector()).items_per_thread == 1
+    result = ThreadData.from_vector(Vector())
+    assert result.items_per_thread == 1
+    assert type(result[0]) is expected_type
 
 
-def test_vector_items_of_another_cutlass_type_are_named():
+def test_traced_non_provider_vector_items_preserve_cutlass_type():
+    from cutlass._mlir.dialects import func
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            fn_type = ir.FunctionType.get(
+                [ir.IntegerType.get_signless(1), ir.F16Type.get()], []
+            )
+            fn = func.FuncOp("probe", fn_type)
+            entry = fn.add_entry_block()
+            with ir.InsertionPoint(entry):
+                func.ReturnOp([])
+                for metadata, item, expected in (
+                    (bool, Boolean(entry.arguments[0]), Boolean),
+                    (np.float16, Float16(entry.arguments[1]), Float16),
+                ):
+
+                    class Vector:
+                        shape = (1,)
+                        dtype = metadata
+
+                        def __getitem__(self, index):
+                            return item
+
+                    result = ThreadData.from_vector(Vector())
+                    assert type(result[0]) is expected
+        assert module.operation.verify()
+
+
+@pytest.mark.parametrize(
+    "metadata, make_item, pattern",
+    [
+        (Float16, lambda: BFloat16(1.0), "item 0 is BFloat16.*dtype Float16"),
+        (np.float16, lambda: Float32(1.5), "item 0 is Float32.*dtype Float16"),
+        (bool, lambda: Float32(1.5), "item 0 is Float32.*dtype Boolean"),
+        (np.bool_, lambda: Int32(0), "item 0 is Int32.*dtype Boolean"),
+        (complex, lambda: Int32(1), "item 0 is Int32.*dtype complex"),
+    ],
+    ids=["Float16", "np.float16", "bool", "np.bool_", "complex"],
+)
+def test_vector_items_of_another_cutlass_type_are_named(
+    metadata, make_item, pattern
+):
     class Vector:
         shape = (1,)
-        dtype = Float16
+        dtype = metadata
 
         def __getitem__(self, index):
-            return BFloat16(1.0)
+            return make_item()
 
-    with pytest.raises(TypeError, match="item 0 is BFloat16.*dtype Float16"):
+    with pytest.raises(TypeError, match=pattern):
         ThreadData.from_vector(Vector())
+
+
+def test_register_tensor_items_must_match_element_type():
+    class Fragment:
+        memspace = cute.AddressSpace.rmem
+        shape = (2,)
+        element_type = Int32
+
+        def __getitem__(self, index):
+            return (Int32(0), Float32(1.5))[index]
+
+    with pytest.raises(TypeError, match="item 1 is Float32.*dtype Int32"):
+        ThreadData.from_register_tensor(Fragment())
+    with pytest.raises(TypeError, match="item 1 is Float32.*dtype Int32"):
+        ThreadData.from_payload(Fragment())
+    converted = ThreadData.from_register_tensor(Fragment(), dtype=Int32)
+    assert [type(item) for item in converted] == [Int32, Int32]
 
 
 def test_traced_scalar_is_a_scalar():

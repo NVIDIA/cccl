@@ -492,7 +492,7 @@ def _is_cutlass_dsl_dtype(dtype: Any) -> bool:
 
 
 def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
-    """Recognize Python scalar classes and NumPy scalar subclasses."""
+    """Recognize Python scalar classes and NumPy boolean/numeric subclasses."""
 
     if any(dtype is candidate for candidate in (bool, int, float, complex)):
         return True
@@ -506,7 +506,32 @@ def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
         import numpy as np
     except ImportError:
         return False
-    return issubclass(dtype, np.generic)
+    return issubclass(dtype, (np.bool_, np.number))
+
+
+def _matching_cutlass_dsl_dtype(dtype: Any) -> type | None:
+    """Resolve a CUTLASS, Python or NumPy scalar dtype to its CUTLASS class."""
+
+    import numpy as np
+
+    from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
+
+    scalar_dtype = dtype.type if isinstance(dtype, np.dtype) else dtype
+    if _is_cutlass_dsl_dtype(scalar_dtype):
+        canonical = canonical_dsl_type(scalar_dtype)
+        return canonical if canonical in ALL_PROVIDER_TYPES else scalar_dtype
+    if not _is_ordinary_scalar_dtype(scalar_dtype):
+        return None
+    canonical = canonical_dsl_type(dtype)
+    if canonical in ALL_PROVIDER_TYPES:
+        return canonical
+    from cutlass.base_dsl.typing import Boolean, Float16
+
+    if scalar_dtype is bool or issubclass(scalar_dtype, np.bool_):
+        return Boolean
+    if issubclass(scalar_dtype, np.float16):
+        return Float16
+    return None
 
 
 def _reject_scalar_dtype(dtype: Any) -> None:
@@ -597,6 +622,7 @@ def _coerce_payload_values_to_dtype(
         return values
 
     resolved = canonical_dsl_type(dtype)
+    dsl_dtype = _matching_cutlass_dsl_dtype(dtype)
     coerced = []
     for idx, value in enumerate(values):
         if value is _UNSET:
@@ -609,10 +635,10 @@ def _coerce_payload_values_to_dtype(
             # Host constructors cannot consume traced CuTe values. Resolve
             # their dtype spelling before casting a device expression.
             cast_dtype = scalar_dtype
-            if resolved in ALL_PROVIDER_TYPES and not isinstance(
+            if dsl_dtype is not None and not isinstance(
                 value, (bool, int, float, complex, np.generic)
             ):
-                cast_dtype = resolved
+                cast_dtype = dsl_dtype
             if _is_cutlass_dsl_dtype(cast_dtype) and isinstance(
                 value, np.generic
             ):
@@ -644,32 +670,30 @@ def _require_items_match_metadata_dtype(
 
     import numpy as np
 
-    from ._compiler._types import ALL_PROVIDER_TYPES, canonical_dsl_type
-
-    def resolved(dsl_type: type) -> type:
-        canonical = canonical_dsl_type(dsl_type)
-        return canonical if canonical in ALL_PROVIDER_TYPES else dsl_type
-
     scalar_dtype = dtype.type if isinstance(dtype, np.dtype) else dtype
-    if _is_cutlass_dsl_dtype(scalar_dtype):
-        expected = resolved(scalar_dtype)
-    elif _is_ordinary_scalar_dtype(scalar_dtype):
-        # Only Python and NumPy types that name a provider type have a
-        # CUTLASS counterpart to compare with; others keep the cast.
-        expected = canonical_dsl_type(dtype)
-        if expected not in ALL_PROVIDER_TYPES:
-            return
-    else:
+    if not (
+        _is_cutlass_dsl_dtype(scalar_dtype)
+        or _is_ordinary_scalar_dtype(scalar_dtype)
+    ):
         return
+    expected = _matching_cutlass_dsl_dtype(dtype)
 
     for idx, value in enumerate(values):
         item_type = type(value)
         if not _is_cutlass_dsl_dtype(item_type):
             continue
-        if resolved(item_type) is not expected:
+        if (
+            expected is None
+            or _matching_cutlass_dsl_dtype(item_type) is not expected
+        ):
+            expected_name = (
+                getattr(scalar_dtype, "__name__", str(dtype))
+                if expected is None
+                else expected.__name__
+            )
             raise TypeError(
                 f"{source} item {idx} is {item_type.__name__}, which does "
-                f"not match the value's dtype {expected.__name__}; pass "
+                f"not match the value's dtype {expected_name}; pass "
                 "dtype to convert the items"
             )
 
@@ -968,7 +992,9 @@ class ThreadData:
             inferred count; it is required when inference is unavailable.
         dtype : type, optional
             Defaults to ``fragment.element_type``. An explicit type casts
-            each extracted item.
+            each extracted item. Without it, an item that has a CUTLASS type
+            other than ``fragment.element_type`` is rejected, and Python and
+            NumPy numbers take ``fragment.element_type``.
 
         Returns
         -------
@@ -1000,10 +1026,15 @@ class ThreadData:
             ),
         )
 
-        if dtype is None:
+        dtype_from_metadata = dtype is None
+        if dtype_from_metadata:
             dtype = _get_optional_metadata_attr(fragment, "element_type")
 
         values = tuple(fragment[idx] for idx in range(items_per_thread))
+        if dtype_from_metadata:
+            _require_items_match_metadata_dtype(
+                values, dtype, source="ThreadData.from_register_tensor"
+            )
         values = _coerce_payload_values_to_dtype(
             values,
             dtype,
