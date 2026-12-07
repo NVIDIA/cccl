@@ -473,6 +473,13 @@ private:
 template <typename KeyT, int ItemsPerThread, int LogicalWarpThreads = detail::warp_threads, typename ValueT = NullType>
 class WarpBitonicSort
 {
+  // Repeated from WarpBitonicSortNetwork, which is only instantiated when Sort is called
+  static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
+  static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
+  static_assert(detail::is_valid_logical_warp_size_v<LogicalWarpThreads>,
+                "LogicalWarpThreads must not exceed the architectural warp size");
+  static_assert(::cuda::is_power_of_two(LogicalWarpThreads), "LogicalWarpThreads must be a power of two");
+
   using _TempStorage _CCCL_NODEBUG = cub::NullType;
   using NetworkT                   = WarpBitonicSortNetwork<KeyT, ItemsPerThread, LogicalWarpThreads, ValueT>;
 
