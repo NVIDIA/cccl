@@ -42,8 +42,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
-  // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
-  // The vote relies on the warp being full: the bits of missing lanes would be lost.
+  // architectures only have the slower, decoupled REDUX. On SM110 and SM120 we let each lane vote on its own bit of the
+  // value instead, which relies on the warp being full: the bits of missing lanes would be lost. On SM90 a broadcast
+  // from lane 0 has the lowest latency when all SMs are busy.
   NV_DISPATCH_TARGET(
     NV_PROVIDES_SM_120,
     (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
@@ -52,7 +53,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_ANY_TARGET,
     (return __x;));
 }
@@ -69,7 +70,7 @@ __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_ANY_TARGET,
     (return __x;));
 }

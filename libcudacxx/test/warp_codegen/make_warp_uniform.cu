@@ -52,7 +52,8 @@ extern "C" __global__ void kernel_uniform_prefetch(const char* in, uint32_t size
 
 Functions are listed in reverse order of their definition. 32-bit values must be moved into a uniform register (UR) by
 the coupled CREDUX warp reduction on SM100, SM103 and SM107. The other architectures only have the slower REDUX, so
-each lane votes on its own bit of the value instead. 64-bit values are broadcast from lane 0 with two shuffles.
+each lane votes on its own bit of the value on SM110 and SM120, and the value is broadcast from lane 0 with a shuffle on
+SM90. 64-bit values are broadcast from lane 0 with two shuffles.
 
 Without the hint, the compiler issues the bulk prefetch in a loop over the lanes of the warp (BRA.U.ANY), moving each
 lane's address into a uniform register in turn. With the hint, the address is computed once with a uniform add and a
@@ -62,7 +63,7 @@ an ordinary register and its result is moved into a uniform one.
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : kernel_uniform_prefetch
 ; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
-; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
+; SM90: {{.* }}SHFL.IDX PT, R{{[0-9]+}}, R{{[0-9]+}}, RZ, 0x1f ;{{.*}}
 ; SM90-NEXT: {{.* }}IMAD.SHL.U32 R{{[0-9]+}}, R{{[0-9]+}}, 0x1000, RZ ;{{.*}}
 ; SM90-NEXT: {{.* }}R2UR UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
 ; SM90-NEXT: {{.* }}UIADD3.64 UR{{[0-9]+}}, UR{{[0-9]+}}, UR{{[0-9]+}}, URZ ;{{.*}}
@@ -105,31 +106,33 @@ threads reconverge). With the hint it knows that the whole warp takes the same p
 ; SMXX: {{.*RET.*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_i32
-; SMXX-NOT: {{.*SHFL.*}}
 ; SM90-NOT: {{.*REDUX.*}}
-; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
+; SM90: {{.* }}SHFL.IDX PT, R{{[0-9]+}}, R{{[0-9]+}}, RZ, 0x1f ;{{.*}}
+; SM100-NOT: {{.*SHFL.*}}
 ; SM100: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM103-NOT: {{.*SHFL.*}}
 ; SM103: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM107-NOT: {{.*SHFL.*}}
 ; SM107: {{.* }}CREDUX.MIN.S32 UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
-; SM110-NOT: {{.*REDUX.*}}
+; SM110-NOT: {{.*(SHFL|REDUX).*}}
 ; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SM120-NOT: {{.*REDUX.*}}
+; SM120-NOT: {{.*(SHFL|REDUX).*}}
 ; SM120: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SMXX-NOT: {{.*SHFL.*}}
 ; SMXX: {{.*RET.*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_u32
-; SMXX-NOT: {{.*SHFL.*}}
 ; SM90-NOT: {{.*REDUX.*}}
-; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
+; SM90: {{.* }}SHFL.IDX PT, R{{[0-9]+}}, R{{[0-9]+}}, RZ, 0x1f ;{{.*}}
+; SM100-NOT: {{.*SHFL.*}}
 ; SM100: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM103-NOT: {{.*SHFL.*}}
 ; SM103: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
+; SM107-NOT: {{.*SHFL.*}}
 ; SM107: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
-; SM110-NOT: {{.*REDUX.*}}
+; SM110-NOT: {{.*(SHFL|REDUX).*}}
 ; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SM120-NOT: {{.*REDUX.*}}
+; SM120-NOT: {{.*(SHFL|REDUX).*}}
 ; SM120: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SMXX-NOT: {{.*SHFL.*}}
 ; SMXX: {{.*RET.*}}
 
 */
