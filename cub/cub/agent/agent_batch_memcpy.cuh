@@ -307,7 +307,7 @@ vectorized_copy(int32_t thread_rank, void* dest, ByteOffsetT num_bytes, const vo
 
     // Copy bytes in range `[aligned_range.out_begin, aligned_range.out_end)`
     VectorT* aligned_range_begin = aligned_range.out_begin + thread_rank;
-    const char* in_aligned_begin = aligned_range.in_begin + thread_rank * sizeof(VectorT);
+    const char* in_aligned_begin = aligned_range.in_begin + (thread_rank * sizeof(VectorT));
     while (aligned_range_begin < aligned_range.out_end)
     {
       // LoadVector fills the output object before it is copied.

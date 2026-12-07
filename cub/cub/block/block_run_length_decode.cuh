@@ -364,7 +364,7 @@ public:
     DecodedOffsetT from_decoded_offset = 0)
   {
     // The (global) offset of the first item decoded by this thread
-    DecodedOffsetT thread_decoded_offset = from_decoded_offset + linear_tid * DecodedItemsPerThread;
+    DecodedOffsetT thread_decoded_offset = from_decoded_offset + (linear_tid * DecodedItemsPerThread);
 
     // The run that the first decoded item of this thread belongs to
     // If this thread's <thread_decoded_offset> is already beyond the total decoded size, it will be assigned to the
