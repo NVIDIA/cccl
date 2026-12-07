@@ -22,7 +22,7 @@ target_compile_definitions(
 
 # CTest treats a process killed by a signal as a failure, even if PASS_REGULAR_EXPRESSION matches. Therefore, the
 # executable is run through expect_abort.cmake, which checks that it fails with the expected assertion message. The test
-# is skipped if there are fewer than 2 GPUs or CUDA is older than 12.8.
+# is skipped if there are fewer than 2 GPUs, CUDA is older than 12.8, or the check is disabled.
 add_test(
   NAME cub.test.stream_device_check.foreign_stream
   COMMAND

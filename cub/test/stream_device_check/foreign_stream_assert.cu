@@ -17,7 +17,10 @@ constexpr int skip_exit_code = 77;
 
 int main()
 {
-#if !_CCCL_CTK_AT_LEAST(12, 8)
+#if defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
+  std::printf("Skipping: the stream device check is disabled by CCCL_DISABLE_STREAM_DEVICE_CHECK\n");
+  return skip_exit_code;
+#elif !_CCCL_CTK_AT_LEAST(12, 8)
   // The check relies on cudaStreamGetDevice, which is only available since CUDA 12.8.
   std::printf("Skipping: the stream device check requires CUDA 12.8 or newer\n");
   return skip_exit_code;
@@ -47,5 +50,5 @@ int main()
   // Only reached if no assertion fired.
   std::printf("Error: DeviceReduce::Sum returned (status = %d) instead of aborting\n", static_cast<int>(status));
   return 1;
-#endif // _CCCL_CTK_AT_LEAST(12, 8)
+#endif // check enabled
 }
