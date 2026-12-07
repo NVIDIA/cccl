@@ -43,13 +43,19 @@ TEST_DEVICE_FUNC void test_make_warp_uniform()
   assert(cuda::device::__make_warp_uniform(wide_value) == wide_value);
 }
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   test_make_warp_uniform();
 }
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<2, thread_block_size>>>(); assert(cudaDeviceSynchronize() == cudaSuccess);))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 128;), ({
+                 assert(blockDim.x == thread_block_size);
+                 test();
+               }))
+
   return 0;
 }
