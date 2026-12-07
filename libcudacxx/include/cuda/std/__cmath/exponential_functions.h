@@ -238,22 +238,17 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_LDEXPL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
 
-#if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
-#    define _CCCL_BUILTIN_LDEXPF128(...) __builtin_ldexpf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
+#  define _CCCL_BUILTIN_LDEXPF128(...) __builtin_ldexpf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
 
-// clang-cuda can not call into the host math library on device
-#  if _CCCL_CUDA_COMPILER(CLANG)
-#    undef _CCCL_BUILTIN_LDEXPF128
-#  endif // _CCCL_CUDA_COMPILER(CLANG)
-
-// nvcc doesn't implement __builtin_ldexpf128 on device
-#  if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
-#    undef _CCCL_BUILTIN_LDEXPF128
-#  endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+// clang-cuda can not call the host builtin on device, and nvcc doesn't implement __builtin_ldexpf128 on device
+#if (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_LDEXPF128
+#endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
 
 // Portable ldexp of __float128, used when neither a host builtin nor a device intrinsic is available
+#if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 __ldexp_fp128_impl(__float128 __x, int __e) noexcept
 {
   constexpr int __exp_min = __fp_exp_min_v<__fp_format_of_v<__float128>>;
