@@ -1,12 +1,18 @@
 #include <thrust/device_vector.h>
+#include <thrust/execution_policy.h>
 #include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
+#include <thrust/sequence.h>
 #include <thrust/sort.h>
 
 #include <cuda/std/functional>
+#include <cuda/std/limits>
 
+#include <algorithm>
 #include <cstddef>
+#include <numeric>
+#include <vector>
 
 #include <unittest/unittest.h>
 
@@ -125,4 +131,53 @@ TEST_CASE("TestSortTrivial", "[sort]")
 
   thrust::sort(h_data.begin(), h_data.end());
   REQUIRE(h_data == ref);
+}
+
+// wchar_t is signed on most platforms, so the host radix sort has to order its negative values first
+TEST_CASE("TestSortWideCharHost", "[sort]")
+{
+  using limits = ::cuda::std::numeric_limits<wchar_t>;
+
+  const thrust::host_vector<wchar_t> keys = {
+    wchar_t{3},
+    static_cast<wchar_t>(-2),
+    wchar_t{0},
+    limits::max(),
+    static_cast<wchar_t>(-100),
+    limits::min(),
+    wchar_t{7}};
+
+  std::vector<int> order(keys.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::sort(order.begin(), order.end(), [&](int a, int b) {
+    return keys[a] < keys[b];
+  });
+
+  thrust::host_vector<wchar_t> ref_keys(keys.size());
+  thrust::host_vector<int> ref_values(keys.size());
+  for (std::size_t i = 0; i < order.size(); ++i)
+  {
+    ref_keys[i]   = keys[order[i]];
+    ref_values[i] = order[i];
+  }
+
+  thrust::host_vector<wchar_t> h_keys = keys;
+  thrust::sort(h_keys.begin(), h_keys.end());
+  REQUIRE(h_keys == ref_keys);
+
+  h_keys = keys;
+  thrust::stable_sort(thrust::seq, h_keys.begin(), h_keys.end());
+  REQUIRE(h_keys == ref_keys);
+
+  h_keys = keys;
+  thrust::host_vector<int> h_values(keys.size());
+  thrust::sequence(h_values.begin(), h_values.end());
+  thrust::sort_by_key(h_keys.begin(), h_keys.end(), h_values.begin());
+  REQUIRE(h_keys == ref_keys);
+  REQUIRE(h_values == ref_values);
+
+  h_keys = keys;
+  thrust::sort(h_keys.begin(), h_keys.end(), ::cuda::std::greater<wchar_t>());
+  thrust::host_vector<wchar_t> ref_keys_descending(ref_keys.rbegin(), ref_keys.rend());
+  REQUIRE(h_keys == ref_keys_descending);
 }
