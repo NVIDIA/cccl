@@ -125,6 +125,36 @@ def test_run_case_rejects_unaddressable_grids(monkeypatch, tmp_path):
         runner.run_case(state, case, SimpleNamespace(), tmp_path)
 
 
+@pytest.mark.parametrize("raise_failure", (True, False))
+def test_release_all_attempts_every_release(monkeypatch, raise_failure):
+    """A failed release must not skip the others or mask the first error."""
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    runner = importlib.import_module("run")
+    calls = []
+
+    def release(name, error=None):
+        def run():
+            calls.append(name)
+            if error is not None:
+                raise error
+
+        return run
+
+    first = RuntimeError("first release failure")
+    releases = [
+        release("graph", first),
+        release("kernel", RuntimeError("second release failure")),
+        release("memory"),
+    ]
+    if raise_failure:
+        with pytest.raises(RuntimeError) as raised:
+            runner._release_all(releases, raise_failure=True)
+        assert raised.value is first
+    else:
+        runner._release_all(releases, raise_failure=False)
+    assert calls == ["graph", "kernel", "memory"]
+
+
 def test_capture_failure_recovers_stream(monkeypatch, tmp_path):
     """A failed callback must not leave later cases trapped in capture mode."""
     pytest.importorskip("cuda.core", reason="benchmark launch dependency")
