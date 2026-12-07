@@ -110,6 +110,21 @@ def test_case_inputs_distinguish_tiles(monkeypatch):
             assert len(np.unique(groups)) == groups.size, case.name
 
 
+def test_run_case_rejects_unaddressable_grids(monkeypatch, tmp_path):
+    """Both providers index with 32-bit integers; reject larger grids."""
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    cases = importlib.import_module("_cases")
+    runner = importlib.import_module("run")
+    case = max(cases.all_cases(), key=lambda case: case.threads * case.items)
+    blocks = 2**20
+    assert blocks * case.threads * case.items > 2**31 - 1
+    state = SimpleNamespace(
+        get_int64=lambda axis: {"Blocks": blocks, "Launches": 1}[axis]
+    )
+    with pytest.raises(ValueError, match="exceed 2\\^31 - 1 elements"):
+        runner.run_case(state, case, SimpleNamespace(), tmp_path)
+
+
 def test_capture_failure_recovers_stream(monkeypatch, tmp_path):
     """A failed callback must not leave later cases trapped in capture mode."""
     pytest.importorskip("cuda.core", reason="benchmark launch dependency")
