@@ -461,6 +461,7 @@ __device__ void test_static_previous_mappings(Config config)
   static_assert(cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 12>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 13>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, -1, 12>&>);
+  static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<signed char, -1, 12>&>);
 
   // Threads excluded by the previous mapping must stay excluded.
   const auto partial =
@@ -520,9 +521,12 @@ __device__ void test_compile_time_ranges(Config config)
   using PartialPartition = cuda::std::index_sequence<4, 6, 8>;
 
   test_static_group_as<true>(config, cuda::std::integer_sequence<int, 4, 12, 16>{}, FullPartition{});
+  test_static_group_as<true>(config, cuda::std::integer_sequence<char, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, cuda::std::integer_sequence<unsigned short, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, FullPartition{}, FullPartition{});
   test_static_group_as<false>(config, cuda::std::integer_sequence<unsigned, 4, 6, 8>{}, PartialPartition{});
+  test_static_group_as<false>(
+    config, cuda::std::integer_sequence<bool, false, true>{}, cuda::std::index_sequence<0, 1>{});
 
   // Consecutive empty groups share a boundary. Check the group index on both sides and in an all-empty partition.
   using WithEmptyGroups = cuda::std::index_sequence<0, 0, 7, 0, 0, 0, 25, 0>;

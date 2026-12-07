@@ -87,8 +87,9 @@ _CCCL_DEVICE_API auto __to_index_sequence(const _Wrapper&)
   -> __array_to_index_sequence_t<__static_range_array<_Wrapper>>;
 
 // The values are checked here, so that a sequence with unrepresentable values is rejected in a SFINAE friendly way.
+// Unary + promotes character and bool operands to integer types accepted by in_range.
 _CCCL_TEMPLATE(class _Int, _Int... _Values)
-_CCCL_REQUIRES((::cuda::std::in_range<::cuda::std::size_t>(_Values) && ...))
+_CCCL_REQUIRES((::cuda::std::in_range<::cuda::std::size_t>(+_Values) && ...))
 _CCCL_DEVICE_API auto __to_index_sequence(const ::cuda::std::integer_sequence<_Int, _Values...>&)
   -> __array_to_index_sequence_t<__static_range_array<::cuda::std::integer_sequence<_Int, _Values...>>>;
 
