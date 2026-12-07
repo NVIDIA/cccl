@@ -36,7 +36,7 @@ General
    * Headers that declare functions named ``min`` or ``max``, like ``<cuda/std/__limits/numeric_limits.h>``,
      push and undefine both macros after including the prologue and restore them before including the epilogue.
      Only ``<windows.h>`` defines these macros, so guard the pragmas with
-     ``#if _CCCL_COMPILER(MSVC) && defined(min)``. Calls inside such a header need no parentheses.
+     ``#if _CCCL_OS(WINDOWS) && defined(min)``. Calls inside such a header need no parentheses.
 #. Remove any unused files, code, or entities like variables, functions, types, template parameters, etc.
 
 Header inclusion

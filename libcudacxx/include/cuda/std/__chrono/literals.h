@@ -29,11 +29,11 @@
 #include <cuda/std/__cccl/prologue.h>
 
 // <windows.h> defines `min` as a function-like macro, which preprocessors may also expand in `operator""min`.
-#if _CCCL_COMPILER(MSVC) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(min)
 #  pragma push_macro("min")
 #  undef min
 #  define _LIBCUDACXX_POP_MACRO_min
-#endif // _CCCL_COMPILER(MSVC) && defined(min)
+#endif // _CCCL_OS(WINDOWS) && defined(min)
 
 // Silence NVCC warnings `long double` arising from chrono floating pointer
 // user-defined literals which are defined in terms of `long double`.

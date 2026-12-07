@@ -45,11 +45,11 @@
 #include <sys/types.h>
 
 // <windows.h> defines `min` as a function-like macro.
-#if _CCCL_COMPILER(MSVC) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(min)
 #  pragma push_macro("min")
 #  undef min
 #  define _CUDAX_POP_MACRO_min
-#endif // _CCCL_COMPILER(MSVC) && defined(min)
+#endif // _CCCL_OS(WINDOWS) && defined(min)
 
 namespace cuda::experimental::stf
 {

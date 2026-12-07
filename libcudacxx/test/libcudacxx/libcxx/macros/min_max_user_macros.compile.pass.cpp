@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// libcu++ only pushes `min` and `max` with MSVC, because only <windows.h> defines them.
-// REQUIRES: msvc
+// libcu++ only pushes `min` and `max` on Windows, because only <windows.h> defines them.
+// REQUIRES: windows
 // UNSUPPORTED: nvrtc, force-tile
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_ENABLE_FPTOOL
 
