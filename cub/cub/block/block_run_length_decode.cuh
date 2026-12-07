@@ -277,7 +277,7 @@ private:
     for (int i = 0; i <= log2_max_num_items; i++)
     {
       // The search bounds are nonnegative and ordered, so their difference fits in OffsetT.
-      OffsetT mid = lower_bound + (upper_bound - lower_bound) / 2;
+      OffsetT mid = lower_bound + ((upper_bound - lower_bound) / 2);
       mid         = (::cuda::std::min) (mid, num_items - 1);
 
       if (val < input[mid])
