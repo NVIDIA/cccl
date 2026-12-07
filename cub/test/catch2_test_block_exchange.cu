@@ -727,12 +727,73 @@ struct mutable_conversion_source
   }
 };
 
+struct dual_conversion_source
+{
+  int value{};
+
+  __host__ __device__ dual_conversion_source() = default;
+  __host__ __device__ explicit dual_conversion_source(int v)
+      : value(v)
+  {}
+  __host__ __device__ operator int()
+  {
+    return value;
+  }
+  __host__ __device__ operator int() const
+  {
+    return -value;
+  }
+};
+
+struct non_copy_ctor_trivially_copyable_source
+{
+  int value{};
+
+  __host__ __device__ non_copy_ctor_trivially_copyable_source() = default;
+  __host__ __device__ explicit non_copy_ctor_trivially_copyable_source(int v)
+      : value(v)
+  {}
+  non_copy_ctor_trivially_copyable_source(const non_copy_ctor_trivially_copyable_source&)            = delete;
+  non_copy_ctor_trivially_copyable_source& operator=(const non_copy_ctor_trivially_copyable_source&) = default;
+  __host__ __device__ operator int()
+  {
+    return value;
+  }
+  __host__ __device__ operator int() const
+  {
+    return -value;
+  }
+};
+
+struct non_default_non_copy_ctor_trivially_copyable_source
+{
+  int value;
+
+  non_default_non_copy_ctor_trivially_copyable_source() = delete;
+  __host__ __device__ explicit non_default_non_copy_ctor_trivially_copyable_source(int v)
+      : value(v)
+  {}
+  non_default_non_copy_ctor_trivially_copyable_source(const non_default_non_copy_ctor_trivially_copyable_source&) =
+    delete;
+  non_default_non_copy_ctor_trivially_copyable_source&
+  operator=(const non_default_non_copy_ctor_trivially_copyable_source&) = default;
+  __host__ __device__ operator int()
+  {
+    return value;
+  }
+  __host__ __device__ operator int() const
+  {
+    return -value;
+  }
+};
+
+template <typename SourceT>
 struct construct_from_mutable_source
 {
   int value{};
 
   __host__ __device__ construct_from_mutable_source() = default;
-  __host__ __device__ construct_from_mutable_source(mutable_conversion_source& src)
+  __host__ __device__ construct_from_mutable_source(SourceT& src)
       : value(src.value)
   {}
   __host__ __device__ construct_from_mutable_source(const construct_from_mutable_source& other)
@@ -741,16 +802,36 @@ struct construct_from_mutable_source
   construct_from_mutable_source& operator=(const construct_from_mutable_source&) = delete;
 };
 
-template <int BlockThreads, bool WarpTimeSlicing>
-__global__ void single_item_exchange_mutable_source_kernel(
-  const int* d_in, int* d_s2b, int* d_b2s, int* d_b2ws, int* d_ws2b, int* d_ws2b_ctor)
+template <typename SourceT>
+struct construct_from_dual_source
 {
-  using block_exchange_t = cub::BlockExchange<mutable_conversion_source, BlockThreads, 1, WarpTimeSlicing>;
+  int value{};
+
+  __host__ __device__ construct_from_dual_source() = default;
+  __host__ __device__ construct_from_dual_source(SourceT& src)
+      : value(src.value)
+  {}
+  __host__ __device__ construct_from_dual_source(const SourceT& src)
+      : value(-src.value)
+  {}
+  __host__ __device__ construct_from_dual_source(const construct_from_dual_source& other)
+      : value(other.value)
+  {}
+  construct_from_dual_source& operator=(const construct_from_dual_source&) = delete;
+};
+
+template <typename SourceT, typename CtorOutputT, int BlockThreads, bool WarpTimeSlicing, bool TestSameType>
+__global__ void single_item_exchange_source_kernel(
+  const int* d_in, int* d_expected, int* d_s2b, int* d_b2s, int* d_b2ws, int* d_ws2b, int* d_ws2b_ctor, int* d_same)
+{
+  using block_exchange_t = cub::BlockExchange<SourceT, BlockThreads, 1, WarpTimeSlicing>;
   __shared__ typename block_exchange_t::TempStorage temp_storage;
   block_exchange_t exchange(temp_storage);
 
-  const int tid = static_cast<int>(threadIdx.x);
-  const mutable_conversion_source src[1]{mutable_conversion_source{d_in[tid]}};
+  const int tid          = static_cast<int>(threadIdx.x);
+  const int expected_val = (d_in[tid] == 0) ? (tid + 1) : d_in[tid];
+  d_expected[tid]        = expected_val;
+  const SourceT src[1]{SourceT{expected_val}};
 
   int s2b_out[1]{};
   int b2s_out[1]{};
@@ -767,7 +848,7 @@ __global__ void single_item_exchange_mutable_source_kernel(
 
   if constexpr (!WarpTimeSlicing)
   {
-    construct_from_mutable_source ws2b_ctor_out[1]{};
+    CtorOutputT ws2b_ctor_out[1]{};
     exchange.WarpStripedToBlocked(src, ws2b_ctor_out);
     d_ws2b_ctor[tid] = ws2b_ctor_out[0].value;
   }
@@ -775,37 +856,63 @@ __global__ void single_item_exchange_mutable_source_kernel(
   {
     d_ws2b_ctor[tid] = ws2b_out[0];
   }
+
+  if constexpr (TestSameType)
+  {
+    SourceT same_s2b[1]{SourceT{0}};
+    SourceT same_b2s[1]{SourceT{0}};
+    SourceT same_b2ws[1]{SourceT{0}};
+    SourceT same_ws2b[1]{SourceT{0}};
+    exchange.StripedToBlocked(src, same_s2b);
+    exchange.BlockedToStriped(src, same_b2s);
+    exchange.BlockedToWarpStriped(src, same_b2ws);
+    exchange.WarpStripedToBlocked(src, same_ws2b);
+    d_same[tid] = (same_s2b[0].value == expected_val && same_b2s[0].value == expected_val
+                   && same_b2ws[0].value == expected_val && same_ws2b[0].value == expected_val)
+                  ? 1
+                  : 0;
+  }
+  else
+  {
+    d_same[tid] = 1;
+  }
 }
 
-template <bool WarpTimeSlicing>
-void test_single_item_exchange_mutable_source()
+template <typename SourceT, typename CtorOutputT, bool WarpTimeSlicing, bool TestSameType = true>
+void test_single_item_exchange_source()
 {
   constexpr int block_threads = 128;
 
   c2h::device_vector<int> d_in(block_threads);
   c2h::gen(C2H_SEED(2), d_in);
 
+  c2h::device_vector<int> d_expected(block_threads, 0);
   c2h::device_vector<int> d_s2b(block_threads, 0);
   c2h::device_vector<int> d_b2s(block_threads, 0);
   c2h::device_vector<int> d_b2ws(block_threads, 0);
   c2h::device_vector<int> d_ws2b(block_threads, 0);
   c2h::device_vector<int> d_ws2b_ctor(block_threads, 0);
+  c2h::device_vector<int> d_same(block_threads, 0);
 
-  single_item_exchange_mutable_source_kernel<block_threads, WarpTimeSlicing><<<1, block_threads>>>(
-    thrust::raw_pointer_cast(d_in.data()),
-    thrust::raw_pointer_cast(d_s2b.data()),
-    thrust::raw_pointer_cast(d_b2s.data()),
-    thrust::raw_pointer_cast(d_b2ws.data()),
-    thrust::raw_pointer_cast(d_ws2b.data()),
-    thrust::raw_pointer_cast(d_ws2b_ctor.data()));
+  single_item_exchange_source_kernel<SourceT, CtorOutputT, block_threads, WarpTimeSlicing, TestSameType>
+    <<<1, block_threads>>>(
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_expected.data()),
+      thrust::raw_pointer_cast(d_s2b.data()),
+      thrust::raw_pointer_cast(d_b2s.data()),
+      thrust::raw_pointer_cast(d_b2ws.data()),
+      thrust::raw_pointer_cast(d_ws2b.data()),
+      thrust::raw_pointer_cast(d_ws2b_ctor.data()),
+      thrust::raw_pointer_cast(d_same.data()));
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  REQUIRE(d_s2b == d_in);
-  REQUIRE(d_b2s == d_in);
-  REQUIRE(d_b2ws == d_in);
-  REQUIRE(d_ws2b == d_in);
-  REQUIRE(d_ws2b_ctor == d_in);
+  REQUIRE(d_s2b == d_expected);
+  REQUIRE(d_b2s == d_expected);
+  REQUIRE(d_b2ws == d_expected);
+  REQUIRE(d_ws2b == d_expected);
+  REQUIRE(d_ws2b_ctor == d_expected);
+  REQUIRE(d_same == c2h::device_vector<int>(block_threads, 1));
 }
 
 CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, and cross-type outputs",
@@ -817,13 +924,39 @@ CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, an
     !::cuda::std::is_same_v<typename cub::BlockExchange<int, 128, 1>::TempStorage, cub::Uninitialized<cub::NullType>>);
   STATIC_REQUIRE(
     sizeof(typename cub::BlockExchange<int, 128, 1>::TempStorage) > sizeof(cub::Uninitialized<cub::NullType>));
+  STATIC_REQUIRE(::cuda::is_trivially_copyable_v<non_copy_ctor_trivially_copyable_source>);
+  STATIC_REQUIRE(!::cuda::std::is_copy_constructible_v<non_copy_ctor_trivially_copyable_source>);
+  STATIC_REQUIRE(::cuda::is_trivially_copyable_v<non_default_non_copy_ctor_trivially_copyable_source>);
+  STATIC_REQUIRE(!::cuda::std::is_copy_constructible_v<non_default_non_copy_ctor_trivially_copyable_source>);
+  STATIC_REQUIRE(!::cuda::std::is_default_constructible_v<non_default_non_copy_ctor_trivially_copyable_source>);
 
   test_single_item_exchange_transpose<false>();
   test_single_item_exchange_transpose<true>();
   test_single_item_exchange_conversion_semantics<false>();
   test_single_item_exchange_conversion_semantics<true>();
-  test_single_item_exchange_mutable_source<false>();
-  test_single_item_exchange_mutable_source<true>();
+  test_single_item_exchange_source<mutable_conversion_source,
+                                   construct_from_mutable_source<mutable_conversion_source>,
+                                   false>();
+  test_single_item_exchange_source<mutable_conversion_source,
+                                   construct_from_mutable_source<mutable_conversion_source>,
+                                   true>();
+  test_single_item_exchange_source<dual_conversion_source, construct_from_dual_source<dual_conversion_source>, false>();
+  test_single_item_exchange_source<dual_conversion_source, construct_from_dual_source<dual_conversion_source>, true>();
+  test_single_item_exchange_source<non_copy_ctor_trivially_copyable_source,
+                                   construct_from_dual_source<non_copy_ctor_trivially_copyable_source>,
+                                   false,
+                                   !_CCCL_CUDA_COMPILER(NVHPC)>();
+  test_single_item_exchange_source<non_copy_ctor_trivially_copyable_source,
+                                   construct_from_dual_source<non_copy_ctor_trivially_copyable_source>,
+                                   true>();
+#  if !_CCCL_CUDA_COMPILER(NVHPC)
+  test_single_item_exchange_source<non_default_non_copy_ctor_trivially_copyable_source,
+                                   construct_from_dual_source<non_default_non_copy_ctor_trivially_copyable_source>,
+                                   false>();
+  test_single_item_exchange_source<non_default_non_copy_ctor_trivially_copyable_source,
+                                   construct_from_dual_source<non_default_non_copy_ctor_trivially_copyable_source>,
+                                   true>();
+#  endif // !_CCCL_CUDA_COMPILER(NVHPC)
   test_single_item_warp_striped_aliased_non_trivial();
 }
 #endif // TEST_TYPES == 0

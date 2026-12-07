@@ -32,6 +32,8 @@
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_assignable.h>
 #include <cuda/std/__type_traits/is_constructible.h>
+#include <cuda/std/__type_traits/is_copy_constructible.h>
+#include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
@@ -814,17 +816,48 @@ private:
     }
   }
 
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static constexpr bool CanStageMutableSingleItem()
+  {
+    return ::cuda::std::is_copy_constructible_v<T>
+        || (::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, const T&>)
+        || ::cuda::is_trivially_copyable_v<T>;
+  }
+
+  template <typename Fn>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void WithMutableSingleItem(const T& input_item, Fn fn)
+  {
+    if constexpr (::cuda::std::is_copy_constructible_v<T>)
+    {
+      T mutable_item(input_item);
+      fn(mutable_item);
+    }
+    else if constexpr (::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, const T&>)
+    {
+      T mutable_item;
+      mutable_item = input_item;
+      fn(mutable_item);
+    }
+    else
+    {
+      Uninitialized<T> mutable_storage;
+      _CUB::detail::uninitialized_copy_single(&mutable_storage.Alias(), input_item);
+      fn(mutable_storage.Alias());
+    }
+  }
+
   template <typename OutputT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void AssignSingleItem(const T& input_item, OutputT& output_item)
   {
-    if constexpr (::cuda::std::is_assignable_v<OutputT&, const T&>)
+    if constexpr ((::cuda::std::is_same_v<T, OutputT> || !CanStageMutableSingleItem())
+                  && ::cuda::std::is_assignable_v<OutputT&, const T&>)
     {
       output_item = input_item;
     }
     else
     {
-      T mutable_item(input_item);
-      output_item = mutable_item;
+      WithMutableSingleItem(input_item, [&](T& mutable_item) {
+        output_item = mutable_item;
+      });
     }
   }
 
@@ -840,14 +873,15 @@ private:
         ? ::cuda::std::is_assignable_v<OutputT&, const T&>
         : ::cuda::std::is_constructible_v<OutputT, const T&>;
 #endif // !_CCCL_CUDA_COMPILER(NVHPC)
-    if constexpr (accepts_const)
+    if constexpr ((::cuda::std::is_same_v<T, OutputT> || !CanStageMutableSingleItem()) && accepts_const)
     {
       _CUB::detail::uninitialized_copy_single(output_items, input_item);
     }
     else
     {
-      T mutable_item(input_item);
-      _CUB::detail::uninitialized_copy_single(output_items, mutable_item);
+      WithMutableSingleItem(input_item, [&](T& mutable_item) {
+        _CUB::detail::uninitialized_copy_single(output_items, mutable_item);
+      });
     }
   }
 
