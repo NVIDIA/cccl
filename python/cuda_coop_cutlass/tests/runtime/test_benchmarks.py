@@ -124,6 +124,39 @@ def test_run_case_rejects_unaddressable_grids(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="exceed 2\\^31 - 1 elements"):
         runner.run_case(state, case, SimpleNamespace(), tmp_path)
 
+    rld_case = cases.BenchmarkCase(
+        "block128_run_length_decode_into_int32_i16",
+        "run_length_decode_into",
+        items=16,
+    )
+    rld_blocks = 2**19
+    assert rld_blocks * rld_case.threads * rld_case.items <= 2**31 - 1
+    assert 2 * rld_blocks * rld_case.threads * rld_case.items > 2**31 - 1
+    rld_state = SimpleNamespace(
+        get_int64=lambda axis: {"Blocks": rld_blocks, "Launches": 1}[axis]
+    )
+    with pytest.raises(ValueError, match="exceed 2\\^31 - 1 elements"):
+        runner.run_case(rld_state, rld_case, SimpleNamespace(), tmp_path)
+
+
+def test_runner_cli_and_header_root_resolution(monkeypatch, tmp_path):
+    """Forward NVBench's --list flag and honor CUDA_COOP_CUTLASS_CCCL_ROOT."""
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    runner = importlib.import_module("run")
+    kernels = importlib.import_module("_kernels")
+
+    parser = runner._build_parser()
+    args, nvbench_args = parser.parse_known_args(["--list"])
+    assert not args.list_cases
+    assert nvbench_args == ["--list"]
+    args, nvbench_args = parser.parse_known_args(["--list-cases"])
+    assert args.list_cases
+    assert nvbench_args == []
+
+    override = tmp_path / "custom-cccl"
+    monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(override))
+    assert kernels._resolve_cccl_root() == override
+
 
 @pytest.mark.parametrize("raise_failure", (True, False))
 def test_release_all_attempts_every_release(monkeypatch, raise_failure):

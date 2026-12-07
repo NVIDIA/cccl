@@ -36,7 +36,10 @@ def run_case(state, case, args, artifacts):
             "Blocks must be in [1, 2^20]; Launches must be 1 or 16"
         )
     # Both providers index elements with 32-bit signed integers.
-    if blocks * case.threads * case.items > 2**31 - 1:
+    elements_per_block = case.threads * case.items
+    if case.operation == "run_length_decode_into":
+        elements_per_block *= 2
+    if blocks * elements_per_block > 2**31 - 1:
         raise ValueError(
             f"{case.name}: {blocks} blocks exceed 2^31 - 1 elements"
         )
@@ -45,6 +48,14 @@ def run_case(state, case, args, artifacts):
         raise RuntimeError("Current CUDA context differs from NVBench's device")
     stream = driver.CUstream(state.get_stream().addressof())
     inputs, expected = make_arrays(case, blocks)
+    if any(
+        array.size > 2**31 - 1
+        for group in (inputs, expected)
+        for array in group.values()
+    ):
+        raise ValueError(
+            f"{case.name}: {blocks} blocks exceed 2^31 - 1 elements"
+        )
     allocations = []
     graphs = []
     kernel = None
@@ -233,8 +244,10 @@ def _release_all(releases, raise_failure):
         raise failure
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, add_help=False)
+def _build_parser():
+    parser = argparse.ArgumentParser(
+        description=__doc__, add_help=False, allow_abbrev=False
+    )
     parser.add_argument(
         "--provider", choices=("cub", "cutlass"), default="cutlass"
     )
@@ -252,6 +265,11 @@ def main():
     parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--list-cases", action="store_true")
     parser.add_argument("--runner-help", action="help")
+    return parser
+
+
+def main():
+    parser = _build_parser()
     args, nvbench_args = parser.parse_known_args()
     cases = all_cases()
     if args.case:
@@ -343,7 +361,15 @@ def main():
             raise RuntimeError("Benchmark states failed:\n" + "\n".join(errors))
         listing = any(
             flag in nvbench_args
-            for flag in ("--help", "-h", "--list", "-l", "--list-benches")
+            for flag in (
+                "--help",
+                "-h",
+                "--help-axis",
+                "--help-axes",
+                "--list",
+                "-l",
+                "--version",
+            )
         )
         if not results and not listing:
             raise RuntimeError("NVBench executed no benchmark states")

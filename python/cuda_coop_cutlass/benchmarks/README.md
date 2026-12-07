@@ -63,11 +63,11 @@ python python/cuda_coop_cutlass/benchmarks/run.py --list-cases
 Run a bounded measurement for each provider on your reserved device:
 
 ```bash
-python python/cuda_coop_cutlass/benchmarks/run.py --provider cutlass \
+python python/cuda_coop_cutlass/benchmarks/run.py -d 0 --provider cutlass \
   --axis Blocks=1 --axis Launches=1 --min-samples 1 --min-time 0.01 \
   --timeout 5 --jsonbin cutlass.json --md cutlass.md \
   --artifacts cutlass-artifacts
-python python/cuda_coop_cutlass/benchmarks/run.py --provider cub \
+python python/cuda_coop_cutlass/benchmarks/run.py -d 0 --provider cub \
   --axis Blocks=1 --axis Launches=1 --min-samples 1 --min-time 0.01 \
   --timeout 5 --jsonbin cub.json --md cub.md --artifacts cub-artifacts
 ```
