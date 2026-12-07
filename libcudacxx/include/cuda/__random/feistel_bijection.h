@@ -52,6 +52,31 @@ class __feistel_bijection
       , __L_mask_{(uint64_t{1} << __L_bits_) - 1}
   {}
 
+protected:
+  //! @brief Leaves the keys for the caller to set with @c __init_keys.
+  _CCCL_HOST_DEVICE_API constexpr explicit __feistel_bijection(uint64_t __num_elements) noexcept
+      : __feistel_bijection(
+          static_cast<uint64_t>(
+            (::cuda::std::max) (8,
+                                ::cuda::std::bit_width(
+                                  (::cuda::std::max) (static_cast<uint64_t>(1), __num_elements) - 1))),
+          __from_total_bits_tag{})
+  {}
+
+  template <template <class> class _Dist, class _RNG>
+  _CCCL_HOST_DEVICE_API void __init_keys(_RNG& __gen)
+  {
+    // NOLINTNEXTLINE(misc-const-correctness)
+    _Dist<uint32_t> __dist{0, static_cast<uint32_t>(__L_mask_)};
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (auto& __key : __keys_)
+    {
+      __key = __dist(__gen);
+    }
+    const typename _Dist<uint32_t>::param_type __gate_params{0, 1};
+    __gate_ = __dist(__gen, __gate_params);
+  }
+
 public:
   using index_type = uint64_t;
 
@@ -59,24 +84,12 @@ public:
 
   template <class _RNG>
   _CCCL_HOST_DEVICE_API __feistel_bijection(uint64_t __num_elements, _RNG&& __gen)
-      : __feistel_bijection(
-          static_cast<uint64_t>(
-            (::cuda::std::max) (8,
-                                ::cuda::std::bit_width(
-                                  (::cuda::std::max) (static_cast<uint64_t>(1), __num_elements) - 1))),
-          __from_total_bits_tag{})
+      : __feistel_bijection(__num_elements)
   {
-    // NOLINTNEXTLINE(misc-const-correctness)
-    ::cuda::std::uniform_int_distribution<uint32_t> __dist{0, static_cast<uint32_t>(__L_mask_)};
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (auto& __key : __keys_)
-    {
-      __key = __dist(__gen);
-    }
-    const ::cuda::std::uniform_int_distribution<uint32_t>::param_type __gate_params{0, 1};
-    __gate_ = __dist(__gen, __gate_params);
+    __init_keys<::cuda::std::uniform_int_distribution>(__gen);
   }
 
+  //! @brief The size of the domain. Wraps to 0 for 2^64.
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
   {
     // Zero denotes the full 64-bit domain, whose cardinality is not representable.
