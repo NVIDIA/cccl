@@ -61,10 +61,6 @@ if ($env:GITHUB_ACTIONS) {
 if ($TRACE_COMPILES) {
     # Replaces sccache, which does not cache a compile that writes a trace.
     $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
-    # The trace paths name the toolchain, as they do in the Linux containers.
-    if (-not $env:CCCL_BUILD_INFIX) {
-        $env:CCCL_BUILD_INFIX = $env:DEVCONTAINER_NAME
-    }
 }
 
 if (-not $env:CCCL_BUILD_INFIX) {
