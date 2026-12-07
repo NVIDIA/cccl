@@ -250,7 +250,9 @@
       worst, independent of the seed.  Accuracy: 47 bits (cbrt was 45:
       its fp32mp2 Halley step rounded a 2^-22 correction through the
       1-ulp rcp.approx; rcbrt was 46).  The 2^n scaling is exact; the
-      sign is restored at the end.
+      sign is restored at the end.  A subnormal high limb is scaled on
+      its bits, so the result is the same where subnormal operands are
+      treated as zero (--use_fast_math, DAZ).
 
     sinh(x), cosh(x), tanh(x) for fp32mp2:
       On the reduction and tables of exp and expm1: |x| is reduced to a
