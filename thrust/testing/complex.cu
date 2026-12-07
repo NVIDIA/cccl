@@ -453,6 +453,10 @@ TEMPLATE_LIST_TEST_CASE("ComplexBasicArithmetic", "[complex]", FloatingPointType
   require_almost_equal(thrust::polar(data[0], data[1]), std::polar(data[0], data[1]));
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::polar(data[0], data[1]))>);
 
+  // theta defaults to zero
+  CHECK(thrust::polar(data[0]) == thrust::complex<T>(data[0], T(0)));
+  STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::polar(data[0]))>);
+
   // random_samples does not seem to produce infinities so proj(z) == z
   CHECK(thrust::proj(a) == a);
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::proj(a))>);

@@ -506,7 +506,7 @@ _CCCL_HOST_DEVICE_API complex<T> conj(const complex<T>& z);
  *     .. versionadded:: 2.2.0
  *  \endverbatim
  */
-template <typename T0, typename T1>
+template <typename T0, typename T1 = T0>
 _CCCL_HOST_DEVICE_API complex<::cuda::std::common_type_t<T0, T1>> polar(const T0& m, const T1& theta = T1());
 
 /*! Returns the projection of a \p complex on the Riemann sphere.
