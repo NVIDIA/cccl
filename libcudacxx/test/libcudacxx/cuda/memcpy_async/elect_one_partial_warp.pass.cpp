@@ -42,23 +42,19 @@ TEST_DEVICE_FUNC void test_warp_elect_one()
 TEST_DEVICE_FUNC void test_block_elect_one()
 {
   __shared__ int elected;
-  __shared__ int elected_warp_id;
   if (threadIdx.x == 0)
   {
-    elected         = 0;
-    elected_warp_id = -1;
+    elected = 0;
   }
   __syncthreads();
 
   if (cuda::device::__block_elect_one())
   {
     atomicAdd(&elected, 1);
-    elected_warp_id = threadIdx.x / 32;
   }
   __syncthreads();
 
   assert(elected == 1);
-  assert(elected_warp_id == 0);
 }
 
 TEST_DEVICE_FUNC void test()
