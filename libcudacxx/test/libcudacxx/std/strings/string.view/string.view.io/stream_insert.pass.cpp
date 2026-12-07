@@ -56,7 +56,45 @@ void test_with_default_type_traits()
     out.width(12);
     out << sv;
     assert(out.good());
+    assert(out.width() == 0);
     assert(out.str() == TEST_STRLIT(CharT, "   some text"));
+  }
+
+  // 3. test left adjusted write with a fill character
+  {
+    OS out{};
+    SV sv{str};
+
+    out.width(12);
+    out.fill(CharT('*'));
+    out.setf(std::ios_base::left, std::ios_base::adjustfield);
+    out << sv;
+    assert(out.good());
+    assert(out.width() == 0);
+    assert(out.str() == TEST_STRLIT(CharT, "some text***"));
+  }
+
+  // 4. test write with a width that is smaller than the string
+  {
+    OS out{};
+    SV sv{str};
+
+    out.width(4);
+    out << sv << sv;
+    assert(out.good());
+    assert(out.width() == 0);
+    assert(out.str() == TEST_STRLIT(CharT, "some textsome text"));
+  }
+
+  // 5. test write to a stream that is not good
+  {
+    OS out{};
+    SV sv{str};
+
+    out.setstate(std::ios_base::failbit);
+    out << sv;
+    assert(out.fail());
+    assert(out.str().empty());
   }
 }
 
@@ -118,7 +156,45 @@ void test_with_custom_type_traits()
     out.width(12);
     out << sv;
     assert(out.good());
+    assert(out.width() == 0);
     assert(out.str() == TEST_STRLIT(CharT, "   some text"));
+  }
+
+  // 3. test left adjusted write with a fill character
+  {
+    OS out{};
+    SV sv{str};
+
+    out.width(12);
+    out.fill(CharT('*'));
+    out.setf(std::ios_base::left, std::ios_base::adjustfield);
+    out << sv;
+    assert(out.good());
+    assert(out.width() == 0);
+    assert(out.str() == TEST_STRLIT(CharT, "some text***"));
+  }
+
+  // 4. test write with a width that is smaller than the string
+  {
+    OS out{};
+    SV sv{str};
+
+    out.width(4);
+    out << sv << sv;
+    assert(out.good());
+    assert(out.width() == 0);
+    assert(out.str() == TEST_STRLIT(CharT, "some textsome text"));
+  }
+
+  // 5. test write to a stream that is not good
+  {
+    OS out{};
+    SV sv{str};
+
+    out.setstate(std::ios_base::failbit);
+    out << sv;
+    assert(out.fail());
+    assert(out.str().empty());
   }
 }
 

@@ -868,27 +868,55 @@ basic_string_view(::std::basic_string_view<_CharT, _Traits>) -> basic_string_vie
 // operator <<
 
 #if _CCCL_HOSTED()
+// Formatted output as specified by [string.view.io]. This only uses members of the stream, so it works with every
+// header that defines std::basic_ostream and neither needs std::basic_string_view nor std::basic_string. All names are
+// looked up through `__os`, because <iosfwd> only declares std::basic_ostream and std::ios_base.
+template <class _CharT, class _Traits>
+_CCCL_HOST_API ::std::basic_ostream<_CharT, _Traits>&
+__ostream_insert_string_view(::std::basic_ostream<_CharT, _Traits>& __os, const _CharT* __data, size_t __size)
+{
+  const typename ::std::basic_ostream<_CharT, _Traits>::sentry __sentry{__os};
+  if (__sentry)
+  {
+    const auto __width   = __os.width();
+    const auto __count   = static_cast<decltype(__width)>(__size);
+    const auto __padding = __width > __count ? __width - __count : 0;
+    const bool __left    = (__os.flags() & __os.adjustfield) == __os.left;
+    const auto __fill    = __os.fill();
+    auto* const __buf    = __os.rdbuf();
+
+    bool __good = true;
+    for (auto __i = __padding; !__left && __good && __i > 0; --__i)
+    {
+      __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
+    }
+    __good = __good && __buf->sputn(__data, __count) == __count;
+    for (auto __i = __padding; __left && __good && __i > 0; --__i)
+    {
+      __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
+    }
+
+    __os.width(0);
+    if (!__good)
+    {
+      __os.setstate(__os.badbit);
+    }
+  }
+  return __os;
+}
+
 template <class _CharT>
 _CCCL_HOST_API ::std::basic_ostream<_CharT>&
 operator<<(::std::basic_ostream<_CharT>& __os, basic_string_view<_CharT> __str)
 {
-#  if __cpp_lib_string_view >= 201606L
-  return __os << ::std::basic_string_view<_CharT, ::std::char_traits<_CharT>>{__str};
-#  else // ^^^ __cpp_lib_string_view >= 201606L ^^^ / vvv __cpp_lib_string_view < 201606L vvv
-  return __os
-      << ::std::basic_string<_CharT, ::std::char_traits<_CharT>, ::std::allocator<_CharT>>{__str.data(), __str.size()};
-#  endif // ^^^ __cpp_lib_string_view < 201606L ^^^
+  return ::cuda::std::__ostream_insert_string_view(__os, __str.data(), __str.size());
 }
 
 template <class _CharT, class _Traits>
 _CCCL_HOST_API ::std::basic_ostream<_CharT, _Traits>&
 operator<<(::std::basic_ostream<_CharT, _Traits>& __os, basic_string_view<_CharT, _Traits> __str)
 {
-#  if __cpp_lib_string_view >= 201606L
-  return __os << ::std::basic_string_view<_CharT, _Traits>{__str};
-#  else // ^^^ __cpp_lib_string_view >= 201606L ^^^ / vvv __cpp_lib_string_view < 201606L vvv
-  return __os << ::std::basic_string<_CharT, _Traits, ::std::allocator<_CharT>>{__str.data(), __str.size()};
-#  endif // ^^^ __cpp_lib_string_view < 201606L ^^^
+  return ::cuda::std::__ostream_insert_string_view(__os, __str.data(), __str.size());
 }
 #endif // _CCCL_HOSTED()
 
