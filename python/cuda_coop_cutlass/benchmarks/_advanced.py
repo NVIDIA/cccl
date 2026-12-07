@@ -132,8 +132,8 @@ def make_arrays(case, blocks):
             expected["output"] = decoded.reshape(-1)
             expected["output_aux"] = np.full(blocks, 2 * tile, np.int32)
     elif operation in ("adjacent_difference", "discontinuity"):
-        values = np.tile(local // 3, (blocks, 1)) % 11
-        values += np.arange(blocks, dtype=np.int32)[:, None]
+        block_offsets = np.arange(blocks, dtype=np.int32)[:, None]
+        values = ((local + block_offsets) // 3) % 11 + block_offsets
         inputs["input"] = values.reshape(-1).copy()
         if operation == "adjacent_difference":
             output = values.copy()

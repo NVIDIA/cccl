@@ -61,6 +61,8 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
     if not source["correct"]:
         raise ValueError("The source kernel for this case failed qualification")
     metadata = source["kernel"].copy()
+    if "replay_of" in metadata:
+        raise ValueError("Replay requires a source-qualified bundle")
     expected = {
         "case": asdict(case),
         "provider": provider,
@@ -77,10 +79,12 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
     abi = metadata.get("abi", [])
     if not abi or len(set(abi)) != len(abi) or not set(abi) <= set(names):
         raise ValueError("Source kernel ABI is not a unique pointer subset")
+    if provider == "cub" and abi != names:
+        raise ValueError("CUB kernel ABI must match the native signature")
     layout = metadata.get("parameter_layout")
     if layout is None:
         # Older native bundles have the same declared extern-C signature.
-        if provider != "cub" or abi != names:
+        if provider != "cub":
             raise ValueError("Source kernel has no captured parameter layout")
     else:
         if len(layout) != len(abi):

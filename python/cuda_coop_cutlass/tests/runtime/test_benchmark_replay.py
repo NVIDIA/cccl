@@ -82,7 +82,16 @@ def test_qualified_replay_uses_cubin(monkeypatch, tmp_path, replay_bundle):
 
 
 @pytest.mark.parametrize(
-    "damage", ("cubin", "architecture", "case", "abi", "layout")
+    "damage",
+    (
+        "cubin",
+        "architecture",
+        "case",
+        "abi",
+        "cub_abi",
+        "layout",
+        "replay_bundle",
+    ),
 )
 def test_replay_rejects_mismatched_source(tmp_path, replay_bundle, damage):
     runner, state, case, args, receipt = replay_bundle
@@ -101,6 +110,26 @@ def test_replay_rejects_mismatched_source(tmp_path, replay_bundle, damage):
             source["kernel"]["case"]["items"] += 1
         elif damage == "abi":
             source["kernel"]["abi"] = ["input", "input"]
+        elif damage == "cub_abi":
+            swapped = ["input_aux", "input", "output", "output_aux"]
+            source["kernel"]["abi"] = swapped
+            source["kernel"]["parameter_layout"] = [
+                {
+                    "index": index,
+                    "offset": 8 * index,
+                    "size": 8,
+                    "binding": name,
+                }
+                for index, name in enumerate(swapped)
+            ]
+            (directory / "kernel.json").write_text(
+                json.dumps(source["kernel"], indent=2) + "\n"
+            )
+        elif damage == "replay_bundle":
+            source["kernel"]["replay_of"] = {"qualification": "prior"}
+            (directory / "kernel.json").write_text(
+                json.dumps(source["kernel"], indent=2) + "\n"
+            )
         else:
             source["kernel"]["parameter_layout"][0]["size"] = 4
         (args.compiled_kernels / "qualification.json").write_text(
@@ -110,7 +139,9 @@ def test_replay_rejects_mismatched_source(tmp_path, replay_bundle, damage):
             "architecture": "No qualified cub source kernel",
             "case": "metadata does not match",
             "abi": "unique pointer subset",
+            "cub_abi": "CUB kernel ABI must match",
             "layout": "not a pointer ABI",
+            "replay_bundle": "requires a source-qualified bundle",
         }[damage]
     with pytest.raises(ValueError, match=match):
         runner.run_case(state, case, args, tmp_path / "rejected")

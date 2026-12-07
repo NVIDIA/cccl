@@ -141,12 +141,12 @@ def make_arrays(case, blocks):
 
         return advanced_arrays(case, blocks)
     size = blocks * case.threads * case.items
-    source = ((np.arange(size, dtype=np.int64) * 13 + 5) % 17 - 8).astype(
-        case.dtype
-    )
     group_size = case.group_size
     tile = group_size * case.items
     groups = blocks * case.groups_per_block
+    indices = np.arange(size, dtype=np.int64)
+    group_shift = (indices // tile) % 29
+    source = ((indices * 13 + 5) % 17 - 8 + group_shift).astype(case.dtype)
     values = source.reshape(groups, tile)
     aux = np.zeros(1, dtype=np.int32)
     out_aux = np.zeros(1, dtype=np.int32)
