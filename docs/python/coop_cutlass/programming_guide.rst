@@ -111,10 +111,12 @@ Where a tensor keeps its values decides how a primitive reaches them:
      - :func:`~cuda.coop.cutlass.load` and
        :func:`~cuda.coop.cutlass.store`
    * - A CuTe register tensor, made with ``cute.make_rmem_tensor``
-     - :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` and
+     - The tensor itself, passed where the primitive reads a payload, and
+       :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` and
        :meth:`~cuda.coop.cutlass.ThreadData.to_register_tensor`
    * - A ``TensorSSA``, such as the result of ``tensor.load()``
-     - :meth:`~cuda.coop.cutlass.ThreadData.from_vector` and
+     - The value itself, passed where the primitive reads a payload, and
+       :meth:`~cuda.coop.cutlass.ThreadData.from_vector` and
        :meth:`~cuda.coop.cutlass.ThreadData.to_tensor_ssa`
 
 ``load`` takes its source, and ``store`` its destination, as a CuTe pointer

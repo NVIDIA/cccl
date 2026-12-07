@@ -22,7 +22,7 @@ from ._thread_data import (
     CutlassTensorSSASample,
     ThreadData,
 )
-from ._typing import BlockGroup, ReadableThreadDataLike
+from ._typing import BlockGroup
 
 _Sample: TypeAlias = (
     int
@@ -38,10 +38,9 @@ _Sample: TypeAlias = (
     | Uint64
 )
 
+_SampleT = TypeVar("_SampleT", bound=_Sample)
 _Samples: TypeAlias = (
-    ReadableThreadDataLike[_Sample]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
+    ThreadData[_SampleT] | CutlassTensorSample | CutlassTensorSSASample
 )
 
 _Counter = TypeVar("_Counter", Int32, Uint32, Int64, Uint64)
@@ -49,7 +48,7 @@ _Counter = TypeVar("_Counter", Int32, Uint32, Int64, Uint64)
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -61,7 +60,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -75,7 +74,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -87,7 +86,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -99,7 +98,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -111,7 +110,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,

@@ -82,7 +82,7 @@ item of a lane's payload.
 # Implementation notes.
 #
 # Validate Reduce calls for CuTe kernels and adapt register payloads.
-# Convert readable payloads, register tensors, and TensorSSA values to
+# ``_as_payload`` converts register tensors and TensorSSA values to
 # ThreadData. The planner selects CUB block or warp reductions and records
 # root-only results and the scratch allocation policy.
 
@@ -97,7 +97,6 @@ from cuda.coop.cutlass._planning import ArgumentBinding
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     ReduceAlgorithm,
     ReduceOperator,
     ValidItems,
@@ -110,7 +109,8 @@ from ._temp_storage import TempStorage
 from ._thread_data import (
     CutlassTensorSample,
     CutlassTensorSSASample,
-    _coerce_thread_payload,
+    ThreadData,
+    _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
 from ._typing import BlockGroup, WarpGroup
@@ -172,7 +172,7 @@ def _normalize_algorithm(algorithm):
 
 def reduce(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
+    value: ThreadData[_ItemT]
     | _ItemT
     | CutlassTensorSample
     | CutlassTensorSSASample,
@@ -205,7 +205,7 @@ def reduce(
         inside ``if group.is_member():``. A nonmember lane that enters the
         reduction traps before accessing shared scratch.
         :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` has an example.
-    value : scalar, readable payload, CuTe register tensor or TensorSSA
+    value : scalar, ThreadData, CuTe register tensor or TensorSSA
         One scalar per thread or a payload. Every item of a payload goes
         into the result. A register tensor or ``TensorSSA`` is read as a
         payload. A scalar or an item has one of the ten element types
@@ -321,11 +321,8 @@ def reduce(
     op = normalize_operator(binary_op)
     algorithm = _normalize_algorithm(algorithm)
     valid_binding = _classify_valid_items(valid_items)
-    value = _coerce_thread_payload(
-        value,
-        scope=_SCOPE,
-        primitive_name="reduce",
-        arg_name="value",
+    value = _as_payload(
+        value, primitive="reduce", name="value", allow_scalar=True
     )
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
@@ -347,7 +344,7 @@ def reduce(
 
 def sum(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
+    value: ThreadData[_ItemT]
     | _ItemT
     | CutlassTensorSample
     | CutlassTensorSSASample,

@@ -55,10 +55,10 @@ Terms
    payload
       One thread's items, held in a ``ThreadData``. ``load`` returns a
       payload in each thread, and ``ThreadData(K)`` makes a payload of ``K``
-      items for the kernel to fill. Primitives other than ``load`` and
-      ``store`` also read a CuTe register tensor or a ``TensorSSA`` as a
-      payload. A warp scan takes one scalar per thread in place of a
-      payload. See :ref:`ThreadData <coop-thread-data>`.
+      items for the kernel to fill. Every primitive that reads a payload
+      also reads a CuTe register tensor or a ``TensorSSA`` as one. A warp
+      scan takes one scalar per thread in place of a payload. See
+      :ref:`ThreadData <coop-thread-data>`.
 
    phi
       An operation in a compiler's intermediate representation (IR) that

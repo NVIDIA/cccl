@@ -68,7 +68,7 @@ def check_cutlass_block_surface(source: object, destination: object) -> None:
 def check_cutlass_dynamic_memory_controls(
     signed: Int32, unsigned: Uint32
 ) -> None:
-    """Check CuTe counts, offsets and sentinels, plus scalar Store."""
+    """Check CuTe counts, offsets and sentinels, and Store of each form."""
     block = coop.this_block()
     values = coop.ThreadData(items_per_thread=2, dtype=Float64)
     assert_type(
@@ -89,6 +89,8 @@ def check_cutlass_dynamic_memory_controls(
         None,
     )
     assert_type(coop.store(block, object(), Uint64(1)), None)
+    assert_type(coop.store(block, object(), values.to_register_tensor()), None)
+    assert_type(coop.store(block, object(), values.to_tensor_ssa()), None)
 
 
 def check_cutlass_warp_surface(source: object, destination: object) -> None:

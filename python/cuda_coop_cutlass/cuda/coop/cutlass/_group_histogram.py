@@ -41,10 +41,9 @@ partial tile, fill it with the index of an extra bin, as in
 # Count block-wide integer samples into bins for CuTe kernels.
 #
 # Check the group, bin count, output extent, algorithm, and scratch here.
-# These controls are fixed at compile time. Copy samples into a new
-# ThreadData so read-only payloads and CuTe register tensors or TensorSSA
-# values are accepted. The lowering provider then resolves the dtypes and
-# emits the call.
+# These controls are fixed at compile time. ``_as_payload`` passes a
+# ThreadData through and converts a CuTe register tensor or TensorSSA. The
+# lowering provider then resolves the dtypes and emits the call.
 
 from __future__ import annotations
 
@@ -58,7 +57,7 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import CompilerIntegerLike
 
 from ._temp_storage import TempStorage
-from ._thread_data import _snapshot_readable_payload
+from ._thread_data import ThreadData, _as_payload
 from ._validation import _validate_temp_storage
 
 try:
@@ -71,9 +70,8 @@ from typing import Literal
 from ._thread_data import (
     CutlassTensorSample,
     CutlassTensorSSASample,
-    ThreadData,
 )
-from ._typing import BlockGroup, ReadableThreadDataLike
+from ._typing import BlockGroup
 
 _Counter = TypeVar(
     "_Counter",
@@ -87,7 +85,7 @@ _Counter = TypeVar(
 
 def histogram(
     group: BlockGroup,
-    samples: ReadableThreadDataLike[
+    samples: ThreadData[
         int
         | np.uint8
         | np.int32
@@ -115,7 +113,7 @@ def histogram(
         thread of the block makes the call, on every trip of a loop that
         contains it. Any other group is rejected when the kernel is
         compiled, and so is a block with two or three dimensions.
-    samples : readable payload, CuTe register tensor or TensorSSA
+    samples : ThreadData, CuTe register tensor or TensorSSA
         The bin indices, one in each item of a payload. The element type is
         ``Uint8``, ``Int32``, ``Uint32``, ``Int64`` or ``Uint64``. Another
         type is rejected when the kernel is compiled, and
@@ -241,9 +239,7 @@ def histogram(
     algorithm = normalize_histogram_algorithm(algorithm)
     if temp_storage is not None:
         _validate_temp_storage("histogram", temp_storage)
-    samples = _snapshot_readable_payload(
-        samples, name="samples", primitive="histogram"
-    )
+    samples = _as_payload(samples, primitive="histogram", name="samples")
     from ._compiler._launch import current_kernel_launch_facts
     from ._lowering._histogram import provider_histogram
 

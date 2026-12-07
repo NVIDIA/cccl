@@ -188,9 +188,6 @@ class _ExactScalar(Protocol[_ItemT]):
 ContextualInitialValue: TypeAlias = (
     _ExactScalar[_ItemT] | _ExactScalar[int] | _ExactScalar[float]
 )
-_ReadableItemT_co = TypeVar(
-    "_ReadableItemT_co", bound=NumericScalar, covariant=True
-)
 ScalarValue: TypeAlias = (
     bool | int | float | complex | numpy.number | CompilerScalarLike
 )
@@ -213,25 +210,7 @@ ThreadGroupQueryScalar: TypeAlias = (
 TraceInteger: TypeAlias = int | numpy.integer[Any]
 ValidItems: TypeAlias = IntegerValue
 
-class ReadableThreadDataLike(Protocol[_ReadableItemT_co]):
-    """Describe readable per-thread items with supported numeric types.
-
-    Operations that read a payload accept any object with these attributes.
-    ``ThreadData`` also supports item assignment.
-    """
-
-    @property
-    def items_per_thread(self) -> int: ...
-    @property
-    def dtype(self) -> object | None: ...
-    def __len__(self) -> int:
-        """Return the number of items owned by this thread."""
-
-    def __getitem__(self, index: int, /) -> _ReadableItemT_co:
-        """Return one numeric register value supported by the CUTLASS API."""
-
 __all__ = [
-    "ReadableThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]

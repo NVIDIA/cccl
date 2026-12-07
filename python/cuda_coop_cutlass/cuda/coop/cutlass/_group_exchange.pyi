@@ -27,7 +27,6 @@ from ._typing import (
     BlockGroup,
     ExchangeMode,
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
 )
 
@@ -55,8 +54,10 @@ _FlagScalar: TypeAlias = (
     | Uint32
     | Uint64
 )
-_Ranks: TypeAlias = ReadableThreadDataLike[_RankScalar] | _RegisterPayload
-_Flags: TypeAlias = ReadableThreadDataLike[_FlagScalar] | _RegisterPayload
+_RankT = TypeVar("_RankT", bound=_RankScalar)
+_FlagT = TypeVar("_FlagT", bound=_FlagScalar)
+_Ranks: TypeAlias = ThreadData[_RankT] | _RegisterPayload
+_Flags: TypeAlias = ThreadData[_FlagT] | _RegisterPayload
 _BlockLayoutMode: TypeAlias = (
     ExchangeMode | Literal["warp_striped_to_blocked", "blocked_to_warp_striped"]
 )
@@ -67,7 +68,7 @@ _BlockScatterMode: TypeAlias = Literal[
 @overload
 def exchange(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: _BlockLayoutMode = "striped_to_blocked",
@@ -89,11 +90,11 @@ def exchange(
 @overload
 def exchange(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: _BlockScatterMode,
-    ranks: _Ranks,
+    ranks: _Ranks[_RankT],
     valid_flags: None = None,
     warp_time_slicing: bool = False,
 ) -> ThreadData[_ItemT]: ...
@@ -104,18 +105,18 @@ def exchange(
     /,
     *,
     mode: _BlockScatterMode,
-    ranks: _Ranks,
+    ranks: _Ranks[_RankT],
     valid_flags: None = None,
     warp_time_slicing: bool = False,
 ) -> ThreadData[Any]: ...
 @overload
 def exchange(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: Literal["scatter_to_striped_guarded"],
-    ranks: _Ranks,
+    ranks: _Ranks[_RankT],
     valid_flags: None = None,
     warp_time_slicing: Literal[False] = False,
 ) -> ThreadData[_ItemT]: ...
@@ -126,19 +127,19 @@ def exchange(
     /,
     *,
     mode: Literal["scatter_to_striped_guarded"],
-    ranks: _Ranks,
+    ranks: _Ranks[_RankT],
     valid_flags: None = None,
     warp_time_slicing: Literal[False] = False,
 ) -> ThreadData[Any]: ...
 @overload
 def exchange(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: Literal["scatter_to_striped_flagged"],
-    ranks: _Ranks,
-    valid_flags: _Flags,
+    ranks: _Ranks[_RankT],
+    valid_flags: _Flags[_FlagT],
     warp_time_slicing: Literal[False] = False,
 ) -> ThreadData[_ItemT]: ...
 @overload
@@ -148,14 +149,14 @@ def exchange(
     /,
     *,
     mode: Literal["scatter_to_striped_flagged"],
-    ranks: _Ranks,
-    valid_flags: _Flags,
+    ranks: _Ranks[_RankT],
+    valid_flags: _Flags[_FlagT],
     warp_time_slicing: Literal[False] = False,
 ) -> ThreadData[Any]: ...
 @overload
 def exchange(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: ExchangeMode = "striped_to_blocked",

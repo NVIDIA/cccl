@@ -27,7 +27,6 @@ from ._typing import (
     BlockGroup,
     ContextualInitialValue,
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
 )
 
@@ -55,7 +54,7 @@ _ValidItems: TypeAlias = (
 @overload
 def merge_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     descending: bool = False,
@@ -77,7 +76,7 @@ def merge_sort_keys(
 @overload
 def merge_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     descending: bool = False,
@@ -99,7 +98,7 @@ def merge_sort_keys(
 @overload
 def merge_sort_keys(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     descending: bool = False,
@@ -121,7 +120,7 @@ def merge_sort_keys(
 @overload
 def merge_sort_keys(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     descending: bool = False,
@@ -143,8 +142,8 @@ def merge_sort_keys(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -156,7 +155,7 @@ def merge_sort_pairs(
 def merge_sort_pairs(
     group: BlockGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -167,7 +166,7 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,
@@ -191,8 +190,8 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -204,7 +203,7 @@ def merge_sort_pairs(
 def merge_sort_pairs(
     group: BlockGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -215,7 +214,7 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,
@@ -239,8 +238,8 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -252,7 +251,7 @@ def merge_sort_pairs(
 def merge_sort_pairs(
     group: WarpGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -263,7 +262,7 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,
@@ -287,8 +286,8 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -300,7 +299,7 @@ def merge_sort_pairs(
 def merge_sort_pairs(
     group: WarpGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
@@ -311,7 +310,7 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,

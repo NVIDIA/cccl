@@ -27,7 +27,6 @@ from ._typing import (
     ContextualInitialValue,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 
 _T = TypeVar("_T", bound=NumericScalar)
@@ -36,7 +35,7 @@ _RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 @overload
 def adjacent_difference(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     direction: Literal["left", "right"] = "left",
@@ -60,7 +59,7 @@ def adjacent_difference(
 @overload
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     mode: Literal["heads", "tails"] = "heads",
@@ -82,7 +81,7 @@ def discontinuity(
 @overload
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     mode: Literal["heads_and_tails"],

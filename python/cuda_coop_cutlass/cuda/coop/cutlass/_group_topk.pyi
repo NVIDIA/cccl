@@ -26,7 +26,6 @@ from ._thread_data import (
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 
 _KeyT = TypeVar("_KeyT", bound=NumericScalar)
@@ -53,7 +52,7 @@ _Count: TypeAlias = (
 @overload
 def topk_min_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     k: _Count,
@@ -73,8 +72,8 @@ def topk_min_keys(
 @overload
 def topk_min_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     k: _Count,
@@ -85,7 +84,7 @@ def topk_min_pairs(
 def topk_min_pairs(
     group: BlockGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     k: _Count,
@@ -95,7 +94,7 @@ def topk_min_pairs(
 @overload
 def topk_min_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,
@@ -117,7 +116,7 @@ def topk_min_pairs(
 @overload
 def topk_max_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     k: _Count,
@@ -137,8 +136,8 @@ def topk_max_keys(
 @overload
 def topk_max_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     k: _Count,
@@ -149,7 +148,7 @@ def topk_max_pairs(
 def topk_max_pairs(
     group: BlockGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     k: _Count,
@@ -159,7 +158,7 @@ def topk_max_pairs(
 @overload
 def topk_max_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,

@@ -57,9 +57,6 @@ coop.store(  # expected-error: [call-overload]
 coop.store(  # expected-error: [call-overload]
     warp, object(), values, algorithm="warp_transpose"
 )
-coop.store(  # expected-error: [call-overload]
-    block, object(), values.to_register_tensor()
-)
 
 
 def reject_structural_storage(storage: object) -> None:

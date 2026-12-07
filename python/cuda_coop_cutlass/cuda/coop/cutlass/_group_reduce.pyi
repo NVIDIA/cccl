@@ -16,7 +16,6 @@ from typing_extensions import TypeVar
 
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     ReduceAlgorithm,
     ReduceOperator,
     ValidItems,
@@ -24,7 +23,11 @@ from cuda.coop.cutlass._typing import (
 
 from ._device_operator import DeviceOperator
 from ._temp_storage import TempStorage
-from ._thread_data import CutlassTensorSample, CutlassTensorSSASample
+from ._thread_data import (
+    CutlassTensorSample,
+    CutlassTensorSSASample,
+    ThreadData,
+)
 from ._typing import BlockGroup, WarpGroup
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -61,7 +64,7 @@ _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
 @overload
 def reduce(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     binary_op: _ReduceOperator | None = None,
@@ -87,7 +90,7 @@ def reduce(
 @overload
 def reduce(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     binary_op: _ReduceOperator | None = None,
@@ -139,7 +142,7 @@ def reduce(
 @overload
 def sum(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     valid_items: None = None,
@@ -163,7 +166,7 @@ def sum(
 @overload
 def sum(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     valid_items: None = None,

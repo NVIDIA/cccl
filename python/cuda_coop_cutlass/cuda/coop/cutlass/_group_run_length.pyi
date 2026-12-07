@@ -27,7 +27,6 @@ from ._typing import (
     BlockGroup,
     IntegralScalar,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -37,8 +36,8 @@ _RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 @overload
 def run_length_decode(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT],
-    run_lengths: ReadableThreadDataLike[_LengthT] | _RegisterPayload,
+    run_values: ThreadData[_ItemT],
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     /,
     *,
     decoded_items_per_thread: int,
@@ -49,7 +48,7 @@ def run_length_decode(
 def run_length_decode(
     group: BlockGroup,
     run_values: _RegisterPayload,
-    run_lengths: ReadableThreadDataLike[_LengthT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     /,
     *,
     decoded_items_per_thread: int,
@@ -58,8 +57,8 @@ def run_length_decode(
 ) -> ThreadData[Any]: ...
 def run_length_decode_into(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT] | _RegisterPayload,
-    run_lengths: ReadableThreadDataLike[_LengthT] | _RegisterPayload,
+    run_values: ThreadData[_ItemT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     destination: CutlassTensorSample,
     /,
     *,

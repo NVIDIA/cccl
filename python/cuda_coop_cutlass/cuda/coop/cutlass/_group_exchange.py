@@ -115,7 +115,7 @@ from ._thread_data import (
     CutlassTensorSample,
     CutlassTensorSSASample,
     ThreadData,
-    _coerce_thread_payload,
+    _as_payload,
 )
 from ._thread_group import (
     _require_complete_warp_partition,
@@ -125,7 +125,6 @@ from ._typing import (
     BlockGroup,
     ExchangeMode,
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
 )
 
@@ -158,31 +157,14 @@ def _normalize_exchange_mode(mode, *, group_kind):
 
 
 def _payload(value, *, name):
-    """Adapt a register container and require a per-thread payload.
+    """Require a ThreadData, CuTe register tensor or TensorSSA payload."""
 
-    Calls accept readable ThreadData or a CuTe
-    register tensor or TensorSSA value. Convert these inputs with
-    ``ThreadData.from_payload``.
-    """
-
-    value = _coerce_thread_payload(
-        value,
-        scope=_SCOPE,
-        primitive_name="exchange",
-        arg_name=name,
-    )
-    if not isinstance(value, ThreadData):
-        raise TypeError(
-            f"{_SCOPE}.exchange {name} must be a fixed-size ThreadData"
-        )
-    return value
+    return _as_payload(value, primitive="exchange", name=name)
 
 
 def exchange(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | CutlassTensorSample | CutlassTensorSSASample,
     /,
     *,
     mode: BlockExchangeMode
@@ -190,11 +172,11 @@ def exchange(
     | Literal[
         "scatter_to_striped_guarded", "scatter_to_striped_flagged"
     ] = "striped_to_blocked",
-    ranks: ReadableThreadDataLike[SignedIntegerScalar]
+    ranks: ThreadData[SignedIntegerScalar]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | None = None,
-    valid_flags: ReadableThreadDataLike[IntegralScalar]
+    valid_flags: ThreadData[IntegralScalar]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | None = None,
@@ -216,7 +198,7 @@ def exchange(
         whose items a scatter skips. On a warp or a group of lanes, the
         other groups of the block can skip the call. A warp group needs a
         block whose size is a multiple of 32.
-    value : readable payload, CuTe register tensor or TensorSSA
+    value : ThreadData, CuTe register tensor or TensorSSA
         A payload. A register tensor or ``TensorSSA`` is read as a payload,
         and the result is a ``ThreadData`` that ``to_register_tensor`` or
         ``to_tensor_ssa`` converts back. One scalar per thread is rejected

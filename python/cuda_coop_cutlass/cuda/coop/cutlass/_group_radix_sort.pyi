@@ -38,7 +38,6 @@ from ._thread_data import (
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 
 _IntegerKey: TypeAlias = (
@@ -81,7 +80,7 @@ _PrefixOutput: TypeAlias = ThreadData[np.int32] | ThreadData[Int32]
 @overload
 def radix_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     begin_bit: _BitBound = 0,
@@ -117,8 +116,8 @@ def radix_sort_keys(
 @overload
 def radix_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     begin_bit: _BitBound = 0,
@@ -131,7 +130,7 @@ def radix_sort_pairs(
 def radix_sort_pairs(
     group: BlockGroup,
     keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
+    values: ThreadData[_ValueT],
     /,
     *,
     begin_bit: _BitBound = 0,
@@ -143,7 +142,7 @@ def radix_sort_pairs(
 @overload
 def radix_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     values: _RegisterPayload,
     /,
     *,
@@ -182,7 +181,7 @@ def radix_sort_pairs(
 @overload
 def radix_rank_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_RankKeyT],
+    keys: ThreadData[_RankKeyT],
     /,
     *,
     begin_bit: int = 0,

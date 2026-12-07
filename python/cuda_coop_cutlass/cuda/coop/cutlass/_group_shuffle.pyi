@@ -26,7 +26,6 @@ from ._typing import (
     ArrayShuffleMode,
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
     ScalarShuffleMode,
 )
 
@@ -52,7 +51,7 @@ _Distance: TypeAlias = (
 @overload
 def shuffle(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: ArrayShuffleMode = "down",

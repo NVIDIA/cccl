@@ -45,28 +45,31 @@ def test_load_rejects_oversized_tile_before_allocation(
         coop.load(group, object(), items_per_thread=(1 << 31) // width)
 
 
-@pytest.mark.parametrize("memory_backed", (False, True))
-def test_store_rejects_unusable_payload_before_reading_it(
-    block_launch, memory_backed
-):
-    class Payload:
-        items_per_thread = (1 << 31) // 64
+@pytest.mark.parametrize("kind", ("oversized", "memory", "structural"))
+def test_store_rejects_unusable_payload_before_reading_it(block_launch, kind):
+    class Unread:
+        items_per_thread = 2
         dtype = np.int32
 
         def __len__(self):
-            if memory_backed:
-                pytest.fail("read the length of a memory tensor")
-            return self.items_per_thread
+            pytest.fail("read the length of a rejected payload")
 
         def __getitem__(self, index):
-            pytest.fail("read input before checking the tile size")
+            pytest.fail("read an item of a rejected payload")
 
-    payload = Payload()
-    if memory_backed:
-        payload.memspace = "global"
-        error, message = TypeError, "group-first load for memory tensors"
-    else:
+    if kind == "oversized":
+        # A payload whose items were never allocated: the tile-size check
+        # must reject it before anything reads them.
+        payload = coop.ThreadData.__new__(coop.ThreadData)
+        payload.items_per_thread = (1 << 31) // 64
         error, message = ValueError, "tile size must fit a signed 32-bit"
+    elif kind == "memory":
+        payload = Unread()
+        payload.memspace = "global"
+        error, message = TypeError, "group-first load"
+    else:
+        payload = Unread()
+        error, message = TypeError, "ThreadData.from_values"
     with pytest.raises(error, match=message):
         coop.store(coop.this_block(), object(), payload)
 
@@ -129,9 +132,11 @@ def test_declared_dtype_reaches_the_providers(monkeypatch, block_launch, dtype):
     group = coop.this_block()
     if dtype is None:
         payload = coop.load(group, object(), items_per_thread=1)
+        payload[0] = 1  # The spy provider assigns nothing.
         coop.store(group, object(), payload)
     else:
         payload = coop.load(group, object(), items_per_thread=1, dtype=dtype)
+        payload[0] = 1
         coop.store(group, object(), payload, dtype=dtype)
     assert declared == [dtype, dtype]
 

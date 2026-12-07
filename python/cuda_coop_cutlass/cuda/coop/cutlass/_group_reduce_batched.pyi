@@ -17,7 +17,6 @@ from typing_extensions import TypeVar
 
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
 )
 
@@ -33,7 +32,7 @@ _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 @overload
 def reduce_batched(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     binary_op: _BuiltinReduceOperator | None = None,

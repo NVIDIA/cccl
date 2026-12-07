@@ -109,7 +109,7 @@ The functions take these controls:
 #
 # Adapt radix inputs and preserve public result shapes.
 #
-# Sort accepts scalar or readable/register payloads and returns fresh keys
+# Sort accepts scalar, ThreadData or register payloads and returns fresh keys
 # and optional associated values. Rank returns Int32 positions and can also
 # write a separate bin-prefix payload. All forms require a complete block.
 
@@ -119,7 +119,7 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import CompilerIntegerLike, CompilerScalarLike
 
 from ._temp_storage import TempStorage
-from ._thread_data import ThreadData, _snapshot_readable_payload
+from ._thread_data import ThreadData, _as_payload
 from ._validation import _validate_temp_storage
 
 try:
@@ -135,7 +135,6 @@ from ._thread_data import CutlassTensorSample, CutlassTensorSSASample
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 
 _KeyT = TypeVar(
@@ -173,14 +172,9 @@ def _validate_group(group):
 
 
 def _input(value, name, primitive):
-    """Copy readable payloads and adapt register containers.
+    """Adapt a payload argument; a scalar becomes a one-item payload later."""
 
-    A scalar key or value is adapted as a one-item payload.
-    """
-
-    return _snapshot_readable_payload(
-        value, name=name, primitive=primitive, allow_scalar=True
-    )
+    return _as_payload(value, primitive=primitive, name=name, allow_scalar=True)
 
 
 def _sort(
@@ -248,7 +242,7 @@ def _sort(
 
 def radix_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
+    keys: ThreadData[_KeyT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | _KeyT,
@@ -284,9 +278,7 @@ def radix_sort_keys(
         ``t * items_per_thread + i``.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
-        result is a ``ThreadData``. An object of your own that has
-        ``items_per_thread``, ``dtype``, ``len()`` and integer indexing is
-        read as a payload too. A tensor in global or shared memory is
+        result is a ``ThreadData``. A tensor in global or shared memory is
         rejected when the kernel is compiled, so read it with
         :func:`~cuda.coop.cutlass.load` first. A ``ThreadData`` of one item
         is a payload. For the scalar form, pass ``keys[0]``.
@@ -388,11 +380,11 @@ def radix_sort_keys(
 
 def radix_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
+    keys: ThreadData[_KeyT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | _KeyT,
-    values: ReadableThreadDataLike[_ValueT]
+    values: ThreadData[_ValueT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | _ValueT,
@@ -475,7 +467,7 @@ def radix_sort_pairs(
 
 def radix_rank_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_RankKeyT]
+    keys: ThreadData[_RankKeyT]
     | CutlassTensorSample
     | CutlassTensorSSASample
     | _RankKeyT,

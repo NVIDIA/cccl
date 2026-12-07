@@ -25,10 +25,6 @@ else:
             raise
         numpy = None
 
-from ._validation import (
-    _ReadableThreadDataLike,
-)
-
 BlockLoadStoreAlgorithm: TypeAlias = Literal[
     "direct",
     "striped",
@@ -193,10 +189,7 @@ ValidItems: TypeAlias = IntegerValue
 
 _NumericT = TypeVar("_NumericT", bound=NumericScalar)
 
-ReadableThreadDataLike = _ReadableThreadDataLike
-
 __all__ = [
-    "ReadableThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]

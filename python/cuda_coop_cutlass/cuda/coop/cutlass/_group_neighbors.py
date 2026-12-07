@@ -73,8 +73,8 @@ is compared with it. The two primitives take these controls:
 
 # Implementation notes.
 #
-# Adapt inputs for block adjacent differences and head/tail flags. Copy
-# readable payloads or convert CuTe register inputs before planning.
+# Adapt inputs for block adjacent differences and head/tail flags.
+# ``_as_payload`` converts CuTe register inputs before planning.
 # Adjacent differences retain the value dtype; discontinuity returns Int32
 # flags. Both preserve the input and use separate output storage.
 
@@ -92,13 +92,12 @@ from ._thread_data import (
     CutlassTensorSample,
     CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._typing import (
     BlockGroup,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 from ._validation import _validate_temp_storage
 
@@ -141,9 +140,7 @@ def _neighbors(
     )
     if temp_storage is not None:
         _validate_temp_storage(operation, temp_storage)
-    values = _snapshot_readable_payload(
-        values, name="values", primitive=operation
-    )
+    values = _as_payload(values, primitive=operation, name="values")
     from ._compiler._launch import current_kernel_launch_facts
     from ._lowering._neighbors import provider_neighbors
 
@@ -162,9 +159,7 @@ def _neighbors(
 
 def adjacent_difference(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    values: ThreadData[_T] | CutlassTensorSample | CutlassTensorSSASample,
     /,
     *,
     direction: Literal["left", "right"] = "left",
@@ -293,9 +288,7 @@ def adjacent_difference(
 
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    values: ThreadData[_T] | CutlassTensorSample | CutlassTensorSSASample,
     /,
     *,
     mode: Literal["heads", "tails", "heads_and_tails"] = "heads",

@@ -76,13 +76,12 @@ from ._thread_data import (
     CutlassTensorSample,
     CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._typing import (
     BlockGroup,
     IntegralScalar,
     NumericScalar,
-    ReadableThreadDataLike,
 )
 from ._validation import _validate_temp_storage
 
@@ -119,12 +118,8 @@ def _decode(
         )
     if temp_storage is not None:
         _validate_temp_storage(primitive, temp_storage)
-    values = _snapshot_readable_payload(
-        run_values, name="run_values", primitive=primitive
-    )
-    lengths = _snapshot_readable_payload(
-        run_lengths, name="run_lengths", primitive=primitive
-    )
+    values = _as_payload(run_values, primitive=primitive, name="run_values")
+    lengths = _as_payload(run_lengths, primitive=primitive, name="run_lengths")
     if values.items_per_thread != lengths.items_per_thread:
         raise ValueError(
             f"{primitive} run inputs must have matching items_per_thread"
@@ -148,10 +143,10 @@ def _decode(
 
 def run_length_decode(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT]
+    run_values: ThreadData[_ItemT]
     | CutlassTensorSample
     | CutlassTensorSSASample,
-    run_lengths: ReadableThreadDataLike[_LengthT]
+    run_lengths: ThreadData[_LengthT]
     | CutlassTensorSample
     | CutlassTensorSSASample,
     /,
@@ -295,10 +290,10 @@ def run_length_decode(
 
 def run_length_decode_into(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT]
+    run_values: ThreadData[_ItemT]
     | CutlassTensorSample
     | CutlassTensorSSASample,
-    run_lengths: ReadableThreadDataLike[_LengthT]
+    run_lengths: ThreadData[_LengthT]
     | CutlassTensorSample
     | CutlassTensorSSASample,
     destination: CutlassTensorSample,
