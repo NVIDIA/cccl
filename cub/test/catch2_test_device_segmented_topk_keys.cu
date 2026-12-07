@@ -10,33 +10,38 @@
 
 #include <cub/device/device_batched_topk.cuh>
 #include <cub/device/dispatch/dispatch_batched_topk.cuh> // topk_policy / make_{baseline,cluster}_policy (cluster-cap tuning test)
-#include <cub/util_type.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/util_device.cuh>
 
 #include <thrust/copy.h>
 #include <thrust/count.h>
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/scan.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 #include <thrust/tabulate.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/output_ordering.h>
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tie_break.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/argument>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.output_ordering.h>
+#include <cuda/execution.require.h>
+#include <cuda/execution.tie_break.h>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
-#include <cuda/std/__algorithm/min.h>
-#include <cuda/std/__cmath/signbit.h>
+#include <cuda/std/algorithm>
+#include <cuda/std/cmath>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 
 #include "catch2_test_device_topk_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
+#include <c2h/vector_generators.h>
 #include <catch2/generators/catch_generators.hpp>
 
 struct is_minus_zero
@@ -1086,9 +1091,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
   constexpr auto direction          = cub::detail::topk::select::max;
   using selector = cluster_tuning_selector<4, 0, 0, cluster_test_chunk_bytes, 0, 0, /*bits_per_pass=*/11>;
 
-  constexpr cuda::std::int64_t segment_size        = 4096;
-  static constexpr cuda::std::int64_t static_max_k = 512;
-  constexpr cuda::std::int64_t num_segments        = 2;
+  constexpr cuda::std::int64_t segment_size = 4096;
+  constexpr cuda::std::int64_t static_max_k = 512;
+  constexpr cuda::std::int64_t num_segments = 2;
 
   // Fills the segments with `make_key(i)`, runs the cluster top-k and checks a sorted reference.
   const auto check = [&](cuda::std::int64_t k, auto make_key) {
@@ -1123,8 +1128,7 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
   // large key on rank 0.
   SECTION("stop early in lockstep")
   {
-    const cuda::std::int64_t k =
-      GENERATE(values({cuda::std::int64_t{1}, cuda::std::int64_t{64}, cuda::std::int64_t{512}}));
+    const cuda::std::int64_t k = GENERATE_COPY(values({cuda::std::int64_t{1}, cuda::std::int64_t{64}, static_max_k}));
     CAPTURE(segment_size, k, num_segments);
     check(k, planted_top_keys_op{segment_size, k});
   }

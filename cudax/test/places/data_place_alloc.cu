@@ -20,9 +20,12 @@
 
 #include <cuda/experimental/__places/exec/locality_domain.cuh>
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdio>
 #include <stdexcept>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::places;
 
@@ -190,7 +193,7 @@ void test_locality_domain_ordinal_wrap_rejected()
   cudaStream_t stream;
   cuda_try(cudaStreamCreate(&stream));
 
-  for (int domain_id : {256, -1})
+  for (const int domain_id : {256, -1})
   {
     auto place = data_place::locality_domain(0, domain_id);
 

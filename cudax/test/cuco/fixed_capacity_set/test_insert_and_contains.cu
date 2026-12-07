@@ -1,22 +1,27 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__cccl_config>
 #include <cuda/atomic>
 #include <cuda/buffer>
+#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <testing.cuh>
 
@@ -55,6 +60,26 @@ struct matches_even_membership
   }
 };
 
+// Input `i` finds the stored key `key_scale * i` when `i < num_stored`, and the sentinel otherwise.
+// It reports an insertion only when `num_existing <= i < num_stored`.
+template <class Key>
+struct matches_insert_and_find
+{
+  const Key* found{};
+  const int* inserted{};
+  int num_existing{};
+  int num_stored{};
+  Key sentinel{};
+  int key_scale = 1;
+
+  [[nodiscard]] _CCCL_DEVICE_API bool operator()(int i) const noexcept
+  {
+    const bool stored      = i < num_stored;
+    const Key expected_key = stored ? static_cast<Key>(key_scale * i) : sentinel;
+    return found[i] == expected_key && inserted[i] == static_cast<int>(i >= num_existing && stored);
+  }
+};
+
 // Counts the callbacks per stored key through a non-const call operator. With `stride == 2`, only
 // even keys are counted, at index `key / 2`, so a callback given an odd query key is not counted.
 template <class Key>
@@ -72,6 +97,17 @@ struct record_visit
     {
       cuda::atomic_ref<int, cuda::thread_scope_device>{visits[value / stride]}.fetch_add(1, cuda::memory_order_relaxed);
     }
+  }
+};
+
+template <class Key>
+struct is_below
+{
+  int bound;
+
+  [[nodiscard]] _CCCL_DEVICE_API bool operator()(Key key) const noexcept
+  {
+    return static_cast<int>(key) < bound;
   }
 };
 
@@ -107,10 +143,20 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   test_context context;
   set_type set{
     context.stream, context.mr, cuda::std::size_t{num_keys} * 2, cudax::cuco::empty_key{static_cast<key_type>(-1)}};
-  const auto first = cuda::counting_iterator<key_type>{0};
+  const auto first    = cuda::counting_iterator<key_type>{0};
+  const auto sentinel = static_cast<key_type>(-1);
+  const auto indices  = cuda::counting_iterator<int>{0};
   // Offset from the keys so that `pred(query_stencil[i])` and `pred(first[i])` disagree.
   const auto query_stencil = cuda::counting_iterator<int>{1};
   auto found               = cuda::make_buffer<int>(context.stream, context.mr, num_queries, 7);
+  auto found_keys          = cuda::make_buffer<key_type>(context.stream, context.mr, num_queries, key_type{7});
+  const auto insert_and_find_matches = [&](int count, int num_existing, int num_stored) {
+    return cuda::std::all_of(
+      context.policy(),
+      indices,
+      indices + count,
+      matches_insert_and_find<key_type>{found_keys.data(), found.data(), num_existing, num_stored, sentinel});
+  };
 
   REQUIRE(set.insert(context.stream, first, first) == 0);
   set.insert_async(context.stream, first, first);
@@ -118,7 +164,10 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   set.contains_async(context.stream, first, first, found.begin());
   set.contains_if(context.stream, first, first, query_stencil, is_odd{}, found.begin());
   set.contains_if_async(context.stream, first, first, query_stencil, is_odd{}, found.begin());
+  set.insert_and_find(context.stream, first, first, found_keys.begin(), found.begin());
+  set.insert_and_find_async(context.stream, first, first, found_keys.begin(), found.begin());
   REQUIRE(context.all_equal(found.data(), num_queries, 7));
+  REQUIRE(cuda::std::all_of(context.policy(), found_keys.begin(), found_keys.end(), cuda::equal_to_value{key_type{7}}));
 
   set.contains(context.stream, first, first + num_queries, found.begin());
   REQUIRE(context.matches(found.data(), num_queries, 0));
@@ -133,6 +182,11 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
     cuda::counting_iterator<int>{num_queries},
     matches_even_membership{found.data(), num_keys}));
   REQUIRE(set.insert(context.stream, first, first + num_keys) == 0);
+  auto retrieved           = cuda::make_buffer<key_type>(context.stream, context.mr, num_queries, cuda::no_init);
+  const auto retrieved_end = set.retrieve_all(context.stream, retrieved.data());
+  REQUIRE(retrieved_end - retrieved.data() == num_keys);
+  cuda::std::sort(context.policy(), retrieved.data(), retrieved_end);
+  REQUIRE(cuda::std::equal(context.policy(), retrieved.data(), retrieved_end, first));
 
   // Each present key is visited exactly once; absent keys and empty ranges invoke no callback.
   auto visits = cuda::make_buffer<int>(context.stream, context.mr, num_queries, 0);
@@ -147,12 +201,23 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   REQUIRE(context.matches(found.data(), num_queries, 0));
   set.for_each(context.stream, first, first + num_queries, record_visit<key_type>{visits.data()});
   REQUIRE(context.matches(visits.data(), num_queries, num_keys));
+  REQUIRE(set.retrieve_all(context.stream, retrieved.data()) == retrieved.data());
 
   // Duplicates within one launch must be counted once even under contention.
   const auto duplicates = cuda::transform_iterator{cuda::counting_iterator<int>{0}, duplicate_key<key_type>{}};
   REQUIRE(set.insert(context.stream, duplicates, duplicates + 400) == 17);
   set.contains(context.stream, first, first + num_queries, found.begin());
   REQUIRE(context.matches(found.data(), num_queries, 17));
+
+  // Every duplicate finds the stored key, and exactly one input per distinct key is inserted.
+  set.clear(context.stream);
+  set.insert_and_find(context.stream, duplicates, duplicates + num_queries, found_keys.begin(), found.begin());
+  REQUIRE(cuda::std::equal(context.policy(), found_keys.begin(), found_keys.end(), duplicates));
+  REQUIRE(cuda::std::count(context.policy(), found.data(), found.data() + num_queries, 1) == 17);
+
+  // The 17 stored keys are found without insertion; the remaining keys are new.
+  set.insert_and_find_async(context.stream, first, first + num_queries, found_keys.begin(), found.begin());
+  REQUIRE(insert_and_find_matches(num_queries, 17, num_queries));
 
   set.clear(context.stream);
   set.insert_async(context.stream, first, first + num_keys);
@@ -191,10 +256,53 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   REQUIRE(full.insert(context.stream, first, first + capacity) == full.capacity());
   REQUIRE(full.insert(context.stream, first, first + capacity) == 0);
   REQUIRE(full.insert(context.stream, first + capacity, first + capacity + 1) == 0);
+  const auto full_end = full.retrieve_all(context.stream, retrieved.data());
+  REQUIRE(full_end - retrieved.data() == capacity);
+  cuda::std::sort(context.policy(), retrieved.data(), full_end);
+  REQUIRE(cuda::std::equal(context.policy(), retrieved.data(), full_end, first));
   full.insert_async(context.stream, first + capacity, first + capacity + 1);
   full.contains(context.stream, first, first + capacity + 1, found.begin());
   REQUIRE(context.matches(found.data(), capacity + 1, capacity));
+  full.insert_and_find(context.stream, first, first + capacity + 1, found_keys.begin(), found.begin());
+  REQUIRE(insert_and_find_matches(capacity + 1, capacity, capacity));
 }
+
+#if _CCCL_HAS_EXCEPTIONS()
+C2H_TEST("fixed_capacity_set insert_and_find reports launch failures", "[container]")
+{
+  using key_type     = cuda::std::int32_t;
+  using probing_type = cudax::cuco::linear_probing<1, cuda::hash<key_type>>;
+  using set_type =
+    cudax::cuco::fixed_capacity_set<key_type,
+                                    cuda::std::dynamic_extent,
+                                    cuda::thread_scope_device,
+                                    cuda::std::equal_to<key_type>,
+                                    probing_type>;
+  using index_type = cuda::std::int64_t;
+
+  const test_context context{};
+  set_type set{context.stream, context.mr, cuda::std::size_t{16}, cudax::cuco::empty_key{key_type{-1}}};
+  context.stream.sync();
+
+  // Constant/discard iterators describe a large range without allocating it. Its
+  // grid exceeds the device limit but fits the unsigned launch dimension, so the
+  // driver rejects the launch before executing any input or output access.
+  const auto max_grid_x           = cuda::device_attributes::max_grid_dim_x(context.stream.device());
+  const index_type invalid_grid_x = static_cast<index_type>(max_grid_x) + 1;
+  REQUIRE(invalid_grid_x <= cuda::std::numeric_limits<unsigned>::max());
+  const index_type num_inputs =
+    invalid_grid_x * cudax::cuco::detail::__default_stride * cudax::cuco::detail::__default_block_size;
+  REQUIRE(
+    cudax::cuco::detail::__grid_size(num_inputs, set_type::cg_size) == static_cast<cuda::std::size_t>(invalid_grid_x));
+
+  const auto first   = cuda::constant_iterator<key_type, index_type>{key_type{0}};
+  const auto last    = first + num_inputs;
+  const auto discard = cuda::discard_iterator{};
+  REQUIRE_THROWS_AS(set.insert_and_find_async(context.stream, first, last, discard, discard), cuda::cuda_error);
+  REQUIRE_THROWS_AS(set.insert_and_find(context.stream, first, last, discard, discard), cuda::cuda_error);
+  REQUIRE_NOTHROW(set.insert_and_find(context.stream, first, first + 1, discard, discard));
+}
+#endif // _CCCL_HAS_EXCEPTIONS()
 
 struct insert_key
 {
@@ -280,6 +388,15 @@ C2H_TEST(
   set.contains_async(context.stream, queries, queries + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 
+  // insert_and_find returns the stored key `2 * i`, not the equivalent input `2 * i + 1`.
+  auto inserted = cuda::make_buffer<int>(context.stream, context.mr, num_keys, -1);
+  set.insert_and_find(context.stream, equivalent, equivalent + num_keys, found.begin(), inserted.begin());
+  REQUIRE(cuda::std::all_of(
+    context.policy(),
+    first,
+    first + num_keys,
+    matches_insert_and_find<int>{found.data(), inserted.data(), num_keys, num_keys, -100, 2}));
+
   // The callback receives the stored even key, not the odd query.
   auto visits = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 0);
   set.for_each(context.stream, queries, queries + 2 * num_keys, record_visit<int>{visits.data(), 2});
@@ -361,7 +478,7 @@ C2H_TEST("fixed_capacity_set custom key atomic storage regression", "[container]
 
 C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_sizes)
 {
-  // The upstream 1.2B-key regression needs over 20 GiB. Opt in with '[.large]'.
+  // The upstream 1.2B-key regression needs about 30 GiB. Opt in with '[.large]'.
   using key_type        = cuda::std::int64_t;
   constexpr int cg_size = c2h::get<0, TestType>::value;
   using set_type =
@@ -380,4 +497,9 @@ C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_
   REQUIRE(set.insert(context.stream, first, first + num_keys) == num_keys);
   set.contains(context.stream, first, first + num_keys, found.begin());
   REQUIRE(cuda::std::all_of(context.policy(), found.begin(), found.end(), cuda::std::identity{}));
+  auto retrieved           = cuda::make_buffer<key_type>(context.stream, context.mr, num_keys, cuda::no_init);
+  const auto retrieved_end = set.retrieve_all(context.stream, retrieved.data());
+  REQUIRE(static_cast<cuda::std::size_t>(retrieved_end - retrieved.data()) == num_keys);
+  REQUIRE(cuda::std::all_of(
+    context.policy(), retrieved.data(), retrieved_end, is_below<key_type>{static_cast<int>(num_keys)}));
 }

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,6 +14,8 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
 #include <cuda/std/__type_traits/is_integer.h>
@@ -98,10 +100,10 @@ template <typename TargetT, typename ParameterT>
 
 #  ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
 // Work around for NVCC emitting invalid lambda-dependent type aliases
-template <typename TargetT, typename SourceT, typename StaticBoundsT>
+template <typename TargetT, typename SourceT, typename BoundsT>
 [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE constexpr auto
-parameter_from_host(::cuda::args::deferred<SourceT, StaticBoundsT> parameter) noexcept
-  -> ::cuda::args::deferred<SourceT, StaticBoundsT>
+parameter_from_host(::cuda::args::deferred<SourceT, BoundsT> parameter) noexcept
+  -> ::cuda::args::deferred<SourceT, BoundsT>
 {
   return parameter;
 }
@@ -151,9 +153,9 @@ template <typename TargetT, typename ParameterT>
   }
 }
 
-template <typename TargetT, typename SourceT, typename StaticBoundsT>
+template <typename TargetT, typename SourceT, typename BoundsT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE TargetT
-parameter_from_device(::cuda::args::deferred<SourceT, StaticBoundsT> parameter) noexcept
+parameter_from_device(::cuda::args::deferred<SourceT, BoundsT> parameter) noexcept
 {
   using element_t       = typename ::cuda::args::__traits<decltype(parameter)>::element_type;
   const element_t value = ::cuda::args::__unwrap(parameter)[0];

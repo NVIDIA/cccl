@@ -1,137 +1,135 @@
-<!-- Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
-
-SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
--->
-
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="integration-example-title integration-example-desc" viewBox="0 0 1024 1900">
-  <title id="integration-example-title">Minimal CuTe DSL integration: component handoffs</title>
-  <desc id="integration-example-desc">Read from top to bottom across four host-side lanes: CuTe compiler, the example's integration code, NVRTC, and nvJitLink. CuTe traces launch and sum_block. The example reads exact launch facts, registers its finalizer, and traces scratch placeholders. CuTe emits the external call. After tracing, the example renders a CUB wrapper and layout probe; NVRTC returns wrapper LTO-IR plus scratch size and alignment. The finalizer inserts scratch, replaces placeholders, and attaches the wrapper link input. CuTe compiles the finalized kernel. nvJitLink combines kernel and wrapper LTO-IR into a cubin, which CuTe loads. Calling the compiled function launches one block of 128 GPU threads. CUB sums their integers and thread zero stores the total.</desc>
-  <defs>
-    <marker id="integration-example-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#44556b"/>
-    </marker>
-  </defs>
-  <rect width="1024" height="1900" fill="#ffffff"/>
-  <g font-family="sans-serif" font-size="18" fill="#172b3a">
-    <text x="12" y="26" font-size="20" font-weight="500">HOST · compile, link, and launch</text>
-    <rect x="4" y="40" width="254" height="1670" fill="#e9f2fb" fill-opacity="0.34"/>
-    <text x="131" y="68" text-anchor="middle" font-weight="500">CuTe compiler</text>
-    <rect x="258" y="40" width="254" height="1670" fill="#e5f1d7" fill-opacity="0.34"/>
-    <line x1="258" x2="258" y1="40" y2="1710" stroke="#d2dbe5"/>
-    <text x="385" y="68" text-anchor="middle" font-weight="500">Example integration</text>
-    <rect x="512" y="40" width="254" height="1670" fill="#fff0c9" fill-opacity="0.34"/>
-    <line x1="512" x2="512" y1="40" y2="1710" stroke="#d2dbe5"/>
-    <text x="639" y="68" text-anchor="middle" font-weight="500">NVRTC</text>
-    <rect x="766" y="40" width="254" height="1670" fill="#e7dff4" fill-opacity="0.34"/>
-    <line x1="766" x2="766" y1="40" y2="1710" stroke="#d2dbe5"/>
-    <text x="893" y="68" text-anchor="middle" font-weight="500">nvJitLink</text>
-    <g data-node="trace" role="group" aria-label="CuTe compiler. Trace launch + sum_block. Build kernel IR from symbolic values.">
-      <rect x="12" y="92" width="238" height="108" rx="7" fill="#e9f2fb" stroke="#68798b"/>
-      <text x="24" y="124" font-weight="500">Trace launch + sum_block</text>
-      <text x="24" y="150">Build kernel IR from</text>
-      <text x="24" y="176">symbolic values.</text>
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1388" role="img" aria-labelledby="swimlane-title swimlane-desc">
+  <title id="swimlane-title">Minimal CuTe DSL integration: component handoffs</title>
+  <desc id="swimlane-desc">Host-side swimlanes across CuTe Compiler, Example Integration, NVRTC, and nvJitLink for cutlass_integration_example.py, followed by GPU execution on one 128-thread block.</desc>
+  <rect width="1180" height="1388" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif">
+    <path d="M 20.0 64.0 H 305.0 V 1244.0 H 30.0 Q 20.0 1244.0 20.0 1234.0 V 64.0 Z" fill="#f1f7fd"/>
+    <path d="M 30.0 16.0 H 305.0 V 64.0 H 20.0 V 26.0 Q 20.0 16.0 30.0 16.0 Z" fill="#dcebfb"/>
+    <text x="162.5" y="46" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">CuTe Compiler</text>
+    <path d="M 305.0 64.0 H 590.0 V 1244.0 H 305.0 V 64.0 Z" fill="#f3f9ed"/>
+    <path d="M 305.0 16.0 H 590.0 V 64.0 H 305.0 V 16.0 Z" fill="#dfefd0"/>
+    <text x="447.5" y="46" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">Example Integration</text>
+    <path d="M 590.0 64.0 H 875.0 V 1244.0 H 590.0 V 64.0 Z" fill="#fefaf0"/>
+    <path d="M 590.0 16.0 H 875.0 V 64.0 H 590.0 V 16.0 Z" fill="#fcebb6"/>
+    <text x="732.5" y="46" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">NVRTC</text>
+    <path d="M 875.0 64.0 H 1160.0 V 1234.0 Q 1160.0 1244.0 1150.0 1244.0 H 875.0 V 64.0 Z" fill="#f6f3fc"/>
+    <path d="M 875.0 16.0 H 1150.0 Q 1160.0 16.0 1160.0 26.0 V 64.0 H 875.0 V 16.0 Z" fill="#e6dcf6"/>
+    <text x="1017.5" y="46" text-anchor="middle" font-size="16px" font-weight="bold" fill="#172b3a">nvJitLink</text>
+    <line x1="305" y1="16" x2="305" y2="1244.0" stroke="#d5dfe9" stroke-width="1"/>
+    <line x1="590" y1="16" x2="590" y2="1244.0" stroke="#d5dfe9" stroke-width="1"/>
+    <line x1="875" y1="16" x2="875" y2="1244.0" stroke="#d5dfe9" stroke-width="1"/>
+    <line x1="20" y1="64" x2="1160" y2="64" stroke="#bccad8" stroke-width="1.2"/>
+    <rect x="20" y="16" width="1140" height="1228.0" rx="10" fill="none" stroke="#bccad8" stroke-width="1.2"/>
+    <path d="M 162.5 168.0 V 184.0 Q 162.5 191.0 169.5 191.0 H 440.5 Q 447.5 191.0 447.5 198.0 V 206.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="443.0,206.5 452.0,206.5 447.5,213.5" fill="#44556b"/>
+    <rect x="211.4" y="180.0" width="187.3" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="305.0" y="195.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Value + exact_block_dim</text>
+    <path d="M 447.5 300.0 V 316.0 Q 447.5 323.0 440.5 323.0 H 169.5 Q 162.5 323.0 162.5 330.0 V 338.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="158.0,338.5 167.0,338.5 162.5,345.5" fill="#44556b"/>
+    <rect x="204.2" y="312.0" width="201.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="305.0" y="327.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Symbol + placeholder args</text>
+    <path d="M 162.5 432.0 V 448.0 Q 162.5 455.0 169.5 455.0 H 440.5 Q 447.5 455.0 447.5 462.0 V 470.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="443.0,470.5 452.0,470.5 447.5,477.5" fill="#44556b"/>
+    <rect x="239.8" y="444.0" width="130.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="305.0" y="459.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Completed trace</text>
+    <path d="M 447.5 564.0 V 580.0 Q 447.5 587.0 454.5 587.0 H 725.5 Q 732.5 587.0 732.5 594.0 V 602.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="728.0,602.5 737.0,602.5 732.5,609.5" fill="#44556b"/>
+    <rect x="485.7" y="576.0" width="208.6" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="590.0" y="591.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">C++ wrapper + layout probe</text>
+    <path d="M 732.5 696.0 V 712.0 Q 732.5 719.0 725.5 719.0 H 454.5 Q 447.5 719.0 447.5 726.0 V 734.5" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
+    <polygon points="443.0,734.5 452.0,734.5 447.5,741.5" fill="#44556b"/>
+    <rect x="489.2" y="708.0" width="201.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="590.0" y="723.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">LTO-IR + size &amp; alignment</text>
+    <path d="M 447.5 828.0 V 844.0 Q 447.5 851.0 440.5 851.0 H 169.5 Q 162.5 851.0 162.5 858.0 V 866.5" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
+    <polygon points="158.0,866.5 167.0,866.5 162.5,873.5" fill="#44556b"/>
+    <rect x="204.2" y="840.0" width="201.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="305.0" y="855.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Finalized IR + link input</text>
+    <path d="M 162.5 960.0 V 976.0 Q 162.5 983.0 169.5 983.0 H 1010.5 Q 1017.5 983.0 1017.5 990.0 V 998.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="1013.0,998.5 1022.0,998.5 1017.5,1005.5" fill="#44556b"/>
+    <rect x="496.4" y="972.0" width="187.3" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="590.0" y="987.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Kernel + wrapper LTO-IR</text>
+    <path d="M 1017.5 1092.0 V 1108.0 Q 1017.5 1115.0 1010.5 1115.0 H 169.5 Q 162.5 1115.0 162.5 1122.0 V 1130.5" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
+    <polygon points="158.0,1130.5 167.0,1130.5 162.5,1137.5" fill="#44556b"/>
+    <rect x="526.0" y="1104.0" width="128.0" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="590.0" y="1119.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Linked cubin</text>
+    <g data-node="1. Trace launch + sum_block">
+      <rect x="32.0" y="82.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 38.0 82.6 H 37.5 Q 32.6 82.6 32.6 88.5 V 161.5 Q 32.6 167.4 37.5 167.4 H 38.0 Z" fill="#3b76b5"/>
+      <text x="47.0" y="109.0" font-size="14.5px" font-weight="bold" fill="#172b3a">1. Trace launch + sum_block</text>
+      <text x="47.0" y="130.0" font-size="13px" font-weight="normal" fill="#33475b">Execute Python kernel body with</text>
+      <text x="47.0" y="148.5" font-size="13px" font-weight="normal" fill="#33475b">symbolic MLIR values.</text>
     </g>
-    <g data-handoff="Values + launch facts">
-      <path d="M131 203V236H385V241" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-      <rect x="157" y="204" width="202" height="26" fill="#ffffff"/>
-      <text x="258" y="224" text-anchor="middle">Values + launch facts</text>
+    <g data-node="2. block_sum() entry point">
+      <rect x="317.0" y="214.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 323.0 214.6 H 322.5 Q 317.6 214.6 317.6 220.5 V 293.5 Q 317.6 299.4 322.5 299.4 H 323.0 Z" fill="#4f8433"/>
+      <text x="332.0" y="241.0" font-size="14.5px" font-weight="bold" fill="#172b3a">2. block_sum() entry point</text>
+      <text x="332.0" y="262.0" font-size="13px" font-weight="normal" fill="#33475b">Read exact (32, 4, 1) launch shape,</text>
+      <text x="332.0" y="280.5" font-size="13px" font-weight="normal" fill="#33475b">register hook, trace 0 placeholders.</text>
     </g>
-    <g data-node="block_sum" role="group" aria-label="Example integration. block_sum. Read exact (32, 4, 1). Register finalize hook. Trace scratch address and size placeholders.">
-      <rect x="266" y="244" width="238" height="164" rx="7" fill="#e5f1d7" stroke="#68798b"/>
-      <text x="278" y="276" font-weight="500">block_sum</text>
-      <text x="278" y="302">Read exact (32, 4, 1).</text>
-      <text x="278" y="328">Register finalize hook.</text>
-      <text x="278" y="354">Trace scratch address</text>
-      <text x="278" y="380">and size placeholders.</text>
+    <g data-node="3. Emit cute.ffi call">
+      <rect x="32.0" y="346.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 38.0 346.6 H 37.5 Q 32.6 346.6 32.6 352.5 V 425.5 Q 32.6 431.4 37.5 431.4 H 38.0 Z" fill="#3b76b5"/>
+      <text x="47.0" y="373.0" font-size="14.5px" font-weight="bold" fill="#172b3a">3. Emit cute.ffi call</text>
+      <text x="47.0" y="394.0" font-size="13px" font-weight="normal" fill="#33475b">Declare prototype and emit func.call.</text>
+      <text x="47.0" y="412.5" font-size="13px" font-weight="normal" fill="#33475b">Finish tracing kernel and launcher.</text>
     </g>
-    <g data-handoff="Symbol + operands">
-      <path d="M385 411V450H131V465" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-      <rect x="168" y="419" width="180" height="26" fill="#ffffff"/>
-      <text x="258" y="439" text-anchor="middle">Symbol + operands</text>
+    <g data-node="4. _finalize_trace() hook">
+      <rect x="317.0" y="478.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 323.0 478.6 H 322.5 Q 317.6 478.6 317.6 484.5 V 557.5 Q 317.6 563.4 322.5 563.4 H 323.0 Z" fill="#4f8433"/>
+      <text x="332.0" y="505.0" font-size="14.5px" font-weight="bold" fill="#172b3a">4. _finalize_trace() hook</text>
+      <text x="332.0" y="526.0" font-size="13px" font-weight="normal" fill="#33475b">Render cub::BlockReduce wrapper</text>
+      <text x="332.0" y="544.5" font-size="13px" font-weight="normal" fill="#33475b">and sizeof/alignof layout probe.</text>
     </g>
-    <g data-node="emit-call" role="group" aria-label="CuTe compiler. cute.ffi emits func.call. Continue tracing kernel and host launch code.">
-      <rect x="12" y="468" width="238" height="108" rx="7" fill="#e9f2fb" stroke="#68798b"/>
-      <text x="24" y="500" font-weight="500">cute.ffi emits func.call</text>
-      <text x="24" y="526">Continue tracing kernel</text>
-      <text x="24" y="552">and host launch code.</text>
+    <g data-node="5. Compile with NVRTC (-dlto)">
+      <rect x="602.0" y="610.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#c49a38" stroke-width="1.3"/>
+      <path d="M 608.0 610.6 H 607.5 Q 602.6 610.6 602.6 616.5 V 689.5 Q 602.6 695.4 607.5 695.4 H 608.0 Z" fill="#a67b16"/>
+      <text x="617.0" y="637.0" font-size="14.5px" font-weight="bold" fill="#172b3a">5. Compile with NVRTC (-dlto)</text>
+      <text x="617.0" y="658.0" font-size="13px" font-weight="normal" fill="#33475b">Compile wrapper LTO-IR and read</text>
+      <text x="617.0" y="676.5" font-size="13px" font-weight="normal" fill="#33475b">mangled probe layout in one pass.</text>
     </g>
-    <g data-handoff="Completed trace">
-      <path d="M131 579V622H385V639" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-      <rect x="178" y="591" width="160" height="26" fill="#ffffff"/>
-      <text x="258" y="611" text-anchor="middle">Completed trace</text>
+    <g data-node="6. Patch scratch &amp; attach LTO-IR">
+      <rect x="317.0" y="742.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 323.0 742.6 H 322.5 Q 317.6 742.6 317.6 748.5 V 821.5 Q 317.6 827.4 322.5 827.4 H 323.0 Z" fill="#4f8433"/>
+      <text x="332.0" y="769.0" font-size="14.5px" font-weight="bold" fill="#172b3a">6. Patch scratch &amp; attach LTO-IR</text>
+      <text x="332.0" y="790.0" font-size="13px" font-weight="normal" fill="#33475b">Allocate 24 B via SmemAllocator,</text>
+      <text x="332.0" y="808.5" font-size="13px" font-weight="normal" fill="#33475b">replace placeholders, set link-libraries.</text>
     </g>
-    <g data-node="render-wrapper" role="group" aria-label="Example integration. _finalize_trace. Render CUB wrapper and layout probe.">
-      <rect x="266" y="642" width="238" height="108" rx="7" fill="#e5f1d7" stroke="#68798b"/>
-      <text x="278" y="674" font-weight="500">_finalize_trace</text>
-      <text x="278" y="700">Render CUB wrapper</text>
-      <text x="278" y="726">and layout probe.</text>
+    <g data-node="7. Lower completed module">
+      <rect x="32.0" y="874.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 38.0 874.6 H 37.5 Q 32.6 874.6 32.6 880.5 V 953.5 Q 32.6 959.4 37.5 959.4 H 38.0 Z" fill="#3b76b5"/>
+      <text x="47.0" y="901.0" font-size="14.5px" font-weight="bold" fill="#172b3a">7. Lower completed module</text>
+      <text x="47.0" y="922.0" font-size="13px" font-weight="normal" fill="#33475b">Lower finalized kernel IR and pass</text>
+      <text x="47.0" y="940.5" font-size="13px" font-weight="normal" fill="#33475b">wrapper LTO-IR to device link.</text>
     </g>
-    <g data-handoff="C++ + layout probe">
-      <path d="M385 753V794H639V811" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-      <rect x="420" y="763" width="184" height="26" fill="#ffffff"/>
-      <text x="512" y="783" text-anchor="middle">C++ + layout probe</text>
+    <g data-node="8. Link and inline cubin">
+      <rect x="887.0" y="1006.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#8d74b8" stroke-width="1.3"/>
+      <path d="M 893.0 1006.6 H 892.5 Q 887.6 1006.6 887.6 1012.5 V 1085.5 Q 887.6 1091.4 892.5 1091.4 H 893.0 Z" fill="#694ea0"/>
+      <text x="902.0" y="1033.0" font-size="14.5px" font-weight="bold" fill="#172b3a">8. Link and inline cubin</text>
+      <text x="902.0" y="1054.0" font-size="13px" font-weight="normal" fill="#33475b">Link kernel + wrapper LTO-IR and</text>
+      <text x="902.0" y="1072.5" font-size="13px" font-weight="normal" fill="#33475b">inline cub::BlockReduce into cubin.</text>
     </g>
-    <g data-node="nvrtc" role="group" aria-label="NVRTC. Compile with NVRTC. One program supplies code and scratch layout.">
-      <rect x="520" y="814" width="238" height="108" rx="7" fill="#fff0c9" stroke="#68798b"/>
-      <text x="532" y="846" font-weight="500">Compile with NVRTC</text>
-      <text x="532" y="872">One program supplies</text>
-      <text x="532" y="898">code and scratch layout.</text>
+    <g data-node="9. Return compiled callable">
+      <rect x="32.0" y="1138.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 38.0 1138.6 H 37.5 Q 32.6 1138.6 32.6 1144.5 V 1217.5 Q 32.6 1223.4 37.5 1223.4 H 38.0 Z" fill="#3b76b5"/>
+      <text x="47.0" y="1165.0" font-size="14.5px" font-weight="bold" fill="#172b3a">9. Return compiled callable</text>
+      <text x="47.0" y="1186.0" font-size="13px" font-weight="normal" fill="#33475b">Load cubin into CUDA module and</text>
+      <text x="47.0" y="1204.5" font-size="13px" font-weight="normal" fill="#33475b">return reusable host launcher.</text>
     </g>
-    <g data-handoff="LTO-IR + size + alignment">
-      <path d="M639 925V966H385V983" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#integration-example-arrow)"/>
-      <rect x="395" y="935" width="234" height="26" fill="#ffffff"/>
-      <text x="512" y="955" text-anchor="middle">LTO-IR + size + alignment</text>
-    </g>
-    <g data-node="complete-kernel" role="group" aria-label="Example integration. Complete kernel IR. SmemAllocator inserts scratch; replace operands. Attach wrapper LTO-IR to gpu.module attribute: link-libraries.">
-      <rect x="266" y="986" width="238" height="190" rx="7" fill="#e5f1d7" stroke="#68798b"/>
-      <text x="278" y="1018" font-weight="500">Complete kernel IR</text>
-      <text x="278" y="1044">SmemAllocator inserts</text>
-      <text x="278" y="1070">scratch; replace operands.</text>
-      <text x="278" y="1096">Attach wrapper LTO-IR to</text>
-      <text x="278" y="1122">gpu.module attribute:</text>
-      <text x="278" y="1148">link-libraries.</text>
-    </g>
-    <g data-handoff="Final IR + link input">
-      <path d="M385 1179V1220H131V1231" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#integration-example-arrow)"/>
-      <rect x="164" y="1189" width="188" height="26" fill="#ffffff"/>
-      <text x="258" y="1209" text-anchor="middle">Final IR + link input</text>
-    </g>
-    <g data-node="compile-kernel" role="group" aria-label="CuTe compiler. Compile completed IR. Produce kernel LTO-IR. Keep wrapper link input.">
-      <rect x="12" y="1234" width="238" height="108" rx="7" fill="#e9f2fb" stroke="#68798b"/>
-      <text x="24" y="1266" font-weight="500">Compile completed IR</text>
-      <text x="24" y="1292">Produce kernel LTO-IR.</text>
-      <text x="24" y="1318">Keep wrapper link input.</text>
-    </g>
-    <g data-handoff="Kernel LTO-IR + wrapper LTO-IR">
-      <path d="M131 1345V1386H893V1403" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-      <rect x="365" y="1355" width="294" height="26" fill="#ffffff"/>
-      <text x="512" y="1375" text-anchor="middle">Kernel LTO-IR + wrapper LTO-IR</text>
-    </g>
-    <g data-node="link" role="group" aria-label="nvJitLink. Link both LTO-IR inputs. Resolve the CUB wrapper. Produce the cubin.">
-      <rect x="774" y="1406" width="238" height="108" rx="7" fill="#e7dff4" stroke="#68798b"/>
-      <text x="786" y="1438" font-weight="500">Link both LTO-IR inputs</text>
-      <text x="786" y="1464">Resolve the CUB wrapper.</text>
-      <text x="786" y="1490">Produce the cubin.</text>
-    </g>
-    <g data-handoff="Linked cubin">
-      <path d="M893 1517V1548H131V1559" fill="none" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#integration-example-arrow)"/>
-      <rect x="448" y="1517" width="128" height="26" fill="#ffffff"/>
-      <text x="512" y="1537" text-anchor="middle">Linked cubin</text>
-    </g>
-    <g data-node="load-launch" role="group" aria-label="CuTe compiler. Load the cubin. Return compiled callable. Calling compiled(...) then launches the GPU kernel.">
-      <rect x="12" y="1562" width="238" height="134" rx="7" fill="#e9f2fb" stroke="#68798b"/>
-      <text x="24" y="1594" font-weight="500">Load the cubin</text>
-      <text x="24" y="1620">Return compiled callable.</text>
-      <text x="24" y="1646">Calling compiled(...) then</text>
-      <text x="24" y="1672">launches the GPU kernel.</text>
-    </g>
-    <path d="M131 1699V1724H512V1777" fill="none" stroke="#44556b" stroke-width="1.5" marker-end="url(#integration-example-arrow)"/>
-    <text x="12" y="1754" font-size="20" font-weight="500">GPU EXECUTION</text>
-    <g data-node="execute" role="group" aria-label="GPU execution. One block has 128 threads. Each thread contributes one integer. CUB sums the block and thread zero stores the total.">
-      <rect x="266" y="1780" width="492" height="108" rx="7" fill="#e9f2fb" stroke="#68798b"/>
-      <text x="282" y="1812" font-weight="500">One block: 128 GPU threads</text>
-      <text x="282" y="1838">Each thread contributes one int; CUB sums the block.</text>
-      <text x="282" y="1864">Thread 0 stores the total.</text>
+    <path d="M 162.5 1224.0 V 1245.0 Q 162.5 1252.0 169.5 1252.0 H 583.0 Q 590.0 1252.0 590.0 1259.0 V 1272.5" fill="none" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="585.5,1272.5 594.5,1272.5 590.0,1279.5" fill="#44556b"/>
+    <rect x="293.2" y="1241.0" width="166.0" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="376.2" y="1256.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#243849">Launch compiled(...)</text>
+    <g data-node="execute">
+      <rect x="320.0" y="1280.0" width="540.0" height="84.0" rx="8" fill="#ffffff" stroke="#4e9a8e" stroke-width="1.4"/>
+      <path d="M 327.0 1280.6 H 325.5 Q 320.6 1280.6 320.6 1286.5 V 1357.5 Q 320.6 1363.4 325.5 1363.4 H 327.0 Z" fill="#2b7a6e"/>
+      <rect x="739.6" y="1291.0" width="106.4" height="20.0" rx="10" fill="#dbf2ed" stroke="#4e9a8e" stroke-width="0.9"/>
+      <text x="792.8" y="1304.8" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#1c5950">GPU Execution</text>
+      <text x="340.0" y="1307.0" font-size="14.5px" font-weight="bold" fill="#172b3a">10. Execute sum_block on GPU (1 block of 128 threads)</text>
+      <text x="340.0" y="1328.0" font-size="13px" font-weight="normal" fill="#33475b">Each thread contributes one Int32. Inlined cub::BlockReduce::Sum</text>
+      <text x="340.0" y="1346.5" font-size="13px" font-weight="normal" fill="#33475b">reduces the block in registers + 24 B SMEM and thread 0 stores total.</text>
     </g>
   </g>
 </svg>

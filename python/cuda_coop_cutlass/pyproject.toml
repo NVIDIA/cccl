@@ -27,10 +27,11 @@ classifiers = [
 ]
 requires-python = ">=3.10"
 dependencies = [
-  "nvidia-cutlass-dsl[cu13]>=4.9.0.dev1,<5",
+  "nvidia-cutlass-dsl[cu13]>=4.9.0,<4.10",
   "cuda-bindings>=13.1,<14",
   "cuda-core>=0.5.1,<2",
   "cuda-pathfinder>=1.2.3",
+  "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",
   "numpy",
   "packaging",
   "typing_extensions>=4.12.0",
@@ -39,7 +40,15 @@ dynamic = ["version"]
 readme = { file = "README.md", content-type = "text/markdown" }
 
 [project.optional-dependencies]
-cu13 = ["cuda-toolkit[cudart,crt,nvrtc,nvjitlink]==13.4.*"]
+cu13 = [
+  # On Linux, CuTe DSL 4.9 links with an embedded CUDA 13.4 nvJitLink that
+  # rejects LTO-IR produced by NVRTC 13.5+, so cap NVRTC below 13.5 there.
+  # On Windows, cuda.coop.cutlass invokes external nvJitLink (>=13.5) directly,
+  # so cuda-toolkit can float forward across CUDA 13 minor versions.
+  "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.1,<13.5; sys_platform != 'win32'",
+  "cuda-toolkit[cudart,crt,nvrtc,nvjitlink]>=13.4,<14; sys_platform == 'win32'",
+  "nvidia-nvjitlink>=13.5,<14; sys_platform == 'win32'",
+]
 test = [
   "cuda-pathfinder>=1.3.4",
   "mypy",
@@ -96,10 +105,11 @@ reproducible = true
 
 [tool.scikit-build.sdist]
 cmake = true
-include = ["cccl-bundle-provenance.json"]
 exclude = [".venv", "build", ".cache", ".pytest_cache", "**/__pycache__"]
 
 [tool.scikit-build.sdist.force-include]
+"build/sdist-inputs/LICENSE" = "LICENSE"
+"build/sdist-inputs/cccl-bundle-provenance.json" = "cccl-bundle-provenance.json"
 "../../cub/cub" = "_cccl/cub/cub"
 "../../thrust/thrust" = "_cccl/thrust/thrust"
 "../../libcudacxx/include/cuda" = "_cccl/libcudacxx/include/cuda"

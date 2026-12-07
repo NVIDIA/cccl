@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,17 +22,22 @@
 #include <cub/block/block_radix_rank.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
+#include <cub/detail/policy_wrapper.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -49,8 +54,15 @@ CUB_NAMESPACE_BEGIN
 //! The algorithm to use for radix sorting.
 enum class RadixSortAlgorithm
 {
-  multi_pass, //!< Multi-pass radix sort (upsweep + scan + downsweep per digit)
-  onesweep //!< Single-pass radix sort using decoupled look-back
+  //! Multi-pass radix sort (upsweep + scan + downsweep per digit)
+  multi_pass
+  CCCL_DEPRECATED_BECAUSE("The multi-pass radix sort algorithm is deprecated and will be removed in CCCL 4.0. "
+                          "Use RadixSortAlgorithm::onesweep instead.") = 0,
+  //! Single-pass radix sort using decoupled look-back
+  onesweep = 1,
+  // Internal alias of multi_pass, so we can still use it for old architectures. Spelled by value, since
+  // `= multi_pass` would itself trigger the deprecation warning.
+  __deprecated_multi_pass = 0
 };
 
 #if _CCCL_HOSTED()
@@ -60,7 +72,7 @@ namespace detail
 {
   switch (algo)
   {
-    case RadixSortAlgorithm::multi_pass:
+    case RadixSortAlgorithm::__deprecated_multi_pass:
       return "RadixSortAlgorithm::multi_pass";
     case RadixSortAlgorithm::onesweep:
       return "RadixSortAlgorithm::onesweep";
@@ -71,7 +83,9 @@ namespace detail
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HOSTED()
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, RadixSortAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, RadixSortAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -118,7 +132,9 @@ struct RadixSortHistogramPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortHistogramPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortHistogramPolicy& p)
   {
     return os << "RadixSortHistogramPolicy { .threads_per_block = " << p.threads_per_block
               << ", .items_per_thread = " << p.items_per_thread << ", .private_partitions = " << p.private_partitions
@@ -146,7 +162,9 @@ struct RadixSortExclusiveSumPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortExclusiveSumPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortExclusiveSumPolicy& p)
   {
     return os << "RadixSortExclusiveSumPolicy { .threads_per_block = " << p.threads_per_block
               << ", .radix_bits = " << p.radix_bits << " }";
@@ -186,7 +204,9 @@ struct RadixSortOnesweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortOnesweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortOnesweepPolicy& p)
   {
     return os
         << "RadixSortOnesweepPolicy { .threads_per_block = " << p.threads_per_block
@@ -224,7 +244,9 @@ struct RadixSortDownsweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortDownsweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortDownsweepPolicy& p)
   {
     return os
         << "RadixSortDownsweepPolicy { .threads_per_block = " << p.threads_per_block
@@ -257,7 +279,9 @@ struct RadixSortUpsweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortUpsweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortUpsweepPolicy& p)
   {
     return os
         << "RadixSortUpsweepPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
@@ -297,7 +321,9 @@ struct RadixSortPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortPolicy& p)
   {
     return os
         << "RadixSortPolicy { .algorithm = " << p.algorithm << ", .histogram = " << p.histogram
@@ -1099,7 +1125,7 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
     _CUB::detail::radix_sort::convert_downsweep_policy(typename active_policy::SingleTilePolicy{});
 
   return RadixSortPolicy{
-    active_policy::ONESWEEP ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass,
+    active_policy::ONESWEEP ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass,
     histogram,
     exclusive_sum,
     onesweep,
@@ -1980,6 +2006,78 @@ struct policy_selector
       single_tile};
   }
 
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
+  make_sm70_policy(RadixSortAlgorithm algorithm, int onesweep_rank_num_parts) const -> RadixSortPolicy
+  {
+    const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 7.62B 32b keys/s (GV100)
+    const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
+    const int onesweep_radix_bits    = 8;
+    const bool offset_64bit          = offset_size == 8;
+
+    const auto histogram =
+      RadixSortHistogramPolicy{256, 8, _CUB::detail::radix_sort::__scale_num_parts(8, key_size), onesweep_radix_bits};
+
+    const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
+
+    const auto onesweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
+      256,
+      key_size == 4 && value_size == 4 ? 46 : 23,
+      __dominant_size(),
+      RADIX_SORT_STORE_DIRECT,
+      RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
+      BLOCK_SCAN_WARP_SCANS,
+      onesweep_rank_num_parts,
+      onesweep_radix_bits);
+
+    const auto scan = _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+      512,
+      23,
+      offset_size,
+      BLOCK_LOAD_WARP_TRANSPOSE,
+      LOAD_DEFAULT,
+      BLOCK_STORE_WARP_TRANSPOSE,
+      BLOCK_SCAN_RAKING_MEMOIZE);
+
+    const auto downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      512,
+      23,
+      __dominant_size(),
+      BLOCK_LOAD_TRANSPOSE,
+      LOAD_DEFAULT,
+      RADIX_RANK_MATCH,
+      BLOCK_SCAN_WARP_SCANS,
+      primary_radix_bits);
+
+    const auto alt_downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      (key_size > 1) ? 256 : 128,
+      offset_64bit ? 46 : 47,
+      __dominant_size(),
+      BLOCK_LOAD_TRANSPOSE,
+      LOAD_DEFAULT,
+      RADIX_RANK_MEMOIZE,
+      BLOCK_SCAN_WARP_SCANS,
+      primary_radix_bits - 1);
+
+    const auto upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
+      256, 23, __dominant_size(), LOAD_DEFAULT, primary_radix_bits);
+
+    const auto alt_upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
+      256, offset_64bit ? 46 : 47, __dominant_size(), LOAD_DEFAULT, primary_radix_bits - 1);
+
+    const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      256,
+      19,
+      __dominant_size(),
+      BLOCK_LOAD_DIRECT,
+      LOAD_LDG,
+      RADIX_RANK_MEMOIZE,
+      BLOCK_SCAN_WARP_SCANS,
+      single_tile_radix_bits);
+
+    return RadixSortPolicy{
+      algorithm, histogram, exclusive_sum, onesweep, scan, downsweep, alt_downsweep, upsweep, alt_upsweep, single_tile};
+  }
+
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> RadixSortPolicy
   {
     if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
@@ -2088,87 +2186,19 @@ struct policy_selector
         single_tile};
     }
 
+    if (cc >= ::cuda::compute_capability{7, 5})
+    {
+      // Small keys use fewer privatized rank partitions: on a T4, 2 partitions win over 4 at all entropies, while 1
+      // partition regresses low-entropy inputs
+      return make_sm70_policy(RadixSortAlgorithm::onesweep, key_size < 4 ? 2 : 4);
+    }
+
     if (cc >= ::cuda::compute_capability{7, 0})
     {
-      const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 7.62B 32b keys/s (GV100)
-      const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 15.8B 32b keys/s (V100-SXM2, 64M random keys)
-      const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
-      const int onesweep_radix_bits = 8;
-      const bool offset_64bit       = offset_size == 8;
-
-      const auto histogram =
-        RadixSortHistogramPolicy{256, 8, _CUB::detail::radix_sort::__scale_num_parts(8, key_size), onesweep_radix_bits};
-
-      const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
-
-      const auto onesweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
-        256,
-        key_size == 4 && value_size == 4 ? 46 : 23,
-        __dominant_size(),
-        RADIX_SORT_STORE_DIRECT,
-        RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
-        BLOCK_SCAN_WARP_SCANS,
-        4,
-        onesweep_radix_bits);
-
-      const auto scan = _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-        512,
-        23,
-        offset_size,
-        BLOCK_LOAD_WARP_TRANSPOSE,
-        LOAD_DEFAULT,
-        BLOCK_STORE_WARP_TRANSPOSE,
-        BLOCK_SCAN_RAKING_MEMOIZE);
-
-      const auto downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        512,
-        23,
-        __dominant_size(),
-        BLOCK_LOAD_TRANSPOSE,
-        LOAD_DEFAULT,
-        RADIX_RANK_MATCH,
-        BLOCK_SCAN_WARP_SCANS,
-        primary_radix_bits);
-
-      const auto alt_downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        (key_size > 1) ? 256 : 128,
-        offset_64bit ? 46 : 47,
-        __dominant_size(),
-        BLOCK_LOAD_TRANSPOSE,
-        LOAD_DEFAULT,
-        RADIX_RANK_MEMOIZE,
-        BLOCK_SCAN_WARP_SCANS,
-        primary_radix_bits - 1);
-
-      const auto upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
-        256, 23, __dominant_size(), LOAD_DEFAULT, primary_radix_bits);
-
-      const auto alt_upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
-        256, offset_64bit ? 46 : 47, __dominant_size(), LOAD_DEFAULT, primary_radix_bits - 1);
-
-      const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        256,
-        19,
-        __dominant_size(),
-        BLOCK_LOAD_DIRECT,
-        LOAD_LDG,
-        RADIX_RANK_MEMOIZE,
-        BLOCK_SCAN_WARP_SCANS,
-        single_tile_radix_bits);
-
-      return RadixSortPolicy{
-        use_onesweep,
-        histogram,
-        exclusive_sum,
-        onesweep,
-        scan,
-        downsweep,
-        alt_downsweep,
-        upsweep,
-        alt_upsweep,
-        single_tile};
+      return make_sm70_policy(
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass,
+        4);
     }
 
     if (cc >= ::cuda::compute_capability{6, 2})
@@ -2176,7 +2206,7 @@ struct policy_selector
       const int primary_radix_bits = 5;
       const int alt_radix_bits     = primary_radix_bits - 1;
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
 
       const auto histogram =
@@ -2261,7 +2291,7 @@ struct policy_selector
       const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 10.0B 32b keys/s (GP100, 64M random keys)
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
 
       const auto histogram =
@@ -2343,7 +2373,7 @@ struct policy_selector
       const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 10.0B 32b keys/s (GP100, 64M random keys)
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
       const bool offset_64bit       = (offset_size == 8);
 
@@ -2426,7 +2456,7 @@ struct policy_selector
     // SM50
     const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 3.5B 32b keys/s, 1.92B 32b pairs/s (TitanX)
     const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
-    const auto use_onesweep          = RadixSortAlgorithm::multi_pass;
+    const auto use_onesweep          = RadixSortAlgorithm::__deprecated_multi_pass;
     const int onesweep_radix_bits    = 8;
 
     const auto histogram =

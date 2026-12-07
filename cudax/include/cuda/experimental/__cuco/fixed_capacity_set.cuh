@@ -92,7 +92,7 @@ public:
   using ref_type = fixed_capacity_set_ref<_Key, _Scope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
 
 private:
-  using __impl_type = __open_addressing::
+  using __impl_type _CCCL_NODEBUG = __open_addressing::
     __open_addressing_impl<_Key, value_type, _Scope, _KeyEqual, _ProbingScheme, _BucketSize, _MemoryResource>;
 
   ::cuda::std::unique_ptr<__impl_type> __impl_;
@@ -291,6 +291,54 @@ public:
     __impl_->insert_async(__stream, __first, __last, ref());
   }
 
+  //! @brief Inserts keys and writes each stored key and whether it was inserted.
+  //!
+  //! For each input key, writes the stored key and `true` when the key is inserted. If an
+  //! equivalent key is already present, writes that stored key, which may differ from the input
+  //! key, and `false`. If no slot is available, writes the empty sentinel and `false`.
+  //! @pre No input key equals the empty sentinel.
+  //! @note If multiple input keys are equivalent, it is unspecified which one is inserted.
+  //! @note Synchronizes the supplied stream. For asynchronous execution use `insert_and_find_async`.
+  //! @throws cuda_error if the operation or stream synchronization fails
+  //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
+  //! @tparam _FoundIt Device-accessible random-access iterator assignable from `key_type`
+  //! @tparam _InsertedIt Device-accessible random-access iterator assignable from `bool`
+  //! @param[in] __stream Stream used for insertion
+  //! @param[in] __first Beginning of the input range
+  //! @param[in] __last End of the input range
+  //! @param[out] __found_begin Beginning of the stored-key output range
+  //! @param[out] __inserted_begin Beginning of the insertion-status output range
+  template <class _InputIt, class _FoundIt, class _InsertedIt>
+  _CCCL_HOST_API void insert_and_find(
+    ::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _FoundIt __found_begin, _InsertedIt __inserted_begin)
+  {
+    insert_and_find_async(__stream, __first, __last, __found_begin, __inserted_begin);
+    __stream.sync();
+  }
+
+  //! @brief Asynchronously inserts keys and writes each stored key and whether it was inserted.
+  //!
+  //! For each input key, writes the stored key and `true` when the key is inserted. If an
+  //! equivalent key is already present, writes that stored key, which may differ from the input
+  //! key, and `false`. If no slot is available, writes the empty sentinel and `false`.
+  //! @pre No input key equals the empty sentinel.
+  //! @note If multiple input keys are equivalent, it is unspecified which one is inserted.
+  //! @throws cuda_error if insertion fails to launch
+  //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
+  //! @tparam _FoundIt Device-accessible random-access iterator assignable from `key_type`
+  //! @tparam _InsertedIt Device-accessible random-access iterator assignable from `bool`
+  //! @param[in] __stream Stream used for insertion
+  //! @param[in] __first Beginning of the input range
+  //! @param[in] __last End of the input range
+  //! @param[out] __found_begin Beginning of the stored-key output range
+  //! @param[out] __inserted_begin Beginning of the insertion-status output range
+  template <class _InputIt, class _FoundIt, class _InsertedIt>
+  _CCCL_HOST_API void insert_and_find_async(
+    ::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _FoundIt __found_begin, _InsertedIt __inserted_begin)
+  {
+    __impl_->insert_and_find_async(__stream, __first, __last, __found_begin, __inserted_begin, ref());
+  }
+
   //! @brief Inserts keys whose stencil satisfies `__pred` and returns the number of new keys inserted.
   //!
   //! The key `__first[i]` is inserted when `__pred(__stencil[i])` is true. Duplicate keys and keys
@@ -478,6 +526,22 @@ public:
   for_each_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _CallbackOp __callback_op) const
   {
     __impl_->for_each_async(__stream, __first, __last, __callback_op, ref());
+  }
+
+  //! @brief Copies every stored key to the output range.
+  //!
+  //! @pre The output range can hold every stored key.
+  //! @note Synchronizes the supplied stream.
+  //! @note The output order is implementation-defined and may differ between calls.
+  //! @throws cuda_error if the operation or stream synchronization fails
+  //! @tparam _OutputIt Device-accessible random-access iterator assignable from `key_type`
+  //! @param[in] __stream Stream used for retrieval
+  //! @param[out] __output_begin Beginning of the output range
+  //! @return Iterator past the last written key
+  template <class _OutputIt>
+  [[nodiscard]] _CCCL_HOST_API _OutputIt retrieve_all(::cuda::stream_ref __stream, _OutputIt __output_begin) const
+  {
+    return __impl_->retrieve_all(__stream, __output_begin);
   }
 
   //! @brief Returns the total number of slots.
