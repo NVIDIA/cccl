@@ -41,8 +41,8 @@ _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4100 4127 4180 4197 4296 4324 4455 4503 4522 4668 4800 4996)
 #endif // _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
 
-// nvc++ drops the system header pragmas when it preprocesses code for nvcc, so suppress the warnings that CCCL's own
-// builds suppress on the command line.
+// nvc++ does not reliably suppress these warnings in system headers (it drops the system header pragmas when it
+// preprocesses code for nvcc), so suppress the warnings that CCCL's own builds suppress on the command line.
 #ifdef _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
 _CCCL_DIAG_PUSH
 _CCCL_NV_DIAG_PUSH()
