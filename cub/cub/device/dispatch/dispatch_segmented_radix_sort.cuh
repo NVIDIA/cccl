@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cub/block/radix_rank_sort_operations.cuh>
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -639,6 +640,11 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
     KernelLauncherFactory launcher_factory = {},
     MaxPolicyT max_policy                  = {})
   {
+    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
     cudaError_t error;
     do
     {
@@ -925,6 +931,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   DecomposerT decomposer = {},
   TuningEnvT             = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<KeyT, ValueT, SegmentSizeT>;
   using policy_selector_t =
     policy_selector_from_tuning_env_t<TuningEnvT, SegmentedRadixSortPolicy, default_policy_selector_t>;

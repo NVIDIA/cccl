@@ -14,6 +14,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -449,6 +450,11 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
     KernelLauncherFactory launcher_factory = {},
     MaxPolicyT max_policy                  = {})
   {
+    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
     if (num_segments <= 0)
     {
       return cudaSuccess;
@@ -561,6 +567,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   if (num_segments <= 0)
   {
     return cudaSuccess;
@@ -764,6 +775,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   if (num_segments <= 0)
   {
     if (d_temp_storage == nullptr)

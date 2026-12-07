@@ -16,6 +16,7 @@
 #include <thrust/detail/config.h>
 
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -605,6 +606,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   static_assert(::cuda::std::is_same_v<Offset, ::cuda::std::int64_t>,
                 "cub::DeviceTransform is only tested and tuned for int64_t");
 

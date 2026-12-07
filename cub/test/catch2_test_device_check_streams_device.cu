@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: BSD-3
+
+#include <cub/detail/check_streams_device_is_current.cuh>
+#include <cub/device/device_reduce.cuh>
+
+#include <thrust/detail/raw_pointer_cast.h>
+
+#include <cuda/std/cstdint>
+
+#include <numeric>
+
+#include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+// Passing a stream from a different device than the current one aborts the process and is therefore tested in
+// cub/test/stream_device_check. This file only covers the accepted cases.
+
+CUB_TEST("Stream device check accepts a stream on the current device", "[device][stream]", CUB_SMALL)
+{
+  cudaStream_t stream{};
+  REQUIRE(cudaStreamCreate(&stream) == cudaSuccess);
+
+  // The default (legacy) stream follows the current device and must always be accepted.
+  REQUIRE(cub::detail::check_streams_device_is_current(cudaStreamLegacy) == cudaSuccess);
+  REQUIRE(cub::detail::check_streams_device_is_current(stream) == cudaSuccess);
+
+  REQUIRE(cudaStreamDestroy(stream) == cudaSuccess);
+}
+
+CUB_TEST("DeviceReduce works with a stream on the current device", "[device][stream]", CUB_SMALL)
+{
+  constexpr int num_items = 1024;
+  c2h::device_vector<int> d_input(num_items);
+  c2h::gen(C2H_SEED(1), d_input);
+  c2h::device_vector<::cuda::std::int64_t> d_output(1);
+
+  const c2h::host_vector<int> h_input = d_input;
+  const ::cuda::std::int64_t expected = ::std::accumulate(h_input.begin(), h_input.end(), ::cuda::std::int64_t{0});
+
+  cudaStream_t stream{};
+  REQUIRE(cudaStreamCreate(&stream) == cudaSuccess);
+
+  void* d_temp_storage     = nullptr;
+  ::std::size_t temp_bytes = 0;
+  REQUIRE(
+    cub::DeviceReduce::Sum(
+      d_temp_storage,
+      temp_bytes,
+      thrust::raw_pointer_cast(d_input.data()),
+      thrust::raw_pointer_cast(d_output.data()),
+      num_items,
+      stream)
+    == cudaSuccess);
+
+  c2h::device_vector<::cuda::std::uint8_t> temp_storage(temp_bytes);
+  REQUIRE(
+    cub::DeviceReduce::Sum(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_bytes,
+      thrust::raw_pointer_cast(d_input.data()),
+      thrust::raw_pointer_cast(d_output.data()),
+      num_items,
+      stream)
+    == cudaSuccess);
+  REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
+  REQUIRE(cudaStreamDestroy(stream) == cudaSuccess);
+
+  const c2h::host_vector<::cuda::std::int64_t> h_output = d_output;
+  REQUIRE(h_output[0] == expected);
+}

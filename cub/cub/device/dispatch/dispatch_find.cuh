@@ -20,6 +20,7 @@
 #include <thrust/detail/config.h>
 
 #include <cub/agent/agent_find.cuh>
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -105,6 +106,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   TuningEnvT = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<it_value_t<InputIteratorT>>;
   using policy_selector_t = policy_selector_from_tuning_env_t<TuningEnvT, FindIfPolicy, default_policy_selector_t>;
 #if _CCCL_HAS_CONCEPTS()

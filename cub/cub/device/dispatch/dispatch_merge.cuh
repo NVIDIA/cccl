@@ -15,6 +15,7 @@
 
 #include <cub/agent/agent_merge.cuh>
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -228,6 +229,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   TuningEnvT                             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   using default_policy_selector_t = policy_selector_from_types<KeyIt1, ValueIt1, KeyIt2, ValueIt2, Offset>;
   using policy_selector_t = policy_selector_from_tuning_env_t<TuningEnvT, MergePolicy, default_policy_selector_t>;
 #if _CCCL_HAS_CONCEPTS()

@@ -22,6 +22,7 @@
 
 #include <cub/agent/agent_scan_by_key.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -571,6 +572,11 @@ struct dispatch_scan_by_key
     KernelSource kernel_source             = {},
     KernelLauncherFactory launcher_factory = {})
   {
+    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
     int ptx_version = 0;
     if (const auto error = CubDebug(launcher_factory.PtxVersion(ptx_version)))
     {
@@ -611,6 +617,11 @@ struct dispatch_scan_by_key
     KernelSourceT kernel_source            = {},
     KernelLauncherFactory launcher_factory = {})
   {
+    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
     ::cuda::compute_capability cc{};
     if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
     {
@@ -701,6 +712,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {}) -> cudaError_t
 {
+  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
+  {
+    return error;
+  }
+
   static_assert(::cuda::std::is_unsigned_v<OffsetT> && sizeof(OffsetT) >= 4,
                 "scan_by_key::dispatch only supports unsigned offset types of at least 4-bytes");
 
