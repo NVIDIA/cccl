@@ -6,7 +6,6 @@
 
 import hashlib
 import json
-import shutil
 from dataclasses import asdict
 from pathlib import Path
 
@@ -19,19 +18,11 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
 
     bundle = Path(bundle)
     qualification = bundle / "qualification.json"
-    receipt = json.loads(qualification.read_text())
+    # Hash the bytes that are parsed, so a concurrent sync cannot split them.
+    receipt_bytes = qualification.read_bytes()
+    receipt = json.loads(receipt_bytes)
     if receipt["errors"]:
         raise ValueError("Source qualification contains errors")
-    matches = [
-        result
-        for result in receipt["results"]
-        if (result["case"], result["blocks"], result["launches"])
-        == (case.name, blocks, 1)
-    ]
-    if len(matches) != 1 or not matches[0]["correct"]:
-        raise ValueError("Expected one qualified source kernel for this case")
-    source = matches[0]
-    metadata = source["kernel"].copy()
     device = _checked(driver.cuCtxGetDevice())
     major = _checked(
         driver.cuDeviceGetAttribute(
@@ -45,10 +36,35 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
             device,
         )
     )
+    arch = f"sm_{major}{minor}"
+    # A source run on several devices records one result per device; replay
+    # only considers the kernels built for this provider and architecture.
+    matches = [
+        result
+        for result in receipt["results"]
+        if (result["case"], result["blocks"], result["launches"])
+        == (case.name, blocks, 1)
+        and result["provider"] == provider
+        and result["kernel"].get("arch") == arch
+    ]
+    if not matches:
+        raise ValueError(
+            f"No qualified {provider} source kernel for {case.name} on {arch}"
+        )
+    if len(matches) > 1:
+        devices = sorted(result["device"] for result in matches)
+        raise ValueError(
+            f"Source devices {devices} all qualified {case.name} for {arch}; "
+            "qualify the source run on one device"
+        )
+    source = matches[0]
+    if not source["correct"]:
+        raise ValueError("The source kernel for this case failed qualification")
+    metadata = source["kernel"].copy()
     expected = {
         "case": asdict(case),
         "provider": provider,
-        "arch": f"sm_{major}{minor}",
+        "arch": arch,
         "grid": [blocks, 1, 1],
         "block": [case.threads, 1, 1],
     }
@@ -81,14 +97,18 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
                 raise ValueError("Source parameter layout is not a pointer ABI")
             previous_end = parameter["offset"] + parameter["size"]
     source_metadata = directory / "kernel.json"
-    if json.loads(source_metadata.read_text()) != metadata:
+    metadata_bytes = source_metadata.read_bytes()
+    if json.loads(metadata_bytes) != metadata:
         raise ValueError("Kernel metadata differs from source qualification")
     source_cubin = directory / "kernel.cubin"
-    digest = hashlib.sha256(source_cubin.read_bytes()).hexdigest()
+    # Verify and load the same bytes: the copy is written from the buffer
+    # that was hashed, never reopened from the source bundle.
+    cubin_bytes = source_cubin.read_bytes()
+    digest = hashlib.sha256(cubin_bytes).hexdigest()
     if digest != metadata["cubin_sha256"]:
         raise ValueError("Source cubin hash mismatch")
     cubin = Path(artifacts) / "kernel.cubin"
-    shutil.copyfile(source_cubin, cubin)
+    cubin.write_bytes(cubin_bytes)
     metadata["compilation_environment"] = metadata.get(
         "compilation_environment", receipt["versions"]
     )
@@ -97,14 +117,10 @@ def load(case, inputs, outputs, stream, blocks, provider, artifacts, bundle):
     )
     metadata["replay_of"] = {
         "qualification": str(qualification.resolve()),
-        "qualification_sha256": hashlib.sha256(
-            qualification.read_bytes()
-        ).hexdigest(),
+        "qualification_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "cubin": str(source_cubin.resolve()),
         "cubin_sha256": digest,
-        "metadata_sha256": hashlib.sha256(
-            source_metadata.read_bytes()
-        ).hexdigest(),
+        "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
     }
     metadata["cubin"] = str(cubin.resolve())
     metadata["replay_loader_sha256"] = hashlib.sha256(

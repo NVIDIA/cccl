@@ -107,10 +107,31 @@ def test_replay_rejects_mismatched_source(tmp_path, replay_bundle, damage):
             json.dumps(receipt)
         )
         match = {
-            "architecture": "metadata does not match",
+            "architecture": "No qualified cub source kernel",
             "case": "metadata does not match",
             "abi": "unique pointer subset",
             "layout": "not a pointer ABI",
         }[damage]
     with pytest.raises(ValueError, match=match):
         runner.run_case(state, case, args, tmp_path / "rejected")
+
+
+@pytest.mark.parametrize("other_arch", (True, False))
+def test_replay_selects_source_device(tmp_path, replay_bundle, other_arch):
+    """A multi-device source run replays if only one device matches."""
+    runner, state, case, args, receipt = replay_bundle
+    other = json.loads(json.dumps(receipt["results"][0]))
+    other["device"] += 1
+    if other_arch:
+        other["kernel"]["arch"] = "sm_0"
+    receipt["results"].append(other)
+    (args.compiled_kernels / "qualification.json").write_text(
+        json.dumps(receipt)
+    )
+    if other_arch:
+        assert runner.run_case(state, case, args, tmp_path / "replay")[
+            "correct"
+        ]
+    else:
+        with pytest.raises(ValueError, match="on one device"):
+            runner.run_case(state, case, args, tmp_path / "rejected")
