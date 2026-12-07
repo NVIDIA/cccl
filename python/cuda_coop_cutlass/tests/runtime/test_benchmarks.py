@@ -216,6 +216,8 @@ def test_compiler_route_parameter_binding(tmp_path, route):
     command = [
         sys.executable,
         str(PACKAGE_ROOT / "benchmarks" / "run.py"),
+        "-d",
+        "0",
         "--provider",
         "cutlass",
         "--case",
@@ -257,9 +259,10 @@ def test_per_thread_seed(monkeypatch, dtype):
     Uniform seeds let the compiler fold warp shuffles. Floating-point seeds
     must have both signs and magnitudes in [0.5, 2.0), so sums stay finite.
     """
-    pytest.importorskip("cuda.bench", reason="benchmark runner dependency")
     monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
     device_side = importlib.import_module("_device_side")
+    with pytest.raises(TypeError, match="Unsupported device-side seed type"):
+        device_side.generate_per_thread_data(cutlass.Float16)
     value_type = cutlass_dtype(dtype)
     threads = 256
 
@@ -282,6 +285,59 @@ def test_per_thread_seed(monkeypatch, dtype):
     if values.dtype.kind == "f":
         assert np.all((np.abs(values) >= 0.5) & (np.abs(values) < 2.0))
         assert (values < 0).any() and (values > 0).any()
+
+
+@pytest.mark.parametrize(
+    ("script", "entry", "strings", "ints"),
+    [
+        ("warp_reduce_sum.py", "bench_warp_reduce_sum", {"T{ct}": "I32"}, {}),
+        ("warp_reduce_min.py", "bench_warp_reduce_min", {"T{ct}": "F32"}, {}),
+        (
+            "block_reduce_sum.py",
+            "bench_block_reduce_sum",
+            {
+                "T{ct}": "I32",
+                "Algorithm{ct}": "BLOCK_REDUCE_RAKING",
+                "Mode": "throughput",
+            },
+            {"BlockSize": 128},
+        ),
+    ],
+)
+def test_device_side_reduce_mirrors(monkeypatch, script, entry, strings, ints):
+    """Compile, occupancy-size, and launch each standalone CUB reduce mirror."""
+    import runpy
+
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    runner = importlib.import_module("run")
+    module = runpy.run_path(
+        str(PACKAGE_ROOT / "benchmarks" / "reduce" / script)
+    )
+    cutlass.cuda.initialize_cuda_context()
+    device = runner.checked(driver.cuCtxGetDevice())
+    stream = runner.checked(driver.cuStreamCreate(1))
+    launched = 0
+
+    def exec_once(launcher_fn, *, batched=False):
+        nonlocal launched
+        assert not batched
+        launcher_fn(None)
+        runner.checked(driver.cuStreamSynchronize(stream))
+        launched += 1
+
+    state = SimpleNamespace(
+        get_string=strings.__getitem__,
+        get_int64=ints.__getitem__,
+        get_device=lambda: int(device),
+        get_stream=lambda: SimpleNamespace(addressof=lambda: int(stream)),
+        skip=lambda reason: pytest.fail(f"Unexpected mirror skip: {reason}"),
+        exec=exec_once,
+    )
+    try:
+        module[entry](state)
+    finally:
+        runner.checked(driver.cuStreamDestroy(stream))
+    assert launched == 1
 
 
 @pytest.mark.parametrize(
