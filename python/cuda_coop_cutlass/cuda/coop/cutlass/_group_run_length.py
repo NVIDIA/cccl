@@ -58,11 +58,11 @@ the work once and stores the items itself.
 #
 # CUTLASS entry points for block run-length decoding.
 #
-# Each call copies the per-thread run values and lengths from ThreadData, CuTe
-# register tensors, or TensorSSA values, so inputs stay unchanged. Values and
-# lengths must have the same per-thread count. run_length_decode returns one
-# decoded window as ThreadData. run_length_decode_into writes the whole stream
-# to a global tensor and returns its length.
+# ``_as_payload`` passes ThreadData through and converts CuTe register
+# tensors and TensorSSA values. Decoding never writes its inputs, and values
+# and lengths must have the same per-thread count. run_length_decode returns
+# one decoded window as ThreadData. run_length_decode_into writes the whole
+# stream to a global tensor and returns its length.
 
 from __future__ import annotations
 

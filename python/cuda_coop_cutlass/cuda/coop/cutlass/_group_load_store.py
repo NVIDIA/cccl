@@ -503,10 +503,12 @@ def store(
         as a payload. A tensor in global or shared memory is rejected when
         the kernel is compiled.
 
-        ``"direct"``, ``"striped"`` and ``"vectorize"`` leave the payload
-        as it was. After ``"transpose"``, ``"warp_transpose"`` or
-        ``"warp_transpose_timesliced"`` its items are undefined, so copy
-        the ones the kernel still needs before the call.
+        ``"direct"``, ``"striped"`` and ``"vectorize"`` leave a
+        ``ThreadData`` as it was. After ``"transpose"``,
+        ``"warp_transpose"`` or ``"warp_transpose_timesliced"`` the items
+        of a ``ThreadData`` are undefined, so copy the ones the kernel
+        still needs before the call. A register tensor, ``TensorSSA`` or
+        scalar keeps its value in every algorithm.
     dtype : CUTLASS or NumPy type, optional
         Declares the integers in ``destination`` unsigned, under the rules
         of ``dtype`` of ``load``. To store an unsigned payload through a
