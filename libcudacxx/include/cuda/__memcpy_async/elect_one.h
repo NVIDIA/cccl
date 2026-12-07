@@ -23,7 +23,6 @@
 #endif // no system header
 
 #include <cuda/__memcpy_async/group_traits.h>
-#include <cuda/__memcpy_async/make_warp_uniform.h>
 #include <cuda/__ptx/instructions/elect_sync.h> // IWYU pragma: keep
 #include <cuda/__ptx/instructions/get_sreg.h> // IWYU pragma: keep
 
@@ -53,12 +52,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 {
   _CCCL_ASSERT(blockDim.y == 1 && blockDim.z == 1, "The block must by one dimensional");
 
+  // Every thread votes whether it belongs to warp 0, which makes the result uniform across the warp. Unlike making the
+  // warp index uniform, this also works for a last warp that is only partially populated.
   NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
-                    ({
-                      const auto __uniform_warp_id = ::cuda::device::__make_warp_uniform(threadIdx.x / 32);
-                      // elect a leader thread among warp 0
-                      return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one();
-                    }),
+                    (return ::__any_sync(0xFFFFFFFF, threadIdx.x < 32) != 0 && ::cuda::device::__warp_elect_one();),
                     (return threadIdx.x == 0;));
 }
 
@@ -68,10 +65,10 @@ template <typename _Group>
   NV_IF_TARGET(NV_PROVIDES_SM_90,
                (
                  if constexpr (is_thread_block_group_v<_Group>) {
-                   // cooperative groups maps a multidimensional thread id into the thread rank the same way as warps do
-                   const unsigned __uniform_warp_id = ::cuda::device::__make_warp_uniform(__g.thread_rank() / 32u);
-                   // elect a leader thread among warp 0
-                   return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one();
+                   // cooperative groups maps a multidimensional thread id into the thread rank the same way as warps
+                   // do. Every thread votes whether it belongs to warp 0, which also works for a partially populated
+                   // warp.
+                   return ::__any_sync(0xFFFFFFFF, __g.thread_rank() < 32u) != 0 && ::cuda::device::__warp_elect_one();
                  } else if constexpr (is_warp_group_v<_Group>) { return ::cuda::device::__warp_elect_one(); }));
 
   return __g.thread_rank() == 0;

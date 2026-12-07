@@ -37,7 +37,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
 //! choice.
 //!
-//! @pre All threads of the warp must call this function together and pass the same value.
+//! @pre The warp must be fully populated, and all its 32 threads must call this function together and pass the same
+//! value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+

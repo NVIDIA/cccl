@@ -28,20 +28,15 @@ extern "C" __device__ __noinline__ void wrapper_block_elect_one(int* ptr)
 
 /*
 
-Functions are listed in reverse order of their definition. The warp index must be made uniform by the coupled CREDUX
-warp reduction on SM100, SM103 and SM107, and by a vote on the other architectures, instead of a shuffle.
+Functions are listed in reverse order of their definition. Whether a thread belongs to warp 0 must be made uniform by a
+single vote, instead of a shuffle or a warp reduction of the warp index.
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_block_elect_one
-; SMXX-NOT: {{.*SHFL.*}}
-; SM90: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SM100: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
-; SM103: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
-; SM107: {{.* }}CREDUX.MIN UR{{[0-9]+}}, R{{[0-9]+}} ;{{.*}}
-; SM110: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SM120: {{.* }}VOTE.ANY R{{[0-9]+}}, PT, P{{[0-9]+}} ;{{.*}}
-; SMXX-NOT: {{.*SHFL.*}}
+; SMXX-NOT: {{.*(SHFL|REDUX).*}}
+; SMXX: {{.* }}VOTE.ANY P{{[0-9]+}}, {{!?}}P{{[0-9]+}} ;{{.*}}
+; SMXX-NOT: {{.*(SHFL|REDUX).*}}
 ; SMXX: {{.*ELECT P[0-9]+, URZ, PT ;.*}}
-; SMXX-NOT: {{.*SHFL.*}}
+; SMXX-NOT: {{.*(SHFL|REDUX).*}}
 ; SMXX: {{.*RET.*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_warp_elect_one
