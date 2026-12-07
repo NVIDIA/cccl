@@ -8,16 +8,33 @@ Each workload supplies its per-thread result. As in CUB's device-side harness,
 the sink only writes when the SM identifier equals 0xFFFFFFFF.
 """
 
-import sys
+from __future__ import annotations
 
-import cuda.bench as bench
+import sys
+from typing import TYPE_CHECKING
+
 import cutlass
 from cutlass import cute
+from cutlass.base_dsl.compiler import GPUArch
 from cutlass.cute.runtime import make_ptr
 
 from cuda.bindings import driver
 
+if TYPE_CHECKING:
+    import cuda.bench as bench
+
 _SINK_BYTES = 64
+
+_INTEGER_TYPES = (
+    cutlass.Int8,
+    cutlass.Int16,
+    cutlass.Int32,
+    cutlass.Int64,
+    cutlass.Uint8,
+    cutlass.Uint16,
+    cutlass.Uint32,
+    cutlass.Uint64,
+)
 
 # Biased exponent widths of the IEEE-754 types in the mirrors' type lists.
 _EXPONENT_BITS = {cutlass.Float32: 8, cutlass.Float64: 11}
@@ -31,6 +48,9 @@ def generate_per_thread_data(value_type):
     read XORed with ``threadIdx.x * 0x9e3779b9``, and floating-point exponents
     are clamped to ``[bias - 1, bias]``, so magnitudes lie in ``[0.5, 2.0)``.
     """
+    exp_bits = _EXPONENT_BITS.get(value_type)
+    if value_type not in _INTEGER_TYPES and exp_bits is None:
+        raise TypeError(f"Unsupported device-side seed type: {value_type}")
     tid_hash = cutlass.Uint32(cute.arch.thread_idx()[0]) * cutlass.Uint32(
         0x9E3779B9
     )
@@ -38,7 +58,6 @@ def generate_per_thread_data(value_type):
     words = cute.make_rmem_tensor(count, cutlass.Uint32)
     for i in range(count):
         words[i] = cutlass.Uint32(cute.arch.clock()) ^ tid_hash
-    exp_bits = _EXPONENT_BITS.get(value_type)
     if exp_bits is not None:
         clear_msb = ~(1 << 30) & 0xFFFFFFFF
         set_low = ((1 << (exp_bits - 2)) - 1) << (32 - exp_bits)
@@ -121,6 +140,22 @@ def run_device_side_benchmark(
     declares the block size as a maximum (``.maxntid``) rather than an exact
     size (``.reqntid``).
     """
+    device = _checked(driver.cuCtxGetDevice())
+    if state.get_device() is None or int(device) != int(state.get_device()):
+        raise RuntimeError("Current CUDA context differs from NVBench's device")
+    major = _checked(
+        driver.cuDeviceGetAttribute(
+            driver.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR,
+            device,
+        )
+    )
+    minor = _checked(
+        driver.cuDeviceGetAttribute(
+            driver.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,
+            device,
+        )
+    )
+    arch = f"sm_{major}{minor}"
     stream = driver.CUstream(state.get_stream().addressof())
     sink = _checked(driver.cuMemAlloc(_SINK_BYTES))
     try:
@@ -130,7 +165,9 @@ def run_device_side_benchmark(
         launcher = _make_launcher(
             workload, value_type, block_size, rounds, bound_threads
         )
-        compiled = cute.compile(launcher, sink_ptr, cutlass.Int32(1), stream)
+        compiled = cute.compile[(GPUArch(arch),)](
+            launcher, sink_ptr, cutlass.Int32(1), stream
+        )
 
         # Module loading must finish before the capture below.
         compiled(sink_ptr, cutlass.Int32(1), stream)
@@ -153,7 +190,7 @@ def run_device_side_benchmark(
             num_sms = _checked(
                 driver.cuDeviceGetAttribute(
                     driver.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT,
-                    state.get_device(),
+                    device,
                 )
             )
             grid_size = blocks_per_sm * num_sms
@@ -170,9 +207,14 @@ def run_device_side_benchmark(
 
 def run_benchmark(callback, configure, argv):
     """Run a mirror and propagate failures after NVBench reports its results."""
+    import cuda.bench as bench
+
     errors = []
+    executed = 0
 
     def run_state(state):
+        nonlocal executed
+        executed += 1
         try:
             callback(state)
         except Exception as error:
@@ -192,3 +234,17 @@ def run_benchmark(callback, configure, argv):
         sys.argv = saved
     if errors:
         raise RuntimeError("Benchmark states failed:\n" + "\n".join(errors))
+    listing = any(
+        flag in argv[1:]
+        for flag in (
+            "--help",
+            "-h",
+            "--help-axis",
+            "--help-axes",
+            "--list",
+            "-l",
+            "--version",
+        )
+    )
+    if not executed and not listing:
+        raise RuntimeError("NVBench executed no benchmark states")

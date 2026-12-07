@@ -14,12 +14,14 @@ __float128. The native type list omits the unsigned integers supported by
 cuda.coop.cutlass.
 """
 
+from __future__ import annotations
+
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import cuda.bench as bench
 import cutlass
 from _device_side import (
     generate_per_thread_data,
@@ -29,6 +31,9 @@ from _device_side import (
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
+
+if TYPE_CHECKING:
+    import cuda.bench as bench
 
 TYPE_MAP = {
     "I8": cutlass.Int8,
