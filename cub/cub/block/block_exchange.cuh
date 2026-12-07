@@ -36,6 +36,7 @@
 #include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_scalar.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -828,8 +829,8 @@ private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void WithMutableSingleItem(const T& input_item, Fn fn)
   {
     auto invoke_with_mutable = [&](T& mutable_item) {
-      if constexpr (AssignThroughTemp && !::cuda::is_trivially_copyable_v<T>
-                    && ::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, T&>)
+      if constexpr (AssignThroughTemp && !::cuda::std::is_scalar_v<T> && ::cuda::std::is_default_constructible_v<T>
+                    && ::cuda::std::is_assignable_v<T&, T&>)
       {
         T assigned_item;
         assigned_item = mutable_item;
@@ -841,12 +842,24 @@ private:
       }
     };
 
-    if constexpr (::cuda::std::is_copy_constructible_v<T>)
+#if _CCCL_CUDA_COMPILER(NVHPC)
+    constexpr bool use_direct_copy_ctor = ::cuda::std::is_copy_constructible_v<T>;
+    constexpr bool use_default_assign =
+      !use_direct_copy_ctor && ::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, const T&>;
+#else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / vvv !_CCCL_CUDA_COMPILER(NVHPC) vvv
+    constexpr bool use_direct_copy_ctor =
+      ::cuda::std::is_scalar_v<T> || (!::cuda::is_trivially_copyable_v<T> && ::cuda::std::is_copy_constructible_v<T>);
+    constexpr bool use_default_assign =
+      !use_direct_copy_ctor && !::cuda::is_trivially_copyable_v<T> && ::cuda::std::is_default_constructible_v<T>
+      && ::cuda::std::is_assignable_v<T&, const T&>;
+#endif // !_CCCL_CUDA_COMPILER(NVHPC)
+
+    if constexpr (use_direct_copy_ctor)
     {
       T mutable_item(input_item);
       invoke_with_mutable(mutable_item);
     }
-    else if constexpr (::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, const T&>)
+    else if constexpr (use_default_assign)
     {
       T mutable_item;
       mutable_item = input_item;
@@ -871,8 +884,7 @@ private:
       }
     }
 
-    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::is_trivially_copyable_v<T>)
-                   || !CanStageMutableSingleItem())
+    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::std::is_scalar_v<T>) || !CanStageMutableSingleItem())
                   && ::cuda::std::is_assignable_v<OutputT&, const T&>)
     {
       output_item = input_item;
@@ -905,8 +917,7 @@ private:
         ? ::cuda::std::is_assignable_v<OutputT&, const T&>
         : ::cuda::std::is_constructible_v<OutputT, const T&>;
 #endif // !_CCCL_CUDA_COMPILER(NVHPC)
-    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::is_trivially_copyable_v<T>)
-                   || !CanStageMutableSingleItem())
+    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::std::is_scalar_v<T>) || !CanStageMutableSingleItem())
                   && accepts_const)
     {
       _CUB::detail::uninitialized_copy_single(output_items, input_item);

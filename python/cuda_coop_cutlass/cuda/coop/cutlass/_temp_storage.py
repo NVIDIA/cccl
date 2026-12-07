@@ -359,13 +359,14 @@ class TempStorage:
         and is rejected. Storage-free primitives (including block ``load`` and
         ``store`` with ``"direct"``, ``"striped"``, ``"vectorize"``, or any
         transpose algorithm when ``items_per_thread=1``) accept a
-        ``TempStorage`` descriptor without contributing capacity. Do not rely
-        on them to size a released region (even when another call or
-        ``reserve`` keeps it nonempty, ``release`` covers only the
-        contributors that sized it); size the buffer with an explicit
-        ``size_in_bytes`` on ``TempStorage(...)``, allocate with CuTe's
-        ``SmemAllocator``, or derive post-release bounds from the returned
-        tensor. The object must have been constructed inside the kernel.
+        ``TempStorage`` descriptor without contributing capacity or alignment.
+        Do not rely on them to size or align a released region (even when
+        another call or ``reserve`` keeps it nonempty, ``release`` uses only
+        the capacity and alignment of the remaining contributors); specify
+        ``size_in_bytes`` and ``alignment`` on ``TempStorage(...)`` as needed,
+        allocate with CuTe's ``SmemAllocator``, or derive post-release bounds
+        from the returned tensor. The object must have been constructed inside
+        the kernel.
 
         After ``release`` the object is spent, under every name that refers
         to it. Using it again in a primitive, ``reserve``, ``sync`` or
