@@ -21,7 +21,9 @@
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__warp/warp_shuffle.h>
+#include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/swap.h>
 
@@ -160,7 +162,7 @@ sort_partial(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items, 
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>  // or equivalently <cub/warp/warp_bitonic_topk.cuh>
+//!    #include <cub/warp/warp_bitonic_topk.cuh>
 //!
 //!    struct CustomLess
 //!    {
@@ -221,6 +223,9 @@ class WarpBitonicTopK
   static_assert(::cuda::is_power_of_two(LogicalWarpThreads), "LogicalWarpThreads must be a power of two");
   static_assert(MaxK > 0, "MaxK must be greater than 0");
   static_assert(MaxK % LogicalWarpThreads == 0, "MaxK must be a multiple of LogicalWarpThreads");
+  // Repeated from WarpBitonicSortNetwork, which is only instantiated when TopK is called
+  static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
+  static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
   static constexpr int max_k_per_thread = MaxK / LogicalWarpThreads;
   static constexpr bool keys_only       = ::cuda::std::is_same_v<ValueT, NullType>;
 

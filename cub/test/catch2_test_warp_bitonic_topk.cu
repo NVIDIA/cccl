@@ -423,7 +423,7 @@ CUB_TEST("Warp top-k on keys of a partial warp-tile with an OOB default works",
 
   const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int max_items = params::items_per_thread * params::logical_warp_threads;
-  // k plus whole rows: for k == 1 and k == max_k, this takes both sides of every lane-independent branch on valid_items
+  // Same counts as in the test without oob_default below. This overload only checks valid_items per lane.
   const int num_items =
     GENERATE_COPY(range(k, max_items + 1, params::logical_warp_threads), take(1, random(k, max_items)));
 
@@ -443,7 +443,9 @@ CUB_TEST("Warp top-k on keys of a partial warp-tile works",
 
   const int k         = GENERATE_COPY(1, max_k, (max_k + 1) / 2, take(1, random(1, max_k)));
   const int max_items = params::items_per_thread * params::logical_warp_threads;
-  // k plus whole rows: for k == 1 and k == max_k, this takes both sides of every lane-independent branch on valid_items
+  // k, k + logical_warp_threads, ...: apart from per-lane validity checks, the overload selects its code path by
+  // comparing valid_items with multiples of logical_warp_threads. The counts generated for k == 1 and k == max_k
+  // together reach every one of these paths.
   const int num_items =
     GENERATE_COPY(range(k, max_items + 1, params::logical_warp_threads), take(1, random(k, max_items)));
 
