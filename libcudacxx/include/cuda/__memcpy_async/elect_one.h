@@ -53,6 +53,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __block_elect_one() noexcept
 {
   _CCCL_ASSERT(blockDim.y == 1 && blockDim.z == 1, "The block must by one dimensional");
+  _CCCL_ASSERT(blockDim.x % 32 == 0, "The block size must be a multiple of 32");
 
   // Every thread votes whether it belongs to warp 0, which makes the result uniform across the warp.
   NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
