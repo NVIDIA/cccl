@@ -23,6 +23,7 @@
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__functional/hash.h>
 #include <cuda/std/__functional/unary_function.h>
@@ -878,28 +879,55 @@ __ostream_insert_string_view(::std::basic_ostream<_CharT, _Traits>& __os, const 
   const typename ::std::basic_ostream<_CharT, _Traits>::sentry __sentry{__os};
   if (__sentry)
   {
-    const auto __width   = __os.width();
-    const auto __count   = static_cast<decltype(__width)>(__size);
-    const auto __padding = __width > __count ? __width - __count : 0;
-    const bool __left    = (__os.flags() & __os.adjustfield) == __os.left;
-    const auto __fill    = __os.fill();
-    auto* const __buf    = __os.rdbuf();
+    _CCCL_TRY
+    {
+      const auto __width = __os.width();
+      const auto __count = static_cast<decltype(__width)>(__size);
+      auto* const __buf  = __os.rdbuf();
 
-    bool __good = true;
-    for (auto __i = __padding; !__left && __good && __i > 0; --__i)
-    {
-      __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
-    }
-    __good = __good && __buf->sputn(__data, __count) == __count;
-    for (auto __i = __padding; __left && __good && __i > 0; --__i)
-    {
-      __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
-    }
+      bool __good = true;
+      if (__width > __count)
+      {
+        const auto __padding = __width - __count;
+        const bool __left    = (__os.flags() & __os.adjustfield) == __os.left;
+        // The fill character is only requested when there is something to pad, because a stream without a ctype facet
+        // for _CharT, e.g. a char16_t stream, cannot produce a default fill character and throws std::bad_cast.
+        const auto __fill = __os.fill();
+        for (auto __i = __padding; !__left && __good && __i > 0; --__i)
+        {
+          __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
+        }
+        __good = __good && __buf->sputn(__data, __count) == __count;
+        for (auto __i = __padding; __left && __good && __i > 0; --__i)
+        {
+          __good = !_Traits::eq_int_type(__buf->sputc(__fill), _Traits::eof());
+        }
+      }
+      else
+      {
+        __good = __buf->sputn(__data, __count) == __count;
+      }
 
-    __os.width(0);
-    if (!__good)
+      __os.width(0);
+      if (!__good)
+      {
+        __os.setstate(__os.badbit);
+      }
+    }
+    _CCCL_CATCH_ALL
     {
-      __os.setstate(__os.badbit);
+      // [ostream.formatted.reqmts]: an exception thrown by the output sets badbit, and is only propagated when badbit
+      // is in the exception mask of the stream. Setting badbit itself throws in that case, which must not replace the
+      // original exception.
+      _CCCL_TRY
+      {
+        __os.setstate(__os.badbit);
+      }
+      _CCCL_CATCH_ALL {}
+      if ((__os.exceptions() & __os.badbit) != 0)
+      {
+        _CCCL_RETHROW;
+      }
     }
   }
   return __os;
