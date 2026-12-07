@@ -28,6 +28,7 @@
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__cmath/round_up.h>
 #include <cuda/__functional/always_true_false.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__memcpy_async/elect_one.h>
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__memory/uninitialized.h>
@@ -55,6 +56,7 @@
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivial.h>
+#include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
@@ -635,6 +637,51 @@ _CCCL_DEVICE_API void ldgsts_process_tile(
   });
 }
 
+// Like __aligned_ptr, but uses the unwrapped iterator (see cuda::__iter_can_unwrap) instead, while storing the original
+// pointer as well.
+template <typename It, bool = ::cuda::__iter_can_unwrap<It>>
+struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
+{
+  static constexpr bool unwrappable = false;
+
+  aligned_unwrapped_ptr() = default;
+
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It ptr, int alignment)
+      : ::cuda::device::__aligned_ptr<it_value_t<It>>{::cuda::device::__make_aligned_ptr(ptr, alignment)}
+  {}
+
+  // The iterator to read the elements from, once they have been copied to staging memory (shared memory or registers).
+  template <typename T>
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API T* rebind(T* unwrapped_ptr) const
+  {
+    return unwrapped_ptr;
+  }
+};
+
+template <typename It>
+struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_t<::cuda::__unwrapped_iterator_t<It>>>
+{
+  static constexpr bool unwrappable = true;
+
+  It original;
+
+  aligned_unwrapped_ptr() = default;
+
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, int alignment)
+      : ::cuda::device::__aligned_ptr<it_value_t<::cuda::__unwrapped_iterator_t<It>>>{
+          ::cuda::device::__make_aligned_ptr(::cuda::__unwrap_iterator_adaptor(it), alignment)}
+      , original{it}
+  {}
+
+  template <typename T>
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(T* unwrapped_ptr) const
+  {
+    It it = original;
+    ::cuda::__rebind_iterator_adaptor(it, unwrapped_ptr);
+    return it;
+  }
+};
+
 // TODO(bgruber): In C++20, we should just pass TransformPolicy by value.
 // note: there is no PDL in this kernel since PDL is not supported below Hopper and this kernel is intended for Ampere
 template <int ThreadsPerBlock,
@@ -643,14 +690,14 @@ template <int ThreadsPerBlock,
           typename Predicate,
           typename F,
           typename RandomAccessIteratorOut,
-          typename... InTs>
+          typename... Its>
 _CCCL_DEVICE_API void transform_kernel_ldgsts(
   Offset num_items,
   int num_elem_per_thread,
   Predicate pred,
   F f,
   RandomAccessIteratorOut out,
-  ::cuda::device::__aligned_ptr<InTs>... aligned_ptrs)
+  aligned_unwrapped_ptr<Its>... aligned_ptrs)
 {
   // SMEM is 16-byte aligned by default
   extern __shared__ char smem[];
@@ -672,7 +719,7 @@ _CCCL_DEVICE_API void transform_kernel_ldgsts(
   // work for inputs in host stack memory ...
   const bool inner_blocks = 0 < blockIdx.x && blockIdx.x + 2 < gridDim.x;
   // TODO(bgruber): if we used SMEM offsets instead of pointers, we need less registers (but no perf increase)
-  [[maybe_unused]] const auto smem_ptrs = ::cuda::std::tuple<const InTs*...>{
+  [[maybe_unused]] const auto smem_ptrs = ::cuda::std::tuple<const typename aligned_unwrapped_ptr<Its>::value_type*...>{
     (inner_blocks ? _CUB::detail::transform::copy_and_return_smem_dst<ThreadsPerBlock>(
                       aligned_ptrs, smem_offset, offset, smem, valid_items)
                   : _CUB::detail::transform::copy_and_return_smem_dst_fallback<ThreadsPerBlock>(
@@ -872,20 +919,28 @@ struct ublkcp_load_in_vec_op
 template <int BulkCopyAlignment, int TilePadding>
 struct ublkcp_fetch_operand_op
 {
-  const char*& smem;
+  char*& smem;
   const int& tile_size;
   const int& idx;
 
   template <typename AlignedPtr>
-  [[nodiscard]] _CCCL_DEVICE_API typename AlignedPtr::value_type operator()(AlignedPtr aligned_ptr) const
+  [[nodiscard]] _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
-    const char* src             = smem + head_padding;
+    char* src                   = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
-    return reinterpret_cast<const T*>(src)[idx];
+    return aligned_ptr.rebind(reinterpret_cast<T*>(src))[idx];
   }
 };
+
+template <typename InVecs, typename... AlignedPtrs, ::cuda::std::size_t... Is>
+_CCCL_DEVICE_API auto
+rebind_in_vecs(InVecs& in_vecs, ::cuda::std::index_sequence<Is...>, const AlignedPtrs&... aligned_ptrs)
+{
+  // the iterators to read the elements in the registers through, e.g. a transform_iterator rebuilt over them
+  return ::cuda::std::tuple{aligned_ptrs.rebind(::cuda::std::get<Is>(in_vecs).data())...};
+}
 
 template <typename F>
 struct vector_element_transform_op
@@ -938,7 +993,7 @@ template <int ThreadsPerBlock,
           typename Predicate,
           typename F,
           typename RandomAccessIteratorOut,
-          typename... InTs>
+          typename... Its>
 _CCCL_DEVICE_API void ublkcp_process_tile(
   FullTile full_tile,
   int& num_elem_per_thread,
@@ -948,19 +1003,19 @@ _CCCL_DEVICE_API void ublkcp_process_tile(
   Predicate& pred,
   F& f,
   RandomAccessIteratorOut& out,
-  ::cuda::device::__aligned_ptr<InTs>&... aligned_ptrs)
+  aligned_unwrapped_ptr<Its>&... aligned_ptrs)
 {
   _CUB::detail::transform::unrolled_for<UnrollFactor>(num_elem_per_thread, [&](int j) {
     // TODO(bgruber): fbusato suggests to hoist threadIdx.x out of the loop below
     const int idx = (j * ThreadsPerBlock) + threadIdx.x;
     if (full_tile || idx < valid_items)
     {
-      const char* smem   = smem_base;
+      char* smem         = smem_base;
       auto fetch_operand = ublkcp_fetch_operand_op<BulkCopyAlignment, TilePadding>{smem, tile_size, idx};
 
       // need to expand into a tuple for guaranteed order of evaluation
       ::cuda::std::apply(predicated_values_transform_op<Predicate, F, RandomAccessIteratorOut>{pred, f, out, idx},
-                         ::cuda::std::tuple<InTs...>{fetch_operand(aligned_ptrs)...});
+                         ::cuda::std::tuple{fetch_operand(aligned_ptrs)...});
     }
   });
 }
@@ -976,14 +1031,14 @@ template <int ThreadsPerBlock,
           typename Predicate,
           typename F,
           typename RandomAccessIteratorOut,
-          typename... InTs>
+          typename... Its>
 _CCCL_DEVICE_API void transform_kernel_ublkcp(
   Offset num_items,
   int num_elem_per_thread,
   Predicate pred,
   F f,
   RandomAccessIteratorOut out,
-  ::cuda::device::__aligned_ptr<InTs>... aligned_ptrs)
+  aligned_unwrapped_ptr<Its>... aligned_ptrs)
 {
   _CCCL_IKET_RANGE_PUSH(Load);
 
@@ -991,7 +1046,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   constexpr int bulk_copy_alignment = _CUB::detail::transform::bulk_copy_alignment(_CUB::detail::current_tuning_cc());
 
   // add padding after a tile in shared memory to make space for the next tile's head padding, and retain alignment
-  constexpr int max_alignment = (::cuda::std::max) ({int{alignof(InTs)}...});
+  constexpr int max_alignment = (::cuda::std::max) ({int{alignof(typename aligned_unwrapped_ptr<Its>::value_type)}...});
   constexpr int tile_padding  = (::cuda::std::max) (bulk_copy_alignment, max_alignment);
 
   // We could use an attribute to align the shared memory. This is unfortunately not respected by nvcc in all cases and
@@ -1182,13 +1237,17 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
     store_vec_size > 1 && ::cuda::std::is_same_v<Predicate, ::cuda::always_true>
     && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<RandomAccessIteratorOut>
     && ::cuda::is_trivially_copyable_v<output_t> && ::cuda::is_power_of_two(out_size)
-    && (... && ::cuda::is_power_of_two(int{sizeof(InTs)}));
+    && (... && ::cuda::is_power_of_two(int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)}));
 
   [[maybe_unused]] bool can_vectorize = false;
   if constexpr (vectorize_eligible)
   {
-    can_vectorize = ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out)
-                 && (... && (aligned_ptrs.__head_padding_ % (int{sizeof(InTs)} * store_vec_size) == 0));
+    can_vectorize =
+      ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out)
+      && (...
+          && (aligned_ptrs.__head_padding_
+                % (int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)} * store_vec_size)
+              == 0));
   }
 
   // all threads wait for bulk copy
@@ -1216,6 +1275,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         char* smem       = smem_base;
         auto load_in_vec = ublkcp_load_in_vec_op<bulk_copy_alignment, tile_padding, store_vec_size>{smem, tile_size, v};
         auto in_vecs     = ::cuda::std::tuple{load_in_vec(aligned_ptrs)...};
+        auto views =
+          _CUB::detail::transform::rebind_in_vecs(in_vecs, ::cuda::std::index_sequence_for<Its...>{}, aligned_ptrs...);
 
         // must fully unroll to make sure register index is static
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
@@ -1224,7 +1285,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)
         {
-          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
+          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, views);
         }
         out_vec[v] = *reinterpret_cast<const store_t*>(res.data());
       }
@@ -1233,10 +1294,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       // implies an always_true predicate, so we store unconditionally.
       for (int idx = (num_vecs * store_vec_size) + threadIdx.x; idx < valid_items; idx += ThreadsPerBlock)
       {
-        const char* smem   = smem_base;
+        char* smem         = smem_base;
         auto fetch_operand = ublkcp_fetch_operand_op<bulk_copy_alignment, tile_padding>{smem, tile_size, idx};
-        out[idx] =
-          ::cuda::std::apply(values_transform_op<F>{f}, ::cuda::std::tuple<InTs...>{fetch_operand(aligned_ptrs)...});
+        out[idx] = ::cuda::std::apply(values_transform_op<F>{f}, ::cuda::std::tuple{fetch_operand(aligned_ptrs)...});
       }
       _CCCL_IKET_RANGE_POP(); // ProcessAndStore
       return;
@@ -1262,8 +1322,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
 template <typename It>
 union kernel_arg
 {
-  ::cuda::device::__aligned_ptr<it_value_t<It>> aligned_ptr; // first member is trivial
-  static_assert(::cuda::std::is_trivial_v<decltype(aligned_ptr)>);
+  aligned_unwrapped_ptr<It> aligned_ptr; // first member is trivial for contiguous iterators
+  static_assert(aligned_unwrapped_ptr<It>::unwrappable || ::cuda::std::is_trivial_v<decltype(aligned_ptr)>);
   It iterator; // may not be trivially [default|copy]-constructible
 
   // Sometimes It is not trivially [default|copy]-constructible (e.g.
@@ -1296,7 +1356,9 @@ template <typename It>
 _CCCL_HOST_DEVICE_API auto make_aligned_base_ptr_kernel_arg(It ptr, int alignment) -> kernel_arg<It>
 {
   kernel_arg<It> arg;
-  arg.aligned_ptr = ::cuda::device::__make_aligned_ptr(ptr, alignment);
+  // aligned_ptr may contain an iterator, which may not be assignable, so we construct the active member (see
+  // make_iterator_kernel_arg)
+  ::cuda::std::__construct_at(&arg.aligned_ptr, ptr, alignment);
   return arg;
 }
 
