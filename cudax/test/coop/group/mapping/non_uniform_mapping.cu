@@ -194,6 +194,29 @@ __device__ void test_group_by_counts(Config config)
 
   CHECK(!invalid.is_valid());
 
+  if constexpr (Static && N == 4)
+  {
+    // A statically divisible parent needs no partial-tile arithmetic.
+    const cudax::coop::group_by partial{cuda::std::cw<N>, cudax::coop::keep_partial};
+    const auto kept          = partial.map(cuda::gpu_thread, parent, prev);
+    const auto kept_optional = partial.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, prev);
+    using Kept               = decltype(kept);
+    static_assert(Kept::is_always_exhaustive());
+    static_assert(Kept::static_group_count() == 8);
+    static_assert(Kept::static_unit_count() == N);
+    CHECK(kept.group_count() == result.group_count());
+    CHECK(kept.group_rank() == result.group_rank());
+    CHECK(kept.unit_count() == result.unit_count());
+    CHECK(kept.unit_rank() == result.unit_rank());
+    CHECK(kept.lane_mask() == result.lane_mask());
+    CHECK(kept_optional.is_valid());
+    CHECK(kept_optional.lane_mask() == result.lane_mask());
+    const auto kept_invalid =
+      partial.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, InvalidPrev::__invalid());
+    static_assert(!decltype(kept_invalid)::is_always_exhaustive());
+    CHECK(!kept_invalid.is_valid());
+  }
+
   // Identity preserves the count pack as well as the current group's count.
   const auto identity = cudax::coop::identity_mapping{}.map(cuda::gpu_thread, parent, prev);
 
@@ -246,6 +269,50 @@ __device__ void test_group_by_after_group_as(Config config, Width width)
   CHECK(!result.is_valid());
 }
 
+template <class Config, class Width>
+__device__ void test_keep_partial_after_group_as(Config config, Width width)
+{
+  const cudax::coop::this_warp parent{config};
+  const unsigned counts[]{5, 9, 11};
+  auto mapping        = cudax::coop::group_as{counts} | cudax::coop::group_by{width, cudax::coop::keep_partial};
+  auto static_mapping = cudax::coop::group_as{cuda::std::integer_sequence<unsigned, 5, 9, 11>{}}
+                      | cudax::coop::group_by{width, cudax::coop::keep_partial};
+  const auto result = mapping.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, ThreadsInWarpMappingResult{});
+  const auto static_result =
+    static_mapping.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, ThreadsInWarpMappingResult{});
+  using StaticResult = decltype(static_result);
+  if constexpr (cuda::std::is_same_v<Width, cuda::std::remove_cv_t<decltype(cuda::std::cw<4>)>>)
+  {
+    static_assert(StaticResult::static_group_count() == 8);
+    static_assert(StaticResult::static_unit_count(1) == 1);
+    static_assert(StaticResult::static_unit_count(7) == 3);
+  }
+  constexpr unsigned starts[]{0, 4, 5, 9, 13, 14, 18, 22};
+  constexpr unsigned sizes[]{4, 1, 4, 4, 1, 4, 4, 3};
+  const auto lane = cuda::gpu_thread.rank_as<unsigned>(cuda::warp);
+  REQUIRE(result.is_valid() == (lane < 25));
+  REQUIRE(static_result.is_valid() == result.is_valid());
+  if (lane < 25)
+  {
+    CHECK(static_result.group_count() == result.group_count());
+    CHECK(static_result.group_rank() == result.group_rank());
+    CHECK(static_result.unit_count() == result.unit_count());
+    CHECK(static_result.unit_rank() == result.unit_rank());
+    CHECK(static_result.lane_mask() == result.lane_mask());
+    for (unsigned i = 0; i < 8; ++i)
+    {
+      if (lane >= starts[i] && lane < starts[i] + sizes[i])
+      {
+        CHECK(result.group_count() == 8);
+        CHECK(result.group_rank() == i);
+        CHECK(result.unit_count() == sizes[i]);
+        CHECK(result.unit_rank() == lane - starts[i]);
+        CHECK(result.lane_mask() == cuda::device::lane_mask{((1u << sizes[i]) - 1) << starts[i]});
+      }
+    }
+  }
+}
+
 struct OddRank
 {
   template <class Result>
@@ -254,6 +321,26 @@ struct OddRank
     return result.unit_rank() % 2 != 0;
   }
 };
+
+template <class Config, class Width>
+__device__ void test_keep_partial_after_binary_partition(Config config, Width width)
+{
+  const cudax::coop::this_warp parent{config};
+  auto mapping      = cudax::coop::take{cuda::std::cw<25>} | cudax::coop::binary_partition{OddRank{}}
+                    | cudax::coop::group_by{width, cudax::coop::keep_partial};
+  const auto result = mapping.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, ThreadsInWarpMappingResult{});
+  const auto lane   = cuda::gpu_thread.rank_as<unsigned>(cuda::warp);
+  REQUIRE(result.is_valid() == (lane < 25));
+  if (lane < 25)
+  {
+    CHECK(result.group_count() == 7);
+    CHECK(result.group_rank() == (lane / 8 * 2) + (lane % 2));
+    CHECK(result.unit_count() == (lane == 24 ? 1u : 4u));
+    CHECK(result.unit_rank() == (lane / 2) % 4);
+    const auto mask = lane == 24 ? (1u << 24) : (0x55u << ((lane / 8 * 8) + (lane % 2)));
+    CHECK(result.lane_mask() == cuda::device::lane_mask{mask});
+  }
+}
 
 template <class Config, class Width>
 __device__ void test_group_by_after_binary_partition(Config config, Width width)
@@ -409,6 +496,10 @@ struct TestKernel
   template <class Config>
   __device__ void operator()(const Config& config)
   {
+    test_keep_partial_after_group_as(config, cuda::std::cw<4>);
+    test_keep_partial_after_group_as(config, 4u);
+    test_keep_partial_after_binary_partition(config, cuda::std::cw<4>);
+    test_keep_partial_after_binary_partition(config, 4u);
     test_other_mappings(config);
     test_group_by_after_group_as(config, cuda::std::cw<4>);
     test_group_by_after_group_as(config, 4u);

@@ -39,6 +39,13 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT by_unit_count_t
 
 _CCCL_GLOBAL_CONSTANT by_unit_count_t by_unit_count{};
 
+struct _CCCL_TYPE_VISIBILITY_DEFAULT keep_partial_t
+{
+  _CCCL_HIDE_FROM_ABI explicit keep_partial_t() = default;
+};
+
+_CCCL_GLOBAL_CONSTANT keep_partial_t keep_partial{};
+
 struct _CCCL_TYPE_VISIBILITY_DEFAULT non_exhaustive_t
 {
   _CCCL_HIDE_FROM_ABI explicit non_exhaustive_t() = default;
