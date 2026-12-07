@@ -289,11 +289,11 @@ _CCCL_HOST_DEVICE_API constexpr auto memcpy_async_dyn_smem_for_tile_size(
   int smem_size = 0;
   for (const auto& input : inputs)
   {
-    smem_size =
-      static_cast<int>(::cuda::round_up(smem_size, (::cuda::std::max) (input.value_type_alignment, copy_alignment)));
+    smem_size = static_cast<int>(
+      ::cuda::round_up(smem_size, (::cuda::std::max) (input.unwrapped_value_type_alignment(), copy_alignment)));
     // max head/tail padding is copy_alignment - sizeof(T) each
-    const int max_bytes_to_copy =
-      (input.value_type_size * tile_size) + ((::cuda::std::max) (copy_alignment - input.value_type_size, 0) * 2);
+    const int max_bytes_to_copy = (input.unwrapped_value_type_size() * tile_size)
+                                + ((::cuda::std::max) (copy_alignment - input.unwrapped_value_type_size(), 0) * 2);
     smem_size += max_bytes_to_copy;
   };
   return smem_size;
@@ -464,20 +464,15 @@ struct policy_selector
   {
     const bool no_input_streams = InputCount == 0;
 
-    bool all_inputs_contiguous                  = true;
-    bool all_input_values_trivially_reloc       = true;
     bool can_memcpy_contiguous_inputs           = true;
     bool all_value_types_have_power_of_two_size = ::cuda::is_power_of_two(output.value_type_size);
     for (const auto& input : inputs)
     {
-      all_inputs_contiguous &= input.is_contiguous;
-      all_input_values_trivially_reloc &= input.value_type_is_trivially_relocatable;
       // the vectorized kernel supports mixing contiguous and non-contiguous iterators
       can_memcpy_contiguous_inputs &= !input.is_contiguous || input.value_type_is_trivially_relocatable;
       _CCCL_ASSERT(input.value_type_size > 0, "Iterators to inputs must not have a value_type of zero size");
       all_value_types_have_power_of_two_size &= ::cuda::is_power_of_two(input.value_type_size);
     }
-    const bool can_memcpy_all_inputs = all_inputs_contiguous && all_input_values_trivially_reloc;
 
     bool can_memcpy_all_unwrapped_inputs = true;
     for (const auto& input : inputs)
@@ -591,7 +586,7 @@ struct policy_selector
         use_vector_kernel_on_ampere &= input.value_type_size < 4;
       }
       const bool fallback_to_vectorized =
-        exhaust_smem || no_input_streams || !can_memcpy_all_inputs || use_vector_kernel_on_ampere;
+        exhaust_smem || no_input_streams || !can_memcpy_all_unwrapped_inputs || use_vector_kernel_on_ampere;
 
       const auto algorithm =
         fallback_to_prefetch ? TransformAlgorithm::prefetch

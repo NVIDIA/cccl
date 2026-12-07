@@ -54,6 +54,7 @@
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivial.h>
 #include <cuda/std/__utility/forward.h>
@@ -603,12 +604,12 @@ struct ldgsts_transform_op
   RandomAccessIteratorOut& out;
   const int& idx;
 
-  template <typename... Ts>
-  _CCCL_DEVICE_API void operator()(const Ts* __restrict__... smem_base_ptrs) const
+  template <typename... Its>
+  _CCCL_DEVICE_API void operator()(const Its&... rebound_inputs) const
   {
-    if (pred(smem_base_ptrs[idx]...))
+    if (pred(rebound_inputs[idx]...))
     {
-      out[idx] = f(smem_base_ptrs[idx]...);
+      out[idx] = f(rebound_inputs[idx]...);
     }
   }
 };
@@ -683,6 +684,14 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
   }
 };
 
+// The staged elements of each input, read through the original iterators rebound onto them (e.g. transform_iterators).
+template <typename SmemPtrs, typename... AlignedPtrs, ::cuda::std::size_t... Is>
+_CCCL_FORCEINLINE _CCCL_DEVICE_API auto ldgsts_rebind_smem_ptrs(
+  const SmemPtrs& smem_ptrs, ::cuda::std::index_sequence<Is...>, const AlignedPtrs&... aligned_ptrs)
+{
+  return ::cuda::std::tuple{aligned_ptrs.rebind(::cuda::std::get<Is>(smem_ptrs))...};
+}
+
 // TODO(bgruber): In C++20, we should just pass TransformPolicy by value.
 // note: there is no PDL in this kernel since PDL is not supported below Hopper and this kernel is intended for Ampere
 template <int ThreadsPerBlock,
@@ -734,16 +743,20 @@ _CCCL_DEVICE_API void transform_kernel_ldgsts(
 
   // TODO(bgruber): fbusato suggests to move the valid_items and smem_base_ptrs by threadIdx.x before the loop below
 
+  // rebinding is a no-op for inputs that are not unwrappable
+  const auto rebound_smem_ptrs = _CUB::detail::transform::ldgsts_rebind_smem_ptrs(
+    smem_ptrs, ::cuda::std::index_sequence_for<Its...>{}, aligned_ptrs...);
+
   // explicitly calling the tile processing on literal true/false lets the compiler emit it twice
   if (tile_size == valid_items)
   {
     _CUB::detail::transform::ldgsts_process_tile<ThreadsPerBlock, UnrollFactor>(
-      ::cuda::std::true_type{}, num_elem_per_thread, valid_items, pred, f, out, smem_ptrs);
+      ::cuda::std::true_type{}, num_elem_per_thread, valid_items, pred, f, out, rebound_smem_ptrs);
   }
   else
   {
     _CUB::detail::transform::ldgsts_process_tile<ThreadsPerBlock, UnrollFactor>(
-      ::cuda::std::false_type{}, num_elem_per_thread, valid_items, pred, f, out, smem_ptrs);
+      ::cuda::std::false_type{}, num_elem_per_thread, valid_items, pred, f, out, rebound_smem_ptrs);
   }
 }
 
