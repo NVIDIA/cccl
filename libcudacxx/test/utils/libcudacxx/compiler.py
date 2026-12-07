@@ -191,7 +191,8 @@ class CXXCompiler(object):
             and not mode == self.CM_PreProcess
             and not mode == self.CM_CheckCompileFlag
         ):
-            cmd += [os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER")]
+            # A CMake list: `bash;<script>` on Windows.
+            cmd += os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
 
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
 
@@ -246,7 +247,8 @@ class CXXCompiler(object):
             and not mode == self.CM_PreProcess
             and not mode == self.CM_CheckCompileFlag
         ):
-            cmd += [os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER")]
+            # A CMake list: `bash;<script>` on Windows.
+            cmd += os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
         if out is not None:
             cmd += ["-o", out]
