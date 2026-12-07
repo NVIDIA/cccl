@@ -25,6 +25,8 @@
 
 #include <nv/target>
 
+#include <cuda/std/__cccl/prologue.h>
+
 #ifdef _CCCL_DOXYGEN_INVOKED
 //! When defined, disables all logging code in CCCL
 #  define CCCL_DISABLE_LOGGING
@@ -103,8 +105,10 @@ CUB_NAMESPACE_END
 // CUB only includes <iosfwd>, so the stream that formats the tuning policies cannot be a standard one. The standard
 // allows specializing a standard library class template for a program-defined type, here the traits. Output that does
 // not fit into the buffer is cut off and ends in "...".
+_CCCL_BEGIN_NAMESPACE_STD
+
 template <>
-class std::basic_ostream<char, _CUB::detail::log_stream_traits>
+class basic_ostream<char, _CUB::detail::log_stream_traits>
 {
   static constexpr ::cuda::std::size_t __capacity = 4096;
 
@@ -170,6 +174,8 @@ public:
 
 #  undef _CUB_LOG_STREAM_INSERTER
 };
+
+_CCCL_END_NAMESPACE_STD
 #endif // _CCCL_HOSTED() && (CUB_DEBUG_LOG || !CCCL_DISABLE_LOGGING)
 
 CUB_NAMESPACE_BEGIN
@@ -243,3 +249,5 @@ CUB_NAMESPACE_END
       reinterpret_cast<long long>(stream),                                                    \
       ##__VA_ARGS__)
 #endif // !CUB_DEBUG_LOG
+
+#include <cuda/std/__cccl/epilogue.h>
