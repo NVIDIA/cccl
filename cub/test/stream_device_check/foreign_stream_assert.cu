@@ -8,6 +8,8 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_vector.h>
+
 #include <cuda/devices>
 #include <cuda/stream>
 
@@ -28,15 +30,27 @@ int main()
     return skip_exit_code;
   }
 
-  // Create a stream on device 1, while device 0 stays the current device. Any error throws and fails the test, since
-  // the expected output is the assertion message.
+  // Create a stream on device 1, but make device 0 the current device. Errors throw (or are reported below) and fail
+  // the test, since the expected output is the assertion message.
   const cuda::stream foreign_stream{cuda::devices[1]};
+  if (const cudaError_t error = cudaSetDevice(0); error != cudaSuccess)
+  {
+    std::printf("Error: cudaSetDevice failed (status = %d)\n", static_cast<int>(error));
+    return 1;
+  }
 
-  // Querying the temporary storage size already checks the stream, before anything is read or written, so the pointers
-  // can be null. This call is expected to abort.
+  thrust::device_vector<int> d_in(5, thrust::no_init);
+  thrust::device_vector<int> d_out(1, thrust::no_init);
+
+  // Querying the temporary storage size already checks the stream. This call is expected to abort.
   std::size_t temp_storage_bytes = 0;
   const cudaError_t status       = cub::DeviceReduce::Sum(
-    nullptr, temp_storage_bytes, static_cast<const int*>(nullptr), static_cast<int*>(nullptr), 5, foreign_stream.get());
+    nullptr,
+    temp_storage_bytes,
+    thrust::raw_pointer_cast(d_in.data()),
+    thrust::raw_pointer_cast(d_out.data()),
+    d_in.size(),
+    foreign_stream.get());
 
   // Only reached if no assertion fired.
   std::printf("Error: DeviceReduce::Sum returned (status = %d) instead of aborting\n", static_cast<int>(status));
