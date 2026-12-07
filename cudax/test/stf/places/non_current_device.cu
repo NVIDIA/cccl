@@ -10,6 +10,8 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cstdio>
+
 using namespace cuda::experimental::stf;
 
 template <typename T>

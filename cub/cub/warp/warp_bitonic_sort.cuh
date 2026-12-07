@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -16,6 +16,7 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -536,11 +537,40 @@ private:
   unsigned int member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
 
   template <typename CompareOp, bool Reverse>
+  struct merge_stage_op
+  {
+    const WarpBitonicSort& self;
+    KeyT*& keys;
+    ValueT*& values;
+    CompareOp& compare_op;
+
+    template <typename Stage>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
+    {
+      self.template merge_stage<CompareOp, Reverse, true, stage()>(keys, values, compare_op);
+    }
+  };
+
+  template <typename CompareOp, bool Reverse>
+  struct partial_merge_stage_op
+  {
+    const WarpBitonicSort& self;
+    KeyT*& keys;
+    ValueT*& values;
+    CompareOp& compare_op;
+    int& valid_items;
+
+    template <typename Stage>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
+    {
+      self.template merge_stage<CompareOp, Reverse, false, stage()>(keys, values, compare_op, valid_items);
+    }
+  };
+
+  template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
   {
-    ::cuda::static_for<num_stages>([&](auto stage) {
-      merge_stage<CompareOp, Reverse, true, stage()>(keys, values, compare_op);
-    });
+    ::cuda::static_for<num_stages>(merge_stage_op<CompareOp, Reverse>{*this, keys, values, compare_op});
   }
 
   template <typename CompareOp, bool Reverse>
@@ -556,9 +586,8 @@ private:
   template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
   {
-    ::cuda::static_for<num_stages>([&](auto stage) {
-      merge_stage<CompareOp, Reverse, false, stage()>(keys, values, compare_op, valid_items);
-    });
+    ::cuda::static_for<num_stages>(
+      partial_merge_stage_op<CompareOp, Reverse>{*this, keys, values, compare_op, valid_items});
   }
 
   template <typename CompareOp, bool Reverse>
