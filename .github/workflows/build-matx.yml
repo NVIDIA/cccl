@@ -133,4 +133,5 @@ jobs:
         uses: ./.github/actions/upload-nvcc-traces
         with:
           name: zz_traces-matx
-          directory: build
+          # The repository root: paths are build/<toolchain>/..., as in the traces of CCCL's own jobs.
+          directory: .
