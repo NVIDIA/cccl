@@ -22,7 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -79,18 +79,14 @@ _CCCL_REQUIRES(is_same_v<_Tp, __float128>)
 #endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half lerp(__half __a, __half __b, __half __t) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp lerp(_Tp __a, _Tp __b, _Tp __t) noexcept
 {
-  return __float2half(::cuda::std::__lerp(__half2float(__a), __half2float(__b), __half2float(__t)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::__lerp(
+    ::cuda::std::__nvfp16_to_float(__a), ::cuda::std::__nvfp16_to_float(__b), ::cuda::std::__nvfp16_to_float(__t)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 lerp(__nv_bfloat16 __a, __nv_bfloat16 __b, __nv_bfloat16 __t) noexcept
-{
-  return __float2bfloat16(::cuda::std::__lerp(__bfloat162float(__a), __bfloat162float(__b), __bfloat162float(__t)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _A1, class _A2, class _A3>
 [[nodiscard]]
