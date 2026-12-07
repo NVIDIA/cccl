@@ -75,9 +75,9 @@ _CCCL_API inline cudaError_t check_streams_device_is_current([[maybe_unused]] cu
                  {
                    stream_device = ::cuda::stream_ref{stream}.device().get();
                  }
-                 _CCCL_CATCH (const ::cuda::cuda_error& error)
+                 _CCCL_CATCH (const ::cuda::cuda_error& e)
                  {
-                   return CubDebug(static_cast<cudaError_t>(error.status()));
+                   return CubDebug(static_cast<cudaError_t>(e.status()));
                  }
 
                  // Many users ignore CUB's return codes, so hard assert to make sure that they notice.
