@@ -135,6 +135,31 @@ static_assert([] {
 static_assert(cuda::std::ranges::forward_range<const ForwardCounts>);
 static_assert(!cuda::std::ranges::random_access_range<const ForwardCounts>);
 
+// A forward range that does not provide its size, so its elements can only be counted by iterating.
+struct UnsizedForwardCounts
+{
+  int counts[3]{4, 12, 16};
+
+  __host__ __device__ constexpr ForwardCounts::iterator begin() const
+  {
+    return {counts};
+  }
+
+  __host__ __device__ constexpr ForwardCounts::iterator end() const
+  {
+    return {counts + 3};
+  }
+};
+
+static_assert(cuda::std::ranges::forward_range<const UnsizedForwardCounts>);
+static_assert(!cuda::std::ranges::sized_range<const UnsizedForwardCounts>);
+
+// Any type with a static range member named value is a compile-time range, which does not require C++20.
+struct UnsizedForwardCountsWrapper
+{
+  static constexpr UnsizedForwardCounts value{};
+};
+
 namespace
 {
 template <class Mapping, class Parent, class Result, class = void>
@@ -505,10 +530,14 @@ __device__ void test_compile_time_ranges(Config config)
   test_static_group_as<true>(config, WithEmptyGroups{}, WithEmptyGroups{});
   test_static_group_as<false>(config, EmptyPartition{}, EmptyPartition{});
 
+  // The counts of a forward range without a size are found by iterating over it.
+  test_static_group_as<true>(config, UnsizedForwardCountsWrapper{}, FullPartition{});
+
 #if _CCCL_STD_VER >= 2020
   // Class-valued cw inputs include both arrays and a forward-only range.
   test_static_group_as<true>(config, cuda::std::cw<static_counts>, FullPartition{});
   test_static_group_as<true>(config, cuda::std::cw<ForwardCounts{}>, FullPartition{});
+  test_static_group_as<true>(config, cuda::std::cw<UnsizedForwardCounts{}>, FullPartition{});
   test_static_group_as<false>(config, cuda::std::cw<partial_static_counts>, PartialPartition{});
 #endif // _CCCL_STD_VER >= 2020
 }
