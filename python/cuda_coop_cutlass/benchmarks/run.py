@@ -35,6 +35,11 @@ def run_case(state, case, args, artifacts):
         raise ValueError(
             "Blocks must be in [1, 2^20]; Launches must be 1 or 16"
         )
+    # Both providers index elements with 32-bit signed integers.
+    if blocks * case.threads * case.items > 2**31 - 1:
+        raise ValueError(
+            f"{case.name}: {blocks} blocks exceed 2^31 - 1 elements"
+        )
     device = checked(driver.cuCtxGetDevice())
     if state.get_device() is None or int(device) != int(state.get_device()):
         raise RuntimeError("Current CUDA context differs from NVBench's device")
