@@ -31,11 +31,6 @@ endif()
 option(LIBCUDACXX_ENABLE_LIBCUDACXX_TESTS "Enable libcu++ tests." ON)
 if (LIBCUDACXX_ENABLE_LIBCUDACXX_TESTS)
   enable_testing()
-  option(
-    LIBCUDACXX_ENABLE_TEST_ASSERTIONS
-    "Enable CCCL assertions in libcu++ tests."
-    ON
-  )
 
   # Create the compiler targets with the common compile flags
   include(cmake/LibcudacxxBuildCompilerTargets.cmake)
