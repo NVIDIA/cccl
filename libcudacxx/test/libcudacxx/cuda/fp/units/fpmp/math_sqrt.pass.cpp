@@ -16,10 +16,11 @@
 // and 5.9 u^2 for either type), and fpmp2_accuracy::high one that adds
 // the second-order term of its Newton step (1.3 u^2 for fp32mp2, 0.5 u^2 for fp64mp2, and
 // 4.2 u^2 for rsqrt). Every check runs on the default, low and high types; sqrt and rsqrt are
-// held to the bound of the kernel the type gets, and are not asked for positive operands below
-// their range. The norms and fdim take their roots from the short kernel at every level, except
-// the fp32mp2 norm3d, norm4d, rnorm3d and rnorm4d at fpmp2_accuracy::high, which are computed
-// in double and held to 2 u^2.
+// held to the bound of the kernel the type gets. At the default and low levels they are not
+// asked for positive operands below the kernel's range; the high types scale such an operand
+// into it, and are held to the same bound down to the smallest subnormal. The norms and fdim take their roots from the
+// short kernel at every level, except the fp32mp2 norm3d, norm4d, rnorm3d and rnorm4d at fpmp2_accuracy::high, which
+// are computed in double and held to 2 u^2.
 
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
@@ -89,13 +90,19 @@ struct acc_case
   double ref[3];
 };
 
-// The smallest high limb the sqrt and rsqrt kernels are asked for: below it the residual of the
-// Newton step is subnormal.
+// The smallest high limb the sqrt and rsqrt of the default and low types are asked for: below it
+// the residual of the Newton step is subnormal.
 template <class F>
 TEST_HOST_DEVICE_FUNC F short_kernel_min()
 {
   return sizeof(F) == 4 ? F(0x1p-78) : F(0x1p-916);
 }
+
+// Whether T is a fpmp2_accuracy::high type, whose sqrt and rsqrt take every operand.
+template <class T>
+inline constexpr bool is_high_type = false;
+template <class F>
+inline constexpr bool is_high_type<cuda::fpmp2<F, cuda::fpmp2_accuracy::high>> = true;
 
 // The largest error MPFR sweeps of 1M (fp32mp2) and 262144 (fp64mp2) operand sets per range
 // found on the host and on the device, in u^2 of the result. sqrt and rsqrt at the high level:
@@ -118,7 +125,7 @@ TEST_HOST_DEVICE_FUNC void check_accuracy(const acc_case<F> (&cases)[N], bool hi
   const double denorm                            = static_cast<double>(cuda::std::numeric_limits<F>::denorm_min());
   for (const acc_case<F>& c : cases)
   {
-    if ((c.fn == fn_sqrt || c.fn == fn_rsqrt) && c.x[0] < short_kernel_min<F>())
+    if (!is_high_type<T> && (c.fn == fn_sqrt || c.fn == fn_rsqrt) && c.x[0] < short_kernel_min<F>())
     {
       continue;
     }
@@ -1662,13 +1669,13 @@ TEST_HOST_DEVICE_FUNC T operand(F x)
 }
 
 // The high limb is the expected one, and the low limb is zero, or NaN if the result is NaN.
-// sqrt and rsqrt are not asked for positive operands below their range.
+// sqrt and rsqrt of the default and low types are not asked for positive operands below their range.
 template <class T, class F, int N>
 TEST_HOST_DEVICE_FUNC void check_exact(const exact_case<F> (&cases)[N])
 {
   for (const exact_case<F>& c : cases)
   {
-    if ((c.fn == fn_sqrt || c.fn == fn_rsqrt) && c.x[0] > F(0) && c.x[0] < short_kernel_min<F>())
+    if (!is_high_type<T> && (c.fn == fn_sqrt || c.fn == fn_rsqrt) && c.x[0] > F(0) && c.x[0] < short_kernel_min<F>())
     {
       continue;
     }
@@ -1771,9 +1778,9 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
   }
 #endif // !TEST_HAS_CUDA_FAST_MATH
   const exact_case<F> cases[] = {
-    // sqrt and rsqrt take no branch: sqrt(0) is 0, and every other operand that is not
-    // positive and finite gives NaN, the zero and +inf of rsqrt included (a subnormal operand
-    // is outside their range on the device and is not asked for)
+    // sqrt and rsqrt return no IEEE 754 values: sqrt(0) is 0, and every other operand that is
+    // not positive and finite gives NaN, the zero and +inf of rsqrt included (at the default and
+    // low levels a subnormal operand is outside their range on the device and is not asked for)
     {fn_sqrt, {F(0)}, F(0)},
     {fn_sqrt, {inf}, nan},
     {fn_sqrt, {-inf}, nan},
@@ -1881,6 +1888,27 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
     {fn_fmin, {inf, maxn}, maxn},
   };
   check_exact<T>(cases);
+  // The high types take the operands below the kernels' range: the negative ones give NaN like
+  // any other negative operand, the positive ones their root.
+  if (is_high_type<T>)
+  {
+    const F small                    = sizeof(F) == 4 ? F(0x1p-100) : F(0x1p-1000);
+    const exact_case<F> high_cases[] = {
+      {fn_sqrt, {small}, sizeof(F) == 4 ? F(0x1p-50) : F(0x1p-500)},
+      {fn_rsqrt, {small}, sizeof(F) == 4 ? F(0x1p50) : F(0x1p500)},
+      {fn_sqrt, {-small}, nan},
+      {fn_rsqrt, {-small}, nan},
+      {fn_sqrt, {-minn}, nan},
+      {fn_rsqrt, {-minn}, nan},
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
+      {fn_sqrt, {-mind}, nan},
+      {fn_rsqrt, {-mind}, nan},
+      {fn_sqrt, {-minn / 2}, nan},
+      {fn_rsqrt, {-minn / 2}, nan},
+#endif // !TEST_HAS_CUDA_FAST_MATH
+    };
+    check_exact<T>(high_cases);
+  }
 }
 
 int main(int, char**)
