@@ -1158,3 +1158,104 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs", "[device][
 
   REQUIRE(expected_result == result);
 }
+
+// a single input that produces a tuple must not be flattened into the operands of the transformation
+struct make_pair_op
+{
+  __host__ __device__ cuda::std::tuple<int, int> operator()(int x) const
+  {
+    return {x, x + 1};
+  }
+};
+
+struct sum_pair_op
+{
+  __host__ __device__ int operator()(const cuda::std::tuple<int, int>& t) const
+  {
+    return cuda::std::get<0>(t) + cuda::std::get<1>(t);
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with a single transform_iterator input producing a tuple",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  c2h::device_vector<int> input(num_items, thrust::no_init);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(
+    cuda::std::make_tuple(cuda::transform_iterator{thrust::raw_pointer_cast(input.data()), make_pair_op{}}),
+    result.begin(),
+    num_items,
+    sum_pair_op{});
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = (2 * i) + 1;
+  }
+  REQUIRE(expected == result);
+}
+
+// the iterator can produce elements that cannot be copied, e.g. references into a table
+struct noncopyable3
+{
+  char bytes[3];
+  noncopyable3()                    = default;
+  noncopyable3(const noncopyable3&) = delete;
+};
+
+struct table_lookup_op
+{
+  const noncopyable3* table;
+  __host__ __device__ const noncopyable3& operator()(int i) const
+  {
+    return table[i];
+  }
+};
+
+struct read_noncopyable_op
+{
+  __host__ __device__ int operator()(const noncopyable3& r) const
+  {
+    return int{r.bytes[0]};
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing noncopyable references",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  constexpr int table_size = 16;
+  const int num_items      = GENERATE(1, 15, 1000, 123457);
+
+  c2h::host_vector<char> table_h(3 * table_size);
+  for (int i = 0; i < 3 * table_size; ++i)
+  {
+    table_h[i] = static_cast<char>(i);
+  }
+  c2h::device_vector<char> table = table_h;
+
+  c2h::host_vector<int> indices_h(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    indices_h[i] = i % table_size;
+  }
+  c2h::device_vector<int> indices = indices_h;
+
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(
+    cuda::std::make_tuple(cuda::transform_iterator{
+      thrust::raw_pointer_cast(indices.data()),
+      table_lookup_op{reinterpret_cast<const noncopyable3*>(thrust::raw_pointer_cast(table.data()))}}),
+    result.begin(),
+    num_items,
+    read_noncopyable_op{});
+
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = 3 * (i % table_size);
+  }
+  REQUIRE(expected == result);
+}
