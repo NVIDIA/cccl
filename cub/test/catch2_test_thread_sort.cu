@@ -7,6 +7,8 @@
 #include <thrust/memory.h>
 
 #include <cuda/std/bit>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
@@ -216,4 +218,66 @@ CUB_TEST(
       REQUIRE(std::equal(expected.begin(), expected.end(), actual_begin));
     }
   }
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+// 32-bit integer standard-comparator tests (exercises SM90+ DPX 3-input networks)
+
+using dpx_key_types             = c2h::type_list<int32_t, uint32_t>;
+using dpx_items_per_thread_list = c2h::enum_type_list<int, 3, 5, 6, 7, 8, 9>;
+
+template <typename KeyT, int ItemsPerThread, typename CompareOp>
+void check_standard_keys_sort(CompareOp compare_op)
+{
+  constexpr int threads   = 128;
+  constexpr int num_items = threads * ItemsPerThread;
+
+  c2h::device_vector<KeyT> keys_in(num_items);
+  c2h::device_vector<KeyT> keys_out(num_items);
+  c2h::gen(C2H_SEED(4), keys_in);
+
+  // Inject adversarial patterns (boundary extremes, duplicates, sorted, reverse-sorted) in first 4 threads
+  c2h::host_vector<KeyT> expected_input = keys_in;
+  const KeyT min_v                      = ::cuda::std::numeric_limits<KeyT>::min();
+  const KeyT max_v                      = ::cuda::std::numeric_limits<KeyT>::max();
+  for (int i = 0; i < ItemsPerThread; ++i)
+  {
+    expected_input[0 * ItemsPerThread + i] = (i % 3 == 0) ? max_v : ((i % 3 == 1) ? min_v : KeyT{0});
+    expected_input[1 * ItemsPerThread + i] = KeyT{42};
+    expected_input[2 * ItemsPerThread + i] = static_cast<KeyT>(i);
+    expected_input[3 * ItemsPerThread + i] = static_cast<KeyT>(ItemsPerThread - 1 - i);
+  }
+  keys_in = expected_input;
+
+  sort_keys_kernel<sort_algorithm::unstable, KeyT, ItemsPerThread>
+    <<<1, threads>>>(thrust::raw_pointer_cast(keys_in.data()), thrust::raw_pointer_cast(keys_out.data()), compare_op);
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  c2h::host_vector<KeyT> actual = keys_out;
+
+  for (int thread = 0; thread < threads; ++thread)
+  {
+    auto begin          = thread * ItemsPerThread;
+    auto expected_begin = expected_input.begin() + begin;
+    auto actual_begin   = actual.begin() + begin;
+
+    REQUIRE(std::is_sorted(actual_begin, actual_begin + ItemsPerThread, compare_op));
+    REQUIRE(std::is_permutation(expected_begin, expected_begin + ItemsPerThread, actual_begin));
+  }
+}
+
+CUB_TEST("Thread sort 32-bit integer keys with standard comparators works",
+         "[sort][thread]",
+         CUB_SMALL,
+         dpx_key_types,
+         dpx_items_per_thread_list)
+{
+  using key_t                    = c2h::get<0, TestType>;
+  constexpr int items_per_thread = c2h::get<1, TestType>::value;
+
+  check_standard_keys_sort<key_t, items_per_thread>(::cuda::std::less<>{});
+  check_standard_keys_sort<key_t, items_per_thread>(::cuda::std::less<key_t>{});
+  check_standard_keys_sort<key_t, items_per_thread>(::cuda::std::greater<>{});
+  check_standard_keys_sort<key_t, items_per_thread>(::cuda::std::greater<key_t>{});
 }

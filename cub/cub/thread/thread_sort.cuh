@@ -18,9 +18,13 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/pow2.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/swap.h>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 CUB_NAMESPACE_BEGIN
 
@@ -66,6 +70,168 @@ compare_swap(KeyT& key_lhs, KeyT& key_rhs, ValueT& item_lhs, ValueT& item_rhs, C
   }
 }
 
+//----------------------------------------------------------------------------------------------------------------------
+// SM90+ (Hopper / Blackwell) DPX 3-input sorting networks for 32-bit integer keys
+//
+// Each 3-input sorting primitive executes in 4 SASS instructions on SM90+ (vs. 6 instructions and 3 serial stages for
+// three 2-input compare-exchanges): ptxas fuses the chained min/max into native DPX VIMNMX3 and each 3-way XOR into
+// a single LOP3.LUT(..., 0x96):
+//   t0  = (a ^ b) ^ c        // LOP3.LUT 0x96
+//   lo  = min(min(a, b), c)  // DPX VIMNMX3
+//   hi  = max(max(a, b), c)  // DPX VIMNMX3
+//   mid = (t0 ^ lo) ^ hi     // LOP3.LUT 0x96 (exact for all inputs including duplicates, zero overflow)
+//
+// Pure C++ (zero inline PTX) preserves NVRTC/clang-cuda/nvc++ portability and allows ptxas dead-code elimination when
+// callers consume only a subset of outputs (e.g. median or top-k).
+
+template <typename CompareOp, typename KeyT>
+inline constexpr bool is_standard_less_v =
+  ::cuda::std::is_same_v<CompareOp, ::cuda::std::less<>> || ::cuda::std::is_same_v<CompareOp, ::cuda::std::less<KeyT>>;
+
+template <typename CompareOp, typename KeyT>
+inline constexpr bool is_standard_greater_v =
+  ::cuda::std::is_same_v<CompareOp, ::cuda::std::greater<>>
+  || ::cuda::std::is_same_v<CompareOp, ::cuda::std::greater<KeyT>>;
+
+template <int ItemsPerThread>
+inline constexpr bool has_dpx_sort_network_v =
+  ItemsPerThread == 3 || ItemsPerThread == 5 || ItemsPerThread == 6 || ItemsPerThread == 7 || ItemsPerThread == 8
+  || ItemsPerThread == 9;
+
+template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
+inline constexpr bool enable_dpx_sort_network_v =
+  ::cuda::std::is_same_v<ValueT, NullType>
+  && (::cuda::std::is_same_v<KeyT, ::cuda::std::int32_t> || ::cuda::std::is_same_v<KeyT, ::cuda::std::uint32_t>)
+  && (is_standard_less_v<CompareOp, KeyT> || is_standard_greater_v<CompareOp, KeyT>)
+  && has_dpx_sort_network_v<ItemsPerThread>;
+
+template <typename KeyT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_min3(KeyT a, KeyT b, KeyT c) noexcept
+{
+  const KeyT ab = (a < b) ? a : b;
+  return (ab < c) ? ab : c;
+}
+
+template <typename KeyT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_max3(KeyT a, KeyT b, KeyT c) noexcept
+{
+  const KeyT ab = (a > b) ? a : b;
+  return (ab > c) ? ab : c;
+}
+
+template <typename KeyT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_xor3(KeyT a, KeyT b, KeyT c) noexcept
+{
+  return static_cast<KeyT>((a ^ b) ^ c);
+}
+
+template <bool Descending, typename KeyT>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort2(KeyT& a, KeyT& b) noexcept
+{
+  const KeyT lo = (a < b) ? a : b;
+  const KeyT hi = (a < b) ? b : a;
+  if constexpr (Descending)
+  {
+    a = hi;
+    b = lo;
+  }
+  else
+  {
+    a = lo;
+    b = hi;
+  }
+}
+
+template <bool Descending, typename KeyT>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort3(KeyT& a, KeyT& b, KeyT& c) noexcept
+{
+  const KeyT t0  = _CUB::detail::dpx_xor3(a, b, c);
+  const KeyT lo  = _CUB::detail::dpx_min3(a, b, c);
+  const KeyT hi  = _CUB::detail::dpx_max3(a, b, c);
+  const KeyT mid = _CUB::detail::dpx_xor3(t0, lo, hi);
+  if constexpr (Descending)
+  {
+    a = hi;
+    b = mid;
+    c = lo;
+  }
+  else
+  {
+    a = lo;
+    b = mid;
+    c = hi;
+  }
+}
+
+template <bool Descending, typename KeyT, int ItemsPerThread>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort_network(KeyT (&keys)[ItemsPerThread]) noexcept
+{
+  if constexpr (ItemsPerThread == 3)
+  {
+    // Depth 1, 1x Sort3 + 0x Sort2 = 4 insns (2^3-verified)
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[1], keys[2]);
+  }
+  else if constexpr (ItemsPerThread == 5)
+  {
+    // Depth 3, 2x Sort3 + 3x Sort2 = 14 insns (2^5-verified)
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[1]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[3], keys[4]);
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[2]);
+    _CUB::detail::dpx_sort2<Descending>(keys[1], keys[4]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[2], keys[3]);
+  }
+  else if constexpr (ItemsPerThread == 6)
+  {
+    // Depth 3, 3x Sort3 + 4x Sort2 = 20 insns (2^6-verified)
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[1], keys[2]);
+    _CUB::detail::dpx_sort3<Descending>(keys[3], keys[4], keys[5]);
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[4]);
+    _CUB::detail::dpx_sort2<Descending>(keys[1], keys[3]);
+    _CUB::detail::dpx_sort2<Descending>(keys[2], keys[5]);
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[1]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[3], keys[4]);
+  }
+  else if constexpr (ItemsPerThread == 7)
+  {
+    // Depth 4, 5x Sort3 + 3x Sort2 = 26 insns (2^7-verified)
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[1]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[3], keys[4]);
+    _CUB::detail::dpx_sort2<Descending>(keys[5], keys[6]);
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[3], keys[5]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[4], keys[6]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[2], keys[3]);
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[1]);
+    _CUB::detail::dpx_sort3<Descending>(keys[3], keys[4], keys[5]);
+  }
+  else if constexpr (ItemsPerThread == 8)
+  {
+    // Depth 4, 7x Sort3 + 2x Sort2 = 32 insns (2^8-verified)
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[1], keys[2]);
+    _CUB::detail::dpx_sort3<Descending>(keys[3], keys[4], keys[5]);
+    _CUB::detail::dpx_sort2<Descending>(keys[6], keys[7]);
+    _CUB::detail::dpx_sort2<Descending>(keys[0], keys[3]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[4], keys[6]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[5], keys[7]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[3], keys[4]);
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[1], keys[2]);
+    _CUB::detail::dpx_sort3<Descending>(keys[4], keys[5], keys[6]);
+  }
+  else if constexpr (ItemsPerThread == 9)
+  {
+    // Depth 4, 8x Sort3 + 2x Sort2 = 36 insns (2^9-verified)
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[1], keys[2]);
+    _CUB::detail::dpx_sort3<Descending>(keys[3], keys[4], keys[5]);
+    _CUB::detail::dpx_sort3<Descending>(keys[6], keys[7], keys[8]);
+    _CUB::detail::dpx_sort3<Descending>(keys[0], keys[3], keys[6]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[4], keys[7]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[5], keys[8]);
+    _CUB::detail::dpx_sort3<Descending>(keys[2], keys[4], keys[6]);
+    _CUB::detail::dpx_sort2<Descending>(keys[5], keys[7]);
+    _CUB::detail::dpx_sort3<Descending>(keys[1], keys[2], keys[3]);
+    _CUB::detail::dpx_sort2<Descending>(keys[5], keys[6]);
+  }
+}
+
 template <bool Unroll = sort_unroll_default, typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 stable_odd_even_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
@@ -84,7 +250,7 @@ stable_odd_even_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThrea
 
 template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
+unstable_pairwise_sort_impl(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
 {
   constexpr int network_degree = cuda::ceil_ilog2(ItemsPerThread);
   constexpr int network_size   = cuda::next_power_of_two(ItemsPerThread);
@@ -128,6 +294,23 @@ unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThr
         }
       }
     }
+  }
+}
+
+template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void
+unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
+{
+  if constexpr (enable_dpx_sort_network_v<KeyT, ValueT, CompareOp, ItemsPerThread>)
+  {
+    constexpr bool is_descending = is_standard_greater_v<CompareOp, KeyT>;
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                      (_CUB::detail::dpx_sort_network<is_descending>(keys);),
+                      (_CUB::detail::unstable_pairwise_sort_impl(keys, items, compare_op);))
+  }
+  else
+  {
+    _CUB::detail::unstable_pairwise_sort_impl(keys, items, compare_op);
   }
 }
 } // namespace detail
