@@ -81,6 +81,18 @@ struct is_positive
   }
 };
 
+// Counts its calls.
+struct counting_identity
+{
+  int* calls;
+
+  __host__ __device__ constexpr int operator()(int x) const
+  {
+    ++*calls;
+    return x;
+  }
+};
+
 struct item
 {
   int value;
@@ -115,6 +127,16 @@ __host__ __device__ constexpr bool test_any_and_all_of()
   if (!any_and_all_of(positive, positive + 3, is_positive{}) || any_and_all_of(positive, positive, is_positive{}))
   {
     return false;
+  }
+
+  // Each element is projected exactly once.
+  for (int n = 0; n <= 3; ++n)
+  {
+    int calls = 0;
+    if (any_and_all_of(positive, positive + n, is_positive{}, counting_identity{&calls}) != (n > 0) || calls != n)
+    {
+      return false;
+    }
   }
 
   // The predicate sees the projected element.
