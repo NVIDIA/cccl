@@ -38,11 +38,31 @@ extern "C" __global__ void kernel_uniform_branch(const uint32_t* in, uint32_t* o
   out[threadIdx.x] = value;
 }
 
+// A bulk prefetch takes its operands from uniform registers, so it shows whether arithmetic on the uniform value is
+// done in the uniform data path.
+extern "C" __global__ void kernel_uniform_prefetch(const char* in, uint32_t size)
+{
+  // the warp index is identical in all threads of a warp, which the compiler cannot know
+  const char* address = in + cuda::device::__make_warp_uniform(threadIdx.x / 32) * 4096;
+  asm volatile("cp.async.bulk.prefetch.L2.global [%0], %1;" : : "l"(address), "r"(size) : "memory");
+}
+
 /*
 
 Functions are listed in reverse order of their definition. 32-bit values must be moved into a uniform register (UR) by
 the coupled CREDUX warp reduction on SM100, SM103 and SM107. The other architectures only have the slower REDUX, so
 each lane votes on its own bit of the value instead. 64-bit values are broadcast from lane 0 with two shuffles.
+
+Without the hint, the compiler issues the bulk prefetch in a loop over the lanes of the warp (BRA.U.ANY), moving each
+lane's address into a uniform register in turn. With the hint, the address is computed once with a uniform add and a
+single prefetch is issued.
+
+; SMXX-LABEL: {{[[:space:]]*}}Function : kernel_uniform_prefetch
+; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
+; SMXX: {{.* }}UIADD3.64 UR{{[0-9]+}}, {{(UPT, UPT, )?}}UR{{[0-9]+}}, UR{{[0-9]+}}, URZ ;{{.*}}
+; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
+; SMXX: {{.* }}UBLK{{(PF\.L2|L2CCTL\.PF)}} [UR{{[0-9]+}}], UR{{[0-9]+}} ;{{.*}}
+; SMXX-NOT: {{.*BRA\.U\.ANY.*}}
 
 Without the hint, the compiler wraps the branch in divergence handling (BSSY before the branch and BSYNC where the
 threads reconverge). With the hint it knows that the whole warp takes the same path, so the branch must come without it.
