@@ -786,10 +786,12 @@ CUB_TEST("Test RleEncodePolicy properties", "[run_length_encode][device]", CUB_S
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
-    // the stream that CUB logs the policy with must format it identically
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
     cub::detail::log_stream log_os;
     log_os << p;
-    REQUIRE(os.str() == log_os.c_str());
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(
@@ -848,10 +850,12 @@ CUB_TEST("Test RleNonTrivialRunsPolicy properties", "[run_length_encode][device]
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
-    // the stream that CUB logs the policy with must format it identically
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
     cub::detail::log_stream log_os;
     log_os << p;
-    REQUIRE(os.str() == log_os.c_str());
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

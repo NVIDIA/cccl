@@ -160,8 +160,12 @@ public:
       return __append(__str);                                                     \
     }
 
-  // like the standard streams without std::boolalpha, bool is written as 0 or 1
-  _CUB_LOG_STREAM_INSERTER(bool, "%d", int)
+  //! Like the standard streams with std::boolalpha, bool is written as true or false
+  _CCCL_HOST_API basic_ostream& operator<<(bool __value) noexcept
+  {
+    return __append(__value ? "true" : "false");
+  }
+
   _CUB_LOG_STREAM_INSERTER(short, "%d", int)
   _CUB_LOG_STREAM_INSERTER(unsigned short, "%u", unsigned)
   _CUB_LOG_STREAM_INSERTER(int, "%d", int)
