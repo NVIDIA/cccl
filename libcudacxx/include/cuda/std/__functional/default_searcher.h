@@ -50,14 +50,9 @@ public:
   _CCCL_API inline _CCCL_CONSTEXPR_CXX20 pair<_ForwardIterator2, _ForwardIterator2>
   operator()(_ForwardIterator2 __f, _ForwardIterator2 __l) const
   {
-    return ::cuda::std::__search(
-      __f,
-      __l,
-      __first_,
-      __last_,
-      __pred_,
-      __iterator_traits_category_or_concept_t<_ForwardIterator>(),
-      __iterator_traits_category_or_concept_t<_ForwardIterator2>());
+    auto __pred = __pred_;
+    identity __proj{};
+    return ::cuda::std::__search_impl(__f, __l, __first_, __last_, __pred, __proj, __proj);
   }
 
 private:

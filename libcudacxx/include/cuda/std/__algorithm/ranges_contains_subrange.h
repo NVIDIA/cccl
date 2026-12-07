@@ -20,7 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__algorithm/ranges_search.h>
+#include <cuda/std/__algorithm/search.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/ranges_operations.h>
@@ -45,15 +45,15 @@ struct __fn
     {
       return true;
     }
-    return !::cuda::std::ranges::__search::__fn::__search_impl(
-              ::cuda::std::move(__first1),
-              ::cuda::std::move(__last1),
-              ::cuda::std::move(__first2),
-              ::cuda::std::move(__last2),
-              __pred,
-              __proj1,
-              __proj2)
-              .empty();
+    const auto __match = ::cuda::std::__search_impl(
+      ::cuda::std::move(__first1),
+      ::cuda::std::move(__last1),
+      ::cuda::std::move(__first2),
+      ::cuda::std::move(__last2),
+      __pred,
+      __proj1,
+      __proj2);
+    return __match.first != __match.second;
   }
 
   _CCCL_TEMPLATE(class _Iter1,

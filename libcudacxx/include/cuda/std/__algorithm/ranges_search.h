@@ -20,13 +20,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/search.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
-#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__functional/ranges_operations.h>
-#include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/concepts.h>
-#include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/indirectly_comparable.h>
 #include <cuda/std/__iterator/next.h>
 #include <cuda/std/__ranges/access.h>
@@ -42,76 +40,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 _CCCL_BEGIN_NAMESPACE_CPO(__search)
 struct __fn
 {
-  _CCCL_EXEC_CHECK_DISABLE
-  template <class _Iter1, class _Sent1, class _Iter2, class _Sent2, class _Pred, class _Proj1, class _Proj2>
-  _CCCL_API static constexpr subrange<_Iter1> __search_forward_impl(
-    _Iter1 __first1, _Sent1 __last1, _Iter2 __first2, _Sent2 __last2, _Pred& __pred, _Proj1& __proj1, _Proj2& __proj2)
-  {
-    if (__first2 == __last2)
-    {
-      return {__first1, __first1};
-    }
-    while (true)
-    {
-      // Find the first element of [__first1, __last1) that matches *__first2.
-      while (true)
-      {
-        if (__first1 == __last1)
-        {
-          return {__first1, __first1};
-        }
-        if (::cuda::std::invoke(
-              __pred, ::cuda::std::invoke(__proj1, *__first1), ::cuda::std::invoke(__proj2, *__first2)))
-        {
-          break;
-        }
-        ++__first1;
-      }
-      // Match the rest of [__first2, __last2).
-      _Iter1 __m1 = __first1;
-      _Iter2 __m2 = __first2;
-      while (true)
-      {
-        if (++__m2 == __last2)
-        {
-          return {__first1, ++__m1};
-        }
-        if (++__m1 == __last1)
-        {
-          return {__m1, __m1};
-        }
-        if (!::cuda::std::invoke(__pred, ::cuda::std::invoke(__proj1, *__m1), ::cuda::std::invoke(__proj2, *__m2)))
-        {
-          ++__first1;
-          break;
-        }
-      }
-    }
-  }
-
-  template <class _Iter1, class _Sent1, class _Iter2, class _Sent2, class _Pred, class _Proj1, class _Proj2>
-  _CCCL_API static constexpr subrange<_Iter1> __search_impl(
-    _Iter1 __first1, _Sent1 __last1, _Iter2 __first2, _Sent2 __last2, _Pred& __pred, _Proj1& __proj1, _Proj2& __proj2)
-  {
-    if constexpr (sized_sentinel_for<_Sent1, _Iter1> && sized_sentinel_for<_Sent2, _Iter2>)
-    {
-      // A needle longer than the haystack cannot match.
-      if (::cuda::std::ranges::distance(__first1, __last1) < ::cuda::std::ranges::distance(__first2, __last2))
-      {
-        ::cuda::std::ranges::advance(__first1, __last1);
-        return {__first1, __first1};
-      }
-    }
-    return __search_forward_impl(
-      ::cuda::std::move(__first1),
-      ::cuda::std::move(__last1),
-      ::cuda::std::move(__first2),
-      ::cuda::std::move(__last2),
-      __pred,
-      __proj1,
-      __proj2);
-  }
-
   _CCCL_TEMPLATE(class _Iter1,
                  class _Sent1,
                  class _Iter2,
@@ -131,7 +59,7 @@ struct __fn
     _Proj1 __proj1 = {},
     _Proj2 __proj2 = {})
   {
-    return __search_impl(
+    const auto __match = ::cuda::std::__search_impl(
       ::cuda::std::move(__first1),
       ::cuda::std::move(__last1),
       ::cuda::std::move(__first2),
@@ -139,6 +67,7 @@ struct __fn
       __pred,
       __proj1,
       __proj2);
+    return {__match.first, __match.second};
   }
 
   _CCCL_TEMPLATE(class _Range1,
@@ -161,7 +90,7 @@ struct __fn
         return {__end1, __end1};
       }
     }
-    return __search_forward_impl(
+    const auto __match = ::cuda::std::__search_impl(
       ::cuda::std::ranges::begin(__range1),
       ::cuda::std::ranges::end(__range1),
       ::cuda::std::ranges::begin(__range2),
@@ -169,6 +98,7 @@ struct __fn
       __pred,
       __proj1,
       __proj2);
+    return {__match.first, __match.second};
   }
 };
 _CCCL_END_NAMESPACE_CPO

@@ -20,7 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__algorithm/ranges_find.h>
+#include <cuda/std/__algorithm/find.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/ranges_operations.h>
@@ -43,8 +43,7 @@ struct __fn
   [[nodiscard]] _CCCL_API constexpr bool
   _CCCL_STATIC_CALL_OPERATOR(_Ip __first, _Sp __last, const _Tp& __value, _Proj __proj = {})
   {
-    return ::cuda::std::ranges::__find::__fn::__find_impl(::cuda::std::move(__first), __last, __value, __proj)
-        != __last;
+    return ::cuda::std::__find_impl(::cuda::std::move(__first), __last, __value, __proj) != __last;
   }
 
   _CCCL_TEMPLATE(class _Rp, class _Tp, class _Proj = identity)
@@ -54,8 +53,7 @@ struct __fn
   [[nodiscard]] _CCCL_API constexpr bool _CCCL_STATIC_CALL_OPERATOR(_Rp&& __r, const _Tp& __value, _Proj __proj = {})
   {
     auto __last = ::cuda::std::ranges::end(__r);
-    return ::cuda::std::ranges::__find::__fn::__find_impl(::cuda::std::ranges::begin(__r), __last, __value, __proj)
-        != __last;
+    return ::cuda::std::__find_impl(::cuda::std::ranges::begin(__r), __last, __value, __proj) != __last;
   }
 };
 _CCCL_END_NAMESPACE_CPO

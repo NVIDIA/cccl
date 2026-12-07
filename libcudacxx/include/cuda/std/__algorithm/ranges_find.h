@@ -20,9 +20,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/find.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
-#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__functional/ranges_operations.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/projected.h>
@@ -38,27 +38,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 _CCCL_BEGIN_NAMESPACE_CPO(__find)
 struct __fn
 {
-  _CCCL_EXEC_CHECK_DISABLE
-  template <class _Ip, class _Sp, class _Tp, class _Proj>
-  _CCCL_API static constexpr _Ip __find_impl(_Ip __first, _Sp __last, const _Tp& __value, _Proj& __proj)
-  {
-    for (; __first != __last; ++__first)
-    {
-      if (::cuda::std::invoke(__proj, *__first) == __value)
-      {
-        break;
-      }
-    }
-    return __first;
-  }
-
   _CCCL_TEMPLATE(class _Ip, class _Sp, class _Tp, class _Proj = identity)
   _CCCL_REQUIRES(input_iterator<_Ip> _CCCL_AND sentinel_for<_Sp, _Ip> _CCCL_AND
                    indirect_binary_predicate<::cuda::std::ranges::equal_to, projected<_Ip, _Proj>, const _Tp*>)
   [[nodiscard]] _CCCL_API constexpr _Ip
   _CCCL_STATIC_CALL_OPERATOR(_Ip __first, _Sp __last, const _Tp& __value, _Proj __proj = {})
   {
-    return __find_impl(::cuda::std::move(__first), ::cuda::std::move(__last), __value, __proj);
+    return ::cuda::std::__find_impl(::cuda::std::move(__first), ::cuda::std::move(__last), __value, __proj);
   }
 
   _CCCL_TEMPLATE(class _Rp, class _Tp, class _Proj = identity)
@@ -68,7 +54,7 @@ struct __fn
   [[nodiscard]] _CCCL_API constexpr borrowed_iterator_t<_Rp>
   _CCCL_STATIC_CALL_OPERATOR(_Rp&& __r, const _Tp& __value, _Proj __proj = {})
   {
-    return __find_impl(::cuda::std::ranges::begin(__r), ::cuda::std::ranges::end(__r), __value, __proj);
+    return ::cuda::std::__find_impl(::cuda::std::ranges::begin(__r), ::cuda::std::ranges::end(__r), __value, __proj);
   }
 };
 _CCCL_END_NAMESPACE_CPO
