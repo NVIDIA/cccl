@@ -40,12 +40,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 {
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
   // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
+  // The targets are listed from the newest architecture downwards, each covering all architectures down to the next.
   NV_DISPATCH_TARGET(
-    NV_IS_EXACTLY_SM_100,
-    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
-    NV_IS_EXACTLY_SM_103,
-    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
-    NV_IS_EXACTLY_SM_107,
+    NV_PROVIDES_SM_120,
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    NV_PROVIDES_SM_110,
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
     (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
@@ -58,11 +59,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
 {
   NV_DISPATCH_TARGET(
-    NV_IS_EXACTLY_SM_100,
-    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
-    NV_IS_EXACTLY_SM_103,
-    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
-    NV_IS_EXACTLY_SM_107,
+    NV_PROVIDES_SM_120,
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    NV_PROVIDES_SM_110,
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
     (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
