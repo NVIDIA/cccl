@@ -285,3 +285,84 @@ C2H_TEST(
     verify_results(c2h::host_vector<value_t>(nthreads_in_group, reference_result), c2h::host_vector<value_t>(d_out));
   }
 }
+
+namespace
+{
+template <bool WithinWarp, class T>
+struct PartialTileReduceKernel
+{
+  template <class Parent, class Width>
+  __device__ void test(const Parent& parent, Width width, T* out)
+  {
+    const cudax::coop::generic_group group{
+      cuda::gpu_thread,
+      parent,
+      cudax::coop::group_by{width, cudax::coop::keep_partial},
+      cudax::coop::lane_synchronizer{}};
+    const auto rank  = cuda::gpu_thread.rank_as<unsigned>(cuda::block);
+    const auto value = static_cast<T>(rank + 1);
+
+    T data[]{value};
+    const auto result = cudax::coop::reduce(group, data, cuda::std::plus<>{});
+    out[3 * rank]     = result.has_value() ? T{1} : T{0};
+    out[3 * rank + 1] = result.has_value() ? *result : T{0};
+
+    T broadcast_data[]{value};
+    out[3 * rank + 2] = cudax::coop::reduce(cudax::broadcasted, group, broadcast_data, cuda::std::plus<>{});
+  }
+
+  template <class Config, class Width>
+  __device__ void operator()(const Config& config, Width width, T* out)
+  {
+    if constexpr (WithinWarp)
+    {
+      test(cudax::coop::this_warp{config}, width, out);
+    }
+    else
+    {
+      test(cudax::coop::this_block{config}, width, out);
+    }
+  }
+};
+
+template <bool WithinWarp, class T, class Config, class Width>
+void verify_partial_tile_reduce(cuda::stream_ref stream, const Config& config, Width width, unsigned count)
+{
+  c2h::device_vector<T> out(3 * count, T{-1});
+  cuda::launch(stream, config, PartialTileReduceKernel<WithinWarp, T>{}, width, thrust::raw_pointer_cast(out.data()));
+  stream.sync();
+  const c2h::host_vector<T> results = out;
+  const unsigned tile_width         = width;
+
+  // Compute the expected result independently of the device mapping metadata.
+  for (unsigned rank = 0; rank < count; ++rank)
+  {
+    const auto first     = rank / tile_width * tile_width;
+    const auto remaining = count - first;
+    const auto size      = remaining < tile_width ? remaining : tile_width;
+    const auto expected  = static_cast<T>(size * (2 * first + size + 1) / 2);
+    CAPTURE(count, tile_width, rank);
+    REQUIRE(results[3 * rank] == (rank == first ? T{1} : T{0}));
+    REQUIRE(results[3 * rank + 1] == (rank == first ? expected : T{0}));
+    REQUIRE(results[3 * rank + 2] == expected);
+  }
+}
+} // namespace
+
+C2H_TEST("reduce with a partial final tile", "[reduce][threads_within_warp]")
+{
+  const cuda::stream stream{cuda::devices[0]};
+  const auto static_config  = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<76>());
+  const auto dynamic_config = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims(dim3{76, 1, 1}));
+  const auto small_config   = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<12>());
+  const auto warp_config    = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<32>());
+
+  verify_partial_tile_reduce<false, int>(stream, static_config, cuda::std::cw<32u>, 76);
+  verify_partial_tile_reduce<false, float>(stream, static_config, 32u, 76);
+  verify_partial_tile_reduce<false, float>(stream, dynamic_config, cuda::std::cw<32u>, 76);
+  verify_partial_tile_reduce<false, int>(stream, dynamic_config, 32u, 76);
+  verify_partial_tile_reduce<false, int>(stream, small_config, cuda::std::cw<32u>, 12);
+  verify_partial_tile_reduce<true, int>(stream, warp_config, cuda::std::cw<7u>, 32);
+  verify_partial_tile_reduce<true, float>(stream, warp_config, 7u, 32);
+  stream.sync();
+}

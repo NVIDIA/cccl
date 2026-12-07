@@ -29,6 +29,7 @@
 #include <cuda/std/optional>
 
 #include <cuda/experimental/coop/__group/concepts.cuh>
+#include <cuda/experimental/coop/__group/synchronizer/lane_synchronizer.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -43,8 +44,11 @@ template <bool _Dummy = false>
 }
 
 _CCCL_TEMPLATE(class _Group, class _Tp)
-_CCCL_REQUIRES(group<_Group> _CCCL_AND ::cuda::std::is_same_v<typename _Group::unit_level, thread_level>
-                 _CCCL_AND ::cuda::std::is_same_v<typename _Group::boundary_level, warp_level>)
+_CCCL_REQUIRES(group<_Group> _CCCL_AND ::cuda::std::is_same_v<typename _Group::unit_level, thread_level> _CCCL_AND(
+  ::cuda::std::is_same_v<warp_level, typename _Group::boundary_level>
+  || (::cuda::std::is_same_v<block_level, typename _Group::boundary_level>
+      && ::cuda::std::is_same_v<typename _Group::__synchronizer_instance_type,
+                                lane_synchronizer::__synchronizer_instance>) ))
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::optional<_Tp>
 __shuffle_down_impl(const _Group& __group, const _Tp& __value, unsigned __offset)
 {

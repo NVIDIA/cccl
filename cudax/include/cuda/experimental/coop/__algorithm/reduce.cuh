@@ -44,6 +44,7 @@
 #include <cuda/experimental/coop/__algorithm/shuffle_down.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 #include <cuda/experimental/coop/__group/group_view.cuh>
+#include <cuda/experimental/coop/__group/synchronizer/lane_synchronizer.cuh>
 #include <cuda/experimental/coop/__group/this_group.cuh>
 
 #include <nv/target>
@@ -321,8 +322,11 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
 }
 
 _CCCL_TEMPLATE(bool _Broadcasted, class _Group, class _Tp, ::cuda::std::size_t _Np, class _RedFn)
-_CCCL_REQUIRES(::cuda::std::is_same_v<thread_level, typename _Group::unit_level>
-                 _CCCL_AND ::cuda::std::is_same_v<warp_level, typename _Group::boundary_level>)
+_CCCL_REQUIRES(::cuda::std::is_same_v<thread_level, typename _Group::unit_level> _CCCL_AND(
+  ::cuda::std::is_same_v<warp_level, typename _Group::boundary_level>
+  || (::cuda::std::is_same_v<block_level, typename _Group::boundary_level>
+      && ::cuda::std::is_same_v<typename _Group::__synchronizer_instance_type,
+                                lane_synchronizer::__synchronizer_instance>) ))
 [[nodiscard]] _CCCL_DEVICE_API auto __reduce_impl(
   ::cuda::std::bool_constant<_Broadcasted>, const _Group& __group, _Tp (&__thread_data)[_Np], _RedFn __red_fn)
 {
