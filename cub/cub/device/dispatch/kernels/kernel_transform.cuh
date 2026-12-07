@@ -656,6 +656,13 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
   {
     return unwrapped_ptr;
   }
+
+  // Reads the element at idx from the staged elements. Contiguous elements are copied right away.
+  template <typename T>
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API T read(T* unwrapped_ptr, int idx) const
+  {
+    return unwrapped_ptr[idx];
+  }
 };
 
 template <typename It>
@@ -679,6 +686,13 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
     It it = original;
     ::cuda::__rebind_iterator_adaptor(it, unwrapped_ptr);
     return it;
+  }
+
+  // Passes on whatever the iterator produces for the staged element, e.g. a reference that cannot be copied.
+  template <typename T>
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API decltype(auto) read(T* unwrapped_ptr, int idx) const
+  {
+    return rebind(unwrapped_ptr)[idx];
   }
 };
 
@@ -924,13 +938,13 @@ struct ublkcp_fetch_operand_op
   const int& idx;
 
   template <typename AlignedPtr>
-  _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
+  _CCCL_DEVICE_API decltype(auto) operator()(AlignedPtr aligned_ptr) const
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
     char* src                   = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
-    return aligned_ptr.rebind(reinterpret_cast<T*>(src))[idx];
+    return aligned_ptr.read(reinterpret_cast<T*>(src), idx);
   }
 };
 
@@ -961,7 +975,7 @@ struct values_transform_op
   F& f;
 
   template <typename... Values>
-  _CCCL_DEVICE_API auto operator()(Values... values) const
+  _CCCL_DEVICE_API auto operator()(Values&&... values) const
   {
     return f(values...);
   }
@@ -976,7 +990,7 @@ struct predicated_values_transform_op
   const int& idx;
 
   template <typename... Values>
-  _CCCL_DEVICE_API void operator()(Values... values) const
+  _CCCL_DEVICE_API void operator()(Values&&... values) const
   {
     if (pred(values...))
     {
@@ -1015,7 +1029,7 @@ _CCCL_DEVICE_API void ublkcp_process_tile(
 
       // need to expand into a tuple for guaranteed order of evaluation
       ::cuda::std::apply(predicated_values_transform_op<Predicate, F, RandomAccessIteratorOut>{pred, f, out, idx},
-                         ::cuda::std::tuple{fetch_operand(aligned_ptrs)...});
+                         ::cuda::std::tuple<decltype(fetch_operand(aligned_ptrs))...>{fetch_operand(aligned_ptrs)...});
     }
   });
 }
@@ -1296,7 +1310,10 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         char* smem         = smem_base;
         auto fetch_operand = ublkcp_fetch_operand_op<bulk_copy_alignment, tile_padding>{smem, tile_size, idx};
-        out[idx] = ::cuda::std::apply(values_transform_op<F>{f}, ::cuda::std::tuple{fetch_operand(aligned_ptrs)...});
+        // spell the element types, so a single input that produces a tuple is not flattened
+        out[idx] = ::cuda::std::apply(
+          values_transform_op<F>{f},
+          ::cuda::std::tuple<decltype(fetch_operand(aligned_ptrs))...>{fetch_operand(aligned_ptrs)...});
       }
       _CCCL_IKET_RANGE_POP(); // ProcessAndStore
       return;
