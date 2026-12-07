@@ -92,18 +92,24 @@ def test_case_inputs_distinguish_tiles(monkeypatch):
     cases = importlib.import_module("_cases")
     blocks = 3
     for case in cases.all_cases():
+        inputs, expected = cases.make_arrays(case, blocks)
+        per_block = expected["output"].reshape(blocks, -1)
+        assert not np.array_equal(per_block[0], per_block[1]), case.name
+        assert not np.array_equal(per_block[1], per_block[2]), case.name
+        if (
+            case.operation == "discontinuity"
+            and case.options["mode"] == "heads_and_tails"
+        ):
+            aux_blocks = expected["output_aux"].reshape(blocks, -1)
+            assert not np.array_equal(aux_blocks[0], aux_blocks[1]), case.name
         if case.operation == "histogram":
-            _, expected = cases.make_arrays(case, blocks)
-            counts = expected["output"].reshape(blocks, -1)
-            counts = counts[:, : case.options["bins"]]
+            counts = per_block[:, : case.options["bins"]]
             assert len(np.unique(counts[0])) > 1, case.name
             for shift in range(1, case.options["bins"]):
                 assert not np.array_equal(
                     np.roll(counts[0], shift), counts[0]
                 ), case.name
-            assert not np.array_equal(counts[0], counts[1]), case.name
         elif case.operation.startswith("merge_sort"):
-            inputs, _ = cases.make_arrays(case, blocks)
             groups = inputs["input"].reshape(blocks * case.groups_per_block, -1)
             for group in groups:
                 assert len(np.unique(group)) == group.size, case.name
