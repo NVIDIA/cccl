@@ -48,6 +48,7 @@ def run_case(state, case, args, artifacts):
     allocations = []
     graphs = []
     kernel = None
+    completed = False
     guard_bytes = 256
     case_dir = artifacts / f"d{int(device)}-{case.name}-b{blocks}-l{launches}"
     case_dir.mkdir(parents=True, exist_ok=False)
@@ -196,16 +197,40 @@ def run_case(state, case, args, artifacts):
                         "shape": list(value.shape),
                         "bytes": value.nbytes,
                     }
+        completed = True
         return result
     finally:
+        releases = []
         for graph, executable in reversed(graphs):
             if executable is not None:
-                checked(driver.cuGraphExecDestroy(executable))
-            checked(driver.cuGraphDestroy(graph))
+                releases.append(
+                    lambda e=executable: checked(driver.cuGraphExecDestroy(e))
+                )
+            releases.append(lambda g=graph: checked(driver.cuGraphDestroy(g)))
         if kernel is not None:
-            kernel.close()
-        for pointer in reversed(allocations):
-            checked(driver.cuMemFree(pointer))
+            releases.append(kernel.close)
+        releases.extend(
+            lambda p=pointer: checked(driver.cuMemFree(p))
+            for pointer in reversed(allocations)
+        )
+        _release_all(releases, raise_failure=completed)
+
+
+def _release_all(releases, raise_failure):
+    """Attempt every release, then raise the first failure if requested.
+
+    After an asynchronous error, each release can report that earlier error.
+    Stopping at the first one would leak the rest, and raising it while
+    another exception propagates would hide the original failure.
+    """
+    failure = None
+    for release in releases:
+        try:
+            release()
+        except Exception as error:
+            failure = failure or error
+    if failure is not None and raise_failure:
+        raise failure
 
 
 def main():
