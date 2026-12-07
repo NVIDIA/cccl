@@ -481,10 +481,14 @@ def _is_memory_backed_payload(value: Any) -> bool:
 
 
 def _is_cutlass_dsl_dtype(dtype: Any) -> bool:
-    return (
-        isinstance(dtype, type)
-        and dtype.__module__ == "cutlass.base_dsl.typing"
-    )
+    if (
+        not isinstance(dtype, type)
+        or dtype.__module__ != "cutlass.base_dsl.typing"
+    ):
+        return False
+    from cutlass import Numeric
+
+    return issubclass(dtype, Numeric)
 
 
 def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
@@ -1607,7 +1611,8 @@ def _is_scalar_value(value: Any) -> bool:
     """Recognize Python, NumPy and CuTe scalars, including traced values.
 
     Check before the memory heuristics: NumPy scalars expose an array
-    interface without being memory.
+    interface without being memory. Only integer and floating-point IR values
+    are scalars; vectors, layouts and pointers also subclass ``ir.Value``.
     """
 
     value_type = type(value)
@@ -1617,7 +1622,9 @@ def _is_scalar_value(value: Any) -> bool:
         return True
     from cutlass._mlir import ir
 
-    return isinstance(value, ir.Value)
+    return isinstance(value, ir.Value) and isinstance(
+        value.type, (ir.IntegerType, ir.FloatType)
+    )
 
 
 def _is_item_container(value: Any) -> bool:

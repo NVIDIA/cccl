@@ -582,6 +582,10 @@ def test_vector_items_of_another_cutlass_type_are_named():
 
 
 def test_traced_scalar_is_a_scalar():
+    from cutlass import Vector
+    from cutlass.base_dsl.typing import Pointer
+
+    assert not _payload._is_cutlass_dsl_dtype(Pointer)
     with ir.Context(), ir.Location.unknown():
         module = ir.Module.create()
         with ir.InsertionPoint(module.body):
@@ -594,6 +598,26 @@ def test_traced_scalar_is_a_scalar():
             )
             with pytest.raises(TypeError, match="got the scalar"):
                 _as_payload(scalar, primitive="exchange", name="value")
+
+            vector = Vector.from_elements([Int32(1), Int32(2)], Int32)
+            for allow_scalar in (False, True):
+                with pytest.raises(
+                    TypeError,
+                    match=(
+                        "got Vector.*ThreadData.from_values"
+                        " or ThreadData.from_fn"
+                    ),
+                ):
+                    _as_payload(
+                        vector,
+                        primitive="scan",
+                        name="value",
+                        allow_scalar=allow_scalar,
+                    )
+
+            layout = cute.make_layout(2)
+            with pytest.raises(TypeError, match="got _Layout"):
+                _as_payload(layout, primitive="exchange", name="value")
 
 
 def test_object_without_indexing_is_left_to_the_primitive():

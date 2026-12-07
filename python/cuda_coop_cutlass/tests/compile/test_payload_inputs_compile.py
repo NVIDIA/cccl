@@ -114,6 +114,10 @@ def _convert(payload, form, destination):
         return _Unread()
     if cutlass.const_expr(form == "tuple"):
         return tuple(payload)
+    if cutlass.const_expr(form == "vector"):
+        from cutlass import Vector
+
+        return Vector.from_elements(list(payload), cutlass.Int32)
     raise AssertionError(form)
 
 
@@ -163,6 +167,14 @@ def test_structural_payload_is_rejected_unread(primitive):
 def test_tuple_of_items_is_rejected(primitive):
     with pytest.raises(TypeError, match="got tuple"):
         _compile(primitive, "tuple")
+
+
+@pytest.mark.parametrize(
+    "primitive", ("store", "scan", "reduce", "exchange", "merge_sort")
+)
+def test_cutlass_vector_is_rejected(primitive):
+    with pytest.raises(TypeError, match="got Vector.*ThreadData.from_values"):
+        _compile(primitive, "vector")
 
 
 @pytest.mark.parametrize("primitive", ("store", "scan", "merge_sort"))
