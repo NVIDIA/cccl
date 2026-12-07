@@ -145,9 +145,10 @@ TEST_CASE("TestSortWideCharHost", "[sort]")
     (limits::max) (),
     static_cast<wchar_t>(-100),
     (limits::min) (),
-    wchar_t{7}};
+    wchar_t{7},
+    wchar_t{3}};
 
-  // where wchar_t is unsigned, (limits::min)() is 0 and ties with wchar_t{0}
+  // the two wchar_t{3} keys tie everywhere, and where wchar_t is unsigned (limits::min)() is 0 and ties with wchar_t{0}
   std::vector<wchar_t> std_keys(keys.begin(), keys.end());
   std::stable_sort(std_keys.begin(), std_keys.end());
   const thrust::host_vector<wchar_t> ref_keys(std_keys.begin(), std_keys.end());
