@@ -15,10 +15,12 @@
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_temporary_storage.cuh>
 
+#include <cuda/__cmath/round_up.h>
+#include <cuda/__device/compute_capability.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/cassert>
 
 #include <cstdlib>
 #include <cstring>
@@ -411,6 +413,8 @@ try
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/future_value.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
   char data[{0}];
 }};

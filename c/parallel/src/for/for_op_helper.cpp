@@ -131,6 +131,8 @@ std::string get_for_kernel(cccl_op_t user_op, cccl_iterator_t iter)
 #include <cub/agent/agent_for.cuh>
 #include <cub/device/dispatch/kernels/kernel_for_each.cuh>
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 
 struct __align__({2}) storage_t {{
   char data[{3}];

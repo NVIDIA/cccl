@@ -34,17 +34,10 @@ TEST_FUNC constexpr void test()
   assert(cuda::round_up(T(0), U(1)) == CommonType(0));
   assert(cuda::round_up(T(1), U(1)) == CommonType(1));
   assert(cuda::round_up(T(45), U(32)) == CommonType(64));
+  assert(cuda::round_up(T(64), U(32)) == CommonType(64));
   // ensure that we are resilient against overflow
   assert(cuda::round_up(maxv, U(1)) == maxv);
   assert(cuda::round_up(maxv, maxv) == maxv);
-
-  static_assert(cuda::std::is_same<decltype(cuda::__round_up_pow2(T(0), U(1))), CommonType>::value);
-  assert(cuda::__round_up_pow2(T(0), U(1)) == CommonType(0));
-  assert(cuda::__round_up_pow2(T(1), U(1)) == CommonType(1));
-  assert(cuda::__round_up_pow2(T(45), U(32)) == CommonType(64));
-  assert(cuda::__round_up_pow2(T(64), U(32)) == CommonType(64));
-  // ensure that we are resilient against overflow
-  assert(cuda::__round_up_pow2(maxv, U(1)) == maxv);
 
   assert(cuda::round_down(T(0), U(1)) == CommonType(0));
   assert(cuda::round_down(T(1), U(1)) == CommonType(1));
@@ -163,6 +156,11 @@ TEST_FUNC constexpr void test_round_up_to_max()
 
 TEST_FUNC constexpr bool test()
 {
+  constexpr auto last_multiple = cuda::std::numeric_limits<unsigned>::max() - 15u;
+  assert(cuda::round_up(0u, 16) == 0u);
+  assert(cuda::round_up(last_multiple - 1, 16) == last_multiple);
+  assert(cuda::round_up(last_multiple, 16) == last_multiple);
+
   // Builtin integer types:
   test<char>();
   test<signed char>();
