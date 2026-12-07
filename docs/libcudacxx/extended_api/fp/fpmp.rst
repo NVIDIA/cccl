@@ -380,8 +380,8 @@ page lists each case.
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself and take no branch for special
 arguments, at every accuracy level: they expect a positive, finite argument whose high limb is a normal number. ``sqrt(0)``
 is ``0``, but ``rsqrt(0)`` is NaN rather than infinity, both return NaN for ``+inf``, for a negative
-argument and for NaN. On the device the ``fp32mp2`` ones also return NaN for a subnormal argument,
-where the ``fp64mp2`` ones return a finite result of reduced accuracy. ``sqrt`` keeps its accuracy
+argument and for NaN. On the device they also return NaN for a subnormal argument, except in
+``fp64mp2_high``, where the result is finite and of reduced accuracy. ``sqrt`` keeps its accuracy
 down to a high limb of about ``2^-100`` for ``fp32mp2`` and ``2^-960`` for ``fp64mp2``; below that
 its residual term is subnormal and the error grows (11 u² at ``2^-108`` for ``fp32mp2``, 100 u² at
 ``2^-976`` for ``fp64mp2``). Code that can meet such arguments should test for them

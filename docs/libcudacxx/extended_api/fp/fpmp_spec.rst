@@ -2499,8 +2499,8 @@ other     25
 **-minD** nan
 **-0**    +0
 **+0**    +0
-**+minD** 2.2e-162
-**+maxD** 1.5e-154
+**+minD** nan
+**+maxD** nan
 **+minN** 1.5e-154
 **+1**    1
 **+maxN** 1.3e+154
@@ -2640,8 +2640,8 @@ other     23
 **-minD** nan
 **-0**    nan
 **+0**    nan
-**+minD** 4.5e+161
-**+maxD** 6.7e+153
+**+minD** nan
+**+maxD** nan
 **+minN** 6.7e+153
 **+1**    1
 **+maxN** 7.5e-155
