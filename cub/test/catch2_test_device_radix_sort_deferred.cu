@@ -100,6 +100,19 @@ static_assert(only_differs_in_min_blocks_per_sm(
   deferred_int_policy_selector{}(cuda::compute_capability{8, 0}),
   immediate_int_policy_selector{}(cuda::compute_capability{8, 0}),
   0));
+// A 4-byte custom key type requests no minimum occupancy so complex decomposers do not spill
+struct custom_key_4b
+{
+  std::uint32_t key;
+};
+using immediate_custom_4b_policy_selector =
+  cub::detail::radix_sort::policy_selector_from_types<custom_key_4b, cub::NullType, std::uint32_t>;
+using deferred_custom_4b_policy_selector =
+  cub::detail::radix_sort::policy_selector_from_types<custom_key_4b, cub::NullType, std::uint32_t, true>;
+static_assert(only_differs_in_min_blocks_per_sm(
+  deferred_custom_4b_policy_selector{}(cuda::compute_capability{12, 0}),
+  immediate_custom_4b_policy_selector{}(cuda::compute_capability{12, 0}),
+  0));
 
 using key_types   = c2h::type_list<std::uint8_t, std::int32_t, double>;
 using count_types = c2h::type_list<std::int32_t, std::uint32_t, std::int64_t, std::uint64_t>;
@@ -728,6 +741,35 @@ CUB_TEST("DeviceRadixSort decomposer and environment overloads accept a deferred
   {
     REQUIRE(h_in_keys == in_keys);
   }
+}
+
+CUB_TEST("DeviceRadixSort environment overloads accept immediate and constant count wrappers",
+         "[keys][radix][sort][device][deferred]",
+         CUB_SMALL)
+{
+  using key_t             = std::uint32_t;
+  constexpr int num_items = 3 * tile_items + 5;
+
+  c2h::device_vector<key_t> in_keys(num_items, thrust::no_init);
+  c2h::device_vector<key_t> out_keys(num_items, thrust::no_init);
+  c2h::gen(C2H_SEED(3), in_keys);
+  const auto ref_keys = radix_sort_reference(in_keys, false);
+
+  const auto env   = cuda::execution::tune(small_tile_policy_selector<key_t>{});
+  const auto check = [&](auto count_arg) {
+    thrust::fill(c2h::device_policy, out_keys.begin(), out_keys.end(), key_t{42});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(
+              thrust::raw_pointer_cast(in_keys.data()),
+              thrust::raw_pointer_cast(out_keys.data()),
+              count_arg,
+              begin_bit<key_t>(),
+              end_bit<key_t>(),
+              env));
+    REQUIRE(ref_keys == out_keys);
+  };
+  check(cuda::args::immediate{num_items});
+  check(cuda::args::constant<num_items>{});
 }
 
 #endif // TEST_LAUNCH == 0

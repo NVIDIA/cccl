@@ -2102,7 +2102,8 @@ struct policy_selector
       {
         return 2;
       }
-      if (key_size == 4 && key_type != type_t::float32 && offset_size == 4 && (is_sm90 || is_sm100 || is_sm120))
+      if (key_size == 4 && (key_type == type_t::int32 || key_type == type_t::uint32) && offset_size == 4
+          && (is_sm90 || is_sm100 || is_sm120))
       {
         return 3;
       }

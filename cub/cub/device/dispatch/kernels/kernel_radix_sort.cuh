@@ -370,6 +370,13 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().single_tile.thr
     const DecomposerT decomposer = {})
 {
   OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
+  if constexpr (!::cuda::std::is_same_v<KernelNumItemsT, OffsetT>)
+  {
+    if (num_items == 0)
+    {
+      return;
+    }
+  }
 
   // Constants
   static constexpr RadixSortPolicy policy = _CUB::detail::current_policy<PolicySelector>();

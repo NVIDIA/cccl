@@ -1844,7 +1844,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       // bins
       checked_mul(checked_mul(num_counters, static_cast<size_t>(radix_digits)), sizeof(OffsetT)),
       // lookback
-      max_num_blocks * radix_digits * sizeof(AtomicOffsetT),
+      static_cast<size_t>(max_num_blocks) * radix_digits * sizeof(AtomicOffsetT),
       // extra key buffer
       checked_mul(num_extra_items, kernel_source.KeySize()),
       // extra value buffer
@@ -2141,12 +2141,19 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 #if _CCCL_COMPILER(GCC, <, 10)
     // gcc 7-9 fail to use `policy` in a constant expression, so we just compute it again inplace
     if CUB_DETAIL_CONSTEXPR_ISH (PolicyGetter{}().algorithm == RadixSortAlgorithm::onesweep)
-#else // _CCCL_COMPILER(GCC, <, 10)
-    if CUB_DETAIL_CONSTEXPR_ISH (policy.algorithm == RadixSortAlgorithm::onesweep)
-#endif // _CCCL_COMPILER(GCC, <, 10)
     {
+      CUB_DETAIL_STATIC_ISH_ASSERT(PolicyGetter{}().onesweep.min_blocks_per_sm >= 0,
+                                   "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
       return invoke_onesweep(policy);
     }
+#else // _CCCL_COMPILER(GCC, <, 10)
+    if CUB_DETAIL_CONSTEXPR_ISH (policy.algorithm == RadixSortAlgorithm::onesweep)
+    {
+      CUB_DETAIL_STATIC_ISH_ASSERT(policy.onesweep.min_blocks_per_sm >= 0,
+                                   "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
+      return invoke_onesweep(policy);
+    }
+#endif // _CCCL_COMPILER(GCC, <, 10)
     else
     {
       return invoke_passes(
