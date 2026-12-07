@@ -11,6 +11,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include <limits>
+#include <new>
 
 #include <unittest/unittest.h>
 
@@ -322,6 +324,24 @@ void test_pool_caching_oversized()
   REQUIRE(a11.ptr == a10.ptr);
   pool.do_deallocate(a11, 2048, THRUST_MR_DEFAULT_ALIGNMENT);
 
+  // make sure that a cached block can be reused for a request with a smaller alignment, and deallocated with the
+  // alignment of that request
+  upstream.id_to_allocate         = 9;
+  const tracked_pointer<void> a12 = pool.do_allocate(2048, 4096);
+  REQUIRE(a12.id == 9u);
+  pool.do_deallocate(a12, 2048, 4096);
+  const tracked_pointer<void> a13 = pool.do_allocate(2048, 2048);
+  REQUIRE(a13.id == 9u);
+  pool.do_deallocate(a13, 2048, 2048);
+
+  // make sure that oversized blocks whose size is not a multiple of the descriptor's alignment work, the descriptor
+  // stored after the block must still be aligned
+  upstream.id_to_allocate         = 10;
+  const tracked_pointer<void> a14 = pool.do_allocate(2048 + 1, 32);
+  REQUIRE(a14.id == 10u);
+  std::memset(thrust::raw_pointer_cast(a14), 0xff, 2048 + 1);
+  pool.do_deallocate(a14, 2048 + 1, 32);
+
   // original minimized reproducer from NVIDIA/cccl#585:
   {
     upstream.id_to_allocate = -1u;
@@ -352,6 +372,39 @@ TEST_CASE("TestUnsynchronizedPoolCachingOversized", "[mr_pool]")
 TEST_CASE("TestSynchronizedPoolCachingOversized", "[mr_pool]")
 {
   test_pool_caching_oversized<thrust::mr::synchronized_pool_resource>();
+}
+
+template <template <typename> class PoolTemplate>
+void test_pool_oversized_too_large()
+{
+  tracked_resource upstream;
+
+  upstream.id_to_allocate = -1u;
+
+  using Pool = PoolTemplate<tracked_resource>;
+
+  Pool pool(&upstream, Pool::get_default_options());
+
+  // the descriptor of an oversized block is stored after it in the same upstream allocation, so for sizes this close
+  // to the maximum the upstream size would wrap around; make sure the pool throws without calling upstream
+  upstream.id_to_allocate = 0;
+
+  constexpr std::size_t max_size = std::numeric_limits<std::size_t>::max();
+  for (const std::size_t bytes : {max_size, max_size - 7, max_size - 100})
+  {
+    REQUIRE_THROWS_AS(pool.do_allocate(bytes, THRUST_MR_DEFAULT_ALIGNMENT), std::bad_alloc);
+    REQUIRE_THROWS_AS(pool.do_allocate(bytes, THRUST_MR_DEFAULT_ALIGNMENT * 2), std::bad_alloc);
+  }
+}
+
+TEST_CASE("TestUnsynchronizedPoolOversizedTooLarge", "[mr_pool]")
+{
+  test_pool_oversized_too_large<thrust::mr::unsynchronized_pool_resource>();
+}
+
+TEST_CASE("TestSynchronizedPoolOversizedTooLarge", "[mr_pool]")
+{
+  test_pool_oversized_too_large<thrust::mr::synchronized_pool_resource>();
 }
 
 template <template <typename> class PoolTemplate>

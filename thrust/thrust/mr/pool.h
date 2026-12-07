@@ -28,12 +28,17 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
+#include <cuda/__cmath/round_up.h>
 #include <cuda/__memory/is_valid_alignment.h> // IWYU pragma: keep
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__host_stdlib/algorithm>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+
+#include <new>
 
 THRUST_NAMESPACE_BEGIN
 namespace mr
@@ -194,6 +199,18 @@ private:
     std::size_t current_size;
   };
 
+  // offset from the start of an oversized block of the given size to its descriptor, rounded up so that the
+  // descriptor is suitably aligned whatever the requested size is
+  _CCCL_HOST_API static std::size_t oversized_descriptor_offset(std::size_t bytes)
+  {
+    return ::cuda::round_up(bytes, alignof(oversized_block_descriptor));
+  }
+
+  // largest oversized block whose upstream allocation, the block plus its descriptor, still fits in a std::size_t
+  static constexpr std::size_t max_oversized_block_size =
+    ::cuda::std::numeric_limits<std::size_t>::max() - sizeof(oversized_block_descriptor)
+    - (alignof(oversized_block_descriptor) - 1);
+
   struct pool
   {
     block_descriptor_ptr free_list;
@@ -244,8 +261,10 @@ public:
 
       const oversized_block_descriptor desc = thrust::raw_reference_cast(*alloc);
 
-      const void_ptr p = static_cast<void_ptr>(static_cast<char_ptr>(static_cast<void_ptr>(alloc)) - desc.current_size);
-      m_upstream->do_deallocate(p, desc.size + sizeof(oversized_block_descriptor), desc.alignment);
+      const void_ptr p = static_cast<void_ptr>(
+        static_cast<char_ptr>(static_cast<void_ptr>(alloc)) - oversized_descriptor_offset(desc.current_size));
+      m_upstream->do_deallocate(
+        p, oversized_descriptor_offset(desc.size) + sizeof(oversized_block_descriptor), desc.alignment);
     }
 
     m_cached_oversized = oversized_block_descriptor_ptr();
@@ -261,6 +280,13 @@ public:
     // an oversized and/or overaligned allocation requested; needs to be allocated separately
     if (bytes > m_options.largest_block_size || alignment > m_options.alignment)
     {
+      // the upstream size computed below would wrap around and the descriptor would be written outside of the
+      // allocation
+      if (bytes > max_oversized_block_size)
+      {
+        _CCCL_THROW(::std::bad_alloc);
+      }
+
       if (m_options.cache_oversized)
       {
         oversized_block_descriptor_ptr ptr       = m_cached_oversized;
@@ -307,13 +333,14 @@ public:
 
             desc.next_cached = oversized_block_descriptor_ptr();
 
-            auto ret = static_cast<char_ptr>(static_cast<void_ptr>(ptr)) - desc.size;
+            auto ret = static_cast<char_ptr>(static_cast<void_ptr>(ptr)) - oversized_descriptor_offset(desc.size);
 
             if (bytes != desc.size)
             {
               desc.current_size = bytes;
 
-              ptr = static_cast<oversized_block_descriptor_ptr>(static_cast<void_ptr>(ret + bytes));
+              ptr = static_cast<oversized_block_descriptor_ptr>(
+                static_cast<void_ptr>(ret + oversized_descriptor_offset(bytes)));
 
               if (::cuda::std::to_address(desc.prev))
               {
@@ -341,9 +368,10 @@ public:
       }
 
       // no fitting cached block found; allocate a new one that's just up to the specs
-      const void_ptr allocated = m_upstream->do_allocate(bytes + sizeof(oversized_block_descriptor), alignment);
-      const oversized_block_descriptor_ptr block =
-        static_cast<oversized_block_descriptor_ptr>(static_cast<void_ptr>(static_cast<char_ptr>(allocated) + bytes));
+      const void_ptr allocated =
+        m_upstream->do_allocate(oversized_descriptor_offset(bytes) + sizeof(oversized_block_descriptor), alignment);
+      const oversized_block_descriptor_ptr block = static_cast<oversized_block_descriptor_ptr>(
+        static_cast<void_ptr>(static_cast<char_ptr>(allocated) + oversized_descriptor_offset(bytes)));
 
       oversized_block_descriptor desc;
       desc.size         = bytes;
@@ -436,12 +464,14 @@ public:
     // the deallocated block is oversized and/or overaligned
     if (n > m_options.largest_block_size || alignment > m_options.alignment)
     {
-      oversized_block_descriptor_ptr block =
-        static_cast<oversized_block_descriptor_ptr>(static_cast<void_ptr>(static_cast<char_ptr>(p) + n));
+      oversized_block_descriptor_ptr block = static_cast<oversized_block_descriptor_ptr>(
+        static_cast<void_ptr>(static_cast<char_ptr>(p) + oversized_descriptor_offset(n)));
 
       oversized_block_descriptor desc = *block;
       assert(desc.current_size == n);
-      assert(desc.alignment == alignment);
+      // a cached block can be handed out again for a request with a smaller alignment, so the block's own alignment
+      // (which is what upstream must be given back) can be larger than the one passed here
+      assert(desc.alignment >= alignment);
 
       if (m_options.cache_oversized)
       {
@@ -450,8 +480,8 @@ public:
         if (desc.size != n)
         {
           desc.current_size = desc.size;
-          block =
-            static_cast<oversized_block_descriptor_ptr>(static_cast<void_ptr>(static_cast<char_ptr>(p) + desc.size));
+          block             = static_cast<oversized_block_descriptor_ptr>(
+            static_cast<void_ptr>(static_cast<char_ptr>(p) + oversized_descriptor_offset(desc.size)));
           if (::cuda::std::to_address(desc.prev))
           {
             thrust::raw_reference_cast(*desc.prev).next = block;
@@ -487,7 +517,8 @@ public:
         thrust::raw_reference_cast(*desc.next).prev = desc.prev;
       }
 
-      m_upstream->do_deallocate(p, desc.size + sizeof(oversized_block_descriptor), desc.alignment);
+      m_upstream->do_deallocate(
+        p, oversized_descriptor_offset(desc.size) + sizeof(oversized_block_descriptor), desc.alignment);
 
       return;
     }
