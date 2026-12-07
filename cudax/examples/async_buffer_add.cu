@@ -21,10 +21,16 @@
 #include <thrust/tabulate.h>
 #include <thrust/transform.h>
 
+#include <cuda/buffer>
+#include <cuda/std/cmath>
+#include <cuda/std/cstddef>
+#include <cuda/std/functional>
+
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
 
+#include <cstdlib>
 #include <iostream>
 
 namespace cudax = cuda::experimental;

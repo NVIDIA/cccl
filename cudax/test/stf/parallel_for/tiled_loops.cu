@@ -16,6 +16,10 @@
 #include <cuda/experimental/__places/partitions/tiled_partition.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
+
 using namespace cuda::experimental::stf;
 
 // Compute which part ID has the item at position "index"

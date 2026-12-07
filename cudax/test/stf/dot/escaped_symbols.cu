@@ -26,6 +26,9 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <sstream>

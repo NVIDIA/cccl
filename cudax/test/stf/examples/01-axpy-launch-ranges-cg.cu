@@ -8,9 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__places/partitions/blocked_partition.cuh>
-#include <cuda/experimental/__places/partitions/cyclic_shape.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cmath>
 
 using namespace cuda::experimental::stf;
 

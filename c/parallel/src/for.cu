@@ -10,7 +10,7 @@
 
 #include <cub/detail/choose_offset.cuh>
 #include <cub/grid/grid_even_share.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_debug.cuh>
 
 #include <format>
 #include <memory>

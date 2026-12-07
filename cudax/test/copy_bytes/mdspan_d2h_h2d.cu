@@ -11,10 +11,15 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/stream>
 
 #include <cuda/experimental/copy_bytes.cuh>
+
+#include <cstddef>
+#include <stdexcept>
 
 #include "testing.cuh"
 
