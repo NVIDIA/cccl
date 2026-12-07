@@ -758,7 +758,7 @@ struct ublkcp_bulk_copy_tile_op
 
     // TODO(bgruber): we could precompute bytes_to_copy on the host
     unsigned bytes_to_copy;
-    if constexpr (alignof(T) < bulk_copy_size_multiple)
+    if constexpr (alignof(T) < BulkCopyAlignment)
     {
       static_assert(::cuda::is_power_of_two(bulk_copy_size_multiple));
       bytes_to_copy =
