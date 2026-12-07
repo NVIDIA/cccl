@@ -220,10 +220,14 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     const T max           = T(cuda::std::numeric_limits<T>::max());
     const T inf           = T(cuda::std::numeric_limits<T>::infinity());
     const T nan           = T(cuda::std::numeric_limits<T>::quiet_NaN());
-    assert(!cuda::std::signbit(cuda::std::ldexp(T(0.0), int_max)));
-    assert(!cuda::std::signbit(cuda::std::ldexp(T(0.0), int_min)));
-    assert(cuda::std::signbit(cuda::std::ldexp(T(-0.0), int_max)));
-    assert(cuda::std::signbit(cuda::std::ldexp(T(-0.0), int_min)));
+    const T pos_zero_max = cuda::std::ldexp(T(0.0), int_max);
+    const T pos_zero_min = cuda::std::ldexp(T(0.0), int_min);
+    const T neg_zero_max = cuda::std::ldexp(T(-0.0), int_max);
+    const T neg_zero_min = cuda::std::ldexp(T(-0.0), int_min);
+    assert(eq(pos_zero_max, T(0.0)) && !cuda::std::signbit(pos_zero_max));
+    assert(eq(pos_zero_min, T(0.0)) && !cuda::std::signbit(pos_zero_min));
+    assert(eq(neg_zero_max, T(0.0)) && cuda::std::signbit(neg_zero_max));
+    assert(eq(neg_zero_min, T(0.0)) && cuda::std::signbit(neg_zero_min));
     assert(eq(cuda::std::ldexp(inf, int_min), inf));
     assert(eq(cuda::std::ldexp(-inf, int_max), -inf));
     assert(cuda::std::isnan(cuda::std::ldexp(nan, int_min)));
@@ -231,8 +235,10 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     assert(eq(cuda::std::ldexp(max, 1), inf));
     assert(eq(cuda::std::ldexp(-max, 1), -inf));
     assert(eq(cuda::std::ldexp(val, int_max), inf));
-    assert(eq(cuda::std::ldexp(val, int_min), T(0.0)));
-    assert(cuda::std::signbit(cuda::std::ldexp(-val, int_min)));
+    const T underflow     = cuda::std::ldexp(val, int_min);
+    const T neg_underflow = cuda::std::ldexp(-val, int_min);
+    assert(eq(underflow, T(0.0)) && !cuda::std::signbit(underflow));
+    assert(eq(neg_underflow, T(0.0)) && cuda::std::signbit(neg_underflow));
   }
   if constexpr (cuda::std::is_same_v<T, float>)
   {
