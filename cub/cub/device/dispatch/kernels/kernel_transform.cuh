@@ -639,7 +639,7 @@ _CCCL_DEVICE_API void ldgsts_process_tile(
 
 // Like __aligned_ptr, but uses the unwrapped iterator (see cuda::__iter_can_unwrap) instead, while storing the original
 // pointer as well.
-template <typename It, bool = ::cuda::__iter_can_unwrap<It>>
+template <typename It, bool = (::cuda::__iter_can_unwrap<It>)>
 struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 {
   static constexpr bool unwrappable = false;
@@ -924,7 +924,7 @@ struct ublkcp_fetch_operand_op
   const int& idx;
 
   template <typename AlignedPtr>
-  [[nodiscard]] _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
+  _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
