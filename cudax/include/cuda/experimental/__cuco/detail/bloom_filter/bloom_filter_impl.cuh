@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cub/device/device_for.cuh>
 #  include <cub/device/device_transform.cuh>
@@ -863,6 +863,6 @@ private:
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDAX___CUCO_DETAIL_BLOOM_FILTER_BLOOM_FILTER_IMPL_CUH

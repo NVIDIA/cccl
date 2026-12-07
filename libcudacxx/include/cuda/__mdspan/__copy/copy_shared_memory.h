@@ -305,7 +305,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
 }
 _CCCL_DIAG_POP
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Elements can be staged in shared memory requires a trivially copyable type assignable from/to the accessor
 // references.
@@ -555,7 +555,7 @@ _CCCL_HOST_API void __launch_copy_shared_mem_kernel(
   }
 }
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT
 _CCCL_END_NAMESPACE_CUDA

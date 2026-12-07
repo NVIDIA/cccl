@@ -449,7 +449,7 @@ TEST_FUNC constexpr bool is_regular_invocable(F, Args&&...)
 #endif // TEST_STD_VER > 2017
 
 // execution space annotations on lambda require --extended-lambda flag with nvrtc
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 static_assert(is_regular_invocable([] {}));
 static_assert(is_regular_invocable([](int) {}, 0));
 static_assert(is_regular_invocable([](int) {}, 0L));
@@ -457,7 +457,7 @@ static_assert(!is_regular_invocable([](int) {}, nullptr));
 
 int i = 0;
 static_assert(is_regular_invocable([](int&) {}, i));
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
