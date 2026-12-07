@@ -8,7 +8,8 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <cuda/__cccl_config>
+#include <cuda/devices>
+#include <cuda/stream>
 
 #include <cstdio>
 
@@ -20,35 +21,25 @@ int main()
 #if defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
   std::printf("Skipping: the stream device check is disabled by CCCL_DISABLE_STREAM_DEVICE_CHECK\n");
   return skip_exit_code;
-#elif !_CCCL_CTK_AT_LEAST(12, 8)
-  // The check relies on cudaStreamGetDevice, which is only available since CUDA 12.8.
-  std::printf("Skipping: the stream device check requires CUDA 12.8 or newer\n");
-  return skip_exit_code;
-#else // ^^^ !_CCCL_CTK_AT_LEAST(12, 8) ^^^ / vvv _CCCL_CTK_AT_LEAST(12, 8) vvv
-  int device_count = 0;
-  if (cudaGetDeviceCount(&device_count) != cudaSuccess || device_count < 2)
+#else // ^^^ defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) ^^^ / vvv !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) vvv
+  if (cuda::devices.size() < 2)
   {
     std::printf("Skipping: at least 2 CUDA devices are required\n");
     return skip_exit_code;
   }
 
-  // Create a stream on device 1, but make device 0 the current device.
-  cudaStream_t foreign_stream{};
-  cudaSetDevice(1);
-  cudaStreamCreate(&foreign_stream);
-  cudaSetDevice(0);
+  // Create a stream on device 1, while device 0 stays the current device. Any error throws and fails the test, since
+  // the expected output is the assertion message.
+  const cuda::stream foreign_stream{cuda::devices[1]};
 
-  int* d_in  = nullptr;
-  int* d_out = nullptr;
-  cudaMalloc(&d_in, 5 * sizeof(int));
-  cudaMalloc(&d_out, sizeof(int));
-
-  // Querying the temporary storage size already validates the stream. This call is expected to abort.
+  // Querying the temporary storage size already checks the stream, before anything is read or written, so the pointers
+  // can be null. This call is expected to abort.
   std::size_t temp_storage_bytes = 0;
-  const cudaError_t status       = cub::DeviceReduce::Sum(nullptr, temp_storage_bytes, d_in, d_out, 5, foreign_stream);
+  const cudaError_t status       = cub::DeviceReduce::Sum(
+    nullptr, temp_storage_bytes, static_cast<const int*>(nullptr), static_cast<int*>(nullptr), 5, foreign_stream.get());
 
   // Only reached if no assertion fired.
   std::printf("Error: DeviceReduce::Sum returned (status = %d) instead of aborting\n", static_cast<int>(status));
   return 1;
-#endif // check enabled
+#endif // !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
 }
