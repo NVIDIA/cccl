@@ -171,9 +171,10 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
           }
         }
 
-        // Test warp bitonic top-k: every overload selects the 32 smallest of the reversed keys (striped arrangement)
+        // Test warp bitonic top-k: every overload selects the 64 smallest of the reversed keys (striped arrangement)
         // in ascending order. The overloads that take valid_items only see the first 100 keys, 127 down to 28.
-        constexpr int max_k = 32;
+        // Two items per thread are retained, so both the one-item and the multi-item sorting network are compiled.
+        constexpr int max_k = 64;
         constexpr int topk_valid_items = 100;
         constexpr int topk_oob_default = 0x7fffffff;
         using warp_bitonic_topk_t = cub::detail::WarpBitonicTopK<int, max_k>;
@@ -213,10 +214,13 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
                 topk_keys, topk_values, ::cuda::std::less<>{}, max_k, topk_valid_items, topk_oob_default);
           }
           const int smallest_key = overload % 3 == 0 ? 0 : 32 * items_per_thread - topk_valid_items;
-          const int expected_key = smallest_key + threadIdx.x;
-          if (topk_keys[0] != expected_key || (overload >= 3 && topk_values[0] != -expected_key))
+          for (int i = 0; i < max_k / 32; i++)
           {
-            atomicAdd(errors, 1);
+            const int expected_key = smallest_key + i * 32 + threadIdx.x;
+            if (topk_keys[i] != expected_key || (overload >= 3 && topk_values[i] != -expected_key))
+            {
+              atomicAdd(errors, 1);
+            }
           }
         }
 
