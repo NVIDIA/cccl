@@ -21,6 +21,9 @@
 #include <cuda/std/__host_stdlib/cstdarg>
 #include <cuda/std/__host_stdlib/cstdio> // IWYU pragma: keep
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/cstdlib>
 
 #include <nv/target>
@@ -177,6 +180,11 @@ public:
   _CUB_LOG_STREAM_INSERTER(double, "%g", double)
 
 #  undef _CUB_LOG_STREAM_INSERTER
+
+  //! Any other arithmetic or pointer type would silently convert to one of the types above, e.g. a pointer to bool
+  template <class _Tp,
+            ::cuda::std::enable_if_t<::cuda::std::is_arithmetic_v<_Tp> || ::cuda::std::is_pointer_v<_Tp>, int> = 0>
+  basic_ostream& operator<<(_Tp) = delete;
 };
 
 _CCCL_END_NAMESPACE_STD
