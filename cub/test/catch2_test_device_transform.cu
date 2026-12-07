@@ -1269,3 +1269,47 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing mo
   }
   REQUIRE(expected == result);
 }
+
+// the elements in memory (out_t) are narrower than the values the transform produces (int)
+template <typename out_t>
+struct narrow_plus_one_op
+{
+  __host__ __device__ out_t operator()(int x) const
+  {
+    return static_cast<out_t>(x + 1);
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with transform_output_iterator",
+         "[device][transform]",
+         CUB_SMALL,
+         c2h::type_list<std::int8_t, std::int16_t>)
+{
+  using out_t = c2h::get<0, TestType>;
+
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  const int offset_a  = GENERATE(0, 1, 3); // misalign the inputs
+  const int offset_o  = GENERATE(0, 1, 3); // and the output
+
+  c2h::device_vector<std::int8_t> a(num_items + offset_a, thrust::no_init);
+  c2h::device_vector<std::int8_t> b(num_items + offset_a, thrust::no_init);
+  c2h::gen(C2H_SEED(1), a);
+  c2h::gen(C2H_SEED(1), b);
+
+  c2h::host_vector<std::int8_t> a_h = a;
+  c2h::host_vector<std::int8_t> b_h = b;
+  c2h::host_vector<out_t> expected_result(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected_result[i] = static_cast<out_t>(int{a_h[i + offset_a]} + int{b_h[i + offset_a]} + 1);
+  }
+
+  c2h::device_vector<out_t> result(num_items + offset_o, out_t{});
+  transform_many(cuda::std::make_tuple(a.begin() + offset_a, b.begin() + offset_a),
+                 cuda::transform_output_iterator{result.begin() + offset_o, narrow_plus_one_op<out_t>{}},
+                 num_items,
+                 cuda::std::plus<int>{});
+
+  c2h::host_vector<out_t> result_h = result;
+  REQUIRE(expected_result == c2h::host_vector<out_t>(result_h.begin() + offset_o, result_h.end()));
+}
