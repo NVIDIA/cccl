@@ -1584,6 +1584,20 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_mul_limb(
   }
 }
 
+// x * m for a scalar m whose products with the limbs of x are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two: the two products and nothing else, 2
+// operations at every level where the product above takes 3 at low and 6 otherwise. Nothing
+// is rounded, so the limbs keep the relation they have. A normalized pair stays normalized
+// and gets the bits of the product above at every level; a pair with overlapping limbs is
+// not renormalized, as it is by that product at mid and high.
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_scale_exact(
+  const _FpType __x_hi, const _FpType __x_lo, const _FpType __m, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  *__res_hi = ::cuda::__fpmp_mul_rn(__x_hi, __m);
+  *__res_lo = ::cuda::__fpmp_mul_rn(__x_lo, __m);
+}
+
 // Pair product at high accuracy, 9 operations: x_lo * y_lo and the cross terms, smallest
 // first, summed by two fmas off the residual's path, then added to it. Nothing is dropped,
 // and to first order the relative error is below 5u^2; it measures 4.0u^2 at most (3.5u^2

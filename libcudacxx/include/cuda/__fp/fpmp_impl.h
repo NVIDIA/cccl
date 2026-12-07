@@ -1268,15 +1268,23 @@ __fpmp_fast_two_sum_precondition(const _FpType __x, const _FpType __y) noexcept
 // infinite one. One that underflows can lose its last bits unseen.
 template <typename _FpType>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
-__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+__fpmp_exact_product_precondition(const _FpType __y, const _FpType __m) noexcept
 {
-  if (!::cuda::std::isfinite(__x) || !::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
+  if (!::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
   {
     return true;
   }
   _FpType __residual;
   (void) ::cuda::__fpmp_two_mult_fma(__y, __m, &__residual);
   return __residual == _FpType{0};
+}
+
+// The same for the product folded into 'x' + 'm' * 'y'.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+{
+  return !::cuda::std::isfinite(__x) || ::cuda::__fpmp_exact_product_precondition(__y, __m);
 }
 
 // 'hi' - 's' is exact, 'hi' being 'x' * 'y' + 's' rounded: the 2Sum of 'hi' and -'s' leaves

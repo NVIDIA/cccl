@@ -405,6 +405,26 @@ out a finite term only, since ``0 * inf`` is NaN. The exactness of the products 
 checked as those of the :ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>` are:
 in a build with the CCCL assertions on, and not otherwise.
 
+.. _libcudacxx-extended-api-fp-fpmp-scale-exact:
+
+``scale_exact(x, m)`` is its companion for a term that is not added at once: ``m * x`` for the
+same multipliers, as the pair ``(m * x.hi(), m * x.lo())``. That is two instructions at every
+level, where ``x * m`` takes 3 at ``low`` and 6 at ``mid`` and ``high``, because it cannot assume
+that the products are exact. A multiplier of 0 zeroes the term, -1 negates it and 2 doubles it,
+again without a branch:
+
+.. code-block:: cuda
+
+    cuda::fp32mp2_low term = ...;
+    float m = ...;                           // 0, 1, -1 or 2, per thread
+
+    term = cuda::scale_exact(term, m);
+
+The result is exact, so there is no level to name, and the limbs keep the relation they have. A
+normalized pair stays normalized and gets the bits of ``x * m`` at every level. A pair whose limbs
+overlap is left as it is, where ``x * m`` renormalizes it unless the level is ``low``. The
+multiplier and the assumption on the products are those of ``add_scaled``, and so is the check.
+
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
 ``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
 argument and for NaN, at every accuracy level. In the ``low`` and default types they take no

@@ -17,6 +17,10 @@
 //  at every level the bits of the addition of x and the pair (m * y.hi, m * y.lo):
 //  those of x + y for m == 1, of x - y for m == -1, and x for m == 0.
 //
+//  scale_exact(x, m), m * x for such a multiplier, is the pair (m * x.hi, m * x.lo)
+//  at every level: the bits of x * m for a normalized x, and the limbs as they are,
+//  not renormalized, for an x whose limbs overlap.
+//
 //===----------------------------------------------------------------------===//
 
 // UNSUPPORTED: force-tile
@@ -633,6 +637,75 @@ TEST_HOST_DEVICE_FUNC void test_add_scaled()
   assert(!cuda::std::isfinite((P(inf) + P(T(0.1))).hi()));
 }
 
+// scale_exact takes a pair and a multiplier that one limb holds exactly by its type, as
+// add_scaled does.
+template <typename X, typename M>
+using scale_exact_t = decltype(cuda::scale_exact(cuda::std::declval<X>(), cuda::std::declval<M>()));
+template <typename X, typename M, typename = void>
+inline constexpr bool has_scale_exact = false;
+template <typename X, typename M>
+inline constexpr bool has_scale_exact<X, M, cuda::std::void_t<scale_exact_t<X, M>>> = true;
+
+static_assert(has_scale_exact<cuda::fp32mp2, float>);
+static_assert(has_scale_exact<cuda::fp64mp2, double>);
+static_assert(has_scale_exact<cuda::fp64mp2, float>);
+static_assert(has_scale_exact<cuda::fp32mp2, cuda::std::int16_t>);
+static_assert(has_scale_exact<cuda::fp64mp2, cuda::std::int32_t>);
+static_assert(!has_scale_exact<cuda::fp32mp2, double>);
+static_assert(!has_scale_exact<cuda::fp32mp2, cuda::std::int32_t>);
+static_assert(!has_scale_exact<cuda::fp32mp2, cuda::fp32mp2>);
+static_assert(!has_scale_exact<float, float>);
+
+// m * x: the two limbs scaled and nothing else, whatever the level of the pair.
+template <typename P>
+TEST_HOST_DEVICE_FUNC void test_scale_exact()
+{
+  using T = decltype(P{}.hi());
+  static_assert(cuda::std::is_same_v<decltype(cuda::scale_exact(P{}, T(1))), P>);
+  static_assert(noexcept(cuda::scale_exact(P{}, T(1))));
+
+  generator<T> gen{6502};
+  const T multipliers[] = {T(0), T(1), T(-1), T(2), T(-2), T(0.5), T(-0.25), T(1024), T(0x1.0p-10)};
+  for (int i = 0; i < 192; ++i)
+  {
+    T xh, xl, yh, yl;
+    gen.pair(i % 3, xh, xl);
+    gen.pair(i % 3, yh, yl);
+    const P x(xh, xl);
+    const P y(yh, yl);
+    // Limbs that overlap: the low one is a few bits below the high one.
+    const P raw(xh, gen.scalar(i % 3) * cuda::std::ldexp(xh, -12));
+    for (const T m : multipliers)
+    {
+      const P r = cuda::scale_exact(x, m);
+      assert(r.hi() == m * xh && r.lo() == m * xl);
+      // x is normalized: the product by a one-limb scalar has the same bits at every level.
+      assert(same(r, x * m));
+      // The limbs of raw stay as they are, where x * m renormalizes them unless the level is low.
+      assert(same(cuda::scale_exact(raw, m), P(m * raw.hi(), m * raw.lo())));
+      // What add_scaled adds.
+      assert(same(cuda::add_scaled(x, y, m), x + cuda::scale_exact(y, m)));
+    }
+    // A term left out, kept, negated and doubled.
+    assert(same(cuda::scale_exact(x, T(0)), P(T(0))));
+    assert(same(cuda::scale_exact(x, T(1)), x));
+    assert(same(cuda::scale_exact(x, T(-1)), -x));
+    assert(same(cuda::scale_exact(x, T(2)), x + x));
+    // A multiplier of another type that one limb holds.
+    assert(same(cuda::scale_exact(x, cuda::std::int16_t{-2}), cuda::scale_exact(x, T(-2))));
+    assert(same(cuda::scale_exact(x, 0.5f), cuda::scale_exact(x, T(0.5))));
+    // A multiplier that is no power of two, on a pair of 12 bits, short enough for an exact product.
+    const T few = gen.sign() * cuda::std::ldexp(static_cast<T>(1 + static_cast<int>(gen.uniform() * 4095.0)), -6);
+    assert(same(cuda::scale_exact(P(few), T(3)), P(T(3) * few)));
+  }
+
+  // A zero multiplier zeroes a finite pair only, and an operand that is not finite is not
+  // reported, whatever the multiplier.
+  const T inf = cuda::std::numeric_limits<T>::infinity();
+  assert(cuda::std::isnan(cuda::scale_exact(P(inf), T(0)).hi()));
+  assert(cuda::std::isinf(cuda::scale_exact(P(inf), T(3)).hi()));
+}
+
 template <typename P>
 TEST_HOST_DEVICE_FUNC void test_type()
 {
@@ -643,6 +716,7 @@ TEST_HOST_DEVICE_FUNC void test_type()
   test_wide_scalars<P>();
   test_literal_scalars<P>();
   test_add_scaled<P>();
+  test_scale_exact<P>();
 }
 
 TEST_HOST_DEVICE_FUNC void test()

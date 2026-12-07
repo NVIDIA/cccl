@@ -60,8 +60,9 @@
         * Basic Arithmetic: Addition, subtraction, multiplication, negation, and division for double-float.
         * Accuracy-Explicit Arithmetic: Free functions add<m>, sub<m>, add_scaled<m>, mul<m>, div<m>, fma<m>,
           mad<m> that override the arithmetic method for a single operation without changing the type.
-        * Scaled Addition: add_scaled(x, y, k) is x + k * y at the cost of x + y, for a multiplier k of 0, +-1
-          or another power of two; a multiplier known only at run time can stand for a branch.
+        * Exact Scaling: for a multiplier k of 0, +-1 or another power of two, add_scaled(x, y, k) is
+          x + k * y at the cost of x + y, and scale_exact(x, k) is k * x in two operations; a multiplier
+          known only at run time can stand for a branch.
         * Advanced: Square root, reciprocal square root, fused multiply-add (FMA), multiply-add (MAD).
         * Utility: Renormalization, error-aware summation and multiplication with or without FMA.
         * Error-Free Transformations: two_sum, fast_two_sum, two_prod, two_sum_scaled and fast_two_fma take
@@ -131,6 +132,7 @@
         * sub<fpmp2_accuracy::m>(x, y) : Subtraction with explicit accuracy override
         * add_scaled<fpmp2_accuracy::m>(x, y, k) : x + k * y with explicit accuracy override, for an exact
           k * y (k of 0, +-1 or another power of two); add_scaled(x, y, k) takes the accuracy of the type
+        * scale_exact(x, k) : k * x for an exact k * x, the same at every accuracy
         * mul<fpmp2_accuracy::m>(x, y) : Multiplication with explicit accuracy override
         * div<fpmp2_accuracy::m>(x, y) : Division with explicit accuracy override
         * fma<fpmp2_accuracy::m>(x, y, z) : Fused multiply-add with explicit accuracy override
@@ -1447,7 +1449,9 @@ private:
  *
  * add_scaled(x, y, k), x + k * y for an exact k * y, has no operator to
  * override. It comes with the level spelled out and without, at the
- * level of the operands, as fma and mad do.
+ * level of the operands, as fma and mad do. scale_exact(x, k), k * x for
+ * an exact k * x, sits with them although it takes no level: its result
+ * is exact, so there is none to choose.
  *********************************************************************/
 
 // Trait: detect any specialization of fpmp2<FpType, met>.
@@ -1834,6 +1838,35 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
     }
     return mul<_Acc>(mp2(__x), mp2(__y));
   }
+}
+
+//! @brief Multiplies a pair by a scalar whose products with its limbs are exact, <tt>m * x</tt>, in two operations.
+//!
+//! The pair <tt>(m * x.hi(), m * x.lo())</tt>, where <tt>x * m</tt> takes three operations at low accuracy and six
+//! otherwise. The result is exact, so there is no accuracy level to name and the limbs keep the relation they have:
+//! a normalized pair stays normalized and gets the bits of <tt>x * m</tt> at every level, and a pair with overlapping
+//! limbs is not renormalized, as <tt>x * m</tt> renormalizes it unless the level is low. With a multiplier of 0 the
+//! result is zero for a finite @c __x, and with -1 it is <tt>-x</tt>: a multiplier known only at run time can stand
+//! for a branch. It is the companion of @c add_scaled, for a term that is not added at once.
+//!
+//! @param __x The pair multiplied
+//! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
+//! @return <tt>m * x</tt>, a pair of the type of @c __x
+//! @pre <tt>m * x.hi()</tt> and <tt>m * x.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+_CCCL_TEMPLATE(typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
+_CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
+scale_exact(const fpmp2<_FpType, _TypeAcc>& __x, const _Mp __m) noexcept
+{
+  const _FpType __scale = static_cast<_FpType>(__m);
+  _CCCL_ASSERT(::cuda::__fpmp_exact_product_precondition(__x.hi(), __scale)
+                 && ::cuda::__fpmp_exact_product_precondition(__x.lo(), __scale),
+               "cuda::scale_exact: m * x must be exact, as it is for m = 0, +-1 or another power of two");
+  _FpType __rhi;
+  _FpType __rlo;
+  ::cuda::__fpmp2_scale_exact(__x.hi(), __x.lo(), __scale, &__rhi, &__rlo);
+  return fpmp2<_FpType, _TypeAcc>{__rhi, __rlo};
 }
 
 template <fpmp2_accuracy _Acc, typename _FpType, fpmp2_accuracy _TypeAcc>

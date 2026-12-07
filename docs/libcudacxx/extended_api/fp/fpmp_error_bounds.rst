@@ -229,7 +229,8 @@ and differ only in the state of the result. Division by a one-limb scalar gives 
 ``x / y`` with ``y = (c, 0)``, one operation cheaper. ``add_scaled(x, y, m)`` returns, at each
 level, the bits of ``x + y'`` for the pair ``y' = (m·y_hi, m·y_lo)``, which is ``m·y`` exactly
 under its assumption that both products are exact; the bounds of ``x + y`` at that level are
-therefore its bounds, with ``m·y`` in the place of ``y``. The division and square-root sequences (Nagai et al. 2008
+therefore its bounds, with ``m·y`` in the place of ``y``. ``scale_exact(x, m)`` returns that
+scaled pair itself, ``(m·x_hi, m·x_lo)``, and has no error under the same assumption. The division and square-root sequences (Nagai et al. 2008
 and Karp-Markstein 1997 iterations) have no published analysis; double-word divisions with
 proven bounds exist ([JMP17]_ Algorithm 18, ``9.8u²`` at 31 operations) but are not the ones
 implemented.
