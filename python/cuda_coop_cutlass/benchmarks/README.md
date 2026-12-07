@@ -77,6 +77,12 @@ sample sidecars together. Compiler/launch failures and failed correctness checks
 must be treated as failed coverage, never as zero-time or successful skipped
 measurements. Run one measurement process at a time on an otherwise idle GPU.
 
+A fixed provider order lets thermal or clock drift look like a provider
+difference. When comparing providers, repeat complete process pairs and
+alternate which provider runs first in each pair, for example `cub` then
+`cutlass`, then `cutlass` then `cub`. Record the order with the raw results,
+for example in the output file names, such as `run2-cutlass-first.json`.
+
 `--artifacts` retains generated source, final cubins, compiler/launch metadata
 and the correctness receipt. Use a new directory for each run; existing result
 directories are rejected. Without this option, compilation artifacts are
