@@ -1250,8 +1250,10 @@ class Configuration(object):
             # can be constexpr. Users do not see these warnings, because its headers are system headers, which the
             # tests disable.
             self.cxx.warning_flags += ["--diag-suppress=3060,3206"]
-            # libcu++ uses `static operator()` and `if consteval` before C++23 when the compiler supports them.
-            self.cxx.warning_flags += ["--diag-suppress=342,3215"]
+            # libcu++ uses `static operator()` and `if consteval` before C++23 when the compiler supports them. These
+            # suppressions are compile flags rather than warning flags, so that they also apply to `%compile` and when
+            # warnings are disabled, because -Werror is added in both cases.
+            self.cxx.compile_flags += ["--diag-suppress=342,3215"]
             if "msvc" in self.config.available_features:
                 self.cxx.warning_flags += ["-Xcompiler", "/W4"]
                 # warning C4100: 'quack': unreferenced formal parameter
@@ -1269,11 +1271,16 @@ class Configuration(object):
                 self.cxx.warning_flags += ["-Xcompiler", "-wd4996"]
             else:
                 # TODO: Re-enable soon.
-                def addIfHostSupports(flag):
+                def addIfHostSupports(flag, compile_only=False):
                     if hasattr(
                         self.cxx, "host_cxx"
                     ) and self.cxx.host_cxx.hasWarningFlag(flag):
-                        self.cxx.warning_flags += ["-Xcompiler", flag]
+                        flags = (
+                            self.cxx.compile_flags
+                            if compile_only
+                            else self.cxx.warning_flags
+                        )
+                        flags += ["-Xcompiler", flag]
 
                 addIfHostSupports("-Wall")
                 addIfHostSupports("-Wextra")
@@ -1291,11 +1298,12 @@ class Configuration(object):
                 addIfHostSupports("-Wno-deprecated-declarations")
                 addIfHostSupports("-Wno-noexcept-type")
                 addIfHostSupports("-Wno-unused-function")
-                # libcu++ uses features of later C++ standards when the compiler supports them as extensions.
-                addIfHostSupports("-Wno-c++20-extensions")
-                addIfHostSupports("-Wno-c++23-extensions")
-                addIfHostSupports("-Wno-c++2b-extensions")
-                addIfHostSupports("-Wno-c++26-extensions")
+                # libcu++ uses features of later C++ standards when the compiler supports them as extensions. See the
+                # comment above on why these are compile flags.
+                addIfHostSupports("-Wno-c++20-extensions", compile_only=True)
+                addIfHostSupports("-Wno-c++23-extensions", compile_only=True)
+                addIfHostSupports("-Wno-c++2b-extensions", compile_only=True)
+                addIfHostSupports("-Wno-c++26-extensions", compile_only=True)
 
                 if "gcc-4.8" in self.config.available_features:
                     # GCC pre-GCC5 spuriously generates these on reasonable aggregate initialization.
@@ -1308,6 +1316,8 @@ class Configuration(object):
                         "--diag_suppress=is_constant_evaluated_in_nonconstexpr_context",
                         "-Xcompiler",
                         "--diag_suppress=if_consteval_in_nonconstexpr_function",
+                    ]
+                    self.cxx.compile_flags += [
                         "-Xcompiler",
                         "--diag_suppress=static_member_operator_not_allowed",
                         "-Xcompiler",
@@ -1341,15 +1351,22 @@ class Configuration(object):
             self.cxx.addWarningFlagIfSupported("-Wno-user-defined-literals")
             self.cxx.addWarningFlagIfSupported("-Wno-noexcept-type")
             self.cxx.addWarningFlagIfSupported("-Wno-aligned-allocation-unavailable")
-            # See the NVCC flags above.
-            self.cxx.addWarningFlagIfSupported("-Wno-c++20-extensions")
-            self.cxx.addWarningFlagIfSupported("-Wno-c++23-extensions")
-            self.cxx.addWarningFlagIfSupported("-Wno-c++2b-extensions")
-            self.cxx.addWarningFlagIfSupported("-Wno-c++26-extensions")
+            # See the NVCC flags above. These are compile flags rather than warning flags, so that they also apply to
+            # `%compile` and when warnings are disabled, because -Werror is added in both cases.
+            for flag in [
+                "-Wno-c++20-extensions",
+                "-Wno-c++23-extensions",
+                "-Wno-c++2b-extensions",
+                "-Wno-c++26-extensions",
+            ]:
+                if self.cxx.hasWarningFlag(flag) and flag not in self.cxx.compile_flags:
+                    self.cxx.compile_flags += [flag]
             if "nvhpc" in self.config.available_features:
                 self.cxx.warning_flags += [
                     "--diag_suppress=is_constant_evaluated_in_nonconstexpr_context",
                     "--diag_suppress=if_consteval_in_nonconstexpr_function",
+                ]
+                self.cxx.compile_flags += [
                     "--diag_suppress=static_member_operator_not_allowed",
                     "--diag_suppress=if_consteval_nonstandard",
                 ]
