@@ -87,6 +87,9 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
+    - {jobs: ['test'], project: 'nvbench_helper', ctk: '13.X', cxx: 'gcc', gpu: 't4'}
+    - {jobs: ['run_cpu'], project: 'target', ctk: '12.0', cxx: 'gcc7',
+       args: '--preset libcudacxx --lit-precompile-tests "std/algorithms/alg.nonmodifying/alg.any_of/any_of.pass.cpp"'}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}
