@@ -249,8 +249,7 @@ struct check_device_offsets
   std::array<T, N> expected;
 
   void operator()(cuda::stream_ref stream,
-                  const cuda::__
-                  _buffer<T, cuda::mr::device_accessible>& offsets) const
+                  const cuda::__resizable_buffer<T, cuda::mr::device_accessible>& offsets) const
   {
     REQUIRE(offsets.size() == expected_size);
     REQUIRE(offsets.capacity() == expected_capacity);
