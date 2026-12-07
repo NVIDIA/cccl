@@ -651,8 +651,7 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
   {}
 
   // The iterator to read the elements from, once they have been copied to staging memory (shared memory or registers).
-  template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API const T* rebind(const T* unwrapped_ptr) const
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API const it_value_t<It>* rebind(const it_value_t<It>* unwrapped_ptr) const
   {
     return unwrapped_ptr;
   }
@@ -673,12 +672,11 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
       , original{it}
   {}
 
-  template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(const T* unwrapped_ptr) const
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(const ::cuda::__unwrapped_iter_value_t<It>* unwrapped_ptr) const
   {
     It it = original;
     // the staged elements are only read, but the iterator may have been built over a pointer to non-const
-    ::cuda::__rebind_iterator_adaptor(it, const_cast<T*>(unwrapped_ptr));
+    ::cuda::__rebind_iterator_adaptor(it, const_cast<::cuda::__unwrapped_iter_value_t<It>*>(unwrapped_ptr));
     return it;
   }
 };
