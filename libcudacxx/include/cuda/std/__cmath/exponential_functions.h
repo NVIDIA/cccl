@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__cmath/min_max.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__floating_point/fp.h>
@@ -247,8 +248,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_LDEXPF128
 #endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
 
-// Portable ldexp of __float128, used when neither a host builtin nor a device intrinsic is available
 #if _CCCL_HAS_FLOAT128()
+// Portable ldexp of __float128, used when neither a host builtin nor a device intrinsic is available
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 __ldexp_fp128_impl(__float128 __x, int __e) noexcept
 {
   constexpr int __exp_min = __fp_exp_min_v<__fp_format_of_v<__float128>>;
@@ -267,11 +268,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
     {
       __x *= __two_max;
       __e -= __exp_max;
-      if (__e > __exp_max)
-      {
-        // even the smallest subnormal has overflown by now
-        __e = __exp_max;
-      }
+      // even the smallest subnormal has overflown by now
+      __e = ::cuda::min(__e, __exp_max);
     }
   }
   else if (__e < __exp_min)
@@ -286,11 +284,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
     {
       __x *= __two_min;
       __e -= __exp_min + __digits;
-      if (__e < __exp_min)
-      {
-        // even the largest finite value has underflown by now
-        __e = __exp_min;
-      }
+      // even the largest finite value has underflown by now
+      __e = ::cuda::max(__e, __exp_min);
     }
   }
   return __x * ::cuda::std::__fp_set_exp(__float128(1), __e);
