@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 #  if _CCCL_COMPILER(NVRTC)
@@ -26,6 +26,7 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -35,6 +36,7 @@
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
 #include <cub/iterator/arg_index_input_iterator.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
@@ -49,6 +51,7 @@
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
@@ -77,6 +80,11 @@ CUB_NAMESPACE_BEGIN
 //!
 //! Usage Considerations
 //! +++++++++++++++++++++++++++++++++++++++++++++
+//!
+//! The accumulator type must satisfy ``cuda::is_trivially_copyable_v``. For ``Reduce``, the accumulator type is the
+//! result type of calling ``reduction_op`` with the initial value and an input value.
+//! The algorithm can copy accumulators bytewise. A bytewise copy bypasses copy constructors and copy assignment
+//! operators.
 //!
 //! @cdp_class{DeviceSegmentedReduce}
 //! @determinism{run_to_run}
@@ -159,6 +167,9 @@ private:
         detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, ReductionOpT>;
       using policy_selector_t =
         detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
+      static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                    "DeviceSegmentedReduce requires a trivially copyable accumulator");
+
       return _CUB::detail::segmented_reduce::dispatch<OverrideAccumT, offset_t>(
         d_temp_storage,
         temp_storage_bytes,
@@ -198,6 +209,8 @@ private:
     using accum_t =
       decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
         static_cast<OverrideAccumT*>(nullptr)));
+    static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                  "DeviceSegmentedReduce requires a trivially copyable accumulator.");
     using default_policy_selector_t =
       detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
     using policy_selector_t =

@@ -16,8 +16,13 @@
  */
 
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 
 #include <cuda/experimental/stf.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

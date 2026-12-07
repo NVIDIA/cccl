@@ -283,6 +283,11 @@ public:
     return __value_ != nullptr ? *__value_ : static_cast<_Tp>(::cuda::std::forward<_Up>(__v));
   }
 
+  [[nodiscard]] _CCCL_API constexpr _Tp* get_ptr() const noexcept
+  {
+    return __value_;
+  }
+
   template <class _Func>
   _CCCL_API constexpr auto and_then(_Func&& __f) const
   {

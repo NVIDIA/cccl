@@ -27,8 +27,8 @@ Installation
 ------------
 
 On Linux or Windows with a CUDA 13-capable NVIDIA driver, use the
-``[cu13]`` extra to install CUDA Toolkit 13.4 headers and NVRTC together
-with a compatible version of nvJitLink:
+``[cu13]`` extra to install compatible CUDA 13 headers, NVRTC and
+nvJitLink:
 
 .. code-block:: bash
 
@@ -49,23 +49,24 @@ Requirements
 ~~~~~~~~~~~~
 
 * Python 3.10 or later.
-* On Windows, linking kernels requires nvJitLink 13.4 or later in the
+* On Windows, linking kernels requires nvJitLink 13.5 or later in the
   CUDA 13 series. The ``[cu13]`` extra installs a compatible linker.
 * CUDA Toolkit 13 and a compatible driver. On Linux with CuTe DSL
-  4.9.0.dev1, use NVRTC 13.1 through 13.4.
+  4.9.0, use NVRTC 13.1 through 13.4.
 * A GPU architecture supported by your CuTe compiler. The earliest target
-  in CuTe DSL 4.9.0.dev1 is compute capability 8.0 (SM80).
-* CUTLASS CuTe DSL 4.9.0.dev1 or later in the 4.x series. The package depends
-  on ``nvidia-cutlass-dsl[cu13]``, which brings CuTe's CUDA 13 libraries.
+  in CuTe DSL 4.9.0 is compute capability 8.0 (SM80).
+* CUTLASS CuTe DSL 4.9.x. The package depends on
+  ``nvidia-cutlass-dsl[cu13]>=4.9.0,<4.10``, which brings CuTe's CUDA 13
+  libraries.
 
-One tested Linux configuration pairs an NVIDIA L4 with CUDA Toolkit 13.4
-and CuTe DSL 4.9.0.dev1. It uses CuTe's default setting of PyIR off.
+The GPU tests passed on Linux with CPython 3.12, NVRTC 13.4.92 and CuTe DSL
+4.9.0 on an NVIDIA RTX PRO 6000 Blackwell Workstation Edition (SM120).
+This configuration uses CuTe's default setting of PyIR off.
 
 The wheel includes the CCCL headers it needs. The toolkit's NVRTC compiles
 the CUB device code to LTO-IR. On Linux, CuTe's final linker must be at least as
 new as NVRTC within the same CUDA major series. The Linux CUDA 13 wheel
-for CuTe DSL 4.9.0.dev1 uses a CUDA 13.4 linker. CUDA Toolkits 13.3 and
-13.4 have been tested with this wheel. CUDA 13.5 LTO-IR needs a newer
+for CuTe DSL 4.9.0 uses a CUDA 13.4 linker. CUDA 13.5 LTO-IR needs a newer
 linker. See
 `nvJitLink compatibility <https://docs.nvidia.com/cuda/nvjitlink/#compatibility>`__
 and :ref:`Compiler requirements <coop-cutlass-compiler-requirements>`.

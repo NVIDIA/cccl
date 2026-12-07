@@ -14,6 +14,7 @@
 #include <cuda/experimental/__stf/internal/context.cuh>
 
 #include <atomic>
+#include <cassert>
 #include <memory>
 
 using namespace cuda::experimental::stf;

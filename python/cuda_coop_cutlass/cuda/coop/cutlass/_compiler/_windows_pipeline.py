@@ -49,8 +49,8 @@ class _DeviceLinkPipeline:
             (path.value, hashes.get(path.value)) for path in plan["libraries"]
         )
         options = self.dsl.compile_options
-        # CuTe merges module libraries into the option after tracing. Use its
-        # own serialization to retain Windows quoting and paths with spaces.
+        # CuTe merges module libraries into the option after tracing. Match
+        # its serialized option to remove the inputs handled by our linker.
         native_option = options.options[LinkLibraries].serialize()
         pipeline = self.pipeline
         bitcode = plan["bitcode"]
@@ -69,27 +69,19 @@ class _DeviceLinkPipeline:
                 scratch = stack.enter_context(
                     TemporaryDirectory(prefix="cuda-coop-bitcode-")
                 )
-                if "," in scratch:
-                    raise RuntimeError(
-                        "CuTe link-libraries requires a temporary directory "
-                        f"without commas: {scratch}"
-                    )
                 for i, path in enumerate(bitcode):
                     data = read_link_input(Path(path.value), hashes[path.value])
                     copy = Path(scratch, f"{i}.bc")
                     copy.write_bytes(data)
                     copies.append(copy.as_posix())
             if native_option:
-                pipeline = pipeline.replace(
-                    native_option,
-                    LinkLibraries(",".join(copies)).serialize(),
-                    1,
-                )
+                pipeline = pipeline.replace(native_option, "", 1)
             lower_and_link(
                 operation.opview,
                 pipeline,
                 paths,
                 plan["arch"].value,
+                bitcode_paths=tuple(copies),
                 cubin_path=options.full_cubin_path,
                 ptxas_options=options.options[PtxasOptions].value,
                 enable_verifier=self.verify_passes,
