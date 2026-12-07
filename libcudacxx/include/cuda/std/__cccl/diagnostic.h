@@ -150,8 +150,8 @@
 // prologue, so it checks these macros instead of evaluating _CCCL_COMPILER() every time.
 #if _CCCL_COMPILER(MSVC)
 #  define _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
-#elif _CCCL_CUDA_COMPILER(NVCC) && _CCCL_COMPILER(NVHPC)
+#elif _CCCL_COMPILER(NVHPC)
 #  define _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
-#endif // ^^^ _CCCL_CUDA_COMPILER(NVCC) && _CCCL_COMPILER(NVHPC) ^^^
+#endif // ^^^ _CCCL_COMPILER(NVHPC) ^^^
 
 #endif // __CCCL_DIAGNOSTIC_H
