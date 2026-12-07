@@ -14,9 +14,12 @@ import shutil
 from types import SimpleNamespace
 
 import cutlass
+import numpy as np
 import pytest
+from cutlass import cute
 
 from cuda.bindings import driver
+from tests.runtime_support import cutlass_dtype, device_array
 from tests.support.paths import PACKAGE_ROOT, REPO_ROOT
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
@@ -174,6 +177,41 @@ def test_compiler_route_parameter_binding(tmp_path, route):
             parameter["binding"] for parameter in metadata["parameter_layout"]
         ]
         assert metadata["parameter_layout_source"] == "captured driver launch"
+
+
+@pytest.mark.parametrize(
+    "dtype", (np.int8, np.int16, np.int32, np.int64, np.float32, np.float64)
+)
+def test_per_thread_seed(monkeypatch, dtype):
+    """Mirror seeds must differ within a warp, as CUB's seeds do.
+
+    Uniform seeds let the compiler fold warp shuffles. Floating-point seeds
+    must have both signs and magnitudes in [0.5, 2.0), so sums stay finite.
+    """
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    device_side = importlib.import_module("_device_side")
+    value_type = cutlass_dtype(dtype)
+    threads = 256
+
+    @cute.kernel
+    def kernel(output: cute.Pointer):
+        tensor = cute.make_tensor(output, cute.make_layout(threads))
+        tensor[cute.arch.thread_idx()[0]] = (
+            device_side.generate_per_thread_data(value_type)
+        )
+
+    @cute.jit
+    def launch(output: cute.Pointer):
+        kernel(output).launch(grid=(1, 1, 1), block=(threads, 1, 1))
+
+    values = np.zeros(threads, dtype)
+    with device_array(values) as output:
+        launch(output)
+    for warp in values.reshape(-1, 32):
+        assert len(np.unique(warp)) > 1
+    if values.dtype.kind == "f":
+        assert np.all((np.abs(values) >= 0.5) & (np.abs(values) < 2.0))
+        assert (values < 0).any() and (values > 0).any()
 
 
 @pytest.mark.parametrize(

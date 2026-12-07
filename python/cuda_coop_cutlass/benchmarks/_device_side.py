@@ -19,6 +19,35 @@ from cuda.bindings import driver
 
 _SINK_BYTES = 64
 
+# Biased exponent widths of the IEEE-754 types in the mirrors' type lists.
+_EXPONENT_BITS = {cutlass.Float32: 8, cutlass.Float64: 11}
+
+
+def generate_per_thread_data(value_type):
+    """Return a seed that differs between threads, as CUB's helper does.
+
+    This mirrors ``generate_per_thread_data<T>()`` in
+    ``nvbench_helper/device_side_benchmark.cuh``: every 32-bit word is a clock
+    read XORed with ``threadIdx.x * 0x9e3779b9``, and floating-point exponents
+    are clamped to ``[bias - 1, bias]``, so magnitudes lie in ``[0.5, 2.0)``.
+    """
+    tid_hash = cutlass.Uint32(cute.arch.thread_idx()[0]) * cutlass.Uint32(
+        0x9E3779B9
+    )
+    count = max(value_type.width // 32, 1)
+    words = cute.make_rmem_tensor(count, cutlass.Uint32)
+    for i in range(count):
+        words[i] = cutlass.Uint32(cute.arch.clock()) ^ tid_hash
+    exp_bits = _EXPONENT_BITS.get(value_type)
+    if exp_bits is not None:
+        clear_msb = ~(1 << 30) & 0xFFFFFFFF
+        set_low = ((1 << (exp_bits - 2)) - 1) << (32 - exp_bits)
+        words[count - 1] = (words[count - 1] & cutlass.Uint32(clear_msb)) | (
+            cutlass.Uint32(set_low)
+        )
+    # Narrow integers take the low bytes of the word, as memcpy does in CUB.
+    return cute.recast_tensor(words, value_type)[0]
+
 
 def _checked(result):
     if int(result[0]):
