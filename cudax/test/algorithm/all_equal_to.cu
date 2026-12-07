@@ -87,6 +87,18 @@ struct same_last_digit
   }
 };
 
+// Counts its calls.
+struct counting_identity
+{
+  int* calls;
+
+  __host__ __device__ constexpr int operator()(int x) const
+  {
+    ++*calls;
+    return x;
+  }
+};
+
 struct item
 {
   int value;
@@ -137,6 +149,17 @@ __host__ __device__ constexpr bool test_all_equal_to()
   if (!all_equal_to(small, 5, cuda::std::ranges::less{}) || all_equal_to(small, 0, cuda::std::ranges::less{}))
   {
     return false;
+  }
+
+  // Each element is projected exactly once.
+  for (int n = 0; n <= 3; ++n)
+  {
+    int calls = 0;
+    if (all_equal_to(sevens, sevens + n, 7, cuda::std::ranges::equal_to{}, counting_identity{&calls}) != true
+        || calls != n)
+    {
+      return false;
+    }
   }
 
   // The comparison sees the projected element.
