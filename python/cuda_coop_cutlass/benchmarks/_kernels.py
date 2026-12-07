@@ -498,6 +498,13 @@ class PreparedKernel:
         self.compiled_launch = None
 
 
+def _resolve_cccl_root(cccl_root=None):
+    configured = cccl_root or os.environ.get("CUDA_COOP_CUTLASS_CCCL_ROOT")
+    return (
+        Path(configured) if configured else Path(__file__).resolve().parents[3]
+    )
+
+
 def prepare(
     case,
     inputs,
@@ -516,9 +523,7 @@ def prepare(
 
     artifacts = Path(artifacts)
     artifacts.mkdir(parents=True, exist_ok=True)
-    cccl_root = (
-        Path(cccl_root) if cccl_root else Path(__file__).resolve().parents[3]
-    )
+    cccl_root = _resolve_cccl_root(cccl_root)
     device = _checked(driver.cuCtxGetDevice())
     if arch is None:
         major = _checked(
