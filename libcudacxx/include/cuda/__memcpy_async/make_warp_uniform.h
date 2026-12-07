@@ -36,6 +36,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
 //! choice.
 //!
+//! @pre The warp must be full, i.e. consist of 32 threads. This holds for every warp of a thread block whose size is a
+//! multiple of 32.
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
@@ -43,9 +45,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
   // architectures only have the slower, decoupled REDUX, so we broadcast the value from lane 0 instead.
   // The targets are listed from the newest architecture downwards, each covering all architectures down to the next.
   //
-  // Do not replace the shuffle by `__ballot_sync(0xFFFFFFFF, __x & lanemask_eq)`, where each lane votes on its own bit
-  // of the value. It is faster, but it requires a full warp: a warp with fewer than 32 threads loses the bits of the
-  // missing lanes. Lane 0 exists in every warp.
+  // `__ballot_sync(0xFFFFFFFF, __x & lanemask_eq)`, where each lane votes on its own bit of the value, is faster than
+  // the shuffle. We do not use it, because it silently returns a wrong value when the warp is not full: the bits of the
+  // missing lanes are lost. The shuffle only depends on lane 0.
   NV_DISPATCH_TARGET(
     NV_PROVIDES_SM_110,
     (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),

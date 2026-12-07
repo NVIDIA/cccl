@@ -36,6 +36,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! lane 0. If the returned value is used as condition for an if statement, the compiler will emit a uniform data path
 //! for the branch.
 //!
+//! @pre The warp must be full, i.e. consist of 32 threads.
 //! @pre All threads of the warp must call this function together.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __warp_elect_one() noexcept
 {
@@ -47,18 +48,22 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! otherwise just selects the thread with ID 0. If the returned value is used as condition for an if statement, the
 //! compiler will emit a uniform data path for the branch.
 //!
+//! @pre The block must be one dimensional and its size must be a multiple of 32, so that all its warps are full.
 //! @pre All threads of the block must call this function together.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __block_elect_one() noexcept
 {
   _CCCL_ASSERT(blockDim.y == 1 && blockDim.z == 1, "The block must by one dimensional");
 
-  // Every thread votes whether it belongs to warp 0, which makes the result uniform across the warp. Unlike making the
-  // warp index uniform, this also works for a last warp that is only partially populated.
+  // Every thread votes whether it belongs to warp 0, which makes the result uniform across the warp.
   NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
                     (return ::__any_sync(0xFFFFFFFF, threadIdx.x < 32) != 0 && ::cuda::device::__warp_elect_one();),
                     (return threadIdx.x == 0;));
 }
 
+//! Elects a single leader thread from a cooperative group.
+//!
+//! @pre A thread block or warp group must consist of full warps, i.e. its size must be a multiple of 32.
+//! @pre All threads of the group must call this function together.
 template <typename _Group>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __group_elect_one(const _Group& __g) noexcept
 {
@@ -66,8 +71,7 @@ template <typename _Group>
                (
                  if constexpr (is_thread_block_group_v<_Group>) {
                    // cooperative groups maps a multidimensional thread id into the thread rank the same way as warps
-                   // do. Every thread votes whether it belongs to warp 0, which also works for a partially populated
-                   // warp.
+                   // do. Every thread votes whether it belongs to warp 0. The group must consist of full warps.
                    return ::__any_sync(0xFFFFFFFF, __g.thread_rank() < 32u) != 0 && ::cuda::device::__warp_elect_one();
                  } else if constexpr (is_warp_group_v<_Group>) { return ::cuda::device::__warp_elect_one(); }));
 
