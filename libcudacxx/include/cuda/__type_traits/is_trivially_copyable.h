@@ -51,6 +51,16 @@ template <typename _Tp>
 template <typename _Tp>
 inline constexpr bool __is_trivially_copyable_v = ::cuda::__is_trivially_copyable_impl<_Tp>();
 
+template <typename _Tp>
+inline constexpr bool is_trivially_copyable_v = __is_trivially_copyable_v<_Tp>;
+
+template <typename _Tp>
+inline constexpr bool is_trivially_copyable_v<const _Tp> = is_trivially_copyable_v<_Tp>;
+
+// defined as alias so users cannot specialize it (they should specialize the variable template instead)
+template <typename _Tp>
+using is_trivially_copyable = ::cuda::std::bool_constant<is_trivially_copyable_v<_Tp>>;
+
 #if _CCCL_HAS_NVFP16()
 
 // __half is a forward declaration, cuda::std::is_trivially_copyable_v needs a complete type
@@ -73,29 +83,26 @@ inline constexpr bool __is_trivially_copyable_v<::__nv_bfloat162> = true;
 #endif // _CCCL_HAS_NVBF16()
 
 template <typename _Tp>
-inline constexpr bool __is_trivially_copyable_v<_Tp[]> = __is_trivially_copyable_v<_Tp>;
+inline constexpr bool __is_trivially_copyable_v<_Tp[]> = is_trivially_copyable_v<_Tp>;
 
 template <typename _Tp, ::cuda::std::size_t _Size>
-inline constexpr bool __is_trivially_copyable_v<_Tp[_Size]> = __is_trivially_copyable_v<_Tp>;
+inline constexpr bool __is_trivially_copyable_v<_Tp[_Size]> = is_trivially_copyable_v<_Tp>;
 
 template <typename _Tp, ::cuda::std::size_t _Size>
-inline constexpr bool __is_trivially_copyable_v<::cuda::std::array<_Tp, _Size>> = __is_trivially_copyable_v<_Tp>;
+inline constexpr bool __is_trivially_copyable_v<::cuda::std::array<_Tp, _Size>> = is_trivially_copyable_v<_Tp>;
 
 template <typename _T1, typename _T2>
 inline constexpr bool __is_trivially_copyable_v<::cuda::std::pair<_T1, _T2>> =
-  __is_trivially_copyable_v<_T1> && __is_trivially_copyable_v<_T2>;
+  is_trivially_copyable_v<_T1> && is_trivially_copyable_v<_T2>;
 
 template <typename... _Ts>
-inline constexpr bool __is_trivially_copyable_v<::cuda::std::tuple<_Ts...>> = (__is_trivially_copyable_v<_Ts> && ...);
+inline constexpr bool __is_trivially_copyable_v<::cuda::std::tuple<_Ts...>> = (is_trivially_copyable_v<_Ts> && ...);
 
 template <typename _Tp>
 inline constexpr bool __is_trivially_copyable_v<complex<_Tp>> = true;
 
 template <typename _Tp>
 inline constexpr bool __is_trivially_copyable_v<::cuda::std::complex<_Tp>> = true;
-
-template <typename _Tp>
-using __is_trivially_copyable_callable _CCCL_NODEBUG = ::cuda::std::bool_constant<__is_trivially_copyable_v<_Tp>>;
 
 template <typename>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(...) -> ::cuda::std::false_type;
@@ -117,7 +124,7 @@ inline constexpr bool __has_aggregate_move_v = decltype(::cuda::__has_move_assig
 
 template <typename _Tp>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_move_assignment(int)
-  -> decltype(static_cast<_Tp& (_Tp::*)(_Tp&&)>(&_Tp::operator=), ::cuda::std::true_type{});
+  -> decltype(static_cast<_Tp& (_Tp::*) (_Tp&&)>(&_Tp::operator=), ::cuda::std::true_type{});
 
 // A user-declared copy or move assignment suppresses the implicit move constructor. This argument can
 // call a copy constructor alone. Adding a move constructor makes the call ill-formed.
@@ -158,6 +165,10 @@ struct __noncopyable_member_arg
 #endif // !_CCCL_COMPILER(MSVC)
 };
 
+// brace elision is used for array members
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_CLANG("-Wmissing-braces")
+
 template <typename _Tp, template <typename> class _Trait, ::cuda::std::size_t _Index, ::cuda::std::size_t... _Is>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_noncopyable_member(::cuda::std::index_sequence<_Is...>, int)
   -> decltype(static_cast<void>(_Tp{
@@ -167,8 +178,7 @@ _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_noncopyable_member(::cuda::std::ind
 template <typename _Tp, template <typename> class _Trait, ::cuda::std::size_t _Index>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL auto __has_noncopyable_member(...) -> ::cuda::std::false_type;
 
-// check recursively that all members are copyable (__is_trivially_copyable_callable or
-// cuda::std::is_trivially_copyable)
+// Apply the trait to each member
 template <typename _Tp, template <typename> class _Trait, ::cuda::std::size_t... _Is>
 _CCCL_NODEBUG_API _CCCL_CONSTEVAL bool __all_copyable_members(::cuda::std::index_sequence<_Is...> __indices) noexcept
 {
@@ -182,7 +192,7 @@ __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...> __indices, in
 {
   if constexpr (sizeof...(_Is) <= ::cuda::std::__aggregate_max_arity)
   {
-    const bool __all_cuda_copyable = ::cuda::__all_copyable_members<_Tp, __is_trivially_copyable_callable>(__indices);
+    const bool __all_cuda_copyable = ::cuda::__all_copyable_members<_Tp, ::cuda::is_trivially_copyable>(__indices);
     // If copy construction is trivial, at least one member must need the cuda-specific check. If all members are STD
     // trivially copyable, it means there is another reason that prevents trivially copyable. For example a
     // user-defined operator=
@@ -197,6 +207,8 @@ __trivially_copyable_aggregate(::cuda::std::index_sequence<_Is...> __indices, in
   }
   return false;
 }
+
+_CCCL_DIAG_POP
 
 // long overload: it is called when _Tp{...} of the above function fails (SFINAE), for example struct A { __half2 x; },
 // the search starts with __aggregate_max_arity+1 initializers, but only 1 is needed
@@ -231,19 +243,6 @@ template <typename _Tp>
   }
   return false;
 }
-
-//----------------------------------------------------------------------------------------------------------------------
-// public traits
-
-template <typename _Tp>
-inline constexpr bool is_trivially_copyable_v = __is_trivially_copyable_v<_Tp>;
-
-template <typename _Tp>
-inline constexpr bool is_trivially_copyable_v<const _Tp> = is_trivially_copyable_v<_Tp>;
-
-// defined as alias so users cannot specialize it (they should specialize the variable template instead)
-template <typename _Tp>
-using is_trivially_copyable = ::cuda::std::bool_constant<is_trivially_copyable_v<_Tp>>;
 
 _CCCL_END_NAMESPACE_CUDA
 
