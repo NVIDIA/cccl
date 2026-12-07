@@ -275,7 +275,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
     {
       __x *= __two_max;
       __e -= __exp_max;
-      // even the smallest subnormal has overflown by now
+      // the last factor of at least 2^exp_max overflows any nonzero x left, so clamping e does not change the result
       __e = ::cuda::min(__e, __exp_max);
     }
   }
@@ -291,7 +291,8 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
     {
       __x *= __two_min;
       __e -= __exp_min + __digits;
-      // even the largest finite value has underflown by now
+      // the last factor of at most 2^exp_min takes any x left below the smallest subnormal, so clamping e does not
+      // change the result
       __e = ::cuda::max(__e, __exp_min);
     }
   }
