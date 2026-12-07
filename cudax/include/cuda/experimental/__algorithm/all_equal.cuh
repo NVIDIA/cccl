@@ -1,0 +1,124 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef __CUDAX_ALGORITHM_ALL_EQUAL_CUH
+#define __CUDAX_ALGORITHM_ALL_EQUAL_CUH
+
+#include <cuda/std/detail/__config>
+
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
+#  pragma GCC system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
+#  pragma clang system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
+#  pragma system_header
+#endif // no system header
+
+#include <cuda/std/__algorithm/ranges_find_if_not.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__functional/identity.h>
+#include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__functional/ranges_operations.h>
+#include <cuda/std/__iterator/concepts.h>
+#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__iterator/projected.h>
+#include <cuda/std/__ranges/access.h>
+#include <cuda/std/__ranges/concepts.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_reference.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__utility/forward.h>
+#include <cuda/std/__utility/move.h>
+
+#include <cuda/std/__cccl/prologue.h>
+
+namespace cuda::experimental
+{
+//! Whether @c __pred_(x, __front_) holds for an element @c x.
+template <class _Pred, class _Front>
+struct __equals_front
+{
+  _Pred& __pred_;
+  _Front& __front_;
+
+  template <class _Up>
+  [[nodiscard]] _CCCL_API constexpr bool operator()(_Up&& __x) const
+  {
+    return static_cast<bool>(::cuda::std::invoke(__pred_, ::cuda::std::forward<_Up>(__x), __front_));
+  }
+};
+
+//! @brief Function object type of @c cuda::experimental::all_equal.
+struct all_equal_t
+{
+  _CCCL_TEMPLATE(
+    class _Iter, class _Sent, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
+  _CCCL_REQUIRES(
+    ::cuda::std::forward_iterator<_Iter> _CCCL_AND ::cuda::std::sentinel_for<_Sent, _Iter> _CCCL_AND ::cuda::std::
+      indirect_binary_predicate<_Pred, ::cuda::std::projected<_Iter, _Proj>, ::cuda::std::projected<_Iter, _Proj>>)
+  [[nodiscard]] _CCCL_API constexpr bool
+  operator()(_Iter __first, _Sent __last, _Pred __pred = {}, _Proj __proj = {}) const
+  {
+    if (__first == __last)
+    {
+      return true;
+    }
+    using _Ref = ::cuda::std::invoke_result_t<_Proj&, ::cuda::std::iter_reference_t<_Iter>>;
+    // Hold the first projection by reference only when it refers into the range; a reference into a temporary would
+    // dangle once the statement ends.
+    using _Front = ::cuda::std::conditional_t<
+      ::cuda::std::is_lvalue_reference_v<_Ref>&& ::cuda::std::is_lvalue_reference_v<::cuda::std::iter_reference_t<_Iter>>,
+      _Ref,
+      ::cuda::std::remove_cvref_t<_Ref>>;
+    // Copy from an rvalue reference as a const lvalue, so the copy doesn't move out of the caller's element.
+    using _Source = ::cuda::std::
+      conditional_t<::cuda::std::is_rvalue_reference_v<_Ref>, const ::cuda::std::remove_reference_t<_Ref>&, _Ref>;
+    _Front __front = static_cast<_Source>(::cuda::std::invoke(__proj, *__first));
+    if (!static_cast<bool>(::cuda::std::invoke(__pred, __front, __front)))
+    {
+      return false;
+    }
+    ++__first;
+    return ::cuda::std::ranges::find_if_not(
+             ::cuda::std::move(__first),
+             __last,
+             __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{__pred, __front},
+             ::cuda::std::move(__proj))
+        == __last;
+  }
+
+  _CCCL_TEMPLATE(class _Range, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
+  _CCCL_REQUIRES(::cuda::std::ranges::forward_range<_Range> _CCCL_AND ::cuda::std::indirect_binary_predicate<
+                 _Pred,
+                 ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>,
+                 ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>>)
+  [[nodiscard]] _CCCL_API constexpr bool operator()(_Range&& __range, _Pred __pred = {}, _Proj __proj = {}) const
+  {
+    return (*this)(::cuda::std::ranges::begin(__range),
+                   ::cuda::std::ranges::end(__range),
+                   ::cuda::std::move(__pred),
+                   ::cuda::std::move(__proj));
+  }
+};
+
+//! @brief Whether every element of a range, after projection, compares equal to the first; @c true for an empty range.
+//!
+//! With @c p0 the projected first element, it is @c true if @c pred(p0, p0) holds and @c pred(x, p0) holds for every
+//! later projected element @c x, the element first and @c p0 second, as in @c all_equal_to. Later elements are never
+//! compared with each other, so with a @c pred that isn't transitive, such as a tolerance, the result depends on which
+//! element comes first. The self-comparison makes a range holding a single NaN give @c false. Each element is
+//! projected once. It needs a forward range. To check that a range is ordered, use @c ranges::is_sorted or
+//! @c ranges::adjacent_find.
+_CCCL_GLOBAL_CONSTANT all_equal_t all_equal{};
+} // namespace cuda::experimental
+
+#include <cuda/std/__cccl/epilogue.h>
+
+#endif // __CUDAX_ALGORITHM_ALL_EQUAL_CUH
