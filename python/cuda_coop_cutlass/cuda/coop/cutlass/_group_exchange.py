@@ -112,8 +112,6 @@ from cuda.coop.cutlass._typing import (
 )
 
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
@@ -126,6 +124,7 @@ from ._typing import (
     ExchangeMode,
     NumericScalar,
     WarpGroup,
+    _RegisterPayload,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -166,7 +165,7 @@ def _payload(value, *, name):
 
 def exchange(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT] | CutlassTensorSample | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _RegisterPayload,
     /,
     *,
     mode: BlockExchangeMode
@@ -174,14 +173,8 @@ def exchange(
     | Literal[
         "scatter_to_striped_guarded", "scatter_to_striped_flagged"
     ] = "striped_to_blocked",
-    ranks: ThreadData[_RankT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | None = None,
-    valid_flags: ThreadData[_FlagT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | None = None,
+    ranks: ThreadData[_RankT] | _RegisterPayload | None = None,
+    valid_flags: ThreadData[_FlagT] | _RegisterPayload | None = None,
     warp_time_slicing: bool = False,
 ) -> ThreadData:
     """Rearrange the items that the threads of a group hold.

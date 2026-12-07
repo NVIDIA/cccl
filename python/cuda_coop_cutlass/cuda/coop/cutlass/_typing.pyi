@@ -13,7 +13,13 @@ from typing import Any, Literal, Protocol, TypeAlias, TypeVar
 
 import numpy
 
+from cutlass import cute as _cute
+
 from ._thread_group import ThreadGroup
+
+# TensorSSA inherits from a native MLIR base without a stub. Place register
+# overloads first so mypy selects their result before a generic overload.
+_RegisterPayload: TypeAlias = _cute.Tensor | _cute.TensorSSA
 
 _ItemT = TypeVar("_ItemT")
 

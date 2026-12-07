@@ -11,19 +11,36 @@ while the CuTe compiler owns runtime validation.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Protocol,
+    TypeAlias,
+    TypeVar,
+    Union,
+)
 
+from ._compiler._runtime import validate_cutlass_runtime
 from ._planning.thread_group import ThreadGroup
 
 if TYPE_CHECKING:
     import numpy
+
+    from cutlass import cute as _cute
 else:
+    validate_cutlass_runtime()
+    from cutlass import cute as _cute
+
     try:
         import numpy
     except ModuleNotFoundError as exc:
         if exc.name != "numpy":
             raise
         numpy = None
+
+# Sphinx mocks both classes while importing the API for documentation.
+_RegisterPayload: TypeAlias = Union[_cute.Tensor, _cute.TensorSSA]
 
 BlockLoadStoreAlgorithm: TypeAlias = Literal[
     "direct",

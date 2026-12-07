@@ -804,3 +804,20 @@ def test_public_annotations_evaluate():
         function = getattr(coop, name)
         if inspect.isfunction(function):
             typing.get_type_hints(function)
+
+
+def test_primitive_annotations_accept_only_nominal_cute_register_forms():
+    from typing import get_args, get_type_hints
+
+    from cutlass import Vector
+
+    import cuda.coop.cutlass as coop
+
+    for func, parameter in (
+        (coop.store, "value"),
+        (coop.merge_sort_keys, "keys"),
+    ):
+        hints = get_args(get_type_hints(func)[parameter])
+        register_classes = tuple(arg for arg in hints if isinstance(arg, type))
+        assert set(register_classes) == {cute.Tensor, cute.TensorSSA}
+        assert not issubclass(Vector, register_classes)

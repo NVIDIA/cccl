@@ -17,12 +17,8 @@ from typing_extensions import TypeVar
 from cutlass import Int32, Int64, Uint8, Uint32, Uint64
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
-from ._typing import BlockGroup
+from ._thread_data import ThreadData
+from ._typing import BlockGroup, _RegisterPayload
 
 _Sample: TypeAlias = (
     int
@@ -39,9 +35,7 @@ _Sample: TypeAlias = (
 )
 
 _SampleT = TypeVar("_SampleT", bound=_Sample)
-_Samples: TypeAlias = (
-    ThreadData[_SampleT] | CutlassTensorSample | CutlassTensorSSASample
-)
+_Samples: TypeAlias = ThreadData[_SampleT] | _RegisterPayload
 
 _Counter = TypeVar("_Counter", Int32, Uint32, Int64, Uint64)
 

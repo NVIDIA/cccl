@@ -89,8 +89,6 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
@@ -98,6 +96,7 @@ from ._typing import (
     BlockGroup,
     IntegerValue,
     NumericScalar,
+    _RegisterPayload,
 )
 from ._validation import _validate_temp_storage
 
@@ -159,7 +158,7 @@ def _neighbors(
 
 def adjacent_difference(
     group: BlockGroup,
-    values: ThreadData[_T] | CutlassTensorSample | CutlassTensorSSASample,
+    values: ThreadData[_T] | _RegisterPayload,
     /,
     *,
     direction: Literal["left", "right"] = "left",
@@ -288,7 +287,7 @@ def adjacent_difference(
 
 def discontinuity(
     group: BlockGroup,
-    values: ThreadData[_T] | CutlassTensorSample | CutlassTensorSSASample,
+    values: ThreadData[_T] | _RegisterPayload,
     /,
     *,
     mode: Literal["heads", "tails", "heads_and_tails"] = "heads",

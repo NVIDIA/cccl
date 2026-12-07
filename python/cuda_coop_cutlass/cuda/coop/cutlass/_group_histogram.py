@@ -58,6 +58,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData, _as_payload
+from ._typing import _RegisterPayload
 from ._validation import _validate_temp_storage
 
 try:
@@ -67,10 +68,6 @@ except ModuleNotFoundError as exc:
         raise
 from typing import Literal
 
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-)
 from ._typing import BlockGroup
 
 _SampleT = TypeVar(
@@ -92,9 +89,7 @@ _Counter = TypeVar(
 
 def histogram(
     group: BlockGroup,
-    samples: ThreadData[_SampleT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    samples: ThreadData[_SampleT] | _RegisterPayload,
     /,
     *,
     bins: int,

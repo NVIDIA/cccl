@@ -23,15 +23,10 @@ from cuda.coop.cutlass._typing import (
 
 from ._device_operator import DeviceOperator
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
-from ._typing import BlockGroup, WarpGroup
+from ._thread_data import ThreadData
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 
 _NumpyReduceUfuncName: TypeAlias = Literal[
     "add",
@@ -64,6 +59,32 @@ _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
 @overload
 def reduce(
     group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    binary_op: _ReduceOperator | None = None,
+    valid_items: None = None,
+    algorithm: ReduceAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+) -> Any:
+    """Return a reduced scalar whose dtype is known during tracing."""
+
+@overload
+def reduce(
+    group: WarpGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    binary_op: _ReduceOperator | None = None,
+    valid_items: None = None,
+    algorithm: None = None,
+    temp_storage: None = None,
+) -> Any:
+    """Return a reduced scalar whose dtype is known during tracing."""
+
+@overload
+def reduce(
+    group: BlockGroup,
     value: ThreadData[_ItemT],
     /,
     *,
@@ -114,12 +135,11 @@ def reduce(
     """Return a reduced scalar defined only at group rank zero."""
 
 @overload
-def reduce(
+def sum(
     group: BlockGroup,
     value: _RegisterPayload,
     /,
     *,
-    binary_op: _ReduceOperator | None = None,
     valid_items: None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -127,12 +147,11 @@ def reduce(
     """Return a reduced scalar whose dtype is known during tracing."""
 
 @overload
-def reduce(
+def sum(
     group: WarpGroup,
     value: _RegisterPayload,
     /,
     *,
-    binary_op: _ReduceOperator | None = None,
     valid_items: None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -186,27 +205,3 @@ def sum(
     temp_storage: None = None,
 ) -> _ItemT:
     """Return a reduced scalar defined only at group rank zero."""
-
-@overload
-def sum(
-    group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    valid_items: None = None,
-    algorithm: ReduceAlgorithm | None = None,
-    temp_storage: TempStorage | None = None,
-) -> Any:
-    """Return a reduced scalar whose dtype is known during tracing."""
-
-@overload
-def sum(
-    group: WarpGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    valid_items: None = None,
-    algorithm: None = None,
-    temp_storage: None = None,
-) -> Any:
-    """Return a reduced scalar whose dtype is known during tracing."""

@@ -84,3 +84,25 @@ def reject_structural_storage(storage: object) -> None:
     coop.store(  # expected-error: [call-overload]
         block, object(), values, temp_storage=storage
     )
+
+
+class _TensorLookalike:
+    dtype = int
+    shape = (2,)
+    element_type = int
+    memspace = "rmem"
+
+    def load(self) -> object:
+        return self
+
+    def __getitem__(self, index: int, /) -> int:
+        return index
+
+    def ir_value(self) -> object:
+        return self
+
+
+def reject_register_lookalikes() -> None:
+    lookalike = _TensorLookalike()
+    coop.store(block, object(), lookalike)  # expected-error: [call-overload]
+    coop.merge_sort_keys(block, lookalike)  # expected-error: [call-overload]

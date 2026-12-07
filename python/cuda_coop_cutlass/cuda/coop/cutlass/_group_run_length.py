@@ -74,7 +74,6 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike
 from ._temp_storage import TempStorage
 from ._thread_data import (
     CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
@@ -82,6 +81,7 @@ from ._typing import (
     BlockGroup,
     IntegralScalar,
     NumericScalar,
+    _RegisterPayload,
 )
 from ._validation import _validate_temp_storage
 
@@ -143,12 +143,8 @@ def _decode(
 
 def run_length_decode(
     group: BlockGroup,
-    run_values: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    run_lengths: ThreadData[_LengthT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    run_values: ThreadData[_ItemT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     /,
     *,
     decoded_items_per_thread: int,
@@ -290,12 +286,8 @@ def run_length_decode(
 
 def run_length_decode_into(
     group: BlockGroup,
-    run_values: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    run_lengths: ThreadData[_LengthT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    run_values: ThreadData[_ItemT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     destination: CutlassTensorSample,
     /,
     *,

@@ -18,21 +18,17 @@ from typing_extensions import TypeVar
 from cutlass import Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     ContextualInitialValue,
     NumericScalar,
     WarpGroup,
+    _RegisterPayload,
 )
 
 _KeyT = TypeVar("_KeyT", bound=NumericScalar)
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 _ValidItems: TypeAlias = (
     int
     | np.int8
@@ -54,17 +50,6 @@ _ValidItems: TypeAlias = (
 @overload
 def merge_sort_keys(
     group: BlockGroup,
-    keys: ThreadData[_KeyT],
-    /,
-    *,
-    descending: bool = False,
-    valid_items: None = None,
-    oob_default: None = None,
-    temp_storage: TempStorage | None = None,
-) -> ThreadData[_KeyT]: ...
-@overload
-def merge_sort_keys(
-    group: BlockGroup,
     keys: _RegisterPayload,
     /,
     *,
@@ -80,8 +65,8 @@ def merge_sort_keys(
     /,
     *,
     descending: bool = False,
-    valid_items: _ValidItems,
-    oob_default: ContextualInitialValue[_KeyT],
+    valid_items: None = None,
+    oob_default: None = None,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
@@ -97,14 +82,14 @@ def merge_sort_keys(
 ) -> ThreadData[Any]: ...
 @overload
 def merge_sort_keys(
-    group: WarpGroup,
+    group: BlockGroup,
     keys: ThreadData[_KeyT],
     /,
     *,
     descending: bool = False,
-    valid_items: None = None,
-    oob_default: None = None,
-    temp_storage: None = None,
+    valid_items: _ValidItems,
+    oob_default: ContextualInitialValue[_KeyT],
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
 def merge_sort_keys(
@@ -124,8 +109,8 @@ def merge_sort_keys(
     /,
     *,
     descending: bool = False,
-    valid_items: _ValidItems,
-    oob_default: ContextualInitialValue[_KeyT],
+    valid_items: None = None,
+    oob_default: None = None,
     temp_storage: None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
@@ -139,18 +124,29 @@ def merge_sort_keys(
     oob_default: NumericScalar,
     temp_storage: None = None,
 ) -> ThreadData[Any]: ...
+@overload
+def merge_sort_keys(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    /,
+    *,
+    descending: bool = False,
+    valid_items: _ValidItems,
+    oob_default: ContextualInitialValue[_KeyT],
+    temp_storage: None = None,
+) -> ThreadData[_KeyT]: ...
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ThreadData[_KeyT],
-    values: ThreadData[_ValueT],
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
     /,
     *,
     descending: bool = False,
     valid_items: None = None,
     oob_default: None = None,
     temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
@@ -178,27 +174,27 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: _RegisterPayload,
-    values: _RegisterPayload,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
     valid_items: None = None,
     oob_default: None = None,
     temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: ThreadData[_KeyT],
-    values: ThreadData[_ValueT],
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
     /,
     *,
     descending: bool = False,
     valid_items: _ValidItems,
-    oob_default: ContextualInitialValue[_KeyT],
+    oob_default: NumericScalar,
     temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
@@ -226,27 +222,27 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: BlockGroup,
-    keys: _RegisterPayload,
-    values: _RegisterPayload,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
     valid_items: _ValidItems,
-    oob_default: NumericScalar,
+    oob_default: ContextualInitialValue[_KeyT],
     temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ThreadData[_KeyT],
-    values: ThreadData[_ValueT],
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
     /,
     *,
     descending: bool = False,
     valid_items: None = None,
     oob_default: None = None,
     temp_storage: None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
@@ -274,27 +270,27 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: _RegisterPayload,
-    values: _RegisterPayload,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
     valid_items: None = None,
     oob_default: None = None,
     temp_storage: None = None,
-) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: ThreadData[_KeyT],
-    values: ThreadData[_ValueT],
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
     /,
     *,
     descending: bool = False,
     valid_items: _ValidItems,
-    oob_default: ContextualInitialValue[_KeyT],
+    oob_default: NumericScalar,
     temp_storage: None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
@@ -322,12 +318,12 @@ def merge_sort_pairs(
 @overload
 def merge_sort_pairs(
     group: WarpGroup,
-    keys: _RegisterPayload,
-    values: _RegisterPayload,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
     /,
     *,
     descending: bool = False,
     valid_items: _ValidItems,
-    oob_default: NumericScalar,
+    oob_default: ContextualInitialValue[_KeyT],
     temp_storage: None = None,
-) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...

@@ -152,8 +152,6 @@ from cuda.coop.cutlass._validation import (
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
     _validate_items_per_thread,
@@ -162,7 +160,7 @@ from ._thread_group import (
     _require_complete_warp_partition,
     _resolve_primitive_group_from_launch,
 )
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _SCOPE = "cuda.coop.cutlass"
 _MAX_STATIC_OFFSET = (1 << 63) - 1
@@ -465,10 +463,7 @@ def load(
 def store(
     group: BlockGroup | WarpGroup,
     destination: object,
-    value: _NumericT
-    | ThreadData[_NumericT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,

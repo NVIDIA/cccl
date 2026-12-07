@@ -120,6 +120,7 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike, CompilerScalarLike
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData, _as_payload
+from ._typing import _RegisterPayload
 from ._validation import _validate_temp_storage
 
 try:
@@ -131,7 +132,6 @@ from typing import TypeVar
 
 from cuda.coop.cutlass._typing import IntegerValue
 
-from ._thread_data import CutlassTensorSample, CutlassTensorSSASample
 from ._typing import (
     BlockGroup,
     NumericScalar,
@@ -242,10 +242,7 @@ def _sort(
 
 def radix_sort_keys(
     group: BlockGroup,
-    keys: ThreadData[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _KeyT,
+    keys: ThreadData[_KeyT] | _RegisterPayload | _KeyT,
     /,
     *,
     begin_bit: IntegerValue = 0,
@@ -380,14 +377,8 @@ def radix_sort_keys(
 
 def radix_sort_pairs(
     group: BlockGroup,
-    keys: ThreadData[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _KeyT,
-    values: ThreadData[_ValueT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ValueT,
+    keys: ThreadData[_KeyT] | _RegisterPayload | _KeyT,
+    values: ThreadData[_ValueT] | _RegisterPayload | _ValueT,
     /,
     *,
     begin_bit: IntegerValue = 0,
@@ -467,10 +458,7 @@ def radix_sort_pairs(
 
 def radix_rank_keys(
     group: BlockGroup,
-    keys: ThreadData[_RankKeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _RankKeyT,
+    keys: ThreadData[_RankKeyT] | _RegisterPayload | _RankKeyT,
     /,
     *,
     begin_bit: int = 0,

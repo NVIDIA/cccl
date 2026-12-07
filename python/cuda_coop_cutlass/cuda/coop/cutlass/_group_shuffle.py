@@ -67,8 +67,6 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import IntegerValue
 
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
@@ -77,6 +75,7 @@ from ._typing import (
     BlockGroup,
     NumericScalar,
     ScalarShuffleMode,
+    _RegisterPayload,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -84,10 +83,7 @@ _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
 def shuffle(
     group: BlockGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     mode: ArrayShuffleMode | ScalarShuffleMode = "down",

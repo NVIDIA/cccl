@@ -107,13 +107,11 @@ from ._device_operator import DeviceOperator
 from ._group_load_store import _is_boolean
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 from ._validation import _validate_temp_storage
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -172,10 +170,7 @@ def _normalize_algorithm(algorithm):
 
 def reduce(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | _ItemT
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
     binary_op: ReduceOperator
@@ -344,10 +339,7 @@ def reduce(
 
 def sum(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | _ItemT
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
     valid_items: ValidItems | None = None,

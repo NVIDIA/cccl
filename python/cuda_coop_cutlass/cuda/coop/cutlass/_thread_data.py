@@ -131,6 +131,7 @@ from types import GenericAlias as _GenericAlias
 from typing import Any, Protocol, TypeVar
 
 from cuda.coop.cutlass._planning.block._common import checked_tile_size
+from cuda.coop.cutlass._typing import _cute
 from cuda.coop.cutlass._validation import (
     _is_dtype_selector,
     _normalize_alignment,
@@ -1330,7 +1331,7 @@ class ThreadData:
         dtype: Any = None,
         shape: Any = None,
         like: ThreadDataTensorMetadata | None = None,
-    ) -> Any:
+    ) -> _cute.TensorSSA:
         """Export initialized items as an immutable CuTe register value.
 
         Parameters
@@ -1399,7 +1400,6 @@ class ThreadData:
             _, values = self._dynamic_values(feature=source)
         values = _coerce_payload_values_to_dtype(values, dtype, source=source)
 
-        import cutlass.cute as _cute
         from cutlass import Vector
 
         vector = Vector.from_elements(values, dtype)
@@ -1410,7 +1410,7 @@ class ThreadData:
         *,
         dtype: Any = None,
         shape: Any = None,
-    ) -> Any:
+    ) -> _cute.Tensor:
         """Export initialized items to a new mutable CuTe register tensor.
 
         Parameters

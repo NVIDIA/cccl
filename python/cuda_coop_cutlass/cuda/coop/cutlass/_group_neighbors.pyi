@@ -10,27 +10,23 @@ CuTe register payloads returns ``ThreadData[Any]`` because the element type is
 known only during kernel tracing. Runtime checks validate boundary options.
 """
 
-from typing import Any, Literal, TypeAlias, overload
+from typing import Any, Literal, overload
 
 from typing_extensions import TypeVar
 
 from cutlass import Int32
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     ContextualInitialValue,
     IntegerValue,
     NumericScalar,
+    _RegisterPayload,
 )
 
 _T = TypeVar("_T", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 
 @overload
 def adjacent_difference(

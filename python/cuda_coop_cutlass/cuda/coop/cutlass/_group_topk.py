@@ -103,14 +103,13 @@ from cuda.coop.cutlass._typing import IntegralScalar
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
 from ._typing import (
     BlockGroup,
     NumericScalar,
+    _RegisterPayload,
 )
 from ._validation import _validate_temp_storage
 
@@ -163,7 +162,7 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
 
 def topk_min_keys(
     group: BlockGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
@@ -282,7 +281,7 @@ def topk_min_keys(
 
 def topk_max_keys(
     group: BlockGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
@@ -335,8 +334,8 @@ def topk_max_keys(
 
 def topk_min_pairs(
     group: BlockGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
-    values: ThreadData[_ValueT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
@@ -410,8 +409,8 @@ def topk_min_pairs(
 
 def topk_max_pairs(
     group: BlockGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
-    values: ThreadData[_ValueT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,

@@ -123,13 +123,11 @@ from cuda.coop.cutlass._validation import _validate_temp_storage
 from ._device_operator import DeviceOperator
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
@@ -151,10 +149,7 @@ def _selector(value, *, name, choices):
 
 def scan(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     mode: Literal["exclusive", "inclusive"] = "exclusive",
@@ -341,10 +336,7 @@ def scan(
 
 def exclusive_scan(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     scan_op: ScanOperator
@@ -408,10 +400,7 @@ def exclusive_scan(
 
 def inclusive_scan(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     scan_op: ScanOperator
@@ -469,10 +458,7 @@ def inclusive_scan(
 
 def exclusive_sum(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     algorithm: ScanAlgorithm | None = None,
@@ -525,10 +511,7 @@ def exclusive_sum(
 
 def inclusive_sum(
     group: BlockGroup | WarpGroup,
-    value: ThreadData[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     algorithm: ScanAlgorithm | None = None,

@@ -72,8 +72,6 @@ from cuda.coop.cutlass._validation import (
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
@@ -85,6 +83,7 @@ from ._typing import (
     BlockGroup,
     NumericScalar,
     WarpGroup,
+    _RegisterPayload,
 )
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
@@ -163,7 +162,7 @@ def _merge_sort(
 
 def merge_sort_keys(
     group: BlockGroup | WarpGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     descending: bool = False,
@@ -319,8 +318,8 @@ def merge_sort_keys(
 
 def merge_sort_pairs(
     group: BlockGroup | WarpGroup,
-    keys: ThreadData[_KeyT] | CutlassTensorSample | CutlassTensorSSASample,
-    values: ThreadData[_ValueT] | CutlassTensorSample | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     descending: bool = False,

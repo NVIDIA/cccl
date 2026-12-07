@@ -17,16 +17,13 @@ from typing_extensions import TypeVar
 
 from cutlass import Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32
 
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
 from ._typing import (
     ArrayShuffleMode,
     BlockGroup,
     NumericScalar,
     ScalarShuffleMode,
+    _RegisterPayload,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -51,21 +48,21 @@ _Distance: TypeAlias = (
 @overload
 def shuffle(
     group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    mode: ArrayShuffleMode = "down",
+    distance: Literal[1] = 1,
+) -> ThreadData[Any]: ...
+@overload
+def shuffle(
+    group: BlockGroup,
     value: ThreadData[_ItemT],
     /,
     *,
     mode: ArrayShuffleMode = "down",
     distance: Literal[1] = 1,
 ) -> ThreadData[_ItemT]: ...
-@overload
-def shuffle(
-    group: BlockGroup,
-    value: CutlassTensorSample | CutlassTensorSSASample,
-    /,
-    *,
-    mode: ArrayShuffleMode = "down",
-    distance: Literal[1] = 1,
-) -> ThreadData[Any]: ...
 @overload
 def shuffle(
     group: BlockGroup,

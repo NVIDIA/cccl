@@ -72,19 +72,18 @@ from cuda.coop.cutlass._typing import (
 
 from ._compiler._launch import current_kernel_launch_facts
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
     _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
+from ._typing import _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
 
 def reduce_batched(
     group: WarpGroup,
-    value: ThreadData[_ItemT] | CutlassTensorSample | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _RegisterPayload,
     /,
     *,
     binary_op: ReduceOperator
