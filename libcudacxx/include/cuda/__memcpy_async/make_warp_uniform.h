@@ -36,8 +36,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
 //! choice.
 //!
-//! @pre The warp must be full, i.e. consist of 32 threads. This holds for every warp of a thread block whose size is a
-//! multiple of 32.
+//! @pre The warp must be full, i.e. consist of 32 threads.
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
