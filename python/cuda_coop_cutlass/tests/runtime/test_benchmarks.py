@@ -86,6 +86,30 @@ def test_source_benchmark_family(monkeypatch, tmp_path, provider, operation):
     assert result["kernel"]["block"] == [case.threads, 1, 1]
 
 
+def test_case_inputs_distinguish_tiles(monkeypatch):
+    """Inputs must expose kernels that read or write the wrong tile or bin."""
+    monkeypatch.syspath_prepend(str(PACKAGE_ROOT / "benchmarks"))
+    cases = importlib.import_module("_cases")
+    blocks = 3
+    for case in cases.all_cases():
+        if case.operation == "histogram":
+            _, expected = cases.make_arrays(case, blocks)
+            counts = expected["output"].reshape(blocks, -1)
+            counts = counts[:, : case.options["bins"]]
+            assert len(np.unique(counts[0])) > 1, case.name
+            for shift in range(1, case.options["bins"]):
+                assert not np.array_equal(
+                    np.roll(counts[0], shift), counts[0]
+                ), case.name
+            assert not np.array_equal(counts[0], counts[1]), case.name
+        elif case.operation.startswith("merge_sort"):
+            inputs, _ = cases.make_arrays(case, blocks)
+            groups = inputs["input"].reshape(blocks * case.groups_per_block, -1)
+            for group in groups:
+                assert len(np.unique(group)) == group.size, case.name
+            assert len(np.unique(groups)) == groups.size, case.name
+
+
 def test_capture_failure_recovers_stream(monkeypatch, tmp_path):
     """A failed callback must not leave later cases trapped in capture mode."""
     pytest.importorskip("cuda.core", reason="benchmark launch dependency")

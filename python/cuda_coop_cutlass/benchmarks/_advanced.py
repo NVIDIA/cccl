@@ -80,7 +80,12 @@ def make_arrays(case, blocks):
     operation = case.operation
     if operation == "histogram":
         bins = case.options["bins"]
-        values = np.mod(values, bins)
+        # Uneven counts with no rotational symmetry, rotated by block, so a
+        # wrong bin or tile mapping changes the result.
+        permuted = (37 * local.astype(np.int64)) % tile
+        skewed = bins * permuted * permuted // (tile * tile)
+        values = (skewed + np.arange(blocks)[:, None]) % bins
+        values = values.astype(np.int32)
         inputs["input"] = values.reshape(-1).copy()
         output = np.zeros((blocks, case.threads), np.int32)
         for block in range(blocks):
