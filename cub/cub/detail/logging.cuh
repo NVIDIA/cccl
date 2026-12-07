@@ -182,9 +182,8 @@ public:
 #  undef _CUB_LOG_STREAM_INSERTER
 
   //! Any other arithmetic or pointer type would silently convert to one of the types above, e.g. a pointer to bool
-  template <class _Tp,
-            ::cuda::std::enable_if_t<::cuda::std::is_arithmetic_v<_Tp> || ::cuda::std::is_pointer_v<_Tp>, int> = 0>
-  basic_ostream& operator<<(_Tp) = delete;
+  template <class T, ::cuda::std::enable_if_t<::cuda::std::is_arithmetic_v<T> || ::cuda::std::is_pointer_v<T>, int> = 0>
+  basic_ostream& operator<<(T) = delete;
 };
 
 _CCCL_END_NAMESPACE_STD
