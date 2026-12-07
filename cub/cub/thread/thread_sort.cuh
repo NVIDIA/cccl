@@ -17,6 +17,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
+#include <cuda/__cmath/min_max.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -97,20 +98,6 @@ inline constexpr bool enable_dpx_sort_network_v =
   && has_dpx_sort_network_v<ItemsPerThread>;
 
 template <typename KeyT>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_min3(KeyT a, KeyT b, KeyT c) noexcept
-{
-  const KeyT ab = (a < b) ? a : b;
-  return (ab < c) ? ab : c;
-}
-
-template <typename KeyT>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_max3(KeyT a, KeyT b, KeyT c) noexcept
-{
-  const KeyT ab = (a > b) ? a : b;
-  return (ab > c) ? ab : c;
-}
-
-template <typename KeyT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_xor3(KeyT a, KeyT b, KeyT c) noexcept
 {
   return static_cast<KeyT>((a ^ b) ^ c);
@@ -119,8 +106,8 @@ template <typename KeyT>
 template <bool Descending, typename KeyT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort2(KeyT& a, KeyT& b) noexcept
 {
-  const KeyT lo = (a < b) ? a : b;
-  const KeyT hi = (a < b) ? b : a;
+  const KeyT lo = (::cuda::min) (a, b);
+  const KeyT hi = (::cuda::max) (a, b);
   if constexpr (Descending)
   {
     a = hi;
@@ -137,8 +124,8 @@ template <bool Descending, typename KeyT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort3(KeyT& a, KeyT& b, KeyT& c) noexcept
 {
   const KeyT t0  = _CUB::detail::dpx_xor3(a, b, c);
-  const KeyT lo  = _CUB::detail::dpx_min3(a, b, c);
-  const KeyT hi  = _CUB::detail::dpx_max3(a, b, c);
+  const KeyT lo  = (::cuda::min) ((::cuda::min) (a, b), c);
+  const KeyT hi  = (::cuda::max) ((::cuda::max) (a, b), c);
   const KeyT mid = _CUB::detail::dpx_xor3(t0, lo, hi);
   if constexpr (Descending)
   {
