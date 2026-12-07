@@ -118,11 +118,21 @@ descriptive measurements. `AMBG` does not establish parity, and the comparator's
 successful exit status does not mean every result is `SAME`. Preserve the
 report, JSON, and relative binary sidecar directories together.
 
-## Compare the standalone warp sum with CUB
+## Compare the standalone reduce mirrors with CUB
 
-Build the CUB target `cub.bench.reduce.warp_reduce_sum.base` and add the
-build's `bin` directory to `PATH`. Run both benchmarks from the same checkout,
-selecting the six shared types so NVBench can pair every result.
+`reduce/` holds one-to-one mirrors of three CUB device-side benchmarks. Each
+mirror uses its CUB benchmark's name and axis names and values, so
+`nvbench-compare-robust` can pair every state:
+
+| Mirror | CUB target |
+| --- | --- |
+| `reduce/warp_reduce_sum.py` | `cub.bench.reduce.warp_reduce_sum.base` |
+| `reduce/warp_reduce_min.py` | `cub.bench.reduce.warp_reduce_min.base` |
+| `reduce/block_reduce_sum.py` | `cub.bench.reduce.block_reduce_sum.base` |
+
+Build the CUB targets and add the build's `bin` directory to `PATH`. Run both
+providers from the same checkout. The mirrors cover the six types that both
+providers support, so restrict the CUB run to them:
 
 ```bash
 cub.bench.reduce.warp_reduce_sum.base -d 0 \
@@ -132,13 +142,46 @@ python python/cuda_coop_cutlass/benchmarks/reduce/warp_reduce_sum.py \
 nvbench-compare-robust cub-warp-sum.json cute-warp-sum.json
 ```
 
-Each warp performs 128 dependent sums, feeding every lane's result back as its
-next input. Both providers seed each thread as CUB's
-`generate_per_thread_data<T>()` does: every 32-bit word is a clock read XORed
-with a hash of `threadIdx.x`, and floating-point magnitudes lie in
-`[0.5, 2.0)`. Lanes therefore start with different values. A warp-uniform seed
-would let the compiler replace each shuffle stage with a doubling. Use the
-same seeding on both sides of a comparison.
+`warp_reduce_min` runs the same way. For `block_reduce_sum`, also restrict
+the CUB run to the three algorithms that cuda.coop.cutlass exposes; it has
+no `BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC`:
+
+```bash
+cub.bench.reduce.block_reduce_sum.base -d 0 \
+  -a 'T{ct}=[I8,I16,I32,I64,F32,F64]' \
+  -a 'Algorithm{ct}=[BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,BLOCK_REDUCE_RAKING,BLOCK_REDUCE_WARP_REDUCTIONS]' \
+  --jsonbin cub-block-sum.json
+python python/cuda_coop_cutlass/benchmarks/reduce/block_reduce_sum.py \
+  -d 0 --jsonbin cute-block-sum.json
+nvbench-compare-robust cub-block-sum.json cute-block-sum.json
+```
+
+Both providers seed each thread as CUB's `generate_per_thread_data<T>()`
+does: every 32-bit word is a clock read XORed with a hash of `threadIdx.x`,
+and floating-point magnitudes lie in `[0.5, 2.0)`. Lanes therefore start
+with different values. A warp-uniform seed would let the compiler replace
+each shuffle stage with a doubling, so use the same seeding on both sides of
+a comparison.
+
+The warp mirrors run 128 dependent reductions per warp and feed every lane's
+result back as its next input. In `block_reduce_sum`, only thread zero
+carries the aggregate into the next round; the other threads keep their
+seed. This matches the CUB benchmark, where feeding a uniform aggregate back
+to every thread would again let the compiler fold the next round's shuffles.
+`Mode=latency` runs a single block; `Mode=throughput` fills the device.
+
+The block mirror declares its block size as a maximum (`.maxntid`), as nvcc
+does for the `__launch_bounds__` of CUB's kernel. With CuTe's default exact
+block size (`.reqntid`), ptxas converts the raking warp's branch into
+predicated shared-memory loads in every warp, which slowed raking reductions
+at full occupancy. CuTe compiles with the CuTe DSL's bundled ptxas, which can
+differ from the toolkit used for CUB. On an RTX PRO 6000 Blackwell (CUDA 13.1
+for CUB, CuTe DSL 4.9), the warp mirrors match CUB, and most block states
+match or differ by one 2 us timer step. One known gap remains:
+`BLOCK_REDUCE_WARP_REDUCTIONS` at 256 threads runs about 1.4x (I16) to 1.6x
+(I32) slower in CuTe. It follows the ptxas version rather than the mirror:
+the DSL uses ptxas 13.4, which predicates that reduction, and building CUB
+with ptxas 13.4 reproduces the slowdown.
 
 ## Replay compiled kernels
 
