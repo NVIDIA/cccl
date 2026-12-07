@@ -29,6 +29,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
+#include <cuda/__memory/uninitialized.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__utility/static_for.h>
 #include <cuda/std/__algorithm/max.h>
@@ -313,7 +314,9 @@ struct AgentRadixSortUpsweep
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessFullTile(OffsetT block_offset)
   {
     // Tile of keys
-    bit_ordered_type keys[KEYS_PER_THREAD];
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+    ::cuda::__uninitialized<bit_ordered_type[KEYS_PER_THREAD]> keys_storage;
+    auto& keys = keys_storage.alias();
 
     _CUB::LoadDirectStriped<BLOCK_THREADS>(threadIdx.x, d_keys_in + block_offset, keys);
 
