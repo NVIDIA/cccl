@@ -660,6 +660,7 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 template <typename It>
 struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_t<::cuda::__unwrapped_iterator_t<It>>>
 {
+  using unwrapped_it                = ::cuda::__unwrapped_iterator_t<It>;
   static constexpr bool unwrappable = true;
 
   It original;
@@ -667,16 +668,16 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
   aligned_unwrapped_ptr() = default;
 
   _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, int alignment)
-      : ::cuda::device::__aligned_ptr<it_value_t<::cuda::__unwrapped_iterator_t<It>>>{
+      : ::cuda::device::__aligned_ptr<it_value_t<unwrapped_it>>{
           ::cuda::device::__make_aligned_ptr(::cuda::__unwrap_iterator_adaptor(it), alignment)}
       , original{it}
   {}
 
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(const ::cuda::__unwrapped_iter_value_t<It>* unwrapped_ptr) const
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API It rebind(const it_value_t<unwrapped_it>* unwrapped_ptr) const
   {
     It it = original;
-    // the staged elements are only read, but the iterator may have been built over a pointer to non-const
-    ::cuda::__rebind_iterator_adaptor(it, const_cast<::cuda::__unwrapped_iter_value_t<It>*>(unwrapped_ptr));
+    // SMEM is read-only, but the original iterator from the user may have been built over a pointer to non-const
+    ::cuda::__rebind_iterator_adaptor(it, const_cast<it_value_t<unwrapped_it>*>(unwrapped_ptr));
     return it;
   }
 };
@@ -1274,9 +1275,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       {
         char* smem       = smem_base;
         auto load_in_vec = ublkcp_load_in_vec_op<bulk_copy_alignment, tile_padding, store_vec_size>{smem, tile_size, v};
-        auto in_vecs     = ::cuda::std::tuple{load_in_vec(aligned_ptrs)...};
-        auto views =
-          _CUB::detail::transform::rebind_in_vecs(in_vecs, ::cuda::std::index_sequence_for<Its...>{}, aligned_ptrs...);
+        auto in_vecs_unwrapped = ::cuda::std::tuple{load_in_vec(aligned_ptrs)...};
+        auto in_vecs           = _CUB::detail::transform::rebind_in_vecs(
+          in_vecs_unwrapped, ::cuda::std::index_sequence_for<Its...>{}, aligned_ptrs...);
 
         // must fully unroll to make sure register index is static
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
@@ -1285,7 +1286,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)
         {
-          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, views);
+          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
         }
         out_vec[v] = *reinterpret_cast<const store_t*>(res.data());
       }
