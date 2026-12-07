@@ -18,7 +18,7 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/pow2.h>
-#include <cuda/std/__functional/operations.h>
+#include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/swap.h>
@@ -84,15 +84,6 @@ compare_swap(KeyT& key_lhs, KeyT& key_rhs, ValueT& item_lhs, ValueT& item_rhs, C
 // Pure C++ (zero inline PTX) preserves NVRTC/clang-cuda/nvc++ portability and allows ptxas dead-code elimination when
 // callers consume only a subset of outputs (e.g. median or top-k).
 
-template <typename CompareOp, typename KeyT>
-inline constexpr bool is_standard_less_v =
-  ::cuda::std::is_same_v<CompareOp, ::cuda::std::less<>> || ::cuda::std::is_same_v<CompareOp, ::cuda::std::less<KeyT>>;
-
-template <typename CompareOp, typename KeyT>
-inline constexpr bool is_standard_greater_v =
-  ::cuda::std::is_same_v<CompareOp, ::cuda::std::greater<>>
-  || ::cuda::std::is_same_v<CompareOp, ::cuda::std::greater<KeyT>>;
-
 template <int ItemsPerThread>
 inline constexpr bool has_dpx_sort_network_v =
   ItemsPerThread == 3 || ItemsPerThread == 5 || ItemsPerThread == 6 || ItemsPerThread == 7 || ItemsPerThread == 8
@@ -102,7 +93,7 @@ template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread
 inline constexpr bool enable_dpx_sort_network_v =
   ::cuda::std::is_same_v<ValueT, NullType>
   && (::cuda::std::is_same_v<KeyT, ::cuda::std::int32_t> || ::cuda::std::is_same_v<KeyT, ::cuda::std::uint32_t>)
-  && (is_standard_less_v<CompareOp, KeyT> || is_standard_greater_v<CompareOp, KeyT>)
+  && (::cuda::__is_cuda_std_less_v<CompareOp, KeyT> || ::cuda::__is_cuda_std_greater_v<CompareOp, KeyT>)
   && has_dpx_sort_network_v<ItemsPerThread>;
 
 template <typename KeyT>
@@ -303,7 +294,7 @@ unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThr
 {
   if constexpr (enable_dpx_sort_network_v<KeyT, ValueT, CompareOp, ItemsPerThread>)
   {
-    constexpr bool is_descending = is_standard_greater_v<CompareOp, KeyT>;
+    constexpr bool is_descending = ::cuda::__is_cuda_std_greater_v<CompareOp, KeyT>;
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
                       (_CUB::detail::dpx_sort_network<is_descending>(keys);),
                       (_CUB::detail::unstable_pairwise_sort_impl(keys, items, compare_op);))

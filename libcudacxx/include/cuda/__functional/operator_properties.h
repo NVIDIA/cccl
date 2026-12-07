@@ -450,6 +450,36 @@ template <>
 inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<>, void> = true;
 
 template <class, class = void>
+inline constexpr bool __is_cuda_std_less_v = false;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_less_v<::cuda::std::less<_Tp>, void> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_less_v<::cuda::std::less<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_less_v<::cuda::std::less<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_less_v<::cuda::std::less<>, void> = true;
+
+template <class, class = void>
+inline constexpr bool __is_cuda_std_greater_v = false;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_greater_v<::cuda::std::greater<_Tp>, void> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_greater_v<::cuda::std::greater<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_greater_v<::cuda::std::greater<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_greater_v<::cuda::std::greater<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_minimum_v = false;
 
 template <class _Tp>

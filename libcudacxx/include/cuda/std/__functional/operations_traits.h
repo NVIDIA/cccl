@@ -38,6 +38,10 @@ template <typename>
 struct bit_or;
 template <typename>
 struct bit_xor;
+template <typename>
+struct less;
+template <typename>
+struct greater;
 
 _CCCL_END_NAMESPACE_STD
 #endif // _CCCL_HOSTED()
@@ -82,6 +86,22 @@ inline constexpr bool __is_bit_xor_op_v = ::cuda::__is_cuda_std_bit_xor_v<_Binar
 #if _CCCL_HOSTED()
 template <typename... _Tp>
 inline constexpr bool __is_bit_xor_op_v<::std::bit_xor<_Tp...>> = true;
+#endif // _CCCL_HOSTED()
+
+template <typename _BinaryOp>
+inline constexpr bool __is_less_op_v = ::cuda::__is_cuda_std_less_v<_BinaryOp>;
+
+#if _CCCL_HOSTED()
+template <typename... _Tp>
+inline constexpr bool __is_less_op_v<::std::less<_Tp...>> = true;
+#endif // _CCCL_HOSTED()
+
+template <typename _BinaryOp>
+inline constexpr bool __is_greater_op_v = ::cuda::__is_cuda_std_greater_v<_BinaryOp>;
+
+#if _CCCL_HOSTED()
+template <typename... _Tp>
+inline constexpr bool __is_greater_op_v<::std::greater<_Tp...>> = true;
 #endif // _CCCL_HOSTED()
 
 _CCCL_END_NAMESPACE_CUDA_STD
