@@ -27,7 +27,13 @@ def _executable(path, content):
     path.chmod(0o755)
 
 
-def _run(tmp_path, project=None, pattern=r".*\.py", cuda_major=13):
+def _run(
+    tmp_path,
+    project=None,
+    pattern=r".*\.py",
+    cuda_major=13,
+    nvbench_args="--profile",
+):
     source = tmp_path / "source with spaces"
     source.mkdir()
     (source / "cccl-version.json").write_text("{}")
@@ -80,7 +86,7 @@ def _run(tmp_path, project=None, pattern=r".*\.py", cuda_major=13):
     command = ["bash", str(SCRIPT), str(source), str(source)]
     if project is not None:
         command += ["--python-project", project]
-    command += ["--python-filter", pattern, "--nvbench-args", "--profile"]
+    command += ["--python-filter", pattern, "--nvbench-args", nvbench_args]
     result = subprocess.run(command, env=env, capture_output=True, text=True)
     return result, target
 
@@ -90,8 +96,15 @@ def test_selected_project_installs_and_runs_in_both_environments(tmp_path, proje
     result, target = _run(tmp_path, project)
     assert result.returncode == 0, result.stdout + result.stderr
     installs = (tmp_path / "pip.log").read_text()
-    extra = "bench" if project else "bench-cu13"
-    assert installs.count(f"install -e {target.parents[1]}[{extra}]") == 2
+    if project == "cuda_coop_cutlass":
+        expected_install = (
+            "install -e "
+            "--config-settings=cmake.define.CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE=ON "
+            f"{target.parents[1]}[bench,cu13]"
+        )
+    else:
+        expected_install = f"install -e {target.parents[1]}[bench-cu13]"
+    assert installs.count(expected_install) == 2
     runs = [
         json.loads(line) for line in (tmp_path / "runs.jsonl").read_text().splitlines()
     ]
@@ -113,6 +126,17 @@ def test_cutlass_rejects_cuda12_before_installing(tmp_path):
     result, _ = _run(tmp_path, "cuda_coop_cutlass", cuda_major=12)
     assert result.returncode != 0
     assert "require CUDA 13" in result.stderr
+    assert not (tmp_path / "pip.log").exists()
+
+
+def test_cutlass_rejects_replay_bundle_in_source_comparison(tmp_path):
+    result, _ = _run(
+        tmp_path,
+        "cuda_coop_cutlass",
+        nvbench_args="--compiled-kernels /tmp/bundle",
+    )
+    assert result.returncode != 0
+    assert "--compiled-kernels replays one prebuilt bundle" in result.stderr
     assert not (tmp_path / "pip.log").exists()
 
 

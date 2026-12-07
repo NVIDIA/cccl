@@ -34,15 +34,16 @@ workloads; they are not separate timed collectives.
 ## Environment and source
 
 From the repository root, activate a compatible CUDA 13/CuTe environment and
-install the benchmark extra:
+install the benchmark and CUDA 13 toolkit extras:
 
 ```bash
-python -m pip install -e 'python/cuda_coop_cutlass[bench]'
+python -m pip install -e 'python/cuda_coop_cutlass[bench,cu13]'
 export PYTHONPATH="$PWD/python/cuda_coop_cutlass${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-The extra installs `cuda-bench[cu13,compare]`; it does not change the package's
-CuTe compiler requirement. Use the same source checkout and compiler environment
+`bench` installs `cuda-bench[cu13,compare]`, and `cu13` pins a CUDA 13 toolkit
+compatible with CuTe's embedded linker (`<13.5` on Linux for CuTe DSL 4.9). Use
+the same source checkout and compiler environment
 for both providers. Record the commit, compiler/package versions, GPU and driver
 with each result. A compiler candidate that is not publicly available remains an
 explicit prerequisite for reproducing that candidate's results.

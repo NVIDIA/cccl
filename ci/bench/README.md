@@ -92,7 +92,7 @@ Select the standalone package explicitly:
 
 The selector changes the benchmark directory to
 `python/cuda_coop_cutlass/benchmarks/` and installs each tree's
-`cuda-coop-cutlass[bench]` into its own environment. CUDA 13 and the package's
+`cuda-coop-cutlass[bench,cu13]` into its own environment. CUDA 13 and the package's
 compatible CuTe dependency are required. Benchmark scripts must exist in both
 comparison trees; this command does not add a new suite to an older baseline.
 Files beginning with `_` are support modules and are not benchmark entry points.
