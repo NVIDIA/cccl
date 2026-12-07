@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -320,6 +323,9 @@ TEST_FUNC void test(const float val)
   test<__nv_bfloat16>(val);
 #  endif // _LIBCUDACXX_HAS_NVBF16()
 #endif // !_CCCL_TILE_COMPILATION()
+#if _CCCL_HAS_FLOAT128()
+  test_fmod<__float128>(val);
+#endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
   test<int>(static_cast<int>(val));

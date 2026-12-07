@@ -24,12 +24,17 @@
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/rounding_functions.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/constants.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
+#include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/promote.h>
+
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -49,6 +54,98 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  undef _CCCL_BUILTIN_FMOD
 #  undef _CCCL_BUILTIN_FMODL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
+
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_fmodf128)
+#  define _CCCL_BUILTIN_FMODF128(...) __builtin_fmodf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_fmodf128)
+
+// clang-cuda can not call the host builtin on device, and nvcc doesn't implement __builtin_fmodf128 on device
+#if (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_FMODF128
+#endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
+
+#if _CCCL_HAS_FLOAT128()
+// Portable fmod of __float128, used when neither a host builtin nor a device intrinsic is available. The result is
+// always exact, so it is computed on the significands with integer long division.
+[[nodiscard]] _CCCL_API inline __float128 __fmod_fp128_impl(__float128 __x, __float128 __y) noexcept
+{
+  using __storage_t            = __fp_storage_of_t<__float128>;
+  constexpr int __mant_nbits   = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
+  constexpr __storage_t __one  = __storage_t{1} << __mant_nbits;
+  constexpr __storage_t __inf  = __fp_exp_mask_of_v<__float128>;
+  constexpr __storage_t __sign = __fp_sign_mask_of_v<__float128>;
+
+  const __storage_t __x_bits = ::cuda::std::__fp_get_storage(__x);
+  const __storage_t __x_abs  = __x_bits & ~__sign;
+  const __storage_t __y_abs  = ::cuda::std::__fp_get_storage(__y) & ~__sign;
+
+  if (__x_abs > __inf || __y_abs > __inf)
+  {
+    return __x + __y;
+  }
+  if (__x_abs == __inf || __y_abs == 0)
+  {
+    return ::cuda::std::__fp_nan<__float128>();
+  }
+  // also covers an infinite y
+  if (__x_abs < __y_abs)
+  {
+    return __x;
+  }
+
+  // Splits a finite, nonzero magnitude into a significand with the leading bit at __one and its biased exponent
+  const auto __unpack = [](__storage_t __abs, int& __exp) {
+    __exp                = static_cast<int>(__abs >> __mant_nbits);
+    __storage_t __signif = __abs & (__one - 1);
+    if (__exp == 0)
+    {
+      __exp = 1;
+      for (; __signif < __one; __signif <<= 1)
+      {
+        --__exp;
+      }
+      return __signif;
+    }
+    return __signif | __one;
+  };
+  int __x_exp{};
+  int __y_exp{};
+  __storage_t __rem         = __unpack(__x_abs, __x_exp);
+  const __storage_t __y_sig = __unpack(__y_abs, __y_exp);
+
+  // Long division in base 2: bring down one bit of x at a time and subtract y whenever it fits
+  for (; __x_exp > __y_exp; --__x_exp)
+  {
+    if (__rem >= __y_sig)
+    {
+      __rem -= __y_sig;
+    }
+    __rem <<= 1;
+  }
+  if (__rem >= __y_sig)
+  {
+    __rem -= __y_sig;
+  }
+  if (__rem == 0)
+  {
+    return ::cuda::std::__fp_from_storage<__float128>(__x_bits & __sign);
+  }
+
+  // Normalize the remainder, and shift it back down if it is subnormal. The remainder is a multiple of the smallest
+  // subnormal, so neither shift drops a set bit
+  for (; __rem < __one; __rem <<= 1)
+  {
+    --__y_exp;
+  }
+  if (__y_exp < 1)
+  {
+    __rem >>= 1 - __y_exp;
+    __y_exp = 0;
+  }
+  const __storage_t __mag = (static_cast<__storage_t>(__y_exp) << __mant_nbits) | (__rem & (__one - 1));
+  return ::cuda::std::__fp_from_storage<__float128>((__x_bits & __sign) | __mag);
+}
+#endif // _CCCL_HAS_FLOAT128()
 
 [[nodiscard]] _CCCL_API inline float fmod(float __x, float __y) noexcept
 {
@@ -108,6 +205,20 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
     ::cuda::std::fmod(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
+
+#if _CCCL_HAS_FLOAT128()
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __float128>)
+[[nodiscard]] _CCCL_API _Tp fmod(_Tp __x, _Tp __y) noexcept
+{
+#  ifdef _CCCL_BUILTIN_FMODF128
+  return _CCCL_BUILTIN_FMODF128(__x, __y);
+#  else // ^^^ _CCCL_BUILTIN_FMODF128 ^^^ / vvv !_CCCL_BUILTIN_FMODF128 vvv
+  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_fmod(__x, __y);))
+  return ::cuda::std::__fmod_fp128_impl(__x, __y);
+#  endif // ^^^ !_CCCL_BUILTIN_FMODF128 ^^^
+}
+#endif // _CCCL_HAS_FLOAT128()
 
 template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
 [[nodiscard]] _CCCL_API inline __promote_t<_A1, _A2> fmod(_A1 __x, _A2 __y) noexcept
