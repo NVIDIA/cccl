@@ -75,11 +75,11 @@ template <class _Fp>
          ? // typical case: overflow is impossible
            (__a + __b) / 2
          : // always correctly rounded
-           ::cuda::std::__fp_abs(__a) < __lo ? __a + __b / 2 : // not safe to halve a
+           ::cuda::std::__fp_abs(__a) < __lo ? __a + (__b / 2) : // not safe to halve a
              ::cuda::std::__fp_abs(__b) < __lo
-             ? __a / 2 + __b
+             ? (__a / 2) + __b
              : // not safe to halve b
-             __a / 2 + __b / 2; // otherwise correctly rounded
+             (__a / 2) + (__b / 2); // otherwise correctly rounded
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

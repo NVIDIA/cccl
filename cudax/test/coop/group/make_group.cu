@@ -19,7 +19,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <template <class...> class GroupTempl, class... Args>
 __device__ void test_make_group(Args&&... args)
