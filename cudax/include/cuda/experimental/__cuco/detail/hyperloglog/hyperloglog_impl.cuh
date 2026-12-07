@@ -84,13 +84,13 @@ CUDAX_CUCO_DEFINE_STRONG_TYPE(__precision_t, ::cuda::std::int32_t);
 template <class _Tp, ::cuda::thread_scope _Scope, class _Policy>
 class __hyperloglog_impl
 {
-  using __fp_type = double; ///< Floating point type used for reduction
+  using __fp_type _CCCL_NODEBUG = double; ///< Floating point type used for reduction
 
 public:
-  using __value_type    = _Tp; ///< Type of items to count
-  using __policy_type   = _Policy; ///< Policy type
-  using __hasher        = typename _Policy::hasher; ///< Hash function type
-  using __register_type = typename _Policy::register_type; ///< HLL register type
+  using __value_type _CCCL_NODEBUG    = _Tp; ///< Type of items to count
+  using __policy_type _CCCL_NODEBUG   = _Policy; ///< Policy type
+  using __hasher _CCCL_NODEBUG        = typename _Policy::hasher; ///< Hash function type
+  using __register_type _CCCL_NODEBUG = typename _Policy::register_type; ///< HLL register type
 
 private:
   _Policy __policy; ///< Policy used to hash items, slice the hash, and finalize the estimate
@@ -104,7 +104,7 @@ public:
   static constexpr auto __thread_scope = _Scope; ///< CUDA thread scope
 
   template <::cuda::thread_scope _NewScope>
-  using __rebind_scope = __hyperloglog_impl<_Tp, _NewScope, _Policy>; ///< Ref type with different thread scope
+  using __rebind_scope _CCCL_NODEBUG = __hyperloglog_impl<_Tp, _NewScope, _Policy>; ///< Ref type with new thread scope
 
   //! @brief Constructs a non-owning `__hyperloglog_impl` object.
   //!
@@ -211,17 +211,17 @@ public:
     // Shared-memory configuration and occupancy queries must use the stream's context.
     const ::cuda::__ensure_current_context __ctx_guard{__stream};
 
-    using __vector_kernel_type           = void (*)(const __value_type*, ::cuda::std::int64_t, __hyperloglog_impl);
-    int __grid_size                      = 0;
-    int __block_size                     = 0;
-    const int __shmem_bytes              = __sketch_bytes();
-    __vector_kernel_type __vector_kernel = nullptr;
+    using __vector_kernel_type _CCCL_NODEBUG = void (*)(const __value_type*, ::cuda::std::int64_t, __hyperloglog_impl);
+    int __grid_size                          = 0;
+    int __block_size                         = 0;
+    const int __shmem_bytes                  = __sketch_bytes();
+    __vector_kernel_type __vector_kernel     = nullptr;
 
     // Vectorized loads require contiguous input with no element conversion.
     constexpr bool __can_vectorize = [] {
       if constexpr (::cuda::std::contiguous_iterator<_InputIt>)
       {
-        using __input_reference = ::cuda::std::iter_reference_t<_InputIt>;
+        using __input_reference _CCCL_NODEBUG = ::cuda::std::iter_reference_t<_InputIt>;
         return ::cuda::std::is_same_v<__input_reference, __value_type&>
             || ::cuda::std::is_same_v<__input_reference, const __value_type&>;
       }

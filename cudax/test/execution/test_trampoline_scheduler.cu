@@ -10,6 +10,9 @@
 
 #include <cuda/experimental/execution.cuh>
 
+#include <memory>
+#include <utility>
+
 #include "./common/retry.cuh"
 #include "testing.cuh"
 

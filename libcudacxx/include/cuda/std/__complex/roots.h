@@ -24,6 +24,8 @@
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__complex/complex.h>
+#include <cuda/std/__complex/nvbf16.h>
+#include <cuda/std/__complex/nvfp16.h>
 #include <cuda/std/__floating_point/mask.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/cstdint>

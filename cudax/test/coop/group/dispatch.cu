@@ -13,6 +13,7 @@
 #include <cuda/launch>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>

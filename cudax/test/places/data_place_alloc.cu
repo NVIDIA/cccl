@@ -20,9 +20,12 @@
 
 #include <cuda/experimental/__places/exec/locality_domain.cuh>
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdio>
 #include <stdexcept>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::places;
 
