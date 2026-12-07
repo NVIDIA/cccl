@@ -31,10 +31,14 @@
 #include <cuda/__cmath/round_up.h>
 #include <cuda/__memory/is_valid_alignment.h> // IWYU pragma: keep
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__host_stdlib/algorithm>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+
+#include <new>
 
 THRUST_NAMESPACE_BEGIN
 namespace mr
@@ -202,6 +206,11 @@ private:
     return ::cuda::round_up(bytes, alignof(oversized_block_descriptor));
   }
 
+  // largest oversized block whose upstream allocation, the block plus its descriptor, still fits in a std::size_t
+  static constexpr std::size_t max_oversized_block_size =
+    ::cuda::std::numeric_limits<std::size_t>::max() - sizeof(oversized_block_descriptor)
+    - (alignof(oversized_block_descriptor) - 1);
+
   struct pool
   {
     block_descriptor_ptr free_list;
@@ -271,6 +280,13 @@ public:
     // an oversized and/or overaligned allocation requested; needs to be allocated separately
     if (bytes > m_options.largest_block_size || alignment > m_options.alignment)
     {
+      // the upstream size computed below would wrap around and the descriptor would be written outside of the
+      // allocation
+      if (bytes > max_oversized_block_size)
+      {
+        _CCCL_THROW(::std::bad_alloc);
+      }
+
       if (m_options.cache_oversized)
       {
         oversized_block_descriptor_ptr ptr       = m_cached_oversized;

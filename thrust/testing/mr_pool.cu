@@ -11,6 +11,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include <limits>
+#include <new>
 
 #include <unittest/unittest.h>
 
@@ -370,6 +372,39 @@ TEST_CASE("TestUnsynchronizedPoolCachingOversized", "[mr_pool]")
 TEST_CASE("TestSynchronizedPoolCachingOversized", "[mr_pool]")
 {
   test_pool_caching_oversized<thrust::mr::synchronized_pool_resource>();
+}
+
+template <template <typename> class PoolTemplate>
+void test_pool_oversized_too_large()
+{
+  tracked_resource upstream;
+
+  upstream.id_to_allocate = -1u;
+
+  using Pool = PoolTemplate<tracked_resource>;
+
+  Pool pool(&upstream, Pool::get_default_options());
+
+  // the descriptor of an oversized block is stored after it in the same upstream allocation, so for sizes this close
+  // to the maximum the upstream size would wrap around; make sure the pool throws without calling upstream
+  upstream.id_to_allocate = 0;
+
+  constexpr std::size_t max_size = std::numeric_limits<std::size_t>::max();
+  for (const std::size_t bytes : {max_size, max_size - 7, max_size - 100})
+  {
+    REQUIRE_THROWS_AS(pool.do_allocate(bytes, THRUST_MR_DEFAULT_ALIGNMENT), std::bad_alloc);
+    REQUIRE_THROWS_AS(pool.do_allocate(bytes, THRUST_MR_DEFAULT_ALIGNMENT * 2), std::bad_alloc);
+  }
+}
+
+TEST_CASE("TestUnsynchronizedPoolOversizedTooLarge", "[mr_pool]")
+{
+  test_pool_oversized_too_large<thrust::mr::unsynchronized_pool_resource>();
+}
+
+TEST_CASE("TestSynchronizedPoolOversizedTooLarge", "[mr_pool]")
+{
+  test_pool_oversized_too_large<thrust::mr::synchronized_pool_resource>();
 }
 
 template <template <typename> class PoolTemplate>
