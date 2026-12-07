@@ -9,6 +9,7 @@
 #include <thrust/memory.h>
 
 #include <cuda/cmath>
+#include <cuda/std/algorithm>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 
@@ -30,7 +31,7 @@ using cub::detail::warp_threads;
 
 // Kernel to dispatch to the appropriate array-based WarpBitonicTopK member function.
 // valid_items_per_warp is for testing different valid_items per logical warp. If it's nullptr, every logical warp uses
-// num_items valid items.
+// num_items valid items. A logical warp with fewer than k valid items selects all of them.
 template <int MaxK, int LogicalWarpThreads, int ItemsPerThread, int TotalWarps, typename KeyT, typename ValueT, typename ActionT>
 __global__ void array_kernel(
   KeyT* keys_in,
@@ -57,6 +58,7 @@ __global__ void array_kernel(
   }
 
   const int valid_items = valid_items_per_warp ? valid_items_per_warp[warp_id] : num_items;
+  const int warp_k      = cuda::std::min(k, valid_items);
 
   // Thread-local storage
   KeyT keys[ItemsPerThread];
@@ -83,18 +85,18 @@ __global__ void array_kernel(
   // Run bitonic top-k
   if constexpr (keys_only)
   {
-    action(warp_topk, keys, k, valid_items);
+    action(warp_topk, keys, warp_k, valid_items);
   }
   else
   {
-    action(warp_topk, keys, values, k, valid_items);
+    action(warp_topk, keys, values, warp_k, valid_items);
   }
 
   // Store data
   for (int i = 0; i < ItemsPerThread; ++i)
   {
     const int idx = (i * LogicalWarpThreads) + lane;
-    if (idx < k)
+    if (idx < warp_k)
     {
       keys_out[(k * warp_id) + idx] = keys[i];
       if constexpr (!keys_only)
@@ -285,19 +287,20 @@ void verify_topk_result(
   for (int warp_id = 0; warp_id < total_warps; ++warp_id)
   {
     const int valid_items = valid_items_per_warp ? valid_items_per_warp[warp_id] : num_items;
+    const int warp_k      = std::min(k, valid_items);
     const int in_offset   = warp_id * num_items;
     const int out_offset  = warp_id * k;
 
     auto pair_in_begin  = thrust::make_zip_iterator(keys_in.begin() + in_offset, values_in.begin() + in_offset);
     auto pair_in_end    = pair_in_begin + valid_items;
     auto pair_out_begin = thrust::make_zip_iterator(keys_out.begin() + out_offset, values_out.begin() + out_offset);
-    auto pair_out_end   = pair_out_begin + k;
+    auto pair_out_end   = pair_out_begin + warp_k;
 
     std::sort(pair_in_begin, pair_in_end);
 
     // The keys of the WarpBitonicTopK result are sorted, so check them are sorted before sorting the output pairs
-    const cuda::std::span<const KeyT> expected(thrust::raw_pointer_cast(keys_in.data()) + in_offset, k);
-    const cuda::std::span<const KeyT> actual(thrust::raw_pointer_cast(keys_out.data()) + out_offset, k);
+    const cuda::std::span<const KeyT> expected(thrust::raw_pointer_cast(keys_in.data()) + in_offset, warp_k);
+    const cuda::std::span<const KeyT> actual(thrust::raw_pointer_cast(keys_out.data()) + out_offset, warp_k);
     REQUIRE_THAT(actual, Catch::Matchers::RangeEquals(expected));
 
     // Top-k results are not unique when ties exist at the k-th key, so further check that each output (key, value) pair
@@ -527,6 +530,26 @@ CUB_TEST("Warp top-k on key-value pairs of a partial warp-tile works",
   test_topk_pairs<TestType, topk_pairs_partial_t>(k, num_items);
 }
 
+// For a non-power-of-two MaxK, a full tile of MaxK < num_items < next_power_of_two(MaxK) items is sorted directly.
+// The lists above only reach that path with num_items == next_power_of_two(MaxK), so cover it with a narrow list.
+CUB_TEST("Warp top-k on key-value pairs works when the tile fits into the padded MaxK network",
+         "[topk][warp]",
+         CUB_SMALL,
+         c2h::type_list<std::uint8_t>, // key_types
+         logical_warp_threads_list,
+         c2h::enum_type_list<int, 5>, // max_k_per_thread
+         c2h::enum_type_list<int, 1, 2>, // extra_items_per_thread
+         value_types)
+{
+  using params        = params_t<TestType>;
+  constexpr int max_k = params::max_k;
+
+  const int k         = GENERATE_COPY(1, max_k, take(5, random(1, max_k)));
+  const int num_items = params::items_per_thread * params::logical_warp_threads;
+
+  test_topk_pairs<TestType, topk_pairs_full_t>(k, num_items);
+}
+
 // Keep custom_t coverage narrow because it is expensive to instantiate.
 using custom_t = c2h::custom_type_t<c2h::equal_comparable_t, c2h::lexicographical_less_comparable_t>;
 
@@ -590,13 +613,13 @@ CUB_TEST("Warp top-k on key-value pairs with different valid counts per logical 
   constexpr int max_items            = items_per_thread * logical_warp_threads;
   constexpr int total_warps          = 8; // For LWT=4, 8 logical warps share one architectural warp
 
-  // At least one output item per lane and satisfies k <= valid_items for every count in valid_items_per_warp
-  constexpr int k = logical_warp_threads + 1;
+  // Every logical warp selects min(max_k, valid_items) items, so all ranks it returns are verified
+  constexpr int k = max_k;
 
   // Set different valid_items for different logical warps
   static_assert(max_items >= (2 * max_k) + 1);
   const c2h::host_vector<int> valid_items_per_warp{
-    k, std::clamp(max_k - 1, k, max_items), max_k, max_k + 1, (2 * max_k) - 1, 2 * max_k, (2 * max_k) + 1, max_items};
+    logical_warp_threads + 1, max_k - 1, max_k, max_k + 1, (2 * max_k) - 1, 2 * max_k, (2 * max_k) + 1, max_items};
   REQUIRE(valid_items_per_warp.size() == total_warps);
   c2h::device_vector<int> d_valid_items_per_warp = valid_items_per_warp;
 
