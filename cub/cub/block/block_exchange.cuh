@@ -29,6 +29,7 @@
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_assignable.h>
 #include <cuda/std/__type_traits/is_constructible.h>
@@ -823,39 +824,62 @@ private:
         || ::cuda::is_trivially_copyable_v<T>;
   }
 
-  template <typename Fn>
+  template <bool AssignThroughTemp = false, typename Fn>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void WithMutableSingleItem(const T& input_item, Fn fn)
   {
+    auto invoke_with_mutable = [&](T& mutable_item) {
+      if constexpr (AssignThroughTemp && !::cuda::is_trivially_copyable_v<T>
+                    && ::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, T&>)
+      {
+        T assigned_item;
+        assigned_item = mutable_item;
+        fn(assigned_item);
+      }
+      else
+      {
+        fn(mutable_item);
+      }
+    };
+
     if constexpr (::cuda::std::is_copy_constructible_v<T>)
     {
       T mutable_item(input_item);
-      fn(mutable_item);
+      invoke_with_mutable(mutable_item);
     }
     else if constexpr (::cuda::std::is_default_constructible_v<T> && ::cuda::std::is_assignable_v<T&, const T&>)
     {
       T mutable_item;
       mutable_item = input_item;
-      fn(mutable_item);
+      invoke_with_mutable(mutable_item);
     }
     else
     {
       Uninitialized<T> mutable_storage;
-      _CUB::detail::uninitialized_copy_single(&mutable_storage.Alias(), input_item);
-      fn(mutable_storage.Alias());
+      _CUB::detail::uninitialized_copy_single(::cuda::std::addressof(mutable_storage.Alias()), input_item);
+      invoke_with_mutable(mutable_storage.Alias());
     }
   }
 
-  template <typename OutputT>
+  template <bool AssignThroughTemp = false, typename OutputT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void AssignSingleItem(const T& input_item, OutputT& output_item)
   {
-    if constexpr ((::cuda::std::is_same_v<T, OutputT> || !CanStageMutableSingleItem())
+    if constexpr (::cuda::std::is_same_v<T, OutputT>)
+    {
+      if (::cuda::std::addressof(input_item) == ::cuda::std::addressof(output_item))
+      {
+        return;
+      }
+    }
+
+    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::is_trivially_copyable_v<T>)
+                   || !CanStageMutableSingleItem())
                   && ::cuda::std::is_assignable_v<OutputT&, const T&>)
     {
       output_item = input_item;
     }
     else
     {
-      WithMutableSingleItem(input_item, [&](T& mutable_item) {
+      WithMutableSingleItem<AssignThroughTemp>(input_item, [&](T& mutable_item) {
         output_item = mutable_item;
       });
     }
@@ -865,6 +889,14 @@ private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
   ConstructSingleItem(const T& input_item, OutputT (&output_items)[ItemsPerThread])
   {
+    if constexpr (::cuda::std::is_same_v<T, OutputT>)
+    {
+      if (::cuda::std::addressof(input_item) == ::cuda::std::addressof(output_items[0]))
+      {
+        return;
+      }
+    }
+
 #if _CCCL_CUDA_COMPILER(NVHPC)
     constexpr bool accepts_const = ::cuda::std::is_constructible_v<OutputT, const T&>;
 #else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / vvv !_CCCL_CUDA_COMPILER(NVHPC) vvv
@@ -873,7 +905,9 @@ private:
         ? ::cuda::std::is_assignable_v<OutputT&, const T&>
         : ::cuda::std::is_constructible_v<OutputT, const T&>;
 #endif // !_CCCL_CUDA_COMPILER(NVHPC)
-    if constexpr ((::cuda::std::is_same_v<T, OutputT> || !CanStageMutableSingleItem()) && accepts_const)
+    if constexpr (((::cuda::std::is_same_v<T, OutputT> && ::cuda::is_trivially_copyable_v<T>)
+                   || !CanStageMutableSingleItem())
+                  && accepts_const)
     {
       _CUB::detail::uninitialized_copy_single(output_items, input_item);
     }
@@ -965,7 +999,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      AssignSingleItem(input_items[0], output_items[0]);
+      AssignSingleItem<WarpTimeSlicing>(input_items[0], output_items[0]);
     }
     else
     {
@@ -1046,7 +1080,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      AssignSingleItem(input_items[0], output_items[0]);
+      AssignSingleItem<WarpTimeSlicing>(input_items[0], output_items[0]);
     }
     else
     {

@@ -777,6 +777,7 @@ struct non_default_non_copy_ctor_trivially_copyable_source
     delete;
   non_default_non_copy_ctor_trivially_copyable_source&
   operator=(const non_default_non_copy_ctor_trivially_copyable_source&) = default;
+  void operator&() const                                                = delete;
   __host__ __device__ operator int()
   {
     return value;
@@ -915,6 +916,206 @@ void test_single_item_exchange_source()
   REQUIRE(d_same == c2h::device_vector<int>(block_threads, 1));
 }
 
+struct self_clearing_assign_exchange_item
+{
+  int value{};
+
+  __host__ __device__ self_clearing_assign_exchange_item() = default;
+  __host__ __device__ explicit self_clearing_assign_exchange_item(int v)
+      : value(v)
+  {}
+  __host__ __device__ self_clearing_assign_exchange_item(const self_clearing_assign_exchange_item& other) = default;
+  __host__ __device__ self_clearing_assign_exchange_item& operator=(const self_clearing_assign_exchange_item& other)
+  {
+    value = 0;
+    value = other.value;
+    return *this;
+  }
+  void operator&() const = delete;
+};
+
+struct same_type_mutable_overload_item
+{
+  int value{};
+  int tag{};
+
+  __host__ __device__ same_type_mutable_overload_item() = default;
+  __host__ __device__ explicit same_type_mutable_overload_item(int v, int t = 0)
+      : value(v)
+      , tag(t)
+  {}
+  __host__ __device__ same_type_mutable_overload_item(same_type_mutable_overload_item& other)
+      : value(other.value)
+      , tag(1)
+  {}
+  __host__ __device__ same_type_mutable_overload_item(const same_type_mutable_overload_item& other)
+      : value(other.value)
+      , tag(-1)
+  {}
+  __host__ __device__ same_type_mutable_overload_item& operator=(same_type_mutable_overload_item& other)
+  {
+    value = other.value;
+    tag   = 2;
+    return *this;
+  }
+  __host__ __device__ same_type_mutable_overload_item& operator=(const same_type_mutable_overload_item& other)
+  {
+    value = other.value;
+    tag   = -2;
+    return *this;
+  }
+};
+
+struct timesliced_assignment_flag_source
+{
+  int value{};
+  bool assigned{};
+
+  __host__ __device__ timesliced_assignment_flag_source() = default;
+  __host__ __device__ explicit timesliced_assignment_flag_source(int v)
+      : value(v)
+  {}
+  __host__ __device__ timesliced_assignment_flag_source(const timesliced_assignment_flag_source& other)
+      : value(other.value)
+      , assigned(other.assigned)
+  {}
+  __host__ __device__ timesliced_assignment_flag_source& operator=(const timesliced_assignment_flag_source& other)
+  {
+    value    = other.value;
+    assigned = true;
+    return *this;
+  }
+  __host__ __device__ operator int()
+  {
+    return assigned ? value : -value;
+  }
+};
+
+template <int BlockThreads, bool WarpTimeSlicing>
+__global__ void single_item_exchange_edge_semantics_kernel(
+  const int* d_in,
+  int* d_aliased_ok,
+  int* d_same_assign_ok,
+  int* d_same_ctor_ok,
+  int* d_flag_s2b,
+  int* d_flag_b2s,
+  int* d_flag_b2ws,
+  int* d_flag_ws2b,
+  int* d_flag_expected_assign,
+  int* d_flag_expected_ctor)
+{
+  const int tid          = static_cast<int>(threadIdx.x);
+  const int expected_val = (d_in[tid] == 0) ? (tid + 1) : d_in[tid];
+
+  {
+    using self_exchange_t = cub::BlockExchange<self_clearing_assign_exchange_item, BlockThreads, 1, WarpTimeSlicing>;
+    __shared__ typename self_exchange_t::TempStorage temp_storage;
+    self_exchange_t exchange(temp_storage);
+
+    self_clearing_assign_exchange_item s2b_aliased[1]{self_clearing_assign_exchange_item{expected_val}};
+    self_clearing_assign_exchange_item b2s_aliased[1]{self_clearing_assign_exchange_item{expected_val}};
+    self_clearing_assign_exchange_item b2ws_aliased[1]{self_clearing_assign_exchange_item{expected_val}};
+    self_clearing_assign_exchange_item ws2b_aliased[1]{self_clearing_assign_exchange_item{expected_val}};
+    exchange.StripedToBlocked(s2b_aliased, s2b_aliased);
+    exchange.BlockedToStriped(b2s_aliased, b2s_aliased);
+    exchange.BlockedToWarpStriped(b2ws_aliased, b2ws_aliased);
+    exchange.WarpStripedToBlocked(ws2b_aliased, ws2b_aliased);
+    d_aliased_ok[tid] =
+      (s2b_aliased[0].value == expected_val && b2s_aliased[0].value == expected_val
+       && b2ws_aliased[0].value == expected_val && ws2b_aliased[0].value == expected_val)
+        ? 1
+        : 0;
+  }
+
+  {
+    using same_exchange_t = cub::BlockExchange<same_type_mutable_overload_item, BlockThreads, 1, WarpTimeSlicing>;
+    __shared__ typename same_exchange_t::TempStorage temp_storage;
+    same_exchange_t exchange(temp_storage);
+
+    const same_type_mutable_overload_item src[1]{same_type_mutable_overload_item{expected_val}};
+    same_type_mutable_overload_item s2b_out[1]{};
+    same_type_mutable_overload_item b2s_out[1]{};
+    same_type_mutable_overload_item b2ws_out[1]{};
+    same_type_mutable_overload_item ws2b_out[1]{};
+    exchange.StripedToBlocked(src, s2b_out);
+    exchange.BlockedToStriped(src, b2s_out);
+    exchange.BlockedToWarpStriped(src, b2ws_out);
+    exchange.WarpStripedToBlocked(src, ws2b_out);
+
+    d_same_assign_ok[tid] =
+      (s2b_out[0].value == expected_val && s2b_out[0].tag == 2 && b2s_out[0].value == expected_val
+       && b2s_out[0].tag == 2 && b2ws_out[0].value == expected_val && b2ws_out[0].tag == 2)
+        ? 1
+        : 0;
+    const int expected_ws2b_tag = WarpTimeSlicing ? 2 : 1;
+    d_same_ctor_ok[tid]         = (ws2b_out[0].value == expected_val && ws2b_out[0].tag == expected_ws2b_tag) ? 1 : 0;
+  }
+
+  {
+    using flag_exchange_t = cub::BlockExchange<timesliced_assignment_flag_source, BlockThreads, 1, WarpTimeSlicing>;
+    __shared__ typename flag_exchange_t::TempStorage temp_storage;
+    flag_exchange_t exchange(temp_storage);
+
+    const timesliced_assignment_flag_source src[1]{timesliced_assignment_flag_source{expected_val}};
+    int s2b_out[1]{};
+    int b2s_out[1]{};
+    int b2ws_out[1]{};
+    int ws2b_out[1]{};
+    exchange.StripedToBlocked(src, s2b_out);
+    exchange.BlockedToStriped(src, b2s_out);
+    exchange.BlockedToWarpStriped(src, b2ws_out);
+    exchange.WarpStripedToBlocked(src, ws2b_out);
+
+    d_flag_s2b[tid]             = s2b_out[0];
+    d_flag_b2s[tid]             = b2s_out[0];
+    d_flag_b2ws[tid]            = b2ws_out[0];
+    d_flag_ws2b[tid]            = ws2b_out[0];
+    d_flag_expected_assign[tid] = WarpTimeSlicing ? expected_val : -expected_val;
+    d_flag_expected_ctor[tid]   = -expected_val;
+  }
+}
+
+template <bool WarpTimeSlicing>
+void test_single_item_exchange_edge_semantics()
+{
+  constexpr int block_threads = 128;
+
+  c2h::device_vector<int> d_in(block_threads);
+  c2h::gen(C2H_SEED(3), d_in);
+
+  c2h::device_vector<int> d_aliased_ok(block_threads, 0);
+  c2h::device_vector<int> d_same_assign_ok(block_threads, 0);
+  c2h::device_vector<int> d_same_ctor_ok(block_threads, 0);
+  c2h::device_vector<int> d_flag_s2b(block_threads, 0);
+  c2h::device_vector<int> d_flag_b2s(block_threads, 0);
+  c2h::device_vector<int> d_flag_b2ws(block_threads, 0);
+  c2h::device_vector<int> d_flag_ws2b(block_threads, 0);
+  c2h::device_vector<int> d_flag_expected_assign(block_threads, 0);
+  c2h::device_vector<int> d_flag_expected_ctor(block_threads, 0);
+
+  single_item_exchange_edge_semantics_kernel<block_threads, WarpTimeSlicing><<<1, block_threads>>>(
+    thrust::raw_pointer_cast(d_in.data()),
+    thrust::raw_pointer_cast(d_aliased_ok.data()),
+    thrust::raw_pointer_cast(d_same_assign_ok.data()),
+    thrust::raw_pointer_cast(d_same_ctor_ok.data()),
+    thrust::raw_pointer_cast(d_flag_s2b.data()),
+    thrust::raw_pointer_cast(d_flag_b2s.data()),
+    thrust::raw_pointer_cast(d_flag_b2ws.data()),
+    thrust::raw_pointer_cast(d_flag_ws2b.data()),
+    thrust::raw_pointer_cast(d_flag_expected_assign.data()),
+    thrust::raw_pointer_cast(d_flag_expected_ctor.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  REQUIRE(d_aliased_ok == c2h::device_vector<int>(block_threads, 1));
+  REQUIRE(d_same_assign_ok == c2h::device_vector<int>(block_threads, 1));
+  REQUIRE(d_same_ctor_ok == c2h::device_vector<int>(block_threads, 1));
+  REQUIRE(d_flag_s2b == d_flag_expected_assign);
+  REQUIRE(d_flag_b2s == d_flag_expected_assign);
+  REQUIRE(d_flag_b2ws == d_flag_expected_ctor);
+  REQUIRE(d_flag_ws2b == d_flag_expected_ctor);
+}
+
 CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, and cross-type outputs",
               "[exchange][block]",
               CUB_SMALL)
@@ -929,6 +1130,8 @@ CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, an
   STATIC_REQUIRE(::cuda::is_trivially_copyable_v<non_default_non_copy_ctor_trivially_copyable_source>);
   STATIC_REQUIRE(!::cuda::std::is_copy_constructible_v<non_default_non_copy_ctor_trivially_copyable_source>);
   STATIC_REQUIRE(!::cuda::std::is_default_constructible_v<non_default_non_copy_ctor_trivially_copyable_source>);
+  STATIC_REQUIRE(!::cuda::is_trivially_copyable_v<same_type_mutable_overload_item>);
+  STATIC_REQUIRE(!::cuda::is_trivially_copyable_v<timesliced_assignment_flag_source>);
 
   test_single_item_exchange_transpose<false>();
   test_single_item_exchange_transpose<true>();
@@ -957,6 +1160,8 @@ CUB_TEST_CASE("BlockExchange single-item transposes handle in-place, aliased, an
                                    construct_from_dual_source<non_default_non_copy_ctor_trivially_copyable_source>,
                                    true>();
 #  endif // !_CCCL_CUDA_COMPILER(NVHPC)
+  test_single_item_exchange_edge_semantics<false>();
+  test_single_item_exchange_edge_semantics<true>();
   test_single_item_warp_striped_aliased_non_trivial();
 }
 #endif // TEST_TYPES == 0
