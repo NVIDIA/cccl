@@ -462,6 +462,32 @@ class _Proxy:
     __getitem__ = _unread
 
 
+class _TransparentProxy(_Proxy):
+    @property
+    def __class__(self):
+        return type(self._target)
+
+
+@pytest.mark.parametrize("form", ["thread_data", "tensor_ssa"])
+def test_explicit_proxy_conversion_reads_indexed_items(form):
+    reads = []
+
+    class View(_TransparentProxy):
+        def __getitem__(self, index):
+            reads.append(index)
+            return self._target[index] * Int32(10)
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            data = ThreadData.from_values(Int32(1), Int32(2), dtype=Int32)
+            target = data if form == "thread_data" else data.to_tensor_ssa()
+            result = ThreadData.from_payload(View(target), items_per_thread=2)
+            assert type(result) is ThreadData
+            assert reads == [0, 1]
+        assert module.operation.verify()
+
+
 @pytest.mark.parametrize(
     "make",
     [
@@ -470,8 +496,16 @@ class _Proxy:
         lambda: _PayloadList([1, 2]),
         lambda: (Int32(1), Int32(2)),
         lambda: _Proxy(ThreadData.from_values(1, 2)),
+        lambda: _TransparentProxy(ThreadData.from_values(1, 2)),
     ],
-    ids=["structural", "shaped", "list-subclass", "tuple", "proxy"],
+    ids=[
+        "structural",
+        "shaped",
+        "list-subclass",
+        "tuple",
+        "proxy",
+        "transparent",
+    ],
 )
 @pytest.mark.parametrize("allow_scalar", [False, True])
 def test_item_containers_are_not_payloads(make, allow_scalar):
@@ -554,11 +588,13 @@ def test_vector_host_items_take_their_dtype():
         (np.bool_, lambda: Boolean(True), Boolean),
         (np.float16, lambda: Float16(1.0), Float16),
         (Float16, lambda: Float16(1.0), Float16),
+        (np.dtype(">i4"), lambda: Int32(1), Int32),
+        (np.dtype(">f4"), lambda: Float32(1.0), Float32),
         (np.dtype("S4"), lambda: Int32(1), Int32),
     ],
-    ids=["bool", "np.bool_", "np.float16", "Float16", "opaque"],
+    ids=["bool", "np.bool_", "np.float16", "Float16", ">i4", ">f4", "opaque"],
 )
-def test_vector_metadata_outside_provider_types_is_not_misread(
+def test_vector_metadata_preserves_matching_items(
     metadata, make_item, expected_type
 ):
     value = make_item()
@@ -573,6 +609,55 @@ def test_vector_metadata_outside_provider_types_is_not_misread(
     result = ThreadData.from_vector(Vector())
     assert result.items_per_thread == 1
     assert type(result[0]) is expected_type
+
+
+@pytest.mark.parametrize(
+    "raw_type, metadata, matches",
+    [
+        ("i32", Int32, True),
+        ("i32", np.uint32, True),
+        ("si32", Int32, True),
+        ("ui32", Int32, False),
+        ("i64", Int32, False),
+        ("f32", Int32, False),
+        ("f32", Float32, True),
+        ("bf16", Float16, False),
+        ("f16", Float16, True),
+    ],
+)
+def test_raw_ir_items_match_metadata(raw_type, metadata, matches):
+    from cutlass._mlir.dialects import func
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            fn = func.FuncOp(
+                "probe", ir.FunctionType.get([ir.Type.parse(raw_type)], [])
+            )
+            entry = fn.add_entry_block()
+            with ir.InsertionPoint(entry):
+
+                class Vector:
+                    shape = (1,)
+                    dtype = metadata
+
+                    def __getitem__(self, index):
+                        return entry.arguments[index]
+
+                if matches:
+                    result = ThreadData.from_vector(Vector())
+                    assert result[0].ir_value().type == entry.arguments[0].type
+                else:
+                    with pytest.raises(
+                        TypeError, match=f"item 0 is {raw_type}"
+                    ):
+                        ThreadData.from_vector(Vector())
+                if raw_type in {"i64", "f32"} and metadata is Int32:
+                    converted = ThreadData.from_vector(Vector(), dtype=Int32)
+                    assert converted[0].ir_value().type == Int32.mlir_type
+
+                func.ReturnOp([])
+        assert module.operation.verify()
 
 
 def test_traced_non_provider_vector_items_preserve_cutlass_type():
@@ -613,8 +698,13 @@ def test_traced_non_provider_vector_items_preserve_cutlass_type():
         (bool, lambda: Float32(1.5), "item 0 is Float32.*dtype Boolean"),
         (np.bool_, lambda: Int32(0), "item 0 is Int32.*dtype Boolean"),
         (complex, lambda: Int32(1), "item 0 is Int32.*dtype complex"),
+        (
+            np.dtype(">i4"),
+            lambda: Float32(1.5),
+            "item 0 is Float32.*dtype Int32",
+        ),
     ],
-    ids=["Float16", "np.float16", "bool", "np.bool_", "complex"],
+    ids=["Float16", "np.float16", "bool", "np.bool_", "complex", ">i4"],
 )
 def test_vector_items_of_another_cutlass_type_are_named(
     metadata, make_item, pattern

@@ -383,6 +383,28 @@ def test_rebuilt_keys_only():
     _run(pairs=False, rebuilt="keys", inferred=True)
 
 
+def test_subclass_keys_use_their_indexed_values():
+    class ScaledKeys(coop.ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index) * cutlass.Int32(10)
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        block = coop.this_block()
+        key = cutlass.Int32(32 - cute.arch.thread_idx()[0])
+        keys = ScaledKeys.from_values(key)
+        coop.store(block, destination, coop.merge_sort_keys(block, keys))
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    output = np.zeros(32, dtype=np.int32)
+    with device_array(output) as destination:
+        launch(destination)
+    np.testing.assert_array_equal(output, np.arange(1, 33) * 10)
+
+
 @pytest.mark.parametrize("block", ((16, 1, 1), (8, 8, 1), (4, 4, 4)))
 def test_block_dimensions(block):
     _run(block=block, partial=True)

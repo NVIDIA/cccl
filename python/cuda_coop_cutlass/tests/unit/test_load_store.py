@@ -9,10 +9,13 @@ from importlib import import_module
 
 import numpy as np
 import pytest
+from cutlass import Int32, cute
+from cutlass._mlir import ir
 
 import cuda.coop.cutlass as coop
 from cuda.coop.cutlass._compiler import _launch
 from cuda.coop.cutlass._planning import LaunchFacts
+from cuda.coop.cutlass._planning.block import _common
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.unit]
 
@@ -72,6 +75,26 @@ def test_store_rejects_unusable_payload_before_reading_it(block_launch, kind):
         error, message = TypeError, "ThreadData.from_values"
     with pytest.raises(error, match=message):
         coop.store(coop.this_block(), object(), payload)
+
+
+@pytest.mark.parametrize("form", ("register_tensor", "tensor_ssa"))
+def test_store_checks_cute_tile_before_reading_items(
+    monkeypatch, block_launch, form
+):
+    # Exercise the overflow path with a small native payload.
+    monkeypatch.setattr(_common, "_MAX_TILE_ITEMS", 64)
+
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("read a CuTe item before checking the tile size")
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            tensor = cute.make_rmem_tensor(2, Int32)
+            value = tensor.load() if form == "tensor_ssa" else tensor
+            monkeypatch.setattr(type(value), "__getitem__", unexpected_read)
+            with pytest.raises(ValueError, match="tile size must fit"):
+                coop.store(coop.this_block(), object(), value)
 
 
 @pytest.mark.parametrize("items_per_thread", (1, 4))

@@ -380,6 +380,8 @@ def merge_sort_pairs(
         :end-before: # cutlass-merge-sort-example-end
         :dedent: 4
     """
+    if values is None:
+        raise TypeError("merge_sort_pairs values must be a payload")
     return _merge_sort(
         group,
         keys,
