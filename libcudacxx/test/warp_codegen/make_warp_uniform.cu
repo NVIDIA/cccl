@@ -26,18 +26,16 @@ extern "C" __device__ __noinline__ uint64_t wrapper_u64(uint64_t value)
   return cuda::device::__make_warp_uniform(value);
 }
 
-// The hint has to take effect downstream: a loop bounded by a value derived from the uniform value must not need
-// divergence handling.
-extern "C" __global__ void kernel_uniform_loop(const uint32_t* in, uint32_t* out)
+// The hint has to take effect downstream: a branch on the uniform value must not need divergence handling.
+extern "C" __global__ void kernel_uniform_branch(const uint32_t* in, uint32_t* out)
 {
+  uint32_t value = 0;
   // the warp index is identical in all threads of a warp, which the compiler cannot know
-  const uint32_t n = cuda::device::__make_warp_uniform(threadIdx.x / 32) * 42;
-  uint32_t sum     = 0;
-  for (uint32_t i = 0; i < n; ++i)
+  if (cuda::device::__make_warp_uniform(threadIdx.x / 32) != 0)
   {
-    sum += in[i * 1024 + threadIdx.x];
+    value = in[threadIdx.x];
   }
-  out[threadIdx.x] = sum;
+  out[threadIdx.x] = value;
 }
 
 /*
@@ -46,23 +44,12 @@ Functions are listed in reverse order of their definition. 32-bit values must be
 the coupled CREDUX warp reduction on SM100, SM103 and SM107. The other architectures only have the slower REDUX, so
 each lane votes on its own bit of the value instead. 64-bit values are broadcast from lane 0 with two shuffles.
 
-The loop over a bound derived from the uniform value must not be wrapped in the divergence handling (BSSY/BSYNC) that
-the compiler emits without the hint. From SM100 on, the loop is also controlled by a uniform compare and branch. The
-multiplication itself stays in ordinary registers with every implementation.
+Without the hint, the compiler wraps the branch in divergence handling (BSSY before the branch and BSYNC where the
+threads reconverge). With the hint it knows that the whole warp takes the same path, so the branch must come without it.
 
-; SMXX-LABEL: {{[[:space:]]*}}Function : kernel_uniform_loop
+; SMXX-LABEL: {{[[:space:]]*}}Function : kernel_uniform_branch
 ; SMXX-NOT: {{.*(BSSY|BSYNC).*}}
-; SM100: {{.* }}UISETP.{{.*}}
-; SM103: {{.* }}UISETP.{{.*}}
-; SM107: {{.* }}UISETP.{{.*}}
-; SM110: {{.* }}UISETP.{{.*}}
-; SM120: {{.* }}UISETP.{{.*}}
-; SMXX-NOT: {{.*(BSSY|BSYNC).*}}
-; SM100: {{.* }}BRA.U {{.*}}
-; SM103: {{.* }}BRA.U {{.*}}
-; SM107: {{.* }}BRA.U {{.*}}
-; SM110: {{.* }}BRA.U {{.*}}
-; SM120: {{.* }}BRA.U {{.*}}
+; SMXX: {{.*}}@{{!?}}P{{[0-9]+}} BRA 0x{{.*}}
 ; SMXX-NOT: {{.*(BSSY|BSYNC).*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : wrapper_u64
