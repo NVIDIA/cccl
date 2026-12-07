@@ -39,7 +39,7 @@ namespace cuda::experimental
 //! The type that pointers to each of @c _Ts all convert to, without the pointer. The common type is formed left to
 //! right, so @c Base for @c Base, @c Derived1, @c Derived2 but none for @c Derived1, @c Derived2, @c Base.
 template <class... _Ts>
-using __refs_common_t =
+using __refs_common_t _CCCL_NODEBUG =
   ::cuda::std::remove_pointer_t<::cuda::std::common_type_t<::cuda::std::remove_reference_t<_Ts>*...>>;
 
 template <class... _Ts>
@@ -57,7 +57,8 @@ public:
   _CCCL_TEMPLATE(class... _Us)
   _CCCL_REQUIRES((sizeof...(_Us) == _Np) _CCCL_AND((::cuda::std::is_convertible_v<_Us*, _Tp*> && ...)))
   _CCCL_API constexpr explicit __refs_pointers(_Us&... __objs) noexcept
-      : __ptrs_{::cuda::std::addressof(__objs)...}
+      : ::cuda::std::ranges::view_interface<__refs_pointers<_Tp, _Np>>()
+      , __ptrs_{::cuda::std::addressof(__objs)...}
   {}
 
   [[nodiscard]] _CCCL_API constexpr _Tp* const* begin() const noexcept
@@ -71,10 +72,10 @@ public:
   }
 };
 
-//! Yields the @c _Tp& that a @c _Tp* points to.
-template <class _Tp>
+//! Yields the object a pointer points to.
 struct __refs_deref
 {
+  template <class _Tp>
   [[nodiscard]] _CCCL_API constexpr _Tp& operator()(_Tp* __ptr) const noexcept
   {
     return *__ptr;
@@ -82,7 +83,7 @@ struct __refs_deref
 };
 
 template <class _Tp, ::cuda::std::size_t _Np>
-using __refs_view_t = ::cuda::std::ranges::transform_view<__refs_pointers<_Tp, _Np>, __refs_deref<_Tp>>;
+using __refs_view_t _CCCL_NODEBUG = ::cuda::std::ranges::transform_view<__refs_pointers<_Tp, _Np>, __refs_deref>;
 
 //! @brief Function object type of @c cuda::experimental::refs.
 struct refs_t
@@ -92,17 +93,18 @@ struct refs_t
   [[nodiscard]] _CCCL_API constexpr auto operator()(_Ts&&... __objs) const noexcept
     -> __refs_view_t<__refs_common_t<_Ts...>, sizeof...(_Ts)>
   {
-    using _Tp = __refs_common_t<_Ts...>;
-    return __refs_view_t<_Tp, sizeof...(_Ts)>{__refs_pointers<_Tp, sizeof...(_Ts)>{__objs...}, __refs_deref<_Tp>{}};
+    using _Tp _CCCL_NODEBUG = __refs_common_t<_Ts...>;
+    return __refs_view_t<_Tp, sizeof...(_Ts)>{__refs_pointers<_Tp, sizeof...(_Ts)>{__objs...}, __refs_deref{}};
   }
 };
 
-//! @brief A view of references to each argument, in order, as their common type.
+//! @brief A view of references to each argument, in order.
 //!
-//! @c for(auto& x : cuda::experimental::refs(a, b, c)) visits @c a, @c b and @c c without copying them. The common
-//! type comes from the arguments' pointer types, formed left to right, so @c refs(base, derived1, derived2) views each
-//! as @c Base&, and a mix of @c T and @c const @c T views as @c const @c T&. Only lvalues are accepted. The view holds
-//! a pointer to each object, so the objects must outlive it.
+//! Conceptually @c cuda::std::array<T&, sizeof...(args)>{args...}, which C++ doesn't allow: like
+//! @c cuda::std::tie(args...), but with one element type, so it is a sized, random-access range. @c T& is a reference
+//! that every argument binds to without conversion, such as @c Base& for a base and classes derived from it, or
+//! @c const @c int& for an @c int and a @c const @c int. The base must come before any two unrelated derived classes.
+//! Only lvalues are accepted, and they must outlive the view.
 _CCCL_GLOBAL_CONSTANT refs_t refs{};
 } // namespace cuda::experimental
 

@@ -13,20 +13,16 @@ Include ``<cuda/experimental/ranges.cuh>`` to use ``cuda::experimental::refs``.
 
     } // namespace cuda::experimental
 
-``refs(objs...)`` returns a view of references to each of ``objs``, in order. Use it to visit a few named objects without
-copying them or writing a list of pointers.
+``refs(args...)`` is conceptually ``cuda::std::array<T&, sizeof...(args)>{args...}``, which C++ doesn't allow: like
+``cuda::std::tie(args...)``, but with one element type, so it is a sized, random-access range that works on host and
+device. Copies of the view refer to the same objects.
 
-The element type is the common type of the objects' pointer types, formed from left to right. A mix of ``T`` and
-``const T`` views as ``const T&``. A mix of a base class and classes derived from it views as the base, as long as the
-base comes before any two derived classes that are unrelated to each other: ``refs(shape, circle, square)`` views each as
-``Shape&``, but ``refs(circle, square, shape)`` is ill-formed. The call is also ill-formed if any argument is an rvalue,
-or if there are no arguments.
+``T&`` is a reference that every argument binds to without conversion, such as ``Shape&`` for a ``Shape`` and classes
+derived from it, or ``const int&`` for an ``int`` and a ``const int``. The base must come before any two unrelated
+derived classes: ``refs(shape, circle, square)`` works, but ``refs(circle, square, shape)`` does not.
 
-A range argument is one element: ``refs(r)`` views ``r`` itself, not the elements of ``r``. Use
-``cuda::std::views::all(r)`` for those.
-
-The view is a sized, random-access, copyable ``cuda::std::ranges::view`` that works on host and device. It holds a
-pointer to each object, so the objects must outlive it, and it is not a borrowed range.
+Only lvalues are accepted, and they must outlive the view. A range argument is one element: ``refs(r)`` views ``r``
+itself, not its elements.
 
 Example
 -------
