@@ -33,7 +33,9 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
-//! Hints to the compiler to move a value that is identical in all threads of the warp into a uniform register.
+//! Tells the compiler that a value is identical across the warp, so that branches and uniform-only instructions
+//! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
+//! choice.
 //!
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
