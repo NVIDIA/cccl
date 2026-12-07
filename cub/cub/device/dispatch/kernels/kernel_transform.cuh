@@ -656,13 +656,6 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
   {
     return unwrapped_ptr;
   }
-
-  // Reads the element at idx from the staged elements. Contiguous elements are copied right away.
-  template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API T read(T* unwrapped_ptr, int idx) const
-  {
-    return unwrapped_ptr[idx];
-  }
 };
 
 template <typename It>
@@ -686,13 +679,6 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
     It it = original;
     ::cuda::__rebind_iterator_adaptor(it, unwrapped_ptr);
     return it;
-  }
-
-  // Passes on whatever the iterator produces for the staged element, e.g. a reference that cannot be copied.
-  template <typename T>
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API decltype(auto) read(T* unwrapped_ptr, int idx) const
-  {
-    return rebind(unwrapped_ptr)[idx];
   }
 };
 
@@ -944,7 +930,8 @@ struct ublkcp_fetch_operand_op
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
     char* src                   = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
-    return aligned_ptr.read(reinterpret_cast<T*>(src), idx);
+    // pass on what the iterator produces, e.g. a reference, so elements are not copied until needed
+    return aligned_ptr.rebind(reinterpret_cast<T*>(src))[idx];
   }
 };
 
