@@ -22,7 +22,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
@@ -37,22 +36,23 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 //! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
 //! choice.
 //!
-//! @pre The warp must be fully populated, and all its 32 threads must call this function together and pass the same
-//! value.
+//! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
   // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
-  // architectures only have the slower, decoupled REDUX, so we let each lane vote on its own bit of the value instead.
+  // architectures only have the slower, decoupled REDUX, so we broadcast the value from lane 0 instead.
   // The targets are listed from the newest architecture downwards, each covering all architectures down to the next.
+  //
+  // Do not replace the shuffle by `__ballot_sync(0xFFFFFFFF, __x & lanemask_eq)`, where each lane votes on its own bit
+  // of the value. It is faster, but it requires a full warp: a warp with fewer than 32 threads loses the bits of the
+  // missing lanes. Lane 0 exists in every warp.
   NV_DISPATCH_TARGET(
-    NV_PROVIDES_SM_120,
-    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
     NV_PROVIDES_SM_110,
-    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_ANY_TARGET,
     (return __x;));
 }
@@ -61,15 +61,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t
 __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
 {
+  // see the overload for int
   NV_DISPATCH_TARGET(
-    NV_PROVIDES_SM_120,
-    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
     NV_PROVIDES_SM_110,
-    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_PROVIDES_SM_100,
     (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
     NV_PROVIDES_SM_90,
-    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
     NV_ANY_TARGET,
     (return __x;));
 }
