@@ -1908,6 +1908,14 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
 #endif // !TEST_HAS_CUDA_FAST_MATH
     };
     check_exact<T>(high_cases);
+    // A zero high limb with a NaN or infinite low limb is NaN, as on the other levels.
+    const F bad_lo[] = {nan, inf};
+    for (const F lo : bad_lo)
+    {
+      assert(cuda::fpmp_isnan(cuda::sqrt(T(F(0), lo))));
+      assert(cuda::fpmp_isnan(cuda::sqrt(T(-F(0), lo))));
+      assert(cuda::fpmp_isnan(cuda::rsqrt(T(F(0), lo))));
+    }
   }
 }
 

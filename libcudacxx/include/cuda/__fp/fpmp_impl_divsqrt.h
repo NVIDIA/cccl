@@ -691,7 +691,7 @@ __fpmp2_high_rsqrt<double>(const double __a_hi, const double __a_lo, double* __r
  * (sqrt) or by the root (rsqrt). All of that is exact, so such an operand gets the accuracy of
  * the kernel. A negative one
  * gives NaN, like any other negative operand. sqrt(0) is the zero operand itself and
- * rsqrt(0) is NaN.
+ * rsqrt(0) is NaN; a zero high limb with a NaN or infinite low limb gives NaN.
  *
  * The kernel runs on the operand as it is, and again on the scaled one if the operand is
  * tiny. On a GPU that test and branch cost the fp32mp2 sqrt 5 to 10 % and rsqrt 10 to 16 % of
@@ -714,9 +714,10 @@ __fpmp2_high_sqrt_scaled(const _FpType __a_hi, const _FpType __a_lo, _FpType* __
     // the device compares one equal to zero: the test for zero is on the scaled high limb.
     const _FpType __s_hi = ::cuda::__fpmp_fma_rn(__a_hi, __up, -__zero);
     ::cuda::__fpmp2_high_sqrt(__s_hi, ::cuda::__fpmp_fma_rn(__a_lo, __up, -__zero), &__r_hi, &__r_lo);
+    // A zero operand returns itself; lo * 0 keeps a NaN or infinite low limb a NaN.
     const bool __is_zero = ::cuda::__fpmp_is_zero(__s_hi);
     *__res_hi            = __is_zero ? __a_hi : ::cuda::__fpmp_mul_rn(__r_hi, __down);
-    *__res_lo            = __is_zero ? __zero : ::cuda::__fpmp_mul_rn(__r_lo, __down);
+    *__res_lo            = __is_zero ? ::cuda::__fpmp_mul_rn(__a_lo, __zero) : ::cuda::__fpmp_mul_rn(__r_lo, __down);
   }
 } // __fpmp2_high_sqrt_scaled
 
