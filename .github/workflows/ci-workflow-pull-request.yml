@@ -603,8 +603,8 @@ jobs:
           hide: true
           hide_classify: "OUTDATED"
 
-  # Only this job may fail on purpose, because the failure analysis reads every other failed job.
-  # Put each new reason to block merging into its step.
+  # A failure with a known reason belongs in this job, because the AI failure analysis
+  # investigates every other failed job.
   ci:
     name: CI
     # !! Important: This job is used for branch protection checks.
@@ -628,7 +628,7 @@ jobs:
       actions: read
     runs-on: ubuntu-slim
     outputs:
-      blocked: ${{ steps.check.outputs.blocked }}
+      known_reasons: ${{ steps.check.outputs.known_reasons }}
     steps:
       - name: Check results
         id: check
@@ -638,11 +638,11 @@ jobs:
         run: |
           status="success"
 
-          # The PR comment prints each reason to block merging on purpose.
-          block() {
+          # The PR comment prints the known reasons as is.
+          known_reason() {
             echo "::error::$1"
-            blocked+="- $1"$'\n'
-            printf 'blocked<<EOF\n%sEOF\n' "${blocked}" >> "${GITHUB_OUTPUT}"
+            known_reasons+="- $1"$'\n'
+            printf 'known_reasons<<EOF\n### Known reasons\n\n%sEOF\n' "${known_reasons}" >> "${GITHUB_OUTPUT}"
             status="failed"
           }
 
@@ -688,23 +688,24 @@ jobs:
           if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]] \
             || [[ "${{ needs.build-workflow.outputs.vdc_enabled }}" == "false" ]] \
             || [[ "${{ needs.build-workflow.outputs.docs_enabled }}" == "false" ]]; then
-            block "Part of CI did not run. Remove [bench-only], [skip-matrix], [skip-vdc] or [skip-docs] from the commit message before merging."
+            known_reason "Part of CI did not run. Remove [bench-only], [skip-matrix], [skip-vdc] or [skip-docs] from the commit message before merging."
           fi
 
           if [[ "${{ needs.build-workflow.outputs.override }}" == "true" ]]; then
-            block "ci/matrix.yaml has an override matrix. Reset workflows.override to empty before merging."
+            known_reason "ci/matrix.yaml has an override matrix. Reset workflows.override to empty before merging."
           fi
 
           bench_enabled="${{ needs.build-workflow.outputs.bench_enabled }}"
           if [[ "${bench_enabled}" == "true" ]]; then
-            block "ci/bench.yaml differs from ci/bench.template.yaml. Benchmark requests are temporary — reset ci/bench.yaml to match the template before merging."
+            known_reason "ci/bench.yaml differs from ci/bench.template.yaml. Benchmark requests are temporary — reset ci/bench.yaml to match the template before merging."
           fi
 
           # sass-diff-approve.yml records an approval as an artifact with this name.
           if [[ "${{ needs.sass-results.outputs.outcome }}" == "CHANGE" ]]; then
-            approvals="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=sass-approval-pr-${PR_NUMBER}-${GITHUB_SHA}" --jq '.total_count')"
-            if [[ "${approvals}" -eq 0 ]]; then
-              block "SASS changes require approval with \`/sass diff ok ${GITHUB_SHA}\`"
+            if ! approvals="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=sass-approval-pr-${PR_NUMBER}-${GITHUB_SHA}" --jq '.total_count')"; then
+              known_reason "CI could not read the SASS approval from GitHub. Re-run the failed jobs."
+            elif [[ "${approvals}" -eq 0 ]]; then
+              known_reason "SASS changes require approval with \`/sass diff ok ${GITHUB_SHA}\`"
             fi
           fi
 
@@ -834,7 +835,7 @@ jobs:
 
             See results [here](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
 
-            ${{ needs.ci.outputs.blocked }}
+            ${{ needs.ci.outputs.known_reasons }}
 
             ${{ needs.analyze-failures.result != 'skipped' && (needs.analyze-failures.outputs.github_comment || '**AI failure analysis unavailable.** See the workflow run for details.') || '' }}
           hide_and_recreate: true

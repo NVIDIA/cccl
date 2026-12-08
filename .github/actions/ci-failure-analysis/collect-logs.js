@@ -100,7 +100,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   }
 
   const jobs = new Map();
-  // The check that branch protection requires may fail when nothing is broken, so it is
+  // Failures with a known reason are in the check that branch protection requires, so it is
   // left out. GitHub says which check that is only for a pull request.
   const pull = { pull: Number(pullNumber), hasPull: Boolean(pullNumber) };
   let required = 0;
