@@ -241,6 +241,51 @@ public:
   }
 
 #if _CCCL_CUDA_COMPILATION()
+  //! @brief Cooperatively initializes the set's slot storage with the empty key sentinel.
+  //!
+  //! This function turns a ref constructed over raw (uninitialized) memory, e.g. a shared-memory
+  //! array, into an empty, ready-to-use set. It can also be used to clear an existing set.
+  //! @note This is a group-collective operation: all threads of `__group` must call it. The group
+  //! is synchronized before this function returns.
+  //! @note No other operation may access the set concurrently. When clearing a set after earlier
+  //! operations, the caller must ensure those operations have completed before calling this function.
+  //! @tparam _Group Cooperative group type
+  //! @param[in] __group The cooperative group used to initialize the storage
+  template <class _Group>
+  _CCCL_DEVICE_API constexpr void initialize(_Group __group) noexcept
+  {
+    __impl_.initialize(__group);
+  }
+
+  //! @brief Cooperatively copies the set's slots to `__slots` and returns a new ref operating on
+  //! the copy.
+  //!
+  //! This function is intended to create shared-memory copies of small sets, although any device
+  //! memory can be used as well. The thread scope of the returned ref can be set via `_NewScope`,
+  //! e.g. `__ref.make_copy<::cuda::thread_scope_block>(__block, __slots)` for a copy that is only
+  //! accessed by threads of a single block.
+  //! @pre `__slots` meets the alignment and padding requirements of the constructor.
+  //! @note This is a group-collective operation: all threads of `__group` must call it with the
+  //! same `__slots`. The group is synchronized before this function returns. The source set must
+  //! not be modified concurrently, and the destination must not be accessed concurrently.
+  //! @note The source and destination storage ranges must not overlap.
+  //! @note `value_type` must be trivially copyable.
+  //! @tparam _NewScope Thread scope of the returned ref (defaults to this ref's scope)
+  //! @tparam _Group Cooperative group type
+  //! @param[in] __group The cooperative group used to perform the copy
+  //! @param[out] __slots Span over the target slot storage; must contain exactly `capacity()` slots
+  //! @return A new ref with thread scope `_NewScope` operating on `__slots`
+  template <::cuda::thread_scope _NewScope = _Scope, class _Group>
+  [[nodiscard]] _CCCL_DEVICE_API constexpr auto make_copy(_Group __group, storage_span_type __slots) const noexcept
+    -> fixed_capacity_set_ref<_Key, _NewScope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>
+  {
+    _CCCL_ASSERT(__slots.size() == capacity(), "destination storage size must equal the set capacity");
+    __impl_.make_copy(__group, __slots.data());
+    using __copy_ref_type _CCCL_NODEBUG =
+      fixed_capacity_set_ref<_Key, _NewScope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
+    return __copy_ref_type{empty_key<_Key>{empty_key_sentinel()}, key_eq(), probing_scheme(), __slots};
+  }
+
   //! @brief Inserts a key using one thread.
   //!
   //! @pre `cg_size == 1` and the key differs from the empty sentinel.
