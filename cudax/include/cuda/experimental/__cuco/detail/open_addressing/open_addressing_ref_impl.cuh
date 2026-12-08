@@ -375,10 +375,12 @@ public:
     {
       const auto __bucket_slots = __storage_ref[*__probing_iter];
 
-      for (auto& __slot_content : __bucket_slots)
+      for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
       {
-        const auto __eq_res = __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(
-          __key, __extract_key(__slot_content));
+        // The claim expects the slot content the comparison read, not a later read of the slot.
+        const auto __slot = __bucket_slots[__i];
+        const auto __eq_res =
+          __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(__key, __extract_key(__slot));
 
         if constexpr (!__allows_duplicates)
         {
@@ -390,14 +392,12 @@ public:
         }
         if (__eq_res == detail::__equal_result::__available)
         {
-          // The claim expects the slot content read before the search below, not a later read.
-          const auto __expected_slot = __slot_content;
           if constexpr (_SupportsErase && !__allows_duplicates)
           {
             // An erased slot can precede an existing key in the probe sequence, an empty slot cannot.
             // Find that key before reusing the erased slot, otherwise insertion could create a
             // duplicate. One search is enough: concurrent insertions do not move existing keys.
-            if (!__searched && detail::__bitwise_compare(__extract_key(__expected_slot), erased_key_sentinel()))
+            if (!__searched && detail::__bitwise_compare(__extract_key(__slot), erased_key_sentinel()))
             {
               if (contains(__key))
               {
@@ -406,8 +406,7 @@ public:
               __searched = true;
             }
           }
-          const auto __intra_bucket_index = &__slot_content - __bucket_slots.data();
-          switch (__attempt_insert(__get_slot_ptr(*__probing_iter, __intra_bucket_index), __expected_slot, __val))
+          switch (__attempt_insert(__get_slot_ptr(*__probing_iter, __i), __slot, __val))
           {
             case __insert_result::__duplicate: {
               if constexpr (!__allows_duplicates)
