@@ -20,7 +20,6 @@
 #include <thrust/set_operations.h>
 #include <thrust/system/detail/generic/set_operations.h>
 
-#include <cuda/__iterator/constant_iterator.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__utility/pair.h>
@@ -178,26 +177,21 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> set_in
   OutputIterator2 values_result,
   StrictWeakOrdering comp)
 {
-  using value_type1       = thrust::detail::it_value_t<InputIterator3>;
-  using constant_iterator = ::cuda::constant_iterator<value_type1>;
-
   using iterator_tuple1 = ::cuda::std::tuple<InputIterator1, InputIterator3>;
-  using iterator_tuple2 = ::cuda::std::tuple<InputIterator2, constant_iterator>;
+  using iterator_tuple2 = ::cuda::std::tuple<InputIterator2>;
   using iterator_tuple3 = ::cuda::std::tuple<OutputIterator1, OutputIterator2>;
 
   using zip_iterator1 = thrust::zip_iterator<iterator_tuple1>;
   using zip_iterator2 = thrust::zip_iterator<iterator_tuple2>;
   using zip_iterator3 = thrust::zip_iterator<iterator_tuple3>;
 
-  // fabricate a values_first2 by repeating a default-constructed value_type1
-  // XXX assumes value_type1 is default-constructible
-  const constant_iterator values_first2 = ::cuda::make_constant_iterator(value_type1());
-
   const zip_iterator1 zipped_first1 = thrust::make_zip_iterator(keys_first1, values_first1);
   const zip_iterator1 zipped_last1  = thrust::make_zip_iterator(keys_last1, values_first1);
 
-  const zip_iterator2 zipped_first2 = thrust::make_zip_iterator(keys_first2, values_first2);
-  const zip_iterator2 zipped_last2  = thrust::make_zip_iterator(keys_last2, values_first2);
+  // set_intersection only copies elements of the first range and compare_first only looks at the keys, so the second
+  // range needs no values
+  const zip_iterator2 zipped_first2 = thrust::make_zip_iterator(keys_first2);
+  const zip_iterator2 zipped_last2  = thrust::make_zip_iterator(keys_last2);
 
   const zip_iterator3 zipped_result = thrust::make_zip_iterator(keys_result, values_result);
 
