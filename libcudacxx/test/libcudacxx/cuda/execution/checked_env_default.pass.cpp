@@ -3,6 +3,7 @@
 
 #include <cuda/execution>
 #include <cuda/std/cassert>
+#include <cuda/std/functional>
 
 #include "checked_env_default_queries.h"
 #include "test_macros.h"
