@@ -286,7 +286,7 @@ jobs:
             core.setOutput("accepted", true);
             core.info(`Recorded approval by @${comment.user.login} for report ${report.fullDatabaseId}.`);
 
-      # Upload before the rerun so that CI finds the approval.
+      # Upload before the rerun so CI can read the validated approval.
       - name: Upload approval
         if: steps.approval.outputs.accepted == 'true'
         uses: actions/upload-artifact@v4
@@ -316,7 +316,7 @@ jobs:
                 issue_number: context.payload.issue.number,
                 body:
                   `@${comment.user.login}, your SASS approval is recorded. ` +
-                  "If the current run fails because the approval was missing, rerun its failed jobs after the run has ended.",
+                  "If the current CI run fails because the approval was missing, rerun its failed jobs after the run has ended.",
               });
               return;
             }

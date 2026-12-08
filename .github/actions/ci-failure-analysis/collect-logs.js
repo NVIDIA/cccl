@@ -100,8 +100,8 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   }
 
   const jobs = new Map();
-  // Failures with a known reason are in the check that branch protection requires, so it is
-  // left out. GitHub says which check that is only for a pull request.
+  // The required check states what is required before merging, so it is left out. GitHub
+  // says which check that is only for a pull request.
   const pull = { pull: Number(pullNumber), hasPull: Boolean(pullNumber) };
   let required = 0;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${runId}`;
