@@ -45,36 +45,36 @@ _CCCL_BEGIN_NAMESPACE_CPO(__iter_move)
 _CCCL_API void iter_move();
 
 #if _CCCL_HAS_CONCEPTS()
-template <class _Tp>
+template <class _Ip>
 concept __unqualified_iter_move =
-  __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) { iter_move(::cuda::std::forward<_Tp>(__t)); };
+  __class_or_enum<remove_cvref_t<_Ip>> && requires(_Ip&& __t) { iter_move(::cuda::std::forward<_Ip>(__t)); };
 
-template <class _Tp>
-concept __move_deref = !__unqualified_iter_move<_Tp> && requires(_Tp&& __t) {
+template <class _Ip>
+concept __move_deref = !__unqualified_iter_move<_Ip> && requires(_Ip&& __t) {
   *__t;
   requires is_lvalue_reference_v<decltype(*__t)>;
 };
 
-template <class _Tp>
-concept __just_deref = !__unqualified_iter_move<_Tp> && !__move_deref<_Tp> && requires(_Tp&& __t) {
+template <class _Ip>
+concept __just_deref = !__unqualified_iter_move<_Ip> && !__move_deref<_Ip> && requires(_Ip&& __t) {
   *__t;
   requires(!is_lvalue_reference_v<decltype(*__t)>);
 };
 
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_iter_move = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
-  requires(__class_or_enum<remove_cvref_t<_Tp>>), ((void) iter_move(::cuda::std::forward<_Tp>(__t))));
+template <class _Ip>
+_CCCL_CONCEPT __unqualified_iter_move = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(__class_or_enum<remove_cvref_t<_Ip>>), ((void) iter_move(::cuda::std::forward<_Ip>(__t))));
 
-template <class _Tp>
-_CCCL_CONCEPT __move_deref = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
-  requires(!__unqualified_iter_move<_Tp>), requires(is_lvalue_reference_v<decltype(*__t)>));
+template <class _Ip>
+_CCCL_CONCEPT __move_deref = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(!__unqualified_iter_move<_Ip>), requires(is_lvalue_reference_v<decltype(*__t)>));
 
-template <class _Tp>
-_CCCL_CONCEPT __just_deref = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
-  requires(!__unqualified_iter_move<_Tp>),
-  requires(!__move_deref<_Tp>),
+template <class _Ip>
+_CCCL_CONCEPT __just_deref = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(!__unqualified_iter_move<_Ip>),
+  requires(!__move_deref<_Ip>),
   requires(!is_lvalue_reference_v<decltype(*__t)>));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
