@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
-// SPDX-License-Identifier: BSD-3
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // Passing a stream that belongs to a different device than the current one must trigger an assertion. The assertion
 // aborts the process, so this cannot be a Catch2 test case. CMake runs this executable and matches its output against
