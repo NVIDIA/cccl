@@ -45,10 +45,7 @@ template <class _Tp>
 concept __can_empty = requires(_Tp& __t) { ::cuda::std::ranges::empty(__t); };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__can_empty_, requires(_Tp& __t)(typename(decltype(::cuda::std::ranges::empty(__t)))));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_empty = _CCCL_FRAGMENT(__can_empty_, _Tp);
+_CCCL_CONCEPT __can_empty = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(typename(decltype(::cuda::std::ranges::empty(__t))));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 #if _CCCL_HAS_CONCEPTS()
