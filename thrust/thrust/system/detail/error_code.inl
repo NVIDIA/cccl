@@ -111,11 +111,9 @@ _CCCL_HOST_API error_code make_error_code(errc::errc_t e)
 
 _CCCL_HOST_API bool operator<(const error_code& lhs, const error_code& rhs)
 {
-  bool result = lhs.category().operator<(rhs.category());
-  result      = result || lhs.category().operator==(rhs.category());
-  result      = result || lhs.value() < rhs.value();
-  return result;
-} // end operator==()
+  return lhs.category().operator<(rhs.category())
+      || (lhs.category().operator==(rhs.category()) && (lhs.value() < rhs.value()));
+} // end operator<()
 
 template <typename CharT, typename Traits>
 _CCCL_HOST_API std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os, const error_code& ec)
