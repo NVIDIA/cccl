@@ -460,7 +460,7 @@ public:
   {
     if (detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel()))
     {
-      _CCCL_THROW_STD(logic_error, "The empty key sentinel and erased key sentinel cannot be the same value.");
+      _CCCL_THROW_STD(invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
     }
 
     const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
