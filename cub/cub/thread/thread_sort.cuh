@@ -22,6 +22,7 @@
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__utility/swap.h>
 #include <cuda/std/cstdint>
 
@@ -85,6 +86,8 @@ compare_swap(KeyT& key_lhs, KeyT& key_rhs, ValueT& item_lhs, ValueT& item_rhs, C
 // Pure C++ (zero inline PTX) preserves NVRTC/clang-cuda/nvc++ portability and allows ptxas dead-code elimination when
 // callers consume only a subset of outputs (e.g. median or top-k).
 
+// 4 elements already take 5 compare-swaps (10 instructions) with pairwise sort, so 3-input DPX gives no gain.
+// Larger sizes (> 9) are omitted to keep code size small.
 template <int ItemsPerThread>
 inline constexpr bool has_dpx_sort_network_v =
   ItemsPerThread == 3 || ItemsPerThread == 5 || ItemsPerThread == 6 || ItemsPerThread == 7 || ItemsPerThread == 8
@@ -97,48 +100,26 @@ inline constexpr bool enable_dpx_sort_network_v =
   && (::cuda::__is_cuda_std_less_v<CompareOp, KeyT> || ::cuda::__is_cuda_std_greater_v<CompareOp, KeyT>)
   && has_dpx_sort_network_v<ItemsPerThread>;
 
-template <typename KeyT>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT dpx_xor3(KeyT a, KeyT b, KeyT c) noexcept
-{
-  return static_cast<KeyT>((a ^ b) ^ c);
-}
-
 template <bool Descending, typename KeyT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort2(KeyT& a, KeyT& b) noexcept
 {
   const KeyT lo = (::cuda::min) (a, b);
   const KeyT hi = (::cuda::max) (a, b);
-  if constexpr (Descending)
-  {
-    a = hi;
-    b = lo;
-  }
-  else
-  {
-    a = lo;
-    b = hi;
-  }
+  a             = Descending ? hi : lo;
+  b             = Descending ? lo : hi;
 }
 
 template <bool Descending, typename KeyT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void dpx_sort3(KeyT& a, KeyT& b, KeyT& c) noexcept
 {
-  const KeyT t0  = _CUB::detail::dpx_xor3(a, b, c);
-  const KeyT lo  = (::cuda::min) ((::cuda::min) (a, b), c);
-  const KeyT hi  = (::cuda::max) ((::cuda::max) (a, b), c);
-  const KeyT mid = _CUB::detail::dpx_xor3(t0, lo, hi);
-  if constexpr (Descending)
-  {
-    a = hi;
-    b = mid;
-    c = lo;
-  }
-  else
-  {
-    a = lo;
-    b = mid;
-    c = hi;
-  }
+  using UnsignedT = ::cuda::std::make_unsigned_t<KeyT>;
+  const KeyT lo   = (::cuda::min) ((::cuda::min) (a, b), c);
+  const KeyT hi   = (::cuda::max) ((::cuda::max) (a, b), c);
+  const auto t0   = static_cast<UnsignedT>(a) ^ static_cast<UnsignedT>(b) ^ static_cast<UnsignedT>(c);
+  const auto mid  = static_cast<KeyT>(t0 ^ static_cast<UnsignedT>(lo) ^ static_cast<UnsignedT>(hi));
+  a               = Descending ? hi : lo;
+  b               = mid;
+  c               = Descending ? lo : hi;
 }
 
 template <bool Descending, typename KeyT, int ItemsPerThread>
@@ -228,7 +209,7 @@ stable_odd_even_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThrea
 
 template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-unstable_pairwise_sort_impl(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
+unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
 {
   constexpr int network_degree = cuda::ceil_ilog2(ItemsPerThread);
   constexpr int network_size   = cuda::next_power_of_two(ItemsPerThread);
@@ -272,23 +253,6 @@ unstable_pairwise_sort_impl(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsP
         }
       }
     }
-  }
-}
-
-template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void
-unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
-{
-  if constexpr (enable_dpx_sort_network_v<KeyT, ValueT, CompareOp, ItemsPerThread>)
-  {
-    constexpr bool is_descending = ::cuda::__is_cuda_std_greater_v<CompareOp, KeyT>;
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
-                      (_CUB::detail::dpx_sort_network<is_descending>(keys);),
-                      (_CUB::detail::unstable_pairwise_sort_impl(keys, items, compare_op);))
-  }
-  else
-  {
-    _CUB::detail::unstable_pairwise_sort_impl(keys, items, compare_op);
   }
 }
 } // namespace detail
@@ -352,6 +316,11 @@ template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 UnstablePairwiseSort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
 {
+  if constexpr (_CUB::detail::enable_dpx_sort_network_v<KeyT, ValueT, CompareOp, ItemsPerThread>)
+  {
+    constexpr bool is_descending = ::cuda::__is_cuda_std_greater_v<CompareOp, KeyT>;
+    NV_IF_TARGET(NV_PROVIDES_SM_90, (_CUB::detail::dpx_sort_network<is_descending>(keys); return;))
+  }
   return _CUB::detail::unstable_pairwise_sort(keys, items, compare_op);
 }
 
