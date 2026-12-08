@@ -382,11 +382,15 @@ using ops_fp64mp2_binary64 =
 using ops_fp64mp2_quad_erf = type_list<op_erf, op_erfc, op_normcdf>;
 
 // the device side of the library's _CCCL_FPMP_FP128_MATH_FALLBACK default (fpmp_math_impl.h),
-// which differs between the host pass and the device pass and so cannot be read here
+// which differs between the host pass and the device pass and so cannot be read here. The
+// preprocessor takes the two switches: as one constant expression they are `0 == 1 && 0 == 1`
+// where both are off, which clang-tidy rejects as a redundant expression.
 #ifdef CCCL_FPMP_FP128_MATH_FALLBACK
 inline constexpr bool fp64mp2_math_quad = CCCL_FPMP_FP128_MATH_FALLBACK == 1;
+#elif (_CCCL_FPMP_FP128_ENABLE == 1) && (_CCCL_FPMP_FP128_DEVICE_OPS == 1)
+inline constexpr bool fp64mp2_math_quad = true;
 #else
-inline constexpr bool fp64mp2_math_quad = (_CCCL_FPMP_FP128_ENABLE == 1) && (_CCCL_FPMP_FP128_DEVICE_OPS == 1);
+inline constexpr bool fp64mp2_math_quad = false;
 #endif
 #ifdef _CCCL_FPMP_CUDA_FP128_INTRINSICS
 inline constexpr bool fp64mp2_math_binary128 = fp64mp2_math_quad;
