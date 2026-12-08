@@ -12,6 +12,9 @@ permissions:
   pull-requests: write
   issues: write
   actions: write
+  # Read perms that the query for the CI job is known to work with
+  checks: read
+  contents: read
 
 jobs:
   approve:
@@ -204,7 +207,6 @@ jobs:
 
             core.info(`CI run ${run.id}: status=${run.status}, conclusion=${run.conclusion}.`);
             core.setOutput("run_id", run.id);
-            core.setOutput("ended", run.status === "completed");
 
       - name: Find the report and record approval
         id: approval
@@ -297,36 +299,55 @@ jobs:
           retention-days: 5
           overwrite: true
 
-      - name: Rerun the failed jobs
+      - name: Rerun CI
         if: steps.approval.outputs.accepted == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           RUN_ID: ${{ steps.run.outputs.run_id }}
-          RUN_ENDED: ${{ steps.run.outputs.ended }}
         with:
           retries: 5
           script: |
-            const { comment } = context.payload;
+            const { comment, issue } = context.payload;
 
-            // CI reads the approval when it runs. GitHub rejects a rerun while the run is in progress.
-            if (process.env.RUN_ENDED !== "true") {
-              await github.rest.issues.createComment({
-                request: { retries: 0 },
-                ...context.repo,
-                issue_number: context.payload.issue.number,
-                body:
-                  `@${comment.user.login}, your SASS approval is recorded. ` +
-                  "If the current CI run fails because the approval was missing, rerun its failed jobs after the run has ended.",
-              });
-              return;
+            // The approval is enough only if CI, the check that GitHub marks as required, is the
+            // only job that did not pass. CI reads the approval when it runs again.
+            const { resource } = await github.graphql(`
+              query($run: URI!, $pull: Int!) {
+                resource(url: $run) { ... on WorkflowRun { checkSuite {
+                  checkRuns(first: 2, filterBy: { checkType: LATEST, conclusions: [FAILURE, CANCELLED, TIMED_OUT] }) {
+                    nodes { databaseId isRequired(pullRequestNumber: $pull) }
+                  }
+                } } }
+              }`, {
+              run: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${process.env.RUN_ID}`,
+              pull: issue.number,
+            });
+            const failed = resource.checkSuite.checkRuns.nodes;
+
+            if (failed.length === 1 && failed[0]?.isRequired) {
+              try {
+                // GitHub also reruns the jobs that depend on CI.
+                await github.rest.actions.reRunJobForWorkflowRun({
+                  request: { retries: 0 },
+                  ...context.repo,
+                  job_id: failed[0].databaseId,
+                });
+                core.info(`Requested a rerun of CI job ${failed[0].databaseId} for comment ${comment.id}.`);
+                return;
+              } catch (error) {
+                // GitHub rejects a rerun while the run is in progress.
+                if (error.status !== 403) throw error;
+              }
             }
 
-            await github.rest.actions.reRunWorkflowFailedJobs({
+            await github.rest.issues.createComment({
               request: { retries: 0 },
               ...context.repo,
-              run_id: process.env.RUN_ID,
+              issue_number: issue.number,
+              body:
+                `@${comment.user.login}, your SASS approval is recorded. ` +
+                "If CI fails or has failed because the approval was missing, rerun the failed jobs after the run has ended.",
             });
-            core.info(`Requested a rerun of the failed jobs of CI run ${process.env.RUN_ID} for comment ${comment.id}.`);
 
       - name: Acknowledge successful command
         if: success() && (steps.approval.outputs.accepted == 'true' || steps.run.outputs.ci_passed == 'true')

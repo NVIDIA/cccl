@@ -7,11 +7,12 @@
 //   github, context, core   as actions/github-script provides them
 //   runId                   the workflow run to examine
 //   pullNumber              the pull request whose diff to collect; may be empty
+//   requiredBeforeMerging   what the required check stated; if not empty, jobs.json leaves that check out
 //   outputDir               the directory to write to; emptied first
 //
 // Files written to outputDir:
 //   run.json       GitHub's record of the run
-//   jobs.json      the failed jobs except the required check, with their annotations and log paths
+//   jobs.json      the failed jobs, with their annotations and log paths
 //   job-<ID>.log   each failed job's log
 //   pr.diff        the pull request's diff
 //
@@ -48,7 +49,7 @@ const JOBS = `
     } } }
   }`;
 
-module.exports = async ({ github, context, core, runId, pullNumber, outputDir }) => {
+module.exports = async ({ github, context, core, runId, pullNumber, requiredBeforeMerging, outputDir }) => {
   if (!/^[1-9][0-9]*$/.test(runId)) throw new Error('runId must be a positive integer');
   const { owner, repo } = context.repo;
   const save = (name, text) => fs.writeFileSync(`${outputDir}/${name}`, text);
@@ -100,8 +101,8 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
   }
 
   const jobs = new Map();
-  // The required check states what is required before merging, so it is left out. GitHub
-  // says which check that is only for a pull request.
+  // A required check that stated what is required before merging is left out. GitHub says
+  // which check is required only for a pull request.
   const pull = { pull: Number(pullNumber), hasPull: Boolean(pullNumber) };
   let required = 0;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${runId}`;
@@ -121,7 +122,7 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
         for (const node of nodes ?? []) {
           // GitHub's schema allows a null entry and a check run without a job ID. Skip both.
           if (!node?.databaseId) continue;
-          if (node.isRequired) { required++; continue; }
+          if (requiredBeforeMerging && node.isRequired) { required++; continue; }
           const job = {
             id: node.databaseId,
             name: node.name,

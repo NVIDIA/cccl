@@ -25,8 +25,7 @@ marks every project dirty. A docs-only or CI-only change therefore starts no
 comparison.
 
 `[skip-sass-diff]` in the commit summary stops every comparison that would
-otherwise run. Like every other skip tag, it blocks the merge until it is
-removed.
+otherwise run. It blocks the merge until it is removed.
 
 ## Scripts
 

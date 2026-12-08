@@ -17,6 +17,10 @@ inputs:
     description: "Optional pull request corresponding to the run, for collecting its diff."
     required: false
     default: ""
+  required_before_merging:
+    description: "What is required before merging, as stated by the run's required check. If not empty, the analysis leaves that check out."
+    required: false
+    default: ""
 
 outputs:
   analysis_file:
@@ -31,6 +35,7 @@ runs:
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
       env:
         PR_NUMBER: ${{ inputs.pr_number }}
+        REQUIRED_BEFORE_MERGING: ${{ inputs.required_before_merging }}
         RUN_ID: ${{ inputs.run_id }}
         COLLECTOR_PATH: ${{ github.action_path }}/collect-logs.js
       with:
@@ -42,6 +47,7 @@ runs:
             github, context, core,
             runId: process.env.RUN_ID,
             pullNumber: process.env.PR_NUMBER,
+            requiredBeforeMerging: process.env.REQUIRED_BEFORE_MERGING,
             outputDir: '/tmp/ci-logs',
           });
 

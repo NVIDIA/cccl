@@ -688,8 +688,9 @@ jobs:
 
           if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]] \
             || [[ "${{ needs.build-workflow.outputs.vdc_enabled }}" == "false" ]] \
-            || [[ "${{ needs.build-workflow.outputs.docs_enabled }}" == "false" ]]; then
-            require_before_merging "Part of CI did not run. Remove [bench-only], [skip-matrix], [skip-vdc] or [skip-docs] from the commit message before merging."
+            || [[ "${{ needs.build-workflow.outputs.docs_enabled }}" == "false" ]] \
+            || [[ "${{ contains(github.event.head_commit.message, '[skip-sass-diff]') }}" == "true" ]]; then
+            require_before_merging "The commit message has a tag that skips part of CI. Remove [bench-only], [skip-matrix], [skip-vdc], [skip-docs] or [skip-sass-diff] before merging."
           fi
 
           if [[ "${{ needs.build-workflow.outputs.override }}" == "true" ]]; then
@@ -702,7 +703,8 @@ jobs:
           fi
 
           # sass-diff-approve.yml records an approval as an artifact with this name.
-          if [[ "${{ needs.sass-results.outputs.outcome }}" == "CHANGE" ]]; then
+          if [[ "${{ needs.sass-results.result }}" == "success" ]] \
+            && [[ "${{ needs.sass-results.outputs.outcome }}" == "CHANGE" ]]; then
             if ! approvals="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=sass-approval-pr-${PR_NUMBER}-${GITHUB_SHA}" --jq '.total_count')"; then
               require_before_merging "CI could not ask GitHub whether the SASS changes are approved. Rerun the failed jobs."
             elif [[ "${approvals}" -eq 0 ]]; then
@@ -765,6 +767,7 @@ jobs:
           inference_api_key: ${{ secrets.NVINFERENCE_API_KEY }}
           run_id: ${{ github.run_id }}
           pr_number: ${{ steps.pull-request.outputs.pr_number }}
+          required_before_merging: ${{ needs.ci.outputs.required_before_merging }}
 
       - name: Render GitHub failure analysis comment
         if: ${{ !cancelled() && steps.analyze.outcome == 'success' }}
