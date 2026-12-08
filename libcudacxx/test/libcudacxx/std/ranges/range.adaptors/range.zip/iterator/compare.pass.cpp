@@ -26,6 +26,10 @@
 #  include <cuda/std/compare>
 #endif // !_LIBCUDACXX_HAS_NO_SPACESHIP_OPERATOR
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+
 #include "../types.h"
 #include "test_iterators.h"
 #include "test_macros.h"

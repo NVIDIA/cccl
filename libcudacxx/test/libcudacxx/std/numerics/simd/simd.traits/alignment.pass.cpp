@@ -19,6 +19,7 @@
 // template<class T, class U = typename T::value_type>
 // constexpr size_t alignment_v = alignment<T, U>::value;
 
+#include <cuda/std/cstddef>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 

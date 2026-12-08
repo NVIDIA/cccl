@@ -17,7 +17,6 @@
 #include <cuda/std/complex>
 #include <cuda/std/type_traits>
 
-#include "../cases.h"
 #include "test_macros.h"
 
 template <class T, int x, class Target>

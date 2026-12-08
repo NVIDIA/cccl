@@ -18,9 +18,9 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
-#include <sstream>
+#include <nv/target>
 
-#include "test_macros.h"
+#include <sstream>
 
 template <class T>
 void test()

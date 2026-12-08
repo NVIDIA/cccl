@@ -18,6 +18,7 @@
 #include <cuda/std/string_view>
 
 #include "test_comparisons.h"
+#include "test_macros.h"
 
 struct char_wrapper
 {

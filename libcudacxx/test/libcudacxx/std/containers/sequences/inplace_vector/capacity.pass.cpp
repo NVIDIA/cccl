@@ -10,11 +10,10 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
+#include <cuda/std/cstddef>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/type_traits>
 
-#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

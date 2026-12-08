@@ -16,6 +16,9 @@
 // constexpr variant& operator=(variant&&) noexcept(see below);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 #ifdef _LIBCUDACXX_HAS_STRING
 // #include <cuda/std/string>
 #endif // _LIBCUDACXX_HAS_STRING

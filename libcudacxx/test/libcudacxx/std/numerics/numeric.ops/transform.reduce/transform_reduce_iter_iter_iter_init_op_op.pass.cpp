@@ -20,6 +20,8 @@
 #include <cuda/std/iterator>
 #include <cuda/std/numeric>
 
+#include <nv/target>
+
 #include "MoveOnly.h"
 #include "test_iterators.h"
 #include "test_macros.h"

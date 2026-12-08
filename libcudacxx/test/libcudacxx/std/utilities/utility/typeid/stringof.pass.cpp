@@ -21,6 +21,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/string_view>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 [[maybe_unused]] constexpr auto npos = cuda::std::string_view::npos;

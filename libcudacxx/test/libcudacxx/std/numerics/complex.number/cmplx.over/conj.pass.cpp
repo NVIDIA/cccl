@@ -19,7 +19,6 @@
 #include <cuda/std/complex>
 #include <cuda/std/type_traits>
 
-#include "../cases.h"
 #include "test_macros.h"
 
 TEST_DIAG_SUPPRESS_MSVC(4244) // conversion from 'const double' to 'int', possible loss of data

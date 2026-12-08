@@ -16,9 +16,9 @@
 // Remarks: The deduced type is dextents<size_t, sizeof...(Integrals)>.
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 
-#include "../ConvertibleToIntegral.h"
 #include "test_macros.h"
 
 template <class E, class Expected>

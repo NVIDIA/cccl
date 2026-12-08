@@ -17,7 +17,8 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
-#include "archetypes.h"
+#include <nv/target>
+
 #include "test_macros.h"
 
 using cuda::std::optional;

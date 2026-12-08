@@ -13,6 +13,7 @@
 
 #include <cuda/functional>
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/complex>
 #include <cuda/std/cstddef>

@@ -10,6 +10,8 @@
 // template<class T>
 // concept totally_ordered_with;
 
+#include <cuda/std/cstddef>
+
 #include "test_macros.h"
 
 TEST_DIAG_SUPPRESS_CLANG("-Wordered-compare-function-pointers")

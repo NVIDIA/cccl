@@ -17,6 +17,8 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "comparison.h"
 #include "test_macros.h"
 

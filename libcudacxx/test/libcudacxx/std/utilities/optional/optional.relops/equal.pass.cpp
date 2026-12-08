@@ -15,7 +15,6 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
-#include "cuda/std/__type_traits/reference_constructs_from_temporary.h"
 #include "test_macros.h"
 
 using cuda::std::optional;
