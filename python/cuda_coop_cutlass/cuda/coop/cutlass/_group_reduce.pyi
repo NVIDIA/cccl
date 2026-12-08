@@ -21,14 +21,9 @@ from cuda.coop.cutlass._typing import (
     ReduceOperator,
     ValidItems,
 )
+from cutlass import Float32, Int32
 
 from ._device_operator import DeviceOperator
-from ._scan_typing import (
-    _CutlassFloat32,
-    _CutlassInt32,
-    _SeedFloat32,
-    _SeedInt32,
-)
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
 from ._typing import (
@@ -41,11 +36,11 @@ from ._typing import (
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
-_IntItemT = TypeVar("_IntItemT", bound=int | np.int32 | _CutlassInt32)
-_FloatItemT = TypeVar("_FloatItemT", bound=float | np.float32 | _CutlassFloat32)
-_IntSeed: TypeAlias = _SeedInt32 | _CutlassInt32 | _ExactScalar[int]
+_IntItemT = TypeVar("_IntItemT", int, np.int32, Int32)
+_FloatItemT = TypeVar("_FloatItemT", float, np.float32, Float32)
+_IntSeed: TypeAlias = np.int32 | Int32 | _ExactScalar[int]
 _FloatSeed: TypeAlias = (
-    _SeedFloat32 | _CutlassFloat32 | _ExactScalar[int] | _ExactScalar[float]
+    np.float32 | Float32 | _ExactScalar[int] | _ExactScalar[float]
 )
 
 _NumpyReduceUfuncName: TypeAlias = Literal[
@@ -68,6 +63,10 @@ class _NumpyReduceUfunc(Protocol):
     @property
     def nout(self) -> Literal[1]: ...
 
+class _NumpyAdd(_NumpyReduceUfunc, Protocol):
+    @property
+    def __name__(self) -> Literal["add"]: ...
+
 # Built-in operator aliases have object-wide types. The compiler validates
 # known callable identities; user callbacks need a DeviceOperator.
 _OperatorReduceAlias: TypeAlias = Callable[[object, object], object]
@@ -75,6 +74,9 @@ _BuiltinReduceOperator: TypeAlias = (
     ReduceOperator | _OperatorReduceAlias | _NumpyReduceUfunc
 )
 _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
+_ThreadSumOperator: TypeAlias = (
+    SumScanOperator | _OperatorReduceAlias | _NumpyAdd
+)
 
 @overload
 def reduce(
@@ -160,7 +162,7 @@ def reduce(
     value: _RegisterPayload,
     /,
     *,
-    binary_op: SumScanOperator | _OperatorReduceAlias | None = None,
+    binary_op: _ThreadSumOperator | None = None,
     initial_value: _IntSeed | _FloatSeed | None = None,
 ) -> Any:
     """Return the sum of the calling thread's items."""
@@ -168,10 +170,10 @@ def reduce(
 @overload
 def reduce(
     group: SingleThreadGroup,
-    value: _IntItemT | ThreadData[_IntItemT],
+    value: _ExactScalar[_IntItemT] | ThreadData[_IntItemT],
     /,
     *,
-    binary_op: SumScanOperator | _OperatorReduceAlias | None = None,
+    binary_op: _ThreadSumOperator | None = None,
     initial_value: _IntSeed | None = None,
 ) -> _IntItemT:
     """Return the sum of the calling thread's items."""
@@ -179,10 +181,10 @@ def reduce(
 @overload
 def reduce(
     group: SingleThreadGroup,
-    value: _FloatItemT | ThreadData[_FloatItemT],
+    value: _ExactScalar[_FloatItemT] | ThreadData[_FloatItemT],
     /,
     *,
-    binary_op: SumScanOperator | _OperatorReduceAlias | None = None,
+    binary_op: _ThreadSumOperator | None = None,
     initial_value: _FloatSeed | None = None,
 ) -> _FloatItemT:
     """Return the sum of the calling thread's items."""
@@ -272,7 +274,7 @@ def sum(
 @overload
 def sum(
     group: SingleThreadGroup,
-    value: _IntItemT | ThreadData[_IntItemT],
+    value: _ExactScalar[_IntItemT] | ThreadData[_IntItemT],
     /,
     *,
     initial_value: _IntSeed | None = None,
@@ -282,7 +284,7 @@ def sum(
 @overload
 def sum(
     group: SingleThreadGroup,
-    value: _FloatItemT | ThreadData[_FloatItemT],
+    value: _ExactScalar[_FloatItemT] | ThreadData[_FloatItemT],
     /,
     *,
     initial_value: _FloatSeed | None = None,

@@ -77,4 +77,5 @@ def check_thread_sums(integer: Int32, floating: Float32) -> None:
     assert_type(
         coop.sum(thread, floating, initial_value=np.float32(1)), Float32
     )
+    assert_type(coop.reduce(thread, floating, binary_op=np.add), Float32)
     assert_type(coop.reduce(thread, values.to_tensor_ssa()), Any)
