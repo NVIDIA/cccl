@@ -496,6 +496,15 @@ TEST_HOST_DEVICE_FUNC void test_special_values_fp64()
   assert(r.hi() == 0.0 && cuda::std::signbit(r.hi()) && r.lo() == 0.0);
   r = cuda::rcbrt(T(nan));
   assert(cuda::std::isnan(r.hi()));
+
+  // A pair that cuda::isnan calls NaN gives NaN: a NaN low limb, under a zero or an infinite
+  // high limb, and two infinities of opposite sign, which a low-accuracy operation can leave.
+  const T nan_pairs[] = {T(0.0, nan), T(inf, nan), T(-inf, nan), T(inf, -inf), T(-inf, inf)};
+  for (const T& x : nan_pairs)
+  {
+    assert(cuda::std::isnan(cuda::cbrt(x).hi()));
+    assert(cuda::std::isnan(cuda::rcbrt(x).hi()));
+  }
 }
 
 int main(int, char**)

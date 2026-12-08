@@ -540,26 +540,27 @@ __internal_fpmp2_cbrt_kernel(const _FpType __x_hi, const _FpType __x_lo, _FpType
 
   if (__absbits == 0u || __absbits >= __inf_bits)
   {
+    // fp64mp2: x_hi + x_lo is a NaN exactly when the pair is one, as cuda::isnan classifies
+    // it: a NaN limb, or two infinities of opposite sign. fp32mp2 keeps the results of its
+    // cbrt kernel, which reads the high limb alone.
+    _FpType __sum   = __x_hi;
+    bool __pair_nan = false;
+    if constexpr (!__fpmp2_is_fp32_v<_FpType>)
+    {
+      __sum      = __x_hi + __x_lo;
+      __pair_nan = ::cuda::__fpmp_internal_isnan(__sum);
+    }
     if constexpr (_Reciprocal)
     {
-      if (__absbits == 0u)
-      {
-        *__res_hi = ::cuda::std::bit_cast<_FpType>(__signbit | __inf_bits);
-      }
-      else if (__absbits == __inf_bits)
-      {
-        *__res_hi = ::cuda::std::bit_cast<_FpType>(__signbit);
-      }
-      else
-      {
-        *__res_hi = __x_hi; // NaN
-      }
+      *__res_hi = (__pair_nan || __absbits > __inf_bits)
+                  ? __sum
+                  : ::cuda::std::bit_cast<_FpType>(__signbit | (__absbits == 0u ? __inf_bits : _Up(0)));
       *__res_lo = _FpType(0);
     }
     else
     {
-      *__res_hi = __x_hi;
-      *__res_lo = (__absbits >= __inf_bits) ? _FpType(0) : __x_lo;
+      *__res_hi = __pair_nan ? __sum : __x_hi;
+      *__res_lo = (__pair_nan || __absbits >= __inf_bits) ? _FpType(0) : __x_lo;
     }
     return;
   }
