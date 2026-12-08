@@ -807,7 +807,7 @@ def test_public_annotations_evaluate():
 
 
 def test_primitive_annotations_accept_only_nominal_cute_register_forms():
-    from typing import get_args, get_type_hints
+    from typing import get_args, get_origin, get_type_hints
 
     from cutlass import Vector
 
@@ -818,6 +818,12 @@ def test_primitive_annotations_accept_only_nominal_cute_register_forms():
         (coop.merge_sort_keys, "keys"),
     ):
         hints = get_args(get_type_hints(func)[parameter])
-        register_classes = tuple(arg for arg in hints if isinstance(arg, type))
+        # Python 3.10 reports the alias ThreadData[T] as a class. Only a
+        # plain class has no origin.
+        register_classes = tuple(
+            arg
+            for arg in hints
+            if isinstance(arg, type) and get_origin(arg) is None
+        )
         assert set(register_classes) == {cute.Tensor, cute.TensorSSA}
         assert not issubclass(Vector, register_classes)
