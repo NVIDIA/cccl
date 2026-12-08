@@ -19,13 +19,16 @@
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/bloom_filter.cuh>
+#include <cuda/experimental/__cuco/bloom_filter_modes.cuh>
 #include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 
 #include <testing.cuh>

@@ -45,7 +45,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if _CCCL_HAS_THREAD_API(PTHREAD)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr timespec __cccl_to_timespec(const ::cuda::std::chrono::nanoseconds& __ns)
 {
-  constexpr auto __ts_sec_max = numeric_limits<time_t>::max();
+  constexpr auto __ts_sec_max = (numeric_limits<time_t>::max)();
 
   timespec __ts{};
   const auto __s = ::cuda::std::chrono::duration_cast<chrono::seconds>(__ns);
@@ -86,7 +86,7 @@ _CCCL_DEVICE_API inline void __cccl_thread_sleep_for_device(::cuda::std::chrono:
 #  if _CCCL_HAS_THREAD_API(CUDA)
   NV_IF_TARGET(NV_PROVIDES_SM_70, ({
                  auto const __step = __ns.count();
-                 _CCCL_ASSERT(__step < numeric_limits<unsigned>::max(), "invalid nanoseconds count");
+                 _CCCL_ASSERT(__step < (numeric_limits<unsigned>::max)(), "invalid nanoseconds count");
                  ::__nanosleep((unsigned) __step);
                }))
 #  elif _CCCL_CUDA_COMPILER(NVHPC)

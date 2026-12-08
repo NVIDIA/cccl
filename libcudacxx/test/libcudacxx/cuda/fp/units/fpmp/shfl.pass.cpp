@@ -25,11 +25,11 @@
 // Host-side launch machinery, which NVRTC's device-only translation unit has no use for and
 // cannot parse; the launch below is preprocessed out there along with the rest of the host
 // branch.
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cuda/devices>
 #  include <cuda/launch>
 #  include <cuda/stream>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include "test_macros.h"
 

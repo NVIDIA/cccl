@@ -18,9 +18,9 @@
 #include "cuda/std/__type_traits/underlying_type.h"
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <cstdint>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <class T, class U>
 TEST_FUNC constexpr void test()
@@ -34,6 +34,7 @@ TEST_FUNC constexpr void test()
   assert(cuda::round_up(T(0), U(1)) == CommonType(0));
   assert(cuda::round_up(T(1), U(1)) == CommonType(1));
   assert(cuda::round_up(T(45), U(32)) == CommonType(64));
+  assert(cuda::round_up(T(64), U(32)) == CommonType(64));
   // ensure that we are resilient against overflow
   assert(cuda::round_up(maxv, U(1)) == maxv);
   assert(cuda::round_up(maxv, maxv) == maxv);
@@ -117,7 +118,7 @@ TEST_FUNC constexpr void test()
   test_enum<Enum1, T>();
   test_enum<Enum2, T>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // cstdint types:
   test<T, std::size_t>();
   test<T, std::ptrdiff_t>();
@@ -133,7 +134,7 @@ TEST_FUNC constexpr void test()
   test<T, std::uint16_t>();
   test<T, std::uint32_t>();
   test<T, std::uint64_t>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_INT128()
   test<T, __int128_t>();
@@ -141,8 +142,25 @@ TEST_FUNC constexpr void test()
 #endif // _CCCL_HAS_INT128()
 }
 
+// The largest multiple of 3 is the maximum of an unsigned type, so rounding up to it from just below must not overflow
+// in an intermediate step, e.g. by computing a + b - 1.
+template <class T>
+TEST_FUNC constexpr void test_round_up_to_max()
+{
+  constexpr auto maxv = cuda::std::numeric_limits<T>::max();
+  static_assert(maxv % T(3) == T(0));
+  assert(cuda::round_up(T(maxv - 1), T(3)) == maxv);
+  assert(cuda::round_up(T(maxv - 2), T(3)) == maxv);
+  assert(cuda::round_up(maxv, T(3)) == maxv);
+}
+
 TEST_FUNC constexpr bool test()
 {
+  constexpr auto last_multiple = cuda::std::numeric_limits<unsigned>::max() - 15u;
+  assert(cuda::round_up(0u, 16) == 0u);
+  assert(cuda::round_up(last_multiple - 1, 16) == last_multiple);
+  assert(cuda::round_up(last_multiple, 16) == last_multiple);
+
   // Builtin integer types:
   test<char>();
   test<signed char>();
@@ -160,7 +178,7 @@ TEST_FUNC constexpr bool test()
   test<long long>();
   test<unsigned long long>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // cstdint types:
   test<std::size_t>();
   test<std::ptrdiff_t>();
@@ -176,12 +194,16 @@ TEST_FUNC constexpr bool test()
   test<std::uint16_t>();
   test<std::uint32_t>();
   test<std::uint64_t>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_INT128()
   test<__int128_t>();
   test<__uint128_t>();
 #endif // _CCCL_HAS_INT128()
+
+  test_round_up_to_max<unsigned int>();
+  test_round_up_to_max<unsigned long>();
+  test_round_up_to_max<unsigned long long>();
 
   return true;
 }

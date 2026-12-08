@@ -168,12 +168,12 @@ template <typename _Int, typename _Fp>
   if constexpr (numeric_limits<_Int>::digits >= numeric_limits<_Fp>::max_exponent)
   {
     constexpr auto __low = is_signed_v<_Int> ? numeric_limits<_Fp>::lowest() : _Fp{0};
-    return ::cuda::in_range(__value, __low, numeric_limits<_Fp>::max());
+    return ::cuda::in_range(__value, __low, (numeric_limits<_Fp>::max)());
   }
   else // The target integer range is smaller than floating-point range
   {
     // find the smallest floating-point value that is not representable by the integer type
-    constexpr auto __upper_bound = ::cuda::ceil_div(numeric_limits<_Int>::max(), 2) * _Fp{2};
+    constexpr auto __upper_bound = ::cuda::ceil_div((numeric_limits<_Int>::max)(), 2) * _Fp{2};
     constexpr auto __low         = is_signed_v<_Int> ? -__upper_bound : _Fp{0};
     return __value >= __low && __value < __upper_bound;
   }
