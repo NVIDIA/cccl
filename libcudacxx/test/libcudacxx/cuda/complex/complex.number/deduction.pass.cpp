@@ -17,6 +17,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #if _CCCL_HOSTED()
 #  include <complex>
@@ -63,7 +64,6 @@ TEST_FUNC void test_deduction()
 #endif // _CCCL_HOSTED()
 
   // 6. Test cuda::complex(tuple-like)
-#if _CCCL_STD_VER >= 2020
   {
     T value{};
 
@@ -73,10 +73,10 @@ TEST_FUNC void test_deduction()
     [[maybe_unused]] cuda::complex c2{cuda::std::tuple<const T, T&>{value, value}};
     static_assert(cuda::std::is_same_v<T, typename decltype(c2)::value_type>);
 
-    [[maybe_unused]] cuda::complex c3{cuda::std::tuple<const T&, T&&>{value, T{value}}};
+    // The rvalue reference binds to value, MSVC rejects binding it to a temporary in C++17
+    [[maybe_unused]] cuda::complex c3{cuda::std::tuple<const T&, T&&>{value, cuda::std::move(value)}};
     static_assert(cuda::std::is_same_v<T, typename decltype(c3)::value_type>);
   }
-#endif // _CCCL_STD_VER >= 2020
 }
 
 TEST_FUNC void test()

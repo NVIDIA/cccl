@@ -21,7 +21,7 @@
 #  include <new>
 #endif // TEST_CUDA_COMPILER(CLANG)
 
-#if _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVRTC)
 #  define LAMBDA [=]
 #else
 #  define LAMBDA [=] TEST_HOST_DEVICE_FUNC
