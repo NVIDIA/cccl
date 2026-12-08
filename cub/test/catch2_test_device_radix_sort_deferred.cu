@@ -748,7 +748,7 @@ CUB_TEST("DeviceRadixSort environment overloads accept immediate and constant co
          CUB_SMALL)
 {
   using key_t             = std::uint32_t;
-  constexpr int num_items = 3 * tile_items + 5;
+  constexpr int num_items = (3 * tile_items) + 5;
 
   c2h::device_vector<key_t> in_keys(num_items, thrust::no_init);
   c2h::device_vector<key_t> out_keys(num_items, thrust::no_init);
@@ -758,14 +758,15 @@ CUB_TEST("DeviceRadixSort environment overloads accept immediate and constant co
   const auto env   = cuda::execution::tune(small_tile_policy_selector<key_t>{});
   const auto check = [&](auto count_arg) {
     thrust::fill(c2h::device_policy, out_keys.begin(), out_keys.end(), key_t{42});
-    REQUIRE(cudaSuccess
-            == cub::DeviceRadixSort::SortKeys(
-              thrust::raw_pointer_cast(in_keys.data()),
-              thrust::raw_pointer_cast(out_keys.data()),
-              count_arg,
-              begin_bit<key_t>(),
-              end_bit<key_t>(),
-              env));
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortKeys(
+        thrust::raw_pointer_cast(in_keys.data()),
+        thrust::raw_pointer_cast(out_keys.data()),
+        count_arg,
+        begin_bit<key_t>(),
+        end_bit<key_t>(),
+        env));
     REQUIRE(ref_keys == out_keys);
   };
   check(cuda::args::immediate{num_items});

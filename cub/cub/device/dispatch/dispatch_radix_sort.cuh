@@ -2149,8 +2149,8 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 #else // _CCCL_COMPILER(GCC, <, 10)
     if CUB_DETAIL_CONSTEXPR_ISH (policy.algorithm == RadixSortAlgorithm::onesweep)
     {
-      CUB_DETAIL_STATIC_ISH_ASSERT(policy.onesweep.min_blocks_per_sm >= 0,
-                                   "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
+      CUB_DETAIL_STATIC_ISH_ASSERT(
+        policy.onesweep.min_blocks_per_sm >= 0, "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
       return invoke_onesweep(policy);
     }
 #endif // _CCCL_COMPILER(GCC, <, 10)
