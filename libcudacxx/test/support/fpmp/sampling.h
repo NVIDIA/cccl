@@ -18,7 +18,8 @@
 //   - the type and level tags of a cell (fp32mp2 / fp64mp2 x low / mid / high) and pair_t,
 //   - the generator of random normalized pairs (a float pair's head and tail span at most
 //     53 bits, a double pair's at most 111, so the pair is exactly a double or a binary128
-//     and the reference sees the same argument), and a census of the signs it draws,
+//     and the reference sees the same argument; a double pair measured against double is its
+//     head alone, for the same reason), and a census of the signs it draws,
 //   - the reference type of a cell, ref_t<Op, T>: double for a float pair, 2^-5 finer than
 //     its u^2; for a double pair binary128 where the sweep has it (FPMP_SWEEP_FP128_REFERENCE,
 //     the functions of ref_math.h) and the library computes the function in extended
@@ -174,13 +175,14 @@ inline constexpr bool has_float_limbs = cuda::std::is_same_v<limb_t<T>, float>;
 // ---- the reference of a cell --------------------------------------------------------------
 // ref_t<Op, T>: double for a float pair; binary128 for a double pair where the sweep has it
 // (FPMP_SWEEP_FP128_REFERENCE, on by default where the device runs binary128 and the host
-// compiler can spell it) and the library
-// computes the operation in extended precision (fp64mp2_extended<Op>); double otherwise. An
-// fp64mp2 function the library computes in double, at the pair rounded to a double, is checked
-// against the double library at that same argument: against binary128 its error near a zero of
-// the function would be the argument's rounding, unbounded and not the function's. A cell's
-// error in u^2 means something (u2_meaningful) when its reference resolves its u^2: always for
-// a float pair, for a double pair against binary128. The binary128 cells sample less.
+// compiler can spell it) and the library computes the operation in extended precision
+// (fp64mp2_extended<Op>); double otherwise. An fp64mp2 function the library computes in
+// double, at the pair rounded to a double, is checked against the double library at that same
+// argument: against binary128 its error near a zero of the function would be the argument's
+// rounding, unbounded and not the function's. For the same reason a double pair measured
+// against double is sampled as its head alone (random_argument below). A cell's error in u^2
+// means something (u2_meaningful) when its reference resolves its u^2: always for a float
+// pair, for a double pair against binary128. The binary128 cells sample less.
 #if FPMP_SWEEP_FP128_REFERENCE
 template <class Op, class T>
 using ref_t = cuda::std::conditional_t<has_float_limbs<T> || !fp64mp2_extended<Op>, double, ref::quad>;
@@ -328,6 +330,27 @@ template <class T>
   }
 }
 
+// The argument of a cell. A double pair measured against double is its head alone, exactly a
+// double: the reference then sees the same argument, as it does for a float pair and for a
+// double pair against binary128. With a tail the reference would round the argument, and a
+// pair algorithm that uses the tail would differ from it by the function's condition number
+// times 2^-53: 4e-15 for exp at 64, 1e-7 for sin and cos next to a zero at 1e4, an error that
+// is the reference's. The generator draws the tail all the same, so that the heads are the
+// ones of the binary128 sweep.
+template <class Op, class T>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T random_argument(uint32_t& s, const input_range& r)
+{
+  const T x = random_pair<T>(s, r);
+  if constexpr (has_float_limbs<T> || reference_binary128<Op, T>)
+  {
+    return x;
+  }
+  else
+  {
+    return T(x.hi(), 0.0);
+  }
+}
+
 // ---- the operation, by arity ---------------------------------------------------------------
 // the reference expression of the catalogue on the reference type R
 template <class Op, class R>
@@ -403,9 +426,9 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
     return;
   }
   uint32_t s        = sample_seed(i);
-  const T a         = random_pair<T>(s, Op::in0());
-  const T b         = random_pair<T>(s, Op::in1());
-  const T c         = random_pair<T>(s, Op::in2());
+  const T a         = random_argument<Op, T>(s, Op::in0());
+  const T b         = random_argument<Op, T>(s, Op::in1());
+  const T c         = random_argument<Op, T>(s, Op::in2());
   const T r         = eval<Op, T>(a, b, c);
   const R reference = eval_ref<Op, R>(wide<R>(a), wide<R>(b), wide<R>(c));
   const R result    = wide<R>(r);

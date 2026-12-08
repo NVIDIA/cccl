@@ -313,15 +313,16 @@ using ops_special  = type_list<op_erf, op_erfc, op_erfcx, op_erfinv, op_erfcinv,
 using ops_rounding = type_list<op_floor, op_ceil, op_round, op_trunc, op_rint, op_nearbyint, op_fmod, op_remainder>;
 
 // ---- the precision of the fp64mp2 implementation in this build ----------------------------
-// The library has pair algorithms for the fp64mp2 arithmetic, the roots, hypot and the rounding
-// functions, which keep their extended precision on every device. Its other fp64mp2 math
-// functions (the exponentials, logarithms, powers, cube roots, trigonometric, hyperbolic and
-// inverse functions, fmod and remainder) compute in binary128 only where the device has it
-// (every targeted architecture compute capability 10.0 or later, or _CCCL_FPMP_FP128_DEVICE_OPS=1
-// on a toolchain that provides it earlier; CCCL_FPMP_FP128_MATH_FALLBACK forces either way) and
-// the build opts into CUDA's binary128 intrinsics (_CCCL_FPMP_CUDA_FP128_INTRINSICS); everywhere
-// else they go through double. atan2, rcbrt, sinpi and cospi go through double on every path
-// (CUDA's binary128 set has none of them), and so do erfcx, erfinv, erfcinv, normcdfinv and
+// The library has pair algorithms for the fp64mp2 arithmetic, the roots, hypot, the exponentials
+// and logarithms, sin, cos, tan, the inverse trigonometric functions and the rounding functions,
+// which keep their extended precision on every device. Its other fp64mp2 math functions (pow,
+// cbrt, the hyperbolic functions and their inverses, fmod and remainder) compute in binary128
+// only where the device has it (every targeted architecture compute capability 10.0 or later,
+// or _CCCL_FPMP_FP128_DEVICE_OPS=1 on a toolchain that provides it earlier;
+// CCCL_FPMP_FP128_MATH_FALLBACK forces either way) and the build opts into CUDA's binary128
+// intrinsics (_CCCL_FPMP_CUDA_FP128_INTRINSICS); everywhere else they go through double. rcbrt,
+// sinpi and cospi go through double on every path (CUDA's binary128 set has none of them and
+// the library no pair algorithm), and so do erfcx, erfinv, erfcinv, normcdfinv and
 // boys_f0, whose fp64mp2 bodies are the double library and nothing else. erf, erfc and normcdf
 // are the three with a binary128 body, which the library compiles only with
 // _CCCL_FPMP_FP128_QUAD_ERF, off until CUDA has binary128 erf; until then they go through
@@ -341,26 +342,41 @@ inline constexpr bool in_list = false;
 template <class Op, class... Ops>
 inline constexpr bool in_list<Op, type_list<Ops...>> = (cuda::std::is_same_v<Op, Ops> || ...);
 
-using ops_fp64mp2_pair =
-  type_list<op_add,
-            op_sub,
-            op_mul,
-            op_div,
-            op_fma,
-            op_sqrt,
-            op_rsqrt,
-            op_hypot,
-            op_rhypot,
-            op_floor,
-            op_ceil,
-            op_round,
-            op_trunc,
-            op_rint,
-            op_nearbyint>;
+using ops_fp64mp2_pair = type_list<
+  op_add,
+  op_sub,
+  op_mul,
+  op_div,
+  op_fma,
+  op_sqrt,
+  op_rsqrt,
+  op_hypot,
+  op_rhypot,
+  op_exp,
+  op_exp2,
+  op_exp10,
+  op_expm1,
+  op_log,
+  op_log2,
+  op_log10,
+  op_log1p,
+  op_sin,
+  op_cos,
+  op_tan,
+  op_asin,
+  op_acos,
+  op_atan,
+  op_atan2,
+  op_floor,
+  op_ceil,
+  op_round,
+  op_trunc,
+  op_rint,
+  op_nearbyint>;
 
 // through double on every path
 using ops_fp64mp2_binary64 =
-  type_list<op_atan2, op_rcbrt, op_sinpi, op_cospi, op_erfcx, op_erfinv, op_erfcinv, op_normcdfinv, op_boys_f0>;
+  type_list<op_rcbrt, op_sinpi, op_cospi, op_erfcx, op_erfinv, op_erfcinv, op_normcdfinv, op_boys_f0>;
 
 // in binary128 only with _CCCL_FPMP_FP128_QUAD_ERF, through double without it
 using ops_fp64mp2_quad_erf = type_list<op_erf, op_erfc, op_normcdf>;
