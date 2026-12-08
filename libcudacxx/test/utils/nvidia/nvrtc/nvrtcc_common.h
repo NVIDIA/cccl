@@ -105,6 +105,7 @@ struct RunConfig
 {
   int threadCount = 1;
   int shmemSize   = 0;
+  int clusterSize = 1;
 };
 
 static RunConfig parse_run_config(const std::string& input)
@@ -112,6 +113,7 @@ static RunConfig parse_run_config(const std::string& input)
   return RunConfig{
     parse_int_assignment(input, "cuda_thread_count", 1),
     parse_int_assignment(input, "cuda_block_shmem_size", 0),
+    parse_int_assignment(input, "cuda_cluster_size", 1),
   };
 }
 
