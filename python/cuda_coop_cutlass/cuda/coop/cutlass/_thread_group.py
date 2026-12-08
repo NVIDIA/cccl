@@ -79,7 +79,7 @@ rest take a block only:
      - ``cub::BlockRunLengthDecode``
      -
 
-These rules hold for every primitive:
+These rules hold for block and warp primitives:
 
 * Every thread of the group makes the call, including the threads that do
   not use its result. A warp call involves that warp only, so another warp
@@ -104,9 +104,9 @@ These rules hold for every primitive:
 
 ``this_thread()``, ``this_cluster()`` and ``this_grid()`` name the other
 levels of a launch, and ``this_block().group_by(n)`` names ``n`` whole warps.
-No primitive takes these four. Like every group, they answer queries, which
-tell a thread where it is. Here a block, a warp and a group of lanes answer
-them:
+Pass ``this_thread()`` to :func:`~cuda.coop.cutlass.sum` to add the items
+one thread holds. All groups answer queries that tell a thread where it is.
+Here a block, a warp and a group of lanes answer them:
 
 `Full example and test on GitHub
 <https://github.com/NVIDIA/cccl/blob/6f19aae6219ec490a0a6a203d1f51947df25bc32/python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py>`__
@@ -428,7 +428,7 @@ def this_warp() -> ThreadGroup:
 
 
 def this_thread() -> ThreadGroup:
-    """Return the calling thread as a group of one, for queries."""
+    """Return the calling thread as a group of one for sums and queries."""
     return make_thread_group(
         "thread", group_type=ThreadGroup, scope="cuda.coop.cutlass"
     )

@@ -5,9 +5,9 @@
 """Emit CuTe extern calls for CUB reduction plans.
 
 Requests bind generated definitions to plan identities and extern signatures.
-Results are defined only at group rank zero. Finalization compiles the
-queued C++ definitions and resolves their shared-memory layouts before
-materializing the deferred scratch operands.
+Block and warp reductions return a result at group rank zero. Thread sums
+use only the caller's registers. Finalization compiles the queued C++
+definitions and resolves any shared-memory layouts.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from cuda.coop.cutlass._planning import (
 )
 from cuda.coop.cutlass._planning.block import BlockReduceAlgorithm
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
-from cutlass.base_dsl.typing import Int32, Uint32
+from cutlass.base_dsl.typing import Float32, Int32, Uint32
 from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
@@ -56,6 +56,7 @@ _provider_state = _state
 _provider_types = _types
 
 _ROOT_SCOPE = "cuda.coop.cutlass"
+_THREAD_SUM_TYPES = frozenset({Int32, Float32})
 
 
 def _make_group_reduce_plan(
@@ -560,13 +561,116 @@ def _register_renderer() -> None:
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class _ThreadSumRequest:
+    """Specialize the scalar ABI of a whole-fragment CUB ThreadReduce."""
+
+    value_type: type
+    items_per_thread: int
+    seeded: bool
+    kind = "cub_thread_sum"
+    requires_convergence = False
+
+    @property
+    def symbol_name(self) -> str:
+        token = TYPE_SPECIFICATIONS[self.value_type].token
+        suffix = "_seeded" if self.seeded else ""
+        return (
+            f"cuda_coop_cutlass_thread_sum_{token}_x{self.items_per_thread}"
+            f"{suffix}"
+        )
+
+
+def _render_thread_sum(request: _ThreadSumRequest) -> list[str]:
+    dtype = TYPE_SPECIFICATIONS[request.value_type].cpp_type
+    items = [f"item{i}" for i in range(request.items_per_thread)]
+    params = [f"{dtype} {item}" for item in items]
+    arguments = ["items", "::cuda::std::plus<>{}"]
+    if request.seeded:
+        params.append(f"{dtype} initial_value")
+        arguments.append("initial_value")
+    return [
+        f"{dtype} {request.symbol_name}({', '.join(params)}) {{",
+        f"  {dtype} items[] = {{{', '.join(items)}}};",
+        f"  return ::cub::ThreadReduce({', '.join(arguments)});",
+        "}",
+    ]
+
+
 _register_renderer()
+
+_provider_rendering.register_bundle_renderer(
+    _ThreadSumRequest.kind,
+    render=_render_thread_sum,
+    include_lines=(
+        "#include <cuda/std/functional>",
+        "#include <cub/thread/thread_reduce.cuh>",
+    ),
+    cccl_headers=(
+        (
+            "#include <cub/thread/thread_reduce.cuh>",
+            "cub/thread/thread_reduce.cuh",
+        ),
+    ),
+)
 
 _resolve_type = _provider_types.make_provider_type_resolver(
     scope=_ROOT_SCOPE,
     root_scope=_ROOT_SCOPE,
     namespace="thread_group",
 )
+
+
+def _reduce_values(value, *, allowed, feature):
+    if isinstance(value, ThreadData):
+        return _provider_types.resolve_thread_data_value_type(
+            value,
+            allowed=allowed,
+            feature=feature,
+            scope=_ROOT_SCOPE,
+            resolve_type=_resolve_type,
+        )
+    return _resolve_type(value, allowed=allowed, feature=feature), (value,)
+
+
+def provider_thread_sum(value, *, initial_value=None):
+    """Emit a register-only CUB sum with an optional per-thread seed."""
+    value_type, values = _reduce_values(
+        value, allowed=_THREAD_SUM_TYPES, feature="thread sum"
+    )
+    args = [
+        _provider_types.as_provider_scalar(item, value_type, name="sum value")
+        for item in values
+    ]
+    if initial_value is not None:
+        if (
+            type(initial_value) not in (int, float)
+            and _provider_types.canonical_dsl_type(initial_value)
+            is not value_type
+        ):
+            raise TypeError(
+                f"{_ROOT_SCOPE}.sum initial_value dtype must match value dtype"
+            )
+        args.append(
+            _provider_types.as_provider_scalar(
+                initial_value, value_type, name="sum initial_value"
+            )
+        )
+    request = _ThreadSumRequest(
+        value_type, len(values), initial_value is not None
+    )
+    snapshot = _provider_state.snapshot_active_session_state()
+    try:
+        _provider_state.register_request(request)
+        result = ffi(
+            name=request.symbol_name,
+            params_types=[value_type] * len(args),
+            return_type=value_type,
+        )(*args)
+        return value_type(result)
+    except BaseException:
+        _provider_state.restore_active_session_state(snapshot)
+        raise
 
 
 def provider_reduce(
@@ -654,35 +758,21 @@ def provider_reduce(
             _provider_state.restore_active_session_state(snapshot)
             raise
 
-    if isinstance(value, ThreadData):
-        value_type, values = _provider_types.resolve_thread_data_value_type(
-            value,
-            allowed=ALL_PROVIDER_TYPES,
-            feature="reduce",
-            scope=_ROOT_SCOPE,
-            resolve_type=_resolve_type,
-        )
-        validate_operator_dtype(op, value_type)
-        return materialize(
-            value_type=value_type,
-            value_kind=ReduceValueKind.ARRAY,
-            values=tuple(values),
-        )
-
-    value_type = _resolve_type(
-        value,
-        allowed=ALL_PROVIDER_TYPES,
-        feature="reduce",
+    value_type, values = _reduce_values(
+        value, allowed=ALL_PROVIDER_TYPES, feature="reduce"
     )
     validate_operator_dtype(op, value_type)
     return materialize(
         value_type=value_type,
-        value_kind=ReduceValueKind.SCALAR,
-        values=(value,),
+        value_kind=ReduceValueKind.ARRAY
+        if isinstance(value, ThreadData)
+        else ReduceValueKind.SCALAR,
+        values=values,
     )
 
 
 __all__ = [
     "_CubReduceRequest",
     "provider_reduce",
+    "provider_thread_sum",
 ]

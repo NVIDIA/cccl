@@ -221,6 +221,7 @@ __all__ = [
     "_NumericT",
 ]
 
+SingleThreadGroup: TypeAlias = ThreadGroup[Literal["thread"]]
 MemoryGroup: TypeAlias = ThreadGroup[
     Literal["warp", "threads_within_warp", "block"]
 ]

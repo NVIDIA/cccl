@@ -118,7 +118,7 @@
       <rect x="22.0" y="1486.5" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
       <text x="31.0" y="1502.0" font-size="10.5px" font-weight="bold" fill="#526577">Convergence rewrite</text>
       <text x="31.0" y="1517.0" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
-      <text x="31.0" y="1532.5" font-size="11.5px" font-weight="normal" fill="#33475b">Replace provider func.func / func.call</text>
+      <text x="31.0" y="1532.5" font-size="11.5px" font-weight="normal" fill="#33475b">Replace group func.func / func.call</text>
       <text x="31.0" y="1548.0" font-size="11.5px" font-weight="normal" fill="#33475b">with convergent llvm.call.</text>
       <rect x="22.0" y="1570.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
       <text x="31.0" y="1585.5" font-size="10.5px" font-weight="bold" fill="#526577">Provider link inputs</text>

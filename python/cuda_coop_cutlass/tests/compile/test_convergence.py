@@ -24,7 +24,8 @@ def test_provider_calls_retain_convergence_semantics():
         output = cute.make_tensor(memory, cute.make_layout(2))
         if rank == 0:
             output[1] = 7
-        total = coop.sum(block, rank)
+        subtotal = coop.sum(coop.this_thread(), rank, initial_value=rank)
+        total = coop.sum(block, subtotal)
         block.sync()
         if rank == 0:
             output[0] = total
@@ -35,18 +36,26 @@ def test_provider_calls_retain_convergence_semantics():
 
     calls = []
     declarations = []
+    thread_calls = []
+    thread_declarations = []
 
     def inspect(dsl, module, name):
         def visit(operation):
             if operation.name in {"func.call", "llvm.call"}:
                 symbol = operation.attributes["callee"].value
-                if symbol.startswith("cuda_coop_cutlass_"):
+                if symbol.startswith("cuda_coop_cutlass_thread_sum_"):
+                    assert "convergent" not in operation.attributes
+                    thread_calls.append(symbol)
+                elif symbol.startswith("cuda_coop_cutlass_"):
                     assert operation.name == "llvm.call"
                     assert "convergent" in operation.attributes
                     calls.append(symbol)
             elif operation.name in {"func.func", "llvm.func"}:
                 symbol = operation.attributes["sym_name"].value
-                if symbol.startswith("cuda_coop_cutlass_"):
+                if symbol.startswith("cuda_coop_cutlass_thread_sum_"):
+                    assert "convergent" not in operation.attributes
+                    thread_declarations.append(symbol)
+                elif symbol.startswith("cuda_coop_cutlass_"):
                     assert operation.name == "llvm.func"
                     assert "convergent" in operation.attributes
                     declarations.append(symbol)
@@ -60,5 +69,7 @@ def test_provider_calls_retain_convergence_semantics():
     cute.compile[(GPUArch("sm_80"),)](
         launch, pointer, trace_finalize_hooks=inspect
     )
+    assert len(thread_calls) == 1
+    assert thread_calls == thread_declarations
     assert len(calls) == 3
     assert set(calls) == set(declarations)

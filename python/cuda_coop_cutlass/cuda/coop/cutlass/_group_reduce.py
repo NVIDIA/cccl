@@ -7,7 +7,7 @@
 Each thread passes one scalar or a payload, and every item of every payload
 goes into the result. The thread with rank 0 in the group receives it: the
 first thread of a block, lane 0 of a warp, and the first lane of each group
-of lanes.
+of lanes. With ``this_thread()``, each calling thread sums its own items.
 
 .. figure:: visualizations/reduce.svg
    :alt: Eight threads hold the values 1 to 16, two each. Each thread adds
@@ -21,8 +21,7 @@ of lanes.
    holds that result.
 
 ``reduce`` takes the operator as ``binary_op``, and ``sum`` is ``reduce``
-with addition. There are seven built-in operators. Each has a name, other
-names that mean the same, and functions that select it:
+with addition. The table lists the seven built-in block and warp operators.
 
 .. list-table::
    :header-rows: 1
@@ -62,8 +61,11 @@ Both functions take these controls:
    * - Control
      - Groups
      - What it does
+   * - ``initial_value``
+     - Individual threads
+     - Includes the calling thread's seed once in its sum.
    * - ``valid_items``
-     - All
+     - Blocks and warps
      - Reduces the scalars of the first ``valid_items`` threads of the
        group.
    * - ``algorithm``
@@ -111,7 +113,7 @@ from ._thread_data import (
     _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup, _RegisterPayload
+from ._typing import BlockGroup, SingleThreadGroup, WarpGroup, _RegisterPayload
 from ._validation import _validate_temp_storage
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -169,7 +171,7 @@ def _normalize_algorithm(algorithm):
 
 
 def reduce(
-    group: BlockGroup | WarpGroup,
+    group: SingleThreadGroup | BlockGroup | WarpGroup,
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
@@ -177,6 +179,7 @@ def reduce(
     | DeviceOperator
     | Callable[[object, object], object]
     | None = None,
+    initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -190,10 +193,15 @@ def reduce(
     Parameters
     ----------
     group : ThreadGroup
-        ``this_block()``, ``this_warp()``, or ``this_warp().group_by(n)``
-        with ``n`` of 1, 2, 4, 8, 16 or 32, or from 17 to 31. Every thread
-        of the group makes the call, on every trip of a loop that contains
-        it. A warp group needs a block whose size is a multiple of 32.
+        With ``this_thread()``, each caller sums its own ``Int32`` or
+        ``Float32`` items. A thread may call it inside a branch and in a
+        partial warp. It uses registers and requires no synchronization.
+
+        For a collective, pass ``this_block()``, ``this_warp()``, or
+        ``this_warp().group_by(n)`` with ``n`` of 1, 2, 4, 8, 16 or 32,
+        or from 17 to 31. Every thread of the group makes the call on
+        every trip of a loop that contains it. A warp group needs a block
+        whose size is a multiple of 32.
 
         A group of 17 to 31 lanes is lanes 0 to ``n - 1`` of each warp.
         Make it with ``group_by(n, exhaustive=False)`` and put the call
@@ -220,9 +228,15 @@ def reduce(
         associative function on the element type of ``value``. Any other
         function is rejected when the kernel is compiled, Python's ``min``
         and ``max`` included: write ``"min"`` and ``"max"``.
+    initial_value : scalar, optional
+        For ``this_thread()``. Include this seed once in the sum. A typed
+        seed has the same dtype as the items. Each thread may supply a
+        different value. A single item with the seed omitted returns that
+        item.
     valid_items : int or CuTe integer, optional
-        The number of threads whose values go into the result, counted from
-        rank 0. It is from one to the group's size and the same in every
+        For blocks and warps. The number of threads whose values go into
+        the result, counted from rank 0. It is from one to the group's
+        size and the same in every
         thread. ``valid_items`` needs a scalar from each thread, so pass
         ``values[0]`` for a payload of one item. Every thread still makes
         the call. A Python count out of range is rejected when the kernel
@@ -248,10 +262,12 @@ def reduce(
     Returns
     -------
     CuTe scalar
-        The result, in the element type of ``value``. Only the thread with
+        With ``this_thread()``, every caller holds its own sum. For a
+        block or warp, only the thread with
         rank 0 in the group holds it: the first thread of a block, lane 0
         of a warp, the first lane of each group of lanes. The value in
-        every other thread is undefined. The input keeps its values.
+        every other thread is undefined. The result has the element type
+        of ``value``, and the input keeps its values.
 
     Notes
     -----
@@ -301,10 +317,14 @@ def reduce(
 
     if not isinstance(group, ThreadGroup):
         raise TypeError(f"{_SCOPE}.reduce group must be a ThreadGroup")
-    if group.kind not in {"block", "warp", "threads_within_warp"}:
+    if group.kind not in {"thread", "block", "warp", "threads_within_warp"}:
         raise NotImplementedError(
-            f"{_SCOPE}.reduce requires a block, physical warp, "
+            f"{_SCOPE}.reduce requires a thread, block, physical warp, "
             "or logical warp group"
+        )
+    if initial_value is not None and group.kind != "thread":
+        raise ValueError(
+            f"{_SCOPE}.reduce initial_value requires this_thread()"
         )
     if temp_storage is not None:
         if group.kind != "block":
@@ -319,6 +339,20 @@ def reduce(
     value = _as_payload(
         value, primitive="reduce", name="value", allow_scalar=True
     )
+    if group.kind == "thread":
+        if op != "sum":
+            raise NotImplementedError(
+                f"{_SCOPE}.reduce this_thread() supports only sum"
+            )
+        if valid_items is not None or algorithm is not None:
+            raise ValueError(
+                f"{_SCOPE}.reduce this_thread() does not accept "
+                "valid_items or algorithm"
+            )
+        from ._lowering._reduce import provider_thread_sum
+
+        return provider_thread_sum(value, initial_value=initial_value)
+
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
         group, feature="reduce", exact_block_dim=launch.exact_block_dim
@@ -338,10 +372,11 @@ def reduce(
 
 
 def sum(
-    group: BlockGroup | WarpGroup,
+    group: SingleThreadGroup | BlockGroup | WarpGroup,
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
+    initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -354,8 +389,8 @@ def sum(
     Returns
     -------
     CuTe scalar
-        The sum, in the element type of ``value``. Only the thread with
-        rank 0 in the group holds it. The input keeps its values.
+        The sum, in the element type of ``value``. Each caller holds its
+        own thread sum. Rank 0 holds a block or warp sum.
 
     See Also
     --------
@@ -364,6 +399,19 @@ def sum(
 
     Examples
     --------
+    Sum each thread's items with its own seed, then sum those results
+    across the block.
+
+    `Full example and test on GitHub
+    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_reduce_documentation.py>`__
+
+    .. literalinclude::
+        ../../../python/cuda_coop_cutlass/tests/runtime/test_reduce_documentation.py
+        :language: python
+        :start-after: # cutlass-thread-reduce-example-begin
+        :end-before: # cutlass-thread-reduce-example-end
+        :dedent: 4
+
     ``total`` below is the sum of every item in a block of 64 threads.
 
     `Full example and test on GitHub
@@ -379,6 +427,7 @@ def sum(
     return reduce(
         group,
         value,
+        initial_value=initial_value,
         temp_storage=temp_storage,
         valid_items=valid_items,
         algorithm=algorithm,

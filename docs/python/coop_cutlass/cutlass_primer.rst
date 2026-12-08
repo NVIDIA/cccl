@@ -430,7 +430,7 @@ module it was given and returns if there is none or the session is empty.
 For a session with requests, it checks ``TempStorage`` lifetimes, renders
 all wrappers into one C++ translation unit, compiles them with NVRTC to
 LTO-IR, and materializes deferred scratch. ``_compiler/_convergence.py``
-then replaces each wrapper's ``func.func`` declaration and ``func.call``
+then replaces each collective wrapper's ``func.func`` declaration and ``func.call``
 operations with ``llvm.func`` and ``llvm.call`` operations marked
 ``convergent``. On Linux, the hook attaches the wrapper and
 ``DeviceOperator`` LTO-IR paths to each ``gpu.module``. On Windows, it
@@ -502,7 +502,7 @@ the FFI, the finalize hook, the link attribute, the shared-memory
 allocator, and the target architecture setting. On Windows, the package
 also uses CuTe's module hash and pass manager for
 :ref:`device linking <cuda.coop.cutlass.windows_device_link>`. Inside the hook the
-package also rewrites two things CuTe traced. Wrapper calls become
+package also rewrites two things CuTe traced. Collective wrapper calls become
 ``llvm.call`` operations marked ``convergent``. Each launch of a kernel with
 deferred scratch requests at least the size that ``cute.kernel_smem_size``
 reports. The launch rewrite depends on the operand positions of CuTe's

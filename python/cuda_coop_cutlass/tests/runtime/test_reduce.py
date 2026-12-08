@@ -150,6 +150,68 @@ def test_sum_types(dtype, items_per_thread):
     np.testing.assert_array_equal(preserved, source)
 
 
+@pytest.mark.parametrize("dtype", (np.int32, np.float32))
+@pytest.mark.parametrize("width", (1, 4))
+def test_thread_sum_in_partial_warp(dtype, width):
+    """Each active thread reduces its own fragment and runtime seed."""
+
+    value_type = cutlass_dtype(dtype)
+    threads = 37
+
+    @cute.kernel
+    def kernel(
+        source: cute.Pointer,
+        seeds: cute.Pointer,
+        seeded: cute.Pointer,
+        unseeded: cute.Pointer,
+    ):
+        thread = cute.arch.thread_idx()[0]
+        if thread % 2 == 0:
+            fragment = cute.make_rmem_tensor((width,), value_type)
+            for i in cutlass.range_constexpr(width):
+                fragment[i] = source[i * threads + thread]
+            seeded[thread] = coop.reduce(
+                coop.this_thread(),
+                fragment.load(),
+                binary_op="sum",
+                initial_value=seeds[thread],
+            )
+            unseeded[thread] = coop.sum(coop.this_thread(), fragment)
+
+    @cute.jit
+    def launch(
+        source: cute.Pointer,
+        seeds: cute.Pointer,
+        seeded: cute.Pointer,
+        unseeded: cute.Pointer,
+    ):
+        kernel(source, seeds, seeded, unseeded).launch(grid=1, block=threads)
+
+    values = values_for(dtype, width * threads).reshape(width, threads)
+    seeds = np.arange(1, threads + 1, dtype=dtype)
+    if dtype == np.float32:
+        values *= 0.25
+        seeds *= 0.5
+        values[0, 0] = -0.0
+    seeded = np.full(threads, -999, dtype=dtype)
+    unseeded = seeded.copy()
+    expected_unseeded = unseeded.copy()
+    expected_unseeded[::2] = values[:, ::2].sum(axis=0, dtype=dtype)
+    expected_seeded = expected_unseeded.copy()
+    expected_seeded[::2] += seeds[::2]
+    with (
+        device_array(values) as src,
+        device_array(seeds) as seed,
+        device_array(seeded) as with_seed,
+        device_array(unseeded) as without_seed,
+    ):
+        launch(src, seed, with_seed, without_seed)
+    np.testing.assert_array_equal(seeded, expected_seeded)
+    np.testing.assert_array_equal(unseeded, expected_unseeded)
+    if dtype == np.float32 and width == 1:
+        assert np.signbit(unseeded[0])
+
+
 @pytest.mark.parametrize("kind", tuple(_WIDTHS))
 @pytest.mark.parametrize("operation", _OPS)
 def test_group_builtins(kind, operation):
