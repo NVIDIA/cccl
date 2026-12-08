@@ -17,6 +17,10 @@
 #include <cub/device/device_scan.cuh>
 #include <cub/device/device_transform.cuh>
 
+#include <thrust/random.h>
+#include <thrust/shuffle.h>
+#include <thrust/system/cuda/execution_policy.h>
+
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__algorithm/fill.h>
 #include <cuda/__container/resizable_buffer.h>
@@ -53,6 +57,24 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
 namespace __detail::__hashgraph_shuffle
 {
+template <class _Resource>
+struct _LocalShuffleAllocator
+{
+  using value_type = char;
+  _Resource& __resource_;
+  ::cuda::stream_ref __stream_;
+
+  _CCCL_HOST_API char* allocate(::cuda::std::size_t __bytes)
+  {
+    return static_cast<char*>(__resource_.allocate(__stream_, __bytes, 256));
+  }
+
+  _CCCL_HOST_API void deallocate(char* __ptr, ::cuda::std::size_t __bytes)
+  {
+    __resource_.deallocate(__stream_, __ptr, __bytes, 256);
+  }
+};
+
 template <class _Buffer>
 [[nodiscard]] _CCCL_HOST_API ::std::vector<typename _Buffer::value_type> __copy_metadata_to_host(const _Buffer& __buffer)
 {
@@ -121,8 +143,6 @@ struct _RankState
   ::std::vector<::cuda::std::size_t> __receive_counts_;
   ::std::vector<::cuda::std::size_t> __receive_offsets_;
   ::std::vector<_IndexT> __host_splits_;
-  _IndexT __start_ = 0;
-  _IndexT __end_   = 0;
 
   _CCCL_HOST_API _RankState(_IndexT __count, _IndexT __ranks, _IndexT __coarse_bins, const _Env& __env)
       : __sizes_{__make<_IndexT>(__ranks, __env)}
@@ -255,7 +275,6 @@ _CCCL_HOST_API void __execute(
   constexpr _IndexT __coarse_bins_per_rank   = 1024;
   constexpr _IndexT __buckets_per_item       = 2;
   constexpr _IndexT __max_buckets            = ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max();
-  constexpr _IndexT __max_local_reorder_bins = 16384;
   const auto __num_local                     = ::cuda::std::ranges::size(__comms);
 
   if (__num_local == 0)
@@ -377,8 +396,6 @@ _CCCL_HOST_API void __execute(
       __splits[__r] = __bin > __buckets / __coarse_width ? __buckets : __bin * __coarse_width;
     }
     __splits[__ranks] = __buckets;
-    __state.__start_  = __splits[__comm.rank()];
-    __state.__end_    = __splits[__comm.rank() + 1];
     ::cuda::copy_bytes(__state.__splits_.stream(),
                        __splits,
                        __state.__splits_,
@@ -442,34 +459,37 @@ _CCCL_HOST_API void __execute(
         __state.__input_.stream());
     }
   }
-  for (auto&& [__state, __env] : ::cuda::std::ranges::views::zip(__states, __envs))
+  for (auto&& [__comm, __state, __env] : ::cuda::std::ranges::views::zip(__comms, __states, __envs))
   {
     const auto __stream = __state.__input_.stream();
     auto& __received    = __state.__work_buffer_1_;
-    auto& __lrb         = __state.__work_buffer_2_;
+    auto& __ordered     = __state.__work_buffer_2_;
 
-    // The exchange is now enqueued on this stream. Release its send storage before allocating reorder scratch.
+    // The owner packing metadata has no consumers after the first exchange.
     __state.__packed_.destroy(__stream);
+    __state.__counts_.destroy(__stream);
+    __state.__offsets_.destroy(__stream);
+    __state.__cursors_.destroy(__stream);
+    __state.__destinations_.destroy(__stream);
 
-    if (__received.size() != 0)
+    if (__received.size() > 1)
     {
-      const auto __local_buckets = __state.__end_ - __state.__start_;
-
-      _CCCL_VERIFY(__local_buckets != 0, "Received records for an empty hash range");
-
-      const auto __lrb_bins = ::cuda::std::min(__max_local_reorder_bins, __local_buckets);
-      const auto __width    = (__local_buckets - 1) / __lrb_bins + 1;
-
-      __lrb.resize_discard(__stream, __received.size(), ::cuda::no_init);
-      __state.__build(__received, __lrb, __lrb_bins, _LocalBin{__state.__start_, __width}, __env);
-
-      // Both passes use the same stream, so the second can overwrite the first pass's input.
-      auto& __ordered = __received;
-
-      __state.__build(__lrb, __ordered, __local_buckets, _LocalBin{__state.__start_, 1}, __env);
-      __lrb.destroy(__stream);
+      __ordered.resize_discard(__stream, __received.size(), ::cuda::no_init);
+      const ::cuda::__ensure_current_context __context{__stream};
+      auto&& __resource = ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
+      _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
+      const auto __rank_seed = __mix64(__seed ^ __mix64(static_cast<_IndexT>(__comm.rank())));
+      ::thrust::ranlux48 __rng(__rank_seed);
+      ::thrust::shuffle_copy(
+        ::thrust::cuda::par_nosync(__alloc).on(__stream.get()),
+        __received.data(),
+        __received.data() + __received.size(),
+        __ordered.data(),
+        __rng);
+      __received.swap(__ordered);
+      __ordered.destroy(__stream);
     }
-    // Announce the actual CSR lengths before restoring the requested output layout.
+    // Announce received lengths before restoring the requested output layout.
     ::cuda::__fill_n<_IndexT, _SizeAccessibility::value>(
       __state.__sizes_.stream(),
       __state.__sizes_.data(),
