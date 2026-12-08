@@ -117,9 +117,8 @@ def _neighbors(
     """Check group, mode, tile-neighbor options, and scratch type.
 
     The shared validator rejects outside-tile neighbors that the mode cannot
-    use and a successor with a partial right difference. Copy the input before
-    the provider resolves the dtype, the static or runtime count, scratch,
-    and result arrays.
+    use and a successor with a partial right difference. The provider resolves
+    the dtype, the static or runtime count, scratch, and result arrays.
     """
 
     if not isinstance(group, ThreadGroup):

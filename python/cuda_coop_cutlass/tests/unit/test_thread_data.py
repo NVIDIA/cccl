@@ -60,6 +60,51 @@ def test_payload_storage_and_copy(alignment):
         assert tuple(cloned) == (42, 6, 8)
 
 
+@pytest.mark.parametrize("clone", (copy, deepcopy))
+def test_copy_partial_subclass_preserves_indexed_items(clone):
+    class WrappedItems(ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index)[0]
+
+    shared = [7]
+    source = WrappedItems(3, alignment=64)
+    source[0] = (shared,)
+    source[2] = (shared,)
+
+    result = clone(source)
+    assert result.items_per_thread == 3
+    assert result.alignment == source.alignment
+    assert result.dtype is source.dtype
+    assert result[0] == [7]
+    assert result[0] is result[2]
+    assert (result[0] is shared) == (clone is copy)
+    with pytest.raises(ValueError, match="item 1 is uninitialized"):
+        result[1]
+
+
+def test_convert_partial_subclass_applies_indexing_once():
+    class ScaledItems(ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index) * 10
+
+    source = ScaledItems(2, alignment=64)
+    source[0] = 3
+    for target in (ThreadData, ScaledItems):
+        result = target.from_payload(source, dtype=np.int32)
+        assert type(result) is target
+        assert result.items_per_thread == 2
+        assert result.alignment == 64
+        assert result.dtype is np.int32
+        assert result[0] == 30
+        with pytest.raises(ValueError, match="item 1 is uninitialized"):
+            result[1]
+
+    with pytest.raises(ValueError, match=r"missing index\(es\): 1"):
+        tuple(source)
+    source[1] = 4
+    assert tuple(source) == (30, 40)
+
+
 @pytest.mark.parametrize(
     ("extent", "error"),
     [(True, TypeError), (1.5, TypeError), (0, ValueError), (-1, ValueError)],

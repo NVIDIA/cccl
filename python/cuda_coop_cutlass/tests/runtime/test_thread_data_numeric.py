@@ -4,6 +4,8 @@
 
 """Check numeric casts before register export and dtype selector adaptation."""
 
+from copy import copy, deepcopy
+
 import cutlass
 import numpy as np
 import pytest
@@ -100,6 +102,43 @@ def test_casting_constructors_accept_runtime_values(selector):
     with device_array(output) as destination:
         launch(destination, cutlass.Uint32(source_value))
     np.testing.assert_array_equal(output, [source_value] * 4)
+
+
+@pytest.mark.parametrize("operation", ["from_payload", "copy", "deepcopy"])
+def test_subclass_conversion_preserves_indexed_values(operation):
+    class ShiftedItems(coop.ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index) + cutlass.Int32(10)
+
+    @cute.kernel
+    def kernel(direct: cute.Pointer, converted: cute.Pointer):
+        block = coop.this_block()
+        first = cutlass.Int32(cute.arch.thread_idx()[0]) * 2
+        source = ShiftedItems.from_values(first, first + 1)
+        coop.store(block, direct, source)
+        if cutlass.const_expr(operation == "from_payload"):
+            result = coop.ThreadData.from_payload(source, dtype=cutlass.Float32)
+        elif cutlass.const_expr(operation == "copy"):
+            result = copy(source)
+        else:
+            result = deepcopy(source)
+        coop.store(block, converted, result)
+
+    @cute.jit
+    def launch(direct: cute.Pointer, converted: cute.Pointer):
+        kernel(direct, converted).launch(grid=1, block=32)
+
+    direct = np.zeros(64, dtype=np.int32)
+    converted = np.zeros(
+        64, dtype=np.float32 if operation == "from_payload" else np.int32
+    )
+    with (
+        device_array(direct) as reference,
+        device_array(converted) as destination,
+    ):
+        launch(reference, destination)
+    np.testing.assert_array_equal(direct, np.arange(64) + 10)
+    np.testing.assert_array_equal(converted, direct)
 
 
 @pytest.mark.parametrize("numpy_values", [False, True])

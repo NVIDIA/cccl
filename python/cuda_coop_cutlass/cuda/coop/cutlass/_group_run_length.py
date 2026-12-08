@@ -101,7 +101,7 @@ def _decode(
     bulk,
     temp_storage,
 ):
-    """Validate the block group and copy both run payloads.
+    """Validate the block group and adapt the run values and lengths.
 
     Values and lengths must have the same per-thread extent. The decoded
     extent is a separate compile-time control. The provider resolves the

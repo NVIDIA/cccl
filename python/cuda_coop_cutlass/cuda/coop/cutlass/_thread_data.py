@@ -1174,8 +1174,10 @@ class ThreadData:
         ThreadData
             The same object when ``payload`` is already ``ThreadData`` and
             no dtype change is needed. Supplying a dtype to an untyped
-            ``ThreadData`` creates a new payload. CuTe inputs produce a new
-            payload through :meth:`from_register_tensor` or :meth:`from_vector`.
+            ``ThreadData`` creates a new payload. When converting a subclass
+            to a plain ``ThreadData``, each assigned item is read by index.
+            Unassigned slots stay unassigned. CuTe inputs produce a new payload
+            through :meth:`from_register_tensor` or :meth:`from_vector`.
         """
         if issubclass(type(payload), cls):
             if items_per_thread is not None:
@@ -1202,8 +1204,15 @@ class ThreadData:
                 raise TypeError(
                     "ThreadData.from_payload dtype does not match payload"
                 )
+            # A destination subclass with its own accessor will apply it
+            # when the converted items are read.
+            source_values = (
+                payload._indexed_values()
+                if cls.__getitem__ is ThreadData.__getitem__
+                else payload._values
+            )
             values = _coerce_payload_values_to_dtype(
-                tuple(payload._values),
+                tuple(source_values),
                 dtype,
                 source="ThreadData.from_payload",
             )
@@ -1590,7 +1599,7 @@ class ThreadData:
         result = ThreadData(
             self.items_per_thread,
             dtype=self.dtype,
-            values=list(self._values),
+            values=list(self._indexed_values()),
         )
         result.alignment = self.alignment
         return result
@@ -1610,13 +1619,23 @@ class ThreadData:
         result = ThreadData(
             self.items_per_thread,
             dtype=_deepcopy(self.dtype, memo),
-            values=[copy_item(value) for value in self._values],
+            values=[copy_item(value) for value in self._indexed_values()],
         )
         result.alignment = self.alignment
         memo[id(self)] = result
         return result
 
-    def _require_values(self, primitive_name: str | None) -> list[Any]:
+    def _indexed_values(self) -> Iterator[Any]:
+        """Read assigned slots through the payload's index operator."""
+
+        if type(self).__getitem__ is ThreadData.__getitem__:
+            return iter(self._values)
+        return (
+            _UNSET if value is _UNSET else self[index]
+            for index, value in enumerate(self._values)
+        )
+
+    def _require_values(self, primitive_name: str | None) -> None:
         """Reject incomplete payloads and report all missing item indices."""
 
         missing = [
@@ -1633,18 +1652,16 @@ class ThreadData:
                 "before use; missing index(es): "
                 + ", ".join(str(i) for i in missing)
             )
-        return self._values
 
     def values(self, primitive_name: str) -> tuple[Any, ...]:
         """Return initialized items in payload order for a primitive."""
 
-        values = self._require_values(primitive_name)
-        if type(self).__getitem__ is ThreadData.__getitem__:
-            return tuple(values)
-        return tuple(self[i] for i in range(len(values)))
+        self._require_values(primitive_name)
+        return tuple(self._indexed_values())
 
     def __iter__(self) -> Iterator[Any]:
-        return iter(self._require_values(None))
+        self._require_values(None)
+        return self._indexed_values()
 
 
 _PAYLOAD_FORMS = "a ThreadData, a CuTe TensorSSA or a CuTe register tensor"
