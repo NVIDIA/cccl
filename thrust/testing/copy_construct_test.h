@@ -80,6 +80,22 @@ struct ConstructFromIntTest
   }
 };
 
+// Like ConstructFromIntTest, but the constructor from int is explicit
+struct ExplicitFromIntTest
+{
+  int value;
+
+  _CCCL_HOST_DEVICE_API explicit ExplicitFromIntTest(int x)
+      : value(x + 1)
+  {}
+
+  _CCCL_HOST_DEVICE_API ExplicitFromIntTest& operator=(int x)
+  {
+    value = x - 1;
+    return *this;
+  }
+};
+
 // Raw, uninitialized host storage for n elements of T
 template <typename T, std::size_t N>
 struct UninitializedStorage

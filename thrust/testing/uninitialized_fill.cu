@@ -152,3 +152,27 @@ TEST_CASE("TestUninitializedFillDoesNotAssign", "[uninitialized_fill]")
     REQUIRE_FALSE(x.assigned);
   }
 }
+
+TEST_CASE("TestUninitializedFillConstructsFromTheValueType", "[uninitialized_fill]")
+{
+  using T = ConstructFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
+}
+
+TEST_CASE("TestUninitializedFillExplicitConstructor", "[uninitialized_fill]")
+{
+  using T = ExplicitFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
+}
