@@ -5,6 +5,8 @@
 
 #include <cub/warp/warp_scan.cuh>
 
+#include <cuda/__cccl_config>
+
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
 #include <nvbench_helper.cuh>

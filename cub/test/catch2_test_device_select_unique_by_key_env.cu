@@ -7,23 +7,37 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_select.cuh>
+#include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/device/dispatch/tuning/tuning_unique_by_key.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__device/compute_capability.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSelect::UniqueByKey, device_select_unique_by_key);
 
@@ -680,6 +694,12 @@ CUB_TEST("Test UniqueByKeyPolicy properties", "[select_unique_by_key][device]", 
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

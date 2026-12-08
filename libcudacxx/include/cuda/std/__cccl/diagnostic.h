@@ -65,7 +65,7 @@
 #endif
 
 // Enable us to selectively silence cuda compiler warnings
-#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC)
 #  ifdef __NVCC_DIAG_PRAGMA_SUPPORT__
 #    define _CCCL_NV_DIAG_PUSH()               _CCCL_PRAGMA(nv_diagnostic push)
 #    define _CCCL_NV_DIAG_POP()                _CCCL_PRAGMA(nv_diagnostic pop)
@@ -121,8 +121,8 @@
     _CCCL_BEGIN_NV_DIAG_SUPPRESS(1444)
 #  define _CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 #  define _CCCL_SUPPRESS_DEPRECATED_POP _CCCL_NV_DIAG_POP() _CCCL_DIAG_POP
-#elif _CCCL_COMPILER(NVRTC)
-#  if _CCCL_COMPILER(NVRTC, >=, 13, 3) && defined(__NVCC_DIAG_PRAGMA_SUPPORT__)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC, >=, 13, 3) && defined(__NVCC_DIAG_PRAGMA_SUPPORT__)
 #    define _CCCL_SUPPRESS_DEPRECATED_PUSH       _CCCL_NV_DIAG_PUSH()
 // NVRTC 13.3 does not honor nv_diag_suppress when it is emitted in the same macro expansion as
 // nv_diagnostic push. Keep the suppression in a separate source-level macro invocation.

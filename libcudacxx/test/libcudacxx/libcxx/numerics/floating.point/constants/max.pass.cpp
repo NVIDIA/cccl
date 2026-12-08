@@ -15,6 +15,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "literal.h"
 #include "test_macros.h"
 

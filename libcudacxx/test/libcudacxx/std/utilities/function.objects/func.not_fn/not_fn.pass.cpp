@@ -550,7 +550,7 @@ TEST_FUNC void call_operator_sfinae_test()
   }
   // NVRTC appears to be unhappy about... the lambda?
   // but doesn't let me fix it with annotations
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   { // returns bad type with no operator!
     auto fn = [](auto x) {
       return x;
@@ -560,7 +560,7 @@ TEST_FUNC void call_operator_sfinae_test()
     // static_assert(!cuda::std::is_invocable<T, cuda::std::string>::value);
     unused(fn);
   }
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 }
 
 #if 0

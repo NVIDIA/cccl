@@ -74,9 +74,9 @@ def _compile(launch, dtype=cutlass.Int32):
 def windows_device_link(monkeypatch):
     if sys.platform == "win32":
         return
-    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 4):
+    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 5):
         pytest.skip(
-            "The Windows device linker requires nvJitLink 13.4 or later"
+            "The Windows device linker requires nvJitLink 13.5 or later"
         )
     # Restore the native module hash and pass manager after forcing Windows.
     dsl = CuTeDSL()

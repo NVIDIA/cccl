@@ -19,11 +19,11 @@
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/policy_selector.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_set_operations.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
@@ -63,7 +63,7 @@ _CCCL_KERNEL_ATTRIBUTES void device_set_op_partition_kernel(
   const CompareOp compare_op,
   const int items_per_tile)
 {
-  const Offset partition_idx = static_cast<Offset>(blockDim.x) * blockIdx.x + threadIdx.x;
+  const Offset partition_idx = (static_cast<Offset>(blockDim.x) * blockIdx.x) + threadIdx.x;
   if (partition_idx < num_partitions)
   {
     // The diagonal of the last partition reaches the combined input size, so the offset type must represent it.
@@ -202,7 +202,7 @@ template <typename KeysIt1,
                    NumSelectedIteratorT>;
     constexpr auto policy        = decltype(policy_getter){}();
     constexpr int block_threads  = policy.threads_per_block;
-    constexpr int items_per_tile = block_threads * policy.items_per_thread - 1;
+    constexpr int items_per_tile = (block_threads * policy.items_per_thread) - 1;
 
     // The combined input size must be representable by the offset type: it indexes the merge path and feeds the tile
     // count, temp-storage sizes, and partition diagonals.

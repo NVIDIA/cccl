@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cub/warp/warp_reduce.cuh>
+
 #include <cuda/__cccl_config>
 
 #include <cuda_runtime_api.h>
@@ -22,14 +24,24 @@ struct benchmark_op_t
   }
 };
 
+template <int BlockSize, int Rounds, typename Action, typename T>
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
+{
+  T data = generate_per_thread_data<T>();
+  for (int i = 0; i < Rounds; ++i)
+  {
+    data = action(data);
+  }
+  sink(data);
+}
+
 template <typename T>
 _CCCL_HOST_API void warp_reduce(nvbench::state& state, nvbench::type_list<T>)
 {
   constexpr int block_size    = 256;
   constexpr int unroll_factor = 128; // compromise between compile time and noise
-  const auto& kernel          = benchmark_kernel<block_size, unroll_factor, benchmark_op_t, T, false>;
+  const auto& kernel          = warp_reduce_kernel<block_size, unroll_factor, benchmark_op_t, T>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
-  const int device      = state.get_device().value().get_id(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, block_size, 0));
   const int grid_size = max_blocks_per_SM * num_SMs;
