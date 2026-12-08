@@ -18,10 +18,13 @@
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <nv/target>
+
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include <testing.cuh>
 
+#include "test_macros.h"
 #include <c2h/device_and_stream.h>
 
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)

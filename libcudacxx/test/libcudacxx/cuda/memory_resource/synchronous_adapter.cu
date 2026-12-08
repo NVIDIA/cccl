@@ -11,6 +11,8 @@
 #include <cuda/memory_resource>
 #include <cuda/stream>
 
+#include <cstddef>
+
 #include <testing.cuh>
 
 #include "resources/pool_availability.cuh"

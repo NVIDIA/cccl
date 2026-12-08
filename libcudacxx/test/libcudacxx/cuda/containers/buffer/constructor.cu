@@ -20,10 +20,11 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include <stdexcept>
+#include <cstdint>
 #include <vector>
 
 #include <test_resources.h>
+#include <testing.cuh>
 
 #include "helper.h"
 #include "types.h"

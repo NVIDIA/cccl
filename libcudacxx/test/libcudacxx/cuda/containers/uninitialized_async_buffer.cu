@@ -12,6 +12,7 @@
 #include <thrust/fill.h>
 #include <thrust/reduce.h>
 
+#include <cuda/__container/allocation_info.h>
 #include <cuda/__container/uninitialized_async_buffer.h>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
@@ -22,6 +23,9 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
+
+#include <cstddef>
+#include <stdexcept>
 
 #include <test_resources.h>
 
