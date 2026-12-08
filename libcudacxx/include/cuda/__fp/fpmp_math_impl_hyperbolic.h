@@ -84,7 +84,14 @@ __internal_fpmp2_exp_mantissa(const float __x_hi, const float __x_lo, float* __y
   float __phi_hi, __phi_lo;
   int __n;
   const int __k = ::cuda::__internal_fpmp2_exp_reduce(
-    __x_hi, __x_lo, __fpmp2_inv_ln2_128, __fpmp2_ln2_128_0, __fpmp2_ln2_128_1, __fpmp2_ln2_128_2, &__phi_hi, &__phi_lo);
+    __x_hi,
+    __x_lo,
+    __fpmp2_explog_consts<float>::__inv_ln2_128,
+    __fpmp2_explog_consts<float>::__ln2_128_0,
+    __fpmp2_explog_consts<float>::__ln2_128_1,
+    __fpmp2_explog_consts<float>::__ln2_128_2,
+    &__phi_hi,
+    &__phi_lo);
   ::cuda::__internal_fpmp2_exp_tail(__phi_hi, __phi_lo, __k, __y_hi, __y_lo, &__n);
   return __n;
 }
@@ -110,7 +117,14 @@ __internal_fpmp2_sinh_kernel(const float __a_hi, const float __a_lo, float* __re
 
   float __phi_hi, __phi_lo;
   const int __k = ::cuda::__internal_fpmp2_exp_reduce(
-    __a_hi, __a_lo, __fpmp2_inv_ln2_128, __fpmp2_ln2_128_0, __fpmp2_ln2_128_1, __fpmp2_ln2_128_2, &__phi_hi, &__phi_lo);
+    __a_hi,
+    __a_lo,
+    __fpmp2_explog_consts<float>::__inv_ln2_128,
+    __fpmp2_explog_consts<float>::__ln2_128_0,
+    __fpmp2_explog_consts<float>::__ln2_128_1,
+    __fpmp2_explog_consts<float>::__ln2_128_2,
+    &__phi_hi,
+    &__phi_lo);
 
   // sh = sinh(phi) and ch = cosh(phi) - 1 as pairs; phi^3 (1/6 + phi^2/120) = phi^2 (phi (g_hi + w))
   float __sq_lo;
@@ -126,15 +140,15 @@ __internal_fpmp2_sinh_kernel(const float __a_hi, const float __a_lo, float* __re
   const float __ch_lo =
     ::cuda::__fpmp_fma_rn(::cuda::__fpmp_mul_rn_nocontract(__sq_hi, __sq_hi), 0x1.555556p-5f, 0.5f * __sq_lo);
 
-  const int __kb                     = __k + 64;
-  const int __kbm                    = 64 - __k;
-  const int __n                      = __kb >> 7; // floor divisions
-  const int __ds                     = (__kbm >> 7) - __n; // n' - n <= 0
-  const __fpmp2_exp_table_entry __ta = ::cuda::__fpmp2_expm1_table(__kb & 127);
-  const __fpmp2_exp_table_entry __tb = ::cuda::__fpmp2_expm1_table(__kbm & 127);
-  const float __s                    = ::cuda::__internal_fpmp2_exp2i(__ds < -64 ? -64 : __ds);
-  const float __sb_hi                = __s * __tb.__hi;
-  const float __sb_lo                = __s * __tb.__lo;
+  const int __kb                            = __k + 64;
+  const int __kbm                           = 64 - __k;
+  const int __n                             = __kb >> 7; // floor divisions
+  const int __ds                            = (__kbm >> 7) - __n; // n' - n <= 0
+  const __fpmp2_exp_table_entry<float> __ta = ::cuda::__fpmp2_expm1_table<float>(__kb & 127);
+  const __fpmp2_exp_table_entry<float> __tb = ::cuda::__fpmp2_expm1_table<float>(__kbm & 127);
+  const float __s                           = ::cuda::__internal_fpmp2_exp2i<float>(__ds < -64 ? -64 : __ds);
+  const float __sb_hi                       = __s * __tb.__hi;
+  const float __sb_lo                       = __s * __tb.__lo;
   // 1 -+ s is exact for s >= 2^-23; a smaller s goes into the low limbs.
   const bool __s_small = __ds < -23;
   const float __s_top  = __s_small ? 0.0f : __s;
@@ -283,7 +297,7 @@ __internal_fpmp2_high_sinh(const float __x_hi, const float __x_lo, float* __res_
     /* ---- large-|x| branch:  2^(1-n) sinh(|x|) = y - 4^-n / y, n >= 1 ---- */
     float __y_hi, __y_lo, __i_hi, __i_lo, __r_hi, __r_lo;
     const int __n   = ::cuda::__internal_fpmp2_exp_mantissa(__abs_hi, __is_neg ? -__x_lo : __x_lo, &__y_hi, &__y_lo);
-    const float __z = ::cuda::__internal_fpmp2_exp2i(__n > 32 ? -64 : -2 * __n);
+    const float __z = ::cuda::__internal_fpmp2_exp2i<float>(__n > 32 ? -64 : -2 * __n);
     ::cuda::__fpmp_math_div_refined<false>(__z, 0.0f, __y_hi, __y_lo, &__i_hi, &__i_lo);
     const __ffloat __m = renormalize(__ffloat(__y_hi, __y_lo) - __ffloat(__i_hi, __i_lo));
     ::cuda::__internal_fpmp2_exp_scale(__m.hi(), __m.lo(), __n - 1, &__r_hi, &__r_lo);
@@ -369,7 +383,7 @@ __internal_fpmp2_cosh(const float __x_hi, const float __x_lo, float* __res_hi, f
   float __y_hi, __y_lo, __q_hi, __q_lo, __e;
   const int __n =
     ::cuda::__internal_fpmp2_exp_mantissa(__neg ? -__x_hi : __x_hi, __neg ? -__x_lo : __x_lo, &__y_hi, &__y_lo);
-  const float __z = ::cuda::__internal_fpmp2_exp2i(__n > 32 ? -64 : -2 * __n);
+  const float __z = ::cuda::__internal_fpmp2_exp2i<float>(__n > 32 ? -64 : -2 * __n);
   ::cuda::__fpmp2_low_div<float>(1.0f, 0.0f, __y_hi, __y_lo, &__q_hi, &__q_lo);
   const float __sum = ::cuda::__fpmp_fast_two_sum(__y_hi, __z * __q_hi, &__e);
   float __r_lo;
@@ -437,7 +451,7 @@ __internal_fpmp2_tanh(const float __x_hi, const float __x_lo, float* __res_hi, f
     // s itself for n = 0.
     float __s_hi, __s_lo, __num_lo, __den_lo;
     const int __n        = ::cuda::__internal_fpmp2_expm1_reduced(__b_hi, __b_lo, &__s_hi, &__s_lo);
-    const float __z      = ::cuda::__internal_fpmp2_exp2i(-__n);
+    const float __z      = ::cuda::__internal_fpmp2_exp2i<float>(-__n);
     const float __num_hi = ::cuda::__fpmp_two_sum(1.0f - __z, __s_hi, &__num_lo);
     __num_lo             = ::cuda::__fpmp_add_rn(__num_lo, __s_lo);
     const float __den_hi = ::cuda::__fpmp_fast_two_sum(1.0f + __z, __s_hi, &__den_lo);
@@ -449,7 +463,7 @@ __internal_fpmp2_tanh(const float __x_hi, const float __x_lo, float* __res_hi, f
     // e^b = 2^n y: tanh = 1 - 2 z / (y + z), z = 2^-n <= 1/4, a quotient of at most 0.37
     float __y_hi, __y_lo, __den_lo, __w_hi, __w_lo, __e;
     const int __n        = ::cuda::__internal_fpmp2_exp_mantissa(__b_hi, __b_lo, &__y_hi, &__y_lo);
-    const float __z      = ::cuda::__internal_fpmp2_exp2i(-__n);
+    const float __z      = ::cuda::__internal_fpmp2_exp2i<float>(-__n);
     const float __den_hi = ::cuda::__fpmp_fast_two_sum(__y_hi, __z, &__den_lo);
     __den_lo             = ::cuda::__fpmp_add_rn(__den_lo, __y_lo);
     ::cuda::__fpmp2_low_div<float>(2.0f * __z, 0.0f, __den_hi, __den_lo, &__w_hi, &__w_lo);
@@ -653,9 +667,9 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_tanh)
 _CCCL_FPMP_CORE_API void __internal_fpmp2_add_ln2(float* __hi, float* __lo) noexcept
 {
   float __e;
-  const float __s = ::cuda::__fpmp_fast_two_sum(*__hi, __fpmp2_ln2_hi, &__e);
-  *__hi =
-    ::cuda::__fpmp_fast_two_sum(__s, ::cuda::__fpmp_add_rn(__e, ::cuda::__fpmp_add_rn(*__lo, __fpmp2_ln2_lo)), __lo);
+  const float __s = ::cuda::__fpmp_fast_two_sum(*__hi, __fpmp2_explog_consts<float>::__ln2_hi, &__e);
+  *__hi           = ::cuda::__fpmp_fast_two_sum(
+    __s, ::cuda::__fpmp_add_rn(__e, ::cuda::__fpmp_add_rn(*__lo, __fpmp2_explog_consts<float>::__ln2_lo)), __lo);
 }
 
 // 2 atanh(1 - d) = ln2 - d/2 - ln(d), to d^2/4 < 2^-52, for d = -__a_lo in (0, 2^-25]: on entry
@@ -663,10 +677,11 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_add_ln2(float* __hi, float* __lo) noex
 _CCCL_FPMP_CORE_API void __internal_fpmp2_atanh_pole(const float __a_lo, float* __r_hi, float* __r_lo) noexcept
 {
   float __e;
-  const float __s = ::cuda::__fpmp_fast_two_sum(-*__r_hi, __fpmp2_ln2_hi, &__e);
+  const float __s = ::cuda::__fpmp_fast_two_sum(-*__r_hi, __fpmp2_explog_consts<float>::__ln2_hi, &__e);
   *__r_hi         = ::cuda::__fpmp_fast_two_sum(
     __s,
-    ::cuda::__fpmp_add_rn(__e, ::cuda::__fpmp_fma_rn(0.5f, __a_lo, ::cuda::__fpmp_sub_rn(__fpmp2_ln2_lo, *__r_lo))),
+    ::cuda::__fpmp_add_rn(
+      __e, ::cuda::__fpmp_fma_rn(0.5f, __a_lo, ::cuda::__fpmp_sub_rn(__fpmp2_explog_consts<float>::__ln2_lo, *__r_lo))),
     __r_lo);
 }
 

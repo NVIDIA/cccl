@@ -45,7 +45,7 @@ _CCCL_KERNEL_ATTRIBUTES void EmptyKernel()
 
 #endif // _CCCL_DOXYGEN_INVOKED
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 /**
  * \brief Retrieves the PTX version that will be used on the current device (major * 100 + minor * 10).
@@ -165,6 +165,6 @@ CUB_RUNTIME_FUNCTION cudaError_t ptx_compute_cap(::cuda::compute_capability& cc)
 }
 } // namespace detail
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_END

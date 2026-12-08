@@ -451,8 +451,9 @@ fp64mp2
   pays for, and ``double`` would give the same answer faster.
 
 - **Math functions are where the time goes.** The arithmetic, ``sqrt``, ``rsqrt``, ``fma`` and
-  ``mad`` have dedicated double-double implementations; the transcendentals currently not. As
-  :ref:`Math function accuracy <libcudacxx-extended-api-fp-fpmp-math-accuracy>` describes, they
+  ``mad`` have dedicated double-double implementations, and so do the exponentials, logarithms and
+  trigonometric functions that :ref:`Math function accuracy
+  <libcudacxx-extended-api-fp-fpmp-math-accuracy>` lists as double-double. The other transcendentals
   evaluate in a binary128 backend where one is active and in ``double`` where not, and the two cases
   call for opposite handling.
 
