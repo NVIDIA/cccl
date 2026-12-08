@@ -64,29 +64,18 @@ concept __just_deref = !__unqualified_iter_move<_Tp> && !__move_deref<_Tp> && re
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__unqualified_iter_move_,
-                       requires(_Tp&& __t)(requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                                           ((void) iter_move(::cuda::std::forward<_Tp>(__t)))));
+_CCCL_CONCEPT __unqualified_iter_move = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__class_or_enum<remove_cvref_t<_Tp>>), ((void) iter_move(::cuda::std::forward<_Tp>(__t))));
 
 template <class _Tp>
-_CCCL_CONCEPT __unqualified_iter_move = _CCCL_FRAGMENT(__unqualified_iter_move_, _Tp);
+_CCCL_CONCEPT __move_deref = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__unqualified_iter_move<_Tp>), requires(is_lvalue_reference_v<decltype(*__t)>));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __move_deref_,
-  requires(_Tp&& __t)(requires(!__unqualified_iter_move<_Tp>), requires(is_lvalue_reference_v<decltype(*__t)>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __move_deref = _CCCL_FRAGMENT(__move_deref_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__just_deref_,
-                       requires(_Tp&& __t)(requires(!__unqualified_iter_move<_Tp>),
-                                           requires(!__move_deref<_Tp>),
-                                           requires(!is_lvalue_reference_v<decltype(*__t)>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __just_deref = _CCCL_FRAGMENT(__just_deref_, _Tp);
+_CCCL_CONCEPT __just_deref = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__unqualified_iter_move<_Tp>),
+  requires(!__move_deref<_Tp>),
+  requires(!is_lvalue_reference_v<decltype(*__t)>));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 // [iterator.cust.move]
@@ -144,12 +133,8 @@ using iter_rvalue_reference_t = decltype(::cuda::std::ranges::iter_move(::cuda::
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __can_iter_rvalue_reference_t_,
-  requires(_Tp& __t)(requires(__dereferenceable<_Tp>), _Satisfies(__referenceable)::cuda::std::ranges::iter_move(__t)));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_iter_rvalue_reference_t = _CCCL_FRAGMENT(__can_iter_rvalue_reference_t_, _Tp);
+_CCCL_CONCEPT __can_iter_rvalue_reference_t = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(
+  requires(__dereferenceable<_Tp>), _Satisfies(__referenceable)::cuda::std::ranges::iter_move(__t));
 
 template <class _Tp>
 using __iter_rvalue_reference_t _CCCL_NODEBUG = decltype(::cuda::std::ranges::iter_move(::cuda::std::declval<_Tp&>()));
