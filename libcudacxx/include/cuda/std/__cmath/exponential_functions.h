@@ -177,6 +177,11 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_FREXPF128
 #endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
 
+// clang 17 and 18 lower __builtin_frexpf128 to a call to frexpl, which returns wrong results for __float128
+#if _CCCL_COMPILER(CLANG, >=, 17) && _CCCL_COMPILER(CLANG, <, 19)
+#  undef _CCCL_BUILTIN_FREXPF128
+#endif // _CCCL_COMPILER(CLANG, >=, 17) && _CCCL_COMPILER(CLANG, <, 19)
+
 #if _CCCL_HAS_FLOAT128()
 // Portable frexp of __float128, used when neither a host builtin nor a device intrinsic is available
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 __frexp_fp128_impl(__float128 __x, int* __e) noexcept
