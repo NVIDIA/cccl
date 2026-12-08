@@ -810,7 +810,7 @@ public:
       const auto __bucket_slots = __storage_ref[*__probing_iter];
 
       auto __state = detail::__equal_result::__unequal;
-      // Zero, not -1, so every lane forms an in-bounds slot pointer below.
+      // Zero, not -1, so every lane forms an in-bounds slot index below.
       auto __intra_bucket_index = 0;
       for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
       {
@@ -828,10 +828,10 @@ public:
       if (__group_finds_match != 0)
       {
         const auto __src_lane = ::cuda::bit_ffs(__group_finds_match) - 1;
-        // Shuffling one slot pointer instead of the bucket and intra-bucket indices saves a shuffle
-        // and yields fewer SASS instructions.
-        auto* const __slot_ptr = __get_slot_ptr(*__probing_iter, __intra_bucket_index);
-        return __iterator{__group.shfl(__slot_ptr, __src_lane)};
+        // Forming the pointer from the storage base after the shuffle keeps it known to address global memory.
+        const auto __slot_index = *__probing_iter + __intra_bucket_index;
+        auto* const __slot_ptr  = __storage_ref.data() + __group.shfl(__slot_index, __src_lane);
+        return __iterator{__slot_ptr};
       }
       if (__group.any(__state == detail::__equal_result::__empty))
       {
