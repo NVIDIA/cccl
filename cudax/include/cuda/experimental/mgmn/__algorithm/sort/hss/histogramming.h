@@ -158,13 +158,14 @@ _CCCL_KERNEL_ATTRIBUTES void __sample_probes_kernel(
 
     _CCCL_ASSERT(__first <= __last, "Inputs are not sorted for binary search");
 
-    const auto __num_samples = ::cuda::std::max(
-      static_cast<::cuda::std::uint64_t>(static_cast<double>(__last - __first) * __prob), ::cuda::std::uint64_t{1});
+    const auto __num_samples =
+      (::cuda::std::max) (static_cast<::cuda::std::uint64_t>(static_cast<double>(__last - __first) * __prob),
+                          ::cuda::std::uint64_t{1});
     const auto __remaining_samples = static_cast<::cuda::std::uint64_t>(__samples.end() - __samples_it);
 
     // Note: NOT cuda::std::sample() which is O(population) not O(num_samples)!
     __samples_it = ::cuda::experimental::mgmn::__detail::__hss_sort::__random_sample_n(
-      __first, __last, __samples_it, ::cuda::std::min(__num_samples, __remaining_samples), __gen);
+      __first, __last, __samples_it, (::cuda::std::min) (__num_samples, __remaining_samples), __gen);
 
     // This isn't just an optimization. The sampled intervals need to be distinct.
     __begin = __last;
@@ -588,15 +589,16 @@ _HSSSorter<_Tp, _Env, _BinaryOp>::__histogramming_phase(
   constexpr double __eps = 0.02; // 2% tolerance
 
   // Note: K is small, on the order of ~1-10
-  const auto __K = ::cuda::std::max(
-    static_cast<::cuda::std::int32_t>(::cuda::std::ceil(::cuda::std::log10(::cuda::std::log10(__comm_size) / __eps))),
-    1);
+  const auto __K =
+    (::cuda::std::max) (static_cast<::cuda::std::int32_t>(
+                          ::cuda::std::ceil(::cuda::std::log10(::cuda::std::log10(__comm_size) / __eps))),
+                        1);
   const auto __s_j_interior = 2. * ::cuda::std::log(__comm_size) / __eps;
 
   for (::cuda::std::int32_t __j = 1; __j <= __K; ++__j)
   {
     const auto __s_j  = ::cuda::std::pow(__s_j_interior, static_cast<double>(__j) / static_cast<double>(__K));
-    const auto __prob = ::cuda::std::min(__s_j * static_cast<double>(__comm_size) / static_cast<double>(__N), 1.);
+    const auto __prob = (::cuda::std::min) (__s_j * static_cast<double>(__comm_size) / static_cast<double>(__N), 1.);
 
     __cap_displs[0] = 0;
     for (::cuda::std::int32_t __r = 0; __r < __comm_size; ++__r)
@@ -627,7 +629,7 @@ _HSSSorter<_Tp, _Env, _BinaryOp>::__histogramming_phase(
       const auto __cap = static_cast<::cuda::std::size_t>(__setup.__all_local_sizes[__r] * __prob)
                        + static_cast<::cuda::std::size_t>(__comm_size - 1);
 
-      __cap_displs[__r + 1] = __cap_displs[__r] + ::cuda::std::max(__cap, ::cuda::std::size_t{1});
+      __cap_displs[__r + 1] = __cap_displs[__r] + (::cuda::std::max) (__cap, ::cuda::std::size_t{1});
     }
 
     __local_sampling(

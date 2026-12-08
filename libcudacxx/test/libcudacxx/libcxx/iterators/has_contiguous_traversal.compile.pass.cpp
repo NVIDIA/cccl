@@ -18,14 +18,14 @@
 #include "test_iterators.h"
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <array>
 #  include <deque>
 #  include <list>
 #  include <string>
 #  include <string_view>
 #  include <vector>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 static_assert(cuda::std::__has_contiguous_traversal<int*>);
 static_assert(cuda::std::__has_contiguous_traversal<const int*>);
@@ -38,7 +38,7 @@ static_assert(!cuda::std::__has_contiguous_traversal<cuda::std::reverse_iterator
 static_assert(!cuda::std::__has_contiguous_traversal<void>);
 static_assert(!cuda::std::__has_contiguous_traversal<int>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 static_assert(cuda::std::__has_contiguous_traversal<std::array<int, 4>::iterator>);
 static_assert(cuda::std::__has_contiguous_traversal<std::array<int, 4>::const_iterator>);
 static_assert(cuda::std::__has_contiguous_traversal<std::vector<int>::iterator>);
@@ -51,7 +51,7 @@ static_assert(!cuda::std::__has_contiguous_traversal<std::vector<int>::reverse_i
 static_assert(!cuda::std::__has_contiguous_traversal<std::vector<bool>::iterator>);
 static_assert(!cuda::std::__has_contiguous_traversal<std::deque<int>::iterator>);
 static_assert(!cuda::std::__has_contiguous_traversal<std::list<int>::iterator>);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
