@@ -61,7 +61,9 @@ def test_payload_storage_and_copy(alignment):
 
 
 @pytest.mark.parametrize("clone", (copy, deepcopy))
-def test_copy_partial_subclass_preserves_indexed_items(clone):
+def test_copy_partial_subclass_keeps_stored_items(clone):
+    # ThreadData is not meant to be subclassed. Copies keep the stored
+    # items rather than what an overridden __getitem__ returns.
     class WrappedItems(ThreadData):
         def __getitem__(self, index):
             return super().__getitem__(index)[0]
@@ -75,14 +77,15 @@ def test_copy_partial_subclass_preserves_indexed_items(clone):
     assert result.items_per_thread == 3
     assert result.alignment == source.alignment
     assert result.dtype is source.dtype
-    assert result[0] == [7]
-    assert result[0] is result[2]
-    assert (result[0] is shared) == (clone is copy)
+    assert type(result) is ThreadData
+    assert result[0] == ([7],)
+    assert result[0][0] is result[2][0]
+    assert (result[0][0] is shared) == (clone is copy)
     with pytest.raises(ValueError, match="item 1 is uninitialized"):
         result[1]
 
 
-def test_convert_partial_subclass_applies_indexing_once():
+def test_convert_partial_subclass_reads_stored_items():
     class ScaledItems(ThreadData):
         def __getitem__(self, index):
             return super().__getitem__(index) * 10
@@ -95,14 +98,16 @@ def test_convert_partial_subclass_applies_indexing_once():
         assert result.items_per_thread == 2
         assert result.alignment == 64
         assert result.dtype is np.int32
-        assert result[0] == 30
+        # The stored item converts; only a ScaledItems result scales it.
+        assert result[0] == (30 if target is ScaledItems else 3)
         with pytest.raises(ValueError, match="item 1 is uninitialized"):
             result[1]
 
     with pytest.raises(ValueError, match=r"missing index\(es\): 1"):
         tuple(source)
     source[1] = 4
-    assert tuple(source) == (30, 40)
+    assert tuple(source) == (3, 4)
+    assert source.values("demo") == (3, 4)
 
 
 @pytest.mark.parametrize(

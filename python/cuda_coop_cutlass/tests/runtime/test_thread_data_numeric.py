@@ -105,7 +105,8 @@ def test_casting_constructors_accept_runtime_values(selector):
 
 
 @pytest.mark.parametrize("operation", ["from_payload", "copy", "deepcopy"])
-def test_subclass_conversion_preserves_indexed_values(operation):
+def test_subclass_conversion_reads_stored_items(operation):
+    # Copies and conversions read the stored items, as primitives do.
     class ShiftedItems(coop.ThreadData):
         def __getitem__(self, index):
             return super().__getitem__(index) + cutlass.Int32(10)
@@ -137,7 +138,7 @@ def test_subclass_conversion_preserves_indexed_values(operation):
         device_array(converted) as destination,
     ):
         launch(reference, destination)
-    np.testing.assert_array_equal(direct, np.arange(64) + 10)
+    np.testing.assert_array_equal(direct, np.arange(64))
     np.testing.assert_array_equal(converted, direct)
 
 

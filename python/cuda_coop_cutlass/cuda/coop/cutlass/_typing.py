@@ -5,8 +5,9 @@
 """Provide CUTLASS types for public runtime annotations.
 
 The adjacent stubs retain overload and dtype relationships. These aliases
-also let documentation tools and runtime introspection resolve signatures
-while the CuTe compiler owns runtime validation.
+also let documentation tools and runtime introspection resolve signatures.
+They describe the accepted types; the primitives validate arguments when a
+kernel is compiled.
 """
 
 from __future__ import annotations

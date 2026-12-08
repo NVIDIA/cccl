@@ -72,6 +72,7 @@ from cuda.coop.cutlass._validation import (
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
+    _PAYLOAD_FORMS,
     ThreadData,
     _as_payload,
 )
@@ -380,7 +381,10 @@ def merge_sort_pairs(
         :dedent: 4
     """
     if values is None:
-        raise TypeError("merge_sort_pairs values must be a payload")
+        raise TypeError(
+            f"{_SCOPE}.merge_sort_pairs values must be {_PAYLOAD_FORMS}; "
+            "got None"
+        )
     return _merge_sort(
         group,
         keys,

@@ -383,7 +383,9 @@ def test_rebuilt_keys_only():
     _run(pairs=False, rebuilt="keys", inferred=True)
 
 
-def test_subclass_keys_use_their_indexed_values():
+def test_subclass_keys_sort_stored_items():
+    # ThreadData is not meant to be subclassed. Primitives read the stored
+    # items, not an overridden __getitem__.
     class ScaledKeys(coop.ThreadData):
         def __getitem__(self, index):
             return super().__getitem__(index) * cutlass.Int32(10)
@@ -402,7 +404,7 @@ def test_subclass_keys_use_their_indexed_values():
     output = np.zeros(32, dtype=np.int32)
     with device_array(output) as destination:
         launch(destination)
-    np.testing.assert_array_equal(output, np.arange(1, 33) * 10)
+    np.testing.assert_array_equal(output, np.arange(1, 33))
 
 
 @pytest.mark.parametrize("block", ((16, 1, 1), (8, 8, 1), (4, 4, 4)))

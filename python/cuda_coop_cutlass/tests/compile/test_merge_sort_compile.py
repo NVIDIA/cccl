@@ -136,7 +136,10 @@ def test_mixed_partial_group_bundle():
         ("unpaired", "provided together"),
         ("warp_storage", "only to block"),
         ("extent", "matching.*extents"),
-        ("missing_values", "merge_sort_pairs values must be a payload"),
+        (
+            "missing_values",
+            "merge_sort_pairs values must be a ThreadData, a CuTe TensorSSA",
+        ),
         ("block_shape", "power-of-two"),
         ("incomplete_warp", "complete"),
     ),
