@@ -292,18 +292,26 @@ public:
     return *this;
   }
 
-  // The template argument defaults to value_type, so that the operand of operator+= and operator-= can be a braced
-  // list, which does not deduce it: `__z += {__re, __im}`
-  template <class _Up = _Tp>
-  _CCCL_API constexpr complex& operator+=(const complex<_Up>& __c) noexcept
+  // Not templates, so that operator+= and operator-= accept every operand that converts to complex: `__z += {1, 2}`
+  _CCCL_API constexpr complex& operator+=(const complex& __c) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
       const __complex_parts<_Tp> __lhs = __parts_;
-      const __complex_parts<_Tp> __rhs = complex{__c}.__parts_;
+      const __complex_parts<_Tp> __rhs = __c.__parts_;
       __parts_                         = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
     }
-    else if constexpr (__is_nvfp16_v<_Up>)
+    else
+    {
+      __parts_.__re_ += __c.__parts_.__re_;
+      __parts_.__im_ += __c.__parts_.__im_;
+    }
+    return *this;
+  }
+  template <class _Up>
+  _CCCL_API constexpr complex& operator+=(const complex<_Up>& __c) noexcept
+  {
+    if constexpr (__is_nvfp16_v<_Tp> || __is_nvfp16_v<_Up>)
     { // A __half or __nv_bfloat16 is not a valid operand of the built-in operator
       *this += complex{__c};
     }
@@ -314,16 +322,25 @@ public:
     }
     return *this;
   }
-  template <class _Up = _Tp>
-  _CCCL_API constexpr complex& operator-=(const complex<_Up>& __c) noexcept
+  _CCCL_API constexpr complex& operator-=(const complex& __c) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
       const __complex_parts<_Tp> __lhs = __parts_;
-      const __complex_parts<_Tp> __rhs = complex{__c}.__parts_;
+      const __complex_parts<_Tp> __rhs = __c.__parts_;
       __parts_                         = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
     }
-    else if constexpr (__is_nvfp16_v<_Up>)
+    else
+    {
+      __parts_.__re_ -= __c.__parts_.__re_;
+      __parts_.__im_ -= __c.__parts_.__im_;
+    }
+    return *this;
+  }
+  template <class _Up>
+  _CCCL_API constexpr complex& operator-=(const complex<_Up>& __c) noexcept
+  {
+    if constexpr (__is_nvfp16_v<_Tp> || __is_nvfp16_v<_Up>)
     { // A __half or __nv_bfloat16 is not a valid operand of the built-in operator
       *this -= complex{__c};
     }

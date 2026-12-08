@@ -37,6 +37,13 @@ void test_std_complex()
   cuda::std::complex<T> assigning{};
   assigning = real_imag;
   assert(cuda::std::complex<U>{assigning} == real_imag);
+
+  std::complex<U> twice{static_cast<U>(84.0), static_cast<U>(224.0)};
+  assigning += real_imag;
+  assert(cuda::std::complex<U>{assigning} == twice);
+
+  assigning -= real_imag;
+  assert(cuda::std::complex<U>{assigning} == real_imag);
 }
 
 void test()
