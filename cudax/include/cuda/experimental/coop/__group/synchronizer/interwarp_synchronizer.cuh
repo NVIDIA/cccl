@@ -92,11 +92,7 @@ public:
   template <class _Hierarchy>
   _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
   {
-    __interwarp_barrier_id __barrier_id = __barrier_id_;
-    if constexpr (_BarrierId != __dynamic_interwarp_barrier_id)
-    {
-      __barrier_id = _BarrierId;
-    }
+    const auto __barrier_id = _BarrierId == __dynamic_interwarp_barrier_id ? __barrier_id_ : _BarrierId;
 
     ::cuda::std::uint32_t __thread_count = __thread_count_;
     if constexpr (_ThreadCount != ::cuda::std::dynamic_extent)
@@ -242,12 +238,14 @@ public:
   }
 };
 
-template <::cuda::std::size_t... _BarrierIds>
-class interwarp_synchronizer<::cuda::std::index_sequence<_BarrierIds...>>
+template <int... _BarrierIds>
+class interwarp_synchronizer<::cuda::std::integer_sequence<int, _BarrierIds...>>
 {
   static_assert(sizeof...(_BarrierIds) > 0, "at least one warp barrier ID is required");
-  static_assert(((_BarrierIds < 16) && ...), "Invalid native warp barrier id");
-  static_assert(::cuda::std::popcount((0u | ... | (1u << _BarrierIds))) == sizeof...(_BarrierIds),
+  static constexpr bool __valid_barrier_ids = ((0 <= _BarrierIds && _BarrierIds < 16) && ...);
+  static_assert(__valid_barrier_ids, "Invalid native warp barrier id");
+  static_assert(!__valid_barrier_ids
+                  || ::cuda::std::popcount((0u | ... | (1u << _BarrierIds))) == sizeof...(_BarrierIds),
                 "native warp barrier ids must be unique");
 
   using _PackedBarrierIdsStorage _CCCL_NODEBUG =
@@ -269,8 +267,8 @@ class interwarp_synchronizer<::cuda::std::index_sequence<_BarrierIds...>>
 
 public:
   _CCCL_TEMPLATE(class _StaticRange)
-  _CCCL_REQUIRES(
-    ::cuda::std::is_same_v<__to_index_sequence_t<_StaticRange>, ::cuda::std::index_sequence<_BarrierIds...>>)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<__to_integer_sequence_t<int, _StaticRange>,
+                                        ::cuda::std::integer_sequence<int, _BarrierIds...>>)
   _CCCL_DEVICE_API explicit constexpr interwarp_synchronizer(const _StaticRange&) {}
 
   template <class _Unit, class _ParentGroup, class _MappingResult>
@@ -304,14 +302,15 @@ public:
 
 _CCCL_TEMPLATE(class _Range)
 _CCCL_REQUIRES(
-  ::cuda::std::ranges::viewable_range<_Range>
+  (!__can_to_integer_sequence<int, _Range>) _CCCL_AND ::cuda::std::ranges::viewable_range<_Range>
     _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, __interwarp_barrier_id>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES interwarp_synchronizer(_Range&&)
   -> interwarp_synchronizer<::cuda::std::ranges::views::all_t<_Range>>;
 
-template <class _StaticRange>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES interwarp_synchronizer(const _StaticRange&)
-  -> interwarp_synchronizer<__to_index_sequence_t<_StaticRange>>;
+_CCCL_TEMPLATE(class _StaticRange)
+_CCCL_REQUIRES(__can_to_integer_sequence<int, _StaticRange>)
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES interwarp_synchronizer(_StaticRange&&)
+  -> interwarp_synchronizer<__checked_to_integer_sequence_t<int, _StaticRange>>;
 } // namespace cuda::experimental::coop
 
 #endif // !_CCCL_DOXYGEN_INVOKED

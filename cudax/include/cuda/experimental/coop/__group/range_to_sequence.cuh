@@ -25,11 +25,14 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__type_traits/is_convertible.h>
-#include <cuda/std/__utility/cmp.h>
-#include <cuda/std/__utility/declval.h>
+#include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_valid_expansion.h>
+#include <cuda/std/__type_traits/remove_cv.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
 
@@ -39,63 +42,89 @@
 
 namespace cuda::experimental::coop
 {
-// Materialize a compile-time range of \c _Size elements into an array. Only requires forward iterators.
-template <::cuda::std::size_t _Size, class _Range>
-[[nodiscard]] _CCCL_API _CCCL_CONSTEVAL ::cuda::std::array<::cuda::std::size_t, _Size>
-__range_to_array(const _Range& __range)
+_CCCL_TEMPLATE(class _Tp, class _Int, _Int... _Values)
+_CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp>)
+[[nodiscard]] _CCCL_API constexpr ::cuda::std::array<::cuda::std::remove_cv_t<_Int>, sizeof...(_Values)>
+__static_range_values(const ::cuda::std::integer_sequence<_Int, _Values...>*)
 {
-  ::cuda::std::array<::cuda::std::size_t, _Size> __ret{};
-  auto __it = ::cuda::std::ranges::begin(__range);
-  for (::cuda::std::size_t __i = 0; __i < _Size; ++__i, (void) ++__it)
-  {
-    __ret[__i] = ::cuda::narrow<::cuda::std::size_t>(*__it);
-  }
-  return __ret;
+  return {_Values...};
 }
 
-// Holds the elements of a compile-time range as an array, so that the array can be passed around as a type.
-// The primary template handles every type with a static member \c value that is a range, e.g. \c constant_wrapper.
-template <class _StaticRange>
+// Build the array from left to right so a forward iterator traverses the range only once after it has been counted.
+template <class _Range, ::cuda::std::size_t... _Is>
+[[nodiscard]] _CCCL_API constexpr ::cuda::std::array<::cuda::std::ranges::range_value_t<_Range>, sizeof...(_Is)>
+__range_to_array(_Range& __range, ::cuda::std::index_sequence<_Is...>)
+{
+  auto __it = ::cuda::std::ranges::begin(__range);
+  return {((void) _Is, *__it++)...};
+}
+
+// Probe through a null wrapper. A static member still has an address. A null address cannot supply a range.
+template <class _Wrapper>
+[[nodiscard]] _CCCL_API constexpr auto __static_range_size(const _Wrapper* __wrapper)
+  -> decltype(::cuda::std::ranges::distance(__wrapper->value))
+{
+  return ::cuda::std::addressof(__wrapper->value) != nullptr ? ::cuda::std::ranges::distance(__wrapper->value) : -1;
+}
+
+_CCCL_TEMPLATE(class _Tp,
+               class _Wrapper,
+               class _Range = decltype((_Wrapper::value)),
+               auto _Size   = ::cuda::experimental::coop::__static_range_size(static_cast<const _Wrapper*>(nullptr)))
+_CCCL_REQUIRES((_Size >= 0)
+                 _CCCL_AND ::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::ranges::forward_range<_Range>
+                   _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, _Tp>)
+[[nodiscard]] _CCCL_API constexpr auto __static_range_values(const _Wrapper* __wrapper)
+{
+  // Deduce the array type here to keep the dependent size out of the return type emitted by NVCC 12.0.
+  return ::cuda::experimental::coop::__range_to_array(
+    __wrapper->value, ::cuda::std::make_index_sequence<static_cast<::cuda::std::size_t>(_Size)>{});
+}
+
+// A runtime range may also have a member named value. Probe its elements in a constant expression before selecting
+// the static deduction guide. Keep the probe constexpr so failed evaluation is a substitution failure on GCC 11.
+template <class _Tp,
+          class _StaticRange,
+          bool = (static_cast<void>(
+                    ::cuda::experimental::coop::__static_range_values<_Tp>(static_cast<_StaticRange*>(nullptr))),
+                  true)>
 struct __static_range_array
 {
-  static constexpr auto value = ::cuda::experimental::coop::__range_to_array<static_cast<::cuda::std::size_t>(
-    ::cuda::std::ranges::distance(_StaticRange::value))>(_StaticRange::value);
+  static constexpr auto value =
+    ::cuda::experimental::coop::__static_range_values<_Tp>(static_cast<_StaticRange*>(nullptr));
 };
 
-template <class _Int, _Int... _Values>
-struct __static_range_array<::cuda::std::integer_sequence<_Int, _Values...>>
+template <class _Tp, class _StaticRange>
+using __static_range_source_t _CCCL_NODEBUG = __static_range_array<_Tp, ::cuda::std::remove_cvref_t<_StaticRange>>;
+
+template <class _Tp, class _StaticRange>
+_CCCL_CONCEPT __can_to_integer_sequence =
+  ::cuda::std::_IsValidExpansion<__static_range_source_t, _Tp, _StaticRange>::value;
+
+template <class _Tp, class _Array, ::cuda::std::size_t... _Is>
+_CCCL_DEVICE_API auto __array_to_integer_sequence(::cuda::std::index_sequence<_Is...>)
+  -> ::cuda::std::integer_sequence<_Tp, ::cuda::narrow<_Tp>(_Array::value[_Is])...>;
+
+template <class _Tp, class _Array>
+using __array_to_integer_sequence_t _CCCL_NODEBUG =
+  decltype(::cuda::experimental::coop::__array_to_integer_sequence<_Tp, _Array>(
+    ::cuda::std::make_index_sequence<_Array::value.size()>{}));
+
+template <class _Tp, class _StaticRange>
+using __to_integer_sequence_t _CCCL_NODEBUG =
+  __array_to_integer_sequence_t<_Tp, __static_range_source_t<_Tp, _StaticRange>>;
+
+template <class _Tp, class _Array>
+struct __checked_to_integer_sequence
 {
-  static constexpr ::cuda::std::array<::cuda::std::size_t, sizeof...(_Values)> value{
-    ::cuda::narrow<::cuda::std::size_t>(_Values)...};
+  static_assert(::cuda::std::_IsValidExpansion<__array_to_integer_sequence_t, _Tp, _Array>::value,
+                "static range elements must be representable in the target type without narrowing");
+  using type _CCCL_NODEBUG = __array_to_integer_sequence_t<_Tp, _Array>;
 };
 
-template <class _Holder, ::cuda::std::size_t... _Is>
-_CCCL_DEVICE_API auto __array_to_index_sequence(::cuda::std::index_sequence<_Is...>)
-  -> ::cuda::std::index_sequence<_Holder::value[_Is]...>;
-
-// Turns the array \c _Holder::value into an index sequence of its elements.
-template <class _Holder>
-using __array_to_index_sequence_t _CCCL_NODEBUG =
-  decltype(::cuda::experimental::coop::__array_to_index_sequence<_Holder>(
-    ::cuda::std::make_index_sequence<_Holder::value.size()>{}));
-
-// Any type with a static member \c value that is a compile-time range, e.g. a \c constant_wrapper.
-_CCCL_TEMPLATE(class _Wrapper)
-_CCCL_REQUIRES(::cuda::std::ranges::forward_range<decltype((_Wrapper::value))> _CCCL_AND ::cuda::std::
-                 is_convertible_v<::cuda::std::ranges::range_value_t<decltype((_Wrapper::value))>, ::cuda::std::size_t>)
-_CCCL_DEVICE_API auto __to_index_sequence(const _Wrapper&)
-  -> __array_to_index_sequence_t<__static_range_array<_Wrapper>>;
-
-// The values are checked here, so that a sequence with unrepresentable values is rejected in a SFINAE friendly way.
-// Unary + promotes character and bool operands to integer types accepted by in_range.
-_CCCL_TEMPLATE(class _Int, _Int... _Values)
-_CCCL_REQUIRES((::cuda::std::in_range<::cuda::std::size_t>(+_Values) && ...))
-_CCCL_DEVICE_API auto __to_index_sequence(const ::cuda::std::integer_sequence<_Int, _Values...>&)
-  -> __array_to_index_sequence_t<__static_range_array<::cuda::std::integer_sequence<_Int, _Values...>>>;
-
-template <class _StaticRange>
-using __to_index_sequence_t _CCCL_NODEBUG =
-  decltype(::cuda::experimental::coop::__to_index_sequence(::cuda::std::declval<const _StaticRange&>()));
+template <class _Tp, class _StaticRange>
+using __checked_to_integer_sequence_t _CCCL_NODEBUG =
+  typename __checked_to_integer_sequence<_Tp, __static_range_source_t<_Tp, _StaticRange>>::type;
 } // namespace cuda::experimental::coop
 
 #endif // !_CCCL_DOXYGEN_INVOKED

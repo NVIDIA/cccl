@@ -133,6 +133,8 @@ __device__ void test_interwarp_synchronizer(Config config)
       using View = cuda::std::conditional_t<MutableOnly, NonConstView<const int>, cuda::std::span<const int, 4>>;
       using RangeSynchronizer     = cudax::coop::interwarp_synchronizer<View>;
       using QualifiedSynchronizer = cuda::std::conditional_t<MutableOnly, RangeSynchronizer, const RangeSynchronizer>;
+      static_assert(
+        cuda::std::is_same_v<decltype(cudax::coop::interwarp_synchronizer{View{barrier_ids, 4}}), RangeSynchronizer>);
       QualifiedSynchronizer synchronizer{View{barrier_ids, 4}};
 
       const auto mapping_result = mapping.map(cuda::warp, parent_group, prev_mapping_result);
@@ -306,10 +308,14 @@ struct TestKernel
   }
 };
 
+using PackedBarrierIds = cuda::std::integer_sequence<int, 7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8>;
+
 template <class Block, class Ids>
 __device__ void test_packed_barrier_ids(const Block& block, Ids ids)
 {
   const cudax::coop::interwarp_synchronizer synchronizer{ids};
+  static_assert(
+    cuda::std::is_same_v<decltype(synchronizer), const cudax::coop::interwarp_synchronizer<PackedBarrierIds>>);
   const cudax::coop::virtual_group warps{cuda::warp, block, cudax::coop::group_by{cuda::std::cw<1>}};
   const auto instance = synchronizer.make_instance(cuda::warp, block, warps.__mapping_result());
   using PackedIds     = cuda::std::integral_constant<cuda::std::uint64_t, 0x89AB'CDEF'0123'4567ULL>;
@@ -338,6 +344,8 @@ struct packed_barrier_ids_kernel
     const cudax::coop::this_block block{config};
     const cudax::coop::virtual_group all_warps{cuda::warp, block, cudax::coop::identity_mapping{}};
     const cudax::coop::interwarp_synchronizer zero{cuda::std::index_sequence<0>{}};
+    using Zero = cudax::coop::interwarp_synchronizer<cuda::std::integer_sequence<int, 0>>;
+    static_assert(cuda::std::is_same_v<decltype(zero), const Zero>);
     const auto single = zero.make_instance(cuda::warp, block, all_warps.__mapping_result());
     using PackedZero  = cuda::std::integral_constant<cuda::std::uint32_t, 0>;
     static_assert(cuda::std::is_same_v<typename decltype(single)::__packed_barrier_ids_type, PackedZero>);
@@ -360,8 +368,7 @@ struct packed_barrier_ids_kernel
     }
     block.sync();
 
-    test_packed_barrier_ids(block,
-                            cuda::std::integer_sequence<int, 7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8>{});
+    test_packed_barrier_ids(block, PackedBarrierIds{});
 #if _CCCL_STD_VER >= 2020
     test_packed_barrier_ids(
       block, cuda::std::constant_wrapper<cuda::std::array{7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8}>{});

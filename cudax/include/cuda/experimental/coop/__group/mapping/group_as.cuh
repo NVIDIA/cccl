@@ -317,7 +317,8 @@ class group_as<::cuda::std::index_sequence<_Counts...>>
 
 public:
   _CCCL_TEMPLATE(class _StaticRange)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<__to_index_sequence_t<_StaticRange>, ::cuda::std::index_sequence<_Counts...>>)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<__to_integer_sequence_t<::cuda::std::size_t, _StaticRange>,
+                                        ::cuda::std::index_sequence<_Counts...>>)
   _CCCL_DEVICE_API explicit constexpr group_as(const _StaticRange&) noexcept {}
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
@@ -336,12 +337,15 @@ public:
 
 _CCCL_TEMPLATE(class _Range)
 _CCCL_REQUIRES(
-  ::cuda::std::ranges::sized_range<_Range> _CCCL_AND ::cuda::std::ranges::viewable_range<_Range>
-    _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, ::cuda::std::uint32_t>)
+  (!__can_to_integer_sequence<::cuda::std::size_t, _Range>)
+    _CCCL_AND ::cuda::std::ranges::sized_range<_Range> _CCCL_AND ::cuda::std::ranges::viewable_range<_Range>
+      _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, ::cuda::std::uint32_t>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_Range&&) -> group_as<::cuda::std::ranges::views::all_t<_Range>>;
 
-template <class _StaticRange>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(const _StaticRange&) -> group_as<__to_index_sequence_t<_StaticRange>>;
+_CCCL_TEMPLATE(class _StaticRange)
+_CCCL_REQUIRES(__can_to_integer_sequence<::cuda::std::size_t, _StaticRange>)
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_StaticRange&&)
+  -> group_as<__checked_to_integer_sequence_t<::cuda::std::size_t, _StaticRange>>;
 } // namespace cuda::experimental::coop
 
 #endif // !_CCCL_DOXYGEN_INVOKED
