@@ -603,6 +603,7 @@ jobs:
           hide: true
           hide_classify: "OUTDATED"
 
+  # Check all other job statuses. This job gates branch protection checks.
   # A failure with a known reason belongs in this job, because the AI failure analysis
   # investigates every other failed job.
   ci:

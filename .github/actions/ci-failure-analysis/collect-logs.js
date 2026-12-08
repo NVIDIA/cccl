@@ -6,7 +6,7 @@
 // Arguments:
 //   github, context, core   as actions/github-script provides them
 //   runId                   the workflow run to examine
-//   pullNumber              the pull request of the run; may be empty
+//   pullNumber              the pull request whose diff to collect; may be empty
 //   outputDir               the directory to write to; emptied first
 //
 // Files written to outputDir:
