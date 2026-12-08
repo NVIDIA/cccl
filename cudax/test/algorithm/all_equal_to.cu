@@ -115,6 +115,80 @@ static_assert(!can_call_range<cuda::std::span<int>, item>);
 static_assert(!can_call_range<cuda::std::span<item>, int>);
 static_assert(!can_call_range<int, int>);
 
+// `equality_only_a == equality_only_b` compiles, but the two types share no common reference, so they don't model
+// equality_comparable_with, the requirement of the default predicate, ranges::equal_to.
+struct equality_only_b
+{
+  int value;
+
+  __host__ __device__ constexpr bool operator==(const equality_only_b& other) const
+  {
+    return value == other.value;
+  }
+  __host__ __device__ constexpr bool operator!=(const equality_only_b& other) const
+  {
+    return value != other.value;
+  }
+};
+
+struct equality_only_a
+{
+  int value;
+
+  __host__ __device__ constexpr bool operator==(const equality_only_a& other) const
+  {
+    return value == other.value;
+  }
+  __host__ __device__ constexpr bool operator!=(const equality_only_a& other) const
+  {
+    return value != other.value;
+  }
+  __host__ __device__ friend constexpr bool operator==(const equality_only_a& a, const equality_only_b& b)
+  {
+    return a.value == b.value;
+  }
+  __host__ __device__ friend constexpr bool operator==(const equality_only_b& b, const equality_only_a& a)
+  {
+    return a.value == b.value;
+  }
+  __host__ __device__ friend constexpr bool operator!=(const equality_only_a& a, const equality_only_b& b)
+  {
+    return a.value != b.value;
+  }
+  __host__ __device__ friend constexpr bool operator!=(const equality_only_b& b, const equality_only_a& a)
+  {
+    return a.value != b.value;
+  }
+};
+
+static_assert(cuda::std::equality_comparable<equality_only_a>);
+static_assert(cuda::std::equality_comparable<equality_only_b>);
+static_assert(!cuda::std::equality_comparable_with<equality_only_a, equality_only_b>);
+
+// Calls == directly, without ranges::equal_to's equality_comparable_with requirement.
+struct plain_equal
+{
+  template <class T, class U>
+  __host__ __device__ constexpr bool operator()(const T& t, const U& u) const
+  {
+    return t == u;
+  }
+};
+
+template <class T>
+_CCCL_CONCEPT can_compare_by_default =
+  _CCCL_REQUIRES_EXPR((T), cuda::std::span<equality_only_a> range, const T& value)((all_equal_to(range, value)));
+
+template <class T>
+_CCCL_CONCEPT can_compare_with_plain_equal = _CCCL_REQUIRES_EXPR(
+  (T), cuda::std::span<equality_only_a> range, const T& value)((all_equal_to(range, value, plain_equal{})));
+
+// Like ranges::contains, all_equal_to by default rejects types comparable only through ==; a predicate that calls ==
+// accepts them.
+static_assert(can_compare_by_default<equality_only_a>);
+static_assert(!can_compare_by_default<equality_only_b>);
+static_assert(can_compare_with_plain_equal<equality_only_b>);
+
 // An algorithm may assign the predicate it is given, which reference members would forbid.
 static_assert(cuda::std::copyable<cuda::experimental::__equals_value<cuda::std::ranges::equal_to, int>>);
 
