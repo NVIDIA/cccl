@@ -23,7 +23,8 @@
 #include "cuda_fp_types.h"
 #include "test_macros.h"
 
-template <class T>
+// TODO(cccl 4.0): `complex<__half>` and `complex<__nv_bfloat16>` become trivially copyable
+template <class T, bool TriviallyCopyable = true>
 TEST_FUNC void test()
 {
   using C = cuda::std::complex<T>;
@@ -33,11 +34,11 @@ TEST_FUNC void test()
   static_assert(cuda::std::is_nothrow_default_constructible_v<C>);
 
   static_assert(cuda::std::is_copy_constructible_v<C>);
-  static_assert(cuda::std::is_trivially_copy_constructible_v<C>);
+  static_assert(cuda::std::is_trivially_copy_constructible_v<C> == TriviallyCopyable);
   static_assert(cuda::std::is_nothrow_copy_constructible_v<C>);
 
   static_assert(cuda::std::is_move_constructible_v<C>);
-  static_assert(cuda::std::is_trivially_move_constructible_v<C>);
+  static_assert(cuda::std::is_trivially_move_constructible_v<C> == TriviallyCopyable);
   static_assert(cuda::std::is_nothrow_move_constructible_v<C>);
 
   static_assert(cuda::std::is_copy_assignable_v<C>);
@@ -49,7 +50,7 @@ TEST_FUNC void test()
   static_assert(cuda::std::is_nothrow_move_assignable_v<C>);
 
   static_assert(cuda::std::is_trivially_destructible_v<C>);
-  static_assert(cuda::std::is_trivially_copyable_v<C>);
+  static_assert(cuda::std::is_trivially_copyable_v<C> == TriviallyCopyable);
 }
 
 int main(int, char**)
@@ -60,10 +61,10 @@ int main(int, char**)
   test<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
 #if _LIBCUDACXX_HAS_NVFP16()
-  test<__half>();
+  test<__half, CCCL_MAJOR_VERSION >= 4>();
 #endif // _LIBCUDACXX_HAS_NVFP16()
 #if _LIBCUDACXX_HAS_NVBF16()
-  test<__nv_bfloat16>();
+  test<__nv_bfloat16, CCCL_MAJOR_VERSION >= 4>();
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
   return 0;
