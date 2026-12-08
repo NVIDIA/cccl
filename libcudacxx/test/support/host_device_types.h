@@ -16,7 +16,7 @@
 #include "test_iterators.h"
 #include "test_macros.h"
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 struct host_only_type
 {
   int val_;
@@ -125,7 +125,7 @@ struct host_only_container
     return data_[index];
   }
 };
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 struct device_only_type

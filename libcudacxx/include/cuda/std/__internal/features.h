@@ -27,7 +27,7 @@
 // We need `is_constant_evaluated` for clang and gcc. MSVC also needs extensive rework
 #ifndef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
 #elif _CCCL_COMPILER(MSVC)
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
@@ -75,7 +75,7 @@
 // We can only expose constexpr allocations if the compiler supports it
 // For now disable constexpr allocation support until we can actually use
 #if 0 && __cpp_constexpr_dynamic_alloc >= 201907L && __cpp_lib_constexpr_dynamic_alloc >= 201907L \
-  && _CCCL_STD_VER >= 2020 && !_CCCL_COMPILER(NVRTC)
+  && _CCCL_STD_VER >= 2020 && !_CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_HAS_CONSTEXPR_ALLOCATION
 #  define _CCCL_CONSTEXPR_CXX20_ALLOCATION constexpr
 #else // ^^^ has constexpr allocations ^^^ / vvv no constexpr allocations vvv
@@ -146,7 +146,7 @@
 // Third party libraries
 
 #if (__has_include(<dlpack/dlpack.h>) || __has_include(<dlpack.h>)) && \
-     !_CCCL_COMPILER(NVRTC) && !defined(CCCL_DISABLE_DLPACK)
+     !_CCCL_CUDA_COMPILER(NVRTC) && !defined(CCCL_DISABLE_DLPACK)
 #  define _CCCL_HAS_DLPACK() 1
 #else // ^^^ has dlpack ^^^ / vvv no dlpack vvv
 #  define _CCCL_HAS_DLPACK() 0

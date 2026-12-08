@@ -45,8 +45,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 /*
  * ====================================================================
- * Internal kernels for sin, cos and sincos (fp32mp2)
+ * Internal kernels for sin, cos, tan and sincos
  * ====================================================================
+ * fp64mp2 has one set of kernels for every accuracy level, described at its reduction and
+ * polynomial below, and shares the entry code with fp32mp2: the quadrant mapping, the special
+ * values and the tangent quotient. The rest of this comment is about fp32mp2.
+ *
  * Two sets of kernels: fpmp2_accuracy::low and mid (the default) take the
  * shorter one described first; fpmp2_accuracy::high takes the Taylor kernel
  * and the fast-path reduction it was measured with (the __internal_fpmp2_high_
@@ -530,6 +534,414 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_trig_reduction(
 }
 
 /*
+ * Constants of the fp64mp2 sin, cos and tan kernels.
+ *
+ * pi/2 = C1 + C2 + C3 + C4 + 0.016 * 2^-192: C1 has 33 bits, so n C1 is exact for |n| < 2^20, the
+ * others 53. The sine and cosine tables hold the Taylor coefficients -1/3!, 1/5!, ... and
+ * -1/2!, 1/4!, ... of u = x^2 (the first omitted term is below 2^-112 of the result for
+ * |x| <= pi/4); the first __pairs have a low limb.
+ */
+template <typename _FpType>
+struct __fpmp2_trig_consts;
+
+template <>
+struct __fpmp2_trig_consts<double>
+{
+  using __limb                          = double;
+  static constexpr double __two_over_pi = 0x1.45f306dc9c883p-1;
+  static constexpr double __c1          = 0x1.921fb544p+0;
+  static constexpr double __c2          = 0x1.0b4611a626331p-34;
+  static constexpr double __c3          = 0x1.1701b839a252p-88;
+  static constexpr double __c4          = 0x1.27044533e63ap-142;
+  static constexpr int __size           = 14;
+  static constexpr int __pairs          = 8;
+  static constexpr double __sin_hi[14]  = {
+    -0x1.5555555555555p-3,
+    0x1.1111111111111p-7,
+    -0x1.a01a01a01a01ap-13,
+    0x1.71de3a556c734p-19,
+    -0x1.ae64567f544e4p-26,
+    0x1.6124613a86d09p-33,
+    -0x1.ae7f3e733b81fp-41,
+    0x1.952c77030ad4ap-49,
+    -0x1.2f49b46814157p-57,
+    0x1.71b8ef6dcf572p-66,
+    -0x1.761b41316381ap-75,
+    0x1.3f3ccdd165fa9p-84,
+    -0x1.d1ab1c2dccea3p-94,
+    0x1.259f98b4358adp-103};
+  static constexpr double __sin_lo[8] = {
+    -0x1.5555555555555p-57,
+    0x1.1111111111111p-63,
+    -0x1.a01a01a01a01ap-73,
+    -0x1.c154f8ddc6cp-73,
+    0x1.c062e06d1f209p-80,
+    0x1.f28e0cc748ebep-87,
+    -0x1.1d8656b0ee8cbp-97,
+    0x1.ac981465ddc6cp-103};
+  static constexpr double __cos_hi[14] = {
+    -0x1p-1,
+    0x1.5555555555555p-5,
+    -0x1.6c16c16c16c17p-10,
+    0x1.a01a01a01a01ap-16,
+    -0x1.27e4fb7789f5cp-22,
+    0x1.1eed8eff8d898p-29,
+    -0x1.93974a8c07c9dp-37,
+    0x1.ae7f3e733b81fp-45,
+    -0x1.6827863b97d97p-53,
+    0x1.e542ba4020225p-62,
+    -0x1.0ce396db7f853p-70,
+    0x1.f2cf01972f578p-80,
+    -0x1.88e85fc6a4e5ap-89,
+    0x1.0a18a2635085dp-98};
+  static constexpr double __cos_lo[8] = {
+    0.0,
+    0x1.5555555555555p-59,
+    0x1.f49f49f49f49fp-65,
+    0x1.a01a01a01a01ap-76,
+    -0x1.cbbc05b4fa99ap-76,
+    -0x1.2aec959e14c06p-83,
+    -0x1.05d6f8a2efd1fp-92,
+    0x1.1d8656b0ee8cbp-101};
+};
+
+/*
+ * The binary expansion of 2/pi as 32-bit words, after nine zero words that stand for the bits of
+ * a weight above 1/2 (a table index below the first word of 2/pi): 1280 bits, enough for a
+ * double up to 2^1024. A static local of a function with internal linkage, like the tables of exp
+ * and log and for the same reason.
+ */
+[[nodiscard]] _CCCL_HOST_DEVICE static _CCCL_FORCEINLINE uint32_t __fpmp2_trig_two_over_pi_word(const int __i) noexcept
+{
+  static constexpr uint32_t __table[49] = {
+    0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U,
+    0xa2f9836eU, 0x4e441529U, 0xfc2757d1U, 0xf534ddc0U, 0xdb629599U, 0x3c439041U, 0xfe5163abU, 0xdebbc561U, 0xb7246e3aU,
+    0x424dd2e0U, 0x06492eeaU, 0x09d1921cU, 0xfe1deb1cU, 0xb129a73eU, 0xe88235f5U, 0x2ebb4484U, 0xe99c7026U, 0xb45f7e41U,
+    0x3991d639U, 0x835339f4U, 0x9c845f8bU, 0xbdf9283bU, 0x1ff897ffU, 0xde05980fU, 0xef2f118bU, 0x5a0a6d1fU, 0x6d367ecfU,
+    0x27cb09b7U, 0x4f463f66U, 0x9e5fea2dU, 0x7527bac7U, 0xebe5f17bU, 0x3d0739f7U, 0x8a5292eaU, 0x6bfb5fb1U, 0x1f8d5d08U,
+    0x56033046U, 0xfc7b6babU, 0xf0cfbc20U, 0x9af4361dU};
+  return __table[__i];
+}
+
+/*
+ * Payne-Hanek for fp64mp2, stage 1: the quadrant and a 256-bit fraction (eight words, f0 the most
+ * significant) of |a| * (2/pi), for the bits of a nonnegative double, a normal number of at least
+ * 2^-230.
+ *
+ * a = m 2^E with a 53-bit m. The words T_0 ... T_9 of 2/pi from word k0 = floor((E - 2) / 32) on
+ * are the ones that matter: those before them have a weight of at least 4 / a, those after
+ * them contribute below 2^-234. The integer product P = m T is exact in twelve words; its bit
+ * at 32 * 10 - 1 - rho, rho = E - 2 - 32 k0, has the weight 2 of the result, and the window of
+ * 258 bits from there is cut out by a funnel shift of rho bits.
+ */
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_ph_frac_fp64(const uint64_t __abs_bits, unsigned* __q_out, uint32_t* __f) noexcept
+{
+  const uint32_t __m0 = (uint32_t) __abs_bits;
+  const uint32_t __m1 = (uint32_t) ((__abs_bits >> 32) & 0xFFFFFU) | 0x100000U;
+
+  const int __t        = (int) ((__abs_bits >> 52) & 0x7FFU) - 1075 - 2 + 320; // E - 2 + 320 >= 0
+  const int __k0       = (__t >> 5) - 10 + 9; // the table has nine words in front
+  const uint32_t __rho = (uint32_t) __t & 31U;
+
+  uint32_t __p[12] = {};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __j = 0; __j < 10; ++__j)
+  {
+    const uint32_t __w = ::cuda::__fpmp2_trig_two_over_pi_word(__k0 + 9 - __j);
+    const uint64_t __a = (uint64_t) __m0 * __w + __p[__j];
+    const uint64_t __b = (uint64_t) __m1 * __w + __p[__j + 1] + (__a >> 32);
+    __p[__j]           = (uint32_t) __a;
+    __p[__j + 1]       = (uint32_t) __b;
+    __p[__j + 2]       = (uint32_t) (__b >> 32);
+  }
+
+  // window word k: bits 31 - rho + 32 * (9 - k) ... of P, shifted left by rho
+  uint32_t __v[9];
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __k = 0; __k < 9; ++__k)
+  {
+    __v[__k] = (__p[9 - __k] << __rho) | ((__p[8 - __k] >> 1) >> (31U - __rho));
+  }
+  *__q_out = __v[0] >> 30U;
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __k = 0; __k < 8; ++__k)
+  {
+    __f[__k] = (__v[__k] << 2U) | (__v[__k + 1] >> 30U);
+  }
+}
+
+/*
+ * Payne-Hanek for fp64mp2, stage 2: the double pair for the nonzero fraction f (eight words) of
+ * a quadrant, times pi/2, with the sign bit __s. The fraction is shifted up by whole words and
+ * then bits until its top bit is set, and its top 128 bits are multiplied by 128 bits of pi/4:
+ * the 160 bits of the product's top are summed exactly, the rest is below 2^-157 of it. The pair
+ * is the top 53 bits, rounded to nearest, and the next 64 bits, rounded to 53.
+ */
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_frac_to_angle_fp64(uint32_t* __f, const uint64_t __s, double* __r_hi, double* __r_lo) noexcept
+{
+  int __lz = 0;
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __i = 0; __i < 4; ++__i)
+  {
+    if (__f[0] == 0U)
+    {
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int __k = 0; __k < 7; ++__k)
+      {
+        __f[__k] = __f[__k + 1];
+      }
+      __f[7] = 0U;
+      __lz += 32;
+    }
+  }
+  if (__f[0] == 0U)
+  {
+    *__r_hi = 0.0;
+    *__r_lo = 0.0;
+    return;
+  }
+  const uint32_t __sh = (uint32_t) ::cuda::std::countl_zero(__f[0]);
+  uint32_t __n[4];
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __k = 0; __k < 4; ++__k)
+  {
+    __n[__k] = (__f[__k] << __sh) | ((__f[__k + 1] >> 1) >> (31U - __sh));
+  }
+  __lz += (int) __sh;
+
+  // n * pi/4, n a 128-bit fraction in [1/2, 1): the columns of 32-bit partial products
+  constexpr uint32_t __pio4[4] = {0xc90fdaa2U, 0x2168c234U, 0xc4c6628bU, 0x80dc1cd1U};
+  uint64_t __col[5]            = {};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __i = 0; __i < 4; ++__i)
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int __j = 0; __j < 4; ++__j)
+    {
+      if (__i + __j <= 4)
+      {
+        const uint64_t __prod = (uint64_t) __n[__i] * __pio4[__j];
+        __col[__i + __j] += __prod >> 32;
+        if (__i + __j + 1 <= 4)
+        {
+          __col[__i + __j + 1] += __prod & 0xFFFFFFFFU;
+        }
+      }
+    }
+  }
+  uint32_t __z[5];
+  uint64_t __carry = 0;
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (int __k = 4; __k >= 0; --__k)
+  {
+    const uint64_t __c = __col[__k] + __carry;
+    __z[__k]           = (uint32_t) __c;
+    __carry            = __c >> 32;
+  }
+
+  // r = z 2^(1 - lz) for z in [0.39, 0.79): scale z into [1/2, 1)
+  int __e = 1 - __lz;
+  if ((__z[0] >> 31) == 0U)
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int __k = 0; __k < 4; ++__k)
+    {
+      __z[__k] = (__z[__k] << 1) | (__z[__k + 1] >> 31);
+    }
+    __z[4] = __z[4] << 1;
+    --__e;
+  }
+
+  // z = H 2^-53 + L 2^-117, H the top 53 bits and L the next 64
+  uint64_t __h = (((uint64_t) __z[0] << 32) | __z[1]) >> 11;
+  uint64_t __l = ((uint64_t) (__z[1] & 0x7FFU) << 53) | ((uint64_t) __z[2] << 21) | (__z[3] >> 11);
+  __h += (__l >> 63);
+  const double __lo_d = (double) (int64_t) __l; // L - 2^64 when it was rounded up
+  const double __hi_d = (double) __h;
+  const double __sc_h = ::cuda::std::bit_cast<double>((uint64_t) (__e - 53 + 1023) << 52);
+  const double __sc_l = ::cuda::std::bit_cast<double>((uint64_t) (__e - 117 + 1023) << 52);
+  *__r_hi             = ::cuda::std::bit_cast<double>(::cuda::std::bit_cast<uint64_t>(__hi_d * __sc_h) ^ __s);
+  *__r_lo             = ::cuda::std::bit_cast<double>(::cuda::std::bit_cast<uint64_t>(__lo_d * __sc_l) ^ __s);
+}
+
+// The reduced argument and the quadrant, returned by value.
+struct __fpmp2_trig_reduced_fp64
+{
+  double __r_hi;
+  double __r_lo;
+  int __quadrant;
+};
+
+/*
+ * The Payne-Hanek path of the fp64mp2 reduction, for the bits of the limbs of x. It is not
+ * inlined: the path is long integer code that few arguments take, and a copy at every call of
+ * sin, cos and tan would dominate the compile time of the translation unit. The result is
+ * returned by value, so that the caller's reduced argument stays in registers. A template, so
+ * that it needs no `inline`, which some compilers reject next to the attribute.
+ */
+// Some code bases define `noinline` as a macro, which would break _CCCL_NOINLINE.
+#  ifdef noinline
+#    pragma push_macro("noinline")
+#    undef noinline
+#    define _LIBCUDACXX_POP_MACRO_noinline
+#  endif // defined(noinline)
+template <typename = void>
+_CCCL_HOST_DEVICE_API _CCCL_NOINLINE __fpmp2_trig_reduced_fp64
+__internal_fpmp2_trig_reduction_large(const uint64_t __hi_bits, const uint64_t __lo_bits) noexcept
+{
+  const uint64_t __abs_bits = __hi_bits & 0x7FFFFFFFFFFFFFFFULL;
+  const uint32_t __lo_exp   = (uint32_t) (__lo_bits >> 52) & 0x7FFU;
+  // Inf / NaN in the low limb, under a finite high limb: NaN, as for one in the high limb
+  if (__lo_exp == 0x7FFU)
+  {
+    __fpmp2_trig_reduced_fp64 __nan;
+    __nan.__quadrant = 0;
+    __nan.__r_hi     = ::cuda::std::bit_cast<double>(0x7FF8000000000000ULL);
+    __nan.__r_lo     = 0.0;
+    return __nan;
+  }
+  unsigned __q;
+  uint32_t __f[8];
+  ::cuda::__internal_fpmp2_ph_frac_fp64(__abs_bits, &__q, __f);
+  // x_lo below 2^-230 moves the fraction by less than 2^-230, which is below the bits of it
+  // that the result keeps
+  if (__lo_exp >= 793U)
+  {
+    unsigned __q_lo;
+    uint32_t __g[8];
+    ::cuda::__internal_fpmp2_ph_frac_fp64(__lo_bits & 0x7FFFFFFFFFFFFFFFULL, &__q_lo, __g);
+    uint64_t __carry = 0;
+    if (((__hi_bits ^ __lo_bits) >> 63) == 0U)
+    {
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int __k = 7; __k >= 0; --__k)
+      {
+        const uint64_t __sum = (uint64_t) __f[__k] + __g[__k] + __carry;
+        __f[__k]             = (uint32_t) __sum;
+        __carry              = __sum >> 32;
+      }
+      __q += __q_lo + (unsigned) __carry;
+    }
+    else
+    {
+      // f - g modulo 1: when f < g the wrapped value is the fraction of the next lower quadrant
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int __k = 7; __k >= 0; --__k)
+      {
+        const uint64_t __dif = (uint64_t) __f[__k] - __g[__k] - __carry;
+        __f[__k]             = (uint32_t) __dif;
+        __carry              = __dif >> 63;
+      }
+      __q -= __q_lo + (unsigned) __carry;
+    }
+  }
+
+  // The fraction is in [0, 1): above 1/2 the nearest multiple of pi/2 is the next one
+  const uint32_t __top = __f[0] >> 31;
+  __q += __top;
+  uint64_t __sign = __hi_bits & 0x8000000000000000ULL;
+  if (__sign != 0U)
+  {
+    __q = 0U - __q;
+  }
+  if (__top != 0U)
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int __k = 0; __k < 8; ++__k)
+    {
+      __f[__k] = ~__f[__k];
+    }
+    __sign ^= 0x8000000000000000ULL;
+  }
+  __fpmp2_trig_reduced_fp64 __res;
+  __res.__quadrant = (int) __q;
+  ::cuda::__internal_fpmp2_frac_to_angle_fp64(__f, __sign, &__res.__r_hi, &__res.__r_lo);
+  return __res;
+}
+#  ifdef _LIBCUDACXX_POP_MACRO_noinline
+#    pragma pop_macro("noinline")
+#    undef _LIBCUDACXX_POP_MACRO_noinline
+#  endif // defined(_LIBCUDACXX_POP_MACRO_noinline)
+
+/*
+ * Trigonometric argument reduction for fp64mp2: x = n pi/2 + r, n mod 4 returned and
+ * |r| <= pi/4. The same three paths as for fp32mp2:
+ *   Tiny:  |x| < pi/4 -> no reduction
+ *   Fast:  |x| < 2^20 -> Cody-Waite. s = x_hi - n C1 is exact (|s| < 1, and a multiple of the ulp of
+ *          x_hi or of 2^-53). The rest, x_lo - n (C2 + C3 + C4), is formed as a pair and added to
+ *          s, with the sums that cancel (x_lo - n C2, and s plus that) exact. The error is below
+ *          2^-172, which is 2^-114 of r for |r| >= 2^-56; a smaller r goes on to Payne-Hanek
+ *   Large: Payne-Hanek in 256-bit fixed point: the fractions of the 2/pi products of x_hi and x_lo
+ *          are added before the multiplication by pi/2, which keeps 107 bits of r down to
+ *          |r| ~ 2^-120. A pair that comes closer than that to a multiple of pi/2, which is not
+ *          ruled out as it is for a single double, keeps fewer. A low limb that is not finite
+ *          gives NaN here; on the other two paths it reaches the result through r
+ * The reduction is the same at every accuracy level; the last argument is for the fp32mp2 overload.
+ */
+_CCCL_FPMP_CORE_API void __internal_fpmp2_trig_reduction(
+  const double __x_hi, const double __x_lo, int* __quadrant, double* __r_hi, double* __r_lo, const bool) noexcept
+{
+  using _Cp                 = __fpmp2_trig_consts<double>;
+  const uint64_t __hi_bits  = ::cuda::std::bit_cast<uint64_t>(__x_hi);
+  const uint64_t __abs_bits = __hi_bits & 0x7FFFFFFFFFFFFFFFULL;
+
+  // The sign bit is cleared, not negated away: -0 is below pi/4 too, and comes back as -0.
+  if (__abs_bits < 0x3FE921FB54442D18ULL)
+  {
+    *__quadrant = 0;
+    *__r_hi     = __x_hi;
+    *__r_lo     = __x_lo;
+    return;
+  }
+  // Inf / NaN
+  if (__abs_bits >= 0x7FF0000000000000ULL)
+  {
+    *__quadrant = 0;
+    *__r_hi     = __x_hi - __x_hi;
+    *__r_lo     = 0.0;
+    return;
+  }
+
+  if (__abs_bits < 0x4130000000000000ULL)
+  {
+    const int __n      = ::cuda::__fpmp_fp2int_rn(__x_hi * _Cp::__two_over_pi);
+    const double __n_f = ::cuda::__fpmp_int2fp_rn<double>(__n);
+    const double __s   = ::cuda::__fpmp_fma_rn(__n_f, -_Cp::__c1, __x_hi);
+    double __pl2, __pl3;
+    const double __ph2 = ::cuda::__fpmp_two_mult_fma(__n_f, _Cp::__c2, &__pl2);
+    const double __ph3 = ::cuda::__fpmp_two_mult_fma(__n_f, _Cp::__c3, &__pl3);
+    __pl3              = ::cuda::__fpmp_fma_rn(__n_f, _Cp::__c4, __pl3);
+
+    // s + (x_lo - n C2) exactly, then the terms below it, around 2^-67 and smaller, as a pair
+    double __a_lo, __e, __b_lo, __c;
+    const double __a_hi = ::cuda::__fpmp_two_sum(__x_lo, -__ph2, &__a_lo);
+    const double __p    = ::cuda::__fpmp_two_sum(__s, __a_hi, &__e);
+    const double __b_hi = ::cuda::__fpmp_two_sum(__a_lo, -__pl2, &__b_lo);
+    const double __t_hi = ::cuda::__fpmp_two_sum(__b_hi, -__ph3, &__c);
+    const double __t_lo = ::cuda::__fpmp_sub_rn(::cuda::__fpmp_add_rn(__b_lo, __c), __pl3);
+
+    double __d;
+    const double __r1 = ::cuda::__fpmp_fast_two_sum(__p, __t_hi, &__d);
+    const double __lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e, __d), __t_lo);
+    *__r_hi           = ::cuda::__fpmp_fast_two_sum(__r1, __lo, __r_lo);
+    *__quadrant       = __n;
+    // |r| >= 2^-56
+    if ((::cuda::std::bit_cast<uint64_t>(*__r_hi) & 0x7FF0000000000000ULL) >= 0x3C70000000000000ULL)
+    {
+      return;
+    }
+  }
+
+  const __fpmp2_trig_reduced_fp64 __res =
+    ::cuda::__internal_fpmp2_trig_reduction_large(__hi_bits, ::cuda::std::bit_cast<uint64_t>(__x_lo));
+  *__quadrant = __res.__quadrant;
+  *__r_hi     = __res.__r_hi;
+  *__r_lo     = __res.__r_lo;
+}
+
+/*
  * Kernel polynomial: the unnormalized pair z = u (k1 + k2 u + ... + k7 u^6) for u = x^2, where
  *   sin(x) = x (1 + z)  with the sine coefficients,
  *   cos(x) = 1 + z      with the cosine coefficients (k1 = -1/2),
@@ -619,6 +1031,78 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_trig_poly(
   *__z_lo = ::cuda::__fpmp_fma_rn(__q1_lo, __u_hi, __p_lo);
 }
 
+// g[_Kp] + u (g[_Kp + 1] + u (...)) in one limb: the sine or the cosine coefficients, by __cosine.
+template <class _Cp, int _Kp>
+[[nodiscard]] _CCCL_FPMP_CORE_API typename _Cp::__limb
+__fpmp2_trig_tail(const bool __cosine, [[maybe_unused]] const typename _Cp::__limb __u) noexcept
+{
+  constexpr typename _Cp::__limb __s = _Cp::__sin_hi[_Kp];
+  constexpr typename _Cp::__limb __c = _Cp::__cos_hi[_Kp];
+  const typename _Cp::__limb __g     = __cosine ? __c : __s;
+  if constexpr (_Kp + 1 < _Cp::__size)
+  {
+    return ::cuda::__fpmp_fma_rn(__u, ::cuda::__fpmp2_trig_tail<_Cp, _Kp + 1>(__cosine, __u), __g);
+  }
+  else
+  {
+    return __g;
+  }
+}
+
+// g[_Jp] + u (g[_Jp + 1] + u (...)) as a pair that is not renormalized, like __fpmp_poly_head but
+// with the sine or the cosine coefficients selected at run time.
+template <class _Cp, int _Jp>
+_CCCL_FPMP_CORE_API void __fpmp2_trig_head(
+  const bool __cosine,
+  const typename _Cp::__limb __u_hi,
+  [[maybe_unused]] const typename _Cp::__limb __u_lo,
+  typename _Cp::__limb* __p_hi,
+  typename _Cp::__limb* __p_lo) noexcept
+{
+  using _Tp            = typename _Cp::__limb;
+  constexpr _Tp __s_hi = _Cp::__sin_hi[_Jp];
+  constexpr _Tp __c_hi = _Cp::__cos_hi[_Jp];
+  constexpr _Tp __s_lo = _Cp::__sin_lo[_Jp];
+  constexpr _Tp __c_lo = _Cp::__cos_lo[_Jp];
+  const _Tp __g_hi     = __cosine ? __c_hi : __s_hi;
+  const _Tp __g_lo     = __cosine ? __c_lo : __s_lo;
+  if constexpr (_Jp + 1 == _Cp::__pairs)
+  {
+    *__p_hi = __g_hi;
+    *__p_lo = ::cuda::__fpmp_fma_rn(__u_hi, ::cuda::__fpmp2_trig_tail<_Cp, _Jp + 1>(__cosine, __u_hi), __g_lo);
+  }
+  else
+  {
+    _Tp __q_hi, __q_lo, __m_hi, __m_lo, __e;
+    ::cuda::__fpmp2_trig_head<_Cp, _Jp + 1>(__cosine, __u_hi, __u_lo, &__q_hi, &__q_lo);
+    ::cuda::__internal_fpmp2_mul_unnormalized(__u_hi, __u_lo, __q_hi, __q_lo, &__m_hi, &__m_lo);
+    *__p_hi = ::cuda::__fpmp_fast_two_sum(__g_hi, __m_hi, &__e);
+    *__p_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e, __g_lo), __m_lo);
+  }
+}
+
+/*
+ * fp64mp2 kernel polynomial: the unnormalized pair z = u (k1 + k2 u + ... + k14 u^13) for
+ * u = x^2, |x| <= pi/4, the Taylor series with sin(x) = x (1 + z) and cos(x) = 1 + z. Each pair
+ * step adds its product to a coefficient at least 6 times larger, so the sum is a Fast2Sum.
+ * x_lo^2 and the products of two low limbs are dropped.
+ */
+_CCCL_FPMP_CORE_API void __internal_fpmp2_trig_poly(
+  const bool __cosine, const double __x_hi, const double __x_lo, double* __z_hi, double* __z_lo) noexcept
+{
+  using _Cp = __fpmp2_trig_consts<double>;
+  double __u_lo;
+  double __u_hi = ::cuda::__fpmp_two_mult_fma(__x_hi, __x_hi, &__u_lo);
+  __u_lo =
+    ::cuda::__fpmp_fma_rn(__x_lo, __x_lo, ::cuda::__fpmp_fma_rn(::cuda::__fpmp_add_rn(__x_hi, __x_hi), __x_lo, __u_lo));
+  __u_hi = ::cuda::__fpmp_fast_two_sum(__u_hi, __u_lo, &__u_lo);
+  double __q_hi, __q_lo;
+  ::cuda::__fpmp2_trig_head<_Cp, 0>(__cosine, __u_hi, __u_lo, &__q_hi, &__q_lo);
+  __q_hi = ::cuda::__fpmp_fast_two_sum(__q_hi, __q_lo, &__q_lo);
+  ::cuda::__internal_fpmp2_mul_unnormalized(__u_hi, __u_lo, __q_hi, __q_lo, __z_hi, __z_lo);
+  *__z_hi = ::cuda::__fpmp_fast_two_sum(*__z_hi, *__z_lo, __z_lo);
+}
+
 /*
  * cos(x) when `__cosine`, else sin(x), for |x| <= 0.91: a (1 + z) with a = 1 or a = x and
  * the matching coefficients. One polynomial serves sin(x) and cos(x) of a reduced argument
@@ -628,21 +1112,21 @@ template <typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_sin_or_cos_kernel(
   const bool __cosine, _FpType __x_hi, _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  float __z_hi;
-  float __z_lo;
+  _FpType __z_hi;
+  _FpType __z_lo;
   ::cuda::__internal_fpmp2_trig_poly(__cosine, __x_hi, __x_lo, &__z_hi, &__z_lo);
 
-  const float __a_hi = __cosine ? 1.0f : __x_hi;
-  const float __a_lo = __cosine ? 0.0f : __x_lo;
+  const _FpType __a_hi = __cosine ? _FpType(1) : __x_hi;
+  const _FpType __a_lo = __cosine ? _FpType(0) : __x_lo;
 
-  float __y_lo;
-  float __e;
-  const float __y_hi = ::cuda::__fpmp_two_mult_fma(__a_hi, __z_hi, &__y_lo);
-  __y_lo             = ::cuda::__fpmp_fma_rn(__a_hi, __z_lo, __y_lo);
-  __y_lo             = ::cuda::__fpmp_fma_rn(__a_lo, __z_hi, __y_lo);
-  const float __r_hi = ::cuda::__fpmp_fast_two_sum(__a_hi, __y_hi, &__e);
-  const float __r_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__a_lo, __y_lo), __e);
-  *__res_hi          = ::cuda::__fpmp_fast_two_sum(__r_hi, __r_lo, __res_lo);
+  _FpType __y_lo;
+  _FpType __e;
+  const _FpType __y_hi = ::cuda::__fpmp_two_mult_fma(__a_hi, __z_hi, &__y_lo);
+  __y_lo               = ::cuda::__fpmp_fma_rn(__a_hi, __z_lo, __y_lo);
+  __y_lo               = ::cuda::__fpmp_fma_rn(__a_lo, __z_hi, __y_lo);
+  const _FpType __r_hi = ::cuda::__fpmp_fast_two_sum(__a_hi, __y_hi, &__e);
+  const _FpType __r_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__a_lo, __y_lo), __e);
+  *__res_hi            = ::cuda::__fpmp_fast_two_sum(__r_hi, __r_lo, __res_lo);
 }
 
 /*
@@ -663,14 +1147,14 @@ template <typename _FpType>
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_cos_kernel(_FpType __x_hi, _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  float __z_hi;
-  float __z_lo;
+  _FpType __z_hi;
+  _FpType __z_lo;
   ::cuda::__internal_fpmp2_trig_poly(true, __x_hi, __x_lo, &__z_hi, &__z_lo);
 
-  float __e;
-  const float __r_hi = ::cuda::__fpmp_fast_two_sum(1.0f, __z_hi, &__e);
-  const float __r_lo = ::cuda::__fpmp_add_rn(__z_lo, __e);
-  *__res_hi          = ::cuda::__fpmp_fast_two_sum(__r_hi, __r_lo, __res_lo);
+  _FpType __e;
+  const _FpType __r_hi = ::cuda::__fpmp_fast_two_sum(_FpType(1), __z_hi, &__e);
+  const _FpType __r_lo = ::cuda::__fpmp_add_rn(__z_lo, __e);
+  *__res_hi            = ::cuda::__fpmp_fast_two_sum(__r_hi, __r_lo, __res_lo);
 }
 
 /*
@@ -737,22 +1221,32 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_kernel(
   *__c_hi          = ::cuda::__fpmp_fast_two_sum(__ch, __cl, __c_lo);
 }
 
+// fp64mp2 has one kernel for every level
+_CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_kernel(
+  const double __r_hi, const double __r_lo, double* __s_hi, double* __s_lo, double* __c_hi, double* __c_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_sin_kernel(__r_hi, __r_lo, __s_hi, __s_lo);
+  ::cuda::__internal_fpmp2_cos_kernel(__r_hi, __r_lo, __c_hi, __c_lo);
+}
+
 /*
  * ====================================================================
- * Internal kernels for asin, acos, atan and atan2 (fp32mp2)
+ * Internal kernels for asin, acos, atan and atan2
  * ====================================================================
  *
- * This table-driven kernel serves fpmp2_accuracy::low and the default level;
- * fpmp2_accuracy::high has the polynomial kernels further down (__internal_fpmp2_high_*),
- * 1 to 1.5 bits more accurate for two to three times the instructions. Both sit behind the
- * same entry code, so the special values are those of one function.
+ * This table-driven kernel serves fpmp2_accuracy::low and the default level of fp32mp2, and
+ * every level of fp64mp2; fp32mp2 at fpmp2_accuracy::high has the polynomial kernels further
+ * down (__internal_fpmp2_high_*), 1 to 1.5 bits more accurate for two to three times the
+ * instructions. Both sit behind the same entry code, so the special values are those of one
+ * function. The kernels are the same for both limb types; the tables, the constants and the
+ * series are the limb type's own.
  *
  * All four functions find the angle of a point (M, m), 0 <= m <= M, from one table:
  *
  *   atan(m / M) = atan(c) + atan(t),   c = i/16,   t = (m - c M) / (M + c m).
  *
- * i is the integer part of 16 m/M + 1/4 (from a single-precision quotient), which leaves
- * -1/64 <= t <= 3/64 and makes the leading words of m and c M cancel exactly (Sterbenz:
+ * i is the integer part of 16 m/M + 1/4 (from a quotient in one limb), which leaves
+ * -1/64 <= t <= 3/64 and makes the leading limbs of m and c M cancel exactly (Sterbenz:
  * m / (c M) is within [3/4, 7/4] for i >= 1). The asymmetric interval keeps the first table
  * entry from cancelling half of its own magnitude against t.
  *
@@ -760,34 +1254,39 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_kernel(
  *   asin(x), acos(x):      (M, m) = (|x|, sqrt((1 - |x|)(1 + |x|))) sorted, a point of the
  *                          unit circle. There t is replaced by the sine of the same angle,
  *                          (m - c M) cos(atan(c)), a product by a table entry instead of a
- *                          division, and the kernel is asin instead of atan. For i = 0 that
- *                          is m itself, so asin(x) for small x does not depend on the root.
+ *                          division, and the series is that of asin instead of atan. For i = 0
+ *                          that is m itself, so asin(x) for small x does not depend on the root.
  *
  * The octant is folded into the table: its four rows hold atan(c), pi/2 - atan(c),
  * pi/2 + atan(c) and pi - atan(c), and the odd rows take -t. The rows at c = 0 and c = 1
  * are also the exact results for zero and infinite arguments.
  *
- * Both kernels are t (1 + k1 t^2 + k2 t^4 + k3 t^6 + k4 t^8), minimax on |t| <= 0.04689
- * (Sollya fpminimax, k1 and k2 as 48-bit pairs, k3 and k4 as single floats; relative error
- * below 2^-56.3 for atan and 2^-58.4 for asin).
+ * The series is t (1 + k1 t^2 + k2 t^4 + ...) on |t| <= 0.0475:
+ *
+ *   float: k1 ... k4, minimax (Sollya fpminimax), k1 and k2 as 48-bit pairs, k3 and k4 as single
+ *          floats; relative error below 2^-56.3 for atan and 2^-58.4 for asin.
+ *   double: k1 ... k9 as the Chebyshev interpolant of (atan(t) / t - 1) / t^2 (asin likewise),
+ *          the first five as pairs; the fit is good to 2^-109 of the result for atan and
+ *          2^-111 for asin, which leaves the error of the arithmetic.
  *
  * NaN, infinite and out-of-domain arguments are answered on entry: nothing below relies on
  * them propagating through the arithmetic.
  * ====================================================================
  */
 
-struct alignas(8) __fpmp2_atan_entry
+template <typename _FpType>
+struct alignas(2 * sizeof(_FpType)) __fpmp2_atan_entry
 {
-  float __hi;
-  float __lo;
+  _FpType __hi;
+  _FpType __lo;
 };
 
-// Rounded from 400-bit values (Sollya). A static local of a function with internal linkage, like
-// the tables of exp and log and for the same reason.
-[[nodiscard]] _CCCL_HOST_DEVICE static _CCCL_FORCEINLINE __fpmp2_atan_entry
-__fpmp2_atan_table(const int __row, const int __i) noexcept
+// Rounded from 600-bit values. A static local of a function with internal linkage, like the
+// tables of exp and log and for the same reason.
+[[nodiscard]] _CCCL_HOST_DEVICE static _CCCL_FORCEINLINE __fpmp2_atan_entry<float>
+__fpmp2_atan_table_fp32(const int __row, const int __i) noexcept
 {
-  static constexpr __fpmp2_atan_entry __table[5][17] = {
+  static constexpr __fpmp2_atan_entry<float> __table[5][17] = {
     // atan(i/16)
     {
       {0.0f, 0.0f},
@@ -892,74 +1391,242 @@ __fpmp2_atan_table(const int __row, const int __i) noexcept
   return __table[__row][__i];
 }
 
-/*
- * atan(m / M) for pairs 0 <= m <= M (to within rounding), M normal, folded into `__row` of
- * the table; `__rho` is m / M in single precision. With `__unit`, (M, m) is a point of the
- * unit circle and the reduced argument is a sine (see above).
- *
- * In the kernel, k3 and k4 run in single precision; the step at k2 adds its product to the
- * low word of k2, which is exact enough because the product is below 2^-9 of k2. The
- * remaining steps are pair steps whose sums are Fast2Sums: each adds a product to a term
- * at least 2^8 times larger.
- */
-template <typename _FpType>
-_CCCL_FPMP_CORE_API void __internal_fpmp2_atan_kernel(
-  const bool __unit,
-  const _FpType __m_hi,
-  const _FpType __m_lo,
-  const _FpType __M_hi,
-  const _FpType __M_lo,
-  const _FpType __rho,
-  const int __row,
-  _FpType* __res_hi,
-  _FpType* __res_lo) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE static _CCCL_FORCEINLINE __fpmp2_atan_entry<double>
+__fpmp2_atan_table_fp64(const int __row, const int __i) noexcept
 {
-  const float __k1_hi = __unit ? 0x1.555556p-3f : -0x1.555556p-2f;
-  const float __k1_lo = __unit ? -0x1.5555fcp-28f : 0x1.5556a8p-27f;
-  const float __k2_hi = __unit ? 0x1.333334p-4f : 0x1.99999ap-3f;
-  const float __k2_lo = __unit ? -0x1.834838p-29f : -0x1.f455e8p-29f;
-  const float __k3    = __unit ? 0x1.6db664p-5f : -0x1.2491dp-3f;
-  const float __k4    = __unit ? 0x1.f3bf64p-6f : 0x1.c51d9ap-4f;
+  static constexpr __fpmp2_atan_entry<double> __table[5][17] = {
+    // atan(i/16)
+    {
+      {0.0, 0.0},
+      {0x1.ff55bb72cfdeap-5, -0x1.c934d86d23f1dp-60},
+      {0x1.fd5ba9aac2f6ep-4, -0x1.cd37686760c17p-59},
+      {0x1.7b97b4bce5b02p-3, 0x1.347b0b4f881cap-58},
+      {0x1.f5b75f92c80ddp-3, 0x1.8ab6e3cf7afbdp-57},
+      {0x1.362773707ebccp-2, -0x1.963a544b672d8p-57},
+      {0x1.6f61941e4def1p-2, -0x1.c63aae6f6e918p-56},
+      {0x1.a64eec3cc23fdp-2, -0x1.24dec1b50b7ffp-56},
+      {0x1.dac670561bb4fp-2, 0x1.a2b7f222f65e2p-56},
+      {0x1.0657e94db30dp-1, -0x1.d5b495f6349e6p-56},
+      {0x1.1e00babdefeb4p-1, -0x1.928df287a668fp-58},
+      {0x1.345f01cce37bbp-1, 0x1.1021137c71102p-55},
+      {0x1.4978fa3269ee1p-1, 0x1.2419a87f2a458p-56},
+      {0x1.5d58987169b18p-1, 0x1.0028e4bc5e7cap-57},
+      {0x1.700a7c5784634p-1, -0x1.8c34d25aadef6p-56},
+      {0x1.819d0b7158a4dp-1, -0x1.bf76229d3b917p-56},
+      {0x1.921fb54442d18p-1, 0x1.1a62633145c07p-55},
+    },
+    // pi/2 - atan(i/16)
+    {
+      {0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54},
+      {0x1.82250768ac529p+0, -0x1.e78c96d05afcbp-58},
+      {0x1.7249faa996a21p+0, 0x1.a8cc1e7480c68p-54},
+      {0x1.62acbeaca61b8p+0, 0x1.c6ac9f134fa91p-60},
+      {0x1.5368c951e9cfdp+0, -0x1.96f47948a99f1p-54},
+      {0x1.4495d86823225p+0, 0x1.4d29adbab2a62p-54},
+      {0x1.3647503caf55cp+0, 0x1.17e21d9a42c9ap-55},
+      {0x1.288bfa3512419p+0, 0x1.8e684e7a2281bp-56},
+      {0x1.1b6e192ebbe44p+0, 0x1.b1b466a88828ep-54},
+      {0x1.0ef3c09d694bp+0, 0x1.8fcf88aed2e8p-54},
+      {0x1.031f57e54adbep+0, 0x1.338b4259c027p-54},
+      {0x1.efe068bba2275p-1, 0x1.24a3b2e61a70bp-55},
+      {0x1.dac670561bb4fp-1, 0x1.a2b7f222f65e2p-55},
+      {0x1.c6e6d2171bf18p-1, 0x1.f4ba8d3373e1bp-55},
+      {0x1.b434ee31013fdp-1, -0x1.0520d0701d877p-55},
+      {0x1.a2a25f172cfe4p-1, -0x1.d700509dad6cep-56},
+      {0x1.921fb54442d18p-1, 0x1.1a62633145c07p-55},
+    },
+    // pi/2 + atan(i/16)
+    {
+      {0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54},
+      {0x1.a21a631fd9508p+0, -0x1.acc270306ecf6p-54},
+      {0x1.b1f56fdeef00fp+0, 0x1.17f14fdc1574cp-55},
+      {0x1.c192abdbdf879p+0, -0x1.d255ec19c1bddp-54},
+      {0x1.d0d6a1369bd34p+0, -0x1.a23602a65700cp-57},
+      {0x1.dfa992206280bp+0, 0x1.cf36314fb1b58p-55},
+      {0x1.edf81a4bd64d4p+0, 0x1.a8d3b7956a1c1p-54},
+      {0x1.fbb3705373617p+0, 0x1.d12ab2c402e07p-54},
+      {0x1.0468a8ace4df6p+1, 0x1.0620bf7406affp-55},
+      {0x1.0aa5d4f58e2cp+1, 0x1.49ea7b677131bp-55},
+      {0x1.109009519d639p+1, 0x1.01398408cb59ep-54},
+      {0x1.16279b155a47bp+1, -0x1.76344c4206ddfp-56},
+      {0x1.1b6e192ebbe44p+1, 0x1.b1b466a88828ep-53},
+      {0x1.206600be7bd52p+1, 0x1.3a677fc8d19p-54},
+      {0x1.251279b802819p+1, 0x1.6eaa5d3534893p-55},
+      {0x1.29771d7e7791fp+1, 0x1.55426d44fb6e1p-53},
+      {0x1.2d97c7f3321d2p+1, 0x1.a79394c9e8a0ap-54},
+    },
+    // pi - atan(i/16)
+    {
+      {0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53},
+      {0x1.8a225e5677921p+1, -0x1.820b331ddff7bp-53},
+      {0x1.8234d7f6ecb9dp+1, -0x1.3cd17e5a39792p-54},
+      {0x1.7a6639f874768p+1, 0x1.217d15ad92ff1p-54},
+      {0x1.72c43f4b1650ap+1, 0x1.c1b6f4f44e10bp-53},
+      {0x1.6b5ac6d632f9fp+1, -0x1.9873ef1407997p-54},
+      {0x1.643382c07913ap+1, 0x1.a65371fe67254p-54},
+      {0x1.5d55d7bcaa899p+1, -0x1.4101c49818cf9p-53},
+      {0x1.56c6e7397f5aep+1, 0x1.660b64ece6f4bp-53},
+      {0x1.5089baf0d60e4p+1, 0x1.5518f5f00c544p-53},
+      {0x1.4a9f8694c6d6bp+1, 0x1.26f6d2c582f3bp-53},
+      {0x1.4507f4d109f29p+1, 0x1.d65a1e52297c6p-53},
+      {0x1.3fc176b7a856p+1, -0x1.441a3bd3f1083p-58},
+      {0x1.3ac98f27e8652p+1, 0x1.0a5fd4e57fd8ap-53},
+      {0x1.361d162e61b8bp+1, 0x1.4be8fd7c9b7e6p-53},
+      {0x1.31b87267eca85p+1, 0x1.49449e13b4ca7p-55},
+      {0x1.2d97c7f3321d2p+1, 0x1.a79394c9e8a0ap-54},
+    },
+    // cos(atan(i/16))
+    {
+      {0x1p+0, 0.0},
+      {0x1.ff00bf608b827p-1, 0x1.8a9216b1f05acp-56},
+      {0x1.fc0bd88a0f1d9p-1, 0x1.8adb190ec3adep-56},
+      {0x1.f73b05f60fd39p-1, 0x1.2f00ac97d4056p-56},
+      {0x1.f0b6848d2af1cp-1, 0x1.4662c4cc8a644p-56},
+      {0x1.e8b19984b1caep-1, 0x1.ceaf5c1d7522cp-55},
+      {0x1.df6689b7e635p-1, -0x1.3fa4698a7aa0bp-55},
+      {0x1.d51292feca74cp-1, -0x1.ece020e8807d9p-55},
+      {0x1.c9f25c5bfedd9p-1, 0x1.ab294a33804a5p-56},
+      {0x1.be3f2617e31cp-1, 0x1.e3f1375357fb6p-57},
+      {0x1.b22cd56d87d7ep-1, -0x1.640524fad1881p-55},
+      {0x1.a5e8d2b5f03a5p-1, -0x1.89db9ab02ac1cp-56},
+      {0x1.999999999999ap-1, -0x1.999999999999ap-55},
+      {0x1.8d5ed070ef27dp-1, -0x1.28fb91ebef5f9p-57},
+      {0x1.8151bb86fee1dp-1, 0x1.6450ea2746cf5p-57},
+      {0x1.7585e681fe6f2p-1, -0x1.94231a8059c23p-55},
+      {0x1.6a09e667f3bcdp-1, -0x1.bdd3413b26456p-55},
+    },
+  };
+  return __table[__row][__i];
+}
 
-  float __e;
-
-  const int __i   = static_cast<int>(::cuda::__fpmp_fma_rn(16.0f, __rho, 0.25f));
-  const float __c = ::cuda::__fpmp_mul_rn(static_cast<float>(__i), 0.0625f);
-
-  // n = m - c M: the high words cancel exactly, and the difference is renormalized because
-  // its low word can exceed what is left of the high one
-  float __cM_lo;
-  const float __cM_hi = ::cuda::__fpmp_two_mult_fma(__c, __M_hi, &__cM_lo);
-  __cM_lo             = ::cuda::__fpmp_fma_rn(__c, __M_lo, __cM_lo);
-  float __n_lo;
-  const float __n_hi =
-    ::cuda::__fpmp_two_sum(::cuda::__fpmp_sub_rn(__m_hi, __cM_hi), ::cuda::__fpmp_sub_rn(__m_lo, __cM_lo), &__n_lo);
-
-  float __t_hi;
-  float __t_lo;
-  if (__unit)
+template <typename _FpType>
+[[nodiscard]] _CCCL_FPMP_CORE_API __fpmp2_atan_entry<_FpType> __fpmp2_atan_table(const int __row, const int __i) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
   {
-    // t = n cos(atan(c))
-    const __fpmp2_atan_entry __cos = ::cuda::__fpmp2_atan_table(4, __i);
-    __t_hi                         = ::cuda::__fpmp_two_mult_fma(__n_hi, __cos.__hi, &__t_lo);
-    __t_lo                         = ::cuda::__fpmp_fma_rn(__n_hi, __cos.__lo, __t_lo);
-    __t_lo                         = ::cuda::__fpmp_fma_rn(__n_lo, __cos.__hi, __t_lo);
+    return ::cuda::__fpmp2_atan_table_fp32(__row, __i);
   }
   else
   {
-    // t = n / (M + c m)
-    float __cm_lo;
-    const float __cm_hi = ::cuda::__fpmp_two_mult_fma(__c, __m_hi, &__cm_lo);
-    __cm_lo             = ::cuda::__fpmp_fma_rn(__c, __m_lo, __cm_lo);
-    const float __d_hi  = ::cuda::__fpmp_fast_two_sum(__M_hi, __cm_hi, &__e);
-    const float __d_lo  = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__M_lo, __cm_lo), __e);
-    ::cuda::__fpmp2_div(__n_hi, __n_lo, __d_hi, __d_lo, &__t_hi, &__t_lo);
+    return ::cuda::__fpmp2_atan_table_fp64(__row, __i);
   }
-  if ((__row & 1) != 0)
-  {
-    __t_hi = -__t_hi;
-    __t_lo = -__t_lo;
-  }
+}
+
+/*
+ * The constants of the entry code for a limb type: the sign mask and the bits of the limits
+ * that absolute values are compared with as integers, and the scales that bring the larger
+ * operand of atan2 into [1, 2^64) (double: [1, 2^512)). atan(x) is +-pi/2 to the last bit beyond
+ * 2^60 (double: 2^120).
+ */
+template <typename _FpType>
+struct __fpmp2_invtrig_consts;
+
+template <>
+struct __fpmp2_invtrig_consts<float>
+{
+  using __uint                       = uint32_t;
+  static constexpr __uint __sign_bit = 0x80000000u;
+  static constexpr __uint __abs_mask = 0x7FFFFFFFu;
+  static constexpr __uint __inf_bits = 0x7F800000u;
+  static constexpr __uint __one_bits = 0x3F800000u; // 1
+
+  static constexpr __uint __atan_max_bits = 0x5D800000u; // 2^60
+  static constexpr __uint __scale_up_bits = 0x5F800000u; // 2^64
+  static constexpr __uint __scale_dn_bits = 0x1F800000u; // 2^-64
+  static constexpr float __scale_up       = 0x1p64f;
+  static constexpr float __scale_dn       = 0x1p-64f;
+  static constexpr float __scale_extra    = 0x1p86f; // 2^-149 __scale_up __scale_extra = 2
+};
+
+template <>
+struct __fpmp2_invtrig_consts<double>
+{
+  using __uint                       = uint64_t;
+  static constexpr __uint __sign_bit = 0x8000000000000000ull;
+  static constexpr __uint __abs_mask = 0x7FFFFFFFFFFFFFFFull;
+  static constexpr __uint __inf_bits = 0x7FF0000000000000ull;
+  static constexpr __uint __one_bits = 0x3FF0000000000000ull; // 1
+
+  static constexpr __uint __atan_max_bits = 0x4770000000000000ull; // 2^120
+  static constexpr __uint __scale_up_bits = 0x5FF0000000000000ull; // 2^512
+  static constexpr __uint __scale_dn_bits = 0x1FF0000000000000ull; // 2^-512
+  static constexpr double __scale_up      = 0x1p512;
+  static constexpr double __scale_dn      = 0x1p-512;
+  static constexpr double __scale_extra   = 0x1p562; // 2^-1074 __scale_up __scale_extra = 1
+};
+
+/*
+ * The series of the double kernel, G(u) = k1 + u (k2 + u (...)) for u = t^2, as tables for
+ * __fpmp_poly_head: atan(t) = t + t u G(u), and asin(t) likewise with the second table (`_Unit`).
+ */
+template <bool _Unit>
+struct __fpmp2_atan_poly;
+
+template <>
+struct __fpmp2_atan_poly<false>
+{
+  using __limb                    = double;
+  static constexpr int __size     = 9;
+  static constexpr int __pairs    = 5;
+  static constexpr double __hi[9] = {
+    -0x1.5555555555555p-2,
+    0x1.999999999999ap-3,
+    -0x1.2492492492492p-3,
+    0x1.c71c71c71c71cp-4,
+    -0x1.745d1745d15ecp-4,
+    0x1.3b13b13aa77bp-4,
+    -0x1.11110fd2fc05ep-4,
+    0x1.e1dd9fa54dcdfp-5,
+    -0x1.ab37f21bf33eep-5};
+  static constexpr double __lo[5] = {
+    -0x1.55555555554a4p-56,
+    -0x1.999999b1d7166p-57,
+    -0x1.248de9f2d0d38p-57,
+    0x1.2bacd8db4ce01p-58,
+    0x1.f5f1c19384272p-59};
+};
+
+template <>
+struct __fpmp2_atan_poly<true>
+{
+  using __limb                    = double;
+  static constexpr int __size     = 9;
+  static constexpr int __pairs    = 5;
+  static constexpr double __hi[9] = {
+    0x1.5555555555555p-3,
+    0x1.3333333333333p-4,
+    0x1.6db6db6db6db7p-5,
+    0x1.f1c71c71c71c7p-6,
+    0x1.6e8ba2e8ba3e1p-6,
+    0x1.1c4ec4ec01377p-6,
+    0x1.c9999b6113ae4p-7,
+    0x1.7a847c46060a5p-7,
+    0x1.42aca10c0e828p-7};
+  static constexpr double __lo[5] = {
+    0x1.5555555555595p-57, 0x1.999999883430fp-59, -0x1.248c02f37c635p-60, 0x1.2272f4c7552e8p-67, -0x1.b39bc81a65166p-62};
+};
+
+/*
+ * y = atan(t) - t (or asin(t) - t with `_Unit`) for a pair |t| <= 0.0475, as a pair that is not
+ * renormalized: t u G(u), u = t^2.
+ *
+ * In float, G is k1 + u (k2 + u (k3 + u k4)) with k3 and k4 in single precision; the step at k2
+ * adds its product to the low word of k2, which is exact enough because the product is below
+ * 2^-9 of k2. The remaining steps are pair steps whose sums are Fast2Sums: each adds a product
+ * to a term at least 2^8 times larger.
+ */
+template <bool _Unit>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_atan_series(const float __t_hi, const float __t_lo, float* __y_hi, float* __y_lo) noexcept
+{
+  const float __k1_hi = _Unit ? 0x1.555556p-3f : -0x1.555556p-2f;
+  const float __k1_lo = _Unit ? -0x1.5555fcp-28f : 0x1.5556a8p-27f;
+  const float __k2_hi = _Unit ? 0x1.333334p-4f : 0x1.99999ap-3f;
+  const float __k2_lo = _Unit ? -0x1.834838p-29f : -0x1.f455e8p-29f;
+  const float __k3    = _Unit ? 0x1.6db664p-5f : -0x1.2491dp-3f;
+  const float __k4    = _Unit ? 0x1.f3bf64p-6f : 0x1.c51d9ap-4f;
+
+  float __e;
 
   // u = t^2
   float __u_lo;
@@ -984,75 +1651,206 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_atan_kernel(
   const float __z_lo = ::cuda::__fpmp_fma_rn(__q1_lo, __u_hi, __p_lo);
 
   // y = t z
-  const float __y_hi = ::cuda::__fpmp_two_mult_fma(__t_hi, __z_hi, &__p_lo);
-  __p_lo             = ::cuda::__fpmp_fma_rn(__t_hi, __z_lo, __p_lo);
-  const float __y_lo = ::cuda::__fpmp_fma_rn(__t_lo, __z_hi, __p_lo);
+  *__y_hi = ::cuda::__fpmp_two_mult_fma(__t_hi, __z_hi, &__p_lo);
+  __p_lo  = ::cuda::__fpmp_fma_rn(__t_hi, __z_lo, __p_lo);
+  *__y_lo = ::cuda::__fpmp_fma_rn(__t_lo, __z_hi, __p_lo);
+}
+
+template <bool _Unit>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_atan_series(const double __t_hi, const double __t_lo, double* __y_hi, double* __y_lo) noexcept
+{
+  using _Tab = __fpmp2_atan_poly<_Unit>;
+
+  double __u_lo;
+  const double __u_hi = ::cuda::__fpmp_two_mult_fma(__t_hi, __t_hi, &__u_lo);
+  __u_lo              = ::cuda::__fpmp_fma_rn(::cuda::__fpmp_add_rn(__t_hi, __t_hi), __t_lo, __u_lo);
+
+  double __g_hi, __g_lo, __z_hi, __z_lo;
+  ::cuda::__fpmp_poly_head<_Tab, 0>(__u_hi, __u_lo, &__g_hi, &__g_lo);
+  ::cuda::__internal_fpmp2_mul_unnormalized(__u_hi, __u_lo, __g_hi, __g_lo, &__z_hi, &__z_lo);
+  ::cuda::__internal_fpmp2_mul_unnormalized(__t_hi, __t_lo, __z_hi, __z_lo, __y_hi, __y_lo);
+}
+
+/*
+ * atan(m / M) for pairs 0 <= m <= M (to within rounding), M normal, folded into `__row` of
+ * the table; `__rho` is m / M in one limb. With `_Unit`, (M, m) is a point of the unit circle
+ * and the reduced argument is a sine (see above).
+ */
+template <bool _Unit, typename _FpType>
+_CCCL_FPMP_CORE_API void __internal_fpmp2_atan_kernel(
+  const _FpType __m_hi,
+  const _FpType __m_lo,
+  const _FpType __M_hi,
+  const _FpType __M_lo,
+  const _FpType __rho,
+  const int __row,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  _FpType __e;
+
+  const int __i     = static_cast<int>(::cuda::__fpmp_fma_rn(_FpType(16), __rho, _FpType(0.25)));
+  const _FpType __c = ::cuda::__fpmp_mul_rn(static_cast<_FpType>(__i), _FpType(0.0625));
+
+  // n = m - c M: the high limbs cancel exactly, and the difference is renormalized because
+  // its low limb can exceed what is left of the high one
+  _FpType __cM_lo;
+  const _FpType __cM_hi = ::cuda::__fpmp_two_mult_fma(__c, __M_hi, &__cM_lo);
+  __cM_lo               = ::cuda::__fpmp_fma_rn(__c, __M_lo, __cM_lo);
+  _FpType __n_lo;
+  const _FpType __n_hi =
+    ::cuda::__fpmp_two_sum(::cuda::__fpmp_sub_rn(__m_hi, __cM_hi), ::cuda::__fpmp_sub_rn(__m_lo, __cM_lo), &__n_lo);
+
+  _FpType __t_hi;
+  _FpType __t_lo;
+  if constexpr (_Unit)
+  {
+    // t = n cos(atan(c))
+    const __fpmp2_atan_entry<_FpType> __cos = ::cuda::__fpmp2_atan_table<_FpType>(4, __i);
+    __t_hi                                  = ::cuda::__fpmp_two_mult_fma(__n_hi, __cos.__hi, &__t_lo);
+    __t_lo                                  = ::cuda::__fpmp_fma_rn(__n_hi, __cos.__lo, __t_lo);
+    __t_lo                                  = ::cuda::__fpmp_fma_rn(__n_lo, __cos.__hi, __t_lo);
+  }
+  else
+  {
+    // t = n / (M + c m)
+    _FpType __cm_lo;
+    const _FpType __cm_hi = ::cuda::__fpmp_two_mult_fma(__c, __m_hi, &__cm_lo);
+    __cm_lo               = ::cuda::__fpmp_fma_rn(__c, __m_lo, __cm_lo);
+    const _FpType __d_hi  = ::cuda::__fpmp_fast_two_sum(__M_hi, __cm_hi, &__e);
+    const _FpType __d_lo  = ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__M_lo, __cm_lo), __e);
+    if constexpr (__fpmp2_is_fp32_v<_FpType>)
+    {
+      ::cuda::__fpmp2_div(__n_hi, __n_lo, __d_hi, __d_lo, &__t_hi, &__t_lo);
+    }
+    else
+    {
+      ::cuda::__fpmp_math_div_refined<true>(__n_hi, __n_lo, __d_hi, __d_lo, &__t_hi, &__t_lo);
+    }
+  }
+  if ((__row & 1) != 0)
+  {
+    __t_hi = -__t_hi;
+    __t_lo = -__t_lo;
+  }
+
+  _FpType __y_hi, __y_lo;
+  ::cuda::__internal_fpmp2_atan_series<_Unit>(__t_hi, __t_lo, &__y_hi, &__y_lo);
 
   // table entry + t + y: the entry is zero or exceeds |t|, and |y| < 2^-9 |t|
-  const __fpmp2_atan_entry __s = ::cuda::__fpmp2_atan_table(__row, __i);
-  float __e2;
-  const float __h1 = ::cuda::__fpmp_fast_two_sum(__s.__hi, __t_hi, &__e);
-  const float __h2 = ::cuda::__fpmp_fast_two_sum(__h1, __y_hi, &__e2);
-  const float __l  = ::cuda::__fpmp_add_rn(
-    ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e, __e2), __s.__lo), ::cuda::__fpmp_add_rn(__t_lo, __y_lo));
-  *__res_hi = ::cuda::__fpmp_fast_two_sum(__h2, __l, __res_lo);
+  const __fpmp2_atan_entry<_FpType> __s = ::cuda::__fpmp2_atan_table<_FpType>(__row, __i);
+  _FpType __e2;
+  const _FpType __h1 = ::cuda::__fpmp_fast_two_sum(__s.__hi, __t_hi, &__e);
+  const _FpType __h2 = ::cuda::__fpmp_fast_two_sum(__h1, __y_hi, &__e2);
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    const _FpType __l = ::cuda::__fpmp_add_rn(
+      ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__e, __e2), __s.__lo), ::cuda::__fpmp_add_rn(__t_lo, __y_lo));
+    *__res_hi = ::cuda::__fpmp_fast_two_sum(__h2, __l, __res_lo);
+  }
+  else
+  {
+    // e, e2 and the entry's low limb are each up to half an ulp of the result: they are summed
+    // by error-free steps, so that rounding happens once, in the low limb of the result,
+    // instead of once per term
+    _FpType __q1, __q2, __g;
+    const _FpType __p1 = ::cuda::__fpmp_two_sum(__e, __e2, &__q1);
+    const _FpType __p2 = ::cuda::__fpmp_two_sum(__p1, __s.__lo, &__q2);
+    const _FpType __small =
+      ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__q1, __q2), ::cuda::__fpmp_add_rn(__t_lo, __y_lo));
+    const _FpType __h3 = ::cuda::__fpmp_fast_two_sum(__h2, __p2, &__g);
+    *__res_hi          = ::cuda::__fpmp_fast_two_sum(__h3, ::cuda::__fpmp_add_rn(__g, __small), __res_lo);
+  }
 }
 
 /*
  * The pair s = sqrt((1 - a)(1 + a)) for a pair 0 <= a <= 1, and min(a, s) / max(a, s) in
- * single precision (`__rho`).
+ * one limb (`__rho`).
  *
- * 1 - a and 1 + a are exact up to the rounding of their low words, so the product keeps its
+ * 1 - a and 1 + a are exact up to the rounding of their low limbs, so the product keeps its
  * relative accuracy as a approaches 1. The root is y ~ sqrt(v) and h ~ 1 / (2 sqrt(v)) in
- * single precision, then the residual v - y^2 (exact in its high word) times h. The host takes
- * y from sqrtf; the device refines its approximate reciprocal square root by one coupled
- * Newton step on y and h, and since that instruction flushes subnormals to zero, a product
- * below 2^-64 is scaled first.
+ * one limb, then the residual v - y^2 (exact in its high limb) times h. In double the
+ * product is formed exactly and added to y by a Fast2Sum, and the second-order term of the
+ * root is subtracted: the correction can exceed an ulp of y, and rounding it would cost
+ * up to 4u^2.
+ *
+ * float: the host takes y from sqrtf; the device refines its approximate reciprocal square
+ * root by one coupled Newton step on y and h, and since that instruction flushes subnormals to
+ * zero, a product below 2^-64 is scaled first.
+ * double: y is the correctly rounded root on both sides, so that the two give the same bits.
+ * v is as small as 2^-1073 for a pair next to 1; below 2^-500 it is scaled, so that the
+ * residual of the root is a normal number.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_asin_cofunction(
   const _FpType __a_hi, const _FpType __a_lo, _FpType* __s_hi, _FpType* __s_lo, _FpType* __rho) noexcept
 {
-  float __e;
-  float __om_lo;
-  const float __h     = ::cuda::__fpmp_fast_two_sum(1.0f, -__a_hi, &__e);
-  const float __om_hi = ::cuda::__fpmp_fast_two_sum(__h, ::cuda::__fpmp_sub_rn(__e, __a_lo), &__om_lo);
-  const float __op_hi = ::cuda::__fpmp_fast_two_sum(1.0f, __a_hi, &__e);
-  const float __op_lo = ::cuda::__fpmp_add_rn(__e, __a_lo);
+  _FpType __e;
+  _FpType __om_lo;
+  const _FpType __h     = ::cuda::__fpmp_fast_two_sum(_FpType(1), -__a_hi, &__e);
+  const _FpType __om_hi = ::cuda::__fpmp_fast_two_sum(__h, ::cuda::__fpmp_sub_rn(__e, __a_lo), &__om_lo);
+  const _FpType __op_hi = ::cuda::__fpmp_fast_two_sum(_FpType(1), __a_hi, &__e);
+  const _FpType __op_lo = ::cuda::__fpmp_add_rn(__e, __a_lo);
 
-  float __v_lo;
-  float __v_hi = ::cuda::__fpmp_two_mult_fma(__om_hi, __op_hi, &__v_lo);
-  __v_lo       = ::cuda::__fpmp_fma_rn(__om_hi, __op_lo, __v_lo);
-  __v_lo       = ::cuda::__fpmp_fma_rn(__om_lo, __op_hi, __v_lo);
+  _FpType __v_lo;
+  _FpType __v_hi = ::cuda::__fpmp_two_mult_fma(__om_hi, __op_hi, &__v_lo);
+  __v_lo         = ::cuda::__fpmp_fma_rn(__om_hi, __op_lo, __v_lo);
+  __v_lo         = ::cuda::__fpmp_fma_rn(__om_lo, __op_hi, __v_lo);
 
-  const bool __tiny  = __v_hi < 0x1p-64f;
-  const float __up   = __tiny ? 0x1p64f : 1.0f;
-  const float __down = __tiny ? 0x1p-32f : 1.0f;
-  __v_hi             = ::cuda::__fpmp_mul_rn(__v_hi, __up);
-  __v_lo             = ::cuda::__fpmp_mul_rn(__v_lo, __up);
+  _FpType __hh;
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    const bool __tiny  = __v_hi < 0x1p-64f;
+    const float __up   = __tiny ? 0x1p64f : 1.0f;
+    const float __down = __tiny ? 0x1p-32f : 1.0f;
+    __v_hi             = ::cuda::__fpmp_mul_rn(__v_hi, __up);
+    __v_lo             = ::cuda::__fpmp_mul_rn(__v_lo, __up);
 
-  // v = 0 only for a = 1
-  float __y;
-  float __hh;
-  NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE,
-    ({
-      const float __r0 = (__v_hi > 0.0f) ? ::cuda::__fpmp_rsqrt_rn(__v_hi) : 0.0f;
-      const float __y0 = ::cuda::__fpmp_mul_rn(__v_hi, __r0);
-      const float __h0 = ::cuda::__fpmp_mul_rn(0.5f, __r0);
-      const float __d  = ::cuda::__fpmp_fma_rn(-__y0, __h0, 0.5f);
-      __y              = ::cuda::__fpmp_fma_rn(__y0, __d, __y0);
-      __hh             = ::cuda::__fpmp_fma_rn(__h0, __d, __h0);
-    }),
-    ({
-      __y  = ::sqrtf(__v_hi);
-      __hh = (__v_hi > 0.0f) ? 0.5f / __y : 0.0f;
-    }))
-  float __resid = ::cuda::__fpmp_fma_rn(-__y, __y, __v_hi);
-  __resid       = ::cuda::__fpmp_add_rn(__resid, __v_lo);
+    // v = 0 only for a = 1
+    float __y;
+    NV_IF_ELSE_TARGET(
+      NV_IS_DEVICE,
+      ({
+        const float __r0 = (__v_hi > 0.0f) ? ::cuda::__fpmp_rsqrt_rn(__v_hi) : 0.0f;
+        const float __y0 = ::cuda::__fpmp_mul_rn(__v_hi, __r0);
+        const float __h0 = ::cuda::__fpmp_mul_rn(0.5f, __r0);
+        const float __d  = ::cuda::__fpmp_fma_rn(-__y0, __h0, 0.5f);
+        __y              = ::cuda::__fpmp_fma_rn(__y0, __d, __y0);
+        __hh             = ::cuda::__fpmp_fma_rn(__h0, __d, __h0);
+      }),
+      ({
+        __y  = ::sqrtf(__v_hi);
+        __hh = (__v_hi > 0.0f) ? 0.5f / __y : 0.0f;
+      }))
+    float __resid = ::cuda::__fpmp_fma_rn(-__y, __y, __v_hi);
+    __resid       = ::cuda::__fpmp_add_rn(__resid, __v_lo);
 
-  *__s_hi = ::cuda::__fpmp_mul_rn(__y, __down);
-  *__s_lo = ::cuda::__fpmp_mul_rn(::cuda::__fpmp_mul_rn_nocontract(__resid, __hh), __down);
+    *__s_hi = ::cuda::__fpmp_mul_rn(__y, __down);
+    *__s_lo = ::cuda::__fpmp_mul_rn(::cuda::__fpmp_mul_rn_nocontract(__resid, __hh), __down);
+  }
+  else
+  {
+    _FpType __down = 1.0;
+    if (::cuda::std::bit_cast<uint64_t>(__v_hi) < 0x20B0000000000000ull) // 0 <= v_hi < 2^-500
+    {
+      __v_hi = ::cuda::__fpmp_mul_rn(__v_hi, 0x1p600);
+      __v_lo = ::cuda::__fpmp_mul_rn(__v_lo, 0x1p600);
+      __down = 0x1p-300;
+    }
+    const _FpType __y     = ::cuda::std::sqrt(__v_hi);
+    __hh                  = (__v_hi > 0.0) ? ::cuda::__fpmp_rcp_rn(__y + __y) : 0.0;
+    const _FpType __resid = ::cuda::__fpmp_add_rn(::cuda::__fpmp_fma_rn(-__y, __y, __v_hi), __v_lo);
+
+    // the correction resid h as an exact product, added to y by a Fast2Sum
+    _FpType __p_lo, __g;
+    const _FpType __p_hi = ::cuda::__fpmp_two_mult_fma(__resid, __hh, &__p_lo);
+    *__s_hi              = ::cuda::__fpmp_fast_two_sum(__y, __p_hi, &__g);
+    *__s_lo              = ::cuda::__fpmp_add_rn(
+      __g, ::cuda::__fpmp_fma_rn(-::cuda::__fpmp_mul_rn_nocontract(__p_hi, __hh), __p_hi, __p_lo));
+    *__s_hi = ::cuda::__fpmp_mul_rn(*__s_hi, __down);
+    *__s_lo = ::cuda::__fpmp_mul_rn(*__s_lo, __down);
+  }
 
   // a > s: s / a, the only case the scaling above can apply to; else a / s, with 1 / s = 2 h
   *__rho = (__a_hi > *__s_hi) ? ::cuda::__fpmp_mul_rn(*__s_hi, ::cuda::__fpmp_rcp_rn(__a_hi))
@@ -1498,27 +2296,28 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_high_acos_abs(
 
 /*
  * --------------------------------------------------------------------
- * Sine and cosine sincos(x, &s, &c) (fp32mp2) - dedicated implementation
+ * Sine and cosine sincos(x, &s, &c) - dedicated implementation
  * --------------------------------------------------------------------
- * sincos for fp32mp2: compute sin(x) and cos(x) simultaneously.
- * Shared argument reduction, separate sin/cos kernels on |r| <= 0.91
- * (fpmp2_accuracy::high: the Taylor kernel), quadrant-based swap and
+ * sincos: compute sin(x) and cos(x) simultaneously.
+ * Shared argument reduction, separate sin/cos kernels on |r| <= 0.91 (fp64mp2: pi/4;
+ * fpmp2_accuracy::high: the Taylor kernel), quadrant-based swap and
  * sign adjustment. `__high` is a constant at every call.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_core(
-  const float __x_hi,
-  const float __x_lo,
-  float* __sin_hi,
-  float* __sin_lo,
-  float* __cos_hi,
-  float* __cos_lo,
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  _FpType* __sin_hi,
+  _FpType* __sin_lo,
+  _FpType* __cos_hi,
+  _FpType* __cos_lo,
   const bool __high) noexcept
 {
   int __quadrant;
-  float __r_hi, __r_lo;
+  _FpType __r_hi, __r_lo;
   ::cuda::__internal_fpmp2_trig_reduction(__x_hi, __x_lo, &__quadrant, &__r_hi, &__r_lo, __high);
 
-  float __s_hi, __s_lo, __c_hi, __c_lo;
+  _FpType __s_hi, __s_lo, __c_hi, __c_lo;
   if (__high)
   {
     ::cuda::__internal_fpmp2_sincos_kernel(__r_hi, __r_lo, &__s_hi, &__s_lo, &__c_hi, &__c_lo);
@@ -1533,7 +2332,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_core(
 
   if (__q & 1)
   {
-    float __t;
+    _FpType __t;
     __t    = __s_hi;
     __s_hi = __c_hi;
     __c_hi = __t;
@@ -1554,7 +2353,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos_core(
 
   // sin(-0) is -0; the kernels' x + x z is +0 there. Both limbs are tested: a low-accuracy
   // difference can carry a zero high limb over a nonzero low one.
-  *__sin_hi = (__x_hi == 0.0f && __x_lo == 0.0f) ? __x_hi : __s_hi;
+  *__sin_hi = (__x_hi == _FpType(0) && __x_lo == _FpType(0)) ? __x_hi : __s_hi;
   *__sin_lo = __s_lo;
   *__cos_hi = __c_hi;
   *__cos_lo = __c_lo;
@@ -1574,11 +2373,6 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_high_sincos(
   ::cuda::__internal_fpmp2_sincos_core(__x_hi, __x_lo, __sin_hi, __sin_lo, __cos_hi, __cos_lo, true);
 }
 
-/*
- * --------------------------------------------------------------------
- * Sine and cosine sincos(x, &s, &c) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
 _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos(
   const double __x_hi,
   const double __x_lo,
@@ -1587,8 +2381,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_sincos(
   double* __cos_hi,
   double* __cos_lo) noexcept
 {
-  _CCCL_FPMP_CALL_FP64MP2_MATH(sin, _CCCL_FPMP_SINQ, __x_hi, __x_lo, __sin_hi, __sin_lo);
-  _CCCL_FPMP_CALL_FP64MP2_MATH(cos, _CCCL_FPMP_COSQ, __x_hi, __x_lo, __cos_hi, __cos_lo);
+  ::cuda::__internal_fpmp2_sincos_core(__x_hi, __x_lo, __sin_hi, __sin_lo, __cos_hi, __cos_lo, false);
 }
 
 /* fp64mp2 has one sincos for every level */
@@ -1614,20 +2407,21 @@ _CCCL_FPMP_MATH_DISPATCH_1A_2OUT(high_sincos)
 
 /*
  * --------------------------------------------------------------------
- * Sine sin(x) (fp32mp2) - dedicated implementation
+ * Sine sin(x) - dedicated implementation
  * --------------------------------------------------------------------
- * sin for fp32mp2: the reduction of sincos, then one kernel. sin(x) is +-sin(r) in an even
+ * sin: the reduction of sincos, then one kernel. sin(x) is +-sin(r) in an even
  * quadrant and +-cos(r) in an odd one, so the quadrant's parity selects the coefficients of a
  * single polynomial. The result is the sine sincos returns.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API void
-__internal_fpmp2_sin(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
+__internal_fpmp2_sin_core(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
   int __quadrant;
-  float __r_hi, __r_lo;
+  _FpType __r_hi, __r_lo;
   ::cuda::__internal_fpmp2_trig_reduction(__x_hi, __x_lo, &__quadrant, &__r_hi, &__r_lo, false);
 
-  float __s_hi, __s_lo;
+  _FpType __s_hi, __s_lo;
   ::cuda::__internal_fpmp2_sin_or_cos_kernel((__quadrant & 1) != 0, __r_hi, __r_lo, &__s_hi, &__s_lo);
 
   const bool __negate = (__quadrant & 2) != 0;
@@ -1635,8 +2429,14 @@ __internal_fpmp2_sin(const float __x_hi, const float __x_lo, float* __res_hi, fl
   __s_lo              = __negate ? -__s_lo : __s_lo;
 
   // sin(-0) is -0; the kernel's x + x z is +0 there.
-  *__res_hi = (__x_hi == 0.0f && __x_lo == 0.0f) ? __x_hi : __s_hi;
+  *__res_hi = (__x_hi == _FpType(0) && __x_lo == _FpType(0)) ? __x_hi : __s_hi;
   *__res_lo = __s_lo;
+}
+
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_sin(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_sin_core(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the sine of the high sincos (the Taylor kernel evaluates both) */
@@ -1647,15 +2447,10 @@ __internal_fpmp2_high_sin(const float __x_hi, const float __x_lo, float* __res_h
   ::cuda::__internal_fpmp2_high_sincos(__x_hi, __x_lo, __res_hi, __res_lo, &__c_hi, &__c_lo);
 }
 
-/*
- * --------------------------------------------------------------------
- * Sine sin(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_sin(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
 {
-  _CCCL_FPMP_CALL_FP64MP2_MATH(sin, _CCCL_FPMP_SINQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_sin_core(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fp64mp2 has one sin for every level */
@@ -1676,26 +2471,33 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_sin)
 
 /*
  * --------------------------------------------------------------------
- * Cosine cos(x) (fp32mp2) - dedicated implementation
+ * Cosine cos(x) - dedicated implementation
  * --------------------------------------------------------------------
- * cos for fp32mp2: the reduction of sincos, then one kernel. cos(x) is +-cos(r) in an even
+ * cos: the reduction of sincos, then one kernel. cos(x) is +-cos(r) in an even
  * quadrant and +-sin(r) in an odd one, so the quadrant's parity selects the coefficients of a
  * single polynomial. The result is the cosine sincos returns.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API void
-__internal_fpmp2_cos(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
+__internal_fpmp2_cos_core(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
   int __quadrant;
-  float __r_hi, __r_lo;
+  _FpType __r_hi, __r_lo;
   ::cuda::__internal_fpmp2_trig_reduction(__x_hi, __x_lo, &__quadrant, &__r_hi, &__r_lo, false);
 
-  float __c_hi, __c_lo;
+  _FpType __c_hi, __c_lo;
   ::cuda::__internal_fpmp2_sin_or_cos_kernel((__quadrant & 1) == 0, __r_hi, __r_lo, &__c_hi, &__c_lo);
 
   /* Negate in quadrants 1 and 2 (mod 4). */
   const bool __negate = ((__quadrant + 1) & 2) != 0;
   *__res_hi           = __negate ? -__c_hi : __c_hi;
   *__res_lo           = __negate ? -__c_lo : __c_lo;
+}
+
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_cos(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_cos_core(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the cosine of the high sincos (the Taylor kernel evaluates both) */
@@ -1706,15 +2508,10 @@ __internal_fpmp2_high_cos(const float __x_hi, const float __x_lo, float* __res_h
   ::cuda::__internal_fpmp2_high_sincos(__x_hi, __x_lo, &__s_hi, &__s_lo, __res_hi, __res_lo);
 }
 
-/*
- * --------------------------------------------------------------------
- * Cosine cos(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_cos(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
 {
-  _CCCL_FPMP_CALL_FP64MP2_MATH(cos, _CCCL_FPMP_COSQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_cos_core(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fp64mp2 has one cos for every level */
@@ -1735,10 +2532,10 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_cos)
 
 /*
  * --------------------------------------------------------------------
- * Tangent tan(x) (fp32mp2) - dedicated implementation
+ * Tangent tan(x) - dedicated implementation
  * --------------------------------------------------------------------
- * Algorithm (no FP64 dependency on the hot path):
- *   1. Reduce x to r, |r| <= 0.908, via the shared
+ * Algorithm:
+ *   1. Reduce x to r, |r| <= 0.908 (fp64mp2: pi/4), via the shared
  *      __internal_fpmp2_trig_reduction; this also returns the quadrant
  *      index q (modulo 4).
  *   2. Evaluate sin(r) and cos(r) on the reduced interval via the
@@ -1751,7 +2548,7 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_cos)
  *      here because tan(x + pi) = tan(x) absorbs the q == 2,3 sign
  *      flips that sincos performs on its sin/cos outputs.
  *
- * One shared reduction + one sin kernel + one cos kernel + one fp32mp2 division.  Reusing the
+ * One shared reduction + one sin kernel + one cos kernel + one pair division.  Reusing the
  * sin/cos kernels inherits their accuracy without having to fit a separate tan polynomial.
  *
  * Singularities at x === pi/2 (mod pi) produce +-inf through the q-odd
@@ -1760,14 +2557,15 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_cos)
  * argument).  Inf / NaN inputs propagate to NaN through the reduction.
  * `__high` is a constant at every call.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_tan_core(
-  const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo, const bool __high) noexcept
+  const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo, const bool __high) noexcept
 {
   int __quadrant;
-  float __r_hi, __r_lo;
+  _FpType __r_hi, __r_lo;
   ::cuda::__internal_fpmp2_trig_reduction(__x_hi, __x_lo, &__quadrant, &__r_hi, &__r_lo, __high);
 
-  float __s_hi, __s_lo, __c_hi, __c_lo;
+  _FpType __s_hi, __s_lo, __c_hi, __c_lo;
   if (__high)
   {
     ::cuda::__internal_fpmp2_sincos_kernel(__r_hi, __r_lo, &__s_hi, &__s_lo, &__c_hi, &__c_lo);
@@ -1778,7 +2576,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_tan_core(
     ::cuda::__internal_fpmp2_cos_kernel(__r_hi, __r_lo, &__c_hi, &__c_lo);
   }
 
-  using __mp2_t = fpmp2<float>;
+  using __mp2_t = fpmp2<_FpType>;
   __mp2_t __s(__s_hi, __s_lo);
   __mp2_t __c(__c_hi, __c_lo);
 
@@ -1787,7 +2585,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_tan_core(
   const __mp2_t __result = (__odd ? -__c : __s) / (__odd ? __s : __c);
 
   // tan(-0) is -0; the quotient of the kernels is +0 there.
-  *__res_hi = (__x_hi == 0.0f && __x_lo == 0.0f) ? __x_hi : __result.hi();
+  *__res_hi = (__x_hi == _FpType(0) && __x_lo == _FpType(0)) ? __x_hi : __result.hi();
   *__res_lo = __result.lo();
 }
 
@@ -1805,15 +2603,10 @@ __internal_fpmp2_high_tan(const float __x_hi, const float __x_lo, float* __res_h
   ::cuda::__internal_fpmp2_tan_core(__x_hi, __x_lo, __res_hi, __res_lo, true);
 }
 
-/*
- * --------------------------------------------------------------------
- * Tangent tan(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_tan(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
 {
-  _CCCL_FPMP_CALL_FP64MP2_MATH(tan, _CCCL_FPMP_TANQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_tan_core(__x_hi, __x_lo, __res_hi, __res_lo, false);
 }
 
 /* fp64mp2 has one tan for every level */
@@ -1834,51 +2627,55 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_tan)
 
 /*
  * --------------------------------------------------------------------
- * Arc tangent atan(x) (fp32mp2)
+ * Arc tangent atan(x)
  * --------------------------------------------------------------------
  * atan(|x|) is the angle of (1, |x|), or of (|x|, 1) taken from pi/2 for |x| > 1, through
- * the shared kernel; with `__high`, the polynomial kernel of fpmp2_accuracy::high on |x|.
- * Beyond 2^60, and for an infinite x, the result is +-pi/2 to the last bit; a NaN gives NaN
- * in both limbs. The sign is applied last, so atan(-0) = -0. The entry code is the same at
- * every accuracy level.
+ * the shared kernel; with `_High` (fp32mp2 only), the polynomial kernel of fpmp2_accuracy::high
+ * on |x|. Beyond 2^60 (fp64mp2: 2^120), and for an infinite x, the result is +-pi/2 to the last
+ * bit; a NaN gives NaN in both limbs. The sign is applied last, so atan(-0) = -0. The entry
+ * code is the same at every accuracy level.
  * --------------------------------------------------------------------
  */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_atan_core(
-  const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo, const bool __high) noexcept
+template <bool _High, typename _FpType>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_atan_core(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  const uint32_t __x_bits = ::cuda::std::bit_cast<uint32_t>(__x_hi);
-  const bool __neg        = (__x_bits & 0x80000000u) != 0u;
-  const float __a_hi      = ::cuda::std::bit_cast<float>(__x_bits & 0x7FFFFFFFu);
-  const float __a_lo      = __neg ? -__x_lo : __x_lo;
+  using _Cp   = __fpmp2_invtrig_consts<_FpType>;
+  using _Uint = typename _Cp::__uint;
 
-  float __r_hi;
-  float __r_lo;
-  if (!(__a_hi <= 0x1p60f))
+  const _Uint __x_bits = ::cuda::std::bit_cast<_Uint>(__x_hi);
+  const _Uint __a_bits = __x_bits & _Cp::__abs_mask;
+  const bool __neg     = (__x_bits & _Cp::__sign_bit) != 0u;
+  const _FpType __a_hi = ::cuda::std::bit_cast<_FpType>(__a_bits);
+  const _FpType __a_lo = __neg ? -__x_lo : __x_lo;
+
+  _FpType __r_hi;
+  _FpType __r_lo;
+  if (__a_bits > _Cp::__atan_max_bits)
   {
-    if (__a_hi != __a_hi)
+    if (__a_bits > _Cp::__inf_bits)
     {
       *__res_hi = __x_hi;
       *__res_lo = __x_hi;
       return;
     }
-    __r_hi = ::cuda::__fpmp2_atan_table(1, 0).__hi;
-    __r_lo = ::cuda::__fpmp2_atan_table(1, 0).__lo;
+    __r_hi = ::cuda::__fpmp2_atan_table<_FpType>(1, 0).__hi;
+    __r_lo = ::cuda::__fpmp2_atan_table<_FpType>(1, 0).__lo;
   }
-  else if (__high)
+  else if constexpr (_High)
   {
     ::cuda::__internal_fpmp2_high_atan_abs(__a_hi, __a_lo, &__r_hi, &__r_lo);
   }
   else
   {
     // |x| > 1: the angle is taken from pi/2
-    const bool __swap = __a_hi > 1.0f;
-    const float __rho = __swap ? ::cuda::__fpmp_rcp_rn(__a_hi) : __a_hi;
-    ::cuda::__internal_fpmp2_atan_kernel(
-      false,
-      __swap ? 1.0f : __a_hi,
-      __swap ? 0.0f : __a_lo,
-      __swap ? __a_hi : 1.0f,
-      __swap ? __a_lo : 0.0f,
+    const bool __swap   = __a_bits > _Cp::__one_bits;
+    const _FpType __rho = __swap ? ::cuda::__fpmp_rcp_rn(__a_hi) : __a_hi;
+    ::cuda::__internal_fpmp2_atan_kernel<false>(
+      __swap ? _FpType(1) : __a_hi,
+      __swap ? _FpType(0) : __a_lo,
+      __swap ? __a_hi : _FpType(1),
+      __swap ? __a_lo : _FpType(0),
       __rho,
       __swap ? 1 : 0,
       &__r_hi,
@@ -1892,25 +2689,20 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_atan_core(
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_atan(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_atan_core(__x_hi, __x_lo, __res_hi, __res_lo, false);
+  ::cuda::__internal_fpmp2_atan_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
+}
+
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_atan(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_atan_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the polynomial kernel behind the same entry code */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_high_atan(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_atan_core(__x_hi, __x_lo, __res_hi, __res_lo, true);
-}
-
-/*
- * --------------------------------------------------------------------
- * Arc tangent atan(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void
-__internal_fpmp2_atan(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
-{
-  _CCCL_FPMP_CALL_FP64MP2_MATH(atan, _CCCL_FPMP_ATANQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_atan_core<true>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fp64mp2 has one atan for every level */
@@ -1931,11 +2723,12 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_atan)
 
 /*
  * --------------------------------------------------------------------
- * Arc tangent atan2(y, x) (fp32mp2)
+ * Arc tangent atan2(y, x)
  * --------------------------------------------------------------------
  * The angle of (max(|x|, |y|), min(|x|, |y|)) through the shared kernel, in the table row
- * of its octant, with the sign of y applied last; with `__high`, the polynomial kernel of
- * fpmp2_accuracy::high on the same scaled magnitudes. Special values follow C99 F.10.1.4:
+ * of its octant, with the sign of y applied last; with `_High` (fp32mp2 only), the polynomial
+ * kernel of fpmp2_accuracy::high on the same scaled magnitudes. Special values follow C99
+ * F.10.1.4:
  *
  *   atan2(+-0, x)   = +-0 for x > 0 or +0, +-pi for x < 0 or -0
  *   atan2(y, +-0)   = +-pi/2 for y != 0
@@ -1948,85 +2741,98 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_atan)
  * ((1, 0) - (1, 2^-30) is (0, -2^-30)): such an operand is its low limb.
  *
  * The operands are scaled by a common power of two that brings the larger one into
- * [1, 2^64): its reciprocal then stays normal (the device's approximate reciprocal flushes
- * subnormals to zero), the divisor cannot overflow, and the quotient keeps its low word
- * whenever the result has room for one. Subnormal operands are ordinary inputs. The entry
- * code, special values and scaling included, is the same at every accuracy level.
+ * [1, 2^64) (fp64mp2: [1, 2^512)): its reciprocal then stays normal (the device's approximate
+ * float reciprocal flushes subnormals to zero, and a double one of a subnormal overflows), the
+ * divisor cannot overflow, and the quotient keeps its low limb whenever the result has room for
+ * one. Subnormal operands are ordinary inputs. The scale is chosen on the bits of the larger
+ * operand. The entry code, special values and scaling included, is the same at every accuracy
+ * level.
  * --------------------------------------------------------------------
  */
+template <bool _High, typename _FpType>
 _CCCL_FPMP_CORE_API void __internal_fpmp2_atan2_core(
-  float __y_hi, float __y_lo, float __x_hi, float __x_lo, float* __res_hi, float* __res_lo, const bool __high) noexcept
+  _FpType __y_hi, _FpType __y_lo, _FpType __x_hi, _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
+  using _Cp   = __fpmp2_invtrig_consts<_FpType>;
+  using _Uint = typename _Cp::__uint;
+
   // An operand with a zero high limb over a nonzero low limb is that low limb. One test of the
   // bit patterns keeps this off the path of ordinary operands.
-  const bool __x_hi_zero = (::cuda::std::bit_cast<uint32_t>(__x_hi) << 1) == 0u;
-  const bool __y_hi_zero = (::cuda::std::bit_cast<uint32_t>(__y_hi) << 1) == 0u;
+  const bool __x_hi_zero = (::cuda::std::bit_cast<_Uint>(__x_hi) << 1) == 0u;
+  const bool __y_hi_zero = (::cuda::std::bit_cast<_Uint>(__y_hi) << 1) == 0u;
   if (__x_hi_zero | __y_hi_zero)
   {
-    if (__x_hi == 0.0f && __x_lo != 0.0f)
+    if (__x_hi == _FpType(0) && __x_lo != _FpType(0))
     {
       __x_hi = __x_lo;
-      __x_lo = 0.0f;
+      __x_lo = _FpType(0);
     }
-    if (__y_hi == 0.0f && __y_lo != 0.0f)
+    if (__y_hi == _FpType(0) && __y_lo != _FpType(0))
     {
       __y_hi = __y_lo;
-      __y_lo = 0.0f;
+      __y_lo = _FpType(0);
     }
   }
 
-  const uint32_t __x_bits  = ::cuda::std::bit_cast<uint32_t>(__x_hi);
-  const uint32_t __y_bits  = ::cuda::std::bit_cast<uint32_t>(__y_hi);
-  const uint32_t __ax_bits = __x_bits & 0x7FFFFFFFu;
-  const uint32_t __ay_bits = __y_bits & 0x7FFFFFFFu;
-  const bool __x_neg       = (__x_bits & 0x80000000u) != 0u;
-  const bool __y_neg       = (__y_bits & 0x80000000u) != 0u;
+  const _Uint __x_bits  = ::cuda::std::bit_cast<_Uint>(__x_hi);
+  const _Uint __y_bits  = ::cuda::std::bit_cast<_Uint>(__y_hi);
+  const _Uint __ax_bits = __x_bits & _Cp::__abs_mask;
+  const _Uint __ay_bits = __y_bits & _Cp::__abs_mask;
+  const bool __x_neg    = (__x_bits & _Cp::__sign_bit) != 0u;
+  const bool __y_neg    = (__y_bits & _Cp::__sign_bit) != 0u;
 
   // |y| > |x|: the angle is taken from the y axis
   const bool __swap = __ay_bits > __ax_bits;
   const int __row   = (__x_neg ? 3 : 0) ^ (__swap ? 1 : 0);
 
-  float __r_hi;
-  float __r_lo;
-  if (__ax_bits >= 0x7F800000u || __ay_bits >= 0x7F800000u || (__ax_bits | __ay_bits) == 0u)
+  _FpType __r_hi;
+  _FpType __r_lo;
+  if (__ax_bits >= _Cp::__inf_bits || __ay_bits >= _Cp::__inf_bits || (__ax_bits | __ay_bits) == 0u)
   {
-    if (__ax_bits > 0x7F800000u || __ay_bits > 0x7F800000u)
+    if (__ax_bits > _Cp::__inf_bits || __ay_bits > _Cp::__inf_bits)
     {
       *__res_hi = __x_hi + __y_hi;
       *__res_lo = *__res_hi;
       return;
     }
     // Both infinite: the diagonal. Otherwise an axis: one operand infinite, or both zero.
-    const __fpmp2_atan_entry __s =
-      ::cuda::__fpmp2_atan_table(__row, (__ax_bits == __ay_bits && __ax_bits != 0u) ? 16 : 0);
+    const __fpmp2_atan_entry<_FpType> __s =
+      ::cuda::__fpmp2_atan_table<_FpType>(__row, (__ax_bits == __ay_bits && __ax_bits != 0u) ? 16 : 0);
     __r_hi = __s.__hi;
     __r_lo = __s.__lo;
   }
   else
   {
-    const float __ax_hi = ::cuda::std::bit_cast<float>(__ax_bits);
-    const float __ay_hi = ::cuda::std::bit_cast<float>(__ay_bits);
-    const float __ax_lo = __x_neg ? -__x_lo : __x_lo;
-    const float __ay_lo = __y_neg ? -__y_lo : __y_lo;
-    float __m_hi        = __swap ? __ax_hi : __ay_hi;
-    float __m_lo        = __swap ? __ax_lo : __ay_lo;
-    float __M_hi        = __swap ? __ay_hi : __ax_hi;
-    float __M_lo        = __swap ? __ay_lo : __ax_lo;
+    constexpr _FpType __scale_up    = _Cp::__scale_up;
+    constexpr _FpType __scale_dn    = _Cp::__scale_dn;
+    constexpr _FpType __scale_extra = _Cp::__scale_extra;
 
-    const float __scale = (__M_hi < 1.0f) ? 0x1p64f : ((__M_hi >= 0x1p64f) ? 0x1p-64f : 1.0f);
-    __m_hi              = ::cuda::__fpmp_mul_rn(__m_hi, __scale);
-    __m_lo              = ::cuda::__fpmp_mul_rn(__m_lo, __scale);
-    __M_hi              = ::cuda::__fpmp_mul_rn(__M_hi, __scale);
-    __M_lo              = ::cuda::__fpmp_mul_rn(__M_lo, __scale);
-    if (__M_hi < 1.0f) // both operands below 2^-64
+    const _FpType __ax_hi = ::cuda::std::bit_cast<_FpType>(__ax_bits);
+    const _FpType __ay_hi = ::cuda::std::bit_cast<_FpType>(__ay_bits);
+    const _FpType __ax_lo = __x_neg ? -__x_lo : __x_lo;
+    const _FpType __ay_lo = __y_neg ? -__y_lo : __y_lo;
+    _FpType __m_hi        = __swap ? __ax_hi : __ay_hi;
+    _FpType __m_lo        = __swap ? __ax_lo : __ay_lo;
+    _FpType __M_hi        = __swap ? __ay_hi : __ax_hi;
+    _FpType __M_lo        = __swap ? __ay_lo : __ax_lo;
+
+    // the bits of the larger operand: below 1, or from __scale_up up, or neither
+    const _Uint __M_bits = __swap ? __ay_bits : __ax_bits;
+    const _FpType __scale =
+      (__M_bits < _Cp::__one_bits) ? __scale_up : ((__M_bits >= _Cp::__scale_up_bits) ? __scale_dn : _FpType(1));
+    __m_hi = ::cuda::__fpmp_mul_rn(__m_hi, __scale);
+    __m_lo = ::cuda::__fpmp_mul_rn(__m_lo, __scale);
+    __M_hi = ::cuda::__fpmp_mul_rn(__M_hi, __scale);
+    __M_lo = ::cuda::__fpmp_mul_rn(__M_lo, __scale);
+    if (__M_bits < _Cp::__scale_dn_bits) // both operands below __scale_dn: still below 1
     {
-      __m_hi = ::cuda::__fpmp_mul_rn(__m_hi, 0x1p86f);
-      __m_lo = ::cuda::__fpmp_mul_rn(__m_lo, 0x1p86f);
-      __M_hi = ::cuda::__fpmp_mul_rn(__M_hi, 0x1p86f);
-      __M_lo = ::cuda::__fpmp_mul_rn(__M_lo, 0x1p86f);
+      __m_hi = ::cuda::__fpmp_mul_rn(__m_hi, __scale_extra);
+      __m_lo = ::cuda::__fpmp_mul_rn(__m_lo, __scale_extra);
+      __M_hi = ::cuda::__fpmp_mul_rn(__M_hi, __scale_extra);
+      __M_lo = ::cuda::__fpmp_mul_rn(__M_lo, __scale_extra);
     }
 
-    if (__high)
+    if constexpr (_High)
     {
       // back to (|y|, |x|): the polynomial kernel does its own sorting and folding
       ::cuda::__internal_fpmp2_high_atan2_abs(
@@ -2040,8 +2846,8 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_atan2_core(
     }
     else
     {
-      const float __rho = ::cuda::__fpmp_mul_rn(__m_hi, ::cuda::__fpmp_rcp_rn(__M_hi));
-      ::cuda::__internal_fpmp2_atan_kernel(false, __m_hi, __m_lo, __M_hi, __M_lo, __rho, __row, &__r_hi, &__r_lo);
+      const _FpType __rho = ::cuda::__fpmp_mul_rn(__m_hi, ::cuda::__fpmp_rcp_rn(__M_hi));
+      ::cuda::__internal_fpmp2_atan_kernel<false>(__m_hi, __m_lo, __M_hi, __M_lo, __rho, __row, &__r_hi, &__r_lo);
     }
   }
 
@@ -2057,7 +2863,18 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_atan2(
   float* __res_hi,
   float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_atan2_core(__y_hi, __y_lo, __x_hi, __x_lo, __res_hi, __res_lo, false);
+  ::cuda::__internal_fpmp2_atan2_core<false>(__y_hi, __y_lo, __x_hi, __x_lo, __res_hi, __res_lo);
+}
+
+_CCCL_FPMP_CORE_API void __internal_fpmp2_atan2(
+  const double __y_hi,
+  const double __y_lo,
+  const double __x_hi,
+  const double __x_lo,
+  double* __res_hi,
+  double* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_atan2_core<false>(__y_hi, __y_lo, __x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the polynomial kernel behind the same entry code */
@@ -2069,34 +2886,8 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_high_atan2(
   float* __res_hi,
   float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_atan2_core(__y_hi, __y_lo, __x_hi, __x_lo, __res_hi, __res_lo, true);
+  ::cuda::__internal_fpmp2_atan2_core<true>(__y_hi, __y_lo, __x_hi, __x_lo, __res_hi, __res_lo);
 }
-
-/*
- * --------------------------------------------------------------------
- * Arc tangent atan2(y, x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- * Note: On CUDA device, _CCCL_FPMP_ATAN2Q widens through double atan2 (no fp128 intrinsic); _CCCL_FPMP_CBRTQ is
- * reconstructed from __nv_fp128_pow.
- */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_atan2(
-  const double __y_hi,
-  const double __y_lo,
-  const double __x_hi,
-  const double __x_lo,
-  double* __res_hi,
-  double* __res_lo) noexcept
-{
-#  if (_CCCL_FPMP_FP128_MATH_FALLBACK == 1)
-  __fpmp_fp128 __res =
-    _CCCL_FPMP_ATAN2Q(::cuda::__fpmp2_to_quad(__y_hi, __y_lo), ::cuda::__fpmp2_to_quad(__x_hi, __x_lo));
-  ::cuda::__fpmp2_from_quad(__res, __res_hi, __res_lo);
-#  else
-  double __res =
-    ::cuda::std::atan2(::cuda::__fpmp2_to_double(__y_hi, __y_lo), ::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-  ::cuda::__fpmp2_from_double(__res, __res_hi, __res_lo);
-#  endif
-} // __internal_fpmp2_atan2
 
 /* fp64mp2 has one atan2 for every level */
 _CCCL_FPMP_CORE_API void __internal_fpmp2_high_atan2(
@@ -2121,46 +2912,51 @@ _CCCL_FPMP_MATH_DISPATCH_2A_YX(high_atan2)
 
 /*
  * --------------------------------------------------------------------
- * Arc sine asin(x) (fp32mp2)
+ * Arc sine asin(x)
  * --------------------------------------------------------------------
  * asin(|x|) is the angle of the unit-circle point (s, |x|), s = sqrt((1 - |x|)(1 + |x|)),
- * through the shared kernel; with `__high`, the polynomial kernel of fpmp2_accuracy::high on
- * |x|. The sign is applied last, so asin(-0) = -0. |x| > 1 (decided on both limbs) and NaN
- * give NaN in both limbs. The entry code is the same at every accuracy level.
+ * through the shared kernel; with `_High` (fp32mp2 only), the polynomial kernel of
+ * fpmp2_accuracy::high on |x|. The sign is applied last, so asin(-0) = -0. |x| > 1 (decided
+ * on both limbs) and NaN give NaN in both limbs. The entry code is the same at every accuracy
+ * level.
  * --------------------------------------------------------------------
  */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_asin_core(
-  const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo, const bool __high) noexcept
+template <bool _High, typename _FpType>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_asin_core(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  const uint32_t __x_bits = ::cuda::std::bit_cast<uint32_t>(__x_hi);
-  const bool __neg        = (__x_bits & 0x80000000u) != 0u;
-  const float __a_hi      = ::cuda::std::bit_cast<float>(__x_bits & 0x7FFFFFFFu);
-  const float __a_lo      = __neg ? -__x_lo : __x_lo;
+  using _Cp   = __fpmp2_invtrig_consts<_FpType>;
+  using _Uint = typename _Cp::__uint;
 
-  if (!(__a_hi <= 1.0f) || (__a_hi == 1.0f && __a_lo > 0.0f))
+  const _Uint __x_bits = ::cuda::std::bit_cast<_Uint>(__x_hi);
+  const _Uint __a_bits = __x_bits & _Cp::__abs_mask;
+  const bool __neg     = (__x_bits & _Cp::__sign_bit) != 0u;
+  const _FpType __a_hi = ::cuda::std::bit_cast<_FpType>(__a_bits);
+  const _FpType __a_lo = __neg ? -__x_lo : __x_lo;
+
+  if (__a_bits > _Cp::__one_bits || (__a_bits == _Cp::__one_bits && __a_lo > _FpType(0)))
   {
-    *__res_hi = (__a_hi != __a_hi) ? __x_hi : ::cuda::std::__fp_nan<float>();
+    *__res_hi = (__a_bits > _Cp::__inf_bits) ? __x_hi : ::cuda::std::__fp_nan<_FpType>();
     *__res_lo = *__res_hi;
     return;
   }
 
-  float __r_hi;
-  float __r_lo;
-  if (__high)
+  _FpType __r_hi;
+  _FpType __r_lo;
+  if constexpr (_High)
   {
     ::cuda::__internal_fpmp2_high_asin_abs(__a_hi, __a_lo, &__r_hi, &__r_lo);
   }
   else
   {
-    float __s_hi;
-    float __s_lo;
-    float __rho;
+    _FpType __s_hi;
+    _FpType __s_lo;
+    _FpType __rho;
     ::cuda::__internal_fpmp2_asin_cofunction(__a_hi, __a_lo, &__s_hi, &__s_lo, &__rho);
 
     // |x| > s: the angle is taken from pi/2
     const bool __swap = __a_hi > __s_hi;
-    ::cuda::__internal_fpmp2_atan_kernel(
-      true,
+    ::cuda::__internal_fpmp2_atan_kernel<true>(
       __swap ? __s_hi : __a_hi,
       __swap ? __s_lo : __a_lo,
       __swap ? __a_hi : __s_hi,
@@ -2178,25 +2974,20 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_asin_core(
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_asin(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_asin_core(__x_hi, __x_lo, __res_hi, __res_lo, false);
+  ::cuda::__internal_fpmp2_asin_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
+}
+
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_asin(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_asin_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the polynomial kernel behind the same entry code */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_high_asin(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_asin_core(__x_hi, __x_lo, __res_hi, __res_lo, true);
-}
-
-/*
- * --------------------------------------------------------------------
- * Arc sine asin(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void
-__internal_fpmp2_asin(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
-{
-  _CCCL_FPMP_CALL_FP64MP2_MATH(asin, _CCCL_FPMP_ASINQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_asin_core<true>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fp64mp2 has one asin for every level */
@@ -2217,78 +3008,78 @@ _CCCL_FPMP_MATH_DISPATCH_1A(high_asin)
 
 /*
  * --------------------------------------------------------------------
- * Arc cosine acos(x) (fp32mp2)
+ * Arc cosine acos(x)
  * --------------------------------------------------------------------
  * acos(x) is the angle of the unit-circle point (x, s), s = sqrt((1 - |x|)(1 + |x|)),
  * through the shared kernel, in the table rows of the right or the left half plane; with
- * `__high`, the polynomial kernel of fpmp2_accuracy::high on |x|. Either way the result
- * stays accurate for x near 1, where it is small, and acos(1) = +0. |x| > 1 (decided on
+ * `_High` (fp32mp2 only), the polynomial kernel of fpmp2_accuracy::high on |x|. Either way the
+ * result stays accurate for x near 1, where it is small, and acos(1) = +0. |x| > 1 (decided on
  * both limbs) and NaN give NaN in both limbs. The entry code is the same at every accuracy
  * level.
  * --------------------------------------------------------------------
  */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_acos_core(
-  const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo, const bool __high) noexcept
+template <bool _High, typename _FpType>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_acos_core(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  const uint32_t __x_bits = ::cuda::std::bit_cast<uint32_t>(__x_hi);
-  const bool __neg        = (__x_bits & 0x80000000u) != 0u;
-  const float __a_hi      = ::cuda::std::bit_cast<float>(__x_bits & 0x7FFFFFFFu);
-  const float __a_lo      = __neg ? -__x_lo : __x_lo;
+  using _Cp   = __fpmp2_invtrig_consts<_FpType>;
+  using _Uint = typename _Cp::__uint;
 
-  if (!(__a_hi <= 1.0f) || (__a_hi == 1.0f && __a_lo > 0.0f))
+  const _Uint __x_bits = ::cuda::std::bit_cast<_Uint>(__x_hi);
+  const _Uint __a_bits = __x_bits & _Cp::__abs_mask;
+  const bool __neg     = (__x_bits & _Cp::__sign_bit) != 0u;
+  const _FpType __a_hi = ::cuda::std::bit_cast<_FpType>(__a_bits);
+  const _FpType __a_lo = __neg ? -__x_lo : __x_lo;
+
+  if (__a_bits > _Cp::__one_bits || (__a_bits == _Cp::__one_bits && __a_lo > _FpType(0)))
   {
-    *__res_hi = (__a_hi != __a_hi) ? __x_hi : ::cuda::std::__fp_nan<float>();
+    *__res_hi = (__a_bits > _Cp::__inf_bits) ? __x_hi : ::cuda::std::__fp_nan<_FpType>();
     *__res_lo = *__res_hi;
     return;
   }
 
-  if (__high)
+  if constexpr (_High)
   {
     ::cuda::__internal_fpmp2_high_acos_abs(__a_hi, __a_lo, __neg, __res_hi, __res_lo);
-    return;
   }
+  else
+  {
+    _FpType __s_hi;
+    _FpType __s_lo;
+    _FpType __rho;
+    ::cuda::__internal_fpmp2_asin_cofunction(__a_hi, __a_lo, &__s_hi, &__s_lo, &__rho);
 
-  float __s_hi;
-  float __s_lo;
-  float __rho;
-  ::cuda::__internal_fpmp2_asin_cofunction(__a_hi, __a_lo, &__s_hi, &__s_lo, &__rho);
-
-  // s > |x|: the angle is taken from pi/2
-  const bool __swap = __s_hi > __a_hi;
-  ::cuda::__internal_fpmp2_atan_kernel(
-    true,
-    __swap ? __a_hi : __s_hi,
-    __swap ? __a_lo : __s_lo,
-    __swap ? __s_hi : __a_hi,
-    __swap ? __s_lo : __a_lo,
-    __rho,
-    (__neg ? 3 : 0) ^ (__swap ? 1 : 0),
-    __res_hi,
-    __res_lo);
+    // s > |x|: the angle is taken from pi/2
+    const bool __swap = __s_hi > __a_hi;
+    ::cuda::__internal_fpmp2_atan_kernel<true>(
+      __swap ? __a_hi : __s_hi,
+      __swap ? __a_lo : __s_lo,
+      __swap ? __s_hi : __a_hi,
+      __swap ? __s_lo : __a_lo,
+      __rho,
+      (__neg ? 3 : 0) ^ (__swap ? 1 : 0),
+      __res_hi,
+      __res_lo);
+  }
 }
 
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_acos(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_acos_core(__x_hi, __x_lo, __res_hi, __res_lo, false);
+  ::cuda::__internal_fpmp2_acos_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
+}
+
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_acos(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
+{
+  ::cuda::__internal_fpmp2_acos_core<false>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fpmp2_accuracy::high: the polynomial kernel behind the same entry code */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_high_acos(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
 {
-  ::cuda::__internal_fpmp2_acos_core(__x_hi, __x_lo, __res_hi, __res_lo, true);
-}
-
-/*
- * --------------------------------------------------------------------
- * Arc cosine acos(x) (fp64mp2) - binary128 wrapper
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void
-__internal_fpmp2_acos(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
-{
-  _CCCL_FPMP_CALL_FP64MP2_MATH(acos, _CCCL_FPMP_ACOSQ, __x_hi, __x_lo, __res_hi, __res_lo);
+  ::cuda::__internal_fpmp2_acos_core<true>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 /* fp64mp2 has one acos for every level */

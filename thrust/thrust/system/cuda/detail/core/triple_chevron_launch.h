@@ -73,7 +73,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   }
 #endif
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   template <class K, class... Args>
   cudaError_t _CCCL_HOST_API doit_host(K k, Args const&... args) const
   {
@@ -137,7 +137,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
     }
     return cudaPeekAtLastError();
   }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   template <class T>
   size_t _CCCL_DEVICE_API align_up(size_t offset) const

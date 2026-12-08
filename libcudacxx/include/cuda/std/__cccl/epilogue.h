@@ -23,22 +23,4 @@
 _CCCL_NV_DIAG_POP()
 _CCCL_DIAG_POP
 
-// Windows nasty macros
-
-#ifdef min
-#  error \
-    "cccl internal error: macro `min` was redefined between <cuda/std/__cccl/prologue.h> and <cuda/std/__cccl/epilogue.h>"
-#elif defined(_CCCL_POP_MACRO_min)
-#  pragma pop_macro("min")
-#  undef _CCCL_POP_MACRO_min
-#endif
-
-#ifdef max
-#  error \
-    "cccl internal error: macro `max` was redefined between <cuda/std/__cccl/prologue.h> and <cuda/std/__cccl/epilogue.h>"
-#elif defined(_CCCL_POP_MACRO_max)
-#  pragma pop_macro("max")
-#  undef _CCCL_POP_MACRO_max
-#endif
-
 // NO include guards here (this file is included multiple times)
