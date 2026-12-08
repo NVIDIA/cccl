@@ -72,13 +72,6 @@ struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts
   _Tp __im_;
 };
 
-// complex is defined once for all types and always stores its two parts in a __complex_parts<_Tp>. The few operations
-// that differ for __half and __nv_bfloat16 branch on __is_nvfp16_v:
-// * They call the functions of <cuda_fp16.h> and <cuda_bf16.h> instead of the operators, because the user can disable
-//   the operators through the macro __CUDA_NO_HALF_OPERATORS__.
-// * They read both parts from a copy of the parts, so that the compiler loads them together.
-// libcu++ only forward declares those types. Every such call depends on a template parameter, so it is only looked up
-// when complex is instantiated, where the user has included the header that defines the type.
 template <class _Tp>
 class _CCCL_TYPE_VISIBILITY_DEFAULT _LIBCUDACXX_COMPLEX_ALIGNAS complex
 {
