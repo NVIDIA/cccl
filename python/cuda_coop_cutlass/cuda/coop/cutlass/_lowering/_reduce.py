@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+from numbers import Real
 from typing import Any
 
 from cuda.coop.cutlass._planning import (
@@ -36,7 +37,8 @@ from cuda.coop.cutlass._planning import (
 )
 from cuda.coop.cutlass._planning.block import BlockReduceAlgorithm
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
-from cutlass.base_dsl.typing import Float32, Int32, Uint32
+from cutlass._mlir import ir
+from cutlass.base_dsl.typing import Float32, Int32, Numeric, Uint32
 from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
@@ -57,6 +59,7 @@ _provider_state = _state
 _provider_types = _types
 
 _ROOT_SCOPE = "cuda.coop.cutlass"
+_THREAD_SUM = "reduce this_thread()"
 _THREAD_SUM_TYPES = frozenset({Int32, Float32})
 
 
@@ -622,41 +625,70 @@ _resolve_type = _provider_types.make_provider_type_resolver(
 )
 
 
-def _reduce_values(value, *, allowed, feature):
+def _reduce_values(value, *, allowed, feature, resolve_type=_resolve_type):
     if isinstance(value, ThreadData):
         return _provider_types.resolve_thread_data_value_type(
             value,
             allowed=allowed,
             feature=feature,
             scope=_ROOT_SCOPE,
-            resolve_type=_resolve_type,
+            resolve_type=resolve_type,
         )
-    return _resolve_type(value, allowed=allowed, feature=feature), (value,)
+    return resolve_type(value, allowed=allowed, feature=feature), (value,)
+
+
+def _resolve_thread_sum_type(value, *, allowed, feature):
+    dtype = _provider_types.canonical_dsl_type(value)
+    if dtype not in allowed:
+        supported = _provider_types.supported_names(allowed)
+        raise NotImplementedError(
+            f"{_ROOT_SCOPE}.{feature} supports {supported} only"
+        )
+    return dtype
+
+
+def _is_thread_sum_scalar(value):
+    return isinstance(value, (Numeric, Real)) or (
+        isinstance(value, ir.Value)
+        and isinstance(value.type, (ir.IntegerType, ir.FloatType))
+    )
 
 
 def provider_thread_sum(value, *, initial_value=None):
     """Emit a register-only CUB sum with an optional per-thread seed."""
+    scope = f"{_ROOT_SCOPE}.{_THREAD_SUM}"
     # Require an enclosing kernel. Its launch dimensions may remain dynamic.
     current_kernel_launch_facts()
+    if not isinstance(value, ThreadData) and not _is_thread_sum_scalar(value):
+        raise TypeError(
+            f"{scope} value must be a scalar value or a register payload"
+        )
     value_type, values = _reduce_values(
-        value, allowed=_THREAD_SUM_TYPES, feature="thread sum"
+        value,
+        allowed=_THREAD_SUM_TYPES,
+        feature=_THREAD_SUM,
+        resolve_type=_resolve_thread_sum_type,
     )
     args = [
-        _provider_types.as_provider_scalar(item, value_type, name="sum value")
+        _provider_types.as_provider_scalar(
+            item, value_type, name=f"{_THREAD_SUM} value"
+        )
         for item in values
     ]
     if initial_value is not None:
+        if not _is_thread_sum_scalar(initial_value):
+            raise TypeError(f"{scope} initial_value must be a scalar value")
         if (
             type(initial_value) not in (int, float)
             and _provider_types.canonical_dsl_type(initial_value)
             is not value_type
         ):
             raise TypeError(
-                f"{_ROOT_SCOPE}.sum initial_value dtype must match value dtype"
+                f"{scope} initial_value dtype must match value dtype"
             )
         args.append(
             _provider_types.as_provider_scalar(
-                initial_value, value_type, name="sum initial_value"
+                initial_value, value_type, name=f"{_THREAD_SUM} initial_value"
             )
         )
     request = _ThreadSumRequest(
