@@ -22,6 +22,7 @@
 
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
+#include <cuda/std/__algorithm/in_found_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/min_element.h>
 #include <cuda/std/__algorithm/partial_sort.h>
@@ -38,7 +39,6 @@
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 #include <cuda/std/climits>
 #include <cuda/std/cstdint>
 
@@ -570,7 +570,7 @@ _CCCL_API void __swap_bitmap_pos_within(
 // __bitset_partition uses bitsets for storing outcomes of the comparisons
 // between the pivot and other elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ::cuda::std::pair<_RandomAccessIterator, bool>
+_CCCL_API ranges::in_found_result<_RandomAccessIterator>
 __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;
@@ -670,7 +670,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
     *__begin = _Ops::__iter_move(__pivot_pos);
   }
   *__pivot_pos = ::cuda::std::move(__pivot);
-  return ::cuda::std::make_pair(__pivot_pos, __already_partitioned);
+  return {__pivot_pos, __already_partitioned};
 }
 
 // Partition [__first, __last) using the comparator __comp.  *__first has the
@@ -679,7 +679,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
 // the provided range is already sorted, false otherwise.  We assume that the
 // length of the range is at least three elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ::cuda::std::pair<_RandomAccessIterator, bool>
+_CCCL_API ranges::in_found_result<_RandomAccessIterator>
 __partition_with_equals_on_right(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;
@@ -753,7 +753,7 @@ __partition_with_equals_on_right(_RandomAccessIterator __first, _RandomAccessIte
     *__begin = _Ops::__iter_move(__pivot_pos);
   }
   *__pivot_pos = ::cuda::std::move(__pivot);
-  return ::cuda::std::make_pair(__pivot_pos, __already_partitioned);
+  return {__pivot_pos, __already_partitioned};
 }
 
 // Similar to the above function.  Elements equivalent to the pivot are put to
@@ -939,10 +939,10 @@ _CCCL_API void __introsort(
                  ? ::cuda::std::__bitset_partition<_AlgPolicy, _RandomAccessIterator, _Compare>(__first, __last, __comp)
                  : ::cuda::std::__partition_with_equals_on_right<_AlgPolicy, _RandomAccessIterator, _Compare>(
                      __first, __last, __comp);
-    _RandomAccessIterator __i = __ret.first;
+    _RandomAccessIterator __i = __ret.in;
     // [__first, __i) < *__i and *__i <= [__i+1, __last)
     // If we were given a perfect partition, see if insertion sort is quick...
-    if (__ret.second)
+    if (__ret.found)
     {
       bool __fs = ::cuda::std::__insertion_sort_incomplete<_AlgPolicy, _Compare>(__first, __i, __comp);
       if (::cuda::std::__insertion_sort_incomplete<_AlgPolicy, _Compare>(__i + difference_type(1), __last, __comp))

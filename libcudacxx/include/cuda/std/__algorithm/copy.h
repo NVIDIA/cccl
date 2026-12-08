@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/unwrap_iter.h>
 #include <cuda/std/__cstddef/types.h>
@@ -29,7 +30,6 @@
 #include <cuda/std/__type_traits/is_constant_evaluated.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_const.h>
-#include <cuda/std/__utility/pair.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/cstring> // memmove
 
@@ -41,7 +41,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _InputIterator, class _OutputIterator>
-_CCCL_API constexpr pair<_InputIterator, _OutputIterator>
+_CCCL_API constexpr ranges::in_out_result<_InputIterator, _OutputIterator>
 __copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
 {
   for (; __first != __last; ++__first, (void) ++__result)
@@ -110,14 +110,14 @@ template <class _AlgPolicy,
           class _Up,
           enable_if_t<is_same_v<remove_const_t<_Tp>, _Up>, int>  = 0,
           enable_if_t<::cuda::is_trivially_copyable_v<_Up>, int> = 0>
-_CCCL_API constexpr pair<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __result)
+_CCCL_API constexpr ranges::in_out_result<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __result)
 {
   const ptrdiff_t __n = __last - __first;
   if (__n > 0)
   {
     if (__dispatch_memmove(__result, __first, __n))
     {
-      return pair{__last, __result + __n};
+      return {__last, __result + __n};
     }
     if (__constexpr_tail_overlap(__first, __result, __last))
     {
@@ -134,7 +134,7 @@ _CCCL_API constexpr pair<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __re
       }
     }
   }
-  return pair{__last, __result + __n};
+  return {__last, __result + __n};
 }
 
 template <class _InputIterator, class _OutputIterator>
@@ -143,7 +143,7 @@ _CCCL_API constexpr _OutputIterator copy(_InputIterator __first, _InputIterator 
   auto __ret =
     ::cuda::std::__copy<_ClassicAlgPolicy>(
       ::cuda::std::__unwrap_iter(__first), ::cuda::std::__unwrap_iter(__last), ::cuda::std::__unwrap_iter(__result))
-      .second;
+      .out;
 
   return ::cuda::std::__rewrap_iter(__result, __ret);
 }

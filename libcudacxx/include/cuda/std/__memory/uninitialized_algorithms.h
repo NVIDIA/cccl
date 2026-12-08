@@ -23,6 +23,7 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/copy.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/move.h>
 #include <cuda/std/__algorithm/unwrap_iter.h>
@@ -88,7 +89,7 @@ struct __simple_rollback
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _InputIterator, class _Sentinel1, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline pair<_InputIterator, _ForwardIterator> __uninitialized_copy(
+_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_copy(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
@@ -99,7 +100,7 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator> __uninitialized_copy(
   }
   __guard.__complete();
 
-  return pair<_InputIterator, _ForwardIterator>(::cuda::std::move(__ifirst), ::cuda::std::move(__idx));
+  return {::cuda::std::move(__ifirst), ::cuda::std::move(__idx)};
 }
 
 template <class _InputIterator, class _ForwardIterator>
@@ -109,14 +110,14 @@ uninitialized_copy(_InputIterator __ifirst, _InputIterator __ilast, _ForwardIter
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
   auto __result    = ::cuda::std::__uninitialized_copy<_ValueType>(
     ::cuda::std::move(__ifirst), ::cuda::std::move(__ilast), ::cuda::std::move(__ofirst), __AlwaysFalse{});
-  return ::cuda::std::move(__result.second);
+  return ::cuda::std::move(__result.out);
 }
 
 // uninitialized_copy_n
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _InputIterator, class _Size, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline pair<_InputIterator, _ForwardIterator>
+_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator>
 __uninitialized_copy_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
@@ -127,7 +128,7 @@ __uninitialized_copy_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __of
   }
   __guard.__complete();
 
-  return pair<_InputIterator, _ForwardIterator>(::cuda::std::move(__ifirst), ::cuda::std::move(__idx));
+  return {::cuda::std::move(__ifirst), ::cuda::std::move(__idx)};
 }
 
 template <class _InputIterator, class _Size, class _ForwardIterator>
@@ -136,7 +137,7 @@ _CCCL_API inline _ForwardIterator uninitialized_copy_n(_InputIterator __ifirst, 
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
   auto __result    = ::cuda::std::__uninitialized_copy_n<_ValueType>(
     ::cuda::std::move(__ifirst), __n, ::cuda::std::move(__ofirst), __AlwaysFalse{});
-  return ::cuda::std::move(__result.second);
+  return ::cuda::std::move(__result.out);
 }
 
 // uninitialized_fill
@@ -293,7 +294,7 @@ template <class _ValueType,
           class _Sentinel1,
           class _ForwardIterator,
           class _EndPredicate>
-_CCCL_API inline pair<_InputIterator, _ForwardIterator> __uninitialized_move(
+_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_move(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
@@ -314,14 +315,14 @@ uninitialized_move(_InputIterator __ifirst, _InputIterator __ilast, _ForwardIter
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
   auto __result    = ::cuda::std::__uninitialized_move<_ValueType, _IterOps<_ClassicAlgPolicy>>(
     ::cuda::std::move(__ifirst), ::cuda::std::move(__ilast), ::cuda::std::move(__ofirst), __AlwaysFalse{});
-  return ::cuda::std::move(__result.second);
+  return ::cuda::std::move(__result.out);
 }
 
 // uninitialized_move_n
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _IterOps, class _InputIterator, class _Size, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline pair<_InputIterator, _ForwardIterator>
+_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator>
 __uninitialized_move_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
@@ -340,8 +341,9 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator>
 uninitialized_move_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst)
 {
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
-  return ::cuda::std::__uninitialized_move_n<_ValueType, _IterOps<_ClassicAlgPolicy>>(
+  auto __result    = ::cuda::std::__uninitialized_move_n<_ValueType, _IterOps<_ClassicAlgPolicy>>(
     ::cuda::std::move(__ifirst), __n, ::cuda::std::move(__ofirst), __AlwaysFalse{});
+  return {::cuda::std::move(__result.in), ::cuda::std::move(__result.out)};
 }
 
 // TODO: Rewrite this to iterate left to right and use reverse_iterators when calling
@@ -609,7 +611,7 @@ __uninitialized_allocator_copy(_Alloc& __alloc, _Iter1 __first1, _Sent1 __last1,
 {
   auto __unwrapped_range = ::cuda::std::__unwrap_range(__first1, __last1);
   auto __result          = ::cuda::std::__uninitialized_allocator_copy_impl(
-    __alloc, __unwrapped_range.first, __unwrapped_range.second, ::cuda::std::__unwrap_iter(__first2));
+    __alloc, __unwrapped_range.in1, __unwrapped_range.in2, ::cuda::std::__unwrap_iter(__first2));
   return ::cuda::std::__rewrap_iter(__first2, __result);
 }
 
