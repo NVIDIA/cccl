@@ -1137,7 +1137,7 @@ inline constexpr translate_t<_A, _B> translate{};
 //! @brief Nests: `nest<To>` replaces every exception by a `To` built from it and carrying it as
 //! the cause; `nest<To>(args...)` does so with `To(args...)`. See @ref translate_t.
 template <class _A, class _B = void>
-inline constexpr translate_t<_A, _B> nest{{}, true};
+inline constexpr translate_t<_A, _B> nest{{}, true, {}};
 
 /**
  * @brief Effect policy that sleeps before the next element of an `&` sequence.
