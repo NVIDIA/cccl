@@ -65,12 +65,36 @@ template <class _Tp>
 struct __get_complex_impl;
 
 //! @brief Aligned storage for the complex parts. Necessary to load both parts of sub 32 bit types together
-template <class _Tp>
+template <class _Tp, bool = __is_nvfp16_v<_Tp>>
 struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts
 {
   _Tp __re_;
   _Tp __im_;
 };
+
+// TODO(cccl 4.0): remove this specialization
+#if CCCL_MAJOR_VERSION < 4
+//! @brief Not trivially copyable, as CCCL 3 passes `complex<__half>` and `complex<__nv_bfloat16>` by reference
+template <class _Tp>
+struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts<_Tp, true>
+{
+  _Tp __re_;
+  _Tp __im_;
+
+  _CCCL_API __complex_parts(const _Tp& __re, const _Tp& __im) noexcept
+      : __re_(__re)
+      , __im_(__im)
+  {}
+
+  //! @brief Loads both parts together, like the copy constructor of `__half2`
+  _CCCL_API __complex_parts(const __complex_parts& __other) noexcept
+  {
+    *reinterpret_cast<::cuda::std::uint32_t*>(this) = *reinterpret_cast<const ::cuda::std::uint32_t*>(&__other);
+  }
+
+  _CCCL_HIDE_FROM_ABI __complex_parts& operator=(const __complex_parts&) noexcept = default;
+};
+#endif // CCCL_MAJOR_VERSION < 4
 
 template <class _Tp>
 class _CCCL_TYPE_VISIBILITY_DEFAULT _LIBCUDACXX_COMPLEX_ALIGNAS complex
