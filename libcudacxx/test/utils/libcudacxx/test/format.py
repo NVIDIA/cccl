@@ -252,6 +252,9 @@ class LibcxxTestFormat(object):
 
             if constexpr_steps_opt is not None:
                 if test_cxx.type == "nvcc":
+                    # nvcc splits the value at commas unless it is quoted.
+                    if "," in constexpr_steps_opt:
+                        constexpr_steps_opt = f'"{constexpr_steps_opt}"'
                     test_cxx.compile_flags += ["-Xcompiler", constexpr_steps_opt]
                 else:
                     test_cxx.compile_flags += [constexpr_steps_opt]
