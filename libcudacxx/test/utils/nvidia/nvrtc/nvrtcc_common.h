@@ -78,7 +78,17 @@ static std::string load_input_file(const std::string& file)
 static int parse_int_assignment(const std::string& input, std::string var, int def)
 {
   auto lineBegin = input.find(var);
-  auto lineEnd   = input.find('\n', lineBegin);
+  while (lineBegin != std::string::npos)
+  { // An assignment in a line comment does not count
+    const auto prevLineEnd = input.rfind('\n', lineBegin);
+    const auto lineStart   = prevLineEnd == std::string::npos ? 0 : prevLineEnd + 1;
+    if (input.find("//", lineStart) >= lineBegin)
+    {
+      break;
+    }
+    lineBegin = input.find(var, lineBegin + var.size());
+  }
+  auto lineEnd = input.find('\n', lineBegin);
 
   if (lineBegin == std::string::npos || lineEnd == std::string::npos)
   {
