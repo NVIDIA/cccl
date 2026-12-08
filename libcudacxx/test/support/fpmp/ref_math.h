@@ -19,8 +19,9 @@
 //
 // On binary128, the reference of the double pairs, compiled with FPMP_SWEEP_FP128_REFERENCE,
 // which is on by default where every targeted architecture runs binary128 (compute
-// capability 10.0 and later, the library's own _CCCL_FPMP_FP128_DEVICE_OPS) and can be forced
-// either way with -D:
+// capability 10.0 and later, the library's own _CCCL_FPMP_FP128_DEVICE_OPS) and the host
+// compiler has a spelling of the type that CUDA's header accepts (see below), and can be
+// forced either way with -D:
 //   - the native device intrinsics of crt/device_fp128_functions.h where CUDA has one,
 //   - compositions in binary128 where it has none (atan2, cbrt, rsqrt, rcbrt, rhypot, sinpi,
 //     cospi), exact argument reduction included,
@@ -33,8 +34,21 @@
 #include <cuda/fpmp> // _CCCL_FPMP_FP128_DEVICE_OPS
 #include <cuda/std/cmath>
 
+// The binary128 reference needs two things: binary128 on the device, and a name for the type
+// that the host compiler takes in a .cu file. CUDA's header decides the second and says so
+// with a macro: __float128 (__FLOAT128_CPP_SPELLING_ENABLED__) on x86_64, _Float128
+// (__FLOAT128_C_SPELLING_ENABLED__) with GCC 13.1 and later, and neither for Clang or an older
+// GCC on aarch64. Such a build has binary128 on the device and no way to write the reference,
+// so its default is the double reference, like a device without binary128; asking for the
+// binary128 reference there with -DFPMP_SWEEP_FP128_REFERENCE=1 is the #error further down.
+#if !defined(FPMP_SWEEP_FP128_HOST) && (_CCCL_FPMP_FP128_DEVICE_OPS == 1)
+#  include <crt/device_fp128_functions.h>
+#endif
 #ifndef FPMP_SWEEP_FP128_REFERENCE
-#  if defined(FPMP_SWEEP_FP128_HOST) || (_CCCL_FPMP_FP128_DEVICE_OPS == 1)
+#  ifdef FPMP_SWEEP_FP128_HOST
+#    define FPMP_SWEEP_FP128_REFERENCE 1
+#  elif (_CCCL_FPMP_FP128_DEVICE_OPS == 1) \
+    && (defined(__FLOAT128_CPP_SPELLING_ENABLED__) || defined(__FLOAT128_C_SPELLING_ENABLED__))
 #    define FPMP_SWEEP_FP128_REFERENCE 1
 #  else
 #    define FPMP_SWEEP_FP128_REFERENCE 0

@@ -122,8 +122,9 @@ one-minute family build, 5.8 ms about three minutes, 10 ms seven.
 The fpmp accuracy sweep tests (`libcudacxx/test/libcudacxx/cuda/fp/units/fpmp/accuracy_sweep_*.pass.cpp`)
 gate every cell against a recorded maximum error in units of its u², and the benchmark's `u2`
 column is that very sweep. The fp64mp2 cells have a `u2` only where the device has binary128
-(compute capability 10.0 and later, where `--device-fp128 auto` turns the reference on) and the
-library computes the function in it (its pair algorithms everywhere; its other math only when
+(compute capability 10.0 and later, where `--device-fp128 auto` turns the reference on, unless
+the host compiler has no binary128 type CUDA's header accepts: Clang, or GCC before 13.1, on
+aarch64) and the library computes the function in it (its pair algorithms everywhere; its other math only when
 the build opts into CUDA's binary128 intrinsics, `--cuda-flags=-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`),
 so the table for a complete baseline comes from such a GPU with that opt-in, or from an earlier
 GPU with a toolchain that provides binary128 (`--device-fp128 on`, which opts in). After a deliberate accuracy change,

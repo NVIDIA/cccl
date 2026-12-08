@@ -321,17 +321,21 @@ using ops_rounding = type_list<op_floor, op_ceil, op_round, op_trunc, op_rint, o
 // on a toolchain that provides it earlier; CCCL_FPMP_FP128_MATH_FALLBACK forces either way) and
 // the build opts into CUDA's binary128 intrinsics (_CCCL_FPMP_CUDA_FP128_INTRINSICS); everywhere
 // else they go through double. atan2, rcbrt, sinpi and cospi go through double on every path
-// (CUDA's binary128 set has none of them), and so does the erf family until CUDA has binary128
-// erf (_CCCL_FPMP_FP128_QUAD_ERF). fp64mp2_extended<Op> says
-// whether the fp64mp2 cells of an operation have extended precision to measure, so that the
-// sweep gates them where they do and only checks the double-level result where they do not.
-// The lists mirror <cuda/__fp/fpmp_math_impl.h>; a function that gains a pair algorithm moves
-// into the pair list.
+// (CUDA's binary128 set has none of them), and so do erfcx, erfinv, erfcinv, normcdfinv and
+// boys_f0, whose fp64mp2 bodies are the double library and nothing else. erf, erfc and normcdf
+// are the three with a binary128 body, which the library compiles only with
+// _CCCL_FPMP_FP128_QUAD_ERF, off until CUDA has binary128 erf; until then they go through
+// double as well. fp64mp2_extended<Op> says whether the fp64mp2 cells of an operation have
+// extended precision to measure, so that the sweep gates them where they do and only checks
+// the double-level result where they do not.
+// The lists mirror <cuda/__fp/fpmp_math_impl.h> and <cuda/__fp/fpmp_math_impl_special.h>; a
+// function that gains a pair algorithm moves into the pair list.
 //
 // The cells on the binary128 path are gated softly (see soft_gate in sampling.h): their
 // baseline is emulated binary128, which a dedicated pair kernel that replaces the path is not
 // meant to reach, so a regression there is reported, not failed, until the function moves
-// into the pair list and gets a baseline of its own.
+// into the pair list and gets a baseline of its own. The tests fail such a cell only above
+// the WARN level of the gross check.
 template <class Op, class List>
 inline constexpr bool in_list = false;
 template <class Op, class... Ops>
@@ -355,7 +359,11 @@ using ops_fp64mp2_pair =
             op_nearbyint>;
 
 // through double on every path
-using ops_fp64mp2_binary64 = type_list<op_atan2, op_rcbrt, op_sinpi, op_cospi>;
+using ops_fp64mp2_binary64 =
+  type_list<op_atan2, op_rcbrt, op_sinpi, op_cospi, op_erfcx, op_erfinv, op_erfcinv, op_normcdfinv, op_boys_f0>;
+
+// in binary128 only with _CCCL_FPMP_FP128_QUAD_ERF, through double without it
+using ops_fp64mp2_quad_erf = type_list<op_erf, op_erfc, op_normcdf>;
 
 #ifdef CCCL_FPMP_FP128_MATH_FALLBACK
 inline constexpr bool fp64mp2_math_quad = CCCL_FPMP_FP128_MATH_FALLBACK == 1;
@@ -367,7 +375,13 @@ inline constexpr bool fp64mp2_math_binary128 = fp64mp2_math_quad;
 #else
 inline constexpr bool fp64mp2_math_binary128 = false;
 #endif
+// the library defines _CCCL_FPMP_FP128_QUAD_ERF where it compiles the math kernels itself; in
+// library mode (_CCCL_FPMP_USE_LIB) only a build that sets it has it, and it is off otherwise
+#ifdef _CCCL_FPMP_FP128_QUAD_ERF
 inline constexpr bool fp64mp2_erf_binary128 = fp64mp2_math_binary128 && (_CCCL_FPMP_FP128_QUAD_ERF == 1);
+#else
+inline constexpr bool fp64mp2_erf_binary128 = false;
+#endif
 
 // the implementation an fp64mp2 cell measures
 enum class fp64mp2_path
@@ -380,8 +394,9 @@ template <class Op>
 inline constexpr fp64mp2_path fp64mp2_path_of =
   in_list<Op, ops_fp64mp2_pair>
     ? fp64mp2_path::pair
-    : ((in_list<Op, ops_fp64mp2_binary64> ? false
-                                          : (in_list<Op, ops_special> ? fp64mp2_erf_binary128 : fp64mp2_math_binary128))
+    : ((in_list<Op, ops_fp64mp2_binary64>
+          ? false
+          : (in_list<Op, ops_fp64mp2_quad_erf> ? fp64mp2_erf_binary128 : fp64mp2_math_binary128))
          ? fp64mp2_path::binary128
          : fp64mp2_path::dbl);
 template <class Op>

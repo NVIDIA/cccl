@@ -233,7 +233,8 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     chk.set_string("description",
                    "PASS, WARN or FAIL: the maximum relative error against the thresholds of the cccl-fpdev ts/fpmp "
                    "suite (fp32mp2: WARN above 1e-13, FAIL above 1e-7; fp64mp2: WARN above 1e-28 with the binary128 "
-                   "reference, FAIL above 1e-15), FAIL also when a result is not finite where the reference is");
+                   "reference, FAIL above 1e-15), FAIL also when a result is not finite where the reference is, or not "
+                   "zero where the reference is zero");
     chk.set_string("value", fpmp_test::verdict_name(fpmp_test::gross_verdict<Op, T>(r)));
   }
   {
@@ -245,8 +246,8 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     w.set_string("name", "Worst at");
     w.set_string("description",
                  "The arguments (C99 hexadecimal format, ';'-separated; a double pair as head and tail) of the "
-                 "sample with the maximum relative error");
-    w.set_string("value", r.rel > 0.0 ? buf : "-");
+                 "sample with the maximum relative error, or of one with an invalid result if there is any");
+    w.set_string("value", (r.rel > 0.0 || r.invalid > 0) ? buf : "-");
   }
 }
 

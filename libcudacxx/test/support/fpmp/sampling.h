@@ -27,8 +27,9 @@
 //     an fp64mp2 function the library computes in double at the rounded argument,
 //   - eval / eval_ref, which apply an operation to a pair or to the reference type,
 //   - sweep<Op, T>(): 2^FPMP_SWEEP_LOG2_SAMPLES random pairs per cell on the GPU, the maximum
-//     relative error against the reference, the number of results that are not finite where
-//     the reference is, and the arguments of the worst sample, head and tail,
+//     relative error against the reference, the number of invalid results (not finite where
+//     the reference is, or not zero where the reference is zero) and the arguments of the
+//     worst sample, head and tail,
 //   - the verdict helpers: the error in units of the pair's u^2 (2^-48 for a float pair,
 //     2^-106 for a double pair) and the gross-error thresholds of the cccl-fpdev ts/fpmp
 //     suite (PASS / WARN / FAIL).
@@ -47,7 +48,10 @@
 //                                  architecture is compute capability 10.0 or later (CUDA 13 has
 //                                  __float128 and the __nv_fp128_* math functions there), or
 //                                  -D_CCCL_FPMP_FP128_DEVICE_OPS=1 says so for a toolchain that
-//                                  provides binary128 earlier. Else 0.
+//                                  provides binary128 earlier; and where the host compiler has
+//                                  a spelling of the type that CUDA's header accepts, which
+//                                  Clang and GCC before 13.1 do not on aarch64 (see
+//                                  ref_math.h). Else 0.
 //   FPMP_SWEEP_LOG2_SAMPLES_FP128  samples per double-pair cell with that reference (default
 //                                  16, never more than FPMP_SWEEP_LOG2_SAMPLES): binary128 is
 //                                  emulated, and erfc costs thousands of its divisions.
@@ -92,6 +96,10 @@ using cuda::std::uint64_t;
 
 inline constexpr int sweep_log2_samples = FPMP_SWEEP_LOG2_SAMPLES;
 static_assert(sweep_log2_samples >= 8, "the sweep runs blocks of 256 threads");
+
+// whether the device runs binary128 (the library's own switch); the sweep's reference is
+// binary128 only where the host compiler can also spell the type, see ref_math.h
+inline constexpr bool fp128_device = _CCCL_FPMP_FP128_DEVICE_OPS == 1;
 
 #if FPMP_SWEEP_FP128_REFERENCE
 inline constexpr bool fp128_reference = true;
@@ -165,7 +173,8 @@ inline constexpr bool has_float_limbs = cuda::std::is_same_v<limb_t<T>, float>;
 
 // ---- the reference of a cell --------------------------------------------------------------
 // ref_t<Op, T>: double for a float pair; binary128 for a double pair where the sweep has it
-// (FPMP_SWEEP_FP128_REFERENCE, on by default where the device runs binary128) and the library
+// (FPMP_SWEEP_FP128_REFERENCE, on by default where the device runs binary128 and the host
+// compiler can spell it) and the library
 // computes the operation in extended precision (fp64mp2_extended<Op>); double otherwise. An
 // fp64mp2 function the library computes in double, at the pair rounded to a double, is checked
 // against the double library at that same argument: against binary128 its error near a zero of
@@ -189,7 +198,8 @@ inline constexpr int sweep_log2_samples_of = reference_binary128<Op, T> ? sweep_
 // an fp64mp2 cell on the library's binary128 path is gated softly: its baseline is emulated
 // binary128 (half a u^2), which a dedicated pair kernel that replaces the path is faster than
 // and not meant to reach; a cell that got worse than that baseline is reported, not failed,
-// until the function moves into the pair list of ops.h and gets a baseline of its own
+// until the function moves into the pair list of ops.h and gets a baseline of its own. Its
+// floor until then is the WARN level of accuracy_warn_rel below: the tests fail it there.
 template <class Op, class T>
 inline constexpr bool soft_gate = !has_float_limbs<T> && fp64mp2_path_of<Op> == fp64mp2_path::binary128;
 
@@ -359,11 +369,30 @@ template <class Op, class T>
 }
 
 // ---- the sweep -----------------------------------------------------------------------------
+// the record of one sample, see sweep_result::worst
+template <class T, class R>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void
+record_sample(double* worst, const T& a, const T& b, const T& c, const R& result, const R& reference)
+{
+  // the limbs widen to double without a cast: one would be double to double for a double pair
+  worst[0] = a.hi();
+  worst[1] = b.hi();
+  worst[2] = c.hi();
+  worst[3] = static_cast<double>(result);
+  worst[4] = static_cast<double>(reference);
+  worst[5] = a.lo();
+  worst[6] = b.lo();
+  worst[7] = c.lo();
+}
+
 // acc[0]: the maximum relative error against the reference, as the bits of a non-negative
-// double (which order like integers, so atomicMax works); acc[1]: the samples whose result
-// is not finite where the reference is; acc[2]: the claim of the second pass. That pass, with
-// `worst` set, records the arguments of a sample that reached the maximum: the first thread to
-// claim it writes, so that the record is one sample even when several reach the maximum.
+// double (which order like integers, so atomicMax works); acc[1]: the invalid samples, which
+// have no relative error to take and are wrong as they stand: a result that is not finite
+// where the reference is, or not zero where the reference is zero (a floor(0.3) that returns
+// 1); acc[2]: the claim of the second pass. That pass, with `worst` set, records the arguments
+// of one sample: an invalid one if the first pass counted any, else one that reached the
+// maximum. The first thread to claim the record writes it, so that it is one sample even when
+// several qualify.
 template <class Op, class T>
 FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* worst)
 {
@@ -384,18 +413,21 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
   {
     return;
   }
-  // before the zero reference is skipped: a NaN where the reference is zero counts too
-  if (!ref::is_finite(result))
+  if (!ref::is_finite(result) || (reference == 0 && result != 0))
   {
     if (worst == nullptr)
     {
       atomicAdd(acc + 1, 1ull);
     }
+    else if (atomicCAS(acc + 2, 0ull, 1ull) == 0ull)
+    {
+      record_sample(worst, a, b, c, result, reference);
+    }
     return;
   }
   if (reference == 0)
   {
-    return; // no relative error to take
+    return; // zero for zero: correct, and no relative error to take
   }
   const R rel_wide = ref::fabs(result - reference) / ref::fabs(reference);
   const double rel = static_cast<double>(rel_wide);
@@ -403,28 +435,22 @@ FPMP_SWEEP_KERNEL void sweep_kernel(unsigned long long* acc, int n, double* wors
   {
     atomicMax(acc, static_cast<unsigned long long>(__double_as_longlong(rel)));
   }
-  else if (static_cast<unsigned long long>(__double_as_longlong(rel)) == acc[0]
+  // the second pass writes neither acc[0] nor acc[1], so both are final here
+  else if (acc[1] == 0 && static_cast<unsigned long long>(__double_as_longlong(rel)) == acc[0]
            && atomicCAS(acc + 2, 0ull, 1ull) == 0ull)
   {
-    // the limbs widen to double without a cast: one would be double to double for a double pair
-    worst[0] = a.hi();
-    worst[1] = b.hi();
-    worst[2] = c.hi();
-    worst[3] = static_cast<double>(result);
-    worst[4] = static_cast<double>(reference);
-    worst[5] = a.lo();
-    worst[6] = b.lo();
-    worst[7] = c.lo();
+    record_sample(worst, a, b, c, result, reference);
   }
 }
 
 struct sweep_result
 {
-  double rel                    = 0.0; // the maximum relative error
-  unsigned long long non_finite = 0; // results that are not finite where the reference is
-  // a worst sample: the heads of a, b and c, the result and the reference as doubles, then the
-  // tails of a, b and c. Head and tail are the argument exactly; one double is not, for a
-  // double pair.
+  double rel = 0.0; // the maximum relative error
+  // results that are not finite where the reference is, or not zero where the reference is zero
+  unsigned long long invalid = 0;
+  // a worst sample, an invalid one if there is any: the heads of a, b and c, the result and
+  // the reference as doubles, then the tails of a, b and c. Head and tail are the argument
+  // exactly; one double is not, for a double pair.
   double worst[8]   = {};
   cudaError_t error = cudaSuccess; // the first CUDA error, if any
 };
@@ -464,8 +490,8 @@ template <class Op, class T>
         && detail::cuda_ok(cudaMemcpy(acc, d_acc, sizeof(acc), cudaMemcpyDeviceToHost), r)
         && detail::cuda_ok(cudaMemcpy(r.worst, d_worst, sizeof(r.worst), cudaMemcpyDeviceToHost), r))
     {
-      r.rel        = cuda::std::bit_cast<double>(static_cast<long long>(acc[0]));
-      r.non_finite = acc[1];
+      r.rel     = cuda::std::bit_cast<double>(static_cast<long long>(acc[0]));
+      r.invalid = acc[1];
     }
   }
   static_cast<void>(cudaFree(d_acc));
@@ -568,11 +594,12 @@ enum class verdict
 };
 
 // the rough verdict of the ts/fpmp suite: the maximum relative error against the thresholds
-// of the cell, and no non-finite result where the reference is finite
+// of the cell, and no invalid result (not finite where the reference is, or not zero where the
+// reference is zero)
 template <class Op, class T>
 [[nodiscard]] _CCCL_HOST_API verdict gross_verdict(const sweep_result& r)
 {
-  if (r.non_finite > 0 || r.rel > accuracy_fail_rel<Op, T>)
+  if (r.invalid > 0 || r.rel > accuracy_fail_rel<Op, T>)
   {
     return verdict::fail;
   }

@@ -45,32 +45,38 @@ time the reference precision over `Func{ct}` alone:
   CUDA 13 provides on compute capability 10.0 and later: the native `__nv_fp128_*` functions, and
   for the ones CUDA lacks (atan2, cbrt, rsqrt, rhypot, sinpi, cospi, the erf family) compositions
   and series of `libcudacxx/test/support/fpmp/ref_math.h`, validated against mpmath by
-  `libcudacxx/benchmarks/fp/fp_ref_check.py`. On an earlier device fp64mp2 is measured against
-  double, which sees its gross errors only: the column shows `-` there. It also shows `-` for an
-  fp64mp2 function the library computes in double by design in the build: its fp64mp2 math
-  (other than its pair algorithms: the arithmetic, the roots, hypot and the rounding functions)
-  goes through double unless the device has binary128 and the build opts into CUDA's binary128
-  intrinsics (`-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`), and atan2, rcbrt, sinpi, cospi and its
-  erf family do so on every path for now. Such a function is checked against the double library at the same rounded
-  argument, where a double-level result has no u² worth tracking (against binary128 its error
-  near a zero of the function would be the argument's rounding, not the function's).
+  `libcudacxx/benchmarks/fp/fp_ref_check.py`. On an earlier device, and with a host compiler that
+  has no binary128 type CUDA's header accepts (Clang, or GCC before 13.1, on aarch64), fp64mp2 is
+  measured against double, which sees its gross errors only: the column shows `-` there. It also
+  shows `-` for an fp64mp2 function the library computes in double by design in the build: its
+  fp64mp2 math (other than its pair algorithms: the arithmetic, the roots, hypot and the rounding
+  functions) goes through double unless the device has binary128 and the build opts into CUDA's
+  binary128 intrinsics (`-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`); atan2, rcbrt, sinpi, cospi,
+  erfcx, erfinv, erfcinv, normcdfinv and boys_f0 do so on every path, and erf, erfc and normcdf
+  until CUDA has binary128 erf. Such a function is checked against the double library at the
+  same rounded argument, where a double-level result has no u² worth tracking (against
+  binary128 its error near a zero of the function would be the argument's rounding, not the
+  function's).
 - **Path**: the implementation the cell measures: `pair` (a pair algorithm; every fp32mp2 cell),
   `binary128` (the library's binary128 path for fp64mp2 math, see above) or `double` (an fp64mp2
   function computed in double at the rounded argument). A `binary128` cell is gated softly by the
   tests and the comparison: its error is half a u², emulated binary128 rounded to the pair, which
   a dedicated pair kernel replacing the path is faster than and not meant to reach, so a cell that
   got worse than such a baseline is reported, not failed, until the function joins the pair list
-  of `ops.h` and gets a baseline of its own.
+  of `ops.h` and gets a baseline of its own. Its floor in the tests is the `WARN` level of the
+  check below.
 - **Check**: a rough verdict on that error with the thresholds of the cccl-fpdev ts/fpmp suite:
   `FAIL` above 1e-7 for fp32mp2 (the extended precision is gone) and above 1e-15 for fp64mp2,
   `WARN` above 1e-13 for fp32mp2 and above 1e-28 for fp64mp2 (with the binary128 reference),
-  `PASS` otherwise; a result that is not finite where the reference is finite also fails. The
-  check catches a broken function; a regression below these levels shows in `u2` between runs.
+  `PASS` otherwise; a result that is not finite where the reference is finite, or not zero where
+  the reference is zero, also fails. The check catches a broken function; a regression below
+  these levels shows in `u2` between runs.
 - **Regs**: registers per thread of the chain kernel.
-- **Worst at**: the arguments of the sample that gave the maximum relative error, as C99
-  hexadecimal floats (`0x1.8p+1`, exact; in the CSV and JSON only), to see where an accuracy
-  change comes from. An fp32mp2 argument is the one double it is exactly; an fp64mp2 argument
-  is head and tail, `0x1.8p+1+0x1p-57`, which no double holds together.
+- **Worst at**: the arguments of the sample that gave the maximum relative error, or of a
+  sample with an invalid result (not finite, or not zero for a zero reference) if there is one,
+  as C99 hexadecimal floats (`0x1.8p+1`, exact; in the CSV and JSON only), to see where an
+  accuracy change comes from. An fp32mp2 argument is the one double it is exactly; an fp64mp2
+  argument is head and tail, `0x1.8p+1+0x1p-57`, which no double holds together.
 
 The CUDA double math library is accurate to a few ulps of a double, about a tenth of a float
 pair's u²; the binary128 reference is within 1e-33 everywhere, a tenth of a double pair's u²: the
