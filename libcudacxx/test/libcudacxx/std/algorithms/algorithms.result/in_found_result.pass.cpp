@@ -88,7 +88,7 @@ struct ConvertibleFrom
 TEST_FUNC constexpr bool test()
 {
   {
-    cuda::std::ranges::in_found_result<double> res{10, true};
+    cuda::std::ranges::in_found_result<int> res{10, true};
     assert(res.in == 10);
     assert(res.found == true);
     cuda::std::ranges::in_found_result<ConvertibleFrom<int>> res2 = res;
