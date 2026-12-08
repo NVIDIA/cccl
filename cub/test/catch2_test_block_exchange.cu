@@ -575,12 +575,16 @@ struct assign_only_exchange_output
 struct construct_only_exchange_output
 {
   int value{};
+  bool copy_constructed{};
 
   construct_only_exchange_output() = default;
   __host__ __device__ construct_only_exchange_output(int v)
       : value(v)
   {}
-  construct_only_exchange_output(const construct_only_exchange_output&)            = default;
+  __host__ __device__ construct_only_exchange_output(const construct_only_exchange_output& other)
+      : value(other.value)
+      , copy_constructed(true)
+  {}
   construct_only_exchange_output& operator=(int)                                   = delete;
   construct_only_exchange_output& operator=(const construct_only_exchange_output&) = delete;
 };
@@ -614,6 +618,7 @@ single_item_exchange_conversion_semantics_kernel(const int* d_in, int* d_s2b, in
   }
   else
   {
+    static_assert(!::cuda::is_trivially_copyable_v<construct_only_exchange_output>);
     construct_only_exchange_output ws2b_out[1]{};
     exchange.WarpStripedToBlocked(src, ws2b_out);
     d_ws2b[tid] = ws2b_out[0].value;
