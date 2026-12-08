@@ -9,6 +9,10 @@ cudax_add_catch2_test(test_target cuco.fixed_capacity_set.capacity ${cudax_targe
   test_capacity.cu
 )
 
+cudax_add_catch2_test(test_target cuco.fixed_capacity_set.shared_memory ${cudax_target}
+  test_shared_memory.cu
+)
+
 cudax_add_catch2_test(test_target cuco.fixed_capacity_set.ref ${cudax_target}
   test_ref.cu
 )
