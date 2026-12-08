@@ -30,15 +30,11 @@ from cutlass import (
 )
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
+    _RegisterPayload,
 )
 
 _IntegerKey: TypeAlias = (
@@ -58,7 +54,6 @@ _SortKey: TypeAlias = (
 _KeyT = TypeVar("_KeyT", bound=_SortKey)
 _RankKeyT = TypeVar("_RankKeyT", bound=_IntegerKey)
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 _BitBound: TypeAlias = (
     int
     | np.int8
@@ -81,18 +76,6 @@ _PrefixOutput: TypeAlias = ThreadData[np.int32] | ThreadData[Int32]
 @overload
 def radix_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    /,
-    *,
-    begin_bit: _BitBound = 0,
-    end_bit: _BitBound | None = None,
-    descending: bool = False,
-    temp_storage: TempStorage | None = None,
-    blocked_to_striped: bool = False,
-) -> ThreadData[_KeyT]: ...
-@overload
-def radix_sort_keys(
-    group: BlockGroup,
     keys: _RegisterPayload,
     /,
     *,
@@ -105,6 +88,18 @@ def radix_sort_keys(
 @overload
 def radix_sort_keys(
     group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    /,
+    *,
+    begin_bit: _BitBound = 0,
+    end_bit: _BitBound | None = None,
+    descending: bool = False,
+    temp_storage: TempStorage | None = None,
+    blocked_to_striped: bool = False,
+) -> ThreadData[_KeyT]: ...
+@overload
+def radix_sort_keys(
+    group: BlockGroup,
     keys: _KeyT,
     /,
     *,
@@ -114,45 +109,6 @@ def radix_sort_keys(
     temp_storage: TempStorage | None = None,
     blocked_to_striped: bool = False,
 ) -> _KeyT: ...
-@overload
-def radix_sort_pairs(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
-    /,
-    *,
-    begin_bit: _BitBound = 0,
-    end_bit: _BitBound | None = None,
-    descending: bool = False,
-    temp_storage: TempStorage | None = None,
-    blocked_to_striped: bool = False,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
-@overload
-def radix_sort_pairs(
-    group: BlockGroup,
-    keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
-    /,
-    *,
-    begin_bit: _BitBound = 0,
-    end_bit: _BitBound | None = None,
-    descending: bool = False,
-    temp_storage: TempStorage | None = None,
-    blocked_to_striped: bool = False,
-) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
-@overload
-def radix_sort_pairs(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: _RegisterPayload,
-    /,
-    *,
-    begin_bit: _BitBound = 0,
-    end_bit: _BitBound | None = None,
-    descending: bool = False,
-    temp_storage: TempStorage | None = None,
-    blocked_to_striped: bool = False,
-) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
 @overload
 def radix_sort_pairs(
     group: BlockGroup,
@@ -169,6 +125,45 @@ def radix_sort_pairs(
 @overload
 def radix_sort_pairs(
     group: BlockGroup,
+    keys: _RegisterPayload,
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    begin_bit: _BitBound = 0,
+    end_bit: _BitBound | None = None,
+    descending: bool = False,
+    temp_storage: TempStorage | None = None,
+    blocked_to_striped: bool = False,
+) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
+@overload
+def radix_sort_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: _RegisterPayload,
+    /,
+    *,
+    begin_bit: _BitBound = 0,
+    end_bit: _BitBound | None = None,
+    descending: bool = False,
+    temp_storage: TempStorage | None = None,
+    blocked_to_striped: bool = False,
+) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+@overload
+def radix_sort_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    begin_bit: _BitBound = 0,
+    end_bit: _BitBound | None = None,
+    descending: bool = False,
+    temp_storage: TempStorage | None = None,
+    blocked_to_striped: bool = False,
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+@overload
+def radix_sort_pairs(
+    group: BlockGroup,
     keys: _KeyT,
     values: _ValueT,
     /,
@@ -182,7 +177,7 @@ def radix_sort_pairs(
 @overload
 def radix_rank_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_RankKeyT],
+    keys: _RegisterPayload,
     /,
     *,
     begin_bit: int = 0,
@@ -194,7 +189,7 @@ def radix_rank_keys(
 @overload
 def radix_rank_keys(
     group: BlockGroup,
-    keys: _RegisterPayload,
+    keys: ThreadData[_RankKeyT],
     /,
     *,
     begin_bit: int = 0,

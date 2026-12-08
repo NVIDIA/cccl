@@ -58,11 +58,11 @@ the work once and stores the items itself.
 #
 # CUTLASS entry points for block run-length decoding.
 #
-# Each call copies the per-thread run values and lengths from ThreadData, CuTe
-# register tensors, or TensorSSA values, so inputs stay unchanged. Values and
-# lengths must have the same per-thread count. run_length_decode returns one
-# decoded window as ThreadData. run_length_decode_into writes the whole stream
-# to a global tensor and returns its length.
+# ``_as_payload`` passes ThreadData through and converts CuTe register
+# tensors and TensorSSA values. Decoding never writes its inputs, and values
+# and lengths must have the same per-thread count. run_length_decode returns
+# one decoded window as ThreadData. run_length_decode_into writes the whole
+# stream to a global tensor and returns its length.
 
 from __future__ import annotations
 
@@ -74,15 +74,14 @@ from cuda.coop.cutlass._typing import CompilerIntegerLike
 from ._temp_storage import TempStorage
 from ._thread_data import (
     CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._typing import (
     BlockGroup,
     IntegralScalar,
     NumericScalar,
-    ReadableThreadDataLike,
+    _RegisterPayload,
 )
 from ._validation import _validate_temp_storage
 
@@ -102,7 +101,7 @@ def _decode(
     bulk,
     temp_storage,
 ):
-    """Validate the block group and copy both run payloads.
+    """Validate the block group and adapt the run values and lengths.
 
     Values and lengths must have the same per-thread extent. The decoded
     extent is a separate compile-time control. The provider resolves the
@@ -119,12 +118,8 @@ def _decode(
         )
     if temp_storage is not None:
         _validate_temp_storage(primitive, temp_storage)
-    values = _snapshot_readable_payload(
-        run_values, name="run_values", primitive=primitive
-    )
-    lengths = _snapshot_readable_payload(
-        run_lengths, name="run_lengths", primitive=primitive
-    )
+    values = _as_payload(run_values, primitive=primitive, name="run_values")
+    lengths = _as_payload(run_lengths, primitive=primitive, name="run_lengths")
     if values.items_per_thread != lengths.items_per_thread:
         raise ValueError(
             f"{primitive} run inputs must have matching items_per_thread"
@@ -148,12 +143,8 @@ def _decode(
 
 def run_length_decode(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    run_lengths: ReadableThreadDataLike[_LengthT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    run_values: ThreadData[_ItemT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     /,
     *,
     decoded_items_per_thread: int,
@@ -295,12 +286,8 @@ def run_length_decode(
 
 def run_length_decode_into(
     group: BlockGroup,
-    run_values: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    run_lengths: ReadableThreadDataLike[_LengthT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    run_values: ThreadData[_ItemT] | _RegisterPayload,
+    run_lengths: ThreadData[_LengthT] | _RegisterPayload,
     destination: CutlassTensorSample,
     /,
     *,
