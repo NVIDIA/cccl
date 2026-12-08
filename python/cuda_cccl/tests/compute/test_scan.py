@@ -410,6 +410,70 @@ def test_future_init_value(force_inclusive):
     np.testing.assert_array_equal(expected, got)
 
 
+@pytest.mark.parametrize(
+    "force_inclusive", [False, True], ids=["exclusive", "inclusive"]
+)
+@pytest.mark.parametrize("device_init", [False, True], ids=["host-init", "device-init"])
+def test_scan_factory_keeps_independent_initializers(force_inclusive, device_init):
+    h_input = np.array([1, 2, 3], dtype=np.int32)
+    h_init_0 = np.array([0], dtype=np.int32)
+    h_init_10 = np.array([10], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_input)
+    d_out = DeviceArray.empty(h_input.shape, h_input.dtype)
+    init_0 = DeviceArray.from_numpy(h_init_0) if device_init else h_init_0
+    init_10 = DeviceArray.from_numpy(h_init_10) if device_init else h_init_10
+    make_scan = make_inclusive_scan if force_inclusive else make_exclusive_scan
+    factory_args = dict(d_in=d_in, d_out=d_out, op=OpKind.PLUS)
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_input.size)
+    first = make_scan(**factory_args, init_value=init_0)
+    temp_storage = TempStorageBuffer(first(temp_storage=None, **args))
+
+    def run(scan, h_init):
+        scan(temp_storage=temp_storage, **args)
+        expected = scan_host(h_input, np.add, h_init, force_inclusive)
+        np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+
+    run(first, h_init_0)
+    second = make_scan(**factory_args, init_value=init_10)
+    run(second, h_init_10)
+    run(first, h_init_0)
+    run(second, h_init_10)
+
+
+@pytest.mark.parametrize("device_init", [False, True], ids=["host-init", "device-init"])
+def test_scan_rejected_initializer_keeps_previous_state(device_init):
+    def add_with_offset(offset):
+        def op(a, b):
+            return a + b + offset[0]
+
+        return op
+
+    d_in = DeviceArray.from_numpy(np.array([1, 2, 3], dtype=np.int32))
+    d_out = DeviceArray.empty(3, np.int32)
+    first = add_with_offset(DeviceArray.from_numpy(np.array([0], dtype=np.int32)))
+    second = add_with_offset(DeviceArray.from_numpy(np.array([10], dtype=np.int32)))
+    h_init_7 = np.array([7], dtype=np.int32)
+    h_init_10 = np.array([10], dtype=np.int32)
+    init_7 = DeviceArray.from_numpy(h_init_7) if device_init else h_init_7
+    init_10 = DeviceArray.from_numpy(h_init_10) if device_init else h_init_10
+    invalid_init = object() if device_init else np.array([10, 11], dtype=np.int32)
+
+    scanner = make_exclusive_scan(d_in=d_in, d_out=d_out, op=first, init_value=init_7)
+    args = dict(d_in=d_in, d_out=d_out, num_items=3)
+    scratch = TempStorageBuffer(scanner(temp_storage=None, **args))
+
+    def run(**kwargs):
+        scanner(temp_storage=scratch, **args, **kwargs)
+        return d_out.copy_to_host()
+
+    np.testing.assert_array_equal(run(), [7, 8, 10])
+    with pytest.raises((AttributeError, TypeError, ValueError)):
+        run(op=second, init_value=invalid_init)
+    np.testing.assert_array_equal(run(), [7, 8, 10])
+    np.testing.assert_array_equal(run(op=second, init_value=init_10), [10, 21, 33])
+    np.testing.assert_array_equal(run(), [10, 21, 33])
+
+
 @pytest.mark.no_verify_sass(
     reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
 )
@@ -557,6 +621,60 @@ def test_serialize_deserialize_inclusive_scan_round_trip():
     )
 
     np.testing.assert_array_equal(d_out.copy_to_host(), np.cumsum(h_in))
+
+
+@pytest.mark.serialization
+@pytest.mark.parametrize("reconstruct", ["clone", "deserialize"])
+@pytest.mark.parametrize(
+    "state", ["host-init", "device-init", "no-init", "stateful-op"]
+)
+def test_reconstructed_scan_requires_runtime_state(reconstruct, state):
+    h_input = np.array([1, 2, 3], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_input)
+    d_out = DeviceArray.empty(h_input.shape, h_input.dtype)
+    h_init = np.array([7], dtype=np.int32)
+    op = OpKind.PLUS
+    make_scan = make_exclusive_scan
+    init_value = h_init
+    expected = [7, 8, 10]
+    if state == "no-init":
+        make_scan = make_inclusive_scan
+        init_value = None
+        expected = [1, 3, 6]
+    elif state == "device-init":
+        init_value = DeviceArray.from_numpy(h_init)
+    elif state == "stateful-op":
+        offset = DeviceArray.from_numpy(np.array([10], dtype=np.int32))
+
+        def add_with_offset(a, b):
+            return a + b + offset[0]
+
+        op = add_with_offset
+        expected = [7, 18, 30]
+
+    scanner = make_scan(d_in=d_in, d_out=d_out, op=op, init_value=init_value)
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_input.size)
+    scratch = TempStorageBuffer(scanner(temp_storage=None, **args))
+    restored = (
+        scanner.clone(device_id=None)
+        if reconstruct == "clone"
+        else deserialize(serialize(scanner))
+    )
+
+    state_args = {}
+    if init_value is not None:
+        with pytest.raises(ValueError, match="init_value"):
+            restored(temp_storage=scratch, **args)
+        state_args["init_value"] = init_value
+    if state == "stateful-op":
+        with pytest.raises(ValueError, match="Pass op explicitly"):
+            restored(temp_storage=scratch, **args, **state_args)
+        state_args["op"] = op
+
+    restored(temp_storage=scratch, **args, **state_args)
+    np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+    restored(temp_storage=scratch, **args)
+    np.testing.assert_array_equal(d_out.copy_to_host(), expected)
 
 
 @pytest.mark.thread_unsafe(

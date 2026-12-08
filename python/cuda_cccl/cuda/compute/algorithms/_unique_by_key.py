@@ -30,6 +30,7 @@ class _UniqueByKey(Serializable):
         "d_out_items_cccl",
         "d_out_num_selected_cccl",
         "op_cccl",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -61,6 +62,7 @@ class _UniqueByKey(Serializable):
         # Compile the op - unique_by_key expects bool return (comparison)
         value_type = cccl.get_value_type(d_in_keys)
         self.op_cccl = op.compile((value_type, value_type), types.uint8)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceUniqueByKeyBuildResult,
@@ -83,6 +85,15 @@ class _UniqueByKey(Serializable):
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+
+    def _copy_for_factory(self, *, op: Operator, **kwargs) -> _UniqueByKey:
+        executor = self._copy_descriptors(bound_build_result=self._bound_build_result)
+        rebind_op_state(executor.op_cccl, op)
+        executor._args_with_unset_state = ()
+        return executor
+
     def __call__(
         self,
         *,
@@ -99,7 +110,15 @@ class _UniqueByKey(Serializable):
         """``op`` defaults to ``UNCHANGED``: omit it to reuse whatever was
         last bound (construction, or a previous call that passed it),
         skipping its re-derivation entirely.
+
+        A stateful operator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
         """
+        if self._args_with_unset_state and op is UNCHANGED:
+            raise ValueError(
+                "Pass op explicitly to set the unique-by-key operator state"
+            )
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
@@ -113,6 +132,7 @@ class _UniqueByKey(Serializable):
 
         if op is not UNCHANGED:
             rebind_op_state(self.op_cccl, op)
+            self._args_with_unset_state = ()
 
         stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
@@ -139,7 +159,7 @@ class _UniqueByKey(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_UniqueByKey._copy_for_factory)
 def make_unique_by_key(
     *,
     d_in_keys: DeviceArrayLike | IteratorT,
@@ -174,7 +194,7 @@ def make_unique_by_key(
             architecture is used.
 
     Returns:
-        A callable object that can be used to perform unique by key
+        A callable unique-by-key executor with independent operator state.
     """
     op_adapter = make_op_adapter(op)
     return _UniqueByKey(

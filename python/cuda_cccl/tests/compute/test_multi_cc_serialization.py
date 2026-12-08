@@ -51,7 +51,6 @@ from cuda.compute._cccl_interop import (
     key_to_cc,
     normalize_compute_capabilities,
 )
-from cuda.compute._proxy import PROXY_PLACEHOLDER_ADDRESS
 from cuda.compute._target_cc import target_cc
 from cuda.compute.iterators import CountingIterator, TransformIterator
 from cuda.compute.types import from_numpy_dtype
@@ -988,8 +987,8 @@ def test_proxy_compile_sorts_with_optional_values(with_values):
         op=OpKind.LESS,
         compute_capability=ccs[0],
     )
-    assert sorter.d_in_keys_cccl.state == PROXY_PLACEHOLDER_ADDRESS
-    assert (sorter.d_in_values_cccl.state == PROXY_PLACEHOLDER_ADDRESS) is with_values
+    assert set(sorter.build_results) == {ccs[0]}
+    assert not sorter.build_results[ccs[0]]._loaded
 
 
 def test_proxy_single_cc_compile_is_not_loaded():
