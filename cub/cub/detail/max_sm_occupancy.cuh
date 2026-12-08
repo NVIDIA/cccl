@@ -21,7 +21,7 @@
 #include <cub/util_debug.cuh>
 #include <cub/util_namespace.cuh>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -124,4 +124,4 @@ MaxSmOccupancy(int& max_sm_occupancy, KernelPtr kernel_ptr, int threads_per_bloc
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

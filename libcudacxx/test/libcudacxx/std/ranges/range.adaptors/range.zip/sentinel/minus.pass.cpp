@@ -155,7 +155,7 @@ static_assert(cuda::std::sized_sentinel_for<convertible_sized_sentinel<convertib
 
 struct ConstCompatibleForwardSized : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ConstCompatibleForwardSized(int (&b)[N])
       : IntBufferView(b)

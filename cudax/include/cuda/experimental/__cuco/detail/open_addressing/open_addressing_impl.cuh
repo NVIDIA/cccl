@@ -65,7 +65,7 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 namespace cuda::experimental::cuco::__open_addressing
 {
@@ -788,7 +788,7 @@ public:
 };
 } // namespace cuda::experimental::cuco::__open_addressing
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/std/__cccl/epilogue.h>
 
