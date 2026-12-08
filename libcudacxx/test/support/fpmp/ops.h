@@ -381,10 +381,12 @@ using ops_fp64mp2_binary64 =
 // in binary128 only with _CCCL_FPMP_FP128_QUAD_ERF, through double without it
 using ops_fp64mp2_quad_erf = type_list<op_erf, op_erfc, op_normcdf>;
 
+// the device side of the library's _CCCL_FPMP_FP128_MATH_FALLBACK default (fpmp_math_impl.h),
+// which differs between the host pass and the device pass and so cannot be read here
 #ifdef CCCL_FPMP_FP128_MATH_FALLBACK
 inline constexpr bool fp64mp2_math_quad = CCCL_FPMP_FP128_MATH_FALLBACK == 1;
 #else
-inline constexpr bool fp64mp2_math_quad = _CCCL_FPMP_FP128_DEVICE_OPS == 1;
+inline constexpr bool fp64mp2_math_quad = (_CCCL_FPMP_FP128_ENABLE == 1) && (_CCCL_FPMP_FP128_DEVICE_OPS == 1);
 #endif
 #ifdef _CCCL_FPMP_CUDA_FP128_INTRINSICS
 inline constexpr bool fp64mp2_math_binary128 = fp64mp2_math_quad;

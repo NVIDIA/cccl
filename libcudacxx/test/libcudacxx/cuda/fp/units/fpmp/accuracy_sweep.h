@@ -72,9 +72,9 @@
 // root, fused multiply-add contraction) leaves every cell within its baseline.
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstring>
 
 #include <cstdio>
-#include <cstring>
 
 #include "fpmp/sampling.h"
 #include "test_macros.h"
@@ -106,7 +106,8 @@ namespace fpmp_sweep
 {
   for (const baseline_entry& e : baseline)
   {
-    if (std::strcmp(e.func, func) == 0 && std::strcmp(e.type, type) == 0 && std::strcmp(e.level, level) == 0)
+    if (cuda::std::strcmp(e.func, func) == 0 && cuda::std::strcmp(e.type, type) == 0
+        && cuda::std::strcmp(e.level, level) == 0)
     {
       return &e;
     }
@@ -246,6 +247,25 @@ template <class Op, class... Types>
   return ok;
 }
 
+// the signs the generator draws for a type: a census that did not run is its CUDA error, not
+// an imbalance
+template <class Type>
+[[nodiscard]] bool check_signs()
+{
+  const fpmp_test::sign_census census = fpmp_test::census_signs<fpmp_test::pair_t<Type, fpmp_test::acc_mid>>();
+  if (census.error != cudaSuccess)
+  {
+    std::printf("[FAIL] sign census of %s: CUDA error %s\n", Type::name, cudaGetErrorString(census.error));
+    return false;
+  }
+  if (!census.balanced)
+  {
+    std::printf("[FAIL] the generator does not draw every combination of signs equally often for %s\n", Type::name);
+    return false;
+  }
+  return true;
+}
+
 template <class... Ops>
 [[nodiscard]] bool run(fpmp_test::type_list<Ops...>)
 {
@@ -282,14 +302,10 @@ template <class... Ops>
               "erf, erfc, normcdf: %s\n",
               fpmp_test::fp64mp2_erf_binary128 ? "the library's binary128 path" : "through double");
   // the inputs first: a sweep is worth what its samples cover
-  bool ok = fpmp_test::signs_are_balanced<fpmp_test::pair_t<fpmp_test::type_fp32mp2, fpmp_test::acc_mid>>()
-         && fpmp_test::signs_are_balanced<fpmp_test::pair_t<fpmp_test::type_fp64mp2, fpmp_test::acc_mid>>();
-  if (!ok)
-  {
-    std::printf("[FAIL] the generator does not draw every combination of signs equally often\n");
-  }
+  bool ok = check_signs<fpmp_test::type_fp32mp2>();
+  ok      = check_signs<fpmp_test::type_fp64mp2>() && ok;
   ((ok = check_op<Ops>(fpmp_test::fp_types{}) && ok), ...);
-  std::printf("accuracy sweep: %s\n", ok ? "all cells within their baseline" : "FAILED, see the cells above");
+  std::printf("accuracy sweep: %s\n", ok ? "all cells passed their checks" : "FAILED, see the lines above");
   std::fflush(stdout);
   return ok;
 }

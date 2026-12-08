@@ -16,22 +16,22 @@ aggregate `ci` job that branch protection reads then blocks the merge.
 
 ## When the comparison runs
 
-`ci-workflow-pull-request.yml` runs `ci/inspect_changes.py` and passes every
-project in its `FULL_BUILD` and `LITE_BUILD` outputs to `parse_matrix.py`. Each
-`sass:` entry whose `project` is in that list becomes one matrix job, and the
-jobs run in parallel. A project is dirty when it changed, or when something it
-is built from changed, through the dependencies in
-`ci/project_files_and_dependencies.yaml`. Any file that belongs to no project
-marks every project dirty. A docs-only or CI-only change therefore starts no
-comparison.
+`ci-workflow-pull-request.yml` runs `ci/inspect_changes.py` on the list of the
+files that the PR itself changed and passes every project in its `FULL_BUILD`
+and `LITE_BUILD` outputs to `parse_matrix.py`. Each `sass:` entry whose
+`project` is in that list becomes one matrix job, and the jobs run in parallel.
+A project is dirty when it changed, or when something it is built from changed,
+through the dependencies in `ci/project_files_and_dependencies.yaml`. Any file
+that belongs to no project marks every project dirty. A docs-only or CI-only
+change therefore starts no comparison.
 
 An entry that lists `paths` in `ci/matrix.yaml` also needs the PR to change one of
 them, files or directories ending in `/`: `ci-workflow-pull-request.yml` passes
-`parse_matrix.py` the list of the files that the PR itself changed (`git diff
---name-only --no-renames` from the merge base with the base branch, as
-`inspect_changes.py` takes it, so what the base branch changed since the PR branched
-off does not count; without rename detection, so that a file moved out of a listed
-directory still counts by its old path) and the entry is dropped when none is listed.
+`parse_matrix.py` the same list and the entry is dropped when none is listed. The
+list is `git diff --name-only --no-renames` from the merge base with the base
+branch, so what the base branch changed since the PR branched off does not count;
+without rename detection, so that a file moved out of a project or out of a listed
+directory still counts by its old path, for the project as for the paths.
 The fpmp benchmarks use it: a compiler, CUB, Thrust or general libcu++ change moves
 their SASS too (over half of the functions of an executable are CUB kernels that
 come with nvbench), and none of that is a change to the fp component that the

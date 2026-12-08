@@ -95,8 +95,13 @@ using cuda::std::uint64_t;
 #  define FPMP_SWEEP_KERNEL _CCCL_KERNEL_ATTRIBUTES
 #endif
 
+// a sweep is 2^8 to 2^30 samples: blocks of 256 threads, and a sample index that fits an int
+inline constexpr int sweep_log2_samples_min = 8;
+inline constexpr int sweep_log2_samples_max = 30;
+
 inline constexpr int sweep_log2_samples = FPMP_SWEEP_LOG2_SAMPLES;
-static_assert(sweep_log2_samples >= 8, "the sweep runs blocks of 256 threads");
+static_assert(sweep_log2_samples >= sweep_log2_samples_min, "the sweep runs blocks of 256 threads");
+static_assert(sweep_log2_samples <= sweep_log2_samples_max, "the sample index of the sweep is an int");
 
 // whether the device runs binary128 (the library's own switch); the sweep's reference is
 // binary128 only where the host compiler can also spell the type, see ref_math.h
@@ -106,7 +111,7 @@ inline constexpr bool fp128_device = _CCCL_FPMP_FP128_DEVICE_OPS == 1;
 inline constexpr bool fp128_reference = true;
 inline constexpr int sweep_log2_samples_fp128 =
   FPMP_SWEEP_LOG2_SAMPLES_FP128 < FPMP_SWEEP_LOG2_SAMPLES ? FPMP_SWEEP_LOG2_SAMPLES_FP128 : FPMP_SWEEP_LOG2_SAMPLES;
-static_assert(sweep_log2_samples_fp128 >= 8, "the sweep runs blocks of 256 threads");
+static_assert(sweep_log2_samples_fp128 >= sweep_log2_samples_min, "the sweep runs blocks of 256 threads");
 #else
 inline constexpr bool fp128_reference         = false;
 inline constexpr int sweep_log2_samples_fp128 = sweep_log2_samples; // the double pairs take the full sweep
@@ -302,7 +307,9 @@ template <class R, class T>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double rnd_value(uint32_t& s, const input_range& r)
 {
   const double u = static_cast<double>(rnd32(s) >> 8) * 0x1p-24; // 24 random bits in [0, 1)
-  double v       = r.log_scale ? r.lo * exp2(u * log2(r.hi / r.lo)) : r.lo + (u * (r.hi - r.lo));
+  // the linear case as the fused multiply-add nvcc contracts it into by default, written out so
+  // that a build without contraction (-fmad=false) draws the same samples
+  double v = r.log_scale ? r.lo * exp2(u * log2(r.hi / r.lo)) : ::fma(u, r.hi - r.lo, r.lo);
   if (r.with_sign && (rnd32(s) & 1u))
   {
     v = -v;
@@ -496,6 +503,11 @@ template <class Op, class T>
 [[nodiscard]] _CCCL_HOST_API sweep_result sweep(int log2_samples = sweep_log2_samples_of<Op, T>)
 {
   sweep_result r;
+  if (log2_samples < sweep_log2_samples_min || log2_samples > sweep_log2_samples_max)
+  {
+    r.error = cudaErrorInvalidValue;
+    return r;
+  }
   const int n               = 1 << log2_samples;
   unsigned long long acc[3] = {};
   unsigned long long* d_acc = nullptr;
@@ -576,29 +588,56 @@ FPMP_SWEEP_KERNEL void sign_census_kernel(unsigned long long* counts, int n)
   atomicAdd(counts + 4 + (a.hi() < 0 ? 2 : 0) + (a.lo() < 0 ? 1 : 0), 1ull);
 }
 
-// whether each of the eight combinations is within a tenth of a quarter of the samples
-template <class T>
-[[nodiscard]] _CCCL_HOST_API bool signs_are_balanced(int log2_samples = 16)
+struct sign_census
 {
+  cudaError_t error = cudaSuccess; // the first CUDA error, if any: then nothing was counted
+  bool balanced     = false; // each of the eight combinations within a tenth of a quarter of the samples
+};
+
+// the census of the signs of 2^log2_samples sample pairs on the current device
+template <class T>
+[[nodiscard]] _CCCL_HOST_API sign_census census_signs(int log2_samples = 16)
+{
+  sign_census census;
+  if (log2_samples < sweep_log2_samples_min || log2_samples > sweep_log2_samples_max)
+  {
+    census.error = cudaErrorInvalidValue;
+    return census;
+  }
   const int n                  = 1 << log2_samples;
   unsigned long long counts[8] = {};
   unsigned long long* d_counts = nullptr;
-  bool ok                      = cudaMalloc(&d_counts, sizeof(counts)) == cudaSuccess
-                              && cudaMemset(d_counts, 0, sizeof(counts)) == cudaSuccess;
-  if (ok)
+  census.error                 = cudaMalloc(&d_counts, sizeof(counts));
+  if (census.error == cudaSuccess)
+  {
+    census.error = cudaMemset(d_counts, 0, sizeof(counts));
+  }
+  if (census.error == cudaSuccess)
   {
     sign_census_kernel<T><<<n / 256, 256>>>(d_counts, n);
-    ok = cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess
-      && cudaMemcpy(counts, d_counts, sizeof(counts), cudaMemcpyDeviceToHost) == cudaSuccess;
+    census.error = cudaGetLastError();
+  }
+  if (census.error == cudaSuccess)
+  {
+    census.error = cudaDeviceSynchronize();
+  }
+  if (census.error == cudaSuccess)
+  {
+    census.error = cudaMemcpy(counts, d_counts, sizeof(counts), cudaMemcpyDeviceToHost);
   }
   static_cast<void>(cudaFree(d_counts));
+  if (census.error != cudaSuccess)
+  {
+    return census;
+  }
   const double quarter = static_cast<double>(n) / 4;
+  census.balanced      = true;
   for (const unsigned long long count : counts)
   {
-    const double c = static_cast<double>(count);
-    ok             = ok && c > 0.9 * quarter && c < 1.1 * quarter;
+    const double c  = static_cast<double>(count);
+    census.balanced = census.balanced && c > 0.9 * quarter && c < 1.1 * quarter;
   }
-  return ok;
+  return census;
 }
 
 // ---- verdicts -------------------------------------------------------------------------------

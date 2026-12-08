@@ -115,6 +115,13 @@ def test_fs_type_of_root_is_known_on_linux():
     assert fp_bench.fs_type("/definitely/not/a/mount/point") == fp_bench.fs_type("/")
 
 
+def _git_env():
+    """The environment of the helpers' own git calls. Under a hook or `git rebase --exec` the
+    inherited GIT_DIR names the checkout, and `git -C tmp` would then write to it. Only the
+    variables that locate a repository go: the tests set GIT_CONFIG_GLOBAL themselves."""
+    return {k: v for k, v in os.environ.items() if k not in fp_bench.GIT_LOCAL_ENV}
+
+
 def _git(repo, *args):
     subprocess.run(
         [
@@ -129,6 +136,7 @@ def _git(repo, *args):
         ],
         check=True,
         capture_output=True,
+        env=_git_env(),
     )
 
 
@@ -156,6 +164,7 @@ def _sha(repo, rev="HEAD"):
         check=True,
         capture_output=True,
         text=True,
+        env=_git_env(),
     ).stdout.strip()
 
 
