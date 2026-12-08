@@ -10,6 +10,7 @@ and numerical behavior.
 """
 
 import cutlass
+import numpy as np
 import pytest
 from cutlass import cute
 from cutlass.base_dsl.compiler import GPUArch
@@ -140,8 +141,18 @@ def test_dynamic_prefix_compile(dtype, warp):
         ("broadcast", "unexpected keyword.*broadcast"),
         ("thread_op", "this_thread.*supports only sum"),
         ("thread_dtype", "Float32/Int32"),
+        ("thread_float16", "Float32/Int32"),
+        ("thread_bfloat16", "Float32/Int32"),
         ("thread_seed_dtype", "initial_value.*dtype"),
         ("thread_unsigned_seed", "initial_value.*dtype"),
+        (
+            "thread_payload_seed",
+            "reduce this_thread.*initial_value must be a scalar",
+        ),
+        (
+            "thread_ssa_seed",
+            "reduce this_thread.*initial_value must be a scalar",
+        ),
         ("thread_storage", "TempStorage is supported only for block groups"),
         ("thread_valid_items", "this_thread.*valid_items"),
         ("thread_algorithm", "this_thread.*algorithm"),
@@ -192,18 +203,29 @@ def test_invalid_controls(case, expected):
             coop.reduce(coop.this_thread(), value, binary_op="max")
         elif cutlass.const_expr(case == "thread_dtype"):
             coop.sum(coop.this_thread(), cutlass.Uint32(1))
+        elif cutlass.const_expr(case == "thread_float16"):
+            coop.sum(coop.this_thread(), cutlass.Float16(1))
+        elif cutlass.const_expr(case == "thread_bfloat16"):
+            coop.sum(coop.this_thread(), cutlass.BFloat16(1))
         elif cutlass.const_expr(case == "thread_seed_dtype"):
             coop.sum(
                 coop.this_thread(), value, initial_value=cutlass.Float32(4)
             )
         elif cutlass.const_expr(case == "thread_unsigned_seed"):
             coop.sum(coop.this_thread(), value, initial_value=cutlass.Uint32(4))
+        elif cutlass.const_expr(case == "thread_payload_seed"):
+            payload = coop.ThreadData.from_values([value], dtype=cutlass.Int32)
+            coop.sum(coop.this_thread(), value, initial_value=payload)
+        elif cutlass.const_expr(case == "thread_ssa_seed"):
+            fragment = cute.make_rmem_tensor((1,), cutlass.Int32)
+            fragment.fill(value)
+            coop.sum(coop.this_thread(), value, initial_value=fragment.load())
         elif cutlass.const_expr(case == "thread_storage"):
             coop.sum(coop.this_thread(), value, temp_storage=coop.TempStorage())
         elif cutlass.const_expr(case == "thread_valid_items"):
-            coop.sum(coop.this_thread(), value, valid_items=1)
+            coop.sum(coop.this_thread(), value, valid_items=1.5)
         elif cutlass.const_expr(case == "thread_algorithm"):
-            coop.sum(coop.this_thread(), value, algorithm="raking")
+            coop.sum(coop.this_thread(), value, algorithm="bad")
         elif cutlass.const_expr(case == "block_seed"):
             coop.sum(group, value, initial_value=value)
         elif cutlass.const_expr(case == "mapped_warp"):
@@ -277,6 +299,26 @@ def test_missing_exact_block():
 
     with pytest.raises(Exception, match="exact block dimensions"):
         cute.compile[(GPUArch("sm_80"),)](launch, 64)
+
+
+@pytest.mark.parametrize("dtype", (cutlass.Int32, np.int32, np.dtype("int32")))
+@pytest.mark.parametrize("arg", ("value", "initial_value"))
+def test_thread_sum_rejects_dtype_tokens(dtype, arg):
+    @cute.kernel
+    def kernel():
+        if cutlass.const_expr(arg == "value"):
+            coop.sum(coop.this_thread(), dtype)
+        else:
+            coop.sum(coop.this_thread(), cutlass.Int32(1), initial_value=dtype)
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=1)
+
+    with pytest.raises(
+        TypeError, match=rf"reduce this_thread\(\) {arg} must be a scalar"
+    ):
+        cute.compile[(GPUArch("sm_80"),)](launch)
 
 
 @pytest.mark.parametrize("context", ("host_launcher", "device_operator"))

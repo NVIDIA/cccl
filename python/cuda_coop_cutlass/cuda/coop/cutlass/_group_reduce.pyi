@@ -10,10 +10,10 @@ compiled device operators have an explicit descriptor type.
 """
 
 from collections.abc import Callable
-from typing import Any, Literal, Protocol, TypeAlias, overload
+from typing import Any, Literal, Protocol, TypeAlias, TypedDict, overload
 
 import numpy as np
-from typing_extensions import TypeVar
+from typing_extensions import TypeVar, Unpack
 
 from cuda.coop.cutlass._typing import (
     NumericScalar,
@@ -53,6 +53,11 @@ _NumpyReduceUfuncName: TypeAlias = Literal[
     "bitwise_xor",
 ]
 
+class _ThreadSumControls(TypedDict, total=False):
+    valid_items: None
+    algorithm: None
+    temp_storage: None
+
 class _NumpyReduceUfunc(Protocol):
     """Describe NumPy binary ufunc metadata for built-in alias typing."""
 
@@ -74,6 +79,8 @@ _BuiltinReduceOperator: TypeAlias = (
     ReduceOperator | _OperatorReduceAlias | _NumpyReduceUfunc
 )
 _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
+# Python types cannot distinguish operator.add by identity. The runtime
+# admits that function and numpy.add as aliases for addition.
 _ThreadSumOperator: TypeAlias = (
     SumScanOperator | _OperatorReduceAlias | _NumpyAdd
 )
@@ -85,6 +92,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -98,6 +106,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -111,6 +120,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -124,6 +134,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -137,6 +148,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -150,6 +162,7 @@ def reduce(
     /,
     *,
     binary_op: _ReduceOperator | None = None,
+    initial_value: None = None,
     valid_items: ValidItems | None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -164,28 +177,55 @@ def reduce(
     *,
     binary_op: _ThreadSumOperator | None = None,
     initial_value: _IntSeed | _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> Any:
     """Return the sum of the calling thread's items."""
 
 @overload
 def reduce(
     group: SingleThreadGroup,
-    value: _ExactScalar[_IntItemT] | ThreadData[_IntItemT],
+    value: ThreadData[_IntItemT],
     /,
     *,
     binary_op: _ThreadSumOperator | None = None,
     initial_value: _IntSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> _IntItemT:
     """Return the sum of the calling thread's items."""
 
 @overload
 def reduce(
     group: SingleThreadGroup,
-    value: _ExactScalar[_FloatItemT] | ThreadData[_FloatItemT],
+    value: _ExactScalar[_IntItemT],
+    /,
+    *,
+    binary_op: _ThreadSumOperator | None = None,
+    initial_value: _IntSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
+) -> _IntItemT:
+    """Return the sum of the calling thread's items."""
+
+@overload
+def reduce(
+    group: SingleThreadGroup,
+    value: ThreadData[_FloatItemT],
     /,
     *,
     binary_op: _ThreadSumOperator | None = None,
     initial_value: _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
+) -> _FloatItemT:
+    """Return the sum of the calling thread's items."""
+
+@overload
+def reduce(
+    group: SingleThreadGroup,
+    value: _ExactScalar[_FloatItemT],
+    /,
+    *,
+    binary_op: _ThreadSumOperator | None = None,
+    initial_value: _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> _FloatItemT:
     """Return the sum of the calling thread's items."""
 
@@ -195,6 +235,7 @@ def sum(
     value: _RegisterPayload,
     /,
     *,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -207,6 +248,7 @@ def sum(
     value: _RegisterPayload,
     /,
     *,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -219,6 +261,7 @@ def sum(
     value: ThreadData[_ItemT],
     /,
     *,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -231,6 +274,7 @@ def sum(
     value: _ItemT,
     /,
     *,
+    initial_value: None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -243,6 +287,7 @@ def sum(
     value: ThreadData[_ItemT],
     /,
     *,
+    initial_value: None = None,
     valid_items: None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -255,6 +300,7 @@ def sum(
     value: _ItemT,
     /,
     *,
+    initial_value: None = None,
     valid_items: ValidItems | None = None,
     algorithm: None = None,
     temp_storage: None = None,
@@ -268,25 +314,50 @@ def sum(
     /,
     *,
     initial_value: _IntSeed | _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> Any:
     """Return the sum of the calling thread's items."""
 
 @overload
 def sum(
     group: SingleThreadGroup,
-    value: _ExactScalar[_IntItemT] | ThreadData[_IntItemT],
+    value: ThreadData[_IntItemT],
     /,
     *,
     initial_value: _IntSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> _IntItemT:
     """Return the sum of the calling thread's items."""
 
 @overload
 def sum(
     group: SingleThreadGroup,
-    value: _ExactScalar[_FloatItemT] | ThreadData[_FloatItemT],
+    value: _ExactScalar[_IntItemT],
+    /,
+    *,
+    initial_value: _IntSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
+) -> _IntItemT:
+    """Return the sum of the calling thread's items."""
+
+@overload
+def sum(
+    group: SingleThreadGroup,
+    value: ThreadData[_FloatItemT],
     /,
     *,
     initial_value: _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
+) -> _FloatItemT:
+    """Return the sum of the calling thread's items."""
+
+@overload
+def sum(
+    group: SingleThreadGroup,
+    value: _ExactScalar[_FloatItemT],
+    /,
+    *,
+    initial_value: _FloatSeed | None = None,
+    **kwargs: Unpack[_ThreadSumControls],
 ) -> _FloatItemT:
     """Return the sum of the calling thread's items."""
