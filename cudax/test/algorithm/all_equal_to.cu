@@ -115,6 +115,9 @@ static_assert(!can_call_range<cuda::std::span<int>, item>);
 static_assert(!can_call_range<cuda::std::span<item>, int>);
 static_assert(!can_call_range<int, int>);
 
+// An algorithm may assign the predicate it is given, which reference members would forbid.
+static_assert(cuda::std::copyable<cuda::experimental::__equals_value<cuda::std::ranges::equal_to, int>>);
+
 __host__ __device__ constexpr bool test_all_equal_to()
 {
   int sevens[] = {7, 7, 7};

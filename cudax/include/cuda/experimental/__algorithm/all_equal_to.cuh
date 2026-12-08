@@ -28,6 +28,7 @@
 #include <cuda/std/__functional/ranges_operations.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/projected.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__utility/forward.h>
@@ -37,17 +38,19 @@
 
 namespace cuda::experimental
 {
-//! Whether @c __pred_(x, __value_) holds for an element @c x.
+//! Whether the predicate holds for an element @c x and the value, in that order.
+//!
+//! It holds pointers rather than references so that it is copy-assignable, as an algorithm may require.
 template <class _Pred, class _Tp>
 struct __equals_value
 {
-  _Pred& __pred_;
-  const _Tp& __value_;
+  _Pred* __pred_;
+  const _Tp* __value_;
 
   template <class _Up>
   [[nodiscard]] _CCCL_API constexpr bool operator()(_Up&& __x) const
   {
-    return static_cast<bool>(::cuda::std::invoke(__pred_, ::cuda::std::forward<_Up>(__x), __value_));
+    return static_cast<bool>(::cuda::std::invoke(*__pred_, ::cuda::std::forward<_Up>(__x), *__value_));
   }
 };
 
@@ -66,7 +69,10 @@ struct all_equal_to_t
   operator()(_Iter __first, _Sent __last, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {}) const
   {
     return ::cuda::std::ranges::find_if_not(
-             ::cuda::std::move(__first), __last, __equals_value<_Pred, _Tp>{__pred, __value}, ::cuda::std::move(__proj))
+             ::cuda::std::move(__first),
+             __last,
+             __equals_value<_Pred, _Tp>{::cuda::std::addressof(__pred), ::cuda::std::addressof(__value)},
+             ::cuda::std::move(__proj))
         == __last;
   }
 
