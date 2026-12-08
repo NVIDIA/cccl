@@ -229,8 +229,8 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            # Match primary namespaces and nested namespaces for cudax
-            if name in ["cub", "thrust", "cuda"] or name.startswith(
+            # Match primary namespaces and the nested namespaces included in the reference.
+            if name in ["cub", "thrust", "cuda", "cuda::fabric"] or name.startswith(
                 "cuda::experimental"
             ):
                 namespace_compounds.append(compound)
@@ -903,17 +903,17 @@ def generate_member_api_page(
                     content.append("")
         elif len(overload_refids) > 1 and xml_dir:
             # For functions with multiple overloads in namespace, extract signatures
-            # For cudax, member_name already includes namespace, for others use project_name
-            if "::" in member_name:
-                # Extract namespace from the qualified name for cudax
-                namespace_parts = member_name.split("::")[:-1]
-                namespace_name = (
-                    "::".join(namespace_parts) if namespace_parts else project_name
-                )
-            else:
-                namespace_name = project_name
+            namespace_name, _, simple_name = qualified_name.rpartition("::")
+            if project_name == "libcudacxx" and not namespace_name:
+                namespace_name = "cuda"
+            overload_name = (
+                f"{namespace_name}::{simple_name}" if namespace_name else simple_name
+            )
             signatures = extract_function_signatures(
-                member_name, overload_refids, xml_dir, namespace=namespace_name
+                member_name,
+                overload_refids,
+                xml_dir,
+                namespace=namespace_name or project_name,
             )
 
             if signatures:
@@ -924,11 +924,6 @@ def generate_member_api_page(
                 for idx, (refid, full_sig) in enumerate(signatures, 1):
                     # Extract just the parameter list from the full signature
                     # Look for the simple function name (without namespace) in the signature
-                    simple_name = (
-                        member_name.split("::")[-1]
-                        if "::" in member_name
-                        else member_name
-                    )
                     if simple_name in full_sig:
                         sig_idx = full_sig.rfind(simple_name)
                         if sig_idx != -1:
@@ -948,7 +943,7 @@ def generate_member_api_page(
 
                             # Use doxygenfunction with the specific parameter signature and qualified name
                             content.append(
-                                f".. doxygenfunction:: {qualified_name}{params}"
+                                f".. doxygenfunction:: {overload_name}{params}"
                             )
                             content.append(f"   :project: {project_name}")
                             content.append("   :no-link:")
