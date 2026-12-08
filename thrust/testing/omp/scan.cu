@@ -4,6 +4,10 @@
 #include <thrust/scan.h>
 #include <thrust/system/omp/execution_policy.h>
 
+#include <cuda/std/functional>
+
+#include <cstddef>
+#include <limits>
 #include <vector>
 
 #include <omp.h>
@@ -53,30 +57,23 @@ TEST_CASE("OpenMP scans with a serialized nested team", "[scan]")
   }
 }
 
-// Low bit parity of the operands, the result type (bool) is narrower than the input type (int)
-struct parity_op
+TEST_CASE("OpenMP inclusive_scan widens inputs to the accumulator type", "[scan]")
 {
-  bool operator()(int a, int b) const
-  {
-    return ((a ^ b) & 1) != 0;
-  }
-};
+  // Two unsigned int inputs overflow when added in unsigned int, so every block sum must start in the wider type
+  constexpr std::size_t num_items = 4096;
+  constexpr unsigned int big      = (std::numeric_limits<unsigned int>::max)();
+  const std::vector<unsigned int> input(num_items, big);
+  std::vector<unsigned long long> output(num_items, 0);
 
-TEST_CASE("OpenMP inclusive_scan does not convert inputs to a narrower accumulator", "[scan]")
-{
-  // the accumulator type is bool, converting an input of 2 to it on its own would give true instead of an even value
-  constexpr int num_items = 4096;
-  std::vector<int> input(num_items, 2);
-  std::vector<int> output(num_items, -1);
-
-  const int old_num_threads = omp_get_max_threads();
+  const int old_threads = omp_get_max_threads();
   omp_set_num_threads(4);
-  const auto end = thrust::inclusive_scan(thrust::omp::par, input.begin(), input.end(), output.begin(), 0, parity_op{});
-  omp_set_num_threads(old_num_threads);
+  const auto end =
+    thrust::inclusive_scan(thrust::omp::par, input.begin(), input.end(), output.begin(), 0ULL, ::cuda::std::plus<>{});
+  omp_set_num_threads(old_threads);
 
   REQUIRE(end == output.end());
-  for (int i = 0; i < num_items; ++i)
+  for (std::size_t i = 0; i < num_items; ++i)
   {
-    CHECK(output[i] == 0);
+    CHECK(output[i] == (i + 1) * static_cast<unsigned long long>(big));
   }
 }

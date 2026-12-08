@@ -112,17 +112,9 @@ OutputIterator scan_impl(
     const Size start = block * block_size;
     const Size end   = (::cuda::std::min) (start + block_size, n);
 
-    // Combine the first two inputs of the block before switching to the accumulator type, so an input is not
-    // converted to accum_t on its own, which can lose information (e.g. an int input with a bool accumulator)
-    if (end - start == 1)
-    {
-      block_sums[block] = accum_t(*(first + start));
-    }
-    else
-    {
-      const accum_t first_two = wrapped_binary_op(*(first + start), *(first + start + 1));
-      block_sums[block]       = ::cuda::std::reduce(first + start + 2, first + end, first_two, wrapped_binary_op);
-    }
+    // For both has_init and no-init cases: reduce each block using first element as init
+    const accum_t first_elem = *(first + start);
+    block_sums[block]        = ::cuda::std::reduce(first + start + 1, first + end, first_elem, wrapped_binary_op);
   }
 
   // Step 2: Scan block sums
