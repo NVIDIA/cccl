@@ -111,8 +111,7 @@ _CCCL_HOST_API error_code make_error_code(errc::errc_t e)
 
 _CCCL_HOST_API bool operator<(const error_code& lhs, const error_code& rhs)
 {
-  return lhs.category().operator<(rhs.category())
-      || (lhs.category().operator==(rhs.category()) && (lhs.value() < rhs.value()));
+  return lhs.category() < rhs.category() || (lhs.category() == rhs.category() && lhs.value() < rhs.value());
 } // end operator<()
 
 template <typename CharT, typename Traits>
