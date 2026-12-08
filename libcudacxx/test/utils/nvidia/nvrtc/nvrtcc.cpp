@@ -8,18 +8,20 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <algorithm>
 #include <cassert>
-#include <deque>
+#include <fstream>
 #include <functional>
 #include <regex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <cuda.h>
 #include <stdio.h>
 
 #include "nvrtcc_build.h"
+#include "nvrtcc_common.h"
 #include "nvrtcc_run.h"
 #include "utils/platform.h"
 
