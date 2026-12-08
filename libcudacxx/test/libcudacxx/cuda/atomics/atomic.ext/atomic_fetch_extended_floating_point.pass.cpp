@@ -23,6 +23,7 @@
 #include <cuda/std/type_traits>
 
 #include "atomic_helpers.h"
+#include "cuda_fp_types.h"
 #include "cuda_space_selector.h"
 #include "test_macros.h"
 

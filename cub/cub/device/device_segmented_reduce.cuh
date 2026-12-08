@@ -51,11 +51,13 @@
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/void_t.h>
@@ -79,6 +81,12 @@ CUB_NAMESPACE_BEGIN
 //!
 //! Usage Considerations
 //! +++++++++++++++++++++++++++++++++++++++++++++
+//!
+//! The accumulator type must be default constructible and must satisfy ``cuda::is_trivially_copyable_v``.
+//! For ``Reduce``, the accumulator type is the decayed result type of calling ``reduction_op`` with the initial value
+//! and an input value.
+//! The algorithm can copy accumulators bytewise. A bytewise copy bypasses copy constructors and copy assignment
+//! operators.
 //!
 //! @cdp_class{DeviceSegmentedReduce}
 //! @determinism{run_to_run}
@@ -151,16 +159,21 @@ private:
       typename ::cuda::std::conditional_t<::cuda::std::is_same_v<OverrideOffsetT, detail::use_default>,
                                           detail::common_iterator_value<BeginOffsetIteratorT, EndOffsetIteratorT>,
                                           ::cuda::std::type_identity<OverrideOffsetT>>::type;
+    using accum_t =
+      decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
+        static_cast<OverrideAccumT*>(nullptr)));
     static_assert(::cuda::std::is_integral_v<offset_t>, "Offset iterator value type should be integral.");
-    if constexpr (::cuda::std::is_integral_v<offset_t>)
+    static_assert(::cuda::std::is_default_constructible_v<accum_t>,
+                  "DeviceSegmentedReduce requires a default-constructible accumulator.");
+    if constexpr (::cuda::std::is_integral_v<offset_t> && ::cuda::std::is_default_constructible_v<accum_t>)
     {
-      using accum_t =
-        decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
-          static_cast<OverrideAccumT*>(nullptr)));
       using default_policy_selector_t =
         detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, ReductionOpT>;
       using policy_selector_t =
         detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
+      static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                    "DeviceSegmentedReduce requires a trivially copyable accumulator");
+
       return _CUB::detail::segmented_reduce::dispatch<OverrideAccumT, offset_t>(
         d_temp_storage,
         temp_storage_bytes,
@@ -200,21 +213,29 @@ private:
     using accum_t =
       decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
         static_cast<OverrideAccumT*>(nullptr)));
-    using default_policy_selector_t =
-      detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
-    using policy_selector_t =
-      detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
-    return _CUB::detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_in,
-      d_out,
-      num_segments,
-      segment_size,
-      reduction_op,
-      initial_value,
-      stream,
-      policy_selector_t{});
+    static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                  "DeviceSegmentedReduce requires a trivially copyable accumulator.");
+    static_assert(::cuda::std::is_default_constructible_v<accum_t>,
+                  "DeviceSegmentedReduce requires a default-constructible accumulator.");
+    if constexpr (::cuda::std::is_default_constructible_v<accum_t>)
+    {
+      using default_policy_selector_t =
+        detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
+      using policy_selector_t =
+        detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
+      return _CUB::detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_in,
+        d_out,
+        num_segments,
+        segment_size,
+        reduction_op,
+        initial_value,
+        stream,
+        policy_selector_t{});
+    }
+    _CCCL_UNREACHABLE();
   }
 
   template <typename ReductionOpT, typename InputIteratorT, typename OutputIteratorT, typename EnvT>

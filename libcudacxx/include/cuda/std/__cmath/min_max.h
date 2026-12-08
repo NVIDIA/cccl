@@ -25,6 +25,7 @@
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/traits.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/conditional.h>

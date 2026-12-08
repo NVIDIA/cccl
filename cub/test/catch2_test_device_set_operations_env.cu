@@ -18,6 +18,7 @@ struct stream_registry_factory_t;
 #include <cuda/__cccl_config>
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
+#include <cuda/std/concepts>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
@@ -26,6 +27,7 @@ struct stream_registry_factory_t;
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
@@ -374,3 +376,41 @@ CUB_TEST("DeviceSetOps keys tuning can be modified", "[set_ops][device]", CUB_SM
 }
 
 #endif // TEST_LAUNCH != 1
+
+#if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
+CUB_TEST("Test SetOpsPolicy properties", "[set_ops][device]", CUB_SMALL)
+{
+  using cub::detail::set_ops::SetOpsPolicy;
+
+  STATIC_REQUIRE(::cuda::std::semiregular<SetOpsPolicy>);
+  STATIC_REQUIRE(::cuda::std::is_aggregate_v<SetOpsPolicy>);
+
+  // aggregate init
+  constexpr auto p1 =
+    SetOpsPolicy{128, 7, cub::CacheLoadModifier::LOAD_LDG, cub::BlockScanAlgorithm::BLOCK_SCAN_WARP_SCANS};
+
+#  if _CCCL_STD_VER >= 2020
+  // designated init
+  constexpr auto p2 = SetOpsPolicy{
+    .threads_per_block = 128,
+    .items_per_thread  = 7,
+    .load_modifier     = cub::CacheLoadModifier::LOAD_LDG,
+    .scan_algorithm    = cub::BlockScanAlgorithm::BLOCK_SCAN_WARP_SCANS};
+#  else // _CCCL_STD_VER >= 2020
+  constexpr auto p2 = p1;
+#  endif // _CCCL_STD_VER >= 2020
+
+  // comparison
+  STATIC_REQUIRE(p1 == p2);
+  STATIC_REQUIRE_FALSE(p1 != p2);
+
+  auto to_string = [](const auto& p) {
+    std::ostringstream os;
+    os << p;
+    return os.str();
+  };
+  REQUIRE(to_string(p1)
+          == "SetOpsPolicy { .threads_per_block = 128, .items_per_thread = 7, .load_modifier = LOAD_LDG"
+             ", .scan_algorithm = BLOCK_SCAN_WARP_SCANS }");
+}
+#endif // _CCCL_COMPILER(GCC, >=, 8)
