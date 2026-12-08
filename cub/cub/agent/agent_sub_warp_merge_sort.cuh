@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/block/block_merge_sort.cuh>
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
@@ -24,6 +25,7 @@
 #include <cub/warp/warp_merge_sort.cuh>
 #include <cub/warp/warp_store.cuh>
 
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
@@ -94,12 +96,26 @@ namespace detail::sub_warp_merge_sort
  *
  * @tparam OffsetT
  *   Signed integer type for global offsets
+ *
+ * @tparam SortedPrefix
+ *   Number of leading items already sorted in the requested order. If a
+ *   segment is shorter, the whole segment is already sorted.
  */
-template <bool IsDescending, typename PolicyT, typename KeyT, typename ValueT, typename OffsetT>
+template <bool IsDescending, typename PolicyT, typename KeyT, typename ValueT, typename OffsetT, int SortedPrefix = 0>
 class AgentSubWarpSort
 {
   using traits           = detail::radix::traits_t<KeyT>;
   using bit_ordered_type = typename traits::bit_ordered_type;
+
+  static constexpr int warp_threads     = PolicyT::WARP_THREADS;
+  static constexpr int items_per_thread = PolicyT::ITEMS_PER_THREAD;
+  static constexpr int segment_capacity = warp_threads * items_per_thread;
+  static_assert(0 <= SortedPrefix && SortedPrefix <= segment_capacity,
+                "The sorted prefix must fit in the segment tile");
+
+  static constexpr int suffix_capacity = segment_capacity - SortedPrefix;
+  static constexpr int sort_items_per_thread =
+    suffix_capacity == 0 ? 1 : (suffix_capacity + warp_threads - 1) / warp_threads;
 
   struct BinaryOpT
   {
@@ -194,19 +210,24 @@ public:
                 "SegmentedSortSubWarpMergeSortPolicy: store_algorithm must not be WARP_STORE_STRIPED, since the "
                 "sub-warp merge sort produces a blocked arrangement");
 
-  using WarpMergeSortT = WarpMergeSort<KeyT, PolicyT::ITEMS_PER_THREAD, PolicyT::WARP_THREADS, ValueT>;
+  using WarpMergeSortT = WarpMergeSort<KeyT, sort_items_per_thread, warp_threads, ValueT>;
 
   using KeysLoadItT  = try_make_cache_modified_iterator_t<PolicyT::LOAD_MODIFIER, const KeyT*>;
   using ItemsLoadItT = try_make_cache_modified_iterator_t<PolicyT::LOAD_MODIFIER, const ValueT*>;
 
-  using WarpLoadKeysT = cub::WarpLoad<KeyT, PolicyT::ITEMS_PER_THREAD, PolicyT::LOAD_ALGORITHM, PolicyT::WARP_THREADS>;
-  using WarpLoadItemsT =
-    cub::WarpLoad<ValueT, PolicyT::ITEMS_PER_THREAD, PolicyT::LOAD_ALGORITHM, PolicyT::WARP_THREADS>;
+  using WarpLoadKeysT  = cub::WarpLoad<KeyT, sort_items_per_thread, PolicyT::LOAD_ALGORITHM, warp_threads>;
+  using WarpLoadItemsT = cub::WarpLoad<ValueT, sort_items_per_thread, PolicyT::LOAD_ALGORITHM, warp_threads>;
 
   using WarpStoreKeysT =
     cub::WarpStore<KeyT, PolicyT::ITEMS_PER_THREAD, PolicyT::STORE_ALGORITHM, PolicyT::WARP_THREADS>;
   using WarpStoreItemsT =
     cub::WarpStore<ValueT, PolicyT::ITEMS_PER_THREAD, PolicyT::STORE_ALGORITHM, PolicyT::WARP_THREADS>;
+
+  struct merge_storage
+  {
+    KeyT keys[segment_capacity];
+    ValueT values[KEYS_ONLY ? 1 : segment_capacity];
+  };
 
   union _TempStorage
   {
@@ -215,6 +236,7 @@ public:
     typename WarpMergeSortT::TempStorage sort;
     typename WarpStoreKeysT::TempStorage store_keys;
     typename WarpStoreItemsT::TempStorage store_items;
+    ::cuda::std::conditional_t<(SortedPrefix > 0), merge_storage, NullType> merge;
   };
 
   /// Alias wrapper allowing storage to be unioned
@@ -227,6 +249,20 @@ public:
   {}
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessSegment(
+    int segment_size, KeysLoadItT keys_input, KeyT* keys_output, ItemsLoadItT values_input, ValueT* values_output)
+  {
+    if constexpr (SortedPrefix == 0)
+    {
+      process_unsorted_segment(segment_size, keys_input, keys_output, values_input, values_output);
+    }
+    else
+    {
+      process_presorted_segment(segment_size, keys_input, keys_output, values_input, values_output);
+    }
+  }
+
+private:
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void process_unsorted_segment(
     int segment_size, KeysLoadItT keys_input, KeyT* keys_output, ItemsLoadItT values_input, ValueT* values_output)
   {
     WarpMergeSortT warp_merge_sort(storage.sort);
@@ -290,7 +326,111 @@ public:
     }
   }
 
-private:
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void process_presorted_segment(
+    int segment_size, KeysLoadItT keys_input, KeyT* keys_output, ItemsLoadItT values_input, ValueT* values_output)
+  {
+    WarpMergeSortT suffix_sort(storage.sort);
+    const int lane         = suffix_sort.get_linear_tid();
+    const auto member_mask = suffix_sort.get_member_mask();
+
+    if (segment_size <= SortedPrefix)
+    {
+      for (int item = lane; item < segment_size; item += warp_threads)
+      {
+        keys_output[item] = keys_input[item];
+        if constexpr (!KEYS_ONLY)
+        {
+          values_output[item] = values_input[item];
+        }
+      }
+      __syncwarp(member_mask);
+      return;
+    }
+
+    const int suffix_size = segment_size - SortedPrefix;
+    {
+      KeyT suffix_keys[sort_items_per_thread];
+      ValueT suffix_values[sort_items_per_thread];
+      const auto suffix_keys_input = keys_input + SortedPrefix;
+      WarpLoadKeysT(storage.load_keys).Load(suffix_keys_input, suffix_keys, suffix_size, suffix_keys_input[0]);
+      __syncwarp(member_mask);
+
+      if constexpr (!KEYS_ONLY)
+      {
+        const auto suffix_values_input = values_input + SortedPrefix;
+        WarpLoadItemsT(storage.load_items).Load(suffix_values_input, suffix_values, suffix_size, suffix_values_input[0]);
+        __syncwarp(member_mask);
+      }
+
+      suffix_sort.StableSort(suffix_keys, suffix_values, BinaryOpT{}, suffix_size);
+      __syncwarp(member_mask);
+
+      // Stage both runs before writing any output, including for in-place sorts.
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int item = lane; item < SortedPrefix; item += warp_threads)
+      {
+        storage.merge.keys[item] = keys_input[item];
+        if constexpr (!KEYS_ONLY)
+        {
+          storage.merge.values[item] = values_input[item];
+        }
+      }
+
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int item = 0; item < sort_items_per_thread; ++item)
+      {
+        const int index = lane * sort_items_per_thread + item;
+        if (index < suffix_size)
+        {
+          storage.merge.keys[SortedPrefix + index] = suffix_keys[item];
+          if constexpr (!KEYS_ONLY)
+          {
+            storage.merge.values[SortedPrefix + index] = suffix_values[item];
+          }
+        }
+      }
+    }
+    __syncwarp(member_mask);
+
+    const BinaryOpT compare{};
+    const int output_begin = lane * items_per_thread;
+    const int diagonal     = output_begin < segment_size ? output_begin : segment_size;
+    int prefix_index       = cub::MergePath(
+      storage.merge.keys, storage.merge.keys + SortedPrefix, SortedPrefix, suffix_size, diagonal, compare);
+    int suffix_index = SortedPrefix + diagonal - prefix_index;
+    KeyT keys[items_per_thread];
+    ValueT values[items_per_thread];
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int item = 0; item < items_per_thread; ++item)
+    {
+      // The store may transpose the entire register tile before guarding the
+      // global write. Fill unused slots from a valid element of the prefix.
+      int index = 0;
+      if (output_begin + item < segment_size)
+      {
+        const bool take_prefix =
+          prefix_index < SortedPrefix
+          && (suffix_index == segment_size
+              || !compare(storage.merge.keys[suffix_index], storage.merge.keys[prefix_index]));
+        index = take_prefix ? prefix_index++ : suffix_index++;
+      }
+      keys[item] = storage.merge.keys[index];
+      if constexpr (!KEYS_ONLY)
+      {
+        values[item] = storage.merge.values[index];
+      }
+    }
+    __syncwarp(member_mask);
+
+    WarpStoreKeysT(storage.store_keys).Store(keys_output, keys, segment_size);
+    __syncwarp(member_mask);
+    if constexpr (!KEYS_ONLY)
+    {
+      WarpStoreItemsT(storage.store_items).Store(values_output, values, segment_size);
+      __syncwarp(member_mask);
+    }
+  }
+
   /**
    * This method implements a shortcut for sorting less than three items.
    * Only the first thread of a virtual warp is used for soring.
