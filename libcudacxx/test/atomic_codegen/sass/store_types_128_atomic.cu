@@ -14,6 +14,8 @@
 // %PARAM% ORDER order mor:more:mosc
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ void atomic_codegen_test(cuda::atomic<TYPE, SCOPE>& atom, TYPE value)
