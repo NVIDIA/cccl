@@ -116,8 +116,8 @@ struct matches_insert_and_find
 {
   const Key* found{};
   const int* inserted{};
-  int num_existing{};
-  int num_stored{};
+  int num_existing = 0;
+  int num_stored   = 0;
   Key sentinel{};
   int key_scale = 1;
 

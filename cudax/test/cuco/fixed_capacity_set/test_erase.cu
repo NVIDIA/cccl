@@ -7,6 +7,7 @@
 #include <cuda/iterator>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
@@ -214,6 +215,7 @@ C2H_TEST("fixed_capacity_set erase reports launch failures", "[container][erase]
   REQUIRE_THROWS_AS(set.erase(context.stream, first, last), cuda::cuda_error);
   REQUIRE_NOTHROW(set.erase(context.stream, first, first + 1));
 }
+
 C2H_TEST("fixed_capacity_set erase requires a distinct erased key sentinel", "[container][erase]")
 {
   // The sentinels of a key without operator== are compared bitwise.
