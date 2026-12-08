@@ -12,6 +12,7 @@
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/std/optional>
+#include <cuda/std/utility>
 #include <cuda/stream>
 #include <cuda/type_traits>
 

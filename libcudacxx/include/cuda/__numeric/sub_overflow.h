@@ -378,28 +378,16 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
       }
     }
   }
-  else // lhs >= rhs -> positive result
+  else // lhs >= rhs -> nonnegative result
   {
-    // perform the subtraction as unsigned (positive result) and check if the result is out of range
-    // Then, there are two cases depending on the sign of the rhs
     using _UnsignedCommonAll     = make_unsigned_t<common_type_t<_Common, _ActualResult>>;
     const auto __sub             = ::cuda::__sub_as_unsigned<_UnsignedCommonAll>(__lhs, __rhs);
-    const auto __sub_ret         = static_cast<_ActualResult>(__sub);
     constexpr auto __result_max  = numeric_limits<_ActualResult>::max();
     const auto __is_out_of_range = ::cuda::std::cmp_greater(__sub, __result_max);
-    const bool __is_rhs_ge_zero  = is_unsigned_v<_Rhs> || __rhs >= 0;
-    if (__is_rhs_ge_zero || __is_out_of_range) // rhs >= 0 -> lhs - rhs < lhs -> no overflow
-    {
-      return overflow_result<_ActualResult>{__sub_ret, __is_out_of_range};
-    }
-    // lhs >= 0 && rhs < 0 -> lhs - rhs > result_max? -> lhs > result_max + rhs
-    {
-      using _Up                     = make_unsigned_t<common_type_t<_Rhs, _ActualResult>>;
-      constexpr auto __unsigned_max = numeric_limits<_ActualResult>::max();
-      const auto __sum              = ::cuda::__add_as_unsigned<_Up>(__unsigned_max, __rhs);
-      const bool __is_overflow      = ::cuda::std::cmp_greater(__lhs, __sum);
-      return overflow_result<_ActualResult>{__sub_ret, __is_overflow};
-    }
+    // Subtracting a negative rhs increases an unsigned lhs unless the intermediate wraps.
+    const bool __wrapped =
+      is_unsigned_v<_Lhs> && ::cuda::std::cmp_less(__rhs, 0) && __sub < static_cast<_UnsignedCommonAll>(__lhs);
+    return overflow_result<_ActualResult>{static_cast<_ActualResult>(__sub), __is_out_of_range || __wrapped};
   }
 #endif // _CCCL_CUDA_COMPILATION() || !_CCCL_BUILTIN_SUB_OVERFLOW || (_CCCL_COMPILER(NVHPC) && _CCCL_HAS_INT128())
 }

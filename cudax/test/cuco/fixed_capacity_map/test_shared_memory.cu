@@ -23,12 +23,18 @@
 #include <cuda/launch>
 #include <cuda/memory>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+#include <cuda/std/span>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map_ref.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>

@@ -13,10 +13,11 @@
  * @brief Example of reduction implementing using CUB kernels
  */
 
-#include <thrust/device_vector.h>
+#include <cub/block/block_reduce.cuh>
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
 #include <random>
 
 using namespace cuda::experimental::stf;

@@ -271,7 +271,7 @@ TEST_DEVICE_FUNC constexpr bool test_constexpr()
   return true;
 }
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   static_assert(test_constexpr());
 
@@ -286,6 +286,8 @@ __global__ void test_kernel()
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 32>>>();))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 32;), (test();))
   return 0;
 }

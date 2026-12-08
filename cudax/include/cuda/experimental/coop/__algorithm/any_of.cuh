@@ -79,6 +79,21 @@ __any_of_impl(::cuda::std::bool_constant<_Broadcasted>, const _Group& __group, b
   }
 }
 
+template <bool _Broadcasted, class _Hierarchy>
+[[nodiscard]] _CCCL_DEVICE_API auto
+__any_of_impl(::cuda::std::bool_constant<_Broadcasted>, const this_block<_Hierarchy>& __group, bool __thread_data)
+{
+  const bool __result = static_cast<bool>(::__syncthreads_or(__thread_data));
+  if constexpr (_Broadcasted)
+  {
+    return __result;
+  }
+  else
+  {
+    return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional<bool>{__result} : ::cuda::std::nullopt;
+  }
+}
+
 _CCCL_TEMPLATE(class _Group, class _Tp)
 _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, bool>)
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::optional<bool> any_of(const _Group& __group, _Tp __thread_data)

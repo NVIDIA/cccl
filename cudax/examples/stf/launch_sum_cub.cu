@@ -17,6 +17,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 double X0(int i)

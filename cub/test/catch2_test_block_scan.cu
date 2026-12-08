@@ -2,10 +2,23 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_scan.cuh>
+#include <cub/util_ptx.cuh>
 
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/functional>
+#include <cuda/std/limits>
+
+#include <algorithm>
 #include <climits>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <cub::BlockScanAlgorithm Algorithm,
           int ItemsPerThread,

@@ -27,10 +27,11 @@
 #include <cuda/std/__simd/basic_vec.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/cstdint>
-#if _CCCL_HAS_SIMD_SAT()
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 #  include <cuda/__simd/simd_intrinsics_array.h>
+#  include <cuda/std/__cccl/cuda_capabilities.h>
 #  include <cuda/std/__simd/specializations/simd_intrinsics_array.h>
-#endif // _CCCL_HAS_SIMD_SAT()
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
 #include <nv/target>
 
@@ -45,31 +46,34 @@ struct __saturating_add_operation
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Storage
   _CCCL_STATIC_CALL_OPERATOR(const _Storage& __lhs, const _Storage& __rhs) noexcept
   {
-#if _CCCL_HAS_SIMD_SAT()
+    constexpr auto __size = ::cuda::std::simd::basic_vec<_Tp, _Abi>::size();
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint8_t) || sizeof(_Tp) == sizeof(::cuda::std::uint16_t))
+      if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint16_t))
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET({
-          using __unsigned_storage_t = ::cuda::std::simd::__simd_storage_u32_t<_Storage>;
-          const auto __lhs_u         = ::cuda::std::simd::__to_unsigned_storage(__lhs);
-          const auto __rhs_u         = ::cuda::std::simd::__to_unsigned_storage(__rhs);
-          __unsigned_storage_t __result_u{};
-          if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint16_t))
+        NV_IF_TARGET(NV_PROVIDES_SM_90, ({
+                       const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
+                       const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
+                       return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(
+                         ::cuda::simd::__vadd_sat_16bit_x2<_Tp>(__lhs_u, __rhs_u));
+                     }))
+      }
+      else if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint8_t))
+      {
+        _CCCL_DISPATCH_NVVM_LATEST_TARGET({
+          if constexpr (::cuda::simd::__use_packed_byte_saturation(__size))
           {
-            __result_u = ::cuda::simd::__vadd_sat_16bit_x2<_Tp>(__lhs_u, __rhs_u);
+            const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
+            const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
+            return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(
+              ::cuda::simd::__vadd_sat_8bit_x4<_Tp>(__lhs_u, __rhs_u));
           }
-          else
-          {
-            __result_u = ::cuda::simd::__vadd_sat_8bit_x4<_Tp>(__lhs_u, __rhs_u);
-          }
-          return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__result_u);
         })
       }
     }
-#endif // _CCCL_HAS_SIMD_SAT()
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
-    constexpr auto __size = ::cuda::std::simd::basic_vec<_Tp, _Abi>::size();
     _Storage __result{};
     _CCCL_PRAGMA_UNROLL_FULL()
     for (::cuda::std::simd::__simd_size_type __i = 0; __i < __size; ++__i)

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -27,7 +27,9 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__functional/minimum.h>
@@ -218,7 +220,7 @@ public:
 
     for (OffsetT chunk_id = 0; chunk_id < n_chunks;)
     {
-      const OffsetT chunk_begin = input_begin_idx + chunk_id * tile_items;
+      const OffsetT chunk_begin = input_begin_idx + (chunk_id * tile_items);
       const OffsetT chunk_end   = (::cuda::std::min) (chunk_begin + tile_items, input_end_idx);
 
       // chunk_size <= TILE_ITEMS, casting to int is safe
@@ -256,12 +258,12 @@ public:
         block_store_t storer(temp_storage.reused.store);
         if (chunk_size == tile_items)
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values);
         }
         else
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values,
                        chunk_size);
         }

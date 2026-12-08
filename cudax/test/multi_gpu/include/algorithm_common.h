@@ -19,10 +19,13 @@
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
+
 #include <chrono>
 #include <exception>
 #include <future>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <nccl_test_common.h>
