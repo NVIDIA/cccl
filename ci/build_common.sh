@@ -410,6 +410,14 @@ function configure_preset()
     return "$status"
 }
 
+# Uploads the compile-time traces of a job that ran with -trace.
+function upload_traces() {
+    pushd .. > /dev/null
+    run_command "📦  Packaging compile-time traces" \
+        ci/util/artifacts/upload_packed.sh "zz_traces-${JOB_ID:?}" 'build/.*\.json\.zst'
+    popd > /dev/null
+}
+
 function build_preset() {
     local BUILD_NAME=$1
     local PRESET=$2
@@ -469,10 +477,7 @@ function build_preset() {
         end_group
 
         if $TRACE_COMPILES; then
-            pushd .. > /dev/null
-            run_command "📦  Packaging compile-time traces" \
-                ci/util/artifacts/upload_packed.sh "zz_traces-${JOB_ID:?}" 'build/.*\.json\.zst'
-            popd > /dev/null
+            upload_traces
         fi
     else
       sccache -s || :
