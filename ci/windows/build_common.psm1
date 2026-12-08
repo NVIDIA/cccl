@@ -61,8 +61,8 @@ if ($env:GITHUB_ACTIONS) {
 if ($TRACE_COMPILES) {
     # Replaces sccache, which does not cache a compile that writes a trace.
     $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
-    # With tracing on, cicc on Windows spells __stringof<42>() differently and the test's static_assert fails.
-    $env:LIT_FILTER_OUT = "typeid/stringof"
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    $env:LIT_OPTS = "$env:LIT_OPTS -Dadditional_features=device-time-trace".Trim()
 }
 
 if (-not $env:CCCL_BUILD_INFIX) {

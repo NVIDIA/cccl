@@ -180,19 +180,20 @@ class CXXCompiler(object):
             # Treat C++ as clang-cuda when the compiler is Clang.
             self.source_lang = "cu"
 
+    def _launcher(self, mode):
+        if not self.use_ccache or mode in (
+            self.CM_Link,
+            self.CM_PreProcess,
+            self.CM_CheckCompileFlag,
+        ):
+            return []
+        # A CMake list: `bash;<script>` on Windows.
+        return os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
+
     def _basicCmdCl(
         self, source_files, out, mode=CM_Default, flags=[], input_is_cxx=False
     ):
-        cmd = []
-
-        if (
-            self.use_ccache
-            and not mode == self.CM_Link
-            and not mode == self.CM_PreProcess
-            and not mode == self.CM_CheckCompileFlag
-        ):
-            # A CMake list: `bash;<script>` on Windows.
-            cmd += os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
+        cmd = self._launcher(mode)
 
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
 
@@ -239,16 +240,7 @@ class CXXCompiler(object):
         if self.path.startswith("cl") and not self.path.startswith("clang"):
             return self._basicCmdCl(source_files, out, mode, flags)
 
-        cmd = []
-
-        if (
-            self.use_ccache
-            and not mode == self.CM_Link
-            and not mode == self.CM_PreProcess
-            and not mode == self.CM_CheckCompileFlag
-        ):
-            # A CMake list: `bash;<script>` on Windows.
-            cmd += os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
+        cmd = self._launcher(mode)
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
         if out is not None:
             cmd += ["-o", out]

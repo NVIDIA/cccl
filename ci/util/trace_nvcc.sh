@@ -5,6 +5,9 @@
 
 set -euo pipefail
 
+# Git Bash on Windows rewrites arguments that look like paths: MSVC options (/W4) must reach nvcc as they are.
+export MSYS2_ARG_CONV_EXCL='*'
+
 compile=false
 output=
 for ((i = 1; i <= $#; i++)); do
@@ -23,8 +26,7 @@ if ! $compile || [[ "$output" == /dev/null ]]; then
   exec "$@"
 fi
 
-# Git Bash on Windows rewrites arguments that look like paths: MSVC options (/W4) must reach nvcc as they are.
-MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$@" --fdevice-time-trace="trace-$$"
+"$@" --fdevice-time-trace="trace-$$"
 # nvcc and zstd get a short name: <object>.json can be longer than the 259 characters Windows programs can open.
 zstd -q <"trace-$$.json" >"$output.json.zst"
 rm "trace-$$.json"
