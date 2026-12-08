@@ -24,6 +24,7 @@
 #include <cuda/std/__cmath/gamma.h>
 #include <cuda/std/__cmath/logarithms.h>
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_valid.h>
 #include <cuda/std/__random/uniform_real_distribution.h>
 
@@ -71,7 +72,10 @@ public:
     {
       if (0 < __p_ && __p_ < 1)
       {
-        __r0_ = static_cast<result_type>((__t_ + 1) * __p_);
+        // Add before converting to double whenever the integer sum is representable.
+        const double __t_plus_one =
+          __t_ == numeric_limits<result_type>::max() ? __t_ + 1.0 : static_cast<double>(__t_ + 1);
+        __r0_ = static_cast<result_type>(__t_plus_one * __p_);
         __pr_ = ::cuda::std::exp(
           ::cuda::std::lgamma(__t_ + 1.) - ::cuda::std::lgamma(__r0_ + 1.) - ::cuda::std::lgamma(__t_ - __r0_ + 1.)
           + __r0_ * ::cuda::std::log(__p_) + (__t_ - __r0_) * ::cuda::std::log(1 - __p_));
@@ -168,9 +172,9 @@ public:
       {
         --__rd;
       }
-      ++__ru;
-      if (__ru <= __pr.__t_)
+      if (__ru < __pr.__t_)
       {
+        ++__ru;
         __pu *= (__pr.__t_ - __ru + 1) * __pr.__odds_ratio_ / __ru;
         __u -= __pu;
         __break = false;
