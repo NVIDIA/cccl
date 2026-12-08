@@ -40,18 +40,18 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> unique
   OutputIterator2 values_output,
   BinaryPredicate binary_pred)
 {
-  using InputKeyType    = thrust::detail::it_value_t<InputIterator1>;
-  using OutputValueType = thrust::detail::it_value_t<OutputIterator2>;
+  using InputKeyType   = thrust::detail::it_value_t<InputIterator1>;
+  using InputValueType = thrust::detail::it_value_t<InputIterator2>;
 
   if (keys_first != keys_last)
   {
-    InputKeyType temp_key      = *keys_first;
-    OutputValueType temp_value = *values_first;
+    InputKeyType temp_key     = *keys_first;
+    InputValueType temp_value = *values_first;
 
     for (++keys_first, ++values_first; keys_first != keys_last; ++keys_first, (void) ++values_first)
     {
-      const InputKeyType key      = *keys_first;
-      const OutputValueType value = *values_first;
+      const InputKeyType key     = *keys_first;
+      const InputValueType value = *values_first;
 
       if (!binary_pred(temp_key, key))
       {
