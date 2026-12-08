@@ -128,7 +128,15 @@ import operator as _operator
 from collections.abc import Callable, Iterator
 from copy import deepcopy as _deepcopy
 from types import GenericAlias as _GenericAlias
-from typing import Any, Protocol, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Protocol,
+    TypeGuard,
+    TypeVar,
+    overload,
+)
 
 from cuda.coop.cutlass._planning.block._common import checked_tile_size
 from cuda.coop.cutlass._typing import _cute
@@ -136,6 +144,10 @@ from cuda.coop.cutlass._validation import (
     _is_dtype_selector,
     _normalize_alignment,
 )
+
+if TYPE_CHECKING:
+    from cutlass import Numeric
+    from cutlass._mlir import ir
 
 _SourceT_co = TypeVar("_SourceT_co", covariant=True)
 
@@ -168,6 +180,7 @@ class CutlassTensorSSASample(Protocol):
 
 
 _ProducerT = TypeVar("_ProducerT")
+_InputT = TypeVar("_InputT")
 
 
 class ThreadDataLoadSource(Protocol[_ProducerT]):
@@ -482,7 +495,7 @@ def _is_memory_backed_payload(value: Any) -> bool:
     return _has_memory_space(value) or _has_memory_protocol(value)
 
 
-def _is_cutlass_dsl_dtype(dtype: Any) -> bool:
+def _is_cutlass_dsl_dtype(dtype: object) -> TypeGuard[type[Numeric]]:
     if (
         not isinstance(dtype, type)
         or dtype.__module__ != "cutlass.base_dsl.typing"
@@ -493,7 +506,7 @@ def _is_cutlass_dsl_dtype(dtype: Any) -> bool:
     return issubclass(dtype, Numeric)
 
 
-def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
+def _is_ordinary_scalar_dtype(dtype: object) -> TypeGuard[type]:
     """Recognize Python scalar classes and NumPy boolean/numeric subclasses."""
 
     if any(dtype is candidate for candidate in (bool, int, float, complex)):
@@ -508,7 +521,7 @@ def _is_ordinary_scalar_dtype(dtype: Any) -> bool:
     return issubclass(dtype, (np.bool_, np.number))
 
 
-def _matching_cutlass_dsl_dtype(dtype: Any) -> type | None:
+def _matching_cutlass_dsl_dtype(dtype: object) -> type[Numeric] | None:
     """Resolve a CUTLASS, Python or NumPy scalar dtype to its CUTLASS class."""
 
     import numpy as np
@@ -652,7 +665,7 @@ def _coerce_payload_values_to_dtype(
     return tuple(coerced)
 
 
-def _ir_scalar_matches_dtype(item_type: Any, dtype: type) -> bool:
+def _ir_scalar_matches_dtype(item_type: ir.Type, dtype: type[Numeric]) -> bool:
     """Match scalar IR types, allowing metadata to supply integer signedness."""
 
     from cutlass._mlir import ir
@@ -668,8 +681,8 @@ def _ir_scalar_matches_dtype(item_type: Any, dtype: type) -> bool:
 
 
 def _require_items_match_metadata_dtype(
-    values: tuple[Any, ...],
-    dtype: Any,
+    values: tuple[object, ...],
+    dtype: object,
     *,
     source: str,
 ) -> None:
@@ -1667,7 +1680,17 @@ class ThreadData:
 _PAYLOAD_FORMS = "a ThreadData, a CuTe TensorSSA or a CuTe register tensor"
 
 
-def _is_scalar_value(value: Any) -> bool:
+def _is_thread_data(value: object) -> TypeGuard[ThreadData[Any]]:
+    """Identify a payload by its actual class.
+
+    A proxy can forward ``__class__`` and pass ``isinstance``; only the
+    actual class identifies a payload whose items a primitive can read.
+    """
+
+    return issubclass(type(value), ThreadData)
+
+
+def _is_scalar_value(value: object) -> bool:
     """Recognize Python, NumPy and CuTe scalars, including traced values.
 
     Check before the memory heuristics: NumPy scalars expose an array
@@ -1683,11 +1706,11 @@ def _is_scalar_value(value: Any) -> bool:
     from cutlass._mlir import ir
 
     return issubclass(value_type, ir.Value) and isinstance(
-        value.type, (ir.IntegerType, ir.FloatType)
+        getattr(value, "type", None), (ir.IntegerType, ir.FloatType)
     )
 
 
-def _is_item_container(value: Any) -> bool:
+def _is_item_container(value: object) -> bool:
     """Recognize an indexable object.
 
     Such an object is not a payload. Recognizing it lets a primitive name the
@@ -1701,14 +1724,32 @@ def _is_item_container(value: Any) -> bool:
     return True
 
 
+@overload
 def _as_payload(
-    value: Any,
+    value: object,
+    *,
+    primitive: str,
+    name: str,
+    allow_scalar: Literal[False] = False,
+    group_width: int | None = None,
+) -> ThreadData[Any]: ...
+@overload
+def _as_payload(
+    value: _InputT,
+    *,
+    primitive: str,
+    name: str,
+    allow_scalar: Literal[True],
+    group_width: int | None = None,
+) -> ThreadData[Any] | _InputT: ...
+def _as_payload(
+    value: object,
     *,
     primitive: str,
     name: str,
     allow_scalar: bool = False,
     group_width: int | None = None,
-) -> Any:
+) -> object:
     """Return a primitive's payload argument as ``ThreadData``.
 
     This is the only route from a payload argument to ``ThreadData``.
@@ -1730,17 +1771,14 @@ def _as_payload(
     requires. Check the static extent before reading any payload items.
     """
 
-    # A proxy can forward __class__. Only the actual class identifies a
-    # payload whose items the primitive can read directly.
-    value_type = type(value)
-    if issubclass(value_type, ThreadData):
+    if _is_thread_data(value):
         if group_width is not None:
             checked_tile_size((group_width,), value.items_per_thread)
         value._require_values(f"{primitive} {name}")
         return value
     from cutlass import cute
 
-    if issubclass(value_type, (cute.TensorSSA, cute.Tensor)):
+    if issubclass(type(value), (cute.TensorSSA, cute.Tensor)):
         if group_width is not None:
             if isinstance(value, cute.TensorSSA):
                 extent = _infer_vector_items_per_thread(value)

@@ -128,7 +128,7 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != "numpy":
         raise
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from cuda.coop.cutlass._typing import IntegerValue
 
@@ -149,6 +149,7 @@ _KeyT = TypeVar(
 )
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
+_InputT = TypeVar("_InputT")
 
 _RankKeyT = TypeVar(
     "_RankKeyT",
@@ -171,7 +172,9 @@ def _validate_group(group):
         )
 
 
-def _input(value, name, primitive):
+def _input(
+    value: _InputT, name: str, primitive: str
+) -> ThreadData[Any] | _InputT:
     """Adapt a payload argument; a scalar becomes a one-item payload later."""
 
     return _as_payload(value, primitive=primitive, name=name, allow_scalar=True)

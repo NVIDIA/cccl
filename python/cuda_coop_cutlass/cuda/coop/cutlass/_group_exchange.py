@@ -101,7 +101,7 @@ kernel that does both calls ``exchange`` in between.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 from cuda.coop.cutlass._planning import GroupExchangeMode
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
@@ -157,7 +157,7 @@ def _normalize_exchange_mode(mode, *, group_kind):
     return GroupExchangeMode(token)
 
 
-def _payload(value, *, name):
+def _payload(value: object, *, name: str) -> ThreadData[Any]:
     """Require a ThreadData, CuTe register tensor or TensorSSA payload."""
 
     return _as_payload(value, primitive="exchange", name=name)
