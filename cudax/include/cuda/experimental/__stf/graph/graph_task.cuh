@@ -687,6 +687,10 @@ private:
   // it back into a local scope-bound lock in end_uncleared() so RAII releases
   // the mutex even if user code throws between start() and end_uncleared().
   // unique_lock is move-only — that is why graph_task<> is move-only too.
+  // A std::mutex must be unlocked by the thread that locked it, so a task is ended on the thread
+  // that started it. The mutex is also held while the caller's code runs between start() and
+  // end_uncleared(): a caller that holds a lock of its own there (the GIL, in the Python
+  // bindings) must not let another thread wait for graph_mutex while holding that lock.
   ::std::unique_lock<::std::mutex> graph_lock_;
 
   backend_ctx_untyped ctx;
