@@ -95,6 +95,13 @@ class ComplexSyntheticProvider:
         real = _raw_child(holder, "__re_")
         imag = _raw_child(holder, "__im_")
         if not real.IsValid() or not imag.IsValid():
+            # A binary built with an older release keeps the parts of a
+            # cuda::std::complex of __half or __nv_bfloat16 in a __half2 or
+            # __nv_bfloat162.
+            packed = _raw_child(self.value, "__repr_")
+            real = _raw_child(packed, "x")
+            imag = _raw_child(packed, "y")
+        if not real.IsValid() or not imag.IsValid():
             return False
         self.parts = _as_floats(real, imag)
         return True

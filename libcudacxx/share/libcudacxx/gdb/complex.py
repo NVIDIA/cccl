@@ -78,12 +78,18 @@ class ComplexPrinter:
         self.type_name = cccl_common.public_type_name(self.type)
 
     def children(self) -> Iterator[tuple[str, gdb.Value]]:
-        holder = self.value
-        # cuda::std::complex keeps its parts in a struct, cuda::complex holds
-        # them directly.
-        if any(field.name == "__parts_" for field in self.type.fields()):
-            holder = holder["__parts_"]
-        real, imag = _decoded_parts(holder["__re_"], holder["__im_"])
+        fields = {field.name for field in self.type.fields()}
+        if "__repr_" in fields:
+            # A binary built with an older release keeps the parts of a
+            # cuda::std::complex of __half or __nv_bfloat16 in a __half2 or
+            # __nv_bfloat162.
+            packed = self.value["__repr_"]
+            real, imag = _decoded_parts(packed["x"], packed["y"])
+        else:
+            # cuda::std::complex keeps its parts in a struct, cuda::complex
+            # holds them directly.
+            holder = self.value["__parts_"] if "__parts_" in fields else self.value
+            real, imag = _decoded_parts(holder["__re_"], holder["__im_"])
         yield "real", real
         yield "imag", imag
 
