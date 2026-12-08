@@ -171,7 +171,7 @@ record carries information between steps.
          :alt: CUTLASS phases with concrete implementation names.
                BundleSession collects provider requests. The trace finalizer
                obtains a BundleCompilation, materializes
-               DeferredTempStoragePlan records, and marks provider calls
+               DeferredTempStoragePlan records, and marks group calls
                convergent before device linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
@@ -235,7 +235,7 @@ that LTO-IR with the bundle and any device operators to produce a cubin.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 
@@ -247,7 +247,7 @@ that LTO-IR with the bundle and any device operators to produce a cubin.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 

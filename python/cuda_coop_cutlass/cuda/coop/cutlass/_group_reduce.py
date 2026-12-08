@@ -186,9 +186,9 @@ def reduce(
 ) -> _ItemT:
     """Combine a group's values into one result with an operator.
 
-    The operator combines every value the group's threads pass, or the
-    values of the first ``valid_items`` threads. The thread with rank 0 in
-    the group receives the result.
+    With ``this_thread()``, the caller sums its own values. In a block or
+    warp group, the operator combines the values of every thread or the
+    first ``valid_items`` threads. Rank 0 receives the group result.
 
     Parameters
     ----------
@@ -216,8 +216,9 @@ def reduce(
         passed as the scalar is taken as ``Int32`` and a Python float as
         ``Float32``.
     binary_op : str, function or DeviceOperator, optional
-        The operator, sum by default. A Python value: a name or a function
-        from the table of operators under
+        With ``this_thread()``, addition is the only operator. For blocks
+        and warps, addition is the default. Choose a name or function
+        from the table under
         :ref:`Reduction <coop-cutlass-reduce>`. The three bitwise operators
         need an integer type. On floats, ``"min"`` and ``"max"`` follow
         ``fmin`` and ``fmax``: a number wins over NaN, and the result is
@@ -230,7 +231,7 @@ def reduce(
         and ``max`` included: write ``"min"`` and ``"max"``.
     initial_value : scalar, optional
         For ``this_thread()``. Include this seed once in the sum. A typed
-        seed has the same dtype as the items. Each thread may supply a
+        seed has the same element type as the items. Each thread may supply a
         different value. A single item with the seed omitted returns that
         item.
     valid_items : int or CuTe integer, optional
@@ -277,8 +278,10 @@ def reduce(
 
     See Also
     --------
+    :cpp:func:`cub::ThreadReduce`
+        The CUB function for sums over one thread's items.
     :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
-        The CUB classes behind the call.
+        The CUB classes for block and warp reductions.
 
     Examples
     --------
@@ -394,8 +397,10 @@ def sum(
 
     See Also
     --------
+    :cpp:func:`cub::ThreadReduce`
+        The CUB function for sums over one thread's items.
     :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
-        The CUB classes behind the call.
+        The CUB classes for block and warp reductions.
 
     Examples
     --------

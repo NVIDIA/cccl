@@ -39,6 +39,7 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cutlass.base_dsl.typing import Float32, Int32, Uint32
 
 from .._compiler import _rendering, _state, _types
+from .._compiler._launch import current_kernel_launch_facts
 from .._compiler._types import (
     ALL_PROVIDER_TYPES,
     FLOAT_VALUE_TYPES,
@@ -639,6 +640,8 @@ def _reduce_values(value, *, allowed, feature):
 
 def provider_thread_sum(value, *, initial_value=None):
     """Emit a register-only CUB sum with an optional per-thread seed."""
+    # Require an enclosing kernel. Its launch dimensions may remain dynamic.
+    current_kernel_launch_facts()
     value_type, values = _reduce_values(
         value, allowed=_THREAD_SUM_TYPES, feature="thread sum"
     )

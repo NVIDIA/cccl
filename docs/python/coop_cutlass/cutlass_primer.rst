@@ -352,7 +352,7 @@ exercises the first eight rows in one file.
    * - Select the target architecture
      - The ``GPUArch`` compile option or ``dsl.envar.arch``
      - ``_compiler/_target.py``
-   * - Keep a wrapper call convergent
+   * - Keep a collective wrapper call convergent
      - The ``llvm`` dialect: ``llvm.func`` and ``llvm.call`` with the
        ``convergent`` attribute
      - ``_compiler/_convergence.py``
