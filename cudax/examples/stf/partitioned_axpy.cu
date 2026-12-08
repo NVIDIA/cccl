@@ -31,8 +31,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

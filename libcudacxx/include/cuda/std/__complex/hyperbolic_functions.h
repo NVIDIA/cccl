@@ -30,6 +30,8 @@
 #include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__complex/complex.h>
+#include <cuda/std/__complex/nvbf16.h>
+#include <cuda/std/__complex/nvfp16.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/numbers>

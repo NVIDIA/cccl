@@ -15,15 +15,18 @@
  *        task.
  */
 
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/system/cuda/execution_policy.h>
 #include <thrust/transform.h>
+
+#include <cuda/std/tuple>
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 

@@ -15,7 +15,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <random>
+#include <string>
 
 #if !_CCCL_COMPILER(MSVC)
 #  include <unistd.h> // access(), unlink()

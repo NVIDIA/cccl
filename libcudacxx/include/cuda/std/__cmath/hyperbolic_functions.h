@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -94,18 +95,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half cosh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp cosh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::coshf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::coshf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 cosh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::coshf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double cosh(_Integer __x) noexcept
@@ -175,18 +171,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half sinh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp sinh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::sinhf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::sinhf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 sinh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::sinhf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double sinh(_Integer __x) noexcept
@@ -256,18 +247,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half tanh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp tanh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::tanhf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::tanhf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 tanh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::tanhf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double tanh(_Integer __x) noexcept

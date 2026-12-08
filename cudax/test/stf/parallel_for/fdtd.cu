@@ -12,6 +12,10 @@
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;

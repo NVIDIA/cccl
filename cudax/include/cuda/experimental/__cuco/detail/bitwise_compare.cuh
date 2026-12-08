@@ -43,12 +43,13 @@ template <class _Tp>
   if constexpr (sizeof(_Tp) <= sizeof(::cuda::std::uint64_t)
                 || (sizeof(_Tp) == 2 * sizeof(::cuda::std::uint64_t) && _CCCL_HAS_INT128()))
   {
-    using _Up = ::cuda::std::__make_nbit_uint_t<sizeof(_Tp) * ::cuda::std::numeric_limits<unsigned char>::digits>;
+    using _Up _CCCL_NODEBUG =
+      ::cuda::std::__make_nbit_uint_t<sizeof(_Tp) * ::cuda::std::numeric_limits<unsigned char>::digits>;
     return ::cuda::std::bit_cast<_Up>(__lhs) == ::cuda::std::bit_cast<_Up>(__rhs);
   }
   else
   {
-    using _Array = ::cuda::std::array<::cuda::std::uint64_t, sizeof(_Tp) / sizeof(::cuda::std::uint64_t)>;
+    using _Array _CCCL_NODEBUG = ::cuda::std::array<::cuda::std::uint64_t, sizeof(_Tp) / sizeof(::cuda::std::uint64_t)>;
     return ::cuda::std::bit_cast<_Array>(__lhs) == ::cuda::std::bit_cast<_Array>(__rhs);
   }
 }
