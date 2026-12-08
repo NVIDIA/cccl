@@ -56,7 +56,7 @@ class StridedIterator(IteratorBase):
         if is_device_array(underlying) and not is_contiguous(underlying):
             cai = underlying.__cuda_array_interface__
             shape = cai["shape"]
-            strides = cai["strides"]
+            strides = cai.get("strides")
             if len(shape) != 1 or strides is None:
                 raise ValueError(
                     "Non-contiguous multi-dimensional arrays are not supported "
