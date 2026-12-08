@@ -100,6 +100,15 @@ TEST_HOST_DEVICE_FUNC void test_members()
   value /= two;
   assert(to_float(value.real()) == 112.0f);
   assert(to_float(value.imag()) == 42.0f);
+
+  // A braced list converts to a complex of the same type
+  value += {re, im};
+  assert(to_float(value.real()) == 154.0f);
+  assert(to_float(value.imag()) == 154.0f);
+
+  value -= {re, im};
+  assert(to_float(value.real()) == 112.0f);
+  assert(to_float(value.imag()) == 42.0f);
 }
 
 TEST_HOST_DEVICE_FUNC void test()

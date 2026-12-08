@@ -292,7 +292,9 @@ public:
     return *this;
   }
 
-  template <class _Up>
+  // The template argument defaults to value_type, so that the operand of operator+= and operator-= can be a braced
+  // list, which does not deduce it: `__z += {__re, __im}`
+  template <class _Up = _Tp>
   _CCCL_API constexpr complex& operator+=(const complex<_Up>& __c) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
@@ -312,7 +314,7 @@ public:
     }
     return *this;
   }
-  template <class _Up>
+  template <class _Up = _Tp>
   _CCCL_API constexpr complex& operator-=(const complex<_Up>& __c) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)

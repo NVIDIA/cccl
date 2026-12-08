@@ -45,6 +45,12 @@ TEST_FUNC constexpr bool test()
   assert(c3.real() == T(-4));
   assert(c3.imag() == T(-6));
 
+  // A braced list converts to a complex of the same type
+  c3 = c;
+  c3 -= {T(1), T(1)};
+  assert(c3.real() == T(-4));
+  assert(c3.imag() == T(-6));
+
   return true;
 }
 
