@@ -11,6 +11,7 @@
 // error: dynamic allocations are not supported in tile mode
 
 #include <cuda/__container/simple_vector.h>
+#include <cuda/buffer>
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 

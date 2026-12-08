@@ -15,8 +15,6 @@
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 // binary16
 
 static_assert(cuda::std::__fp_is_signed_v<cuda::std::__fp_format::__binary16>);
