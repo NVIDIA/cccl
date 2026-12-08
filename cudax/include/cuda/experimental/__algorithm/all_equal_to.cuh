@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__algorithm/ranges_find_if_not.h>
+#include <cuda/std/__algorithm/ranges_all_of.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
@@ -68,12 +68,11 @@ struct all_equal_to_t
   [[nodiscard]] _CCCL_API constexpr bool
   operator()(_Iter __first, _Sent __last, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {}) const
   {
-    return ::cuda::std::ranges::find_if_not(
-             ::cuda::std::move(__first),
-             __last,
-             __equals_value<_Pred, _Tp>{::cuda::std::addressof(__pred), ::cuda::std::addressof(__value)},
-             ::cuda::std::move(__proj))
-        == __last;
+    return ::cuda::std::ranges::all_of(
+      ::cuda::std::move(__first),
+      ::cuda::std::move(__last),
+      __equals_value<_Pred, _Tp>{::cuda::std::addressof(__pred), ::cuda::std::addressof(__value)},
+      ::cuda::std::move(__proj));
   }
 
   _CCCL_TEMPLATE(
