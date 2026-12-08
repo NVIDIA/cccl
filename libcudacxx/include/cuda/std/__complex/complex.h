@@ -64,12 +64,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <class _Tp>
 struct __get_complex_impl;
 
-//! The two parts of a complex number. The struct is aligned to its size, so that the compiler loads and stores both
-//! parts at once when it copies the struct.
-//! Both parts of a __half or __nv_bfloat16 number fit into one register, but the compiler loads them one by one when
-//! they are read through a reference. complex therefore reads the parts of those types from a copy of the struct. The
-//! compiler then also combines an operation on both parts into one instruction.
-//! For the larger types the compiler combines the loads by itself, and a copy would split them again.
+//! @brief Aligned storage for the complex parts. Necessary to load both parts of sub 32 bit types together
 template <class _Tp>
 struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts
 {
@@ -81,7 +76,7 @@ struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts
 // that differ for __half and __nv_bfloat16 branch on __is_nvfp16_v:
 // * They call the functions of <cuda_fp16.h> and <cuda_bf16.h> instead of the operators, because the user can disable
 //   the operators through the macro __CUDA_NO_HALF_OPERATORS__.
-// * They read both parts from a copy of the parts, see __complex_parts.
+// * They read both parts from a copy of the parts, so that the compiler loads them together.
 // libcu++ only forward declares those types. Every such call depends on a template parameter, so it is only looked up
 // when complex is instantiated, where the user has included the header that defines the type.
 template <class _Tp>
@@ -95,11 +90,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT _LIBCUDACXX_COMPLEX_ALIGNAS complex
   template <class _Up>
   friend struct __get_complex_impl;
 
-  //! Casts @c __v to @c value_type. The casts between the standard floating point types and __half or __nv_bfloat16
-  //! use the functions of the CUDA Toolkit, because the user can disable the conversions of those types through the
-  //! macro __CUDA_NO_HALF_CONVERSIONS__.
-  //! Only the converting constructors cast a part. Every other member that takes a complex of another type converts it
-  //! through them.
+  //! @brief Casts a value to another floating point type. Needed for extended floating point types without conversions
   template <class _Up>
   [[nodiscard]] _CCCL_TRIVIAL_API static constexpr _Tp __value_cast(const _Up& __v) noexcept
   {
