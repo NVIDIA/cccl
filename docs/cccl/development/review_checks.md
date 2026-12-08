@@ -523,7 +523,7 @@ the return value of `main`), in a `TEST_DEVICE_FUNC` helper called from the `NV_
 `main`; if they need several threads, assign `cuda_thread_count` a decimal integer literal in the host
 branch (nvrtcc regex-matches it), as in `cuda/memcpy_async/memcpy_async_block.pass.cpp`. Acceptable
 only when the harness kernel cannot express the launch (e.g. kernel arguments) and the test makes the
-NVRTC gap explicit: the kernel and its launch are guarded with `#if !_CCCL_COMPILER(NVRTC)`, or the
+NVRTC gap explicit: the kernel and its launch are guarded with `#if !_CCCL_CUDA_COMPILER(NVRTC)`, or the
 test is marked `// UNSUPPORTED: nvrtc`.
 
 ## perf.intrinsic-wrapper-codegen-parity (important, new generic wrappers over device intrinsics in libcudacxx/cub)

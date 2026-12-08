@@ -164,7 +164,7 @@ Using CUDA APIs
 Compiler Compatibility
 ~~~~~~~~~~~~~~~~~~~~~~
 
-#. Guard host-only code with ``#if !_CCCL_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
+#. Guard host-only code with ``#if !_CCCL_CUDA_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
 #. In headers, do not rely on class template argument deduction (CTAD) or deduction guides;
    spell out the template arguments. Older compilers have CTAD bugs. Examples and tests may use CTAD.
 

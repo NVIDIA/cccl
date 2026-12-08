@@ -286,13 +286,13 @@
 #include <cuda/std/__utility/declval.h>
 #include <cuda/std/cstdint>
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 // The host side of the record: a stream-ordered copy to and from the device global
 #  include <cuda/__algorithm/copy.h>
 #  include <cuda/__memory/get_device_address.h>
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/span>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <nv/target>
 
@@ -426,7 +426,7 @@ template <class _Void = void>
 _CCCL_DEVICE fpmp2_stat_data __fpmp2_stat_device_data = ::cuda::__fpmp2_stat_cleared_data();
 #endif // _CCCL_CUDA_COMPILATION()
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 //! @brief Clear the device record and arm its range sentinels
 //!
@@ -469,7 +469,7 @@ _CCCL_HOST_API inline void fpmp2_stat_reset_device_data(::cuda::stream_ref __str
   return __dst;
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // === value inspection ===
 

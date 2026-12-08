@@ -99,7 +99,7 @@ template <class _Result, class _Lhs, class _Rhs>
   }
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API overflow_result<_Tp> __mul_overflow_host(_Tp __lhs, _Tp __rhs) noexcept
 {
@@ -176,7 +176,7 @@ template <class _Tp>
   } // ^^^ unsigned types ^^^
   // NOLINTEND(bugprone-branch-clone)
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_TEMPLATE(class _Result = void,
                class _Lhs,
