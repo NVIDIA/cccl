@@ -44,6 +44,13 @@
 
 #include <sys/types.h>
 
+// <windows.h> defines `min` as a function-like macro.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _CUDAX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+
 namespace cuda::experimental::stf
 {
 /**
@@ -797,3 +804,8 @@ struct hash<dim4>
   }
 };
 } // end namespace cuda::experimental::stf
+
+#ifdef _CUDAX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _CUDAX_POP_MACRO_min
+#endif // defined(_CUDAX_POP_MACRO_min)

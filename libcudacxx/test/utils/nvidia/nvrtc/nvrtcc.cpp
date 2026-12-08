@@ -29,9 +29,10 @@ std::string outputDir;
 std::string outputFile;
 std::string inputFile;
 
-bool skipOutput = false;
-bool building   = false;
-bool execute    = false;
+bool skipOutput    = false;
+bool building      = false;
+bool execute       = false;
+bool traceCompiles = false;
 
 ExecutionConfig executionConfig;
 
@@ -161,6 +162,12 @@ ArgPair argHandlers[] = {
    std::regex("^(?:-G|--device-debug)$"),
    [](const std::smatch&) {
      nvrtcArguments.emplace_back("-G");
+     return NORMAL;
+   }},
+  {// Matches --fdevice-time-trace=-, which makes nvcc write a compile-time trace next to its output
+   std::regex("^--?fdevice-time-trace=-$"),
+   [](const std::smatch&) {
+     traceCompiles = true;
      return NORMAL;
    }},
   {// Matches --device-int128/-device-int128
@@ -306,8 +313,14 @@ int main(int argc, char** argv)
     ostr << "builds:\n";
     for (const auto& build : buildList)
     {
-      auto gpuCode            = nvrtc_build_prog(testCu, build, nvrtcArguments);
       std::string gpuCodeFile = outputTemplate + "." + archString(build) + ".gpu";
+      ArgList buildArguments  = nvrtcArguments;
+      if (traceCompiles)
+      {
+        // NVRTC appends ".json" to the name
+        buildArguments.emplace_back("--fdevice-time-trace=" + gpuCodeFile);
+      }
+      auto gpuCode = nvrtc_build_prog(testCu, build, buildArguments);
       write_output_file(gpuCode.data(), gpuCode.size(), gpuCodeFile);
       ostr << "  - ";
       ostr << '\'' << gpuCodeFile << '\'';
