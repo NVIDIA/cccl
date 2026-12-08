@@ -36,7 +36,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // asin
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> asin(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> asin(const complex<_Tp>& __x) noexcept
 {
   complex<_Tp> __z = ::cuda::std::asinh(complex<_Tp>(-__x.imag(), __x.real()));
   return complex<_Tp>(__z.imag(), -__z.real());
@@ -46,7 +46,7 @@ template <class _Tp>
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acos(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acos(const complex<_Tp>& __x) noexcept
 {
   // Get both real and imag parts >= +0.0
   const bool __real_neg = ::cuda::std::signbit(__x.real());
@@ -79,7 +79,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acos(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acos(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>{::cuda::std::acos(complex<float>{__x})};
 }
@@ -88,7 +88,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 // atan
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> atan(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> atan(const complex<_Tp>& __x) noexcept
 {
   complex<_Tp> __z = ::cuda::std::atanh(complex<_Tp>(-__x.imag(), __x.real()));
   return complex<_Tp>(__z.imag(), -__z.real());

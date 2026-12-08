@@ -35,7 +35,6 @@
 #include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
-#include <cuda/std/__type_traits/is_nothrow_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
@@ -118,8 +117,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT _LIBCUDACXX_COMPLEX_ALIGNAS complex
 public:
   using value_type = _Tp;
 
-  _CCCL_API constexpr complex(const value_type& __re = value_type(),
-                              const value_type& __im = value_type()) noexcept(is_nothrow_default_constructible_v<_Tp>)
+  _CCCL_API constexpr complex(const value_type& __re = value_type(), const value_type& __im = value_type()) noexcept
       : __parts_{__re, __im}
   {}
 
@@ -127,18 +125,18 @@ public:
   // those of the parts are.
 
   template <class _Up, enable_if_t<__cccl_internal::__is_non_narrowing_convertible<_Tp, _Up>::value, int> = 0>
-  _CCCL_API constexpr complex(const complex<_Up>& __c)
+  _CCCL_API constexpr complex(const complex<_Up>& __c) noexcept
       : __parts_{__value_cast(__c.real()), __value_cast(__c.imag())}
   {}
 
   template <class _Up,
             enable_if_t<!__cccl_internal::__is_non_narrowing_convertible<_Tp, _Up>::value, int> = 0,
             enable_if_t<is_constructible_v<_Tp, _Up>, int>                                      = 0>
-  _CCCL_API explicit constexpr complex(const complex<_Up>& __c)
+  _CCCL_API explicit constexpr complex(const complex<_Up>& __c) noexcept
       : __parts_{__value_cast(__c.real()), __value_cast(__c.imag())}
   {}
 
-  _CCCL_API constexpr complex& operator=(const value_type& __re)
+  _CCCL_API constexpr complex& operator=(const value_type& __re) noexcept
   {
     __parts_.__re_ = __re;
     __parts_.__im_ = value_type();
@@ -146,7 +144,7 @@ public:
   }
 
   template <class _Up>
-  _CCCL_API constexpr complex& operator=(const complex<_Up>& __c)
+  _CCCL_API constexpr complex& operator=(const complex<_Up>& __c) noexcept
   {
     __parts_ = complex{__c}.__parts_;
     return *this;
@@ -154,25 +152,25 @@ public:
 
 #if _CCCL_HOSTED()
   template <class _Up>
-  _CCCL_API complex(const ::std::complex<_Up>& __other)
+  _CCCL_API complex(const ::std::complex<_Up>& __other) noexcept
       : complex{
           complex<_Up>{_LIBCUDACXX_ACCESS_STD_COMPLEX_REAL(__other), _LIBCUDACXX_ACCESS_STD_COMPLEX_IMAG(__other)}}
   {}
 
   template <class _Up>
-  _CCCL_API complex& operator=(const ::std::complex<_Up>& __other)
+  _CCCL_API complex& operator=(const ::std::complex<_Up>& __other) noexcept
   {
     __parts_ = complex{__other}.__parts_;
     return *this;
   }
 
-  _CCCL_HOST_API constexpr operator ::std::complex<_Tp>() const
+  _CCCL_HOST_API constexpr operator ::std::complex<_Tp>() const noexcept
   {
     return {__parts_.__re_, __parts_.__im_};
   }
 #endif // _CCCL_HOSTED()
 
-  [[nodiscard]] _CCCL_API constexpr value_type real() const
+  [[nodiscard]] _CCCL_API constexpr value_type real() const noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -184,7 +182,7 @@ public:
       return __parts_.__re_;
     }
   }
-  [[nodiscard]] _CCCL_API constexpr value_type imag() const
+  [[nodiscard]] _CCCL_API constexpr value_type imag() const noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -197,28 +195,28 @@ public:
     }
   }
 
-  _CCCL_API constexpr void real(value_type __re)
+  _CCCL_API constexpr void real(value_type __re) noexcept
   {
     __parts_.__re_ = __re;
   }
-  _CCCL_API constexpr void imag(value_type __im)
+  _CCCL_API constexpr void imag(value_type __im) noexcept
   {
     __parts_.__im_ = __im;
   }
 
   // Those additional volatile overloads are meant to help with reductions in thrust
-  [[nodiscard]] _CCCL_API value_type real() const volatile
+  [[nodiscard]] _CCCL_API value_type real() const volatile noexcept
   {
     return __parts_.__re_;
   }
-  [[nodiscard]] _CCCL_API value_type imag() const volatile
+  [[nodiscard]] _CCCL_API value_type imag() const volatile noexcept
   {
     return __parts_.__im_;
   }
 
   // The volatile assignment of __half and __nv_bfloat16 returns a reference to the volatile part. GCC warns if it is
   // discarded
-  _CCCL_API void real(value_type __re) volatile
+  _CCCL_API void real(value_type __re) volatile noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -229,7 +227,7 @@ public:
       __parts_.__re_ = __re;
     }
   }
-  _CCCL_API void imag(value_type __im) volatile
+  _CCCL_API void imag(value_type __im) volatile noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -241,7 +239,7 @@ public:
     }
   }
 
-  _CCCL_API constexpr complex& operator+=(const value_type& __re)
+  _CCCL_API constexpr complex& operator+=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -253,7 +251,7 @@ public:
     }
     return *this;
   }
-  _CCCL_API constexpr complex& operator-=(const value_type& __re)
+  _CCCL_API constexpr complex& operator-=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -265,7 +263,7 @@ public:
     }
     return *this;
   }
-  _CCCL_API constexpr complex& operator*=(const value_type& __re)
+  _CCCL_API constexpr complex& operator*=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -279,7 +277,7 @@ public:
     }
     return *this;
   }
-  _CCCL_HOST_DEVICE_API constexpr complex& operator/=(const value_type& __re)
+  _CCCL_HOST_DEVICE_API constexpr complex& operator/=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -356,13 +354,13 @@ public:
 };
 
 template <class _Tp, class _Up>
-_CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>& operator*=(complex<_Tp>& __lhs, const complex<_Up>& __rhs)
+_CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>& operator*=(complex<_Tp>& __lhs, const complex<_Up>& __rhs) noexcept
 {
   __lhs = __lhs * complex<_Tp>(__rhs.real(), __rhs.imag());
   return __lhs;
 }
 template <class _Tp, class _Up>
-_CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>& operator/=(complex<_Tp>& __lhs, const complex<_Up>& __rhs)
+_CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>& operator/=(complex<_Tp>& __lhs, const complex<_Up>& __rhs) noexcept
 {
   __lhs = __lhs / complex<_Tp>(__rhs.real(), __rhs.imag());
   return __lhs;
@@ -371,7 +369,7 @@ _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>& operator/=(complex<_Tp>& __lhs, 
 // 26.3.6 operators:
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t += __y;
@@ -380,7 +378,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t += __y;
@@ -389,7 +387,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__y);
   __t += __x;
@@ -398,7 +396,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t -= __y;
@@ -407,7 +405,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t -= __y;
@@ -416,7 +414,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(-__y);
   __t += __x;
@@ -424,7 +422,8 @@ template <class _Tp>
 }
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp> operator*(const complex<_Tp>& __z, const complex<_Tp>& __w)
+[[nodiscard]] _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
+operator*(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
 {
   _Tp __a = __z.real();
   _Tp __b = __z.imag();
@@ -538,7 +537,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator*(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator*(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t *= __y;
@@ -547,7 +546,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator*(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator*(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__y);
   __t *= __x;
@@ -557,7 +556,7 @@ template <class _Tp>
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
-operator/(const complex<_Tp>& __z, const complex<_Tp>& __w)
+operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
 {
   int __ilogbw = 0;
   _Tp __a      = __z.real();
@@ -656,14 +655,14 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator/(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator/(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   return complex<_Tp>(__x.real() / __y, __x.imag() / __y);
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t /= __y;
@@ -672,14 +671,14 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator+(const complex<_Tp>& __x) noexcept
 {
   return __x;
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator-(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>(-__x.real(), -__x.imag());
 }
@@ -693,7 +692,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool operator==(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator==(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   return __x.real() == __y && __x.imag() == _Tp(0);
 }
@@ -701,27 +700,27 @@ template <class _Tp>
 #if _CCCL_STD_VER <= 2017
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool operator==(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator==(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   return __x == __y.real() && _Tp(0) == __y.imag();
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const complex<_Tp>& __y) noexcept
 {
   return !(__x == __y);
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const _Tp& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const _Tp& __y) noexcept
 {
   return !(__x == __y);
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool operator!=(const _Tp& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator!=(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   return !(__x == __y);
 }
@@ -730,7 +729,7 @@ template <class _Tp>
 #if _CCCL_HOSTED()
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-[[nodiscard]] _CCCL_API constexpr bool operator==(const complex<_Tp>& __x, const ::std::complex<_Up>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator==(const complex<_Tp>& __x, const ::std::complex<_Up>& __y) noexcept
 {
   return __x.real() == _LIBCUDACXX_ACCESS_STD_COMPLEX_REAL(__y)
       && __x.imag() == _LIBCUDACXX_ACCESS_STD_COMPLEX_IMAG(__y);
@@ -739,7 +738,7 @@ template <class _Tp, class _Up>
 #  if _CCCL_STD_VER <= 2017
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-[[nodiscard]] _CCCL_API constexpr bool operator==(const ::std::complex<_Up>& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator==(const ::std::complex<_Up>& __x, const complex<_Tp>& __y) noexcept
 {
   return __y.real() == _LIBCUDACXX_ACCESS_STD_COMPLEX_REAL(__x)
       && __y.imag() == _LIBCUDACXX_ACCESS_STD_COMPLEX_IMAG(__x);
@@ -747,14 +746,14 @@ template <class _Tp, class _Up>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const ::std::complex<_Up>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator!=(const complex<_Tp>& __x, const ::std::complex<_Up>& __y) noexcept
 {
   return !(__x == __y);
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-[[nodiscard]] _CCCL_API constexpr bool operator!=(const ::std::complex<_Up>& __x, const complex<_Tp>& __y)
+[[nodiscard]] _CCCL_API constexpr bool operator!=(const ::std::complex<_Up>& __x, const complex<_Tp>& __y) noexcept
 {
   return !(__x == __y);
 }
@@ -765,7 +764,7 @@ template <class _Tp, class _Up>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp real(const complex<_Tp>& __c)
+[[nodiscard]] _CCCL_API constexpr _Tp real(const complex<_Tp>& __c) noexcept
 {
   return __c.real();
 }
@@ -800,7 +799,7 @@ using __cccl_complex_complex_type _CCCL_NODEBUG = typename __cccl_complex_overlo
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr __cccl_complex_value_type<_Tp> real(_Tp __re)
+[[nodiscard]] _CCCL_API constexpr __cccl_complex_value_type<_Tp> real(_Tp __re) noexcept
 {
   return __re;
 }
@@ -809,14 +808,14 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp imag(const complex<_Tp>& __c)
+[[nodiscard]] _CCCL_API constexpr _Tp imag(const complex<_Tp>& __c) noexcept
 {
   return __c.imag();
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr __cccl_complex_value_type<_Tp> imag(_Tp)
+[[nodiscard]] _CCCL_API constexpr __cccl_complex_value_type<_Tp> imag(_Tp) noexcept
 {
   return 0;
 }

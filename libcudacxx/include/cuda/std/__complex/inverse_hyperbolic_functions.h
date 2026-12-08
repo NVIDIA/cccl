@@ -395,7 +395,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x) noexcept
 {
   // Uint of the same size as our fp type.
   using __uint_t = __fp_storage_of_t<_Tp>;
@@ -668,7 +668,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>{::cuda::std::acosh(complex<float>{__x})};
 }
@@ -678,7 +678,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x) noexcept
 {
   constexpr int32_t __mant_nbits = __fp_mant_nbits_v<__fp_format_of_v<_Tp>>;
   constexpr int32_t __exp_bias   = __fp_exp_bias_v<__fp_format_of_v<_Tp>>;
@@ -791,7 +791,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>{::cuda::std::atanh(complex<float>{__x})};
 }

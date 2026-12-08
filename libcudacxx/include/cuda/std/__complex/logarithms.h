@@ -87,7 +87,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x) noexcept
 {
   // Uint of the same size as our fp type.
   // Shouldn't need make_unsigned, but just in case:
@@ -260,7 +260,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>{::cuda::std::log(complex<float>{__x})};
 }
@@ -270,7 +270,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x) noexcept
 {
   return ::cuda::std::log(__x) * __numbers<_Tp>::__log10e();
 }
@@ -278,7 +278,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x) noexcept
 {
   return complex<_Tp>{::cuda::std::log10(complex<float>{__x})};
 }
