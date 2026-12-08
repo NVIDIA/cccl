@@ -17,7 +17,6 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_double_buffer.cuh>
@@ -711,11 +710,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
     MaxPolicyT max_policy                         = {},
     PartitionMaxPolicyT partition_max_policy      = {})
   {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-
     // Get PTX version
     int ptx_version = 0;
     if (const auto error = CubDebug(launcher_factory.PtxVersion(ptx_version)))
@@ -1316,11 +1310,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   PartitionKernelSource partition_kernel_source     = {},
   KernelLauncherFactory launcher_factory            = {}) -> cudaError_t
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   [[maybe_unused]] static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
   const auto get_num_passes = [&](int radix_bits) {

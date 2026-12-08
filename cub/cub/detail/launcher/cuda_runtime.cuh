@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
 #include <cub/detail/policy_wrapper.cuh>
@@ -72,6 +73,8 @@ struct TripleChevronFactory
     bool dependent_launch = false,
     dim3 cluster_dim      = dim3{0, 0, 0}) const
   {
+    // Many users ignore CUB's return codes, so mismatches hard-assert inside the check.
+    (void) check_streams_device_is_current(stream);
     __assert_pdl_allowed(dependent_launch);
     return THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
       grid, block, shared_mem, stream, dependent_launch, cluster_dim);

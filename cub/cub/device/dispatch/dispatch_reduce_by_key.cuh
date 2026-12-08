@@ -23,7 +23,6 @@
 #include <cub/agent/agent_reduce_by_key.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -645,11 +644,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceReduce::ReduceByKey
     OffsetT num_items,
     cudaStream_t stream)
   {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-
     cudaError error = cudaSuccess;
 
     do
@@ -727,11 +721,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   PolicySelector policy_selector = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   using streaming_context_t = NullType; // streaming context not used for ReduceByKey yet
   using ScanTileStateT      = ReduceByKeyScanTileState<AccumT, OffsetT>;
   [[maybe_unused]] static constexpr int init_kernel_threads = 128;

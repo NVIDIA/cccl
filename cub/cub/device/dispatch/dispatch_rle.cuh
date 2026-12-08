@@ -22,7 +22,6 @@
 
 #include <cub/agent/agent_rle.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -608,11 +607,6 @@ struct CCCL_DEPRECATED_BECAUSE("Please use DeviceRunLengthEncode") DeviceRleDisp
     OffsetT num_items,
     cudaStream_t stream)
   {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-
     cudaError error = cudaSuccess;
 
     // Get PTX version
@@ -670,11 +664,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   PolicySelector policy_selector = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   using local_offset_t  = ::cuda::std::int32_t;
   using global_offset_t = OffsetT;
   static constexpr bool use_streaming_invocation =

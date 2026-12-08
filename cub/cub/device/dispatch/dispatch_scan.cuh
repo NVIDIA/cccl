@@ -25,7 +25,6 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/deferred_parameter.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -923,11 +922,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     KernelLauncherFactory launcher_factory = {},
     MaxPolicyT max_policy                  = {})
   {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-
     // Get PTX version
     int ptx_version = 0;
     if (const auto error = CubDebug(launcher_factory.PtxVersion(ptx_version)))
@@ -1579,11 +1573,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {}) -> cudaError_t
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   static_assert(::cuda::std::is_unsigned_v<OffsetT> && sizeof(OffsetT) >= 4,
                 "DispatchScan only supports unsigned offset types of at least 4-bytes");
 
@@ -1662,11 +1651,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_with_accum(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {}) -> cudaError_t
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   return _CUB::detail::scan::dispatch<
     EnforceInclusive,
     StableReductionOrder,

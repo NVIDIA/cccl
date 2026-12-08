@@ -34,7 +34,8 @@ CUB_NAMESPACE_BEGIN
 namespace detail
 {
 //! @brief Checks that @p stream belongs to the current CUDA device. CUB queries properties of the current device (e.g.
-//! the PTX version) but launches on @p stream, so both must refer to the same device.
+//! the PTX version) but launches on @p stream, so both must refer to the same device. The kernel launchers call this
+//! before launching.
 //!
 //! On a mismatch, this function asserts and, if assertions do not abort, returns `cudaErrorInvalidDevice`. The check
 //! only exists in host code with `CCCL_ENABLE_ASSERTIONS` and can be disabled by defining

@@ -14,7 +14,6 @@
 #endif // no system header
 
 #include <cub/agent/agent_reduce_by_key.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -432,11 +431,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   [[maybe_unused]] KernelSource kernel_source       = {},
   [[maybe_unused]] LauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
 #if __cccl_ptx_isa >= 920
   if constexpr (lookahead_instantiable<InputIteratorT,
                                        UniqueOutputIteratorT,

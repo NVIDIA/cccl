@@ -11,6 +11,7 @@
 #include <thrust/device_vector.h>
 
 #include <cuda/devices>
+#include <cuda/std/cstdint>
 #include <cuda/stream>
 
 #include <cstdio>
@@ -42,10 +43,25 @@ int main()
   thrust::device_vector<int> d_in(5, thrust::no_init);
   thrust::device_vector<int> d_out(1, thrust::no_init);
 
-  // Querying the temporary storage size already checks the stream. This call is expected to abort.
+  // The check lives in the kernel launcher, so a temporary-storage query alone does not trigger it. Allocate storage
+  // and invoke; the launch is expected to abort.
   std::size_t temp_storage_bytes = 0;
-  const cudaError_t status       = cub::DeviceReduce::Sum(
-    nullptr,
+  if (const cudaError_t error = cub::DeviceReduce::Sum(
+        nullptr,
+        temp_storage_bytes,
+        thrust::raw_pointer_cast(d_in.data()),
+        thrust::raw_pointer_cast(d_out.data()),
+        d_in.size(),
+        foreign_stream.get());
+      error != cudaSuccess)
+  {
+    std::printf("Error: DeviceReduce::Sum size query failed (status = %d)\n", static_cast<int>(error));
+    return 1;
+  }
+
+  thrust::device_vector<::cuda::std::uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
+  const cudaError_t status = cub::DeviceReduce::Sum(
+    thrust::raw_pointer_cast(temp_storage.data()),
     temp_storage_bytes,
     thrust::raw_pointer_cast(d_in.data()),
     thrust::raw_pointer_cast(d_out.data()),

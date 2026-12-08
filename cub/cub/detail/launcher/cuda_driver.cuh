@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/util_namespace.cuh>
 
@@ -90,6 +91,9 @@ struct CudaDriverLauncherFactory
   CudaDriverLauncher
   operator()(dim3 grid, dim3 block, unsigned int shared_mem, ::CUstream stream, bool dependent_launch = false) const
   {
+    // Many users ignore CUB's return codes, so mismatches hard-assert inside the check.
+    // CUstream and cudaStream_t are the same pointer type.
+    (void) check_streams_device_is_current(reinterpret_cast<::cudaStream_t>(stream));
     __assert_pdl_allowed(dependent_launch);
     return CudaDriverLauncher{grid, block, shared_mem, stream, dependent_launch};
   }

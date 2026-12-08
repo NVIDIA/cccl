@@ -22,7 +22,6 @@
 
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/has_uva.cuh>
@@ -1222,11 +1221,6 @@ public:
     KernelLauncherFactory launcher_factory = {},
     MaxPolicyT max_policy                  = {})
   {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-
     // Get PTX version
     int ptx_version = 0;
     if (const auto error = CubDebug(launcher_factory.PtxVersion(ptx_version)))
@@ -2052,16 +2046,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
-  // A temporary-storage query with an explicit RunsOn description is allowed on a host with a different GPU (or no GPU
-  // at all), so the stream must not be checked in that case.
-  if (!runs_on.description().has_value() || d_temp_storage != nullptr)
-  {
-    if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-    {
-      return error;
-    }
-  }
-
   experimental::DeviceDescription description;
 
   if (const auto error = CubDebug(runs_on.concrete_description(launcher_factory, d_temp_storage, description)))

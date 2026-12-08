@@ -15,7 +15,7 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
-// Passing a stream from a different device than the current one aborts the process and is therefore tested in
+// A stream from a different device aborts at kernel launch and is therefore tested in
 // cub/test/stream_device_check. This file only covers the accepted cases.
 
 CUB_TEST("Stream device check accepts a stream on the current device", "[device][stream]", CUB_SMALL)

@@ -16,7 +16,6 @@
 #include <cub/agent/agent_set_operations.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/policy_selector.cuh>
@@ -173,11 +172,6 @@ template <typename KeysIt1,
   const TuningEnvT&                      = {},
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   using scan_tile_state_t = ScanTileState<Offset>;
 
   // Resolve the tuning policy selector from the (optional) tuning environment, defaulting to the type-derived selector.

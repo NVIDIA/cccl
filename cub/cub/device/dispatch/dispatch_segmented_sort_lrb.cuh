@@ -17,7 +17,6 @@
 
 #include <cub/agent/agent_segmented_sort_group_merge.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/device_double_buffer.cuh>
 #include <cub/detail/double_buffer.cuh>
@@ -319,11 +318,6 @@ _CCCL_HOST_API cudaError_t dispatch(
   cudaStream_t stream                    = 0,
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
   {
@@ -431,11 +425,6 @@ _CCCL_HOST_API cudaError_t dispatch(
   cudaStream_t stream                    = 0,
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   DoubleBuffer<Key> keys(const_cast<Key*>(in), out);
   return dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(

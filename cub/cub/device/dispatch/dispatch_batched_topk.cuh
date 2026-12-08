@@ -20,7 +20,6 @@
 #include <cub/agent/agent_batched_topk.cuh>
 #include <cub/agent/agent_batched_topk_cluster.cuh>
 #include <cub/detail/cc_dispatch.cuh>
-#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/input_value.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -1007,11 +1006,6 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   const TuningEnvT&                      = {},
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   // The selection direction is a compile-time constant carried as `::cuda::args::constant<Dir>`. Wrap it into the
   // internal discrete param the kernel/agent expect (both host arms take the wrapped form).
   // Type derived from the parameter type rather than `decltype(select_directions)`: GCC 7 rejects the latter ("use of
@@ -1251,11 +1245,6 @@ _CCCL_HOST_API cudaError_t dispatch(
   const TuningEnvT& tuning_env           = {},
   KernelLauncherFactory launcher_factory = {})
 {
-  if (const auto error = CubDebug(detail::check_streams_device_is_current(stream)))
-  {
-    return error;
-  }
-
   // Rebuild the annotated parameters from the information that survives nvcc's host re-emission (see
   // params::normalize_param) *before* any kernel or policy-selector type is named: from here on only the normalized
   // parameters and their types take part in a kernel's identity. Types are derived through declval rather than from
