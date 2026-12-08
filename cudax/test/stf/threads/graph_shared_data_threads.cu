@@ -99,7 +99,7 @@ int main()
           return finished;
         }))
     {
-      fprintf(stderr, "Error: the threads did not submit their tasks in time (deadlock ?)\n");
+      ::std::fprintf(stderr, "Error: the threads did not submit their tasks in time (deadlock ?)\n");
       ::std::abort();
     }
   });
