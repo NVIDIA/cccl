@@ -120,6 +120,8 @@ function Get-CudaVersion {
     }
     # See Get-CudaMajor.
     if ($env:CCCL_CUDA_VERSION -match '^\d+\.\d+$') { return $env:CCCL_CUDA_VERSION }
+    # On the CI runner, outside a container: the job's version, from the job action.
+    if ($env:JOB_CUDA -match '^\d+\.\d+$') { return $env:JOB_CUDA }
     return '13.0'
 }
 

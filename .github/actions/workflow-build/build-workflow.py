@@ -593,7 +593,19 @@ def get_job_extensions(matrix_job, job_type):
     return [ext for ext in JOB_EXTENSION_MAPPING if ext in extensions]
 
 
+def needs_devcontainer(matrix_job, job_type):
+    # 'sysctk' tests the CUDA Toolkit of the devcontainer.
+    return (
+        get_job_type_info(job_type).get("needs_devcontainer", True)
+        or matrix_job.get("py_ctk_mode") == "sysctk"
+    )
+
+
 def generate_dispatch_job_image(matrix_job, job_type):
+    # Windows only: its image takes 12 minutes to pull, the Linux image one minute.
+    if is_windows(matrix_job) and not needs_devcontainer(matrix_job, job_type):
+        return ""
+
     devcontainer_version = matrix_yaml["devcontainer_version"]
     image_config = get_devcontainer_image_config()
     image_repo = image_config["image"]
