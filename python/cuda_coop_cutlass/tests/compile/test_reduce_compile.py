@@ -141,6 +141,8 @@ def test_dynamic_prefix_compile(dtype, warp):
         ("thread_op", "this_thread.*supports only sum"),
         ("thread_dtype", "Float32/Int32"),
         ("thread_seed_dtype", "initial_value.*dtype"),
+        ("thread_unsigned_seed", "initial_value.*dtype"),
+        ("thread_storage", "TempStorage is supported only for block groups"),
         ("thread_valid_items", "this_thread.*valid_items"),
         ("thread_algorithm", "this_thread.*algorithm"),
         ("block_seed", "initial_value requires this_thread"),
@@ -194,6 +196,10 @@ def test_invalid_controls(case, expected):
             coop.sum(
                 coop.this_thread(), value, initial_value=cutlass.Float32(4)
             )
+        elif cutlass.const_expr(case == "thread_unsigned_seed"):
+            coop.sum(coop.this_thread(), value, initial_value=cutlass.Uint32(4))
+        elif cutlass.const_expr(case == "thread_storage"):
+            coop.sum(coop.this_thread(), value, temp_storage=coop.TempStorage())
         elif cutlass.const_expr(case == "thread_valid_items"):
             coop.sum(coop.this_thread(), value, valid_items=1)
         elif cutlass.const_expr(case == "thread_algorithm"):
@@ -273,11 +279,28 @@ def test_missing_exact_block():
         cute.compile[(GPUArch("sm_80"),)](launch, 64)
 
 
+@pytest.mark.parametrize("context", ("host_launcher", "device_operator"))
+def test_thread_sum_requires_enclosing_kernel(context):
+    @cute.jit
+    def subtotal(lhs: cutlass.Int32, rhs: cutlass.Int32) -> cutlass.Int32:
+        return coop.sum(coop.this_thread(), lhs, initial_value=rhs)
+
+    with pytest.raises(Exception, match="while tracing a CuTe kernel"):
+        if context == "host_launcher":
+            cute.compile[(GPUArch("sm_80"),)](subtotal, 1, 2)
+        else:
+            coop.compile_operator(subtotal, cutlass.Int32, arch="sm_80")
+
+
 def test_thread_sum_with_runtime_block_size():
+    @cute.jit
+    def subtotal(value: cutlass.Int32):
+        return coop.sum(coop.this_thread(), value, initial_value=value)
+
     @cute.kernel
     def kernel(memory: cute.Pointer):
         idx = cute.arch.thread_idx()[0]
-        memory[idx] = coop.sum(coop.this_thread(), idx, initial_value=idx)
+        memory[idx] = subtotal(idx)
 
     @cute.jit
     def launch(memory: cute.Pointer, threads: cutlass.Int32):

@@ -11,6 +11,7 @@ scratch. Rendered guards and session rollback are checked without a GPU launch.
 import operator
 
 import cutlass
+import numpy as np
 import pytest
 
 from cuda.coop.cutlass._compiler import _rendering, _state
@@ -235,7 +236,33 @@ def test_runtime_count_guard():
     )
 
 
-def test_failed_ffi_restores_session(monkeypatch):
+@pytest.mark.parametrize(
+    "value, seed, expected_type",
+    [(1.5, 2, cutlass.Float32), (1, np.int32(-3), cutlass.Int32)],
+)
+def test_thread_sum_seed_operand(monkeypatch, value, seed, expected_type):
+    """Different scalar seeds reuse the same CUB wrapper."""
+    monkeypatch.setattr(_reduce, "current_kernel_launch_facts", lambda: None)
+    monkeypatch.setattr(_state, "snapshot_active_session_state", lambda: None)
+    requests = []
+    monkeypatch.setattr(_state, "register_request", requests.append)
+    monkeypatch.setattr(_reduce, "ffi", lambda **kwargs: lambda *args: args[-1])
+
+    for prefix in (seed, -seed):
+        result = _reduce.provider_thread_sum(value, initial_value=prefix)
+        assert type(result) is expected_type
+        assert result.value == prefix
+
+    assert requests[0] == requests[1]
+    source = _rendering.render_bundle_source([requests[0]])
+    assert (
+        "::cub::ThreadReduce(items, ::cuda::std::plus<>{}, initial_value)"
+        in source
+    )
+
+
+@pytest.mark.parametrize("thread_sum", (False, True))
+def test_failed_ffi_restores_session(monkeypatch, thread_sum):
     """Restore the saved session when reduction FFI emission fails.
 
     The provider request is already registered when FFI raises. Restoring the
@@ -262,10 +289,16 @@ def test_failed_ffi_restores_session(monkeypatch):
     )
     monkeypatch.setattr(_reduce, "ffi", fail_ffi)
     with pytest.raises(RuntimeError, match="reduction FFI failed"):
-        _reduce.provider_reduce(
-            group=this_block(),
-            launch=LaunchFacts(exact_block_dim=(64, 1, 1)),
-            value=3,
-        )
+        if thread_sum:
+            monkeypatch.setattr(
+                _reduce, "current_kernel_launch_facts", lambda: None
+            )
+            _reduce.provider_thread_sum(3, initial_value=2)
+        else:
+            _reduce.provider_reduce(
+                group=this_block(),
+                launch=LaunchFacts(exact_block_dim=(64, 1, 1)),
+                value=3,
+            )
     assert len(registered) == 1
     assert restored == [snapshot]

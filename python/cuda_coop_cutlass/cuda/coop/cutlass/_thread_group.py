@@ -21,16 +21,17 @@ three:
 
 .. figure:: visualizations/concept-thread-groups.svg
    :alt: Five boxes from grid to thread, each named by its this_ function,
-         with block and warp filled. Below them, one block of 128 threads
-         is drawn as one group, as four warps, and as sixteen groups of
-         eight lanes. A dot marks rank 0 of each group.
+         with block, warp and thread highlighted for sums. The three rows
+         show 128 threads as one block, four warps or sixteen groups of
+         eight lanes. A dot marks the thread that holds each group sum.
    :width: 100%
 
-   The three groups of the kernel above, on its block of 128 threads.
+   The kernel above uses three ways to group 128 threads. A sum over
+   ``this_thread()`` returns one result per calling thread.
 
-The group selects the CUB class that runs. The primitives in the first five
-rows take a block or a warp, ``reduce_batched`` takes a warp only, and the
-rest take a block only:
+For an individual thread, ``sum`` and ``reduce`` with addition call
+:cpp:func:`cub::ThreadReduce`. For blocks and warps, the group selects
+the CUB class shown in the table.
 
 .. list-table::
    :header-rows: 1
@@ -104,8 +105,7 @@ These rules hold for block and warp primitives:
 
 ``this_thread()``, ``this_cluster()`` and ``this_grid()`` name the other
 levels of a launch, and ``this_block().group_by(n)`` names ``n`` whole warps.
-Pass ``this_thread()`` to :func:`~cuda.coop.cutlass.sum` to add the items
-one thread holds. All groups answer queries that tell a thread where it is.
+All groups answer queries that tell a thread where it is.
 Here a block, a warp and a group of lanes answer them:
 
 `Full example and test on GitHub

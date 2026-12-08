@@ -151,7 +151,7 @@ def test_sum_types(dtype, items_per_thread):
 
 
 @pytest.mark.parametrize("dtype", (np.int32, np.float32))
-@pytest.mark.parametrize("width", (1, 4))
+@pytest.mark.parametrize("width", (1, 4, 8))
 def test_thread_sum_in_partial_warp(dtype, width):
     """Each active thread reduces its own fragment and runtime seed."""
 
@@ -653,7 +653,7 @@ def test_partial_warp_sum_traps_nonmembers():
 
 @pytest.mark.parametrize("algorithm", (None, "raking"))
 def test_final_cubin(tmp_path, algorithm):
-    """Check inlining and shared-memory accesses for block reductions.
+    """Check inlining of a thread sum followed by a block reduction.
 
     First verify the root's sum, then reject residual provider symbols or CALL
     instructions in the retained cubin. Both algorithms communicate across
@@ -673,9 +673,10 @@ def test_final_cubin(tmp_path, algorithm):
         thread = cute.arch.thread_idx()[0]
         inputs = cute.make_tensor(source, cute.make_layout(_THREADS))
         outputs = cute.make_tensor(observed, cute.make_layout(1))
-        result = coop.sum(
-            coop.this_block(), inputs[thread], algorithm=algorithm
+        subtotal = coop.sum(
+            coop.this_thread(), inputs[thread], initial_value=thread
         )
+        result = coop.sum(coop.this_block(), subtotal, algorithm=algorithm)
         if thread == 0:
             outputs[0] = result
 
@@ -690,7 +691,7 @@ def test_final_cubin(tmp_path, algorithm):
             launch, src, out
         )
         compiled(src, out)
-    assert observed[0] == source.sum(dtype=np.int32)
+    assert observed[0] == source.sum(dtype=np.int32) + sum(range(_THREADS))
     cubins = list(tmp_path.rglob("*.cubin"))
     assert cubins
     for cubin in cubins:

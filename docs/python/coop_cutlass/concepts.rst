@@ -75,12 +75,13 @@ of eight lanes. A lane is one thread of a warp.
 
 .. figure:: visualizations/concept-thread-groups.svg
    :alt: Five boxes from grid to thread, each named by its this_ function,
-         with block and warp filled. Below them, one block of 128 threads
-         is drawn as one group, as four warps, and as sixteen groups of
-         eight lanes. A dot marks rank 0 of each group.
+         with block, warp and thread highlighted for sums. The three rows
+         show 128 threads as one block, four warps or sixteen groups of
+         eight lanes. A dot marks the thread that holds each group sum.
    :width: 100%
 
-   The three groups of the kernel above, on its block of 128 threads.
+   The kernel above uses three ways to group 128 threads. A sum over
+   ``this_thread()`` returns one result per calling thread.
 
 A thread's rank is its position in its group. ``rank`` returns it,
 ``count`` returns the size of the group, and ``sync`` is the group's
@@ -222,8 +223,9 @@ scan reads values in blocked order, so a kernel that loads with
 Results
 ^^^^^^^
 
-A result belongs to particular threads. ``reduce`` and ``sum`` leave their
-result in the thread with rank 0. A scan gives each thread its own part of
+With ``this_thread()``, each caller holds its own sum. For a block, a warp,
+or a group of lanes, ``reduce`` and ``sum`` leave the result in the thread
+with rank 0. A scan gives each thread its own part of
 the running result. A sort orders one group's tile, so sorting each block of
 a grid leaves the array as a whole unsorted. Each entry in the
 :doc:`API reference <api>` says where its result is defined.

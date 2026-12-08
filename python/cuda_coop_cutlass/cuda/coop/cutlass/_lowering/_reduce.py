@@ -40,6 +40,7 @@ from cutlass.base_dsl.typing import Float32, Int32, Uint32
 from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
+from .._compiler._launch import current_kernel_launch_facts
 from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
 from .._device_operator import DeviceOperator
 from .._group_reduce import _classify_valid_items
@@ -635,6 +636,8 @@ def _reduce_values(value, *, allowed, feature):
 
 def provider_thread_sum(value, *, initial_value=None):
     """Emit a register-only CUB sum with an optional per-thread seed."""
+    # Require an enclosing kernel. Its launch dimensions may remain dynamic.
+    current_kernel_launch_facts()
     value_type, values = _reduce_values(
         value, allowed=_THREAD_SUM_TYPES, feature="thread sum"
     )
