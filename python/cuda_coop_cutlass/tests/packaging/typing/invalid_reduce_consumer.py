@@ -58,3 +58,12 @@ coop.sum(
     scalar,
     temp_storage=coop.TempStorage(),
 )
+coop.sum(coop.this_thread(), np.float64(1))  # expected-error: [arg-type]
+coop.sum(coop.this_thread(), True)  # expected-error: [arg-type]
+coop.sum(
+    coop.this_thread(),
+    1,
+    initial_value=np.float32(3),  # expected-error: [arg-type]
+)
+wide = coop.ThreadData(items_per_thread=2, dtype=np.float64)
+coop.sum(coop.this_thread(), wide)  # expected-error: [arg-type]
