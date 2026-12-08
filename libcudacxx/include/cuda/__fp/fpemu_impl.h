@@ -535,7 +535,7 @@ _CCCL_HOST_DEVICE_API constexpr __fpemu_uint128& __fpemu_uint128::operator>>=(in
 // Global-scope qualifier: inside namespace cuda an
 // unqualified `max` now resolves to the fpmp2 max() template, which
 // shadows the CUDA device `::max(int, int)` builtin we want here.
-#  define _CCCL_FPEMU_MAX ::max
+#  define _CCCL_FPEMU_MAX (::max)
 #else
 #  define _CCCL_FPEMU_MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif

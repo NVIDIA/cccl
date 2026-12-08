@@ -78,17 +78,17 @@
     (_CCCL_HOST_STD_LIB(LIBSTDCXX, <, __VA_ARGS__) && !_CCCL_CUDA_COMPILER(CLANG))
 #endif // !_CCCL_DISABLE_CONFLICTING_COMPILER_BUILTINS
 
-#if _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC)
 // NVCC and NVRTC incorrectly reject the builtin if directly used in a SFINAE context. See nvbug6669680
 // GCC error: use of built-in trait in function signature; use library traits instead
 #  define _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() 1
-#else // ^^^ _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)  ^^^ / vvv other compilers vvv
+#else // ^^^ GCC, NVCC or NVRTC ^^^ / vvv other compilers vvv
 #  define _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() 0
 #endif // other compilers
 
 // nvhpc has a bug where it supports __builtin_addressof but does not mark it via _CCCL_CHECK_BUILTIN
 #if _CCCL_CHECK_BUILTIN(builtin_addressof) || _CCCL_COMPILER(GCC, >=, 7) || _CCCL_COMPILER(MSVC) \
-  || _CCCL_COMPILER(NVHPC) || _CCCL_COMPILER(NVRTC, >=, 12, 3)
+  || _CCCL_COMPILER(NVHPC) || _CCCL_CUDA_COMPILER(NVRTC, >=, 12, 3)
 #  define _CCCL_BUILTIN_ADDRESSOF(...) __builtin_addressof(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(builtin_addressof)
 
@@ -97,7 +97,7 @@
 #endif // _CCCL_HAS_BUILTIN(__builtin_assume_aligned)
 
 // NVRTC supports __builtin_constant_p in CTK 13.4, but _CCCL_HAS_BUILTIN does not detect it.
-#if _CCCL_HAS_BUILTIN(__builtin_constant_p) || _CCCL_COMPILER(GCC) || _CCCL_COMPILER(NVRTC, >=, 13, 4)
+#if _CCCL_HAS_BUILTIN(__builtin_constant_p) || _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVRTC, >=, 13, 4)
 #  define _CCCL_BUILTIN_CONSTANT_P(...) __builtin_constant_p(__VA_ARGS__)
 #endif // builtin_constant_p availability
 
@@ -125,7 +125,7 @@
 
 #if _CCCL_CHECK_BUILTIN(builtin_huge_valf) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_HUGE_VALF() __builtin_huge_valf()
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_HUGE_VALF() static_cast<float>(__INFINITY__)
 #endif // ^^^ has _CCCL_BUILTIN_HUGE_VALF ^^^
 
@@ -178,7 +178,7 @@
 
 #if _CCCL_CHECK_BUILTIN(builtin_nanf) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_NANF() __builtin_nanf("")
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_NANF() static_cast<float>(__NAN__)
 #endif // ^^^ has _CCCL_BUILTIN_NANF ^^^
 
@@ -242,7 +242,7 @@
 
 // GCC's builtin_strlen isn't reliable at constexpr time
 // NVRTC does not expose builtin_strlen
-#if !_CCCL_COMPILER(GCC) && !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_COMPILER(GCC) && !_CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_STRLEN(...) __builtin_strlen(__VA_ARGS__)
 #endif
 

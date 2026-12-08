@@ -21,10 +21,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/cuda_fp_types.h>
 #include <cuda/std/__floating_point/fp.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/is_integral.h>
+
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -38,11 +43,21 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_FDIML(...) __builtin_fdiml(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(builtin_fdim)
 
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_fdimf128)
+#  define _CCCL_BUILTIN_FDIMF128(...) __builtin_fdimf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_fdimf128)
+
 #if _CCCL_CUDA_COMPILER(CLANG) // Unresolved extern function 'fdim'
 #  undef _CCCL_BUILTIN_FDIMF
 #  undef _CCCL_BUILTIN_FDIM
 #  undef _CCCL_BUILTIN_FDIML
+#  undef _CCCL_BUILTIN_FDIMF128
 #endif // _CCCL_CUDA_COMPILER(CLANG)
+
+// nvcc doesn't implement __builtin_fdimf128 on device
+#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_FDIMF128
+#endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float fdim(float __x, float __y) noexcept
 {
@@ -91,19 +106,33 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
-#if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half fdim(__half __x, __half __y) noexcept
+#if _CCCL_HAS_FLOAT128()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 fdim(__float128 __x, __float128 __y) noexcept
 {
-  return ::__float2half(::cuda::std::fdim(::__half2float(__x), ::__half2float(__y)));
+#  ifdef _CCCL_BUILTIN_FDIMF128
+  return _CCCL_BUILTIN_FDIMF128(__x, __y);
+#  else // ^^^ _CCCL_BUILTIN_FDIMF128 ^^^ / vvv !_CCCL_BUILTIN_FDIMF128 vvv
+  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_fdim(__x, __y);))
+  // Portable fallback: x - y if x > y, otherwise NaNs propagate (and are quieted) or +0.
+  // x > y is false when either argument is NaN, so the NaN check is only needed on the second path
+  if (__x > __y)
+  {
+    return __x - __y;
+  }
+  return (::cuda::std::isnan(__x) || ::cuda::std::isnan(__y)) ? __x + __y : __float128{0};
+#  endif // ^^^ !_CCCL_BUILTIN_FDIMF128 ^^^
+}
+#endif // _CCCL_HAS_FLOAT128()
+
+#if _LIBCUDACXX_HAS_NVFP16()
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp fdim(_Tp __x, _Tp __y) noexcept
+{
+  return ::cuda::std::__nvfp16_from_float<_Tp>(
+    ::cuda::std::fdim(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 fdim(__nv_bfloat16 __x, __nv_bfloat16 __y) noexcept
-{
-  return ::__float2bfloat16(::cuda::std::fdim(::__bfloat162float(__x), ::__bfloat162float(__y)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_integral_v<_Tp>)

@@ -76,7 +76,7 @@ struct ComparableSentinel
 
 struct ComparableView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ComparableView(int (&b)[N])
       : IntBufferView(b)

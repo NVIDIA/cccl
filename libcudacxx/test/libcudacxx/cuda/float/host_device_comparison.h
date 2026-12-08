@@ -15,6 +15,8 @@
 #include <cassert>
 #include <cstdio>
 
+#include "cuda_fp_types.h"
+
 #define CUDA_SAFE_CALL(...)                                                           \
   do                                                                                  \
   {                                                                                   \

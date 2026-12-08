@@ -40,9 +40,9 @@ TEST_FUNC void test(T expected)
 
 int main(int, char**)
 {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<wchar_t>(WCHAR_MIN);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   test<bool>(false);
   test<char>(CHAR_MIN);
   test<signed char>(SCHAR_MIN);
