@@ -12,8 +12,9 @@ inputs:
     description: "Additional environmental parameters for the command."
     required: false
   image:
-    description: "The Docker image to use."
-    required: true
+    description: "The Docker image to use. Empty: the job runs on the runner."
+    required: false
+    default: ''
   runner:
     description: "The GitHub Actions runner name."
     required: true
@@ -91,7 +92,7 @@ runs:
         echo "::endgroup::"
 
     - name: Get AWS credentials for sccache bucket
-      if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+      if: ${{ inputs.image != '' && contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
       uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b  # v6
       with:
         role-to-assume: arn:aws:iam::279114543810:role/gha-oidc-NVIDIA
@@ -99,6 +100,7 @@ runs:
         role-duration-seconds: 43200 # 12 hours
 
     - name: Prepare AWS credentials file for container
+      if: ${{ inputs.image != '' }}
       shell: bash --noprofile --norc -euo pipefail {0}
       env:
         AWS_ACCESS_KEY_ID: "${{ env.AWS_ACCESS_KEY_ID }}"
@@ -165,14 +167,41 @@ runs:
         echo "MOUNT_REPO=C:/${{ github.event.repository.name }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
     - name: Fetch ${{ inputs.image }}
+      if: ${{ inputs.image != '' }}
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
         echo "::group::Pulling Docker image ${{ inputs.image }}"
         docker pull ${{ inputs.image }}
         echo "::endgroup::"
 
+    # The jobs without an image are the Python tests (ci/matrix.yaml: windows_on_runner). The wheel
+    # they test comes through the stock action, because the runner may have no `gh`.
+    - name: Download workflow definition
+      if: ${{ inputs.image == '' }}
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+      with:
+        name: ${{ env.WORKFLOW_ARTIFACT }}
+        path: ${{ env.WORKFLOW_DIR_WIN }}
+
+    - name: Get wheel artifact name
+      if: ${{ inputs.image == '' }}
+      id: wheel
+      shell: bash --noprofile --norc -euo pipefail {0}
+      working-directory: ${{ github.event.repository.name }}
+      run: |
+        name="$(ci/util/workflow/get_wheel_artifact_name.sh)"
+        echo "name=$name" >> "$GITHUB_OUTPUT"
+
+    - name: Download wheel
+      if: ${{ inputs.image == '' }}
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+      with:
+        name: ${{ steps.wheel.outputs.name }}
+        path: ${{ github.event.repository.name }}
+
     - name: Run command
       id: run
+      if: ${{ inputs.image != '' }}
       shell: bash --noprofile --norc -euo pipefail {0}
       env:
         GH_TOKEN: ${{ github.token }}
@@ -264,8 +293,34 @@ runs:
 
         exit "$docker_exit"
 
+    - name: Run command on the runner
+      id: run-on-runner
+      if: ${{ inputs.image == '' }}
+      shell: bash --noprofile --norc -euo pipefail {0}
+      working-directory: ${{ github.event.repository.name }}
+      env:
+        COMMAND: "& ${{ inputs.command }}"
+        CCCL_CUDA_VERSION: ${{ inputs.cuda }}
+        # The runner stands in for the minimal container: the payload runs here, and checks
+        # that the runner has no compiler and no CUDA Toolkit (Assert-MinimalEnvironment).
+        CCCL_MINIMAL_CONTAINER: '0'
+        CCCL_INSIDE_MINIMAL_CONTAINER: '1'
+      run: |
+        while IFS= read -r var; do export "$var"; done < <(jq -r '.[]' <<< "${JOB_ENVIRONMENT:-[]}")
+
+        exit_code=0
+        echo "::group::>>>>> Executing command: $COMMAND <<<<<"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command 'Invoke-Expression $env:COMMAND; exit $LASTEXITCODE' || exit_code=$?
+        echo "::endgroup::"
+        echo "Command finished with exit code $exit_code"
+
+        ci/upload_job_result_artifacts.sh "$JOB_ID" "$exit_code"
+        printf 'ARTIFACTS=%s\n' "$(ci/util/artifacts/upload/print_matrix.sh)" >> "$GITHUB_OUTPUT"
+
+        exit "$exit_code"
+
     - name: Upload job artifacts
-      if: ${{ always() && steps.run.outputs.ARTIFACTS != '' && fromJson(steps.run.outputs.ARTIFACTS)[0] != null }}
+      if: ${{ always() && (steps.run.outputs.ARTIFACTS || steps.run-on-runner.outputs.ARTIFACTS) != '' && fromJson(steps.run.outputs.ARTIFACTS || steps.run-on-runner.outputs.ARTIFACTS)[0] != null }}
       uses: ./.github/actions/upload-artifacts
       with:
-        artifacts: ${{ steps.run.outputs.ARTIFACTS }}
+        artifacts: ${{ steps.run.outputs.ARTIFACTS || steps.run-on-runner.outputs.ARTIFACTS }}

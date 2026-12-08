@@ -594,6 +594,14 @@ def get_job_extensions(matrix_job, job_type):
 
 
 def generate_dispatch_job_image(matrix_job, job_type):
+    # No image: the job runs on the runner. 'sysctk' tests the image's CUDA Toolkit.
+    if (
+        is_windows(matrix_job)
+        and get_job_type_info(job_type).get("windows_on_runner")
+        and matrix_job.get("py_ctk_mode") != "sysctk"
+    ):
+        return ""
+
     devcontainer_version = matrix_yaml["devcontainer_version"]
     image_config = get_devcontainer_image_config()
     image_repo = image_config["image"]

@@ -188,7 +188,9 @@ function Get-CudaCcclWheel {
     Param()
 
     $repoRoot = Get-RepoRoot
-    if ($env:GITHUB_ACTIONS) {
+    $wheelhouse = Join-Path $repoRoot 'wheelhouse'
+    # A job that runs on the runner has its wheel already (workflow-run-job-windows).
+    if ($env:GITHUB_ACTIONS -and -not (Test-Path $wheelhouse)) {
         Push-Location $repoRoot
         try {
             $wheelArtifactName = (& bash -lc "ci/util/workflow/get_wheel_artifact_name.sh").Trim()
@@ -201,7 +203,6 @@ function Get-CudaCcclWheel {
         finally { Pop-Location }
     }
 
-    $wheelhouse = Join-Path $repoRoot 'wheelhouse'
     $wheelPath = Get-OnePathMatch -Path $wheelhouse -Pattern '^cuda_cccl-.*\.whl' -File
     return $wheelPath
 }
@@ -319,7 +320,8 @@ function Assert-MinimalEnvironment {
     if ($env:CCCL_INSIDE_MINIMAL_CONTAINER -ne '1') { return }
 
     $found = @()
-    foreach ($tool in @('cl.exe', 'link.exe', 'nvcc.exe')) {
+    # Not link.exe: Git for Windows has one of its own, and MSVC's comes with cl.exe.
+    foreach ($tool in @('cl.exe', 'nvcc.exe')) {
         $cmd = Get-Command $tool -ErrorAction SilentlyContinue
         if ($cmd) { $found += "$tool ($($cmd.Source))" }
     }
