@@ -526,6 +526,9 @@ class CXXCompiler(object):
             # not support, before it diagnoses an unknown warning option, and the flag would wrongly be reported as
             # supported.
             self.source_lang = "c++"
+            # CUDA-only driver arguments such as --cuda-gpu-arch are unused when compiling C++. With -Werror, the driver
+            # rejects them before the frontend can diagnose the unknown warning option.
+            flags += ["-Wno-unused-command-line-argument"]
         cmd = self.compileCmd("-", os.devnull, flags)
         self.source_lang = old_source_lang
         self.useWarnings(old_use_warnings)
