@@ -53,29 +53,29 @@ struct __atomic_word;
 template <>
 struct __atomic_word<1>
 {
-  using __type = ::cuda::std::uint8_t;
+  using __type _CCCL_NODEBUG = ::cuda::std::uint8_t;
 };
 
 template <>
 struct __atomic_word<2>
 {
-  using __type = ::cuda::std::uint16_t;
+  using __type _CCCL_NODEBUG = ::cuda::std::uint16_t;
 };
 
 template <>
 struct __atomic_word<4>
 {
-  using __type = unsigned int;
+  using __type _CCCL_NODEBUG = unsigned int;
 };
 
 template <>
 struct __atomic_word<8>
 {
-  using __type = unsigned long long;
+  using __type _CCCL_NODEBUG = unsigned long long;
 };
 
 template <class _Tp>
-using __atomic_word_t = typename __atomic_word<sizeof(_Tp)>::__type;
+using __atomic_word_t _CCCL_NODEBUG = typename __atomic_word<sizeof(_Tp)>::__type;
 
 template <class _Tp>
 _CCCL_DEVICE_API constexpr void __validate_atomic_type() noexcept
@@ -119,8 +119,8 @@ template <class _Tp>
 {
   __validate_atomic_type<_Tp>();
 
-  using __word_type        = __atomic_word_t<_Tp>;
-  const __word_type __bits = *reinterpret_cast<const volatile __word_type*>(__address);
+  using __word_type _CCCL_NODEBUG = __atomic_word_t<_Tp>;
+  const __word_type __bits        = *reinterpret_cast<const volatile __word_type*>(__address);
   return ::cuda::std::bit_cast<_Tp>(__bits);
 }
 
@@ -129,7 +129,7 @@ _CCCL_DEVICE_API void __atomic_store(_Tp* __address, _Tp __value) noexcept
 {
   __validate_atomic_type<_Tp>();
 
-  using __word_type                                   = __atomic_word_t<_Tp>;
+  using __word_type _CCCL_NODEBUG                     = __atomic_word_t<_Tp>;
   *reinterpret_cast<volatile __word_type*>(__address) = ::cuda::std::bit_cast<__word_type>(__value);
 }
 
@@ -138,9 +138,9 @@ template <::cuda::thread_scope _Scope, class _Tp>
 {
   __validate_atomic_type<_Tp>();
 
-  using __word_type           = __atomic_word_t<_Tp>;
-  const __word_type __compare = ::cuda::std::bit_cast<__word_type>(__expected);
-  const __word_type __value   = ::cuda::std::bit_cast<__word_type>(__desired);
+  using __word_type _CCCL_NODEBUG = __atomic_word_t<_Tp>;
+  const __word_type __compare     = ::cuda::std::bit_cast<__word_type>(__expected);
+  const __word_type __value       = ::cuda::std::bit_cast<__word_type>(__desired);
 
   if constexpr (sizeof(_Tp) <= 2)
   {
@@ -189,9 +189,9 @@ template <::cuda::thread_scope _Scope, class _Tp>
                 "cuCO atomic add requires a non-bool integral type");
   static_assert(sizeof(_Tp) == 4 || sizeof(_Tp) == 8, "cuCO atomic add requires a 4 or 8 byte type");
 
-  using __word_type          = __atomic_word_t<_Tp>;
-  auto* const __word_address = reinterpret_cast<__word_type*>(__address);
-  const auto __addend        = static_cast<__word_type>(__value);
+  using __word_type _CCCL_NODEBUG = __atomic_word_t<_Tp>;
+  auto* const __word_address      = reinterpret_cast<__word_type*>(__address);
+  const auto __addend             = static_cast<__word_type>(__value);
   if constexpr (_Scope == ::cuda::thread_scope_thread)
   {
     const auto __old = *__word_address;
@@ -220,7 +220,7 @@ template <::cuda::thread_scope _Scope, class _Tp>
                 "cuCO atomic max requires a non-bool integral type");
   static_assert(sizeof(_Tp) == 4 || sizeof(_Tp) == 8, "cuCO atomic max requires a 4 or 8 byte type");
 
-  using __native_type =
+  using __native_type _CCCL_NODEBUG =
     ::cuda::std::conditional_t<::cuda::std::is_signed_v<_Tp>,
                                ::cuda::std::conditional_t<sizeof(_Tp) == 4, int, long long>,
                                __atomic_word_t<_Tp>>;

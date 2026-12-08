@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -118,12 +119,14 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     }
 #  endif // _CCCL_HAS_LONG_DOUBLE()
 #endif // _CCCL_BUILTIN_FABSF
+    // The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+    // has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
     if constexpr (is_same_v<_Tp, __half>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return ::__habs(__x);
+        return __habs(__x);
       }
     }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -132,7 +135,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return ::__habs(__x);
+        return __habs(__x);
       }
     }
 #endif // _LIBCUDACXX_HAS_NVBF16()

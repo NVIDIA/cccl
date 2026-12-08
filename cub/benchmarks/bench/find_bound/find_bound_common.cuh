@@ -8,7 +8,10 @@
 //! (Elements pow2 16..28 step 4, int8..int64, NeedlesRatio {1, 25, 50}).
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
+
+#include <cuda/__cccl_config>
 
 #include <cstddef>
 
