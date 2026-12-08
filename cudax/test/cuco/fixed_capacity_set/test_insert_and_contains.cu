@@ -601,7 +601,7 @@ C2H_TEST("fixed_capacity_set find supports a key without a default constructor",
   constexpr int num_queries = 100;
   constexpr key_type sentinel{-1};
   test_context context;
-  set_type set{context.stream, context.mr, cuda::std::size_t{num_queries}, cudax::cuco::empty_key{sentinel}};
+  const set_type set{context.stream, context.mr, cuda::std::size_t{num_queries}, cudax::cuco::empty_key{sentinel}};
   const auto indices = cuda::counting_iterator<int>{0};
   const auto first   = cuda::transform_iterator{indices, make_no_default_ctor_key{}};
   auto found         = cuda::make_buffer<key_type>(context.stream, context.mr, 2 * num_queries, cuda::no_init);
