@@ -8,6 +8,7 @@
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
+#include <cuda/std/algorithm>
 #include <cuda/std/atomic>
 #include <cuda/std/bit>
 #include <cuda/std/cstdint>
@@ -224,6 +225,7 @@ C2H_TEST("fixed_capacity_set external storage ref", "[container][ref]", key_type
   REQUIRE(ref.begin() == slots.data());
   REQUIRE(ref.end() == slots.data() + capacity);
   REQUIRE(ref.empty_key_sentinel() == sentinel);
+  REQUIRE(ref.erased_key_sentinel() == sentinel);
 
   cuda::launch(context.stream,
                cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<cg_size>()),
@@ -251,6 +253,131 @@ C2H_TEST("fixed_capacity_set CUDA-trivially-copyable key", "[container][ref]", c
                ref,
                results.data());
   REQUIRE(context.all_equal(results.data(), 1, 1));
+}
+
+// Erases each key of a full set in turn. Every probe starts at the first slot, so the erased slot
+// precedes the keys stored behind it, and only that slot can take an insertion.
+struct exercise_erase
+{
+  template <class Ref>
+  _CCCL_DEVICE_API void operator()(Ref ref, int* results) const
+  {
+    using key_type     = typename Ref::key_type;
+    const auto group   = cooperative_groups::tiled_partition<Ref::cg_size>(cooperative_groups::this_thread_block());
+    const int capacity = static_cast<int>(ref.capacity());
+    bool success       = true;
+    for (int i = 0; i < capacity; ++i)
+    {
+      success = ref.insert(group, make_ref_key<key_type>(i)) && success;
+    }
+    success = !ref.erase(group, make_ref_key<key_type>(capacity)) && success;
+
+    for (int i = 0; i < capacity; ++i)
+    {
+      const auto key = make_ref_key<key_type>(i);
+      // Odd keys also exercise the cooperative erase overload when cg_size is one, and are inserted
+      // again by insert; even keys are inserted again by insert_and_find.
+      const bool use_group = i % 2 != 0;
+      bool erased;
+      if constexpr (Ref::cg_size == 1)
+      {
+        erased = use_group ? ref.erase(group, key) : ref.erase(key);
+      }
+      else
+      {
+        erased = ref.erase(group, key);
+      }
+      success = erased && success;
+      success = !ref.contains(group, key) && success;
+      success = !ref.erase(group, key) && success;
+
+      // A key stored behind the erased slot is found there instead of being inserted again.
+      const auto stored = make_ref_key<key_type>((i + 1) % capacity);
+      success           = ref.contains(group, stored) && success;
+      success           = count_for_each<true>(ref, group, stored) == 1 && success;
+      success           = !ref.insert(group, stored) && success;
+      success           = found_stored_key(ref, ref.insert_and_find(group, stored), stored, false) && success;
+      if constexpr (Ref::cg_size == 1)
+      {
+        success = count_for_each<false>(ref, group, stored) == 1 && success;
+        success = !ref.insert(stored) && success;
+        success = found_stored_key(ref, ref.insert_and_find(stored), stored, false) && success;
+      }
+
+      const bool inserted =
+        use_group ? ref.insert(group, key) : found_stored_key(ref, ref.insert_and_find(group, key), key, true);
+      success = inserted && success;
+      success = ref.contains(group, key) && success;
+      group.sync();
+    }
+
+    // Leave every other key erased, so the keys still stored are behind erased slots.
+    for (int i = 0; i < capacity; i += 2)
+    {
+      success = ref.erase(group, make_ref_key<key_type>(i)) && success;
+    }
+
+    if (group.thread_rank() == 0)
+    {
+      results[0] = static_cast<int>(success);
+    }
+  }
+};
+
+// Inserts every key from each cooperative group of the block, starting at a different key per group.
+struct insert_all_keys
+{
+  template <class Ref>
+  _CCCL_DEVICE_API void operator()(Ref ref) const
+  {
+    using key_type     = typename Ref::key_type;
+    const auto block   = cooperative_groups::this_thread_block();
+    const auto group   = cooperative_groups::tiled_partition<Ref::cg_size>(block);
+    const int capacity = static_cast<int>(ref.capacity());
+    const int offset   = static_cast<int>(block.thread_rank()) / Ref::cg_size;
+    for (int i = 0; i < capacity; ++i)
+    {
+      ref.insert(group, make_ref_key<key_type>((i + offset) % capacity));
+    }
+  }
+};
+
+// Keys of at least four bytes need no padded storage.
+using word_key_types = c2h::type_list<cuda::std::int32_t, cuda::std::int64_t>;
+
+C2H_TEST("fixed_capacity_set_ref erase", "[container][ref][erase]", word_key_types, cg_sizes, scopes)
+{
+  using key_type                         = c2h::get<0, TestType>;
+  [[maybe_unused]] constexpr int cg_size = c2h::get<1, TestType>::value;
+  [[maybe_unused]] constexpr auto scope  = c2h::get<2, TestType>::value;
+  using probing_type                     = cudax::cuco::linear_probing<cg_size, constant_hash>;
+  using ref_type = cudax::cuco::fixed_capacity_set_ref<key_type, scope, cuda::std::equal_to<key_type>, probing_type, 1>;
+  constexpr auto capacity = cudax::cuco::make_valid_capacity<probing_type, 1>(17);
+
+  test_context context;
+  const auto empty  = static_cast<key_type>(-1);
+  const auto erased = static_cast<key_type>(-2);
+  auto slots        = cuda::make_buffer<key_type>(context.stream, context.mr, capacity, empty);
+  auto results      = cuda::make_buffer<int>(context.stream, context.mr, 1, 0);
+  const ref_type ref{
+    cudax::cuco::empty_key{empty}, cudax::cuco::erased_key{erased}, {}, probing_type{}, {slots.data(), capacity}};
+  REQUIRE(ref.erased_key_sentinel() == erased);
+  REQUIRE(ref.rebind_key_eq(cuda::std::equal_to<key_type>{}).erased_key_sentinel() == erased);
+  REQUIRE(ref.rebind_hash_function(constant_hash{}).erased_key_sentinel() == erased);
+
+  cuda::launch(context.stream,
+               cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<cg_size>()),
+               exercise_erase{},
+               ref,
+               results.data());
+  REQUIRE(context.all_equal(results.data(), 1, 1));
+
+  // Repeated keys compete for the erased slots while the keys stored behind those slots are
+  // inserted again: every key ends up stored once.
+  cuda::launch(context.stream, cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<256>()), insert_all_keys{}, ref);
+  cuda::std::sort(context.policy(), slots.data(), slots.data() + capacity);
+  REQUIRE(
+    cuda::std::equal(context.policy(), slots.data(), slots.data() + capacity, cuda::counting_iterator<key_type>{0}));
 }
 
 struct offset_hash

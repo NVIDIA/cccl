@@ -5,6 +5,7 @@
 #define CUDAX_TEST_CUCO_FIXED_CAPACITY_SET_TEST_COMMON_CUH
 
 #include <cuda/devices>
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
@@ -105,6 +106,56 @@ struct make_heterogeneous_key
   [[nodiscard]] _CCCL_HOST_DEVICE_API Key operator()(int i) const noexcept
   {
     return Key{(2 * i) + offset};
+  }
+};
+
+// Input `i` finds the stored key `key_scale * i` when `i < num_stored`, and the sentinel otherwise.
+// It reports an insertion only when `num_existing <= i < num_stored`.
+template <class Key>
+struct matches_insert_and_find
+{
+  const Key* found{};
+  const int* inserted{};
+  int num_existing{};
+  int num_stored{};
+  Key sentinel{};
+  int key_scale = 1;
+
+  [[nodiscard]] _CCCL_DEVICE_API bool operator()(int i) const noexcept
+  {
+    const bool stored      = i < num_stored;
+    const Key expected_key = stored ? static_cast<Key>(key_scale * i) : sentinel;
+    return found[i] == expected_key && inserted[i] == static_cast<int>(i >= num_existing && stored);
+  }
+};
+
+struct hashed_key
+{
+  cuda::std::uint32_t hash;
+  cuda::std::int32_t value;
+};
+
+struct stored_hash
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(hashed_key key) const noexcept
+  {
+    return key.hash;
+  }
+};
+
+struct distinct_keys
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API bool operator()(hashed_key, hashed_key) const noexcept
+  {
+    return false;
+  }
+};
+
+struct make_hashed_key
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API hashed_key operator()(cuda::std::int32_t value) const noexcept
+  {
+    return {static_cast<cuda::std::uint32_t>(cuda::hash<cuda::std::int32_t>{}(value)), value};
   }
 };
 

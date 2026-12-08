@@ -17,6 +17,10 @@ cudax_add_catch2_test(test_target cuco.fixed_capacity_set.contains_if ${cudax_ta
   test_contains_if.cu
 )
 
+cudax_add_catch2_test(test_target cuco.fixed_capacity_set.erase ${cudax_target}
+  test_erase.cu
+)
+
 cudax_add_catch2_test(test_target cuco.fixed_capacity_set.retrieve_all ${cudax_target}
   test_retrieve_all.cu
 )
