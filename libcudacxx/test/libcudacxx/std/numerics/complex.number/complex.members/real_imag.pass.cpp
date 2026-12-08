@@ -100,11 +100,11 @@ int main(int, char**)
   test_volatile<float>();
   test_volatile<double>();
 #if _LIBCUDACXX_HAS_NVFP16()
-  // test_volatile<__half>();
-#endif
+  test_volatile<__half>();
+#endif // _LIBCUDACXX_HAS_NVFP16()
 #if _LIBCUDACXX_HAS_NVBF16()
-  // test_volatile<__nv_bfloat16>();
-#endif
+  test_volatile<__nv_bfloat16>();
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
   return 0;
 }

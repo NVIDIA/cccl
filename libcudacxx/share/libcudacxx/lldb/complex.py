@@ -29,9 +29,9 @@ def _raw_child(value: lldb.SBValue, name: str) -> lldb.SBValue:
 def decode_packed_halves(
     x_bits: int, y_bits: int, type_name: str
 ) -> tuple[float, float]:
-    """Decode both 16-bit patterns of a packed complex into a pair of floats.
+    """Decode the 16-bit patterns of both parts of a complex into a pair of floats.
 
-    A packed complex stores its parts as CUDA 16-bit floating-point types whose
+    The parts of such a complex are CUDA 16-bit floating-point types whose
     only member is the raw bit pattern, so the debugger would otherwise show an
     integer. Every __half and __nv_bfloat16 value is exactly representable as a
     32-bit float: a __half is IEEE binary16, and a __nv_bfloat16 is the upper
@@ -43,7 +43,7 @@ def decode_packed_halves(
 
 
 def _as_floats(real: lldb.SBValue, imag: lldb.SBValue) -> list[lldb.SBValue]:
-    """Return the packed parts as float children, or unchanged."""
+    """Return 16-bit parts as float children, and other parts unchanged."""
     raw_real = _raw_child(real, _PACKED_BITS_FIELD)
     raw_imag = _raw_child(imag, _PACKED_BITS_FIELD)
     if not raw_real.IsValid() or not raw_imag.IsValid():
@@ -87,16 +87,13 @@ class ComplexSyntheticProvider:
             or ""
         )
         self.parts: list[lldb.SBValue] = []
-        real = _raw_child(self.value, "__re_")
-        imag = _raw_child(self.value, "__im_")
-        if real.IsValid() and imag.IsValid():
-            self.parts = [real.Clone("real"), imag.Clone("imag")]
-            return True
-        packed = _raw_child(self.value, "__repr_")
-        if not packed.IsValid():
-            return False
-        real = _raw_child(packed, "x")
-        imag = _raw_child(packed, "y")
+        # cuda::std::complex keeps its parts in a struct, cuda::complex holds
+        # them directly.
+        holder = _raw_child(self.value, "__parts_")
+        if not holder.IsValid():
+            holder = self.value
+        real = _raw_child(holder, "__re_")
+        imag = _raw_child(holder, "__im_")
         if not real.IsValid() or not imag.IsValid():
             return False
         self.parts = _as_floats(real, imag)

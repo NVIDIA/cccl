@@ -22,9 +22,9 @@ _PACKED_BITS_FIELD = "__x"
 def decode_packed_halves(
     x_bits: int, y_bits: int, type_name: str
 ) -> tuple[float, float]:
-    """Decode both 16-bit patterns of a packed complex into a pair of floats.
+    """Decode the 16-bit patterns of both parts of a complex into a pair of floats.
 
-    A packed complex stores its parts as CUDA 16-bit floating-point types whose
+    The parts of such a complex are CUDA 16-bit floating-point types whose
     only member is the raw bit pattern, so the debugger would otherwise show an
     integer. Every __half and __nv_bfloat16 value is exactly representable as a
     32-bit float: a __half is IEEE binary16, and a __nv_bfloat16 is the upper
@@ -36,9 +36,9 @@ def decode_packed_halves(
 
 
 def _packed_bits(part: gdb.Value) -> int | None:
-    """Return the raw bit pattern of a packed part, or None if it has none."""
+    """Return the raw bit pattern of a 16-bit part, or None if it has none."""
     part_type = cccl_common.canonical_type(part.type)
-    # A packed part is a class type, but fields() raises on anything scalar.
+    # A 16-bit part is a class type, but fields() raises on anything scalar.
     if part_type.code not in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
         return None
     if not any(field.name == _PACKED_BITS_FIELD for field in part_type.fields()):
@@ -46,19 +46,20 @@ def _packed_bits(part: gdb.Value) -> int | None:
     return int(part[_PACKED_BITS_FIELD])
 
 
-def _packed_parts(packed: gdb.Value) -> tuple[gdb.Value, gdb.Value]:
-    """Return the parts of a packed complex as floats, or unchanged."""
-    x = packed["x"]
-    y = packed["y"]
-    x_bits = _packed_bits(x)
-    y_bits = _packed_bits(y)
-    if x_bits is None or y_bits is None:
-        return x, y
-    real, imag = decode_packed_halves(
-        x_bits, y_bits, str(cccl_common.canonical_type(x.type))
+def _decoded_parts(real: gdb.Value, imag: gdb.Value) -> tuple[gdb.Value, gdb.Value]:
+    """Return 16-bit parts of a complex as floats, and other parts unchanged."""
+    real_bits = _packed_bits(real)
+    imag_bits = _packed_bits(imag)
+    if real_bits is None or imag_bits is None:
+        return real, imag
+    decoded_real, decoded_imag = decode_packed_halves(
+        real_bits, imag_bits, str(cccl_common.canonical_type(real.type))
     )
     float_type = gdb.lookup_type("float")
-    return gdb.Value(real).cast(float_type), gdb.Value(imag).cast(float_type)
+    return (
+        gdb.Value(decoded_real).cast(float_type),
+        gdb.Value(decoded_imag).cast(float_type),
+    )
 
 
 def _is_cuda_complex(value_type: gdb.Type) -> bool:
@@ -77,12 +78,12 @@ class ComplexPrinter:
         self.type_name = cccl_common.public_type_name(self.type)
 
     def children(self) -> Iterator[tuple[str, gdb.Value]]:
-        fields = {field.name for field in self.type.fields()}
-        if {"__re_", "__im_"} <= fields:
-            real = self.value["__re_"]
-            imag = self.value["__im_"]
-        else:
-            real, imag = _packed_parts(self.value["__repr_"])
+        holder = self.value
+        # cuda::std::complex keeps its parts in a struct, cuda::complex holds
+        # them directly.
+        if any(field.name == "__parts_" for field in self.type.fields()):
+            holder = holder["__parts_"]
+        real, imag = _decoded_parts(holder["__re_"], holder["__im_"])
         yield "real", real
         yield "imag", imag
 
