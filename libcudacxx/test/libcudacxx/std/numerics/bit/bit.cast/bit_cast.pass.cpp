@@ -31,6 +31,8 @@ _CCCL_DIAG_POP
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
+
 // cuda::std::bit_cast does not preserve padding bits, so if T has padding bits,
 // the results might not memcmp cleanly.
 template <bool HasUniqueObjectRepresentations = true, typename T>
@@ -254,9 +256,9 @@ TEST_FUNC bool tests()
         1e-20f,
         2.71828f,
         3.14159f,
-#if !TEST_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
+#if !TEST_CUDA_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
         cuda::std::nanf(""),
-#endif // !TEST_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
+#endif // !TEST_CUDA_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
         cuda::std::numeric_limits<float>::signaling_NaN(),
         cuda::std::numeric_limits<float>::quiet_NaN(),
         cuda::std::numeric_limits<float>::infinity()})
@@ -278,9 +280,9 @@ TEST_FUNC bool tests()
         1e-100,
         2.718281828459045,
         3.141592653589793238462643383279502884197169399375105820974944,
-#if !TEST_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
+#if !TEST_CUDA_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
         cuda::std::nan(""),
-#endif // !TEST_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
+#endif // !TEST_CUDA_COMPILER(NVRTC) && !TEST_CUDA_COMPILER(CLANG)
         cuda::std::numeric_limits<double>::signaling_NaN(),
         cuda::std::numeric_limits<double>::quiet_NaN(),
         cuda::std::numeric_limits<double>::infinity()})

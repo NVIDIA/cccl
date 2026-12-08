@@ -255,7 +255,7 @@ _CCCL_API void __inplace_merge(
   using difference_type              = typename iterator_traits<_BidirectionalIterator>::difference_type;
   difference_type __len1             = _IterOps<_AlgPolicy>::distance(__first, __middle);
   difference_type __len2             = _IterOps<_AlgPolicy>::distance(__middle, __last);
-  difference_type __buf_size         = ::cuda::std::min(__len1, __len2);
+  difference_type __buf_size         = (::cuda::std::min) (__len1, __len2);
   pair<value_type*, ptrdiff_t> __buf = ::cuda::std::get_temporary_buffer<value_type>(__buf_size);
   unique_ptr<value_type, __return_temporary_buffer> __unique_buf(__buf.first);
   return ::cuda::std::__inplace_merge<_AlgPolicy>(

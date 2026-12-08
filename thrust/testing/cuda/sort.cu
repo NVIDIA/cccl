@@ -23,6 +23,13 @@
 
 #include <unittest/unittest.h>
 
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _CCCL_HAS_NVFP16()
+#if _CCCL_HAS_NVBF16()
+#  include <cuda_bf16.h>
+#endif // _CCCL_HAS_NVBF16()
+
 template <typename T>
 struct my_less
 {

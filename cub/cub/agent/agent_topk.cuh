@@ -273,7 +273,7 @@ struct AgentTopK
     const OffsetT last_block_id          = (total_num_blocks - 1) % gridDim.x;
 
     OffsetT tile_base = static_cast<OffsetT>(blockIdx.x * tile_items); // NOLINT(bugprone-misplaced-widening-cast)
-    OffsetT offset    = threadIdx.x * items_per_thread + tile_base;
+    OffsetT offset    = (threadIdx.x * items_per_thread) + tile_base;
 
     for (int i_block = static_cast<int>(blockIdx.x); i_block < total_num_blocks - 1;
          i_block += static_cast<int>(gridDim.x))

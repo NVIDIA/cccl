@@ -25,6 +25,7 @@
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/traits.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -44,7 +45,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 [[nodiscard]] _CCCL_API constexpr int64_t __fp64_to_total_order_int(double __x) noexcept
 {
   const auto __x_as_int = static_cast<int64_t>(::cuda::std::__fp_get_storage(__x));
-  return __x_as_int < 0 ? __x_as_int ^ ::cuda::std::numeric_limits<int64_t>::max() : __x_as_int;
+  return __x_as_int < 0 ? __x_as_int ^ (::cuda::std::numeric_limits<int64_t>::max)() : __x_as_int;
 }
 
 // fmax (_IsMax) / fmin for fp64 with integer instructions only
