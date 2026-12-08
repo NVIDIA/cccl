@@ -1381,7 +1381,7 @@ __greenCtxStreamCreate(::CUgreenCtx __green_ctx, unsigned int __flags, int __pri
 [[nodiscard]] _CCCL_HOST_API inline ::cuda::std::size_t
 __cutensormap_size_bytes(::cuda::std::size_t __num_items, ::CUtensorMapDataType __data_type)
 {
-  constexpr auto __max_size = ::cuda::std::numeric_limits<::cuda::std::size_t>::max();
+  constexpr auto __max_size = (::cuda::std::numeric_limits<::cuda::std::size_t>::max)();
   switch (__data_type)
   {
     case ::CU_TENSOR_MAP_DATA_TYPE_UINT8:

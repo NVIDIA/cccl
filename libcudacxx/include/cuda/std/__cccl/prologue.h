@@ -22,20 +22,6 @@
 #include <cuda/std/__cccl/diagnostic.h>
 #include <cuda/std/__cccl/dialect.h>
 
-// Windows nasty macros
-
-#ifdef min
-#  pragma push_macro("min")
-#  undef min
-#  define _CCCL_POP_MACRO_min
-#endif // defined(min)
-
-#ifdef max
-#  pragma push_macro("max")
-#  undef max
-#  define _CCCL_POP_MACRO_max
-#endif // defined(max)
-
 _CCCL_DIAG_PUSH
 _CCCL_NV_DIAG_PUSH()
 

@@ -488,13 +488,13 @@ public:
     size_t total_bytes = elemsize;
     for (const size_t extent : {data_dims.x, data_dims.y, data_dims.z, data_dims.t})
     {
-      if (extent != 0 && total_bytes > ::cuda::std::numeric_limits<size_t>::max() / extent)
+      if (extent != 0 && total_bytes > (::cuda::std::numeric_limits<size_t>::max)() / extent)
       {
         _CCCL_THROW_STD(invalid_argument, "allocate_nd: extents and element size overflow the addressable byte count");
       }
       total_bytes *= extent;
     }
-    if (total_bytes > static_cast<size_t>(::cuda::std::numeric_limits<::std::ptrdiff_t>::max()))
+    if (total_bytes > static_cast<size_t>((::cuda::std::numeric_limits<::std::ptrdiff_t>::max)()))
     {
       _CCCL_THROW_STD(invalid_argument, "allocate_nd: allocation size exceeds PTRDIFF_MAX");
     }
@@ -1939,10 +1939,10 @@ _CCCL_HOST_API inline exec_place partition_tile(exec_place e_place, dim4 tile_si
     tile_id.x * tile_sizes.x, tile_id.y * tile_sizes.y, tile_id.z * tile_sizes.z, tile_id.t * tile_sizes.t);
 
   const dim4 end_coords(
-    ::cuda::std::min((tile_id.x + 1) * tile_sizes.x, g_dims.x),
-    ::cuda::std::min((tile_id.y + 1) * tile_sizes.y, g_dims.y),
-    ::cuda::std::min((tile_id.z + 1) * tile_sizes.z, g_dims.z),
-    ::cuda::std::min((tile_id.t + 1) * tile_sizes.t, g_dims.t));
+    (::cuda::std::min) ((tile_id.x + 1) * tile_sizes.x, g_dims.x),
+    (::cuda::std::min) ((tile_id.y + 1) * tile_sizes.y, g_dims.y),
+    (::cuda::std::min) ((tile_id.z + 1) * tile_sizes.z, g_dims.z),
+    (::cuda::std::min) ((tile_id.t + 1) * tile_sizes.t, g_dims.t));
 
   //    fprintf(stderr, "G DIM %d TILE SIZE %d ID %d\n", g_dims.x, tile_sizes.x, tile_id.x);
   //    fprintf(stderr, "G DIM %d TILE SIZE %d ID %d\n", g_dims.y, tile_sizes.y, tile_id.y);

@@ -49,7 +49,7 @@ __flip_negative_strides_single([[maybe_unused]] __raw_tensor<_ExtentT, _StrideT,
       {
         const auto __extent = static_cast<_StrideT>(__tensor.__extents[__i] - 1);
         __tensor.__data += __extent * __tensor.__strides[__i];
-        _CCCL_ASSERT(__tensor.__strides[__i] != ::cuda::std::numeric_limits<_StrideT>::min(),
+        _CCCL_ASSERT(__tensor.__strides[__i] != (::cuda::std::numeric_limits<_StrideT>::min)(),
                      "cudax::flip_negative_strides_single: stride is at min value");
         __tensor.__strides[__i] = -__tensor.__strides[__i];
       }

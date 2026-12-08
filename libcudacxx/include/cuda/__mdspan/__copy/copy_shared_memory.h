@@ -284,7 +284,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
     {
       const auto __block_start  = static_cast<__uextent_t>(__grid_coords[__k] * __tile_sizes[__k]);
       const auto __diff         = static_cast<__tile_extent_t>(__extents[__k] - __block_start);
-      __partial_tile_sizes[__k] = ::cuda::std::min(__tile_sizes[__k], __diff);
+      __partial_tile_sizes[__k] = (::cuda::std::min) (__tile_sizes[__k], __diff);
       __partial_tile_total *= __partial_tile_sizes[__k];
     }
 

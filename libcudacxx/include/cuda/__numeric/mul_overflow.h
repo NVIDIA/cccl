@@ -71,15 +71,15 @@ template <class _Result, class _Lhs, class _Rhs>
   // If there is a wider type available, upcast the operands and check for overflow
   if constexpr (sizeof(_Lhs) < sizeof(__cccl_uintmax_t) && sizeof(_Rhs) < sizeof(__cccl_uintmax_t))
   {
-    constexpr auto __max_nbits = ::cuda::std::max(__num_bits_v<_Lhs>, __num_bits_v<_Rhs>);
+    constexpr auto __max_nbits = (::cuda::std::max) (__num_bits_v<_Lhs>, __num_bits_v<_Rhs>);
     using _Up           = ::cuda::std::__make_nbit_int_t<2 * __max_nbits, is_signed_v<_Lhs> || is_signed_v<_Rhs>>;
     const auto __result = static_cast<_Up>(__lhs) * static_cast<_Up>(__rhs);
     return ::cuda::overflow_cast<_Result>(__result);
   }
   else if constexpr (is_signed_v<_Lhs> || is_signed_v<_Rhs>)
   {
-    constexpr auto __min = ::cuda::std::numeric_limits<_Result>::min();
-    constexpr auto __max = ::cuda::std::numeric_limits<_Result>::max();
+    constexpr auto __min = (::cuda::std::numeric_limits<_Result>::min)();
+    constexpr auto __max = (::cuda::std::numeric_limits<_Result>::max)();
 
     const auto __negative_result =
       (::cuda::std::cmp_greater_equal(__lhs, 0) != ::cuda::std::cmp_greater_equal(__rhs, 0));
