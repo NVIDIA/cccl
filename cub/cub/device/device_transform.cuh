@@ -58,7 +58,6 @@ THRUST_NAMESPACE_END
 CUB_NAMESPACE_BEGIN
 namespace detail
 {
-
 template <typename Inputs, typename TransformOp>
 inline constexpr bool __is_cuda_zip_transform = false;
 
