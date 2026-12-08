@@ -339,7 +339,8 @@ struct WarpReduceShfl
     // Convert to tail-segmented
     warp_flags >>= HeadSegmented;
     // Mask out the bits below the current thread
-    warp_flags &= ::cuda::ptx::get_sreg_lanemask_ge();
+    const auto lane_mask = ::cuda::ptx::get_sreg_lanemask_ge();
+    warp_flags &= lane_mask;
 
     // Mask of physical lanes outside the logical warp and convert to logical lanemask
     if constexpr (!is_full_warp)
@@ -348,11 +349,30 @@ struct WarpReduceShfl
     }
     // Mask in the last lane of logical warp
     warp_flags |= 1u << (LogicalWarpThreads - 1);
-    // Find the next set flag
-    const int last_lane = ::cuda::std::countr_zero(warp_flags);
-    T output            = input;
-    ShuffleReduce(output, reduction_op, last_lane);
-    return output;
+    if constexpr (is_full_warp && (is_warp_vote_any_op<ReductionOp, T> || is_warp_vote_all_op<ReductionOp, T>) )
+    {
+      // Include every lane through the nearest segment tail.
+      // The last logical lane is always a tail, so warp_flags is nonzero.
+      const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
+      const auto value_mask   = __ballot_sync(member_mask, input);
+
+      if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+      {
+        return (value_mask & segment_mask) != 0;
+      }
+      else
+      {
+        return (value_mask & segment_mask) == segment_mask;
+      }
+    }
+    else
+    {
+      // Find the next set flag
+      const int last_lane = ::cuda::std::countr_zero(warp_flags);
+      T output            = input;
+      ShuffleReduce(output, reduction_op, last_lane);
+      return output;
+    }
   }
 };
 } // namespace detail
