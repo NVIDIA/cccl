@@ -50,11 +50,12 @@ API conventions
   ``h_`` denotes *host* memory (NumPy arrays). Some scalar values must be passed as
   host arrays.
 
-* **Output semantics** — Algorithms write results into a user-provided array or iterator
-  rather than returning them. This keeps memory ownership explicit and lifetimes under
-  your control. As with any asynchronous CUDA launch, ``cuda.compute`` does not keep
-  the arrays you pass alive: keep your own references until the work submitted on the
-  stream has completed.
+* **Output arrays** — Supply an array or iterator for the output. The algorithm writes
+  the result to that array or iterator.
+
+* **Device array lifetime** — Keep each device array alive until all GPU work that uses
+  it completes. This rule also applies to device initializers and to arrays that
+  operators or iterators use.
 
 * **Operators** — Many algorithms accept an ``op`` parameter. This can be a built-in
   :class:`OpKind <cuda.compute.op.OpKind>` value or a
@@ -90,32 +91,52 @@ returns a reusable reduction object that lets you manage memory explicitly.
    # create a reducer object:
    reducer = cuda.compute.make_reduce_into(d_in=d_in, d_out=d_out, op=op, h_init=h_init)
    # get the temporary storage size by passing None for the temp_storage argument:
-   temp_storage_bytes = reducer(temp_storage=None, d_in=d_in, d_out=d_out, num_items=num_items, op=op, h_init=h_init)
+   temp_storage_bytes = reducer(
+       temp_storage=None, d_in=d_in, d_out=d_out, num_items=num_items
+   )
    # allocate the temporary storage as any array-like object
    # (e.g., CuPy array, Torch tensor):
    temp_storage = cp.empty(temp_storage_bytes, dtype=np.uint8)
    # perform the reduction:
-   reducer(temp_storage=temp_storage, d_in=d_in, d_out=d_out, num_items=num_items, op=op, h_init=h_init)
+   reducer(temp_storage=temp_storage, d_in=d_in, d_out=d_out, num_items=num_items)
 
-The object-based API splits the algorithm invocation into three phases,
+Use the same array data types and iterator kinds in all three steps.
+For example, if you create a reduction object with ``int32`` input, use ``int32``
+input in each call. The array size can change.
 
-1. Constructing an algorithm object
-2. Determining the amount of temporary memory needed by the computation
-3. Performing the computation
+.. _cuda.compute.unchanged:
 
-It is important that the type of arguments passed during construction (step 1) match
-those passed during invocation (step 2 and 3). Otherwise you may see unexpected errors
-or silent bugs.
+Reuse operators and initializers
+++++++++++++++++++++++++++++++++
 
-- Data types of arrays/iterators must match. If you pass an array of `int32` data type
-  as the `d_in=` argument during construction of a reducer object, you must pass
-  an array of dtype `int32` when invoking it. The array can be of a different size.
+The call operator (``__call__``) of some algorithm objects uses ``UNCHANGED`` as
+the default value for the ``op``, ``comp``, ``h_init``, or ``init_value`` arguments.
+Reduction and scan objects are examples. ``UNCHANGED`` tells the object to use
+the state you last set for that argument.
 
-- Bytecode instructions of functions must match. If you pass a function/lambda for
-  the operator during construction, you must pass a function with the same bytecode
-  instructions during invocation. This means you _can_ pass a different function
-  referencing different global/closures, but the operations within the functions
-  must be the same.
+If a ``make_*`` factory call sets state for an argument, the object uses that
+state when the argument is ``UNCHANGED`` on the first call to the object.
+If you supply a new value in a call to the object, later calls that omit
+the argument use that value. You can supply a new value when you get the
+temporary storage size or run the algorithm.
+
+Passing ``cuda.compute.op.UNCHANGED`` has the same effect as omitting the argument.
+
+Each ``make_*`` call for these algorithms gives you a separate object.
+When you set an argument on one object, the arguments of other objects stay the same.
+
+Use the same operator code and state layout when you supply an operator again.
+For example, you can use a different captured array with the same data type
+and number of dimensions. Create a new algorithm object to change the operator
+code or state layout.
+
+Use the same data type when you supply an initializer again. Create a new
+algorithm object to switch between a host initializer, a device initializer,
+and no initializer.
+
+If a captured array changes address or shape, pass ``op`` or ``comp`` again.
+If a device initializer changes address, pass ``init_value`` again.
+Keep the old arrays alive until the GPU finishes all work that uses them.
 
 
 .. _cuda.compute.user_defined_operators:
@@ -291,8 +312,8 @@ Each algorithm computes a cache key from:
 * **Algorithm-specific parameters** — such as initial value dtype or determinism mode
 
 Note that array *contents* or *pointers* are not part of the cache key—only
-the array's dtype. This means you can reuse a cached algorithm across different
-arrays of the same type.
+the array's dtype. Calls with different arrays of the same type can use the same
+compiled build.
 
 .. _cuda.compute.multi_gpu:
 
@@ -408,27 +429,27 @@ another machine.
    :start-after: # example-begin
    :caption: Serializing a built algorithm and reconstructing it without recompiling.
 
-The same argument-matching rules described above for the object-based API apply
-to a deserialized algorithm: the dtypes, iterator kinds, and operator you pass
-when invoking it must match those used when it was originally built.
+Use the original array data types, iterator kinds, and operator code when you
+call a deserialized object.
 
-Pass ``device_id`` to ``deserialize`` to bind the reconstructed executor directly,
-without an additional copy of host argument state:
+Pass ``device_id`` to ``deserialize`` to select a CUDA device for the object.
 
 .. code-block:: python
 
    bound_executor = cuda.compute.deserialize(blob, device_id=0)
    unbound_executor = bound_executor.clone(device_id=None)
 
-Use ``clone`` on an executor to copy mutable host-side argument state while
-sharing compiled code. Its required keyword-only argument
-``device_id`` specifies the device to which the copy is bound. Before
-invoking a bound executor, make sure its associated device is set as the current
-device.
+Use ``clone()`` to create a separate algorithm object that uses the same compiled
+code. Pass ``device_id`` by name to select the device for the copy. Set the selected
+device as the current CUDA device before each call. With ``device_id=None``,
+the object uses the current CUDA device at the time of each call.
+For ``deserialize()``, the default is ``device_id=None``.
 
-Specifying ``device_id=None`` leaves the executor unbound, and it resolves the
-current device when called. This is the default for ``deserialize`` and can
-incur additional overhead.
+On the first call to a clone or a deserialized object, supply the initializer
+if the algorithm uses one. Supply ``op`` or ``comp`` if the operator has runtime
+state, such as a captured device array. The object raises ``ValueError`` if you
+omit an argument that needs its state set. After you set the state, you can
+:ref:`reuse it on later calls <cuda.compute.unchanged>`.
 
 Blobs are versioned and self-describing, but they are not a long-term storage
 format: compatibility across ``cuda-cccl`` versions is not guaranteed, and
@@ -490,8 +511,9 @@ and contiguity); it holds no GPU memory.
 When building without a GPU you must pass ``compute_capability=`` explicitly:
 with no device to query, there is no architecture to default to. A proxy is a
 build-time placeholder only—supply the real device arrays and scalars when you
-invoke the (possibly deserialized) algorithm. Passing a proxy to a compiled
-algorithm's ``__call__`` raises ``RuntimeError``.
+invoke the (possibly deserialized) algorithm. If you use a proxy for the
+initializer, supply an actual initializer on the first call. Passing a proxy
+to a compiled algorithm's ``__call__`` raises ``RuntimeError``.
 
 .. _cuda.compute.externally_compiled_operators:
 
