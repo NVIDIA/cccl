@@ -7,6 +7,8 @@
 #include <thrust/iterator/retag.h>
 #include <thrust/uninitialized_copy.h>
 
+#include <cuda/std/utility>
+
 #include <cstddef>
 
 #include "copy_construct_test.h"
@@ -195,4 +197,72 @@ TEST_CASE("TestUninitializedCopyNNonPODHost", "[uninitialized_copy]")
   const size_t n_host   = thrust::count_if(v2.begin(), v2.end(), is_copy_constructed_on_host{});
   REQUIRE(n_device == 0u);
   REQUIRE(n_host == v2.size());
+}
+
+// https://github.com/NVIDIA/cccl/issues/723
+TEST_CASE("TestUninitializedCopyNotAssignable", "[uninitialized_copy]")
+{
+  using T = cuda::std::pair<const int, float>;
+  const thrust::host_vector<T> input{T{1, 1.5f}, T{2, 2.5f}, T{3, 3.5f}};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_copy(input.begin(), input.end(), storage.begin());
+  REQUIRE(storage.begin()[2].first == 3);
+  REQUIRE(storage.begin()[2].second == 3.5f);
+
+  UninitializedStorage<T, 3> storage_n;
+  thrust::uninitialized_copy_n(input.begin(), input.size(), storage_n.begin());
+  REQUIRE(storage_n.begin()[2].first == 3);
+  REQUIRE(storage_n.begin()[2].second == 3.5f);
+
+  const thrust::host_vector<T> copy(input);
+  REQUIRE(copy.size() == 3);
+  REQUIRE(copy[2].first == 3);
+}
+
+TEST_CASE("TestUninitializedCopyDoesNotAssign", "[uninitialized_copy]")
+{
+  using T = AssignmentTest;
+  const thrust::host_vector<T> input{T{1}, T{2}, T{3}};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_copy(input.begin(), input.end(), storage.begin());
+  for (const T& x : storage)
+  {
+    REQUIRE_FALSE(x.assigned);
+  }
+  REQUIRE(storage.begin()[2].value == 3);
+
+  UninitializedStorage<T, 3> storage_n;
+  thrust::uninitialized_copy_n(input.begin(), input.size(), storage_n.begin());
+  for (const T& x : storage_n)
+  {
+    REQUIRE_FALSE(x.assigned);
+  }
+
+  const thrust::host_vector<T> copy(input);
+  for (const T& x : copy)
+  {
+    REQUIRE_FALSE(x.assigned);
+  }
+}
+
+TEST_CASE("TestUninitializedCopyConstructsFromTheInputType", "[uninitialized_copy]")
+{
+  using T = ConstructFromIntTest;
+  const thrust::host_vector<int> input{10, 20, 30};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_copy(input.begin(), input.end(), storage.begin());
+  REQUIRE(storage.begin()[0].value == 11);
+  REQUIRE(storage.begin()[2].value == 31);
+
+  UninitializedStorage<T, 3> storage_n;
+  thrust::uninitialized_copy_n(input.begin(), input.size(), storage_n.begin());
+  REQUIRE(storage_n.begin()[0].value == 11);
+  REQUIRE(storage_n.begin()[2].value == 31);
+
+  const thrust::host_vector<T> from_range(input.begin(), input.end());
+  REQUIRE(from_range[0].value == 11);
+  REQUIRE(from_range[2].value == 31);
 }

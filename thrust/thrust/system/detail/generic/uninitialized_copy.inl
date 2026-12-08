@@ -14,6 +14,7 @@
 #endif // no system header
 #include <thrust/copy.h>
 #include <thrust/detail/execution_policy.h>
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/zip_iterator.h>
@@ -21,16 +22,29 @@
 
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
+#include <cuda/std/__type_traits/is_trivially_assignable.h>
+#include <cuda/std/__type_traits/is_trivially_constructible.h>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::detail::generic
 {
 namespace detail
 {
+// copy construction can be replaced by assignment only if constructing and assigning an output element from an input
+// element are both trivial (same condition as the CUDA backend)
+template <typename Iterator>
+using raw_iter_reference_t = thrust::detail::raw_reference_t<::cuda::std::iter_reference_t<Iterator>>;
+
+template <typename InputIterator, typename ForwardIterator>
+using trivially_copyable_into = ::cuda::std::bool_constant<(
+  ::cuda::std::is_trivially_constructible_v<thrust::detail::it_value_t<ForwardIterator>,
+                                            raw_iter_reference_t<InputIterator>>
+  && ::cuda::std::is_trivially_assignable_v<raw_iter_reference_t<ForwardIterator>, raw_iter_reference_t<InputIterator>>)>;
+
 template <typename InputType, typename OutputType>
 struct uninitialized_copy_functor
 {
@@ -133,9 +147,7 @@ template <typename ExecutionPolicy, typename InputIterator, typename ForwardIter
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   thrust::execution_policy<ExecutionPolicy>& exec, InputIterator first, InputIterator last, ForwardIterator result)
 {
-  using ResultType = thrust::detail::it_value_t<ForwardIterator>;
-
-  using ResultTypeHasTrivialCopyConstructor = typename ::cuda::std::is_trivially_copy_constructible<ResultType>::type;
+  using ResultTypeHasTrivialCopyConstructor = detail::trivially_copyable_into<InputIterator, ForwardIterator>;
 
   return thrust::system::detail::generic::detail::uninitialized_copy(
     exec, first, last, result, ResultTypeHasTrivialCopyConstructor());
@@ -145,9 +157,7 @@ template <typename ExecutionPolicy, typename InputIterator, typename Size, typen
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy_n(
   thrust::execution_policy<ExecutionPolicy>& exec, InputIterator first, Size n, ForwardIterator result)
 {
-  using ResultType = thrust::detail::it_value_t<ForwardIterator>;
-
-  using ResultTypeHasTrivialCopyConstructor = typename ::cuda::std::is_trivially_copy_constructible<ResultType>::type;
+  using ResultTypeHasTrivialCopyConstructor = detail::trivially_copyable_into<InputIterator, ForwardIterator>;
 
   return thrust::system::detail::generic::detail::uninitialized_copy_n(
     exec, first, n, result, ResultTypeHasTrivialCopyConstructor());
