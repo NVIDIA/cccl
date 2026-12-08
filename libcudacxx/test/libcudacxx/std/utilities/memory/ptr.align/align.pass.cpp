@@ -60,7 +60,7 @@ TEST_DEVICE_FUNC void test_device()
 
 // A grid constant has to be passed as a kernel argument, so this check needs its own kernel, which the NVRTC runner
 // cannot launch.
-#  if !TEST_COMPILER(NVRTC)
+#  if !TEST_CUDA_COMPILER(NVRTC)
 __global__ void test_grid_constant_kernel(const _CCCL_GRID_CONSTANT MyStruct grid_constant_var)
 {
 // Compilation with clang-14 and nvcc 12.0 gets stuck.
@@ -73,7 +73,7 @@ __global__ void test_grid_constant_kernel(const _CCCL_GRID_CONSTANT MyStruct gri
   assert(is_address_from(cuda::std::align(4, 10, grid_constant_ptr, space), address_space::grid_constant));
 #    endif // _CCCL_HAS_GRID_CONSTANT() && !_CCCL_COMPILER(CLANG, <= 14)
 }
-#  endif // !TEST_COMPILER(NVRTC)
+#  endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #endif // _CCCL_CUDA_COMPILATION()
 
@@ -147,10 +147,10 @@ int main(int, char**)
 
 #if _CCCL_CUDA_COMPILATION()
   NV_IF_TARGET(NV_IS_DEVICE, (test_device();))
-#  if !TEST_COMPILER(NVRTC)
+#  if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST,
                (test_grid_constant_kernel<<<1, 1>>>(MyStruct{}); assert(cudaDeviceSynchronize() == cudaSuccess);))
-#  endif // !TEST_COMPILER(NVRTC)
+#  endif // !TEST_CUDA_COMPILER(NVRTC)
 #endif // _CCCL_CUDA_COMPILATION()
 
   return 0;

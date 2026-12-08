@@ -169,10 +169,10 @@ using __nothrow_queryable_with_t _CCCL_NODEBUG =
 template <class _Ty>
 extern _Ty __unwrap_ref;
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class _Ty>
 extern _Ty& __unwrap_ref<::std::reference_wrapper<_Ty>>;
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 template <class _Ty>
 extern _Ty& __unwrap_ref<reference_wrapper<_Ty>>;

@@ -403,7 +403,12 @@ leave at zero: ``(2^24, 0.25) - 2^24`` is ``(0, 0.25)``. ``exp``, ``exp2``, ``ex
 need no such step: they take the size of the argument and the multiple of their reduction from
 the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``, ``sincos``,
 ``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument with a zero
-high limb for its low limb, as ``atan2`` does for its operands at every level. ``rhypot``,
+high limb for its low limb, as ``atan2`` does for its operands at every level. The
+``fp64mp2_low`` functions with a double-double kernel that reads the high limb, ``expm1``,
+``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``,
+``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
+overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
+limbs of their argument. ``rhypot``,
 ``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb`` and the
 ``fp64mp2`` ``hypot`` read a ``low`` operand whose low limb is the larger one in magnitude with
 its limbs exchanged. That covers a zero high limb, a high limb far below the low one, and an

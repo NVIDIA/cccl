@@ -53,7 +53,7 @@ _CCCL_REQUIRES(::cuda::std::__is_extended_arithmetic_v<_Tp>)
     _CCCL_ASSERT(!(__hi < __lo), "Bad bounds passed to cuda::clamp");
   }
   // NOLINTEND(bugprone-branch-clone)
-  return ::cuda::max(::cuda::min(__v, __hi), __lo);
+  return (::cuda::max) ((::cuda::min) (__v, __hi), __lo);
 }
 
 _CCCL_END_NAMESPACE_CUDA

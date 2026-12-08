@@ -24,7 +24,7 @@ TEST_GLOBAL_VARIABLE const int const_scalar_object = 42;
 TEST_GLOBAL_VARIABLE int array_object[]             = {42, 1337, -1};
 TEST_GLOBAL_VARIABLE const int const_array_object[] = {42, 1337, -1};
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class T>
 void test_host(T& object)
 {
@@ -85,7 +85,7 @@ void test_explicit_device_with_different_current_device()
     assert(attributes.devicePointer == device_address);
   }
 }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <class T>
 TEST_HOST_DEVICE_FUNC void test(T& object)
@@ -100,9 +100,9 @@ int main(int argc, char** argv)
   test(const_scalar_object);
   test(array_object);
   test(const_array_object);
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test_explicit_device_with_different_current_device();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

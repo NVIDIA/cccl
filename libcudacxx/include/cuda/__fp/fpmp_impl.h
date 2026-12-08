@@ -244,7 +244,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // -D_CCCL_FPMP_FP128_DEVICE_OPS=1, and either macro can be forced off.
 */
 #ifndef _CCCL_FPMP_FP128_ENABLE
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    if (_CCCL_FPMP_HAS_FLOAT128_TYPE == 1) && (_CCCL_PTX_ARCH() >= 1000)
 #      define _CCCL_FPMP_FP128_ENABLE 1
 #    else
@@ -262,7 +262,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #ifndef _CCCL_FPMP_FP128_DEVICE_OPS
 #  if (_CCCL_FPMP_FP128_ENABLE == 0) || !_CCCL_CUDA_COMPILATION()
 #    define _CCCL_FPMP_FP128_DEVICE_OPS 0
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_FPMP_FP128_DEVICE_OPS 1
 #  elif defined(__CUDA_ARCH_LIST__)
 // Folds the list into one conjunction: 800,1000 becomes 1 &&(800 >= 1000) &&(1000 >= 1000).

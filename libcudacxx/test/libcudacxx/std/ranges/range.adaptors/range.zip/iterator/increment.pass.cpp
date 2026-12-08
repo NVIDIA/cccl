@@ -22,7 +22,7 @@
 
 struct InputRange : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr InputRange(int (&b)[N])
       : IntBufferView(b)

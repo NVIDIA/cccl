@@ -108,7 +108,8 @@ abs_diff(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __lhs,
   }
 #endif // _CCCL_HAS_SIMD_VABSDIFF()
 
-  return __result_type{::cuda::std::simd::max(__lhs, __rhs)} - __result_type{::cuda::std::simd::min(__lhs, __rhs)};
+  return __result_type{(::cuda::std::simd::max) (__lhs, __rhs)}
+       - __result_type{(::cuda::std::simd::min) (__lhs, __rhs)};
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

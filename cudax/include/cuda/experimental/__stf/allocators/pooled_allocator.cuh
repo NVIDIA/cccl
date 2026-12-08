@@ -262,7 +262,7 @@ struct pooled_allocator_config
   {
     return max_entries_per_place.has_value()
            ? max_entries_per_place.value()
-           : ::cuda::std::numeric_limits<size_t>::max();
+           : (::cuda::std::numeric_limits<size_t>::max)();
   }
 
   double get_max_ratio() const
