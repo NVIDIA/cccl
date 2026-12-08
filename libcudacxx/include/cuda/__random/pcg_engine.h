@@ -373,11 +373,13 @@ public:
 
     __is.flags(ios_base::dec | ios_base::skipws);
 
-    ::cuda::std::uint64_t __low, __hi;
-    __is >> __low;
-    __is >> __hi;
-    // Read engine state from stream: low 64 bits then high 64 bits.
-    __e.__x_ = (static_cast<__pcg64_uint128_t>(__hi) << 64) | __low;
+    ::cuda::std::uint64_t __low{};
+    ::cuda::std::uint64_t __hi{};
+    // Read the low 64 bits followed by the high 64 bits.
+    if (__is >> __low >> __hi)
+    {
+      __e.__x_ = (static_cast<__pcg64_uint128_t>(__hi) << 64) | __low;
+    }
     // restore flags
     __is.flags(__flags);
 
