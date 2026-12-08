@@ -4,10 +4,9 @@
 
 """Some primitives need scratch space in shared memory while they run.
 
-A block scan does, and so do the transpose forms of Load and Store when
-``items_per_thread`` is greater than 1. Leave ``temp_storage`` out of a call
-and the compiler provides the scratch that call needs and adds a barrier after
-it.
+A block scan does, and so do the transpose forms of Load and Store. Leave
+``temp_storage`` out of a call and the compiler provides the scratch that
+call needs and adds a barrier after it.
 
 Pass a :class:`~cuda.coop.cutlass.TempStorage` to choose which calls share
 bytes and where the barriers go. Construct it inside the kernel and give the
@@ -98,10 +97,9 @@ each of the two calls. ``_BLOCK`` is ``(8, 4, 2)``, which is 64 threads.
     :dedent: 4
 
 These block primitives take a ``temp_storage`` argument: transpose Load and
-Store with more than one item per thread, Reduce, Scan, Merge Sort, Radix
-Sort, TopK, Adjacent Difference, Discontinuity, Histogram and Run Length
-Decode. Exchange, Shuffle, Radix Rank and the warp primitives manage any
-scratch they use.
+Store, Reduce, Scan, Merge Sort, Radix Sort, TopK, Adjacent Difference,
+Discontinuity, Histogram and Run Length Decode. Exchange, Shuffle, Radix
+Rank and the warp primitives manage any scratch they use.
 
 You can also use the region for your own data.
 :meth:`~cuda.coop.cutlass.TempStorage.reserve` returns a typed shared tensor
@@ -111,14 +109,10 @@ it. The launch's shared-memory size includes the region, along with any
 tensors from CuTe's ``SmemAllocator``.
 
 To measure what a call needs in your own kernel, give that call a
-``TempStorage()`` of its own and call ``release()`` after it. For storage-free
-calls (such as a block transpose with ``items_per_thread=1``), no scratch is
-needed (zero bytes) and this procedure fails to compile because ``release()``
-rejects an empty inferred region; it remains valid for calls that allocate
-scratch, including multi-item block transposes. When ``release()`` succeeds,
-the tensor it returns holds bytes, so ``cute.size`` of it is the call's scratch
-size. ``cute.arch.dynamic_smem_size()`` returns the launch's shared-memory
-size. Both are CuTe values, so write them to global memory and read them on the
+``TempStorage()`` of its own and call ``release()`` after it. The tensor it
+returns holds bytes, so ``cute.size`` of it is the call's scratch size.
+``cute.arch.dynamic_smem_size()`` returns the launch's shared-memory size.
+Both are CuTe values, so write them to global memory and read them on the
 host.
 """
 
@@ -360,17 +354,8 @@ class TempStorage:
         it as a type with larger elements, or when nothing else uses it,
         pass ``alignment`` of at least the element size to
         ``TempStorage(...)``. An inferred region that nothing uses is empty
-        and is rejected. Storage-free primitives (including block ``load`` and
-        ``store`` with ``"direct"``, ``"striped"``, ``"vectorize"``, or any
-        transpose algorithm when ``items_per_thread=1``) accept a
-        ``TempStorage`` descriptor without contributing capacity or alignment.
-        Do not rely on them to size or align a released region (even when
-        another call or ``reserve`` keeps it nonempty, ``release`` uses only
-        the capacity and alignment of the remaining contributors); specify
-        ``size_in_bytes`` and ``alignment`` on ``TempStorage(...)`` as needed,
-        allocate with CuTe's ``SmemAllocator``, or derive post-release bounds
-        from the returned tensor. The object must have been constructed inside
-        the kernel.
+        and is rejected. The object must have been constructed inside the
+        kernel.
 
         After ``release`` the object is spent, under every name that refers
         to it. Using it again in a primitive, ``reserve``, ``sync`` or

@@ -561,13 +561,13 @@ struct non_assignable_load_item
 {
   int value{};
 
-  __host__ __device__ non_assignable_load_item() = default;
+  non_assignable_load_item() = default;
   __host__ __device__ explicit non_assignable_load_item(int v)
       : value(v)
   {}
-  __host__ __device__ non_assignable_load_item(const non_assignable_load_item&) = default;
-  non_assignable_load_item& operator=(const non_assignable_load_item&)          = delete;
-  non_assignable_load_item& operator=(int)                                      = delete;
+  non_assignable_load_item(const non_assignable_load_item&)            = default;
+  non_assignable_load_item& operator=(const non_assignable_load_item&) = delete;
+  non_assignable_load_item& operator=(int)                             = delete;
 };
 
 template <int BlockThreads>
@@ -608,14 +608,13 @@ struct construct_and_copy_assign_load_item
 {
   int value{};
 
-  __host__ __device__ construct_and_copy_assign_load_item() = default;
+  construct_and_copy_assign_load_item() = default;
   __host__ __device__ explicit construct_and_copy_assign_load_item(int v)
       : value(v)
   {}
-  __host__ __device__ construct_and_copy_assign_load_item(const construct_and_copy_assign_load_item&) = default;
-  __host__ __device__ construct_and_copy_assign_load_item&
-  operator=(const construct_and_copy_assign_load_item&) = default;
-  construct_and_copy_assign_load_item& operator=(int)   = delete;
+  construct_and_copy_assign_load_item(const construct_and_copy_assign_load_item&)            = default;
+  construct_and_copy_assign_load_item& operator=(const construct_and_copy_assign_load_item&) = default;
+  construct_and_copy_assign_load_item& operator=(int)                                        = delete;
 };
 
 template <cub::BlockLoadAlgorithm Algorithm, int BlockThreads>

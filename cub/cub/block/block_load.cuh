@@ -1222,8 +1222,9 @@ public:
   template <typename RandomAccessIterator>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread])
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT)
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
     {
+      // Single-item threads have identical blocked and striped layouts, skipping SMEM transpose.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED)
@@ -1275,11 +1276,6 @@ public:
             i * ThreadsPerBlock, thread_src_it, reinterpret_cast<T(&)[vec_size]>(dst_items[i * vec_size]));
         }
       }
-    }
-    else if constexpr (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE)
-    {
-      // Single-item threads have identical blocked and striped layouts, skipping SMEM transpose.
-      _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items);
     }
     else if constexpr (ItemsPerThread == 1
                        && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
@@ -1352,18 +1348,15 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], int block_items_end)
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE)
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE
+                  || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
     {
+      // Single-item transpose shares the direct blocked layout and skips SMEM exchange.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED || Algorithm == BLOCK_LOAD_STRIPED_VECTORIZED)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end);
-    }
-    else if constexpr (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE)
-    {
-      // Single-item threads have identical blocked and striped layouts, skipping SMEM transpose.
-      _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end);
     }
     else if constexpr (ItemsPerThread == 1
                        && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
@@ -1439,18 +1432,15 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], int block_items_end, DefaultT oob_default)
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE)
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE
+                  || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
     {
+      // Single-item transpose shares the direct blocked layout and skips SMEM exchange.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED || Algorithm == BLOCK_LOAD_STRIPED_VECTORIZED)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
-    }
-    else if constexpr (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE)
-    {
-      // Single-item threads have identical blocked and striped layouts, skipping SMEM transpose.
-      _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
     }
     else if constexpr (ItemsPerThread == 1
                        && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
