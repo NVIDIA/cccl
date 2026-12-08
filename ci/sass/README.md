@@ -28,10 +28,11 @@ change therefore starts no comparison.
 An entry that lists `paths` in `ci/matrix.yaml` also needs the PR to change one of
 them, files or directories ending in `/`: `ci-workflow-pull-request.yml` passes
 `parse_matrix.py` the same list and the entry is dropped when none is listed. The
-list is `git diff --name-only --no-renames` from the merge base with the base
+list is `git diff -z --name-only --no-renames` from the merge base with the base
 branch, so what the base branch changed since the PR branched off does not count;
 without rename detection, so that a file moved out of a project or out of a listed
-directory still counts by its old path, for the project as for the paths.
+directory still counts by its old path, for the project as for the paths; and with
+`-z`, so that git does not put an unusual file name in quotes.
 The fpmp benchmarks use it: a compiler, CUB, Thrust or general libcu++ change moves
 their SASS too (over half of the functions of an executable are CUB kernels that
 come with nvbench), and none of that is a change to the fp component that the

@@ -140,8 +140,11 @@ jobs:
           # from the tip of the base branch would also list what the base branch changed since
           # the PR branched off it. No rename detection: a move lists its old path too, so a
           # file moved out of a project, or out of a listed directory, still counts for it.
+          # With -z the names come as they are: git prints a name with a byte outside ASCII in
+          # quotes otherwise, and then it matches neither a project nor a listed directory.
           changed_files="${RUNNER_TEMP}/sass-changed-files.txt"
-          git diff --name-only --no-renames "${MERGE_BASE_SHA}" "${GITHUB_SHA}" > "${changed_files}"
+          git diff -z --name-only --no-renames "${MERGE_BASE_SHA}" "${GITHUB_SHA}" \
+            | tr '\0' '\n' > "${changed_files}"
 
           # Only compare SASS for the projects that changed, or that are built from
           # something that changed.
