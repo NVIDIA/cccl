@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-cudax_add_catch2_test(test_target cuco.fixed_capacity_set.insert_and_contains ${cudax_target}
-  test_insert_and_contains.cu
+file(
+  GLOB test_srcs
+  LIST_DIRECTORIES FALSE
+  RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+  CONFIGURE_DEPENDS
+  "test_*.cu"
 )
 
-cudax_add_catch2_test(test_target cuco.fixed_capacity_set.capacity ${cudax_target}
-  test_capacity.cu
-)
-
-cudax_add_catch2_test(test_target cuco.fixed_capacity_set.ref ${cudax_target}
-  test_ref.cu
-)
+foreach (src IN LISTS test_srcs)
+  string(REGEX REPLACE "^test_(.*)\\.cu$" "\\1" test_name "${src}")
+  string(PREPEND test_name "cuco.fixed_capacity_set.")
+  cudax_add_catch2_test(test_target "${test_name}" "${src}")
+endforeach()
