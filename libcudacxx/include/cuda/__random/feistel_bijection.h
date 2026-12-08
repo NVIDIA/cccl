@@ -40,7 +40,7 @@ class __feistel_bijection
   uint64_t __R_mask_{};
   uint64_t __L_mask_{};
   uint32_t __keys_[__num_rounds] = {};
-  uint32_t __final_gate_         = {};
+  uint32_t __gate_               = {};
 
   struct __from_total_bits_tag
   {};
@@ -74,7 +74,7 @@ public:
       __key = __dist(__gen);
     }
     const ::cuda::std::uniform_int_distribution<uint32_t>::param_type __gate_params{0, 1};
-    __final_gate_ = __dist(__gen, __gate_params); // Control flip
+    __gate_ = __dist(__gen, __gate_params);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
@@ -87,8 +87,11 @@ public:
   {
     // Mitchell, Rory, et al. "Bandwidth-optimal random shuffling for GPUs." ACM Transactions on Parallel Computing 9.1
     // (2022): 1-20.
-    uint32_t __L = static_cast<uint32_t>(__val >> __R_bits_);
-    uint32_t __R = static_cast<uint32_t>(__val & __R_mask_);
+
+    // This gate flips the parity of the permutation, without this the round function only generates even permutations
+    const uint64_t __gated_val = __val + __gate_;
+    uint32_t __L               = static_cast<uint32_t>((__gated_val >> __R_bits_) & __L_mask_);
+    uint32_t __R               = static_cast<uint32_t>(__gated_val & __R_mask_);
     for (const auto __key : __keys_)
     {
       constexpr uint64_t __m0  = 0xD2B74407B1CE6E93;
@@ -102,9 +105,7 @@ public:
       __R                      = __R_prime & __R_mask_;
     }
     // Combine the left and right sides together to get result
-    const uint64_t __result = (static_cast<uint64_t>(__L) << __R_bits_) | static_cast<uint64_t>(__R);
-    // Conditionally swap first two items to allow odd permutations to be reachable
-    return __result ^ (__final_gate_ && __result < 2);
+    return (static_cast<uint64_t>(__L) << __R_bits_) | static_cast<uint64_t>(__R);
   }
 };
 
