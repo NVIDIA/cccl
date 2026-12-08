@@ -45,44 +45,28 @@
 #include <cuda/experimental/mgmn/__algorithm/common.h>
 #include <cuda/experimental/mgmn/__algorithm/shuffle/kernels.h>
 
+#include <vector>
+
 #include <cuda/std/__cccl/prologue.h>
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
 namespace __detail::__hashgraph_shuffle
 {
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_API ::cuda::__simple_vector<_Tp> __host_zeros(::cuda::std::size_t __size)
-{
-  ::cuda::__simple_vector<_Tp> __result{__size, ::cuda::no_init};
-  for (::cuda::std::size_t __i = 0; __i < __size; ++__i)
-  {
-    __result.emplace_back(0);
-  }
-  return __result;
-}
-
 template <class _Buffer>
-[[nodiscard]] _CCCL_HOST_API ::cuda::__simple_vector<typename _Buffer::value_type>
-__read_metadata(const _Buffer& __buffer)
+[[nodiscard]] _CCCL_HOST_API ::std::vector<typename _Buffer::value_type> __copy_metadata_to_host(const _Buffer& __buffer)
 {
   using _Tp _CCCL_NODEBUG = typename _Buffer::value_type;
-  auto __host = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_Tp>(__buffer.size());
+  ::std::vector<_Tp> __host(__buffer.size());
 
+  // The caller synchronizes the stream before reading or releasing the host buffer.
   ::cuda::copy_bytes(
     __buffer.stream(),
     __buffer,
-    __host,
+    ::cuda::std::span<_Tp>{__host},
     ::cuda::copy_configuration{
       __buffer.stream().device(), ::cuda::host_memory_location, ::cuda::source_access_order::stream});
-  __buffer.stream().sync();
   return __host;
-}
-
-template <class _Buffer>
-_CCCL_HOST_API void __clear(_Buffer& __buffer)
-{
-  ::cuda::fill_bytes(__buffer.stream(), ::cuda::std::span{__buffer.data(), __buffer.size()}, 0);
 }
 
 template <class _Kernel, class... _Args>
@@ -132,11 +116,11 @@ struct _RankState
   _Buffer<_Record<_Tp>> __packed_;
   _Buffer<_Record<_Tp>> __work_buffer_1_;
   _Buffer<_Record<_Tp>> __work_buffer_2_;
-  ::cuda::__simple_vector<::cuda::std::size_t> __send_counts_;
-  ::cuda::__simple_vector<::cuda::std::size_t> __send_offsets_;
-  ::cuda::__simple_vector<::cuda::std::size_t> __receive_counts_;
-  ::cuda::__simple_vector<::cuda::std::size_t> __receive_offsets_;
-  ::cuda::__simple_vector<_IndexT> __host_splits_;
+  ::std::vector<::cuda::std::size_t> __send_counts_;
+  ::std::vector<::cuda::std::size_t> __send_offsets_;
+  ::std::vector<::cuda::std::size_t> __receive_counts_;
+  ::std::vector<::cuda::std::size_t> __receive_offsets_;
+  ::std::vector<_IndexT> __host_splits_;
   _IndexT __start_ = 0;
   _IndexT __end_   = 0;
 
@@ -154,25 +138,12 @@ struct _RankState
       , __packed_{__make<_Record<_Tp>>(__count, __env)}
       , __work_buffer_1_{__make<_Record<_Tp>>(0, __env)}
       , __work_buffer_2_{__make<_Record<_Tp>>(0, __env)}
-      , __send_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
-          __ranks)}
-      , __send_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
-          __ranks)}
-      , __receive_counts_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
-          __ranks)}
-      , __receive_offsets_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<::cuda::std::size_t>(
-          __ranks)}
-      , __host_splits_{::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1)}
+      , __send_counts_(__ranks)
+      , __send_offsets_(__ranks)
+      , __receive_counts_(__ranks)
+      , __receive_offsets_(__ranks)
+      , __host_splits_(__ranks + 1)
   {}
-
-  _CCCL_HOST_API void __fill_sizes(_IndexT __value)
-  {
-    // Match the initialization used by make_buffer without replacing the allocation.
-    ::cuda::__fill_n<
-      _IndexT,
-      _Resource::default_queries::template rebind<::cuda::mr::__memory_accessibility_from_properties>::value>(
-      __sizes_.stream(), __sizes_.data(), __sizes_.size(), __value);
-  }
 
   template <class _Bin>
   _CCCL_HOST_API void
@@ -188,8 +159,8 @@ struct _RankState
     __offsets_.resize_discard(__stream, __bins + 1, ::cuda::no_init);
     __cursors_.resize_discard(__stream, __bins + 1, ::cuda::no_init);
     __destinations_.resize_discard(__stream, __source.size(), ::cuda::no_init);
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__clear(__counts_);
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__clear(__cursors_);
+    ::cuda::fill_bytes(__stream, ::cuda::std::span{__counts_.data(), __counts_.size()}, 0);
+    ::cuda::fill_bytes(__stream, ::cuda::std::span{__cursors_.data(), __cursors_.size()}, 0);
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__launch(
       __stream,
       __source.size(),
@@ -274,6 +245,8 @@ _CCCL_HOST_API void __execute(
     ::cuda::std::iter_value_t<::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_InputRange>>>;
   using _Env _CCCL_NODEBUG   = ::cuda::std::ranges::range_value_t<_EnvRange>;
   using _State _CCCL_NODEBUG = _RankState<_Tp, _Env>;
+  using _SizeAccessibility _CCCL_NODEBUG =
+    typename _State::_Resource::default_queries::template rebind<::cuda::mr::__memory_accessibility_from_properties>;
 
   static_assert(::cuda::std::is_trivially_copyable_v<_Tp>, "Shuffle payloads must be trivially copyable");
   static_assert(::cuda::std::is_integral_v<::cuda::std::ranges::range_value_t<_SizeRange>>,
@@ -306,7 +279,8 @@ _CCCL_HOST_API void __execute(
 
     auto& __state = __states.emplace_back(static_cast<_IndexT>(__n), __ranks, __coarse_bins, __env);
 
-    __state.__fill_sizes(static_cast<_IndexT>(__n));
+    ::cuda::__fill_n<_IndexT, _SizeAccessibility::value>(
+      __state.__sizes_.stream(), __state.__sizes_.data(), __state.__sizes_.size(), static_cast<_IndexT>(__n));
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -318,9 +292,13 @@ _CCCL_HOST_API void __execute(
     }
   }
 
+  const auto& __original_size_buffer = __states[0].__sizes_;
   const auto __original_sizes =
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
-  auto __desired = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
+    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__copy_metadata_to_host(__original_size_buffer);
+
+  __original_size_buffer.stream().sync();
+
+  ::std::vector<_IndexT> __desired(__ranks + 1);
 
   for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
@@ -342,7 +320,8 @@ _CCCL_HOST_API void __execute(
 
   for (auto&& [__comm, __state, __input] : ::cuda::std::ranges::views::zip(__comms, __states, __inputs))
   {
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__clear(__state.__coarse_);
+    ::cuda::fill_bytes(
+      __state.__coarse_.stream(), ::cuda::std::span{__state.__coarse_.data(), __state.__coarse_.size()}, 0);
     ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__launch(
       __state.__input_.stream(),
       __state.__input_.size(),
@@ -373,8 +352,11 @@ _CCCL_HOST_API void __execute(
   for (auto&& [__comm, __state, __env] : ::cuda::std::ranges::views::zip(__comms, __states, __envs))
   {
     const auto __histogram =
-      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__global_coarse_);
-    auto __prefix = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__coarse_bins + 1);
+      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__copy_metadata_to_host(__state.__global_coarse_);
+
+    __state.__global_coarse_.stream().sync();
+
+    ::std::vector<_IndexT> __prefix(__coarse_bins + 1);
 
     for (_IndexT __i = 0; __i < __coarse_bins; ++__i)
     {
@@ -413,9 +395,16 @@ _CCCL_HOST_API void __execute(
   }
   for (auto& __state : __states)
   {
-    const auto __send = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__counts_);
+    const auto __send =
+      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__copy_metadata_to_host(__state.__counts_);
+
+    __state.__counts_.stream().sync();
+
     const auto __recv =
-      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__state.__recv_counts_);
+      ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__copy_metadata_to_host(__state.__recv_counts_);
+
+    __state.__recv_counts_.stream().sync();
+
     _IndexT __received = 0;
     _IndexT __sent     = 0;
 
@@ -481,7 +470,11 @@ _CCCL_HOST_API void __execute(
       __lrb.destroy(__stream);
     }
     // Announce the actual CSR lengths before restoring the requested output layout.
-    __state.__fill_sizes(static_cast<_IndexT>(__received.size()));
+    ::cuda::__fill_n<_IndexT, _SizeAccessibility::value>(
+      __state.__sizes_.stream(),
+      __state.__sizes_.data(),
+      __state.__sizes_.size(),
+      static_cast<_IndexT>(__received.size()));
   }
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
@@ -493,9 +486,13 @@ _CCCL_HOST_API void __execute(
     }
   }
 
+  const auto& __current_size_buffer = __states[0].__sizes_;
   const auto __current_sizes =
-    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__read_metadata(__states[0].__sizes_);
-  auto __current = ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__host_zeros<_IndexT>(__ranks + 1);
+    ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__copy_metadata_to_host(__current_size_buffer);
+
+  __current_size_buffer.stream().sync();
+
+  ::std::vector<_IndexT> __current(__ranks + 1);
 
   for (_IndexT __r = 0; __r < __ranks; ++__r)
   {

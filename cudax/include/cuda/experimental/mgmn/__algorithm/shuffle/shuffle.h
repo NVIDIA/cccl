@@ -95,7 +95,7 @@ _CCCL_HOST_API void __dispatch(
     return;
   }
   _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
-  // Host engines must work without requiring --expt-relaxed-constexpr.
+  // Keep this distribution host-only so std engines work without --expt-relaxed-constexpr.
   ::std::uniform_int_distribution<_IndexT> __distribution{};
   const auto __seed = __distribution(__generator);
 
