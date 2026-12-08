@@ -118,6 +118,17 @@ def test_strided_negative_stride():
         num_items=len(expected),
     )
     np.testing.assert_array_equal(d_output2.copy_to_host(), expected)
+    # Also verify stride=-2 with float32 CountingIterator starting at 9.0
+    d_output_f32 = DeviceArray.empty(len(expected), np.float32)
+    cuda.compute.unary_transform(
+        d_in=StridedIterator(CountingIterator(np.float32(9.0)), -2),
+        d_out=d_output_f32,
+        op=OpKind.IDENTITY,
+        num_items=len(expected),
+    )
+    np.testing.assert_array_equal(
+        d_output_f32.copy_to_host(), expected.astype(np.float32)
+    )
     assert strided_it.is_input_iterator
     assert strided_it.is_output_iterator
 
@@ -225,6 +236,53 @@ def test_strided_iterator_numpy_integer_stride():
         num_items=5,
     )
     np.testing.assert_array_equal(d_output.copy_to_host(), h_input[::2])
+
+
+def test_strided_iterator_non_contiguous_array():
+    h_base = np.arange(8, dtype=np.int32)
+    d_base = DeviceArray.from_numpy(h_base)
+    base_cai = d_base.__cuda_array_interface__
+
+    class _StridedView:
+        def __init__(self, shape, strides):
+            self.__cuda_array_interface__ = {
+                "shape": shape,
+                "typestr": base_cai["typestr"],
+                "data": base_cai["data"],
+                "strides": strides,
+                "version": 3,
+            }
+
+    # 1D non-contiguous view with element stride 2 (byte stride 8 for int32)
+    view_1d = _StridedView(shape=(4,), strides=(8,))
+    d_output = DeviceArray.empty(4, np.int32)
+    cuda.compute.unary_transform(
+        d_in=StridedIterator(view_1d, 1),
+        d_out=d_output,
+        op=OpKind.IDENTITY,
+        num_items=4,
+    )
+    np.testing.assert_array_equal(d_output.copy_to_host(), h_base[::2])
+
+    # Composing view stride 2 with iterator stride 2 => effective stride 4
+    d_output2 = DeviceArray.empty(2, np.int32)
+    cuda.compute.unary_transform(
+        d_in=StridedIterator(view_1d, 2),
+        d_out=d_output2,
+        op=OpKind.IDENTITY,
+        num_items=2,
+    )
+    np.testing.assert_array_equal(d_output2.copy_to_host(), h_base[::4])
+
+    # Non-contiguous 2D view must be rejected
+    view_2d = _StridedView(shape=(2, 2), strides=(16, 8))
+    with pytest.raises(ValueError, match="Non-contiguous multi-dimensional"):
+        StridedIterator(view_2d, 1)
+
+    # Unaligned byte stride must be rejected
+    view_unaligned = _StridedView(shape=(2,), strides=(6,))
+    with pytest.raises(ValueError, match="multiple of element size"):
+        StridedIterator(view_unaligned, 1)
 
 
 def test_strided_iterator_invalid_args():

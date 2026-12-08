@@ -13,6 +13,7 @@ import numpy as np
 
 from .._bindings import Op, OpKind
 from .._cpp_compile import compile_cpp_op_code
+from .._utils.protocols import get_dtype, is_contiguous, is_device_array
 from ._base import IteratorBase, compose_state_blobs
 from ._common import CUDA_PREAMBLE, ensure_iterator
 
@@ -51,8 +52,27 @@ class StridedIterator(IteratorBase):
         if isinstance(stride, bool) or not isinstance(stride, (int, np.integer)):
             raise TypeError(f"stride must be an integer, got {type(stride).__name__}")
 
+        effective_stride = int(stride)
+        if is_device_array(underlying) and not is_contiguous(underlying):
+            cai = underlying.__cuda_array_interface__
+            shape = cai["shape"]
+            strides = cai["strides"]
+            if len(shape) != 1 or strides is None:
+                raise ValueError(
+                    "Non-contiguous multi-dimensional arrays are not supported "
+                    "by 1D StridedIterator"
+                )
+            itemsize = get_dtype(underlying).itemsize
+            byte_stride = strides[0]
+            if byte_stride % itemsize != 0:
+                raise ValueError(
+                    f"Non-contiguous array byte stride ({byte_stride}) must be "
+                    f"a multiple of element size ({itemsize})"
+                )
+            effective_stride *= byte_stride // itemsize
+
         self._underlying = ensure_iterator(underlying)
-        self._stride = int(stride)
+        self._stride = effective_stride
 
         stride_bytes = struct.pack("<q", self._stride)
         combined_state, combined_alignment, offsets = compose_state_blobs(
