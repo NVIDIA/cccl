@@ -570,7 +570,7 @@ _CCCL_API void __swap_bitmap_pos_within(
 // __bitset_partition uses bitsets for storing outcomes of the comparisons
 // between the pivot and other elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ranges::in_found_result<_RandomAccessIterator>
+_CCCL_API ::cuda::std::ranges::in_found_result<_RandomAccessIterator>
 __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;
@@ -679,7 +679,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
 // the provided range is already sorted, false otherwise.  We assume that the
 // length of the range is at least three elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ranges::in_found_result<_RandomAccessIterator>
+_CCCL_API ::cuda::std::ranges::in_found_result<_RandomAccessIterator>
 __partition_with_equals_on_right(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;

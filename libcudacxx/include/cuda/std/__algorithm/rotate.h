@@ -224,7 +224,7 @@ _CCCL_API constexpr _RandomAccessIterator __rotate_impl(
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Iterator, class _Sentinel>
-_CCCL_API constexpr ranges::in_in_result<_Iterator, _Iterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_in_result<_Iterator, _Iterator>
 __rotate(_Iterator __first, _Iterator __middle, _Sentinel __last)
 {
   _Iterator __last_iter = _IterOps<_AlgPolicy>::next(__middle, __last);

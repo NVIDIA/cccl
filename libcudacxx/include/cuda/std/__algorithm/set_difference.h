@@ -34,8 +34,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Comp, class _InIter1, class _Sent1, class _InIter2, class _Sent2, class _OutIter>
-_CCCL_API constexpr ranges::in_out_result<remove_cvref_t<_InIter1>, remove_cvref_t<_OutIter>> __set_difference(
-  _InIter1 __first1, _Sent1 __last1, _InIter2 __first2, _Sent2 __last2, _OutIter __result, _Comp&& __comp)
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<remove_cvref_t<_InIter1>, remove_cvref_t<_OutIter>>
+__set_difference(_InIter1 __first1, _Sent1 __last1, _InIter2 __first2, _Sent2 __last2, _OutIter __result, _Comp&& __comp)
 {
   while (__first1 != __last1 && __first2 != __last2)
   {

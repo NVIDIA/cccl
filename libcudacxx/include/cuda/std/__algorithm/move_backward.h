@@ -36,7 +36,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _BidirectionalIterator, class _OutputIterator>
-_CCCL_API constexpr ranges::in_out_result<_BidirectionalIterator, _OutputIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<_BidirectionalIterator, _OutputIterator>
 __move_backward(_BidirectionalIterator __first, _BidirectionalIterator __last, _OutputIterator __result)
 {
   while (__first != __last)
@@ -52,7 +52,8 @@ template <class _AlgPolicy,
           class _Up,
           enable_if_t<is_same_v<remove_const_t<_Tp>, _Up>, int>  = 0,
           enable_if_t<::cuda::is_trivially_copyable_v<_Up>, int> = 0>
-_CCCL_API constexpr ranges::in_out_result<_Tp*, _Up*> __move_backward(_Tp* __first, _Tp* __last, _Up* __result)
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<_Tp*, _Up*>
+__move_backward(_Tp* __first, _Tp* __last, _Up* __result)
 {
   const ptrdiff_t __n = __last - __first;
   if (__n > 0)

@@ -32,7 +32,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Iter, class _Sent, class _BinaryPredicate>
-[[nodiscard]] _CCCL_API constexpr ranges::in_in_result<_Iter, _Iter>
+[[nodiscard]] _CCCL_API constexpr ::cuda::std::ranges::in_in_result<_Iter, _Iter>
 __unique(_Iter __first, _Sent __last, _BinaryPredicate&& __pred)
 {
   __first = ::cuda::std::adjacent_find(__first, __last, __pred);

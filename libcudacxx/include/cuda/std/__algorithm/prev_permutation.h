@@ -33,7 +33,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Compare, class _BidirectionalIterator, class _Sentinel>
-_CCCL_API constexpr ranges::in_found_result<_BidirectionalIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_found_result<_BidirectionalIterator>
 __prev_permutation(_BidirectionalIterator __first, _Sentinel __last, _Compare&& __comp)
 {
   _BidirectionalIterator __last_iter = _IterOps<_AlgPolicy>::next(__first, __last);

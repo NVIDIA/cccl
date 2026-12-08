@@ -89,7 +89,7 @@ struct __simple_rollback
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _InputIterator, class _Sentinel1, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_copy(
+_CCCL_API inline ::cuda::std::ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_copy(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
@@ -117,7 +117,7 @@ uninitialized_copy(_InputIterator __ifirst, _InputIterator __ilast, _ForwardIter
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _InputIterator, class _Size, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator>
+_CCCL_API inline ::cuda::std::ranges::in_out_result<_InputIterator, _ForwardIterator>
 __uninitialized_copy_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
@@ -294,7 +294,7 @@ template <class _ValueType,
           class _Sentinel1,
           class _ForwardIterator,
           class _EndPredicate>
-_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_move(
+_CCCL_API inline ::cuda::std::ranges::in_out_result<_InputIterator, _ForwardIterator> __uninitialized_move(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
@@ -322,7 +322,7 @@ uninitialized_move(_InputIterator __ifirst, _InputIterator __ilast, _ForwardIter
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _IterOps, class _InputIterator, class _Size, class _ForwardIterator, class _EndPredicate>
-_CCCL_API inline ranges::in_out_result<_InputIterator, _ForwardIterator>
+_CCCL_API inline ::cuda::std::ranges::in_out_result<_InputIterator, _ForwardIterator>
 __uninitialized_move_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
