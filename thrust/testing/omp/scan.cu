@@ -52,3 +52,31 @@ TEST_CASE("OpenMP scans with a serialized nested team", "[scan]")
     CHECK(exclusive[i] == i);
   }
 }
+
+// Low bit parity of the operands, the result type (bool) is narrower than the input type (int)
+struct parity_op
+{
+  bool operator()(int a, int b) const
+  {
+    return ((a ^ b) & 1) != 0;
+  }
+};
+
+TEST_CASE("OpenMP inclusive_scan does not convert inputs to a narrower accumulator", "[scan]")
+{
+  // the accumulator type is bool, converting an input of 2 to it on its own would give true instead of an even value
+  constexpr int num_items = 4096;
+  std::vector<int> input(num_items, 2);
+  std::vector<int> output(num_items, -1);
+
+  const int old_num_threads = omp_get_max_threads();
+  omp_set_num_threads(4);
+  const auto end = thrust::inclusive_scan(thrust::omp::par, input.begin(), input.end(), output.begin(), 0, parity_op{});
+  omp_set_num_threads(old_num_threads);
+
+  REQUIRE(end == output.end());
+  for (int i = 0; i < num_items; ++i)
+  {
+    CHECK(output[i] == 0);
+  }
+}
