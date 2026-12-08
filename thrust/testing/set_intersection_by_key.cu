@@ -276,3 +276,48 @@ void test_set_intersection_by_key_multiset(const size_t n)
   REQUIRE(h_result_val == d_result_val);
 }
 DECLARE_VARIABLE_UNITTEST(test_set_intersection_by_key_multiset);
+
+struct no_default_ctor
+{
+  int value;
+
+  _CCCL_HOST_DEVICE explicit no_default_ctor(int v)
+      : value(v)
+  {}
+
+  _CCCL_HOST_DEVICE bool operator==(const no_default_ctor& other) const
+  {
+    return value == other.value;
+  }
+};
+
+template <template <typename...> class Vector>
+void set_intersection_by_key_without_default_ctor()
+{
+  const Vector<int> keys1{0, 2, 4, 6};
+  const Vector<int> keys2{1, 2, 4, 5};
+  const Vector<no_default_ctor> values1{
+    no_default_ctor{10}, no_default_ctor{12}, no_default_ctor{14}, no_default_ctor{16}};
+
+  Vector<int> keys_result(2);
+  Vector<no_default_ctor> values_result(2, no_default_ctor{0});
+
+  const auto ends = thrust::set_intersection_by_key(
+    keys1.begin(), keys1.end(), keys2.begin(), keys2.end(), values1.begin(), keys_result.begin(), values_result.begin());
+
+  const Vector<int> expected_keys{2, 4};
+  const Vector<no_default_ctor> expected_values{no_default_ctor{12}, no_default_ctor{14}};
+  REQUIRE(ends.first == keys_result.end());
+  REQUIRE(ends.second == values_result.end());
+  REQUIRE(keys_result == expected_keys);
+  REQUIRE(values_result == expected_values);
+}
+
+// the host backends do not need a default constructible value type, CUB still default constructs the values it loads
+TEST_CASE("TestSetIntersectionByKeyValueWithoutDefaultConstructor", "[set_intersection_by_key]")
+{
+  set_intersection_by_key_without_default_ctor<thrust::host_vector>();
+#if THRUST_DEVICE_SYSTEM != THRUST_DEVICE_SYSTEM_CUDA
+  set_intersection_by_key_without_default_ctor<thrust::device_vector>();
+#endif
+}
