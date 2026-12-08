@@ -42,7 +42,7 @@ TEST_FUNC constexpr bool test()
     static_assert(noexcept(static_cast<int>(cw6)));
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   {
     // struct conversion
     constexpr S s{42};
@@ -53,7 +53,7 @@ TEST_FUNC constexpr bool test()
 
     static_assert(noexcept(static_cast<const S&>(cws)));
   }
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 #if !_CCCL_TILE_COMPILATION() // error: indirect call is unsupported in tile code
   {
@@ -79,7 +79,7 @@ TEST_FUNC constexpr bool test()
   }
 #endif // !_CCCL_TILE_COMPILATION()
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 // nvcc < 13.3 fails to generate correct input file for host compiler.
 #  if !(TEST_CUDA_COMPILER(NVCC, <, 13, 3) && _CCCL_HOST_COMPILATION())
   {
@@ -88,7 +88,7 @@ TEST_FUNC constexpr bool test()
     f1(cws);
   }
 #  endif // !(TEST_CUDA_COMPILER(NVCC, <, 13, 3) && _CCCL_HOST_COMPILATION())
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

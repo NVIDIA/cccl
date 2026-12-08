@@ -73,7 +73,7 @@ __hierarchy_extents_mul(const ::cuda::std::extents<_Index, _LhsExts...>& __lhs,
   using _Lhs = ::cuda::std::extents<_Index, _LhsExts...>;
   using _Rhs = ::cuda::std::extents<_Index, _RhsExts...>;
 
-  constexpr auto __rank = ::cuda::std::max(_Lhs::rank(), _Rhs::rank());
+  constexpr auto __rank = (::cuda::std::max) (_Lhs::rank(), _Rhs::rank());
   using _Ret =
     decltype(::cuda::__hierarchy_static_extents_mul<_Index, _Lhs, _Rhs>(::cuda::std::make_index_sequence<__rank>{}));
 

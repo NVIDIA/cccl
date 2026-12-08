@@ -38,7 +38,14 @@
     0)
 
 #define _CCCL_MAKE_VERSION(_MAJOR, _MINOR) (((_MAJOR) * 100) + (_MINOR))
-#define _CCCL_COMPILER(...)                _CCCL_VERSION_COMPARE(_CCCL_COMPILER_##__VA_ARGS__)
+
+// NVRTC is a CUDA compiler without a host compiler, so no host compiler is ever detected. Use
+// _CCCL_CUDA_COMPILER(NVRTC) to detect it.
+#ifdef __CUDACC_RTC__
+#  define _CCCL_COMPILER(...) 0
+#else // ^^^ __CUDACC_RTC__ ^^^ / vvv !__CUDACC_RTC__ vvv
+#  define _CCCL_COMPILER(...) _CCCL_VERSION_COMPARE(_CCCL_COMPILER_##__VA_ARGS__)
+#endif // ^^^ !__CUDACC_RTC__ ^^^
 
 #define _CCCL_COMPILER_NVHPC(...)    0
 #define _CCCL_COMPILER_CLANG(...)    0
@@ -47,10 +54,11 @@
 #define _CCCL_COMPILER_MSVC2019(...) 0
 #define _CCCL_COMPILER_MSVC2022(...) 0
 #define _CCCL_COMPILER_MSVC2026(...) 0
-#define _CCCL_COMPILER_NVRTC(...)    0
 
 // Determine the host compiler and its version
-#ifdef __INTEL_COMPILER
+#ifdef __CUDACC_RTC__
+// NVRTC has no host compiler
+#elif defined(__INTEL_COMPILER)
 #  ifndef CCCL_IGNORE_DEPRECATED_COMPILER
 #    warning \
       "The Intel C++ Compiler Classic (icc/icpc) is not supported by CCCL. Define CCCL_IGNORE_DEPRECATED_COMPILER to suppress this message."
@@ -87,10 +95,6 @@
 #    undef _CCCL_COMPILER_MSVC2026
 #    define _CCCL_COMPILER_MSVC2026 _CCCL_COMPILER_MSVC
 #  endif // _CCCL_COMPILER(MSVC, >=, 19, 45)
-#elif defined(__CUDACC_RTC__)
-#  undef _CCCL_COMPILER_NVRTC
-#  define _CCCL_COMPILER_NVRTC(_QUERY, ...) \
-    _QUERY(_CCCL_MAKE_VERSION, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __VA_ARGS__)
 #endif
 
 #if defined(__CUDACC__) || defined(_NVHPC_CUDA)
@@ -118,10 +122,11 @@
 #  elif defined(__CUDA__) && _CCCL_COMPILER(CLANG)
 #    undef _CCCL_CUDA_COMPILER_CLANG
 #    define _CCCL_CUDA_COMPILER_CLANG _CCCL_COMPILER_CLANG
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif defined(__CUDACC_RTC__)
 #    undef _CCCL_CUDA_COMPILER_NVRTC
-#    define _CCCL_CUDA_COMPILER_NVRTC _CCCL_COMPILER_NVRTC
-#  endif // ^^^ _CCCL_COMPILER(NVRTC) ^^^
+#    define _CCCL_CUDA_COMPILER_NVRTC(_QUERY, ...) \
+      _QUERY(_CCCL_MAKE_VERSION, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __VA_ARGS__)
+#  endif // ^^^ __CUDACC_RTC__ ^^^
 #endif // _CCCL_CUDA_COMPILATION()
 
 // Determine if we are compiling host code, this includes both CUDA and C++ compilation
@@ -178,16 +183,16 @@
 #endif // _CCCL_COMPILER(MSVC)
 
 // Define the proper object format for NVHPC and NVRTC
-#if (_CCCL_COMPILER(NVHPC) && defined(__linux__)) || _CCCL_COMPILER(NVRTC)
+#if (_CCCL_COMPILER(NVHPC) && defined(__linux__)) || _CCCL_CUDA_COMPILER(NVRTC)
 #  ifndef __ELF__
 #    define __ELF__
 #  endif // !__ELF__
-#endif // _CCCL_COMPILER(NVHPC) || _CCCL_COMPILER(NVRTC)
+#endif // _CCCL_COMPILER(NVHPC) || _CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_DEVICE_COMPILATION()
 #  define _CCCL_PRAGMA_UNROLL(_N)    _CCCL_PRAGMA(unroll _N)
 #  define _CCCL_PRAGMA_UNROLL_FULL() _CCCL_PRAGMA(unroll)
-#elif _CCCL_COMPILER(NVHPC) || _CCCL_COMPILER(NVRTC) || _CCCL_COMPILER(CLANG)
+#elif _CCCL_COMPILER(NVHPC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_COMPILER(CLANG)
 #  define _CCCL_PRAGMA_UNROLL(_N)    _CCCL_PRAGMA(unroll _N)
 #  define _CCCL_PRAGMA_UNROLL_FULL() _CCCL_PRAGMA(unroll)
 #elif _CCCL_COMPILER(GCC, >=, 8)
@@ -213,16 +218,16 @@
 
 // Freestanding environment detection
 // NVRTC is treated as freestanding since it has no access to the host standard library
-#if defined(_CCCL_ENABLE_FREESTANDING) || _CCCL_COMPILER(NVRTC)
+#if defined(_CCCL_ENABLE_FREESTANDING) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_FREESTANDING() 1
 #  define _CCCL_HOSTED()       0
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_HOSTJIT() 1
-#  else // ^^^ !_CCCL_COMPILER(NVRTC) ^^^ / vvv _CCCL_COMPILER(NVRTC) vvv
+#  else // ^^^ !_CCCL_CUDA_COMPILER(NVRTC) ^^^ / vvv _CCCL_CUDA_COMPILER(NVRTC) vvv
 #    define _CCCL_HOSTJIT() 0
-#  endif // ^^^ _CCCL_COMPILER(NVRTC) ^^^
+#  endif // ^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^
 #  define _CCCL_NO_TYPEID
-#else // ^^^ _CCCL_ENABLE_FREESTANDING ||  _CCCL_COMPILER(NVRTC) ^^^ / vvv Hosted environment vvv
+#else // ^^^ _CCCL_ENABLE_FREESTANDING ||  _CCCL_CUDA_COMPILER(NVRTC) ^^^ / vvv Hosted environment vvv
 #  define _CCCL_FREESTANDING() 0
 #  define _CCCL_HOSTED()       1
 #  define _CCCL_HOSTJIT()      0

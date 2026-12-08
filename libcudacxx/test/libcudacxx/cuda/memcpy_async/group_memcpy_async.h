@@ -69,7 +69,7 @@ struct storage
   T data[size];
 };
 
-#if !TEST_COMPILER(NVRTC) && !TEST_COMPILER(CLANG)
+#if !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(CLANG)
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<int8_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<uint16_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<int32_t>>);

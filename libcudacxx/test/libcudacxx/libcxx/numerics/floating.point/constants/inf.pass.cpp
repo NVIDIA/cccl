@@ -41,9 +41,9 @@ TEST_FUNC void test_fp_inf()
   assert(cuda::std::__fp_get_storage(cuda::std::__fp_inf<T>()) == cuda::std::__fp_inf<fmt>());
 
   // NVRTC doesn't implement __builtin_huge_val, so we fallback to __builtin_bit_cast which is available since 12.3
-#if !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#if !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
   static_assert(((void) cuda::std::__fp_inf<T>(), true));
-#endif // !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
 }
 
 template <class T, cuda::std::enable_if_t<!cuda::std::__fp_has_inf_v<cuda::std::__fp_format_of_v<T>>, int> = 0>
