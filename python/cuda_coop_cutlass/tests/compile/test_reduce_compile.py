@@ -138,12 +138,20 @@ def test_dynamic_prefix_compile(dtype, warp):
         ("too_many", "valid_items.*exceeds group size"),
         ("array_prefix", "valid_items is not supported for array inputs"),
         ("broadcast", "unexpected keyword.*broadcast"),
-        ("thread", "requires a block, physical warp, or logical warp group"),
+        ("thread_op", "this_thread.*supports only sum"),
+        ("thread_dtype", "Float32/Int32"),
+        ("thread_seed_dtype", "initial_value.*dtype"),
+        ("thread_valid_items", "this_thread.*valid_items"),
+        ("thread_algorithm", "this_thread.*algorithm"),
+        ("block_seed", "initial_value requires this_thread"),
         (
             "mapped_warp",
-            "requires a block, physical warp, or logical warp group",
+            "requires a thread, block, physical warp, or logical warp group",
         ),
-        ("cluster", "requires a block, physical warp, or logical warp group"),
+        (
+            "cluster",
+            "requires a thread, block, physical warp, or logical warp group",
+        ),
         ("warp_array_prefix", "valid_items is not supported for array inputs"),
         (
             "warp_array_runtime_prefix",
@@ -178,8 +186,20 @@ def test_invalid_controls(case, expected):
             )
         elif cutlass.const_expr(case == "broadcast"):
             coop.sum(group, value, broadcast=True)
-        elif cutlass.const_expr(case == "thread"):
-            coop.sum(coop.this_thread(), value)
+        elif cutlass.const_expr(case == "thread_op"):
+            coop.reduce(coop.this_thread(), value, binary_op="max")
+        elif cutlass.const_expr(case == "thread_dtype"):
+            coop.sum(coop.this_thread(), cutlass.Uint32(1))
+        elif cutlass.const_expr(case == "thread_seed_dtype"):
+            coop.sum(
+                coop.this_thread(), value, initial_value=cutlass.Float32(4)
+            )
+        elif cutlass.const_expr(case == "thread_valid_items"):
+            coop.sum(coop.this_thread(), value, valid_items=1)
+        elif cutlass.const_expr(case == "thread_algorithm"):
+            coop.sum(coop.this_thread(), value, algorithm="raking")
+        elif cutlass.const_expr(case == "block_seed"):
+            coop.sum(group, value, initial_value=value)
         elif cutlass.const_expr(case == "mapped_warp"):
             coop.sum(group.group_by(2), value)
         elif cutlass.const_expr(case == "cluster"):
@@ -251,6 +271,19 @@ def test_missing_exact_block():
 
     with pytest.raises(Exception, match="exact block dimensions"):
         cute.compile[(GPUArch("sm_80"),)](launch, 64)
+
+
+def test_thread_sum_with_runtime_block_size():
+    @cute.kernel
+    def kernel(memory: cute.Pointer):
+        idx = cute.arch.thread_idx()[0]
+        memory[idx] = coop.sum(coop.this_thread(), idx, initial_value=idx)
+
+    @cute.jit
+    def launch(memory: cute.Pointer, threads: cutlass.Int32):
+        kernel(memory).launch(grid=1, block=(threads, 1, 1))
+
+    assert cute.compile[(GPUArch("sm_80"),)](launch, _pointer(), 37) is not None
 
 
 @pytest.mark.parametrize("ssa", (False, True))

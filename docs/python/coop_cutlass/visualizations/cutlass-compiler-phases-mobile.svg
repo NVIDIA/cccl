@@ -62,7 +62,7 @@
       <text x="27.0" y="648.0" font-size="13.5px" font-weight="bold" fill="#172b3a">5. Resolve Scratch</text>
       <text x="27.0" y="666.5" font-size="12.2px" font-weight="normal" fill="#33475b">Allocate scratch with SmemAllocator</text>
       <text x="27.0" y="684.0" font-size="12.2px" font-weight="normal" fill="#33475b">and replace placeholder operands.</text>
-      <text x="27.0" y="701.5" font-size="12.2px" font-weight="normal" fill="#33475b">Mark convergent and record link inputs.</text>
+      <text x="27.0" y="701.5" font-size="12.2px" font-weight="normal" fill="#33475b">Mark group calls and record link inputs.</text>
     </g>
     <line x1="175.0" y1="725.5" x2="175.0" y2="740.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="170.5,740.0 179.5,740.0 175.0,747.0" fill="#44556b"/>

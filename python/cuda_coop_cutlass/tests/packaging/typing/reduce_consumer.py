@@ -12,6 +12,8 @@ from typing import Any
 
 import numpy as np
 from cutlass import (
+    Float32,
+    Int32,
     Uint32,
 )
 from typing_extensions import assert_type
@@ -63,3 +65,16 @@ def check_cutlass_reduce_surface(scalar: Uint32) -> None:
     assert_type(
         coop.sum(block, scalar, valid_items=17, temp_storage=scratch), Uint32
     )
+
+
+def check_thread_sums(integer: Int32, floating: Float32) -> None:
+    thread = coop.this_thread()
+    values = coop.ThreadData(items_per_thread=2, dtype=np.int32)
+    assert_type(coop.sum(thread, values, initial_value=integer), np.int32)
+    assert_type(
+        coop.reduce(thread, integer, binary_op="sum", initial_value=4), Int32
+    )
+    assert_type(
+        coop.sum(thread, floating, initial_value=np.float32(1)), Float32
+    )
+    assert_type(coop.reduce(thread, values.to_tensor_ssa()), Any)
