@@ -211,8 +211,9 @@ def topk_min_keys(
     group : ThreadGroup
         ``this_block()`` for a one-dimensional block, ``this_warp()`` for
         a warp, or ``this_warp().group_by(n)`` for each group of ``n``
-        neighboring lanes. Every thread of the group makes the call,
-        including threads whose keys are all at or past ``valid_items``.
+        neighboring lanes. The supported widths are 1, 2, 4, 8, 16 and
+        32. Every thread of the group makes the call, including threads
+        whose keys are all at or past ``valid_items``.
     keys : ThreadData, CuTe register tensor or TensorSSA
         This thread's keys. In a block, item ``i`` of rank ``t`` is at
         position ``t * items_per_thread + i`` in the tile. In a warp or
@@ -283,10 +284,9 @@ def topk_min_keys(
     of the equivalent keys are selected is unspecified. For a particular
     input and warp configuration the result is deterministic.
 
-    Floating-point keys must be free of NaNs for warp selection. The
-    comparison must define a strict weak ordering. For block selection a
-    NaN has no defined rank. Positive and negative zero compare equal,
-    and a selected zero keeps its sign.
+    Floating-point keys must be free of NaNs for warp selection. For block
+    selection a NaN has no defined rank. Positive and negative zero compare
+    equal, and a selected zero keeps its sign.
 
     Examples
     --------
