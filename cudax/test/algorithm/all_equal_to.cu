@@ -269,12 +269,17 @@ __host__ __device__ constexpr bool test_all_equal_to()
 
 __host__ __device__ bool test_all_equal_to_nan()
 {
-  // NaN equals nothing, not even NaN.
-  const float nan = cuda::std::numeric_limits<float>::quiet_NaN();
-  float nans[]    = {nan, nan};
-  float ones[]    = {1.0f, 1.0f};
-  return !cudax::ranges::all_equal_to(nans, nan) && !cudax::ranges::all_equal_to(ones, nan)
-      && cudax::ranges::all_equal_to(ones, 1.0f);
+  // A NaN equals nothing, not even itself, so a NaN value or any NaN element makes the result false.
+  const float nan     = cuda::std::numeric_limits<float>::quiet_NaN();
+  float one_nan[]     = {nan};
+  float two_nan[]     = {nan, nan};
+  float one_and_nan[] = {1.0f, nan};
+  float nan_and_one[] = {nan, 1.0f};
+  float ones[]        = {1.0f, 1.0f};
+  return cudax::ranges::all_equal_to(cuda::std::span<float>{}, nan) // no element to compare with the NaN
+      && !cudax::ranges::all_equal_to(one_nan, nan) && !cudax::ranges::all_equal_to(two_nan, nan)
+      && !cudax::ranges::all_equal_to(ones, nan) && !cudax::ranges::all_equal_to(one_and_nan, 1.0f)
+      && !cudax::ranges::all_equal_to(nan_and_one, 1.0f) && cudax::ranges::all_equal_to(ones, 1.0f);
 }
 
 __global__ void test_all_equal_to_on_device()
