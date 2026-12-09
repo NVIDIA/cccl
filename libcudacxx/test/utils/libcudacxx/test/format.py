@@ -263,8 +263,9 @@ class LibcxxTestFormat(object):
             test_cxx.compile_flags += ["-rdc=true", "-dc"]
             test_cxx.link_flags += [
                 flag
-                for flag in test_cxx.compile_flags
-                if flag.startswith("-gencode=") or flag.startswith("--generate-code=")
+                for flag in test_cxx.cmake_compile_flags + test_cxx.compile_flags
+                if flag.startswith(("-gencode=", "--generate-code="))
+                and flag not in test_cxx.cmake_link_flags + test_cxx.link_flags
             ]
 
         # Dispatch the test based on its suffix.

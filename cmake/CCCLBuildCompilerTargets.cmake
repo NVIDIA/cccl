@@ -186,11 +186,6 @@ function(cccl_build_compiler_targets)
       # winbase.h(9572): warning C5105: macro expansion producing 'defined' has undefined behavior
       append_option_if_available("/wd5105" cxx_compile_options)
     endif()
-
-    # Force MSVC to report the true value of __cplusplus
-    append_option_if_available("/Zc:__cplusplus" cxx_compile_options)
-    # Require the conforming preprocessor
-    append_option_if_available("/Zc:preprocessor" cxx_compile_options)
   else()
     list(APPEND cuda_compile_options "-Wreorder")
 

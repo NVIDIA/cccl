@@ -52,3 +52,33 @@ def compile_flags(group):
             flags.append("-I" + item["path"])
     flags.extend(fragment_args(group.get("compileCommandFragments", [])))
     return flags
+
+
+def without_cuda_architectures(flags, compiler):
+    if compiler == "clang":
+        arch_options = {
+            "--cuda-gpu-arch",
+            "--no-cuda-gpu-arch",
+            "--offload-arch",
+            "--no-offload-arch",
+            "--cuda-include-ptx",
+            "--no-cuda-include-ptx",
+        }
+    else:
+        arch_options = {
+            "-arch",
+            "--gpu-architecture",
+            "-code",
+            "--gpu-code",
+            "-gencode",
+            "--generate-code",
+        }
+    result = []
+    args = iter(flags)
+    for arg in args:
+        option, equals, _ = arg.partition("=")
+        if option not in arch_options:
+            result.append(arg)
+        elif not equals:
+            next(args)
+    return result

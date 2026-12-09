@@ -184,8 +184,8 @@ ArgPair argHandlers[] = {
      return NORMAL;
    }},
 #endif // CUDA_VERSION >= 12080
-  {// Matches -D
-   std::regex("^-D.+$"),
+  {// Forward macro definitions and undefinitions in command-line order.
+   std::regex("^-[DU].+$"),
    [](const std::smatch& match) {
      nvrtcArguments.emplace_back(match[0].str());
      return NORMAL;
