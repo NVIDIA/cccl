@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from cuda.coop.cutlass import TempStorage, ThreadData
-from cuda.coop.cutlass._compiler import _rendering, _state, _storage
+from cuda.coop.cutlass._compiler import _lifetime, _rendering, _state, _storage
 from cuda.coop.cutlass._compiler._types import ALL_PROVIDER_TYPES
 from cuda.coop.cutlass._lowering import _merge_sort, _sort
 from cuda.coop.cutlass._planning import (
@@ -177,15 +177,23 @@ def test_failed_storage_emission_restores_session(monkeypatch):
     unchanged through the failed attempt.
     """
 
-    saved, restored, requests = object(), [], []
-    monkeypatch.setattr(_state, "snapshot_active_session_state", lambda: saved)
-    monkeypatch.setattr(_state, "register_request", requests.append)
-    monkeypatch.setattr(_state, "restore_active_session_state", restored.append)
+    session = _state.BundleSession()
+    saved = session.snapshot()
+    monkeypatch.setattr(
+        _state, "snapshot_active_session_state", session.snapshot
+    )
+    monkeypatch.setattr(_state, "register_request", session.add)
+    monkeypatch.setattr(_state, "restore_active_session_state", session.restore)
+    monkeypatch.setattr(
+        _lifetime, "register_creation", session.add_temp_storage_lifetime_event
+    )
     monkeypatch.setattr(
         _sort, "_make_rmem_tensor", lambda *args: SimpleNamespace()
     )
 
-    def fail(*args, **kwargs):
+    def fail(descriptor, **kwargs):
+        assert len(session.requests) == 1
+        assert session.temp_storage_lifetime_event_list() == [descriptor]
         raise RuntimeError("scratch emission failed")
 
     monkeypatch.setattr(_storage, "register_deferred_temp_storage_event", fail)
@@ -201,6 +209,5 @@ def test_failed_storage_emission_restores_session(monkeypatch):
             oob_default=None,
             temp_storage=None,
         )
-    assert len(requests) == 1
-    assert restored == [saved]
+    assert session.snapshot() == saved
     assert keys.values("merge_sort") == (3, 1)

@@ -9,13 +9,14 @@ from numbers import Integral
 
 import numpy as np
 
-from cuda.coop.cutlass._planning import ArgumentBinding
+from cuda.coop.cutlass._planning import ArgumentBinding, GroupLoweringTarget
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Uint32
 from cutlass.cute.ffi import ffi
 
 from .._compiler import _state, _storage, _types
 from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
+from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 
 _SCOPE = "cuda.coop.cutlass"
@@ -83,11 +84,11 @@ def typed_value(value, dtype, *, feature="Merge Sort", sentinel=False):
     )
     if converted is not _types._NOT_PLAIN_SCALAR:
         return converted
-    if _types.canonical_dsl_type(value) is not dtype:
+    # Payload resolution already checked the item against its declared dtype,
+    # which supplies signedness for raw MLIR integer values.
+    if sentinel and _types.canonical_dsl_type(value) is not dtype:
         raise TypeError(
             f"{feature} oob_default dtype does not match keys dtype"
-            if sentinel
-            else f"{feature} item dtype mismatch"
         )
     return dtype(value)
 
@@ -155,7 +156,9 @@ def emit_sort(
     snapshot = _state.snapshot_active_session_state()
     try:
         _state.register_request(request)
-        if block_storage is not None:
+        if request.plan.target is GroupLoweringTarget.CUB_BLOCK:
+            if block_storage is None:
+                block_storage = TempStorage(auto_sync=True)
             arguments.extend(
                 _storage.register_deferred_temp_storage_event(
                     block_storage,
