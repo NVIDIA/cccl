@@ -24,6 +24,7 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__type_traits/is_same.h>
 
@@ -343,15 +344,16 @@ struct AgentTopK
     {
       if (temp_storage.histogram[histo_offset + threadIdx.x] != 0)
       {
-        ::atomicAdd(global_histogram + (histo_offset + threadIdx.x),
-                    temp_storage.histogram[histo_offset + threadIdx.x]);
+        ::cuda::atomic_counter_ref{global_histogram[histo_offset + threadIdx.x]}.fetch_add(
+          temp_storage.histogram[histo_offset + threadIdx.x]);
       }
     }
 
     // Finish up with guarded merging if necessary
     if ((num_buckets % threads_per_block != 0) && (histo_offset + threadIdx.x < num_buckets))
     {
-      ::atomicAdd(global_histogram + (histo_offset + threadIdx.x), temp_storage.histogram[histo_offset + threadIdx.x]);
+      ::cuda::atomic_counter_ref{global_histogram[histo_offset + threadIdx.x]}.fetch_add(
+        temp_storage.histogram[histo_offset + threadIdx.x]);
     }
   }
 
@@ -384,7 +386,7 @@ struct AgentTopK
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate || pre_res == candidate_class::selected)
       {
-        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
+        const OutOffsetT pos = ::cuda::atomic_counter_ref{*p_out_cnt}.fetch_add(1);
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -401,7 +403,7 @@ struct AgentTopK
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate)
       {
-        const OffsetT pos = ::atomicAdd(p_filter_cnt, OffsetT{1});
+        const OffsetT pos = ::cuda::atomic_counter_ref{*p_filter_cnt}.fetch_add(1);
         out_buf[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -410,11 +412,11 @@ struct AgentTopK
         }
 
         const int bucket = extract_bin_op(key);
-        ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+        ::cuda::atomic_counter_ref{temp_storage.histogram[bucket]}.fetch_add(1);
       }
       else if (pre_res == candidate_class::selected)
       {
-        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
+        const OutOffsetT pos = ::cuda::atomic_counter_ref{*p_out_cnt}.fetch_add(1);
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -435,7 +437,7 @@ struct AgentTopK
       if (pre_res == candidate_class::candidate)
       {
         const int bucket = extract_bin_op(key);
-        ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+        ::cuda::atomic_counter_ref{temp_storage.histogram[bucket]}.fetch_add(1);
       }
     };
 
@@ -563,8 +565,12 @@ struct AgentTopK
     bool is_last_block = false;
     if (threadIdx.x == 0)
     {
-      const unsigned int finished = ::atomicInc(&counter->finished_block_cnt, gridDim.x - 1);
-      is_last_block               = (finished == (gridDim.x - 1));
+      const ::cuda::atomic_counter_ref finished_block_cnt{counter->finished_block_cnt};
+      is_last_block = finished_block_cnt.fetch_add(1) == gridDim.x - 1;
+      if (is_last_block)
+      { // every block has finished, reset the counter for the next pass
+        finished_block_cnt.store(0);
+      }
     }
 
     // syncthreads ensures that the BlockLoad for loading the global histogram can reuse the temporary storage
@@ -613,7 +619,7 @@ struct AgentTopK
       const candidate_class res = identify_candidates_op(key);
       if (res == candidate_class::selected)
       {
-        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OffsetT{1});
+        const OutOffsetT pos = ::cuda::atomic_counter_ref{*p_out_cnt}.fetch_add(1);
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -624,7 +630,7 @@ struct AgentTopK
       }
       else if (res == candidate_class::candidate)
       {
-        const OutOffsetT back_pos = ::atomicAdd(p_out_back_cnt, OffsetT{1});
+        const OutOffsetT back_pos = ::cuda::atomic_counter_ref{*p_out_back_cnt}.fetch_add(1);
 
         if (back_pos < num_of_kth_needed)
         {
@@ -723,7 +729,7 @@ struct AgentTopK
     // Compute per-thread block histograms over the full input
     auto f = [this](key_in_t key, OffsetT /*index*/) {
       const int bucket = extract_bin_op(key);
-      ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+      ::cuda::atomic_counter_ref{temp_storage.histogram[bucket]}.fetch_add(1);
     };
     process_range(d_keys_in, num_items, f);
 
