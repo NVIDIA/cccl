@@ -120,11 +120,8 @@ def bundle_include_lines(requests: Iterable[Any]) -> list[str]:
     return list(canonical_bundle_preamble_lines(include_lines))
 
 
-def registered_bundle_headers() -> dict[str, str]:
-    """Merge header mappings and reject conflicting paths.
-
-    The compiler resolves these headers before computing the bundle cache key.
-    """
+def bundle_headers(requests: Iterable[Any]) -> tuple[str, ...]:
+    """Require registered CCCL headers that this bundle actually includes."""
 
     headers: dict[str, str] = {}
     for kind in sorted(_BUNDLE_RENDERERS):
@@ -137,7 +134,11 @@ def registered_bundle_headers() -> dict[str, str]:
                     "CCCL headers"
                 )
             headers[include] = relative_path
-    return {include: headers[include] for include in sorted(headers)}
+    return tuple(
+        headers[line]
+        for line in bundle_include_lines(requests)
+        if line in headers
+    )
 
 
 def make_scratch_layout_probe(requirement_key, cpp_type):
