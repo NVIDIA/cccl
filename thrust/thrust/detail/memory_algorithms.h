@@ -33,6 +33,8 @@ _CCCL_HOST_DEVICE_API void destroy_at(T* location) noexcept
   location->~T();
 }
 
+// the allocator may only be copyable on the host (like std::allocator)
+_CCCL_EXEC_CHECK_DISABLE
 template <typename Allocator, typename T>
 _CCCL_HOST_DEVICE_API void destroy_at(Allocator const& alloc, T* location) noexcept
 {
@@ -55,6 +57,7 @@ _CCCL_HOST_DEVICE_API ForwardIt destroy(ForwardIt first, ForwardIt last) noexcep
   return first;
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 template <typename Allocator, typename ForwardIt>
 _CCCL_HOST_DEVICE_API ForwardIt destroy(Allocator const& alloc, ForwardIt first, ForwardIt last) noexcept
 {
@@ -84,6 +87,7 @@ _CCCL_HOST_DEVICE_API ForwardIt destroy_n(ForwardIt first, Size n) noexcept
   return first;
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 template <typename Allocator, typename ForwardIt, typename Size>
 _CCCL_HOST_DEVICE_API ForwardIt destroy_n(Allocator const& alloc, ForwardIt first, Size n) noexcept
 {
