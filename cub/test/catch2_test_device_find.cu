@@ -414,8 +414,8 @@ struct index_to_expected_bound_op
 
   __host__ __device__ auto operator()(std::int64_t i) const -> std::ptrdiff_t
   {
-    const std::int64_t num_values = i % 128 + (is_upper ? 1 : 0);
-    return static_cast<std::ptrdiff_t>((num_values * num_items + 127) / 128);
+    const std::int64_t num_values = (i % 128) + (is_upper ? 1 : 0);
+    return static_cast<std::ptrdiff_t>(((num_values * num_items) + 127) / 128);
   }
 };
 

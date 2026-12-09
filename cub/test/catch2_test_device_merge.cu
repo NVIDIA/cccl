@@ -110,7 +110,7 @@ struct index_to_input_key_op
       return sorted_key(i * stride);
     }
     const auto gap = stride - 1; // items of the larger input between two items of the smaller input
-    return sorted_key(i < smaller_size * gap ? i + i / gap + 1 : i + smaller_size);
+    return sorted_key(i < smaller_size * gap ? i + (i / gap) + 1 : i + smaller_size);
   }
 };
 
