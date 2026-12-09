@@ -7,6 +7,7 @@
 import cutlass
 import pytest
 from cutlass import cute
+from cutlass._mlir.dialects import arith
 from cutlass.base_dsl.common import DSLRuntimeError
 from cutlass.base_dsl.compiler import GPUArch
 from cutlass.cute.runtime import make_ptr
@@ -45,6 +46,29 @@ def test_register_payloads(width):
         kernel(output, count).launch(grid=1, block=(8, 4, 2))
 
     assert _compile(launch, cutlass.Int64(1)) is not None
+
+
+@pytest.mark.parametrize(
+    "sort_pairs", (coop.bitonic_sort_pairs, coop.merge_sort_pairs)
+)
+def test_raw_signless_items(sort_pairs):
+    @cute.kernel
+    def kernel(output: cute.Pointer, key: cutlass.Uint32, tag: cutlass.Int32):
+        keys = coop.ThreadData.from_values(
+            arith.addi(key.ir_value(), key.ir_value()), dtype=cutlass.Uint32
+        )
+        tags = coop.ThreadData.from_values(
+            arith.addi(tag.ir_value(), tag.ir_value()), dtype=cutlass.Int32
+        )
+        sorted_keys, sorted_tags = sort_pairs(coop.this_warp(), keys, tags)
+        dst = cute.make_tensor(output, cute.make_layout(1))
+        dst[0] = cutlass.Int32(sorted_keys[0]) + sorted_tags[0]
+
+    @cute.jit
+    def launch(output: cute.Pointer, key: cutlass.Uint32, tag: cutlass.Int32):
+        kernel(output, key, tag).launch(grid=1, block=32)
+
+    assert _compile(launch, cutlass.Uint32(3), cutlass.Int32(-1)) is not None
 
 
 @pytest.mark.parametrize(
