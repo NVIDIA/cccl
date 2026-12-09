@@ -34,6 +34,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <typename _Fp>
 [[nodiscard]] _CCCL_API constexpr _Fp __lerp(_Fp __a, _Fp __b, _Fp __t) noexcept
 {
+  // The conditions are combined with `|` and `&`, because the short circuit of `||` and `&&` costs branches.
+  //
   // The weighted sum `__t * __b + (1 - __t) * __a` cannot overflow, but is only monotonic for endpoints of opposite
   // sign. A zero endpoint is excluded, because it gives NaN for an infinite weight. It is also used for `__t == 1`,
   // where rounding can make `__a + (__b - __a)` overflow
@@ -41,8 +43,7 @@ template <typename _Fp>
   const _Fp __d         = __weighted ? __b : __b - __a;
   const _Fp __c         = __weighted ? (1 - __t) * __a : __a;
   const _Fp __x         = __c + (__t * __d);
-  // `__x` must not pass `__b` before `__t` passes 1, nor stay behind it afterwards. A NaN is returned as is. The
-  // bitwise operators avoid branches
+  // `__x` must not pass `__b` before `__t` passes 1, nor stay behind it afterwards. A NaN is returned as is.
   // NOLINTNEXTLINE(misc-redundant-expression)
   const bool __clamp = (__x == __x) & ((__x < __b) == ((__t > 1) == (__b > __a)));
   return ((__t == 1) | __clamp) ? __b : __x;
