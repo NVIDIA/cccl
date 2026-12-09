@@ -460,7 +460,7 @@ public:
 #endif // _CCCL_HOSTED()
 
 private:
-  using __word_type = conditional_t<word_count == 4 && word_size == 32, uint32_t, result_type>;
+  using __word_type _CCCL_NODEBUG = conditional_t<word_count == 4 && word_size == 32, uint32_t, result_type>;
 
   _CCCL_HOST_DEVICE_API constexpr void __increment_counter() noexcept
   {
