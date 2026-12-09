@@ -137,7 +137,7 @@ CUB_TEST("Load-balanced segmented scan finds the start and tail segments of a ra
   std::vector<fields_t> actual;
   for (const auto& record : h_records)
   {
-    actual.emplace_back(record.offset, record.tail_begin, record.first_segment, record.tail_segment, record.is_head);
+    actual.emplace_back(record.begin, record.tail_begin, record.first_segment, record.tail_segment, record.is_head);
   }
   REQUIRE(actual == expected);
 }

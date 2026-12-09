@@ -73,7 +73,7 @@ using load_balanced_output_position_t =
 template <typename OffsetT, typename WorkT>
 struct boundary_record
 {
-  WorkT offset;
+  WorkT begin;
   WorkT tail_begin;
   OffsetT first_segment;
   OffsetT tail_segment;
@@ -84,7 +84,7 @@ template <typename WorkT>
 struct range_split
 {
   WorkT total;
-  int virtual_blocks;
+  int active_blocks;
 };
 
 // Tiles each block should receive before the grid grows past one wave
@@ -1417,7 +1417,7 @@ public:
     int tile_idx,
     scan_tile_state_t& tile_state)
   {
-    const work_t range_begin    = range.offset;
+    const work_t range_begin    = range.begin;
     const OffsetT first_segment = range.first_segment;
     _CCCL_ASSERT(range_begin < range_end, "load-balanced ranges must not be empty");
 
@@ -1617,7 +1617,7 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
   {
     agent.initialize_addressing(num_segments);
     split.total = work_index[num_segments];
-    split.virtual_blocks =
+    split.active_blocks =
       (::cuda::std::min) (_CUB::detail::segmented_scan::load_balanced_block_count(
                             split.total, static_cast<work_t>(tile_size), resident_blocks),
                           capacity);
@@ -1627,11 +1627,10 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
   if (threadIdx.x < detail::warp_threads)
   {
     __syncwarp();
-    if (block < split.virtual_blocks)
+    if (block < split.active_blocks)
     {
-      const work_t begin = _CUB::detail::segmented_scan::even_split_boundary(split.total, split.virtual_blocks, block);
-      const work_t end =
-        _CUB::detail::segmented_scan::even_split_boundary(split.total, split.virtual_blocks, block + 1);
+      const work_t begin = _CUB::detail::segmented_scan::even_split_boundary(split.total, split.active_blocks, block);
+      const work_t end = _CUB::detail::segmented_scan::even_split_boundary(split.total, split.active_blocks, block + 1);
       const auto record = _CUB::detail::segmented_scan::make_even_boundary_record(work_index, num_segments, begin, end);
       if (threadIdx.x == 0)
       {
@@ -1641,14 +1640,14 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
   }
   __syncthreads();
 
-  const int virtual_blocks = split.virtual_blocks;
-  if (block >= virtual_blocks)
+  const int active_blocks = split.active_blocks;
+  if (block >= active_blocks)
   {
     return;
   }
 
   const boundary_record<OffsetT, work_t> begin = begin_record;
-  const work_t end = _CUB::detail::segmented_scan::even_split_boundary(split.total, virtual_blocks, block + 1);
+  const work_t end = _CUB::detail::segmented_scan::even_split_boundary(split.total, active_blocks, block + 1);
   agent.consume_suffix_first_range(begin, end, num_segments, block, tile_state);
 }
 } // namespace detail::segmented_scan
