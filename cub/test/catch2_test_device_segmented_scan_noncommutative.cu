@@ -13,6 +13,7 @@
 #include <thrust/memory.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/devices>
 #include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/std/cstddef>
@@ -25,6 +26,7 @@
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/device_and_stream.h>
 
 /* Consider free monoid with two generators, ``q`` and ``p``, modulo defining relationship (``p * q == 1``).
  * Elements of this algebra are ``q^m * p^n``, identified by a pair of integral exponents. The identity
@@ -356,7 +358,7 @@ CUB_TEST("Device segmented scan with num_items works with non-commutative operat
 
 // The load-balanced grid gives every tile its own range when the work is a whole number of tiles and the resident
 // blocks can hold them.
-struct one_tile_per_range_policy_selector
+struct transpose_policy_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const
     -> cub::SegmentedScanLoadBalancedPolicy
@@ -370,6 +372,43 @@ struct one_tile_per_range_policy_selector
       cub::BLOCK_SCAN_WARP_SCANS};
   }
 };
+
+CUB_TEST("Device segmented scan with load balancing works with non-commutative operator and ranges ending in partial "
+         "tiles",
+         "[segmented][scan][device]",
+         CUB_SMALL)
+{
+  using op_t   = impl::bicyclic_monoid_op<unsigned>;
+  using pair_t = op_t::pair_t;
+
+  constexpr auto policy         = transpose_policy_selector{}(::cuda::compute_capability{});
+  constexpr int tile_items      = policy.threads_per_block * policy.items_per_thread;
+  const auto device             = c2h::current_device();
+  const int max_resident_blocks = device.attribute(cuda::device_attributes::multiprocessor_count)
+                                * device.attribute(cuda::device_attributes::max_blocks_per_multiprocessor);
+
+  // One segment of three and a half tiles per block the device can hold, so that every range spans several full tiles
+  // on any GPU. One more item keeps the total from being a whole number of tiles, so some range ends in a partial tile.
+  const auto num_items = static_cast<unsigned>((max_resident_blocks * (7 * tile_items / 2)) + 1);
+  const c2h::device_vector<unsigned> offsets{0, num_items};
+  const unsigned* d_offsets = thrust::raw_pointer_cast(offsets.data());
+
+  c2h::device_vector<pair_t> input(num_items);
+  thrust::tabulate(input.begin(), input.end(), impl::populate_input<unsigned>{});
+  const c2h::host_vector<pair_t> h_input(input);
+  const pair_t* d_input = thrust::raw_pointer_cast(input.data());
+  c2h::device_vector<pair_t> output(num_items);
+
+  c2h::host_vector<pair_t> expected(num_items);
+  compute_inclusive_scan_reference(h_input.begin(), h_input.end(), expected.begin(), op_t{}, pair_t{0, 0});
+
+  const auto env =
+    cuda::std::execution::env{cub::segmented_scan_load_balancing, cuda::execution::tune(transpose_policy_selector{})};
+  REQUIRE(cudaSuccess
+          == cub::DeviceSegmentedScan::InclusiveSegmentedScan(
+            d_input, thrust::raw_pointer_cast(output.data()), d_offsets, d_offsets + 1, 1, op_t{}, env));
+  REQUIRE(expected == c2h::host_vector<pair_t>(output));
+}
 
 CUB_TEST("Device segmented scan with load balancing works with non-commutative operator and segments across ranges",
          "[segmented][scan][device]",
@@ -444,7 +483,7 @@ CUB_TEST("Device segmented scan with load balancing works with non-commutative o
   c2h::host_vector<pair_t> expected(num_output, canary);
 
   const pair_t init{1, 2};
-  const auto tuning            = cuda::execution::tune(one_tile_per_range_policy_selector{});
+  const auto tuning            = cuda::execution::tune(transpose_policy_selector{});
   const auto load_balanced_env = cuda::std::execution::env{cub::segmented_scan_load_balancing, tuning};
   const auto both_env =
     cuda::std::execution::env{cub::segmented_scan_num_items(num_items), cub::segmented_scan_load_balancing, tuning};

@@ -658,6 +658,9 @@ private:
   static constexpr bool loads_via_smem =
     !(policy.load_algorithm == BLOCK_LOAD_DIRECT || policy.load_algorithm == BLOCK_LOAD_STRIPED
       || policy.load_algorithm == BLOCK_LOAD_VECTORIZE);
+  // Whether the BlockStore algorithm exchanges the data through shared memory, reading every item of a partial tile
+  static constexpr bool stores_via_smem =
+    !(policy.store_algorithm == BLOCK_STORE_DIRECT || policy.store_algorithm == BLOCK_STORE_VECTORIZE);
 
   // The look-back runs while no tile is in flight, so its storage shares the tile's.
   union tile_storage_t
@@ -1335,6 +1338,10 @@ private:
             output_items[item] = head_flags[item] ? static_cast<AccumT>(init_value) : items[item].value;
           }
         }
+        else if constexpr (stores_via_smem)
+        {
+          output_items[item] = items[item].value;
+        }
       }
 
       running_prefix = tails[per_thread_tails ? last_thread : 0];
@@ -1568,6 +1575,12 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
                 "The memory consistency model does not apply to texture accesses");
   static_assert(policy.threads_per_block >= detail::warp_threads, "load-balanced segmented scan requires a full warp");
   static_assert(policy.items_per_thread > 0, "Policy value for items_per_thread is not positive");
+  static_assert(policy.load_algorithm != BLOCK_LOAD_STRIPED && policy.load_algorithm != BLOCK_LOAD_STRIPED_VECTORIZED,
+                "load-balanced segmented scan requires a blocked arrangement, so load_algorithm must not be "
+                "BLOCK_LOAD_STRIPED or BLOCK_LOAD_STRIPED_VECTORIZED");
+  static_assert(policy.store_algorithm != BLOCK_STORE_STRIPED,
+                "load-balanced segmented scan produces a blocked arrangement, so store_algorithm must not be "
+                "BLOCK_STORE_STRIPED");
   struct policy_getter
   {
     _CCCL_HOST_DEVICE_API constexpr auto operator()() const
