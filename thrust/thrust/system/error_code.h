@@ -19,10 +19,12 @@
 #endif // no system header
 #include <thrust/system/detail/errno.h>
 
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 
+#include <cstring>
 #include <string>
 
 THRUST_NAMESPACE_BEGIN
@@ -482,6 +484,490 @@ _CCCL_HOST_API inline bool operator!=(const error_condition& lhs, const error_co
 
 /*! \} // end system_diagnostics
  */
+
+_CCCL_HOST_API inline error_category::~error_category()
+{
+  ;
+} // end error_category::~error_category()
+
+_CCCL_HOST_API inline error_condition error_category::default_error_condition(int ev) const
+{
+  return error_condition(ev, *this);
+} // end error_category::default_error_condition()
+
+_CCCL_HOST_API inline bool error_category::equivalent(int code, const error_condition& condition) const
+{
+  return default_error_condition(code) == condition;
+} // end error_condition::equivalent()
+
+_CCCL_HOST_API inline bool error_category::equivalent(const error_code& code, int condition) const
+{
+  const bool result = (this->operator==(code.category())) && (code.value() == condition);
+  return result;
+} // end error_code::equivalent()
+
+_CCCL_HOST_API inline bool error_category::operator==(const error_category& rhs) const
+{
+  return this == &rhs;
+} // end error_category::operator==()
+
+_CCCL_HOST_API inline bool error_category::operator!=(const error_category& rhs) const
+{
+  return !this->operator==(rhs);
+} // end error_category::operator!=()
+
+_CCCL_HOST_API inline bool error_category::operator<(const error_category& rhs) const
+{
+  return ::cuda::std::less<const error_category*>()(this, &rhs);
+} // end error_category::operator<()
+
+namespace detail
+{
+class generic_error_category : public error_category
+{
+public:
+  _CCCL_HIDE_FROM_ABI generic_error_category() = default;
+
+  _CCCL_HOST_API const char* name() const override
+  {
+    return "generic";
+  }
+
+  _CCCL_HOST_API std::string message(int ev) const override
+  {
+    static const std::string unknown_err("Unknown error");
+
+    // XXX strerror is not thread-safe:
+    //     prefer strerror_r (which is not provided on windows)
+    _CCCL_DIAG_PUSH
+    _CCCL_DIAG_SUPPRESS_MSVC(4996)
+    const char* c_str = std::strerror(ev);
+    _CCCL_DIAG_POP
+    return c_str ? std::string(c_str) : unknown_err;
+  }
+}; // end generic_category_result
+
+class system_error_category : public error_category
+{
+public:
+  _CCCL_HIDE_FROM_ABI system_error_category() = default;
+
+  _CCCL_HOST_API const char* name() const override
+  {
+    return "system";
+  }
+
+  _CCCL_HOST_API std::string message(int ev) const override
+  {
+    return generic_category().message(ev);
+  }
+
+  _CCCL_HOST_API error_condition default_error_condition(int ev) const override
+  {
+    using namespace errc;
+
+    switch (ev)
+    {
+      case eafnosupport:
+        return make_error_condition(address_family_not_supported);
+      case eaddrinuse:
+        return make_error_condition(address_in_use);
+      case eaddrnotavail:
+        return make_error_condition(address_not_available);
+      case eisconn:
+        return make_error_condition(already_connected);
+      case e2big:
+        return make_error_condition(argument_list_too_long);
+      case edom:
+        return make_error_condition(argument_out_of_domain);
+      case efault:
+        return make_error_condition(bad_address);
+      case ebadf:
+        return make_error_condition(bad_file_descriptor);
+      case ebadmsg:
+        return make_error_condition(bad_message);
+      case epipe:
+        return make_error_condition(broken_pipe);
+      case econnaborted:
+        return make_error_condition(connection_aborted);
+      case ealready:
+        return make_error_condition(connection_already_in_progress);
+      case econnrefused:
+        return make_error_condition(connection_refused);
+      case econnreset:
+        return make_error_condition(connection_reset);
+      case exdev:
+        return make_error_condition(cross_device_link);
+      case edestaddrreq:
+        return make_error_condition(destination_address_required);
+      case ebusy:
+        return make_error_condition(device_or_resource_busy);
+      case enotempty:
+        return make_error_condition(directory_not_empty);
+      case enoexec:
+        return make_error_condition(executable_format_error);
+      case eexist:
+        return make_error_condition(file_exists);
+      case efbig:
+        return make_error_condition(file_too_large);
+      case enametoolong:
+        return make_error_condition(filename_too_long);
+      case enosys:
+        return make_error_condition(function_not_supported);
+      case ehostunreach:
+        return make_error_condition(host_unreachable);
+      case eidrm:
+        return make_error_condition(identifier_removed);
+      case eilseq:
+        return make_error_condition(illegal_byte_sequence);
+      case enotty:
+        return make_error_condition(inappropriate_io_control_operation);
+      case eintr:
+        return make_error_condition(interrupted);
+      case einval:
+        return make_error_condition(invalid_argument);
+      case espipe:
+        return make_error_condition(invalid_seek);
+      case eio:
+        return make_error_condition(io_error);
+      case eisdir:
+        return make_error_condition(is_a_directory);
+      case emsgsize:
+        return make_error_condition(message_size);
+      case enetdown:
+        return make_error_condition(network_down);
+      case enetreset:
+        return make_error_condition(network_reset);
+      case enetunreach:
+        return make_error_condition(network_unreachable);
+      case enobufs:
+        return make_error_condition(no_buffer_space);
+      case echild:
+        return make_error_condition(no_child_process);
+      case enolink:
+        return make_error_condition(no_link);
+      case enolck:
+        return make_error_condition(no_lock_available);
+      case enodata:
+        return make_error_condition(no_message_available);
+      case enomsg:
+        return make_error_condition(no_message);
+      case enoprotoopt:
+        return make_error_condition(no_protocol_option);
+      case enospc:
+        return make_error_condition(no_space_on_device);
+      case enosr:
+        return make_error_condition(no_stream_resources);
+      case enxio:
+        return make_error_condition(no_such_device_or_address);
+      case enodev:
+        return make_error_condition(no_such_device);
+      case enoent:
+        return make_error_condition(no_such_file_or_directory);
+      case esrch:
+        return make_error_condition(no_such_process);
+      case enotdir:
+        return make_error_condition(not_a_directory);
+      case enotsock:
+        return make_error_condition(not_a_socket);
+      case enostr:
+        return make_error_condition(not_a_stream);
+      case enotconn:
+        return make_error_condition(not_connected);
+      case enomem:
+        return make_error_condition(not_enough_memory);
+      case enotsup:
+        return make_error_condition(not_supported);
+      case ecanceled:
+        return make_error_condition(operation_canceled);
+      case einprogress:
+        return make_error_condition(operation_in_progress);
+      case eperm:
+        return make_error_condition(operation_not_permitted);
+      case eopnotsupp:
+        return make_error_condition(operation_not_supported);
+      case ewouldblock:
+        return make_error_condition(operation_would_block);
+      case eownerdead:
+        return make_error_condition(owner_dead);
+      case eacces:
+        return make_error_condition(permission_denied);
+      case eproto:
+        return make_error_condition(protocol_error);
+      case eprotonosupport:
+        return make_error_condition(protocol_not_supported);
+      case erofs:
+        return make_error_condition(read_only_file_system);
+      case edeadlk:
+        return make_error_condition(resource_deadlock_would_occur);
+      case eagain:
+        return make_error_condition(resource_unavailable_try_again);
+      case erange:
+        return make_error_condition(result_out_of_range);
+      case enotrecoverable:
+        return make_error_condition(state_not_recoverable);
+      case etime:
+        return make_error_condition(stream_timeout);
+      case etxtbsy:
+        return make_error_condition(text_file_busy);
+      case etimedout:
+        return make_error_condition(timed_out);
+      case enfile:
+        return make_error_condition(too_many_files_open_in_system);
+      case emfile:
+        return make_error_condition(too_many_files_open);
+      case emlink:
+        return make_error_condition(too_many_links);
+      case eloop:
+        return make_error_condition(too_many_symbolic_link_levels);
+      case eoverflow:
+        return make_error_condition(value_too_large);
+      case eprototype:
+        return make_error_condition(wrong_protocol_type);
+      default:
+        return error_condition(ev, system_category());
+    }
+  }
+}; // end system_category_result
+} // namespace detail
+
+_CCCL_PUBLIC_HOST_API inline const error_category& generic_category()
+{
+  static const detail::generic_error_category result;
+  return result;
+}
+
+_CCCL_PUBLIC_HOST_API inline const error_category& system_category()
+{
+  static const detail::system_error_category result;
+  return result;
+}
+
+_CCCL_HOST_API inline error_code ::error_code()
+    : m_val(0)
+    , m_cat(&system_category())
+{
+  ;
+} // end error_code::error_code()
+
+_CCCL_HOST_API inline error_code ::error_code(int val, const error_category& cat)
+    : m_val(val)
+    , m_cat(&cat)
+{
+  ;
+} // end error_code::error_code()
+
+template <typename ErrorCodeEnum>
+_CCCL_HOST_API error_code ::error_code(
+  ErrorCodeEnum e
+// XXX WAR msvc's problem with enable_if
+#if !_CCCL_COMPILER(MSVC)
+  ,
+  ::cuda::std::enable_if_t<is_error_code_enum<ErrorCodeEnum>::value, int>
+#endif // !_CCCL_COMPILER(MSVC)
+  )
+    : error_code(make_error_code(e))
+{} // end error_code::error_code()
+
+_CCCL_HOST_API inline void error_code ::assign(int val, const error_category& cat)
+{
+  m_val = val;
+  m_cat = &cat;
+} // end error_code::assign()
+
+// The enable_if_t below is error_code& after substitution, as the MSVC branch spells out.
+// NOLINTBEGIN(misc-unconventional-assign-operator)
+template <typename ErrorCodeEnum>
+_CCCL_HOST_API
+// XXX WAR msvc's problem with enable_if
+#if !_CCCL_COMPILER(MSVC)
+::cuda::std::enable_if_t<is_error_code_enum<ErrorCodeEnum>::value, error_code>&
+#else
+error_code&
+#endif // !_CCCL_COMPILER(MSVC)
+error_code ::operator=(ErrorCodeEnum e)
+{
+  *this = make_error_code(e);
+  return *this;
+} // end error_code::operator=()
+// NOLINTEND(misc-unconventional-assign-operator)
+
+_CCCL_HOST_API inline void error_code ::clear()
+{
+  m_val = 0;
+  m_cat = &system_category();
+} // end error_code::clear()
+
+_CCCL_HOST_API inline int error_code ::value() const
+{
+  return m_val;
+} // end error_code::value()
+
+_CCCL_HOST_API inline const error_category& error_code ::category() const
+{
+  return *m_cat;
+} // end error_code::category()
+
+_CCCL_HOST_API inline error_condition error_code ::default_error_condition() const
+{
+  return category().default_error_condition(value());
+} // end error_code::default_error_condition()
+
+_CCCL_HOST_API inline std::string error_code ::message() const
+{
+  return category().message(value());
+} // end error_code::message()
+
+_CCCL_HOST_API inline error_code ::operator bool() const
+{
+  return value() != 0;
+} // end error_code::operator bool ()
+
+_CCCL_HOST_API error_code make_error_code(errc::errc_t e)
+{
+  return error_code(static_cast<int>(e), generic_category());
+} // end make_error_code()
+
+_CCCL_HOST_API bool operator<(const error_code& lhs, const error_code& rhs)
+{
+  bool result = lhs.category().operator<(rhs.category());
+  result      = result || lhs.category().operator==(rhs.category());
+  result      = result || lhs.value() < rhs.value();
+  return result;
+} // end operator==()
+
+template <typename CharT, typename Traits>
+_CCCL_HOST_API std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os, const error_code& ec)
+{
+  return os << ec.category().name() << ':' << ec.value();
+} // end operator<<()
+
+_CCCL_HOST_API bool operator==(const error_code& lhs, const error_code& rhs)
+{
+  return lhs.category().operator==(rhs.category()) && lhs.value() == rhs.value();
+} // end operator==()
+
+_CCCL_HOST_API bool operator==(const error_code& lhs, const error_condition& rhs)
+{
+  return lhs.category().equivalent(lhs.value(), rhs) || rhs.category().equivalent(lhs, rhs.value());
+} // end operator==()
+
+_CCCL_HOST_API bool operator==(const error_condition& lhs, const error_code& rhs)
+{
+  return rhs.category().equivalent(lhs.value(), lhs) || lhs.category().equivalent(rhs, lhs.value());
+} // end operator==()
+
+_CCCL_HOST_API bool operator==(const error_condition& lhs, const error_condition& rhs)
+{
+  return lhs.category().operator==(rhs.category()) && lhs.value() == rhs.value();
+} // end operator==()
+
+_CCCL_HOST_API bool operator!=(const error_code& lhs, const error_code& rhs)
+{
+  return !(lhs == rhs);
+} // end operator!=()
+
+_CCCL_HOST_API bool operator!=(const error_code& lhs, const error_condition& rhs)
+{
+  return !(lhs == rhs);
+} // end operator!=()
+
+_CCCL_HOST_API bool operator!=(const error_condition& lhs, const error_code& rhs)
+{
+  return !(lhs == rhs);
+} // end operator!=()
+
+_CCCL_HOST_API bool operator!=(const error_condition& lhs, const error_condition& rhs)
+{
+  return !(lhs == rhs);
+} // end operator!=()
+
+_CCCL_HOST_API inline error_condition ::error_condition()
+    : m_val(0)
+    , m_cat(&generic_category())
+{
+  ;
+} // end error_condition::error_condition()
+
+_CCCL_HOST_API inline error_condition ::error_condition(int val, const error_category& cat)
+    : m_val(val)
+    , m_cat(&cat)
+{
+  ;
+} // end error_condition::error_condition()
+
+template <typename ErrorConditionEnum>
+_CCCL_HOST_API error_condition ::error_condition(
+  ErrorConditionEnum e
+// XXX WAR msvc's problem with enable_if
+#if !_CCCL_COMPILER(MSVC)
+  ,
+  ::cuda::std::enable_if_t<is_error_condition_enum<ErrorConditionEnum>::value, int>
+#endif // !_CCCL_COMPILER(MSVC)
+  )
+    : error_condition(make_error_condition(e))
+{} // end error_condition::error_condition()
+
+_CCCL_HOST_API inline void error_condition ::assign(int val, const error_category& cat)
+{
+  m_val = val;
+  m_cat = &cat;
+} // end error_category::assign()
+
+// The enable_if_t below is error_condition& after substitution, as the MSVC branch spells
+// out.
+// NOLINTBEGIN(misc-unconventional-assign-operator)
+template <typename ErrorConditionEnum>
+_CCCL_HOST_API
+// XXX WAR msvc's problem with enable_if
+#if !_CCCL_COMPILER(MSVC)
+::cuda::std::enable_if_t<is_error_condition_enum<ErrorConditionEnum>::value, error_condition>&
+#else
+error_condition&
+#endif // !_CCCL_COMPILER(MSVC)
+error_condition ::operator=(ErrorConditionEnum e)
+{
+  *this = make_error_condition(e);
+  return *this;
+} // end error_condition::operator=()
+// NOLINTEND(misc-unconventional-assign-operator)
+
+_CCCL_HOST_API inline void error_condition ::clear()
+{
+  m_val = 0;
+  m_cat = &generic_category();
+} // end error_condition::clear()
+
+_CCCL_HOST_API inline int error_condition ::value() const
+{
+  return m_val;
+} // end error_condition::value()
+
+_CCCL_HOST_API inline const error_category& error_condition ::category() const
+{
+  return *m_cat;
+} // end error_condition::category()
+
+_CCCL_HOST_API inline std::string error_condition ::message() const
+{
+  return category().message(value());
+} // end error_condition::message()
+
+_CCCL_HOST_API inline error_condition ::operator bool() const
+{
+  return value() != 0;
+} // end error_condition::operator bool ()
+
+_CCCL_HOST_API error_condition make_error_condition(errc::errc_t e)
+{
+  return error_condition(static_cast<int>(e), generic_category());
+} // end make_error_condition()
+
+_CCCL_HOST_API bool operator<(const error_condition& lhs, const error_condition& rhs)
+{
+  return lhs.category().operator<(rhs.category())
+      || (lhs.category().operator==(rhs.category()) && (lhs.value() < rhs.value()));
+} // end operator<()
 } // namespace system
 
 // import names into thrust::
@@ -500,7 +986,3 @@ using system::generic_category;
 using system::system_category;
 
 THRUST_NAMESPACE_END
-
-#include <thrust/system/detail/error_category.inl>
-#include <thrust/system/detail/error_code.inl>
-#include <thrust/system/detail/error_condition.inl>

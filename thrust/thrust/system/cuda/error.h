@@ -20,6 +20,8 @@
 
 #include <cuda/std/__type_traits/integral_constant.h>
 
+#include <string>
+
 THRUST_NAMESPACE_BEGIN
 
 namespace system
@@ -98,6 +100,31 @@ enum errc_t // NOLINT(cppcoreguidelines-use-enum-class)
 }; // end errc_t
 } // namespace cuda::errc
 
+namespace cuda_cub::detail
+{
+class cuda_error_category : public error_category
+{
+public:
+  _CCCL_HIDE_FROM_ABI cuda_error_category() = default;
+
+  _CCCL_HOST_API const char* name() const override
+  {
+    return "cuda";
+  }
+
+  _CCCL_HOST_API std::string message(int ev) const override
+  {
+    char const* const unknown_str  = "unknown error";
+    char const* const unknown_name = "cudaErrorUnknown";
+    char const* c_str              = ::cudaGetErrorString(static_cast<cudaError_t>(ev));
+    char const* c_name             = ::cudaGetErrorName(static_cast<cudaError_t>(ev));
+    return std::string(c_name ? c_name : unknown_name) + ": " + (c_str ? c_str : unknown_str);
+  }
+
+  _CCCL_HOST_API inline error_condition default_error_condition(int ev) const override;
+}; // end cuda_error_category
+} // end namespace cuda_cub::detail
+
 /*! \return A reference to an object of a type derived from class \p thrust::error_category.
  *  \note The object's \p equivalent virtual functions shall behave as specified
  *        for the class \p thrust::error_category. The object's \p name virtual function shall
@@ -108,7 +135,11 @@ enum errc_t // NOLINT(cppcoreguidelines-use-enum-class)
  *        shall return <tt>error_condition(ev,cuda_category())</tt>.
  *        Otherwise, the function shall return <tt>system_category.default_error_condition(ev)</tt>.
  */
-_CCCL_PUBLIC_HOST_API inline const error_category& cuda_category();
+_CCCL_PUBLIC_HOST_API inline const error_category& cuda_category()
+{
+  static const cuda_cub::detail::cuda_error_category result;
+  return result;
+}
 
 // XXX N3000 prefers is_error_code_enum<cuda::errc>
 
@@ -121,12 +152,33 @@ struct is_error_code_enum<cuda::errc::errc_t> : ::cuda::std::true_type
 // XXX replace cuda::errc::errc_t with cuda::errc upon c++0x
 /*! \return <tt>error_code(static_cast<int>(e), cuda::error_category())</tt>
  */
-inline error_code make_error_code(cuda::errc::errc_t e);
+_CCCL_HOST_API inline error_code make_error_code(cuda::errc::errc_t e)
+{
+  return error_code(static_cast<int>(e), cuda_category());
+}
 
 // XXX replace cuda::errc::errc_t with cuda::errc upon c++0x
 /*! \return <tt>error_condition(static_cast<int>(e), cuda::error_category())</tt>.
  */
-inline error_condition make_error_condition(cuda::errc::errc_t e);
+_CCCL_HOST_API inline error_condition make_error_condition(cuda::errc::errc_t e)
+{
+  return error_condition(static_cast<int>(e), cuda_category());
+}
+
+namespace cuda_cub::detail
+{
+_CCCL_HOST_API inline error_condition cuda_error_category::default_error_condition(int ev) const
+{
+  using namespace cuda::errc;
+
+  if (ev < ::cudaErrorUnknown)
+  {
+    return make_error_condition(static_cast<errc_t>(ev));
+  }
+
+  return system_category().default_error_condition(ev);
+}
+} // end namespace cuda_cub::detail
 } // namespace system
 
 namespace cuda_cub
@@ -143,5 +195,3 @@ namespace errc = system::cuda::errc;
 using system::cuda_category;
 
 THRUST_NAMESPACE_END
-
-#include <thrust/system/cuda/detail/error.inl>
