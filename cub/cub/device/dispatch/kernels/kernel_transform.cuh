@@ -655,7 +655,7 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 
   _CCCL_HIDE_FROM_ABI aligned_unwrapped_ptr() = default;
 
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It ptr, int alignment)
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It ptr, unsigned alignment)
       : ::cuda::device::__aligned_ptr<it_value_t<It>>{::cuda::device::__make_aligned_ptr(ptr, alignment)}
   {}
 
@@ -676,7 +676,7 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
 
   _CCCL_HIDE_FROM_ABI aligned_unwrapped_ptr() = default;
 
-  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, int alignment)
+  _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, unsigned alignment)
       : ::cuda::device::__aligned_ptr<it_value_t<unwrapped_it>>{
           ::cuda::device::__make_aligned_ptr(::cuda::__unwrap_iterator_adaptor(it), alignment)}
       , original{it}
@@ -1376,7 +1376,7 @@ _CCCL_HOST_DEVICE_API auto make_iterator_kernel_arg(It it) -> kernel_arg<It>
 }
 
 template <typename It>
-_CCCL_HOST_DEVICE_API auto make_aligned_base_ptr_kernel_arg(It ptr, int alignment) -> kernel_arg<It>
+_CCCL_HOST_DEVICE_API auto make_aligned_base_ptr_kernel_arg(It ptr, unsigned alignment) -> kernel_arg<It>
 {
   kernel_arg<It> arg;
   // aligned_ptr may contain an iterator, which may not be assignable, so we construct the active member (see
