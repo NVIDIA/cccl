@@ -12,7 +12,6 @@
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/buffer>
 #include <cuda/devices>
-#include <cuda/std/__cccl/assert.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/uninitialized_algorithms.h>
 #include <cuda/std/__utility/forward.h>
@@ -22,6 +21,7 @@
 
 #include <cstddef>
 
+#include <c2h/catch2_test_macros.h>
 #include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/current_device.cuh>
 
@@ -250,16 +250,12 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_conve
 {
   if constexpr (::cuda::std::is_signed_v<Count>)
   {
-    _CCCL_ASSERT(num_items >= 0, "num_items can not be negative");
-    if (num_items < 0)
-    {
-      num_items = 0;
-    }
+    REQUIRE(num_items >= 0);
   }
   const Element& fill_value       = ::cuda::std::forward<Value>(value);
   const auto normalized_num_items = +num_items; // operator+ normalizes values from short integral types to int
   const auto cast_result          = cuda::overflow_cast<std::size_t>(normalized_num_items);
-  _CCCL_ASSERT(!cast_result.overflow, "Requested number of items is not representable by std::size_t");
+  REQUIRE(!cast_result.overflow);
   const auto n_elems = cast_result.value;
   auto result        = ::c2h::make_host_buffer<Element>(stream, device, n_elems, cuda::no_init);
   ::cuda::std::uninitialized_fill_n(result.begin(), n_elems, fill_value);
