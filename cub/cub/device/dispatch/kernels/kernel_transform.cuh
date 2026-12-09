@@ -953,11 +953,12 @@ struct ublkcp_fetch_operand_op
   }
 };
 
+// Returns what to read the elements in the registers through, e.g. a transform_iterator rebuilt over them. Taking
+// the aligned pointers by value keeps the SASS for contiguous iterators on Hopper.
 template <typename InVecs, typename... AlignedPtrs, ::cuda::std::size_t... Is>
 [[nodiscard]] _CCCL_DEVICE_API auto
-rebind_in_vecs(InVecs& in_vecs, ::cuda::std::index_sequence<Is...>, const AlignedPtrs&... aligned_ptrs)
+rebind_in_vecs(InVecs& in_vecs, ::cuda::std::index_sequence<Is...>, AlignedPtrs... aligned_ptrs)
 {
-  // the iterators to read the elements in the registers through, e.g. a transform_iterator rebuilt over them
   return ::cuda::std::tuple{aligned_ptrs.rebind(::cuda::std::get<Is>(in_vecs).data())...};
 }
 
@@ -980,9 +981,9 @@ struct values_transform_op
   F& f;
 
   template <typename... Values>
-  [[nodiscard]] _CCCL_DEVICE_API auto operator()(Values&&... values) const
+  [[nodiscard]] _CCCL_DEVICE_API auto operator()(Values... values) const
   {
-    return f(::cuda::std::forward<Values>(values)...);
+    return f(values...);
   }
 };
 
@@ -995,12 +996,11 @@ struct predicated_values_transform_op
   const int& idx;
 
   template <typename... Values>
-  _CCCL_DEVICE_API void operator()(Values&&... values) const
+  _CCCL_DEVICE_API void operator()(Values... values) const
   {
-    // the predicate only observes the values, so it gets lvalues, and f gets the original value categories
     if (pred(values...))
     {
-      out[idx] = f(::cuda::std::forward<Values>(values)...);
+      out[idx] = f(values...);
     }
   }
 };
