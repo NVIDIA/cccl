@@ -266,7 +266,7 @@ public:
   {
     // Advance __j_ until we are at n - 1
     auto __advance = ::cuda::std::min(__z, static_cast<unsigned long long>(word_count - 1 - __j_));
-    __j_ += static_cast<size_t>(__advance);
+    __j_ += static_cast<uint32_t>(__advance);
     __z -= __advance;
 
     // Increment the big integer counter, handling overflow
@@ -298,7 +298,7 @@ public:
     {
       __philox();
       __increment_counter();
-      __j_ = static_cast<size_t>(__remainder - 1);
+      __j_ = static_cast<uint32_t>(__remainder - 1);
     }
   }
 
