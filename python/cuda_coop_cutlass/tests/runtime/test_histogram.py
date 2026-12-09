@@ -22,32 +22,16 @@ from cutlass.base_dsl.common import DSLRuntimeError
 from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
 
 import cuda.coop.cutlass as coop
-from tests.runtime_support import cutlass_dtype, device_array, parametrize_sweep
+from tests.runtime_support import (
+    cutlass_dtype,
+    device_array,
+    parametrize_sweep,
+)
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
+)
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
-
-
-class _Readonly:
-    """Copy sample items into a tuple that Histogram cannot write.
-
-    Histogram must accept this read-only payload and infer the sample dtype
-    from its items when no dtype is set. The harness checks preservation
-    through the original ThreadData.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread, self.dtype, self.alignment = (
-            source.items_per_thread,
-            source.dtype,
-            source.alignment,
-        )
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _run(
@@ -139,8 +123,8 @@ def _run(
             ) * tile + thread * items_per_thread
             for item in cutlass.range_constexpr(items_per_thread):
                 samples[item] = inputs[start + item]
-            if cutlass.const_expr(payload == "readonly"):
-                values = _Readonly(samples)
+            if cutlass.const_expr(payload == "rebuilt"):
+                values = rebuilt_payload(samples)
             elif cutlass.const_expr(payload == "tensor"):
                 values = samples.to_register_tensor()
             elif cutlass.const_expr(payload == "vector"):
@@ -265,8 +249,8 @@ def test_fresh_counters_on_scratch_reuse(sharing, manual_sync, algorithm):
     )
 
 
-def test_readonly_inference():
-    _run(payload="readonly", inferred=True)
+def test_rebuilt_inference():
+    _run(payload="rebuilt", inferred=True)
 
 
 @pytest.mark.parametrize("payload", ("tensor", "vector"))

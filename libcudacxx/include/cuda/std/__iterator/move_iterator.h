@@ -89,12 +89,8 @@ struct __move_iter_category_base<_Iter, enable_if_t<__has_iter_category<iterator
 };
 
 template <class _Iter, class _Sent>
-_CCCL_CONCEPT_FRAGMENT(
-  __move_iter_comparable_,
-  requires()(requires(convertible_to<decltype(declval<const _Iter&>() == declval<_Sent>()), bool>)));
-
-template <class _Iter, class _Sent>
-_CCCL_CONCEPT __move_iter_comparable = _CCCL_FRAGMENT(__move_iter_comparable_, _Iter, _Sent);
+_CCCL_CONCEPT __move_iter_comparable =
+  _CCCL_REQUIRES_EXPR((_Iter, _Sent))(_Satisfies(convertible_to, bool) declval<const _Iter&>() == declval<_Sent>());
 
 template <class _Iter>
 inline constexpr bool __noexcept_move_iter_iter_move =

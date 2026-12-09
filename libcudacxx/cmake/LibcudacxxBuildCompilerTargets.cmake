@@ -19,7 +19,9 @@ function(libcudacxx_build_compiler_targets)
   #  endif()
 
   # Set test specific flags
-  list(APPEND cxx_compile_definitions "CCCL_ENABLE_ASSERTIONS")
+  if (LIBCUDACXX_ENABLE_TEST_ASSERTIONS)
+    list(APPEND cxx_compile_definitions "CCCL_ENABLE_ASSERTIONS")
+  endif()
   list(APPEND cxx_compile_definitions "CCCL_IGNORE_DEPRECATED_CPP_DIALECT")
   list(
     APPEND cxx_compile_definitions
