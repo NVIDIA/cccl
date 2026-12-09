@@ -13,7 +13,7 @@ template <int BlockSize, int Rounds>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_segmented_logical_kernel(int segment_size)
 {
   using warp_reduce_t = cub::WarpReduce<bool>;
-  using storage_t     = typename warp_reduce_t::TempStorage;
+  using storage_t     = warp_reduce_t::TempStorage;
 
   __shared__ storage_t storage[BlockSize / 32];
 
@@ -46,7 +46,7 @@ void warp_segmented_logical(nvbench::state& state)
   const auto& kernel = warp_segmented_logical_kernel<block_size, rounds>;
 
   // Keep the launch configuration identical between implementations.
-  const int grid_size = state.get_device().value().get_number_of_sms();
+  const int grid_size = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
 
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
     kernel<<<grid_size, block_size, 0, launch.get_stream()>>>(segment_size);
