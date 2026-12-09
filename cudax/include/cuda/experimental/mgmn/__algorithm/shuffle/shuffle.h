@@ -54,7 +54,7 @@ namespace __detail::__feistel_shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
-template <class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs, class _URBG>
+template <class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs, class _Urbg>
 _CCCL_HOST_API void __dispatch(
   const ::cuda::experimental::__result_policy_base<_Policy>&,
   _Comms&& __comms,
@@ -62,7 +62,7 @@ _CCCL_HOST_API void __dispatch(
   _Inputs&& __inputs,
   _Sizes&& __sizes,
   _Outputs&& __outputs,
-  _URBG&& __generator)
+  _Urbg&& __generator)
 {
   static_assert(::cuda::std::same_as<_Policy, ::cuda::experimental::distributed_t>,
                 "Only distributed shuffle results are supported");
@@ -92,6 +92,7 @@ _CCCL_HOST_API void __dispatch(
   {
     return;
   }
+
   _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
   // Keep this distribution host-only so std engines work without --expt-relaxed-constexpr.
   ::std::uniform_int_distribution<_IndexT> __distribution{};
@@ -138,7 +139,7 @@ _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 //! @param __sizes Range of nonnegative integral local sizes.
 //! @param __outputs Range of output iterators, each with its matching local size.
 //! @param __generator Uniform random bit generator used to select the common seed.
-_CCCL_TEMPLATE(class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs, class _URBG)
+_CCCL_TEMPLATE(class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs, class _Urbg)
 _CCCL_REQUIRES(
   __range_of_communicators<_Comms> _CCCL_AND ::cuda::std::ranges::forward_range<_Envs> _CCCL_AND
     __detail::__range_of_random_access_iterators<_Inputs> _CCCL_AND ::cuda::std::ranges::forward_range<_Sizes> _CCCL_AND
@@ -150,10 +151,10 @@ _CCCL_HOST_API void shuffle_copy(
   _Inputs&& __inputs,
   _Sizes&& __sizes,
   _Outputs&& __outputs,
-  _URBG&& __generator)
+  _Urbg&& __generator)
 {
   ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
-    __policy, __comms, __envs, __inputs, __sizes, __outputs, ::cuda::std::forward<_URBG>(__generator));
+    __policy, __comms, __envs, __inputs, __sizes, __outputs, ::cuda::std::forward<_Urbg>(__generator));
 }
 
 //! @brief Shuffle a distributed sequence in place.
@@ -161,7 +162,7 @@ _CCCL_HOST_API void shuffle_copy(
 //! The range and generator contracts are those of @c shuffle_copy. Input values
 //! are staged into owned storage before any output is written, so in-place use is
 //! safe. Every local range retains its original size.
-_CCCL_TEMPLATE(class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _URBG)
+_CCCL_TEMPLATE(class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Urbg)
 _CCCL_REQUIRES(
   __range_of_communicators<_Comms> _CCCL_AND ::cuda::std::ranges::forward_range<_Envs> _CCCL_AND
     __detail::__range_of_random_access_iterators<_Inputs> _CCCL_AND ::cuda::std::ranges::forward_range<_Sizes>)
@@ -171,11 +172,11 @@ _CCCL_HOST_API void shuffle(
   _Envs&& __envs,
   _Inputs&& __inputs,
   _Sizes&& __sizes,
-  _URBG&& __generator)
+  _Urbg&& __generator)
 {
   // The engine stages all inputs before its first write to caller-owned storage.
   ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
-    __policy, __comms, __envs, __inputs, __sizes, __inputs, ::cuda::std::forward<_URBG>(__generator));
+    __policy, __comms, __envs, __inputs, __sizes, __inputs, ::cuda::std::forward<_Urbg>(__generator));
 }
 
 //! @brief Copy a pseudorandom permutation for one local communicator rank.
@@ -183,7 +184,7 @@ _CCCL_HOST_API void shuffle(
 //! Equivalent to a one-element range call. Every rank participates concurrently;
 //! use the range overload when several local ranks are driven by one host thread.
 //! See @c shuffle_copy for storage, execution and randomization requirements.
-_CCCL_TEMPLATE(class _Policy, class _Comm, class _Env, class _InputIt, class _Size, class _OutputIt, class _URBG)
+_CCCL_TEMPLATE(class _Policy, class _Comm, class _Env, class _InputIt, class _Size, class _OutputIt, class _Urbg)
 _CCCL_REQUIRES(__communicator<_Comm> _CCCL_AND ::cuda::std::random_access_iterator<_InputIt>
                  _CCCL_AND ::cuda::std::random_access_iterator<_OutputIt>)
 _CCCL_HOST_API void shuffle_copy(
@@ -193,7 +194,7 @@ _CCCL_HOST_API void shuffle_copy(
   _InputIt __input,
   _Size __size,
   _OutputIt __output,
-  _URBG&& __generator)
+  _Urbg&& __generator)
 {
   ::cuda::experimental::mgmn::shuffle_copy(
     __policy,
@@ -202,7 +203,7 @@ _CCCL_HOST_API void shuffle_copy(
     ::cuda::std::span<_InputIt, 1>{::cuda::std::addressof(__input), 1},
     ::cuda::std::span<_Size, 1>{::cuda::std::addressof(__size), 1},
     ::cuda::std::span<_OutputIt, 1>{::cuda::std::addressof(__output), 1},
-    ::cuda::std::forward<_URBG>(__generator));
+    ::cuda::std::forward<_Urbg>(__generator));
 }
 
 //! @brief Shuffle one local communicator rank's distributed input in place.
@@ -210,7 +211,7 @@ _CCCL_HOST_API void shuffle_copy(
 //! Equivalent to the single-communicator @c shuffle_copy overload with staged
 //! in-place output. Separate local ranks must call concurrently with separate
 //! generators producing the same seed; see the range overload for details.
-_CCCL_TEMPLATE(class _Policy, class _Comm, class _Env, class _InputIt, class _Size, class _URBG)
+_CCCL_TEMPLATE(class _Policy, class _Comm, class _Env, class _InputIt, class _Size, class _Urbg)
 _CCCL_REQUIRES(__communicator<_Comm> _CCCL_AND ::cuda::std::random_access_iterator<_InputIt>)
 _CCCL_HOST_API void shuffle(
   const ::cuda::experimental::__result_policy_base<_Policy>& __policy,
@@ -218,7 +219,7 @@ _CCCL_HOST_API void shuffle(
   _Env&& __env,
   _InputIt __input,
   _Size __size,
-  _URBG&& __generator)
+  _Urbg&& __generator)
 {
   ::cuda::experimental::mgmn::shuffle(
     __policy,
@@ -226,7 +227,7 @@ _CCCL_HOST_API void shuffle(
     ::cuda::std::span<::cuda::std::remove_reference_t<_Env>, 1>{::cuda::std::addressof(__env), 1},
     ::cuda::std::span<_InputIt, 1>{::cuda::std::addressof(__input), 1},
     ::cuda::std::span<_Size, 1>{::cuda::std::addressof(__size), 1},
-    ::cuda::std::forward<_URBG>(__generator));
+    ::cuda::std::forward<_Urbg>(__generator));
 }
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT

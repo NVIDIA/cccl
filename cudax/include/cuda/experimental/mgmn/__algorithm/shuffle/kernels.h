@@ -27,6 +27,7 @@
 #  pragma system_header
 #endif
 
+#include <cuda/atomic>
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -37,17 +38,29 @@ namespace __detail::__feistel_shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
-using _IndexT                                = ::cuda::std::uint64_t;
+using _IndexT _CCCL_NODEBUG = ::cuda::std::uint64_t;
+
 inline constexpr _IndexT __threads_per_block = 256;
 inline constexpr _IndexT __max_blocks        = 4096;
 inline constexpr _IndexT __max_smem_ranks    = 1024;
 
-[[nodiscard]] _CCCL_HOST_API _IndexT __mix64(_IndexT x) noexcept
+template <::cuda::thread_scope _Scope>
+_CCCL_DEVICE_API _IndexT __atomic_add(_IndexT* __target, _IndexT __value) noexcept
 {
-  x += 0x9e3779b97f4a7c15ULL;
-  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-  return x ^ (x >> 31);
+  return ::cuda::atomic_ref<_IndexT, _Scope>{*__target}.fetch_add(__value, ::cuda::std::memory_order_relaxed);
+}
+
+[[nodiscard]] _CCCL_HOST_API _IndexT __mix64(_IndexT __value) noexcept
+{
+  // SplitMix64's fixed increment and mixing constants.
+  constexpr _IndexT __increment   = 0x9e3779b97f4a7c15ULL;
+  constexpr _IndexT __multiplier1 = 0xbf58476d1ce4e5b9ULL;
+  constexpr _IndexT __multiplier2 = 0x94d049bb133111ebULL;
+
+  __value += __increment;
+  __value = (__value ^ (__value >> 30)) * __multiplier1;
+  __value = (__value ^ (__value >> 27)) * __multiplier2;
+  return __value ^ (__value >> 31);
 }
 
 [[nodiscard]] _CCCL_DEVICE_API _IndexT
@@ -60,9 +73,11 @@ __find_dest_rank(_IndexT __dst, const _IndexT* __restrict__ __prefix, _IndexT __
   // Upper-bound binary search on prefix[0..ranks] where prefix[r] <= dst < prefix[r+1].
   _IndexT __lo = 0;
   _IndexT __hi = __ranks;
+
   while (__lo + 1 < __hi)
   {
     const _IndexT __mid = __lo + (__hi - __lo) / 2;
+
     if (__prefix[__mid] <= __dst)
     {
       __lo = __mid;
@@ -89,6 +104,7 @@ struct _HistogramShared
   _CCCL_DEVICE_API void operator()() const
   {
     extern __shared__ _IndexT __smem[];
+
     for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
     {
       __smem[__r] = 0;
@@ -96,21 +112,24 @@ struct _HistogramShared
     __syncthreads();
 
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
+
     for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      atomicAdd(reinterpret_cast<unsigned long long*>(&__smem[__dst_rank]), 1ULL);
+
+      __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
     }
     __syncthreads();
 
     for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
     {
       const _IndexT __c = __smem[__r];
+
       if (__c != 0)
       {
-        atomicAdd(reinterpret_cast<unsigned long long*>(&__counts[__r]), static_cast<unsigned long long>(__c));
+        __atomic_add<::cuda::thread_scope_device>(&__counts[__r], __c);
       }
     }
   }
@@ -130,12 +149,14 @@ struct _HistogramGlobal
   _CCCL_DEVICE_API void operator()() const
   {
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
+
     for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      atomicAdd(reinterpret_cast<unsigned long long*>(&__counts[__dst_rank]), 1ULL);
+
+      __atomic_add<::cuda::thread_scope_device>(&__counts[__dst_rank], 1);
     }
   }
 };
@@ -156,6 +177,7 @@ struct _ScatterShared
   _CCCL_DEVICE_API void operator()() const
   {
     extern __shared__ _IndexT __smem[];
+
     for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
     {
       __smem[__r] = 0;
@@ -163,22 +185,24 @@ struct _ScatterShared
     __syncthreads();
 
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
+
     for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      atomicAdd(reinterpret_cast<unsigned long long*>(&__smem[__dst_rank]), 1ULL);
+
+      __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
     }
     __syncthreads();
 
     for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
     {
       const _IndexT __c = __smem[__r];
+
       if (__c != 0)
       {
-        __smem[__r] = static_cast<_IndexT>(
-          atomicAdd(reinterpret_cast<unsigned long long*>(&__cursors[__r]), static_cast<unsigned long long>(__c)));
+        __smem[__r] = __atomic_add<::cuda::thread_scope_device>(&__cursors[__r], __c);
       }
     }
     __syncthreads();
@@ -188,8 +212,8 @@ struct _ScatterShared
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos =
-        static_cast<_IndexT>(atomicAdd(reinterpret_cast<unsigned long long*>(&__smem[__dst_rank]), 1ULL));
+      const _IndexT __pos      = __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
+
       __send_buf[__pos] = __input[__i];
     }
   }
@@ -211,13 +235,14 @@ struct _ScatterGlobal
   _CCCL_DEVICE_API void operator()() const
   {
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
+
     for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos =
-        static_cast<_IndexT>(atomicAdd(reinterpret_cast<unsigned long long*>(&__cursors[__dst_rank]), 1ULL));
+      const _IndexT __pos      = __atomic_add<::cuda::thread_scope_device>(&__cursors[__dst_rank], 1);
+
       __send_buf[__pos] = __input[__i];
     }
   }

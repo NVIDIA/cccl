@@ -54,26 +54,31 @@ _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 template <class _Resource>
 struct _LocalShuffleAllocator
 {
-  using value_type = char;
+  using value_type _CCCL_NODEBUG = char;
+
+  static constexpr ::cuda::std::size_t __allocation_alignment = 256;
+
   _Resource& __resource;
   ::cuda::stream_ref __stream;
 
   _CCCL_HOST_API char* allocate(::cuda::std::size_t __bytes)
   {
-    return static_cast<char*>(__resource.allocate(__stream, __bytes, 256));
+    return static_cast<char*>(__resource.allocate(__stream, __bytes, __allocation_alignment));
   }
 
   _CCCL_HOST_API void deallocate(char* __ptr, ::cuda::std::size_t __bytes)
   {
-    __resource.deallocate(__stream, __ptr, __bytes, 256);
+    __resource.deallocate(__stream, __ptr, __bytes, __allocation_alignment);
   }
 };
 
 template <class _Buffer>
 [[nodiscard]] _CCCL_HOST_API ::std::vector<typename _Buffer::value_type> __copy_to_host(const _Buffer& __buf)
 {
-  using _Value = typename _Buffer::value_type;
+  using _Value _CCCL_NODEBUG = typename _Buffer::value_type;
+
   ::std::vector<_Value> __host(__buf.size());
+
   ::cuda::copy_bytes(
     __buf.stream(),
     __buf,
@@ -86,7 +91,8 @@ template <class _Buffer>
 template <class _Buffer>
 _CCCL_HOST_API void __copy_from_host(_Buffer& __buf, const ::std::vector<typename _Buffer::value_type>& __host)
 {
-  using _Value = typename _Buffer::value_type;
+  using _Value _CCCL_NODEBUG = typename _Buffer::value_type;
+
   ::cuda::copy_bytes(
     __buf.stream(),
     ::cuda::std::span<const _Value>{__host},
@@ -99,9 +105,10 @@ template <class _Resource, class _Up>
 using _BufferFor _CCCL_NODEBUG = typename _Resource::default_queries::template rebind<::cuda::__resizable_buffer, _Up>;
 
 template <class _Up, class _Env>
-_CCCL_HOST_API auto __make_buffer(_IndexT __n, const _Env& __env)
+_CCCL_HOST_API _BufferFor<__resource_type_for<_Env>, _Up> __make_buffer(_IndexT __n, const _Env& __env)
 {
   const auto __stream = ::cuda::get_stream(__env);
+
   return _BufferFor<__resource_type_for<_Env>, _Up>{
     __stream,
     __resource_from_env(__env, __stream.__logical_device()),
@@ -114,10 +121,10 @@ template <class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs
 _CCCL_HOST_API void
 __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes, _Outputs&& __outputs, _IndexT __seed)
 {
-  using _Env      = ::cuda::std::ranges::range_value_t<_Envs>;
-  using _InputIt  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
-  using _Tp       = ::cuda::std::iter_value_t<_InputIt>;
-  using _Resource = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
+  using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
+  using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
+  using _Tp _CCCL_NODEBUG       = ::cuda::std::iter_value_t<_InputIt>;
+  using _Resource _CCCL_NODEBUG = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
 
   static_assert(::cuda::std::is_trivially_copyable_v<_Tp>, "Shuffle payloads must be trivially copyable");
   static_assert(::cuda::std::is_integral_v<::cuda::std::ranges::range_value_t<_Sizes>>,
@@ -143,6 +150,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   };
 
   ::std::vector<_RankState> __states;
+
   __states.reserve(__local_ranks);
 
   // 1. Gather per-rank sizes to compute global prefix sums and total N.
@@ -154,7 +162,9 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     }
     _CCCL_VERIFY(static_cast<_IndexT>(__sz) <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(_Tp),
                  "Shuffle allocation size overflow");
+
     const auto __local_n = static_cast<_IndexT>(__sz);
+
     __states.push_back(_RankState{
       __make_buffer<_IndexT>(__ranks, __env),
       __make_buffer<_IndexT>(__ranks + 1, __env),
@@ -170,6 +180,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       __local_n});
 
     auto& __st = __states.back();
+
     ::cuda::copy_bytes(
       __st.__sizes_buf.stream(),
       ::cuda::std::span<const _IndexT>{&__local_n, 1},
@@ -180,6 +191,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_gather(
@@ -187,11 +199,17 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     }
   }
 
-  const auto __host_sizes = __copy_to_host(__states[0].__sizes_buf);
-  __states[0].__sizes_buf.stream().sync();
+  const auto __host_sizes = __copy_to_host(__states.front().__sizes_buf);
+
+  __states.front().__sizes_buf.stream().sync();
+  for (auto& __st : __states)
+  {
+    __st.__sizes_buf.destroy();
+  }
 
   ::std::vector<_IndexT> __prefix(__ranks + 1, 0);
   bool __is_uniform = (__ranks > 0 && __host_sizes[0] > 0);
+
   for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
     _CCCL_VERIFY(__host_sizes[__r] <= ::cuda::std::numeric_limits<_IndexT>::max() - __prefix[__r],
@@ -202,6 +220,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       __is_uniform = false;
     }
   }
+
   const _IndexT __total_n      = __prefix[__ranks];
   const _IndexT __uniform_size = __is_uniform ? __host_sizes[0] : 0;
 
@@ -211,13 +230,14 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   }
 
   // Build identical global Feistel random_bijection on every rank from shared seed.
-  ::std::mt19937_64 __bijection_rng(__seed);
-  const ::cuda::random_bijection<_IndexT> __bijection(__total_n, __bijection_rng);
+  ::std::mt19937_64 __bijection_rng{__seed};
+  const ::cuda::random_bijection<_IndexT> __bijection{__total_n, __bijection_rng};
 
   // 2. Pass 1: histogram destination ranks on each GPU.
   for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
   {
     const auto __stream = __st.__counts_buf.stream();
+
     ::cuda::fill_bytes(__stream, ::cuda::std::span{__st.__counts_buf.data(), __ranks}, 0);
     if (!__is_uniform)
     {
@@ -236,6 +256,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
           ::cuda::grid_dims(__blocks),
           ::cuda::block_dims<__threads_per_block>(),
           ::cuda::dynamic_shared_memory<_IndexT[]>(__ranks));
+
         ::cuda::launch(
           __stream,
           __cfg,
@@ -251,6 +272,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       else
       {
         const auto __cfg = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<__threads_per_block>());
+
         ::cuda::launch(
           __stream,
           __cfg,
@@ -269,6 +291,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   // 3. Exchange send_counts via Alltoall so each rank knows recv_counts.
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_to_all(__guard, __st.__counts_buf.data(), __st.__recv_counts_buf.data(), 1, __st.__counts_buf.stream());
@@ -278,6 +301,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   // 4. Copy small count metadata to host, compute prefix sums, and upload cursors.
   ::std::vector<::std::vector<_IndexT>> __host_send_counts(__local_ranks);
   ::std::vector<::std::vector<_IndexT>> __host_recv_counts(__local_ranks);
+
   for (::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
   {
     __host_send_counts[__idx] = __copy_to_host(__states[__idx].__counts_buf);
@@ -286,19 +310,22 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   for (auto& __st : __states)
   {
     __st.__counts_buf.stream().sync();
+    __st.__counts_buf.destroy();
+    __st.__recv_counts_buf.destroy();
   }
 
   for (::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
   {
     auto& __st = __states[__idx];
-    ::std::vector<_IndexT> __send_off_u64(__ranks);
+    ::std::vector<_IndexT> __send_offsets(__ranks);
     _IndexT __s_off = 0;
     _IndexT __r_off = 0;
+
     for (_IndexT __r = 0; __r < __ranks; ++__r)
     {
       __st.__send_counts[__r]  = static_cast<::cuda::std::size_t>(__host_send_counts[__idx][__r]);
       __st.__send_offsets[__r] = static_cast<::cuda::std::size_t>(__s_off);
-      __send_off_u64[__r]      = __s_off;
+      __send_offsets[__r]      = __s_off;
       __s_off += __host_send_counts[__idx][__r];
 
       __st.__recv_counts[__r]  = static_cast<::cuda::std::size_t>(__host_recv_counts[__idx][__r]);
@@ -306,8 +333,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       __r_off += __host_recv_counts[__idx][__r];
     }
     _CCCL_ASSERT(__s_off == __st.__local_count && __r_off == __st.__local_count,
-                 "Shuffle __counts must preserve rank __sizes");
-    __copy_from_host(__st.__cursors_buf, __send_off_u64);
+                 "Shuffle counts must preserve rank sizes");
+    __copy_from_host(__st.__cursors_buf, __send_offsets);
   }
 
   // 5. Pass 2: scatter local elements into send_buf grouped by destination rank.
@@ -318,12 +345,14 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       const auto __stream = __st.__send_buf.stream();
       const auto __blocks = static_cast<unsigned>(
         ::cuda::std::min<_IndexT>(__max_blocks, (__st.__local_count - 1) / __threads_per_block + 1));
+
       if (__ranks <= __max_smem_ranks)
       {
         const auto __cfg = ::cuda::make_config(
           ::cuda::grid_dims(__blocks),
           ::cuda::block_dims<__threads_per_block>(),
           ::cuda::dynamic_shared_memory<_IndexT[]>(__ranks));
+
         ::cuda::launch(
           __stream,
           __cfg,
@@ -341,6 +370,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       else
       {
         const auto __cfg = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<__threads_per_block>());
+
         ::cuda::launch(
           __stream,
           __cfg,
@@ -356,11 +386,16 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __st.__send_buf.data()});
       }
     }
+
+    // Deallocate on the same stream so Pass 2 can finish using the scratch.
+    __st.__prefix_buf.destroy();
+    __st.__cursors_buf.destroy();
   }
 
   // 6. Single Alltoallv of raw values (no destination metadata on the wire).
   {
     auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_to_all_v(
@@ -379,12 +414,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   for (auto&& [__comm, __st, __env, __output] : ::cuda::std::ranges::views::zip(__comms, __states, __envs, __outputs))
   {
     const auto __stream = __st.__recv_buf.stream();
+
     __st.__send_buf.destroy(__stream);
-    __st.__counts_buf.destroy(__stream);
-    __st.__cursors_buf.destroy(__stream);
-    __st.__recv_counts_buf.destroy(__stream);
-    __st.__prefix_buf.destroy(__stream);
-    __st.__sizes_buf.destroy(__stream);
 
     if (__st.__local_count > 0)
     {
@@ -392,7 +423,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       auto&& __resource = ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
       _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
       const _IndexT __rank_seed = __mix64(__seed ^ __mix64(static_cast<_IndexT>(__comm.rank())));
-      ::thrust::ranlux48 __local_rng(__rank_seed);
+      ::thrust::ranlux48 __local_rng{__rank_seed};
+
       ::thrust::shuffle_copy(
         ::thrust::cuda::par_nosync(__alloc).on(__stream.get()),
         __st.__recv_buf.data(),
