@@ -403,8 +403,8 @@ struct bulk_copy_tuning
 template <int InputCount>
 struct policy_selector
 {
-  bool requires_stable_address;
-  bool dense_output;
+  bool requires_stable_address = false;
+  bool dense_output            = false;
   ::cuda::std::array<iterator_info, InputCount> inputs;
   iterator_info output;
 

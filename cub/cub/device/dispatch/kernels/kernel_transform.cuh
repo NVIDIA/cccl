@@ -645,7 +645,7 @@ struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 {
   static constexpr bool unwrappable = false;
 
-  aligned_unwrapped_ptr() = default;
+  _CCCL_HIDE_FROM_ABI aligned_unwrapped_ptr() = default;
 
   _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It ptr, int alignment)
       : ::cuda::device::__aligned_ptr<it_value_t<It>>{::cuda::device::__make_aligned_ptr(ptr, alignment)}
@@ -666,7 +666,7 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
 
   It original;
 
-  aligned_unwrapped_ptr() = default;
+  _CCCL_HIDE_FROM_ABI aligned_unwrapped_ptr() = default;
 
   _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, int alignment)
       : ::cuda::device::__aligned_ptr<it_value_t<unwrapped_it>>{
@@ -678,6 +678,7 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
   {
     It it = original;
     // SMEM is read-only, but the original iterator from the user may have been built over a pointer to non-const
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     ::cuda::__rebind_iterator_adaptor(it, const_cast<it_value_t<unwrapped_it>*>(unwrapped_ptr));
     return it;
   }
