@@ -34,6 +34,8 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 #include <cuda/std/__cccl/prologue.h>
 
 // <windows.h> defines `min` and `max` as function-like macros.
@@ -508,6 +510,29 @@ private:
     }
   }
 
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+  [[nodiscard]] _CCCL_DEVICE_API static uint32_t __xor3_32(uint32_t __a, uint32_t __b, uint32_t __c) noexcept
+  {
+    uint32_t __result;
+    asm("lop3.b32 %0, %1, %2, %3, 0x96;" : "=r"(__result) : "r"(__a), "r"(__b), "r"(__c));
+    return __result;
+  }
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+
+  _CCCL_HOST_DEVICE_API static constexpr result_type __xor3(result_type __a, result_type __b, result_type __c) noexcept
+  {
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+    if constexpr (word_size == 32)
+    {
+      _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+      {
+        NV_IF_TARGET(NV_IS_DEVICE, (return __xor3_32(__a, __b, __c);))
+      }
+    }
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+    return __a ^ __b ^ __c;
+  }
+
   _CCCL_HOST_DEVICE_API constexpr void __philox() noexcept
   {
     // Only two variants are allowed, n=2 or n=4
@@ -530,9 +555,9 @@ private:
         array<result_type, word_count> __V = {__S[2], __S[1], __S[0], __S[3]};
         auto [__hi0, __lo0]                = __mulhilo(__V[0], multipliers[0]);
         auto [__hi2, __lo2]                = __mulhilo(__V[2], multipliers[1]);
-        __S[0]                             = __hi0 ^ __K[0] ^ __V[1];
+        __S[0]                             = __xor3(__hi0, __K[0], __V[1]);
         __S[1]                             = __lo0;
-        __S[2]                             = __hi2 ^ __K[1] ^ __V[3];
+        __S[2]                             = __xor3(__hi2, __K[1], __V[3]);
         __S[3]                             = __lo2;
         __K[0]                             = (__K[0] + round_consts[0]) & max();
         __K[1]                             = (__K[1] + round_consts[1]) & max();
