@@ -263,14 +263,17 @@ __host__ __device__ bool test_all_equal_prvalues()
 
 __host__ __device__ bool test_all_equal_nan()
 {
-  // A NaN equals nothing, not even itself, so any NaN makes the result false.
+  // A NaN equals nothing, not even itself, so any NaN makes the result false, wherever it is.
   const float nan     = cuda::std::numeric_limits<float>::quiet_NaN();
   float one_nan[]     = {nan};
   float two_nan[]     = {nan, nan};
   float one_and_nan[] = {1.0f, nan};
+  float nan_and_one[] = {nan, 1.0f};
   float ones[]        = {1.0f, 1.0f};
-  return !cudax::ranges::all_equal(one_nan) && !cudax::ranges::all_equal(two_nan)
-      && !cudax::ranges::all_equal(one_and_nan) && cudax::ranges::all_equal(ones);
+  return cudax::ranges::all_equal(cuda::std::span<float>{}) // no element, so no NaN
+      && !cudax::ranges::all_equal(one_nan) && !cudax::ranges::all_equal(two_nan)
+      && !cudax::ranges::all_equal(one_and_nan) && !cudax::ranges::all_equal(nan_and_one)
+      && cudax::ranges::all_equal(ones);
 }
 
 // A projection that returns by value, so the first projection is a temporary that all_equal must keep alive.
