@@ -67,6 +67,12 @@
 _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 _CCCL_DIAG_SUPPRESS_NVHPC(attribute_requires_external_linkage)
+// cudafe++ makes device-only functions with a deduced return type return void when compiling for host, which causes
+// host compilers to warn about applying [[nodiscard]] to a function that returns void.
+_CCCL_DIAG_SUPPRESS_NVHPC(nodiscard_doesnt_apply)
+#if _CCCL_CUDA_COMPILER(NVCC, <, 13, 0)
+_CCCL_DIAG_SUPPRESS_CLANG("-Wignored-attributes")
+#endif // _CCCL_CUDA_COMPILER(NVCC, <, 13, 0)
 
 CUB_NAMESPACE_BEGIN
 
@@ -640,6 +646,8 @@ _CCCL_DEVICE_API void ldgsts_process_tile(
 
 // Like __aligned_ptr, but uses the unwrapped iterator (see cuda::__iter_can_unwrap) instead, while storing the original
 // pointer as well.
+// The parentheses around the default argument are necessary. Otherwise, nvcc from CUDA 12.0, 12.9 and 13.0 and MSVC
+// fail with "mismatched delimiters in default argument expression".
 template <typename It, bool = (::cuda::__iter_can_unwrap<It>)>
 struct aligned_unwrapped_ptr : ::cuda::device::__aligned_ptr<it_value_t<It>>
 {
@@ -926,7 +934,7 @@ struct ublkcp_fetch_operand_op
   const int& idx;
 
   template <typename AlignedPtr>
-  _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
+  [[nodiscard]] _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
@@ -946,7 +954,7 @@ struct ublkcp_fetch_operand_op
 };
 
 template <typename InVecs, typename... AlignedPtrs, ::cuda::std::size_t... Is>
-_CCCL_DEVICE_API auto
+[[nodiscard]] _CCCL_DEVICE_API auto
 rebind_in_vecs(InVecs& in_vecs, ::cuda::std::index_sequence<Is...>, const AlignedPtrs&... aligned_ptrs)
 {
   // the iterators to read the elements in the registers through, e.g. a transform_iterator rebuilt over them
@@ -972,7 +980,7 @@ struct values_transform_op
   F& f;
 
   template <typename... Values>
-  _CCCL_DEVICE_API auto operator()(Values&&... values) const
+  [[nodiscard]] _CCCL_DEVICE_API auto operator()(Values&&... values) const
   {
     return f(::cuda::std::forward<Values>(values)...);
   }

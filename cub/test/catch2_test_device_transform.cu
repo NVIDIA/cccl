@@ -1018,6 +1018,10 @@ CUB_TEST("DeviceTransform::Transform PDL overlap check", "[device][transform]", 
 }
 #endif
 
+// nvcc from CUDA 12.0 requires typename for the nested type of aligned_unwrapped_ptr, even outside of a template
+template <typename AlignedPtr>
+using aligned_ptr_value_t = typename AlignedPtr::value_type;
+
 CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
 {
   using namespace cub::detail::transform;
@@ -1034,14 +1038,14 @@ CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
 
   // contiguous iterators only store the aligned pointer
   STATIC_REQUIRE(sizeof(aligned_unwrapped_ptr<const int*>) == sizeof(cuda::device::__aligned_ptr<int>));
-  STATIC_REQUIRE(cuda::std::is_same_v<aligned_unwrapped_ptr<const int*>::value_type, int>);
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<aligned_unwrapped_ptr<const int*>>, int>);
 
   // for iterators that can be unwrapped, the aligned pointer describes the memory of the underlying pointer
   auto plus_one = _1 + 1; // promotes short -> int
   auto it       = cuda::transform_iterator{&arr[5], plus_one};
   using ptr_t   = aligned_unwrapped_ptr<decltype(it)>;
   auto aligned  = ptr_t{it, 128};
-  STATIC_REQUIRE(cuda::std::is_same_v<ptr_t::value_type, short>);
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<ptr_t>, short>);
   STATIC_REQUIRE(cuda::std::is_same_v<cuda::std::iter_value_t<decltype(it)>, int>);
   CHECK(aligned.__ptr_ == reinterpret_cast<char*>(&arr[0]));
   CHECK(aligned.__head_padding_ == 10);
@@ -1057,7 +1061,7 @@ CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
   // a transform_iterator over thrust iterators unwraps too
   using thrust_it =
     cuda::transform_iterator<decltype(plus_one), thrust::detail::normal_iterator<thrust::device_ptr<short>>>;
-  STATIC_REQUIRE(cuda::std::is_same_v<aligned_unwrapped_ptr<thrust_it>::value_type, short>);
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<aligned_unwrapped_ptr<thrust_it>>, short>);
 }
 
 #if TEST_LAUNCH == 0
@@ -1211,7 +1215,7 @@ struct table_lookup_op
   const char* table;
   __host__ __device__ move_only3 operator()(int i) const
   {
-    move_only3 r;
+    move_only3 r{};
     for (int b = 0; b < 3; ++b)
     {
       r.bytes[b] = table[(3 * i) + b];
