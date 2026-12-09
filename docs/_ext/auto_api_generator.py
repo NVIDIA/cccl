@@ -211,7 +211,7 @@ def extract_function_signatures(func_name, refids, xml_dir, namespace=""):
     return signatures
 
 
-def extract_doxygen_items(xml_dir):
+def extract_doxygen_items(xml_dir, project_name):
     """Extract all items (classes, structs, functions, etc.) from Doxygen XML."""
     items = {
         "classes": [],
@@ -221,6 +221,7 @@ def extract_doxygen_items(xml_dir):
         "enums": [],
         "variables": [],
         "macros": [],
+        "deduction_guides": {},
         "function_groups": {},  # Group functions by name for overloads
         "groups": [],  # Doxygen groups
     }
@@ -242,7 +243,11 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            if name in ["cub", "thrust", "cuda"] or name.startswith("cuda::"):
+            if (
+                name in ["cub", "thrust", "cuda"]
+                or name.startswith("cuda::experimental")
+                or (project_name == "libcudacxx" and name.startswith("cuda::"))
+            ):
                 namespace_compounds.append(compound)
 
         # Extract classes and structs
@@ -379,15 +384,30 @@ def extract_doxygen_items(xml_dir):
         for namespace_compound in namespace_compounds:
             namespace_name = namespace_compound.find("name").text
 
+            # Deduction guides have no declared return type and use a trailing
+            # class-template specialization. Ordinary functions may share a class name.
+            guide_ids = set()
+            if project_name == "libcudacxx":
+                namespace_xml = xml_path / (namespace_compound.get("refid") + ".xml")
+                for decl in ET.parse(namespace_xml).findall(
+                    './/memberdef[@kind="function"]'
+                ):
+                    if not "".join(decl.find("type").itertext()).strip() and "->" in (
+                        decl.findtext("argsstring") or ""
+                    ):
+                        guide_ids.add(decl.get("id"))
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
                 refid = member.get("refid")
                 # Include the full namespace for nested namespaces.
                 # For simple namespaces like 'thrust', 'cub', just use the function name
-                if namespace_name == "cuda" or "::" in namespace_name:
+                if project_name == "libcudacxx" or "::" in namespace_name:
                     full_name = f"{namespace_name}::{name}"
                 else:
                     full_name = name
+                if refid in guide_ids:
+                    items["deduction_guides"].setdefault(full_name, []).append(refid)
+                    continue
                 items["functions"].append((full_name, refid))
 
                 # Also track function groups for overloads
@@ -474,7 +494,7 @@ def extract_doxygen_classes(xml_dir, project_name=None):
 
     # Only categorize for CUB
     if project_name == "cub":
-        items = extract_doxygen_items(xml_dir)
+        items = extract_doxygen_items(xml_dir, project_name)
 
         # Filter out internal implementation details
         internal_patterns = [
@@ -1185,7 +1205,7 @@ def generate_namespace_api_page(project_name, items, title=None, doc_prefix=""):
     content.append("")
 
     # Determine namespace name
-    namespace_name = project_name  # e.g., 'cub', 'thrust', etc.
+    namespace_name = "cuda" if project_name == "libcudacxx" else project_name
 
     # Title - use provided title or default
     if not title:
@@ -1347,7 +1367,7 @@ def generate_api_docs(app, config):
             continue
 
         # Extract all items from Doxygen XML
-        items = extract_doxygen_items(xml_dir)
+        items = extract_doxygen_items(xml_dir, project_name)
 
         # Also extract categorized classes for category pages
         classes = extract_doxygen_classes(xml_dir, project_name)
@@ -1442,9 +1462,9 @@ def generate_api_docs(app, config):
             # Generate individual page
             content = generate_individual_api_page(name, refid, project_name)
             # Doxygen indexes deduction guides as namespace functions named for the class.
-            if project_name == "libcudacxx" and name in items["function_groups"]:
+            if name in items["deduction_guides"]:
                 content += "\nDeduction guides\n----------------\n\n"
-                for guide_id in items["function_groups"].pop(name):
+                for guide_id in items["deduction_guides"][name]:
                     content += f".. cccl-doxygenfunction:: {guide_id}\n   :project: {project_name}\n\n"
             output_file = api_dir / f"{refid}.rst"
 
