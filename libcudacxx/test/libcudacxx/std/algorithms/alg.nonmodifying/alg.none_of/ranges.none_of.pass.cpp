@@ -129,6 +129,25 @@ TEST_HOST_DEVICE_FUNC constexpr void test_iterators()
   test_one<It, Sent>(cuda::std::array{1, 3, 5}, true); // no element matches
 }
 
+// GCC 7 rejects reading an element through a pointer-to-member projection in a constant expression, so these
+// cases stay out of test() to keep the rest evaluated at compile time on every compiler.
+TEST_HOST_DEVICE_FUNC constexpr bool test_projection()
+{
+  // check that the predicate is applied to the projection, through cuda::std::invoke
+  struct S
+  {
+    int comp;
+    int other;
+  };
+  S a[] = {{2, 1}, {4, 3}};
+  assert(cuda::std::ranges::none_of(a, a + 2, IsEven{}, &S::comp) == false);
+  assert(cuda::std::ranges::none_of(a, IsEven{}, &S::comp) == false);
+  assert(cuda::std::ranges::none_of(a, a + 2, IsEven{}, &S::other) == true);
+  assert(cuda::std::ranges::none_of(a, IsEven{}, &S::other) == true);
+
+  return true;
+}
+
 TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_iterators<int*>();
@@ -138,19 +157,6 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   test_iterators<bidirectional_iterator<int*>>();
   test_iterators<random_access_iterator<int*>>();
   test_iterators<contiguous_iterator<int*>>();
-
-  { // check that the predicate is applied to the projection, through cuda::std::invoke
-    struct S
-    {
-      int comp;
-      int other;
-    };
-    S a[] = {{2, 1}, {4, 3}};
-    assert(cuda::std::ranges::none_of(a, a + 2, IsEven{}, &S::comp) == false);
-    assert(cuda::std::ranges::none_of(a, IsEven{}, &S::comp) == false);
-    assert(cuda::std::ranges::none_of(a, a + 2, IsEven{}, &S::other) == true);
-    assert(cuda::std::ranges::none_of(a, IsEven{}, &S::other) == true);
-  }
 
   { // check that a non-borrowed rvalue range returns bool rather than ranges::dangling
     decltype(auto) ret = cuda::std::ranges::none_of(cuda::std::array{2, 4, 6}, IsEven{});
@@ -216,9 +222,10 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-  // GCC 7 rejects reading an element through a pointer-to-member projection in a constant expression.
-#if !TEST_COMPILER(GCC, <, 8)
   static_assert(test());
+  test_projection();
+#if !TEST_COMPILER(GCC, <, 8)
+  static_assert(test_projection());
 #endif // !TEST_COMPILER(GCC, <, 8)
 
   return 0;
