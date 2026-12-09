@@ -416,7 +416,7 @@ try
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
-  char data[{0}];
+  {0};
 }};
 {2}
 {3}
@@ -435,7 +435,7 @@ struct device_scan_policy {{
   }}
 }};
 )XXX",
-    input_it.value_type.size, // 0
+    make_storage_member(input_it.value_type.size, input_it.value_type.alignment), // 0
     input_it.value_type.alignment, // 1
     input_iterator_src, // 2
     output_iterator_src, // 3

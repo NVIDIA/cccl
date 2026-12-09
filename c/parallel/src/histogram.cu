@@ -304,7 +304,7 @@ try
 #include <cuda_fp16.h>
 
 struct __align__({1}) storage_t {{
-  char data[{0}];
+  {0};
 }};
 {2}
 using device_histogram_policy = {3};
@@ -312,7 +312,7 @@ using namespace cub;
 using namespace cub::detail::histogram;
 static_assert(device_histogram_policy()(detail::current_tuning_cc()) == {4}, "Host generated and JIT compiled policy mismatch");
 )XXX",
-    d_samples.value_type.size, // 0
+    make_storage_member(d_samples.value_type.size, d_samples.value_type.alignment), // 0
     d_samples.value_type.alignment, // 1
     samples_iterator_src, // 2
     policy_selector_expr, // 3
