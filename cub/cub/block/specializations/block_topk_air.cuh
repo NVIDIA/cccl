@@ -22,10 +22,12 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__bit/bitmask.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -103,8 +105,9 @@ class block_topk_air
   static constexpr int buckets_per_thread = ::cuda::ceil_div(num_buckets, threads_per_block);
   static constexpr bool keys_only         = ::cuda::std::is_same_v<ValueT, NullType>;
 
-  using histo_counter_t = ::cuda::std::uint32_t;
-  using block_scan_t    = BlockScan<histo_counter_t, threads_per_block, BLOCK_SCAN_WARP_SCANS>;
+  using histo_counter_t   = ::cuda::std::uint32_t;
+  using histo_counter_ref = ::cuda::atomic_counter_ref<histo_counter_t, ::cuda::thread_scope_block>;
+  using block_scan_t      = BlockScan<histo_counter_t, threads_per_block, BLOCK_SCAN_WARP_SCANS>;
 
   using traits                 = detail::radix::traits_t<KeyT>;
   using bit_ordered_type       = typename traits::bit_ordered_type;
@@ -189,7 +192,7 @@ class block_topk_air
       {
         const auto digit  = static_cast<int>(digit_extractor.Digit(key));
         const auto bucket = (SelectDirection == detail::topk::select::min) ? digit : (num_buckets - 1 - digit);
-        ::atomicAdd_block(&histogram[bucket], histo_counter_t{1});
+        histo_counter_ref{histogram[bucket]}.fetch_add(1);
       }
     }
   }
@@ -514,7 +517,7 @@ class block_topk_air
 
       if (is_valid && (is_selected || is_candidate))
       {
-        const auto ticket          = ::atomicAdd_block(&storage.selected_offset[item_class], histo_counter_t{1});
+        const auto ticket          = histo_counter_ref{storage.selected_offset[item_class]}.fetch_add(1);
         const auto selected_offset = (item_class == 1) ? static_cast<histo_counter_t>(total_selected) + ticket : ticket;
         if constexpr (MemoizeKeys)
         {

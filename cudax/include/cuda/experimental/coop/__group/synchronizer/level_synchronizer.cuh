@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/hierarchy>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/move.h>
@@ -218,16 +219,12 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
   }
 
   _CCCL_DEVICE_API static void
-  __wait_for_phase_change(const ::cuda::std::uint32_t* __barrier_ptr, ::cuda::std::uint32_t __old_barrier_value)
+  __wait_for_phase_change(::cuda::std::uint32_t* __barrier_ptr, ::cuda::std::uint32_t __old_barrier_value)
   {
+    const ::cuda::atomic_counter_ref __barrier{*__barrier_ptr};
     while (true)
     {
-      ::cuda::std::uint32_t __curr_barrier_value;
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-      __nv_atomic_load(__barrier_ptr, &__curr_barrier_value, __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-      asm volatile("ld.acquire.gpu.u32 %0, [%1];" : "=r"(__curr_barrier_value) : "l"(__barrier_ptr) : "memory");
-#  endif // ^^^ !_CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^
+      const auto __curr_barrier_value = __barrier.load(::cuda::memory_order_acquire);
       if (((__old_barrier_value ^ __curr_barrier_value) & __phase_bit) != 0)
       {
         return;
@@ -268,16 +265,8 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
         __nblocks = __phase_bit - (__expected - 1);
       }
 
-      ::cuda::std::uint32_t __old_barrier_value;
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-      __old_barrier_value =
-        __nv_atomic_fetch_add(__barrier_ptr, __nblocks, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-      asm volatile("atom.add.release.gpu.u32 %0, [%1], %2;"
-                   : "=r"(__old_barrier_value)
-                   : "l"(__barrier_ptr), "r"(__nblocks)
-                   : "memory");
-#  endif // ^^^ !_CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^
+      const auto __old_barrier_value =
+        ::cuda::atomic_counter_ref{*__barrier_ptr}.fetch_add(__nblocks, ::cuda::memory_order_release);
       __wait_for_phase_change(__barrier_ptr, __old_barrier_value);
     }
 
@@ -308,15 +297,8 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
         __nblocks = __phase_bit - (__expected - 1);
       }
 
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
       __old_barrier_value =
-        __nv_atomic_fetch_add(__barrier_ptr, __nblocks, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-      asm volatile("atom.add.release.gpu.u32 %0, [%1], %2;"
-                   : "=r"(__old_barrier_value)
-                   : "l"(__barrier_ptr), "r"(__nblocks)
-                   : "memory");
-#  endif // ^^^ !_CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^
+        ::cuda::atomic_counter_ref{*__barrier_ptr}.fetch_add(__nblocks, ::cuda::memory_order_release);
     }
     return arrival_token{__old_barrier_value};
   }

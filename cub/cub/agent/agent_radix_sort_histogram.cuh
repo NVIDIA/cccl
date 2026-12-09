@@ -26,6 +26,7 @@
 #include <cub/thread/thread_reduce.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/max.h>
@@ -216,9 +217,7 @@ struct AgentRadixSortHistogram
       for (int u = 0; u < ITEMS_PER_THREAD; ++u)
       {
         const uint32_t bin = digit_extractor(current_bit, num_bits).Digit(keys[u]);
-        // Using cuda::atomic<> results in lower performance on GP100,
-        // so atomicAdd() is used instead.
-        ::atomicAdd(&s.bins[pass][bin][part], 1);
+        ::cuda::atomic_counter_ref{s.bins[pass][bin][part]}.fetch_add(1);
       }
     }
   }
@@ -234,12 +233,7 @@ struct AgentRadixSortHistogram
         OffsetT count = _CUB::ThreadReduce(s.bins[pass][bin], ::cuda::std::plus<>{});
         if (count > 0)
         {
-          // Using cuda::atomic<> here would also require using it in
-          // other kernels. However, other kernels of onesweep sorting
-          // (ExclusiveSum, Onesweep) don't need atomic
-          // access. Therefore, atomicAdd() is used, until
-          // cuda::atomic_ref<> becomes available.
-          ::atomicAdd(&d_bins_out[(pass * RADIX_DIGITS) + bin], count);
+          ::cuda::atomic_counter_ref{d_bins_out[(pass * RADIX_DIGITS) + bin]}.fetch_add(count);
         }
       }
     }

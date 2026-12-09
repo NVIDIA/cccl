@@ -26,6 +26,7 @@
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_store.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -66,7 +67,7 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().threads_per_blo
     if (end > begin)
     {
       bin_idx             = Capacities::first_fit(end - begin);
-      segment_rank_in_bin = ::atomicAdd(&bin_counts_shared[bin_idx], 1u);
+      segment_rank_in_bin = ::cuda::atomic_counter_ref{bin_counts_shared[bin_idx]}.fetch_add(1);
     }
   }
   __syncthreads();
@@ -74,7 +75,7 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().threads_per_blo
   {
     if (bin_counts_shared[i])
     {
-      bin_starts_shared[i] = ::atomicAdd(&counts_or_cursors[i], bin_counts_shared[i]);
+      bin_starts_shared[i] = ::cuda::atomic_counter_ref{counts_or_cursors[i]}.fetch_add(bin_counts_shared[i]);
     }
   }
   if constexpr (Scatter)

@@ -27,6 +27,7 @@
 #  include <cub/device/device_transform.cuh>
 #  include <cub/util_namespace.cuh>
 
+#  include <cuda/__atomic_counter/atomic_counter.h>
 #  include <cuda/__cccl_config>
 #  include <cuda/__cmath/pow2.h>
 #  include <cuda/__hierarchy/level_dimensions.h>
@@ -44,7 +45,6 @@
 #  include <cuda/std/__iterator/distance.h>
 #  include <cuda/std/__mdspan/extents.h>
 #  include <cuda/std/__memory/assume_aligned.h>
-#  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/array>
 #  include <cuda/std/cstdint>
@@ -742,30 +742,11 @@ private:
     }
   }
 
-  //! @brief Issues the scope-appropriate native atomic OR.
+  //! @brief Issues the atomic OR of the thread scope.
   _CCCL_DEVICE_API void __do_atomic_or(__word_type* __word_ptr, __word_type __pattern) const noexcept
   {
-    // Native atomicOr: `cuda::atomic_ref::fetch_or` produces consistently slower codegen here.
-    if constexpr (__thread_scope == ::cuda::thread_scope_thread)
-    {
-      *__word_ptr |= __pattern;
-    }
-    else if constexpr (__thread_scope == ::cuda::thread_scope_block)
-    {
-      ::atomicOr_block(__word_ptr, __pattern);
-    }
-    else if constexpr (__thread_scope == ::cuda::thread_scope_device)
-    {
-      ::atomicOr(__word_ptr, __pattern);
-    }
-    else if constexpr (__thread_scope == ::cuda::thread_scope_system)
-    {
-      ::atomicOr_system(__word_ptr, __pattern);
-    }
-    else
-    {
-      static_assert(::cuda::std::__always_false_v<__word_type>, "unsupported cuda::thread_scope for native atomic_or");
-    }
+    // `cuda::atomic_ref::fetch_or` produces consistently slower codegen here.
+    ::cuda::atomic_counter_ref<__word_type, __thread_scope>{*__word_ptr}.fetch_or(__pattern);
   }
 
   //! @brief Compares the stored pattern against the expected pattern for the given hash value.

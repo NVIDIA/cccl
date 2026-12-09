@@ -26,13 +26,12 @@
 #  include <cub/util_macro.cuh>
 #  include <cub/warp/warp_scan.cuh>
 
+#  include <cuda/__atomic_counter/atomic_counter.h>
 #  include <cuda/__cmath/ceil_div.h>
 #  include <cuda/__memory/ptr_rebind.h>
 #  include <cuda/ptx>
 #  include <cuda/std/__algorithm/max.h>
 #  include <cuda/std/__algorithm/min.h>
-#  include <cuda/std/__atomic/order.h>
-#  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__bit/bit_cast.h>
 #  include <cuda/std/__bit/countl.h>
 #  include <cuda/std/__cstddef/types.h>
@@ -41,9 +40,6 @@
 #  include <cuda/std/cstdint>
 
 #  include <nv/target>
-#  if !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-#    include <cuda/__atomic/atomic.h>
-#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
 #endif // __cccl_ptx_isa >= 920
 
 CUB_NAMESPACE_BEGIN
@@ -96,7 +92,7 @@ struct ring_cursor_t
 
 // tile_partial_states: one dword per tile, layout: u64 [published_tag:32][open_len:16][run_count:16]
 // states are cleared by rle_init_states every launch, since we do not own temp storage!
-// an aligned 64-bit access is already non-tearing, but atomic_ref doesn't hurt and has clear semantics
+// an aligned 64-bit access is already non-tearing, but an atomic access doesn't hurt and has clear semantics
 // Nan: we could use u32 layouts [ready_bit:1][open_len:15][run_count:16], but we choose to use u64 to
 // 1. w << 32 is free (u64 is already split into 2 registers), so we save a bit of time (theoretically)
 // 2. to use the same layout as warpspeed scan
@@ -132,27 +128,15 @@ struct tile_partial_state_t
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 publish_state(tile_partial_state_t* tile_state_arr, int tile_idx, int run_count, int open_len)
 {
-  ::cuda::std::uint64_t packed = tile_partial_state_t::pack(run_count, open_len).dword;
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  __nv_atomic_store(&tile_state_arr[tile_idx].dword, &packed, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device> a(tile_state_arr[tile_idx].dword);
-  a.store(packed, ::cuda::memory_order_relaxed);
-#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+  ::cuda::atomic_counter_ref{tile_state_arr[tile_idx].dword}.store(
+    tile_partial_state_t::pack(run_count, open_len).dword);
 }
 
 // return the state (even if not yet publish for this launch, caller checks it)
 // we do not want to spin here
 _CCCL_DEVICE_API _CCCL_FORCEINLINE tile_partial_state_t load_state(tile_partial_state_t* tile_state_arr, int tile_idx)
 {
-#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  ::cuda::std::uint64_t dword;
-  __nv_atomic_load(&tile_state_arr[tile_idx].dword, &dword, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-  return {dword};
-#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device> a(tile_state_arr[tile_idx].dword);
-  return {a.load(::cuda::memory_order_relaxed)};
-#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+  return {::cuda::atomic_counter_ref{tile_state_arr[tile_idx].dword}.load()};
 }
 
 // CRITICAL: from choose_signed_offset, it is guaranteed that OffT covers the whole index space.

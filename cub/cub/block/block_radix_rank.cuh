@@ -26,6 +26,7 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/max.h>
@@ -1017,7 +1018,7 @@ struct BlockRadixRankMatchEarlyCounts
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int u = 0; u < KeysPerThread; ++u)
       {
-        ::atomicAdd(&warp_histograms[Digit(keys[u])][part], 1);
+        ::cuda::atomic_counter_ref{warp_histograms[Digit(keys[u])][part]}.fetch_add(1);
       }
 
       // sum different parts;
@@ -1100,7 +1101,7 @@ struct BlockRadixRankMatchEarlyCounts
       {
         ::cuda::std::uint32_t bin           = Digit(keys[u]);
         ::cuda::std::uint32_t* p_match_mask = &match_masks[bin];
-        ::atomicOr(p_match_mask, lane_mask);
+        ::cuda::atomic_counter_ref{*p_match_mask}.fetch_or(lane_mask);
         ::__syncwarp(WARP_MASK);
         ::cuda::std::uint32_t bin_mask = *p_match_mask;
         // TODO(bgruber): __bit_log2 regresses cub.bench.radix_sort.keys.base up to 30% on H200, see cccl_private/#586
@@ -1111,7 +1112,7 @@ struct BlockRadixRankMatchEarlyCounts
         if (lane == leader)
         {
           // atomic is a bit faster
-          warp_offset = ::atomicAdd(&warp_offsets[bin], popc);
+          warp_offset = ::cuda::atomic_counter_ref{warp_offsets[bin]}.fetch_add(popc);
         }
         warp_offset = ::__shfl_sync(WARP_MASK, warp_offset, leader);
         if (lane == leader)
@@ -1143,7 +1144,7 @@ struct BlockRadixRankMatchEarlyCounts
         if (lane == leader)
         {
           // atomic is a bit faster
-          warp_offset = ::atomicAdd(&warp_offsets[bin], popc);
+          warp_offset = ::cuda::atomic_counter_ref{warp_offsets[bin]}.fetch_add(popc);
         }
         warp_offset = ::__shfl_sync(WARP_MASK, warp_offset, leader);
         ranks[u]    = warp_offset + popc - 1;
