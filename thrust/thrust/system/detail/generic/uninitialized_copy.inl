@@ -51,7 +51,7 @@ template <typename InputType, typename OutputType>
 struct uninitialized_copy_functor
 {
   template <typename Tuple>
-  _CCCL_HOST_DEVICE_API void operator()(Tuple t)
+  _CCCL_HOST_DEVICE_API void operator()(Tuple t) const
   {
     const InputType& in = ::cuda::std::get<0>(t);
     OutputType& out     = ::cuda::std::get<1>(t);
@@ -60,6 +60,8 @@ struct uninitialized_copy_functor
 }; // end uninitialized_copy_functor
 
 // non-trivial copy constructor path
+// a single pass input iterator (like std::istream_iterator) may only have host operators
+_CCCL_EXEC_CHECK_DISABLE
 template <typename ExecutionPolicy, typename InputIterator, typename ForwardIterator>
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   thrust::execution_policy<ExecutionPolicy>& exec,
@@ -72,7 +74,7 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   using InputType  = thrust::detail::it_value_t<InputIterator>;
   using OutputType = thrust::detail::it_value_t<ForwardIterator>;
 
-  detail::uninitialized_copy_functor<InputType, OutputType> f;
+  const detail::uninitialized_copy_functor<InputType, OutputType> f;
 
   if constexpr (!::cuda::std::is_convertible_v<thrust::iterator_traversal_t<InputIterator>,
                                                thrust::forward_traversal_tag>)

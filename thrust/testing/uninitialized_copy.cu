@@ -218,7 +218,7 @@ TEST_CASE("TestUninitializedCopyNotAssignable", "[uninitialized_copy]")
   REQUIRE(storage_n.begin()[2].first == 3);
   REQUIRE(storage_n.begin()[2].second == 3.5f);
 
-  const thrust::host_vector<T> copy(input);
+  const thrust::host_vector<T> copy(input); // NOLINT(performance-unnecessary-copy-initialization)
   REQUIRE(copy.size() == 3);
   REQUIRE(copy[2].first == 3);
 }
@@ -243,7 +243,7 @@ TEST_CASE("TestUninitializedCopyDoesNotAssign", "[uninitialized_copy]")
     REQUIRE_FALSE(x.assigned);
   }
 
-  const thrust::host_vector<T> copy(input);
+  const thrust::host_vector<T> copy(input); // NOLINT(performance-unnecessary-copy-initialization)
   for (const T& x : copy)
   {
     REQUIRE_FALSE(x.assigned);
@@ -292,7 +292,7 @@ TEST_CASE("TestUninitializedCopySinglePassInput", "[uninitialized_copy]")
   // a thrust::pointer output yields proxy references
   std::istringstream in_ptr("10 20 30");
   UninitializedStorage<T, 3> storage_ptr;
-  thrust::cpp::pointer<T> end_ptr = thrust::uninitialized_copy(
+  const thrust::cpp::pointer<T> end_ptr = thrust::uninitialized_copy(
     std::istream_iterator<int>(in_ptr), std::istream_iterator<int>(), thrust::cpp::pointer<T>(storage_ptr.begin()));
   REQUIRE(end_ptr.get() == storage_ptr.end());
   REQUIRE(storage_ptr.begin()[0].value == 11);

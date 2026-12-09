@@ -100,14 +100,14 @@ struct ExplicitFromIntTest
 template <typename T, std::size_t N>
 struct UninitializedStorage
 {
-  alignas(T) unsigned char bytes[N * sizeof(T)];
+  alignas(T) unsigned char bytes[N * sizeof(T)]{};
 
-  T* begin()
+  _CCCL_HOST_API T* begin()
   {
     return reinterpret_cast<T*>(bytes);
   }
 
-  T* end()
+  _CCCL_HOST_API T* end()
   {
     return begin() + N;
   }
