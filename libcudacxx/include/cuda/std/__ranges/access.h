@@ -168,7 +168,7 @@ _CCCL_CONCEPT __member_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__workaround_52970<_Tp>),
   typename(iterator_t<_Tp>),
-  requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(__t.end())), iterator_t<_Tp>>));
+  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(__t.end()));
 
 template <class _Tp>
 _CCCL_CONCEPT __unqualified_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
@@ -176,7 +176,7 @@ _CCCL_CONCEPT __unqualified_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
   typename(iterator_t<_Tp>),
-  requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(end(__t))), iterator_t<_Tp>>));
+  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(end(__t)));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

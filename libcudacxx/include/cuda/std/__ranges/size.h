@@ -94,7 +94,7 @@ _CCCL_CONCEPT __difference = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(!__unqualified_size<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
   _Satisfies(forward_iterator)::cuda::std::ranges::begin(__t),
-  requires(sized_sentinel_for<decltype(::cuda::std::ranges::end(__t)), decltype(::cuda::std::ranges::begin(__t))>));
+  _Satisfies(sized_sentinel_for, iterator_t<_Tp>)::cuda::std::ranges::end(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

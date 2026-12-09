@@ -72,7 +72,7 @@ _CCCL_CONCEPT __member_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__workaround_52970<_Tp>),
   typename(decltype(::cuda::std::ranges::rbegin(__t))),
-  requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(__t.rend())), decltype(::cuda::std::ranges::rbegin(__t))>));
+  _Satisfies(sentinel_for, decltype(::cuda::std::ranges::rbegin(__t))) _LIBCUDACXX_AUTO_CAST(__t.rend()));
 
 template <class _Tp>
 _CCCL_CONCEPT __unqualified_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
@@ -80,7 +80,7 @@ _CCCL_CONCEPT __unqualified_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
   typename(decltype(::cuda::std::ranges::rbegin(__t))),
-  requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(rend(__t))), decltype(::cuda::std::ranges::rbegin(__t))>));
+  _Satisfies(sentinel_for, decltype(::cuda::std::ranges::rbegin(__t))) _LIBCUDACXX_AUTO_CAST(rend(__t)));
 
 template <class _Tp>
 _CCCL_CONCEPT __can_reverse = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
