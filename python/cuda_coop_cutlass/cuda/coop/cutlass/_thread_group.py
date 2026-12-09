@@ -28,8 +28,8 @@ three:
 
    The three groups of the kernel above, on its block of 128 threads.
 
-The table lists the CUB classes each group can use. A blank cell means
-the primitive does not support that group.
+The group selects the CUB primitive that runs. A blank cell marks a group
+that the function does not accept.
 
 .. list-table::
    :header-rows: 1

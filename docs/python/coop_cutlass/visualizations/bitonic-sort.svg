@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 208" role="img" aria-labelledby="title desc">
+  <title id="title">Striped bitonic sort of eight key/value pairs</title>
+  <desc id="desc">Four lanes hold two items each. In lane order the inputs are
+    7:A and 3:E, 2:B and 6:F, 5:C and 1:G, 0:D and 4:H. The sorted results
+    are 0:D and 4:H, 1:G and 5:C, 2:B and 6:F, 3:E and 7:A.</desc>
+  <rect width="600" height="208" rx="8" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20252b">
+    <g fill="#edf3e5">
+      <rect x="116" y="12" width="112" height="184" rx="7"/>
+      <rect x="237" y="12" width="112" height="184" rx="7"/>
+      <rect x="358" y="12" width="112" height="184" rx="7"/>
+      <rect x="479" y="12" width="112" height="184" rx="7"/>
+    </g>
+    <g font-size="18" text-anchor="middle" font-weight="bold">
+      <text x="172" y="40">Lane 0</text><text x="293" y="40">Lane 1</text>
+      <text x="414" y="40">Lane 2</text><text x="535" y="40">Lane 3</text>
+    </g>
+    <g font-size="17">
+      <text x="12" y="84">Input</text><text x="12" y="160">Sorted</text>
+    </g>
+    <path d="M12 119 H590" stroke="#667567"/>
+    <g text-anchor="middle" font-family="monospace" font-size="19">
+      <text x="172" y="84">7:A 3:E</text><text x="293" y="84">2:B 6:F</text>
+      <text x="414" y="84">5:C 1:G</text><text x="535" y="84">0:D 4:H</text>
+      <text x="172" y="160">0:D 4:H</text><text x="293" y="160">1:G 5:C</text>
+      <text x="414" y="160">2:B 6:F</text><text x="535" y="160">3:E 7:A</text>
+    </g>
+  </g>
+</svg>
