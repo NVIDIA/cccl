@@ -7,10 +7,23 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from breathe.directives.item import _DoxygenBaseItemDirective
+from breathe.renderer.filter import AttributeAccessor, Node
 from sphinx.application import Sphinx
 from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
+
+
+class DoxygenFunctionById(_DoxygenBaseItemDirective):
+    """Render the exact overload already identified by the Doxygen index."""
+
+    kind = "function"
+
+    def create_finder_filter(self, namespace, name):
+        node = Node()
+        return (node.node_type == "member") & (AttributeAccessor(node, "refid") == name)
+
 
 # Symbols whose Doxygen XML produces C++ declarations that breathe/Sphinx
 # cannot parse.  Skip generating individual API pages for these to avoid
@@ -229,10 +242,7 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            # Match primary namespaces and nested namespaces for cudax
-            if name in ["cub", "thrust", "cuda"] or name.startswith(
-                "cuda::experimental"
-            ):
+            if name in ["cub", "thrust", "cuda"] or name.startswith("cuda::"):
                 namespace_compounds.append(compound)
 
         # Extract classes and structs
@@ -372,9 +382,9 @@ def extract_doxygen_items(xml_dir):
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
                 refid = member.get("refid")
-                # Only include full namespace for nested namespaces (cudax)
+                # Include the full namespace for nested namespaces.
                 # For simple namespaces like 'thrust', 'cub', just use the function name
-                if namespace_name and "::" in namespace_name:
+                if namespace_name == "cuda" or "::" in namespace_name:
                     full_name = f"{namespace_name}::{name}"
                 else:
                     full_name = name
@@ -384,6 +394,12 @@ def extract_doxygen_items(xml_dir):
                 if full_name not in items["function_groups"]:
                     items["function_groups"][full_name] = []
                 items["function_groups"][full_name].append(refid)
+
+            # Only free-function discovery extends to all nested CUDA namespaces.
+            if namespace_name.startswith("cuda::") and not namespace_name.startswith(
+                "cuda::experimental"
+            ):
+                continue
 
             for member in namespace_compound.findall('member[@kind="typedef"]'):
                 name = member.find("name").text
@@ -745,6 +761,17 @@ def generate_member_api_page(
     content.append(f"{qualified_name}")
     content.append("=" * (len(qualified_name) + 4))
     content.append("")
+
+    if member_type == "function" and project_name == "libcudacxx" and overload_refids:
+        for member_id in overload_refids:
+            content.extend(
+                [
+                    f".. cccl-doxygenfunction:: {member_id}",
+                    f"   :project: {project_name}",
+                    "",
+                ]
+            )
+        return "\n".join(content)
 
     if member_type == "function" and overload_refids:
         # Check if functions are in a group
@@ -1414,6 +1441,11 @@ def generate_api_docs(app, config):
 
             # Generate individual page
             content = generate_individual_api_page(name, refid, project_name)
+            # Doxygen indexes deduction guides as namespace functions named for the class.
+            if project_name == "libcudacxx" and name in items["function_groups"]:
+                content += "\nDeduction guides\n----------------\n\n"
+                for guide_id in items["function_groups"].pop(name):
+                    content += f".. cccl-doxygenfunction:: {guide_id}\n   :project: {project_name}\n\n"
             output_file = api_dir / f"{refid}.rst"
 
             # Write the individual class page
@@ -1538,6 +1570,7 @@ def generate_api_docs(app, config):
 
 def setup(app: Sphinx):
     """Setup the extension."""
+    app.add_directive("cccl-doxygenfunction", DoxygenFunctionById)
     app.connect("config-inited", generate_api_docs)
 
     return {
