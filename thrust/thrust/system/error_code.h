@@ -183,8 +183,14 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 } // namespace system
 
 // import names into thrust::
-using error_category CCCL_DEPRECATED_BECAUSE("Use std::error_category instead")   = ::std::error_category;
-using error_code CCCL_DEPRECATED_BECAUSE("Use std::error_code instead")           = ::std::error_code;
+
+//! Deprecated [Since 3.7]
+using error_category CCCL_DEPRECATED_BECAUSE("Use std::error_category instead") = ::std::error_category;
+
+//! Deprecated [Since 3.7]
+using error_code CCCL_DEPRECATED_BECAUSE("Use std::error_code instead") = ::std::error_code;
+
+//! Deprecated [Since 3.7]
 using error_condition CCCL_DEPRECATED_BECAUSE("Use std::error_condition instead") = ::std::error_condition;
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH

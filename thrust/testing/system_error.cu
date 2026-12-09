@@ -1,3 +1,6 @@
+// This test also covers the deprecated error code names, which must keep compiling until they are removed.
+#define CCCL_IGNORE_DEPRECATED_API
+
 #include <thrust/system_error.h>
 
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
@@ -64,9 +67,6 @@ TEST_CASE("cuda_category reports CUDA Runtime errors", "[system_error]")
 }
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
 
-// The remaining tests cover the deprecated names, which must keep compiling until they are removed.
-_CCCL_SUPPRESS_DEPRECATED_PUSH
-
 TEST_CASE("deprecated error code names alias the std types", "[system_error]")
 {
   STATIC_REQUIRE(std::is_same<thrust::error_code, std::error_code>::value);
@@ -130,5 +130,3 @@ TEST_CASE("deprecated cuda errc converts to std::error_code", "[system_error]")
   CHECK(thrust::system_error(thrust::cuda::errc::memory_allocation).code() == expected);
 }
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
-
-_CCCL_SUPPRESS_DEPRECATED_POP
