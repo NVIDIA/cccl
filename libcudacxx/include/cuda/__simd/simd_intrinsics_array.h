@@ -200,9 +200,7 @@ template <typename _Tp, typename _Up, typename _AccumT, ::cuda::std::size_t _N16
 
 template <typename _Tp, ::cuda::std::size_t _Np>
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vabsdiff_8bit_x4(
-  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u,
-  const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u,
-  const ::cuda::std::simd::__array_u32_t<_Np>& __c_u) noexcept
+  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u, const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u) noexcept
 {
   ::cuda::std::simd::__array_u32_t<_Np> __result_u;
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -210,11 +208,11 @@ template <typename _Tp, ::cuda::std::size_t _Np>
   {
     if constexpr (::cuda::std::is_unsigned_v<_Tp>)
     {
-      __result_u[__i] = ::cuda::simd::__vabsdiff_u8x4(__lhs_u[__i], __rhs_u[__i], __c_u[__i]);
+      __result_u[__i] = ::cuda::simd::__vabsdiff_u8x4(__lhs_u[__i], __rhs_u[__i]);
     }
     else
     {
-      __result_u[__i] = ::cuda::simd::__vabsdiff_s8x4(__lhs_u[__i], __rhs_u[__i], __c_u[__i]);
+      __result_u[__i] = ::cuda::simd::__vabsdiff_s8x4(__lhs_u[__i], __rhs_u[__i]);
     }
   }
   return __result_u;

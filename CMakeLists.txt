@@ -51,6 +51,11 @@ option(CCCL_ENABLE_LIBCUDACXX "Enable the libcu++ developer build." OFF)
 option(CCCL_ENABLE_CUB "Enable the CUB developer build." OFF)
 option(CCCL_ENABLE_THRUST "Enable the Thrust developer build." OFF)
 option(CCCL_ENABLE_TESTING "Enable CUDA C++ Core Library tests." OFF)
+option(
+  LIBCUDACXX_ENABLE_TEST_ASSERTIONS
+  "Enable CCCL assertions in libcu++ tests."
+  ON
+)
 option(CCCL_ENABLE_EXAMPLES "Enable CUDA C++ Core Library examples." OFF)
 option(CCCL_ENABLE_C_PARALLEL "Enable CUDA C Parallel Library." OFF)
 option(

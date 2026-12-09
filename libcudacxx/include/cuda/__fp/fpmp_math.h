@@ -706,8 +706,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * and atanh. Their kernels take the size of the argument, and with it the domain test, the table
  * entry and the tiny-argument result f(x) = x, from the high limb alone. A low-accuracy operation
  * can leave a pair whose high limb does not carry it: (2^24, 0.25) - 2^24 is (0, 0.25), whose
- * logarithm would be -inf. At fpmp2_accuracy::low such a pair is therefore renormalized first.
- * A normalized pair, a zero of either sign and a limb that is not finite pass through unchanged;
+ * logarithm would be -inf. At fpmp2_accuracy::low such a pair is therefore renormalized first,
+ * and one with an infinity in the low limb alone, which a low-accuracy operation can leave too,
+ * becomes that infinity with a zero low limb; in fp64mp2 a NaN low limb alone likewise becomes
+ * a NaN argument.
+ * A normalized pair, a zero of either sign and a non-finite high limb pass through unchanged;
  * the other levels keep their operands normalized.
  *
  * fp32mp2 renormalizes a pair with |lo| > 2^-20 |hi|, which lets a few bits of overlap through.
@@ -732,10 +735,17 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
     if constexpr (__fpmp2_is_fp32_v<_FpType>)
     {
       const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
-      if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi())
-          && __abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
+      if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi()))
       {
-        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+        if (__abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
+        {
+          *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+        }
+        else
+        {
+          *__x_hi = __x.lo();
+          *__x_lo = _FpType(0);
+        }
       }
     }
     else
@@ -748,6 +758,11 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
       if (__lo_bits != 0 && __hi_exp - __lo_exp <= 53 && __hi_exp != 0x7FF && __lo_exp != 0x7FF)
       {
         *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+      }
+      else if (__lo_exp == 0x7FF && __hi_exp != 0x7FF)
+      {
+        *__x_hi = __x.lo();
+        *__x_lo = _FpType(0);
       }
     }
   }
