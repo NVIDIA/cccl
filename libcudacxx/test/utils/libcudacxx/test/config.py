@@ -17,6 +17,7 @@ import sys
 
 import libcudacxx.util
 from libcudacxx.compiler import CXXCompiler
+from libcudacxx.test import cmake
 
 # The wildcard import is to support `eval(exec_str)` in
 # `Configuration.configure_executor()` below.
@@ -280,6 +281,11 @@ class Configuration(object):
         self.configure_deployment()
         self.configure_src_root()
         self.configure_obj_root()
+        self.cmake_target = cmake.load_target(
+            self.config.project_obj_root,
+            self.config.build_mode,
+            self.config.cmake_target,
+        )
         self.configure_cxx_stdlib_under_test()
         self.configure_cxx_library_root()
         self.configure_use_clang_verify()
@@ -727,6 +733,8 @@ class Configuration(object):
             self.cxx.libcudacxx_gdb = libcudacxx_gdb
 
     def configure_compile_flags(self):
+        group = self.cmake_target["compileGroups"][0]
+        self.cxx.compile_flags.extend(cmake.compile_flags(group))
         self.configure_default_compile_flags()
         # Configure extra flags
         compile_flags_str = self.get_lit_conf("compile_flags", "")
@@ -747,9 +755,7 @@ class Configuration(object):
                 if self.cxx.type == "nvcc":
                     self.cxx.compile_flags += ["-Xcompiler"]
                 self.cxx.compile_flags += ["/bigobj"]
-        additional_flags = self.get_lit_conf("test_compiler_flags")
-        if additional_flags:
-            self.cxx.compile_flags += shlex.split(additional_flags)
+
         if self.cxx.type in ("nvcc", "nvrtcc") and any(
             flag in ("--use_fast_math", "-use_fast_math")
             for flag in self.cxx.flags + self.cxx.compile_flags
@@ -1186,9 +1192,8 @@ class Configuration(object):
                     ]
                 else:
                     self.cxx.link_flags += ["-Wl,-rpath," + self.cxx_runtime_root]
-        additional_flags = self.get_lit_conf("test_linker_flags")
-        if additional_flags:
-            self.cxx.link_flags += shlex.split(additional_flags)
+        fragments = self.cmake_target["link"]["commandFragments"]
+        self.cxx.link_flags.extend(cmake.fragment_args(fragments))
 
     def configure_link_flags_abi_library_path(self):
         # Configure ABI library paths.

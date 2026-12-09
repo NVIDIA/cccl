@@ -32,6 +32,9 @@ ci/util/artifacts/stage.sh "$artifact" \
     "$build_dir_regex/CMakeCache\.txt$" \
     "$build_dir_regex/.*VerifyGlobs\.cmake$" \
     "$build_dir_regex/.*CTestTestfile\.cmake$" \
+    "$build_dir_regex/\.cmake/api/v1/reply/index-.*\.json$" \
+    "$build_dir_regex/\.cmake/api/v1/reply/codemodel-v2-.*\.json$" \
+    "$build_dir_regex/\.cmake/api/v1/reply/target-libcudacxx\.lit-.*\.json$" \
     "$build_dir_regex/libcudacxx/test/libcudacxx/lit\.site\.cfg$" \
     > /dev/null
 
