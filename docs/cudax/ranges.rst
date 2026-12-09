@@ -3,13 +3,19 @@
 ``refs``
 ========
 
-Include ``<cuda/experimental/ranges.cuh>`` to use ``cuda::experimental::refs``.
+Include ``<cuda/experimental/ranges.cuh>`` to use ``cuda::experimental::views::refs``.
 
 .. code:: cuda
 
+    namespace cuda::experimental::ranges::views {
+
+    inline constexpr /* unspecified */ refs{};
+
+    } // namespace cuda::experimental::ranges::views
+
     namespace cuda::experimental {
 
-    inline constexpr refs_t refs{};
+    namespace views = ranges::views;
 
     } // namespace cuda::experimental
 
@@ -38,7 +44,7 @@ Example
     struct Square : Shape {};
 
     __host__ __device__ void reset(Shape& shape, Circle& circle, Square& square) {
-        for (Shape& s : cuda::experimental::refs(shape, circle, square)) {
+        for (Shape& s : cuda::experimental::views::refs(shape, circle, square)) {
             s.scale = 1.0f;
         }
     }

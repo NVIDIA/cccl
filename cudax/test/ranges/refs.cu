@@ -16,7 +16,7 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::refs;
+using cuda::experimental::views::refs;
 
 template <class... Ts>
 _CCCL_CONCEPT can_refs = _CCCL_REQUIRES_EXPR((variadic Ts), Ts&&... objs)((refs(cuda::std::forward<Ts>(objs)...)));

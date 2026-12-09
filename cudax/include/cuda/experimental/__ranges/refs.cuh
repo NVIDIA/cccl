@@ -130,20 +130,28 @@ struct __refs_deref
 
 template <class _Tp, ::cuda::std::size_t _Np>
 using __refs_view_t _CCCL_NODEBUG = ::cuda::std::ranges::transform_view<__refs_pointers<_Tp, _Np>, __refs_deref>;
+} // namespace cuda::experimental
 
-//! @brief Function object type of @c cuda::experimental::refs.
-struct refs_t
+namespace cuda::experimental::ranges::views
+{
+namespace __refs
+{
+struct __fn
 {
   _CCCL_TEMPLATE(class... _Ts)
-  _CCCL_REQUIRES(__can_refs<_Ts...>)
-  [[nodiscard]] _CCCL_API constexpr auto operator()(_Ts&&... __objs) const noexcept
-    -> __refs_view_t<__refs_common_t<_Ts...>, sizeof...(_Ts)>
+  _CCCL_REQUIRES(::cuda::experimental::__can_refs<_Ts...>)
+  [[nodiscard]] _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(_Ts&&... __objs) noexcept
+    -> ::cuda::experimental::__refs_view_t<::cuda::experimental::__refs_common_t<_Ts...>, sizeof...(_Ts)>
   {
-    using _Tp _CCCL_NODEBUG = __refs_common_t<_Ts...>;
-    return __refs_view_t<_Tp, sizeof...(_Ts)>{__refs_pointers<_Tp, sizeof...(_Ts)>{__objs...}, __refs_deref{}};
+    using _Tp _CCCL_NODEBUG = ::cuda::experimental::__refs_common_t<_Ts...>;
+    return ::cuda::experimental::__refs_view_t<_Tp, sizeof...(_Ts)>{
+      ::cuda::experimental::__refs_pointers<_Tp, sizeof...(_Ts)>{__objs...}, ::cuda::experimental::__refs_deref{}};
   }
 };
+} // namespace __refs
 
+inline namespace __cpo
+{
 //! @brief A view of references to each argument, in order.
 //!
 //! Conceptually @c cuda::std::array<T&, sizeof...(args)>{args...}, which C++ doesn't allow: like
@@ -152,7 +160,13 @@ struct refs_t
 //! @c const @c int& for an @c int and a @c const @c int. @c T is the type of one of the arguments, in any position,
 //! with the @c const and @c volatile of any other. To view derived classes as their base without passing a base, cast
 //! one argument, as in @c refs(static_cast<Base&>(d1), d2). Only lvalues are accepted, and they must outlive the view.
-_CCCL_GLOBAL_CONSTANT refs_t refs{};
+_CCCL_GLOBAL_CONSTANT auto refs = __refs::__fn{};
+} // namespace __cpo
+} // namespace cuda::experimental::ranges::views
+
+namespace cuda::experimental
+{
+namespace views = ranges::views; // NOLINT: misc-unused-alias-decls
 } // namespace cuda::experimental
 
 #include <cuda/std/__cccl/epilogue.h>
