@@ -100,7 +100,7 @@ _CCCL_API constexpr bool __constexpr_tail_overlap(_Tp* __first, _Up* __needle, [
                     (return _CCCL_BUILTIN_CONSTANT_P(__first < __needle) && __first < __needle;),
                     (return ::cuda::std::__constexpr_tail_overlap_fallback(__first, __needle, __last);))
 #else // ^^^ _CCCL_BUILTIN_CONSTANT_P ^^^ / vvv !_CCCL_BUILTIN_CONSTANT_P vvv
-  return __constexpr_tail_overlap_fallback(__first, __needle, __last);
+  return ::cuda::std::__constexpr_tail_overlap_fallback(__first, __needle, __last);
 #endif // !_CCCL_BUILTIN_CONSTANT_P
 }
 

@@ -381,7 +381,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
   {
     using _UnsignedCommonAll     = make_unsigned_t<common_type_t<_Common, _ActualResult>>;
     const auto __sub             = ::cuda::__sub_as_unsigned<_UnsignedCommonAll>(__lhs, __rhs);
-    constexpr auto __result_max  = ::cuda::std::numeric_limits<_ActualResult>::max();
+    constexpr auto __result_max  = (::cuda::std::numeric_limits<_ActualResult>::max)();
     const auto __is_out_of_range = ::cuda::std::cmp_greater(__sub, __result_max);
     // Subtracting a negative rhs increases an unsigned lhs unless the intermediate wraps.
     const bool __wrapped =
