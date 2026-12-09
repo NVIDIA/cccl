@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/__fwd/iterator.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #  include <cuda/std/__compare/three_way_comparable.h>
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
@@ -449,6 +450,23 @@ public:
   {
     return __current_;
   }
+
+#ifndef _CCCL_DOXYGEN_INVOKED
+  //! @brief Returns the raw pointers of the storage behind all stored iterators, see __unwrap_iterator_adaptor.
+  [[nodiscard]] _CCCL_API constexpr auto __unwrap() const
+  {
+    return ::cuda::__unwrap_iterators(__current_);
+  }
+
+  //! @brief Rebuilds the stored iterators in place over the storage at @p __ptrs.
+  //! @param[in] __ptrs The addresses of the storage that replaces the storage the stored iterators access.
+  _CCCL_TEMPLATE(class... _Tps)
+  _CCCL_REQUIRES(::cuda::std::is_convertible_v<::cuda::std::tuple<_Tps*...>, __unwrapped_iterators_t<_Iterators...>>)
+  _CCCL_API constexpr void __rebind(const ::cuda::std::tuple<_Tps*...>& __ptrs)
+  {
+    ::cuda::__rebind_iterators(__current_, __ptrs);
+  }
+#endif // !_CCCL_DOXYGEN_INVOKED
 };
 
 #ifndef _CCCL_DOXYGEN_INVOKED

@@ -51,7 +51,7 @@ public:
   //! @brief Rebuilds the stored pointer in place over the storage at @p ptr.
   //! @param[in] ptr The address of the storage that replaces the storage this iterator points to.
   _CCCL_TEMPLATE(class T)
-  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Pointer, T>)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<Pointer, ::cuda::std::tuple<T*>>)
   // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
   _CCCL_HOST_DEVICE_API void __rebind(T* ptr)
   {

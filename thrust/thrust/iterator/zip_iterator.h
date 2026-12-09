@@ -32,7 +32,9 @@
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__iterator/zip_common.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/distance.h>
@@ -221,6 +223,27 @@ public:
   {
     return m_iterator_tuple;
   }
+
+  //! \cond
+  //! @brief Returns the raw pointers of the storage behind all stored iterators, see __unwrap_iterator_adaptor.
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  [[nodiscard]] _CCCL_HOST_DEVICE_API auto __unwrap() const
+  {
+    return ::cuda::__unwrap_iterators(m_iterator_tuple);
+  }
+
+  //! @brief Rebuilds the stored iterators in place over the storage at @p ptrs.
+  //! @param[in] ptrs The addresses of the storage that replaces the storage the stored iterators access.
+  _CCCL_TEMPLATE(class... Ts)
+  _CCCL_REQUIRES(
+    ::cuda::std::is_convertible_v<::cuda::std::tuple<Ts*...>,
+                                  decltype(::cuda::__unwrap_iterators(::cuda::std::declval<const IteratorTuple&>()))>)
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  _CCCL_HOST_DEVICE_API void __rebind(const ::cuda::std::tuple<Ts*...>& ptrs)
+  {
+    ::cuda::__rebind_iterators(m_iterator_tuple, ptrs);
+  }
+  //! \endcond
 
   //! \cond
 

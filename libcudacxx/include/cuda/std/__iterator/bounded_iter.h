@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -114,6 +115,18 @@ public:
     _CCCL_ASSERT(__in_bounds(__current_ + __n),
                  "__bounded_iter::operator[]: Attempt to index an iterator out-of-range");
     return __current_[__n];
+  }
+
+  // Rebuilds the iterator in place over the storage at __ptr, with its bounds moved along by the same distance, so it
+  // can access the same range of elements relative to __ptr.
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(is_convertible_v<_Tp*, _Iterator>)
+  _CCCL_API constexpr void __rebind(_Tp* __ptr) noexcept
+  {
+    const _Iterator __current = __ptr;
+    __begin_                  = __current - (__current_ - __begin_);
+    __end_                    = __current + (__end_ - __current_);
+    __current_                = __current;
   }
 
   // Arithmetic operations.
