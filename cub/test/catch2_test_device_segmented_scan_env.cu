@@ -829,6 +829,87 @@ CUB_TEST("Device segmented scan with load balancing scans segments near the offs
   REQUIRE(c2h::host_vector<value_t>(d_out) == expected);
 }
 
+// The low byte of the larger operand, so that a scan of std::uint64_t input accumulates std::uint8_t.
+struct low_byte_max_op
+{
+  __host__ __device__ ::cuda::std::uint8_t operator()(::cuda::std::uint64_t lhs, ::cuda::std::uint64_t rhs) const
+  {
+    return static_cast<::cuda::std::uint8_t>(lhs < rhs ? rhs : lhs);
+  }
+};
+
+CUB_TEST("Device segmented scan with schedule properties converts the input to a narrower accumulator type",
+         "[segmented_scan][device]",
+         CUB_SMALL)
+{
+  using input_t = ::cuda::std::uint64_t;
+  using accum_t = ::cuda::std::uint8_t;
+  using op_t    = low_byte_max_op;
+  static_assert(::cuda::std::is_same_v<::cuda::std::__accumulator_t<op_t, input_t, input_t>, accum_t>);
+
+  // Segments longer than a tile, so that load-balanced ranges begin inside them, and short and empty ones.
+  const std::vector<int> sizes{3, 0, 1, 20000, 7, 129, 40000, 512, 5, 2100, 70000, 2};
+  std::vector<int> h_offsets{0};
+  for (const int size : sizes)
+  {
+    h_offsets.push_back(h_offsets.back() + size);
+  }
+  const auto num_segments = static_cast<::cuda::std::int64_t>(sizes.size());
+  const int num_items     = h_offsets.back();
+  const c2h::device_vector<int> d_offsets(h_offsets.begin(), h_offsets.end());
+  const int* d_offsets_it = thrust::raw_pointer_cast(d_offsets.data());
+
+  c2h::device_vector<input_t> d_in(num_items);
+  c2h::gen(C2H_SEED(1), d_in);
+  const c2h::host_vector<input_t> h_in = d_in;
+
+  // Each input converts to its low byte before the scan, so each output is the largest low byte of its segment so far.
+  // Applying the operator to unconverted input would give the low byte of the largest input instead.
+  c2h::host_vector<accum_t> expected(num_items);
+  for (size_t segment = 0; segment < sizes.size(); ++segment)
+  {
+    accum_t running{};
+    for (int item = h_offsets[segment]; item < h_offsets[segment + 1]; ++item)
+    {
+      const auto value = static_cast<accum_t>(h_in[item]);
+      running          = (item == h_offsets[segment] || running < value) ? value : running;
+      expected[item]   = running;
+    }
+  }
+
+  c2h::device_vector<accum_t> d_out(num_items);
+  const auto num_items_env     = stdexec::env{cub::segmented_scan_num_items(num_items)};
+  const auto load_balanced_env = stdexec::env{cub::segmented_scan_load_balancing};
+  const auto both_env = stdexec::env{cub::segmented_scan_num_items(num_items), cub::segmented_scan_load_balancing};
+
+  // Explicit capture: gcc 7 can ICE when a generic lambda captures num_segments implicitly
+  const auto run = [&, num_segments](const auto& schedule_env) {
+    const size_t bytes = schedule_allocation_size<cub::ForceInclusive::No, true>(
+      schedule_env,
+      d_in.begin(),
+      d_out.begin(),
+      num_segments,
+      d_offsets_it,
+      d_offsets_it + 1,
+      d_offsets_it,
+      op_t{},
+      cub::NullType{});
+    thrust::fill(c2h::device_policy, d_out.begin(), d_out.end(), accum_t{});
+    device_segmented_inclusive_scan(
+      d_in.begin(),
+      d_out.begin(),
+      d_offsets_it,
+      d_offsets_it + 1,
+      num_segments,
+      op_t{},
+      stdexec::env{expected_allocation_size(bytes), schedule_env});
+    REQUIRE(c2h::host_vector<accum_t>(d_out) == expected);
+  };
+  run(num_items_env);
+  run(load_balanced_env);
+  run(both_env);
+}
+
 CUB_TEST("Device segmented scan with schedule properties skips runs of empty segments",
          "[segmented_scan][device]",
          CUB_SMALL)
