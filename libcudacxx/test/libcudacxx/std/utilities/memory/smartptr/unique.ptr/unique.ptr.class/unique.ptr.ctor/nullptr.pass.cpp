@@ -23,10 +23,10 @@
 #include "test_macros.h"
 #include "unique_ptr_test_helper.h"
 
-#if !TEST_COMPILER(NVRTC) // no dynamic initialization
+#if !TEST_CUDA_COMPILER(NVRTC) // no dynamic initialization
 _CCCL_CONSTINIT cuda::std::unique_ptr<int> global_static_unique_ptr_single(nullptr);
 _CCCL_CONSTINIT cuda::std::unique_ptr<int[]> global_static_unique_ptr_runtime(nullptr);
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 
 struct NonDefaultDeleter
 {

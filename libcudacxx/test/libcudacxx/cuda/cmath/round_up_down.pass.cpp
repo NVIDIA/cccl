@@ -18,9 +18,9 @@
 #include "cuda/std/__type_traits/underlying_type.h"
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <cstdint>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <class T, class U>
 TEST_FUNC constexpr void test()
@@ -118,7 +118,7 @@ TEST_FUNC constexpr void test()
   test_enum<Enum1, T>();
   test_enum<Enum2, T>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // cstdint types:
   test<T, std::size_t>();
   test<T, std::ptrdiff_t>();
@@ -134,7 +134,7 @@ TEST_FUNC constexpr void test()
   test<T, std::uint16_t>();
   test<T, std::uint32_t>();
   test<T, std::uint64_t>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_INT128()
   test<T, __int128_t>();
@@ -178,7 +178,7 @@ TEST_FUNC constexpr bool test()
   test<long long>();
   test<unsigned long long>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // cstdint types:
   test<std::size_t>();
   test<std::ptrdiff_t>();
@@ -194,7 +194,7 @@ TEST_FUNC constexpr bool test()
   test<std::uint16_t>();
   test<std::uint32_t>();
   test<std::uint64_t>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_INT128()
   test<__int128_t>();

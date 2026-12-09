@@ -19,6 +19,7 @@
 #include <cuda/std/utility>
 
 #include "bit_cast_test_helpers.h"
+#include "cuda_fp_types.h"
 
 struct TrivialPod
 {

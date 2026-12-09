@@ -60,6 +60,24 @@
 #  error "NVRTC must not be exposed as a host compiler"
 #endif
 
+// NVRTC is a CUDA compiler without a host compiler
+#ifdef __CUDACC_RTC__
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
+#    error "NVRTC must be detected as a CUDA compiler"
+#  endif
+
+#  if _CCCL_COMPILER(NVHPC) || _CCCL_COMPILER(CLANG) || _CCCL_COMPILER(GCC) || _CCCL_COMPILER(MSVC) \
+    || _CCCL_COMPILER(MSVC2019) || _CCCL_COMPILER(MSVC2022) || _CCCL_COMPILER(MSVC2026)
+#    error "NVRTC must not detect a host compiler"
+#  endif
+
+#  if _CCCL_COMPILER(GCC, >=, 11) || _CCCL_COMPILER(CLANG, >=, 19, 0)
+#    error "NVRTC must not detect a host compiler version"
+#  endif
+#elif _CCCL_CUDA_COMPILER(NVRTC)
+#  error "_CCCL_CUDA_COMPILER(NVRTC) must only be true when compiling with NVRTC"
+#endif
+
 #undef NVHPC
 #undef CLANG
 #undef GCC
@@ -67,6 +85,20 @@
 #undef MSVC2019
 #undef MSVC2022
 #undef MSVC2026
+
+// Exercise the CUDA queries with a colliding name and an independently known compiler version.
+#define NVCC 1
+#if _CCCL_CUDA_COMPILATION() && defined(__NVCC__)
+static_assert(_CCCL_CUDA_COMPILER(NVCC));
+static_assert(_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__));
+static_assert(_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, ==, __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__ + 1));
+#else
+static_assert(!_CCCL_CUDA_COMPILER(NVCC));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, !=, 0));
+static_assert(!_CCCL_CUDA_COMPILER(NVCC, <, 99, 0));
+#endif
+#undef NVCC
 
 int main(int, char**)
 {
