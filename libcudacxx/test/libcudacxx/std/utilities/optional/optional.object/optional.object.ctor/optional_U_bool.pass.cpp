@@ -68,7 +68,7 @@ TEST_FUNC constexpr bool holdsValue(const O& o, bool value)
   return o.has_value() && *o == value;
 }
 
-#if TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#if defined(_CCCL_BUILTIN_ADDRESSOF)
 constexpr optional<int> kEmpty{};
 constexpr optional<int> kZero{0};
 constexpr optional<int> kFortyTwo{42};
@@ -92,7 +92,7 @@ static_assert(holdsValue(implicitlyConvert<optional<bool>>(optional<int>{42}), t
 // FromAnything is constructed from the whole optional, even an empty one.
 static_assert(optional<FromAnything>(kEmpty).has_value());
 static_assert(!optional<FromAnything>(kEmpty)->fromInt);
-#endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#endif // defined(_CCCL_BUILTIN_ADDRESSOF)
 
 // Converts to bool only from a non-const lvalue.
 struct MutableToBool
@@ -194,8 +194,8 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#if defined(_CCCL_BUILTIN_ADDRESSOF)
   static_assert(test());
-#endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#endif // defined(_CCCL_BUILTIN_ADDRESSOF)
   return 0;
 }

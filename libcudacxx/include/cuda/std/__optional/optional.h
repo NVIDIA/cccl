@@ -153,49 +153,43 @@ public:
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_implictly_constructible<_Tp, const _Up&>)
   _CCCL_API constexpr optional(const optional<_Up>& __v)
-  {
-    this->__construct_from(__v);
-  }
+      : __base(__optional_construct_from_optional_tag{}, __v)
+  {}
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_explictly_constructible<_Tp, const _Up&>)
   _CCCL_API constexpr explicit optional(const optional<_Up>& __v)
-  {
-    this->__construct_from(__v);
-  }
+      : __base(__optional_construct_from_optional_tag{}, __v)
+  {}
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_implictly_constructible<_Tp, const _Up&>)
   _CCCL_API constexpr optional(const optional<_Up&>& __v)
-  {
-    this->__construct_from(__v);
-  }
+      : __base(__optional_construct_from_optional_tag{}, __v)
+  {}
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_explictly_constructible<_Tp, const _Up&>)
   _CCCL_API constexpr explicit optional(const optional<_Up&>& __v)
-  {
-    this->__construct_from(__v);
-  }
+      : __base(__optional_construct_from_optional_tag{}, __v)
+  {}
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_implictly_constructible<_Tp, _Up> _CCCL_AND(!is_reference_v<_Up>))
   _CCCL_API constexpr optional(optional<_Up>&& __v)
-  {
-    this->__construct_from(::cuda::std::move(__v));
-  }
+      : __base(__optional_construct_from_optional_tag{}, ::cuda::std::move(__v))
+  {}
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES((is_same_v<remove_cv_t<_Tp>, bool> || __opt_is_constructible_from_opt<_Tp, _Up>)
                    _CCCL_AND __opt_is_explictly_constructible<_Tp, _Up> _CCCL_AND(!is_reference_v<_Up>))
   _CCCL_API constexpr explicit optional(optional<_Up>&& __v)
-  {
-    this->__construct_from(::cuda::std::move(__v));
-  }
+      : __base(__optional_construct_from_optional_tag{}, ::cuda::std::move(__v))
+  {}
 
 private:
   template <class _Fp, class... _Args>

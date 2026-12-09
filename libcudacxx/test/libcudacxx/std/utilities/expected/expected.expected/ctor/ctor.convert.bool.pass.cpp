@@ -73,7 +73,7 @@ TEST_FUNC constexpr bool holdsValue(const E& e, bool value)
   return e.has_value() && *e == value;
 }
 
-#if TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#if defined(_CCCL_BUILTIN_ADDRESSOF)
 using ExpectedInt  = cuda::std::expected<int, int>;
 using ExpectedBool = cuda::std::expected<bool, int>;
 
@@ -98,9 +98,9 @@ static_assert(holdsValue(implicitlyConvert<ExpectedBool>(ExpectedInt(42)), true)
 // FromAnything is constructed from the whole expected, even one holding an error.
 static_assert(cuda::std::expected<FromAnything, int>(kError).has_value());
 static_assert(!cuda::std::expected<FromAnything, int>(kError)->fromInt);
-#endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#endif // defined(_CCCL_BUILTIN_ADDRESSOF)
 
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
+TEST_FUNC constexpr bool test()
 {
   // lvalue holding an error, direct- and copy-initialization
   {
@@ -190,8 +190,8 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
 int main(int, char**)
 {
   test();
-#if TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#if defined(_CCCL_BUILTIN_ADDRESSOF)
   static_assert(test());
-#endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#endif // defined(_CCCL_BUILTIN_ADDRESSOF)
   return 0;
 }
