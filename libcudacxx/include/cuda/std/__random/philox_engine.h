@@ -249,12 +249,11 @@ public:
   //! @return A new random number.
   _CCCL_HOST_DEVICE_API constexpr result_type operator()() noexcept
   {
-    ++__j_;
-    if (__j_ == word_count)
+    __j_ = (__j_ + 1) % word_count;
+    if (__j_ == 0)
     {
       __philox();
       __increment_counter();
-      __j_ = 0;
     }
     return __y_[__j_];
   }
