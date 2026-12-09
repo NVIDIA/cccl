@@ -376,8 +376,11 @@ void test()
 #if _CCCL_HAS_WCHAR_T()
   test_type<wchar_t>();
 #endif // _CCCL_HAS_WCHAR_T()
+  // libc++ does not define `std::ctype` for those character types, so their streams cannot be inserted into at all
+#if !_CCCL_HOST_STD_LIB(LIBCXX)
   test_without_ctype_facet<char16_t>();
   test_without_ctype_facet<char32_t>();
+#endif // !_CCCL_HOST_STD_LIB(LIBCXX)
 }
 
 int main(int, char**)

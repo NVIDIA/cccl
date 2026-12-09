@@ -99,9 +99,19 @@ struct __is_primary_std_template : bool_constant<__is_primary_std_template_impl<
 // libc++ uses the same mechanism than we do with __primary_template
 template <class _Traits>
 using __test_for_primary_std_template = enable_if_t<is_same_v<_Traits, typename _Traits::__primary_template>>;
+
+// Pointers must not instantiate `::std::iterator_traits`, which is a hard error for `void*` before C++20
+template <class _Iter, bool = is_pointer_v<_Iter>>
+struct __is_primary_std_template_impl
+    : _IsValidExpansion<__test_for_primary_std_template, ::std::iterator_traits<_Iter>>
+{};
+template <class _Iter>
+struct __is_primary_std_template_impl<_Iter, true> : true_type
+{};
+
 // This must be a class template and not an alias template, because we need to specialize it for `common_iterator`
 template <class _Iter>
-struct __is_primary_std_template : _IsValidExpansion<__test_for_primary_std_template, ::std::iterator_traits<_Iter>>
+struct __is_primary_std_template : __is_primary_std_template_impl<_Iter>
 {};
 
 #  elif _CCCL_HOST_STD_LIB(STL)

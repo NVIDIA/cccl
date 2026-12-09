@@ -114,6 +114,23 @@ if (CCCL_TOPLEVEL_PROJECT)
   include(cmake/CCCLTestParams.cmake)
   include(cmake/CCCLAddTidyTarget.cmake)
 
+  if (CCCL_USE_LIBCXX)
+    # All targets of the build must use the same standard library, so this also covers the dependencies.
+    # The CUDA Toolkit headers reject libc++ on x86 unless `_ALLOW_UNSUPPORTED_LIBCPP` is defined.
+    add_compile_definitions(_ALLOW_UNSUPPORTED_LIBCPP=1)
+    add_compile_options(
+      $<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>
+      $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-stdlib=libc++>
+      $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-stdlib=libc++>
+      $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-Wno-unused-command-line-argument>
+    )
+    # CMake links with the host compiler, also when nvcc is the CUDA compiler.
+    add_link_options(-stdlib=libc++)
+    # The `libc++.so` in the library directory of clang is not the linker script that also links libc++abi, and CMake
+    # searches that directory before the system ones.
+    link_libraries(c++abi)
+  endif()
+
   cccl_build_compiler_targets()
   if (CCCL_ENABLE_CLANG_TIDY)
     cccl_tidy_init()

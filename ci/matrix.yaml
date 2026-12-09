@@ -239,9 +239,11 @@ workflows:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda',  std: 'all', sm: '75;80;90;100;120'}
     - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                   cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda',  std: 'all', sm: '75;80;90;100;120'}
     - {jobs: ['build'], project: 'libcudacxx', cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda',  std: 23, sm: '75;80;90;100;120'}
-    # libc++
-    # - arm64 for now as it's closest to android.
-    # - {jobs: ['build'], cpu: 'arm64', project: 'libcudacxx', std: 'all', cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
+    # libc++ as the host standard library, with nvcc and with clang-cuda. Both use the newest clang.
+    - {jobs: ['build'],                     cpu: ['amd64', 'arm64'], project: ['libcudacxx', 'thrust'], std: 'all', cxx: 'clang', cmake_options: '-DCCCL_USE_LIBCXX=ON'}
+    - {jobs: ['build_nolid', 'build_lid0'], cpu: ['amd64', 'arm64'], project: 'cub',                   std: 'all', cxx: 'clang', cmake_options: '-DCCCL_USE_LIBCXX=ON'}
+    - {jobs: ['build'],                     cpu: ['amd64', 'arm64'], project: ['libcudacxx', 'thrust'], std: [17, 20, 23], cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
+    - {jobs: ['build_nolid', 'build_lid0'], cpu: ['amd64', 'arm64'], project: 'cub',                   std: [17, 20, 23], cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
     # clang-tidy
     #
     # The precise value of sm is not important, but it is required for cmake to identify
