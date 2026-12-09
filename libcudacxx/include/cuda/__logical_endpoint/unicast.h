@@ -130,9 +130,6 @@ public:
 //! transforms them to this ref type before invoking the kernel.
 //!
 //! Construct a reference explicitly from a `cuda::logical_endpoint_id`.
-//! @rst
-//! .. include:: /libcudacxx/extended_api/logical_endpoint_operations.inc
-//! @endrst
 class unicast_logical_endpoint_ref
     : public ::cuda::__detail::__logical_endpoint_ref_base<::cuda::__detail::__logical_endpoint_type::__unicast>
 {
@@ -147,12 +144,6 @@ public:
 //! This type owns endpoint creation/import and destruction. It can be passed as a kernel argument through
 //! `cuda::launch`; CCCL launch argument transformation converts it to `unicast_logical_endpoint_ref`. Raw `<<<>>>`
 //! launches do not perform that transformation, so they should pass `unicast_logical_endpoint_ref` explicitly.
-//!
-//! @rst
-//! .. include:: /libcudacxx/extended_api/logical_endpoint_operations.inc
-//!
-//! .. include:: /libcudacxx/extended_api/logical_endpoint_owner_operations.inc
-//! @endrst
 class unicast_logical_endpoint
     : public ::cuda::__detail::__logical_endpoint_owner_base<unicast_logical_endpoint_ref,
                                                              ::cuda::__detail::__logical_endpoint_type::__unicast>

@@ -1,0 +1,7 @@
+# Extract the endpoint classes with their internal bases visible so Doxygen can
+# inline inherited public members. Only the four public class descriptions are
+# used from this pass. The main libcu++ index controls the published symbols.
+@INCLUDE         = Doxyfile
+INPUT            = ../../libcudacxx/include/cuda/__logical_endpoint
+OUTPUT_DIRECTORY = ../_build/doxygen/libcudacxx-endpoints
+EXCLUDE_SYMBOLS  = _LIBCUDACXX_* _CCCL*

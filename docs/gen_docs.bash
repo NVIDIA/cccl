@@ -243,7 +243,13 @@ elif command -v "${DOXYGEN}" > /dev/null 2>&1; then
     pids+=($!)
     (cd cudax && ${DOXYGEN} Doxyfile) &
     pids+=($!)
-    (cd libcudacxx && ${DOXYGEN} Doxyfile) &
+    (
+        cd libcudacxx
+        "${DOXYGEN}" Doxyfile
+        "${DOXYGEN}" Doxyfile.endpoints
+        cp ../_build/doxygen/libcudacxx-endpoints/xml/classcuda_1_1{uni,multi}cast__logical__endpoint{,__ref}.xml \
+            ../_build/doxygen/libcudacxx/xml/
+    ) &
     pids+=($!)
 
     doxygen_failed=0
