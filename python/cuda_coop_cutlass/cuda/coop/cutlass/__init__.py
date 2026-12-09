@@ -65,6 +65,7 @@ The package includes ``.pyi`` stubs for type checkers.
 
 from ._compiler._runtime import validate_cutlass_runtime
 from ._device_operator import DeviceOperator, compile_operator
+from ._group_bitonic_sort import bitonic_sort_keys, bitonic_sort_pairs
 from ._group_exchange import exchange
 from ._group_histogram import histogram, histogram_composite, histogram_init
 from ._group_load_store import load, store
@@ -128,6 +129,8 @@ __all__ = [
     "radix_sort_keys",
     "radix_sort_pairs",
     "radix_rank_keys",
+    "bitonic_sort_keys",
+    "bitonic_sort_pairs",
     "merge_sort_keys",
     "merge_sort_pairs",
     "exchange",

@@ -4,6 +4,8 @@
 
 from ._device_operator import DeviceOperator as DeviceOperator
 from ._device_operator import compile_operator as compile_operator
+from ._group_bitonic_sort import bitonic_sort_keys as bitonic_sort_keys
+from ._group_bitonic_sort import bitonic_sort_pairs as bitonic_sort_pairs
 from ._group_exchange import exchange as exchange
 from ._group_histogram import (
     histogram as histogram,

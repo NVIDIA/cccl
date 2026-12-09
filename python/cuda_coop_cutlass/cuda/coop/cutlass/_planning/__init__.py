@@ -83,6 +83,7 @@ from .block.neighbors import (
 )
 from .group import (
     ArgumentPrecondition,
+    GroupBitonicSortSemantics,
     GroupExchangeMode,
     GroupExchangeSemantics,
     GroupExecutionRequirements,
@@ -240,6 +241,7 @@ __all__ = [
     "Dependency",
     "Dim3",
     "GroupByMapping",
+    "GroupBitonicSortSemantics",
     "GroupExchangeMode",
     "GroupExchangeSemantics",
     "GroupExecutionRequirements",
