@@ -218,7 +218,7 @@ public:
     __synchronizer_instance_.do_sync(__hier_);
   }
 
-  _CCCL_DEVICE_API void sync_aligned() const
+  _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
     // We can skip mapping result validity check, because virtual_group requires all units to be part of a group.
     __synchronizer_instance_.do_sync_aligned(__hier_);
@@ -233,7 +233,7 @@ public:
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
-  [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive_aligned() const
+  [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive(const aligned_t&) const
   {
     return __synchronizer_instance_.do_arrive_aligned(__hier_);
   }
@@ -247,7 +247,7 @@ public:
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
-  _CCCL_DEVICE_API void wait_aligned(typename _SynchronizerInstance2::arrival_token&& __tok) const
+  _CCCL_DEVICE_API void wait(const aligned_t&, typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
     __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
   }
