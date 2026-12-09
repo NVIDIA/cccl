@@ -10,6 +10,8 @@
 #include <cuda/std/utility>
 
 #include <cstddef>
+#include <iterator>
+#include <sstream>
 
 #include "copy_construct_test.h"
 #include <unittest/unittest.h>
@@ -265,4 +267,24 @@ TEST_CASE("TestUninitializedCopyConstructsFromTheInputType", "[uninitialized_cop
   const thrust::host_vector<T> from_range(input.begin(), input.end());
   REQUIRE(from_range[0].value == 11);
   REQUIRE(from_range[2].value == 31);
+}
+
+TEST_CASE("TestUninitializedCopySinglePassInput", "[uninitialized_copy]")
+{
+  using T = ConstructFromIntTest;
+
+  // a single pass input range must only be traversed once
+  std::istringstream in("10 20 30");
+  UninitializedStorage<T, 3> storage;
+  T* end = thrust::uninitialized_copy(std::istream_iterator<int>(in), std::istream_iterator<int>(), storage.begin());
+  REQUIRE(end == storage.end());
+  REQUIRE(storage.begin()[0].value == 11);
+  REQUIRE(storage.begin()[2].value == 31);
+
+  std::istringstream in_n("10 20 30");
+  UninitializedStorage<T, 3> storage_n;
+  T* end_n = thrust::uninitialized_copy_n(std::istream_iterator<int>(in_n), 3, storage_n.begin());
+  REQUIRE(end_n == storage_n.end());
+  REQUIRE(storage_n.begin()[0].value == 11);
+  REQUIRE(storage_n.begin()[2].value == 31);
 }

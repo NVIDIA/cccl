@@ -17,6 +17,7 @@
 #include <thrust/detail/raw_reference_cast.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traversal_tags.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/system/detail/generic/uninitialized_copy.h>
 
@@ -26,6 +27,7 @@
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_trivially_assignable.h>
 #include <cuda/std/__type_traits/is_trivially_constructible.h>
 
@@ -66,28 +68,41 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   ForwardIterator result,
   ::cuda::std::false_type) // ::cuda::std::is_trivially_copy_constructible
 {
-  // zip up the iterators
-  using IteratorTuple = ::cuda::std::tuple<InputIterator, ForwardIterator>;
-  using ZipIterator   = thrust::zip_iterator<IteratorTuple>;
-
-  const ZipIterator begin = thrust::make_zip_iterator(first, result);
-  ZipIterator end         = begin;
-
-  // get a zip_iterator pointing to the end
-  const thrust::detail::it_difference_t<InputIterator> n = ::cuda::std::distance(first, last);
-  ::cuda::std::advance(end, n);
-
   // create a functor
   using InputType  = thrust::detail::it_value_t<InputIterator>;
   using OutputType = thrust::detail::it_value_t<ForwardIterator>;
 
-  const detail::uninitialized_copy_functor<InputType, OutputType> f;
+  detail::uninitialized_copy_functor<InputType, OutputType> f;
 
-  // do the for_each
-  thrust::for_each(exec, begin, end, f);
+  if constexpr (!::cuda::std::is_convertible_v<thrust::iterator_traversal_t<InputIterator>,
+                                               thrust::forward_traversal_tag>)
+  {
+    // a single pass input range cannot be measured first and traversed again, so construct while traversing it once
+    for (; first != last; ++first, (void) ++result)
+    {
+      f(*thrust::make_zip_iterator(first, result));
+    }
+    return result;
+  }
+  else
+  {
+    // zip up the iterators
+    using IteratorTuple = ::cuda::std::tuple<InputIterator, ForwardIterator>;
+    using ZipIterator   = thrust::zip_iterator<IteratorTuple>;
 
-  // return the end of the output range
-  return ::cuda::std::get<1>(end.get_iterator_tuple());
+    const ZipIterator begin = thrust::make_zip_iterator(first, result);
+    ZipIterator end         = begin;
+
+    // get a zip_iterator pointing to the end
+    const thrust::detail::it_difference_t<InputIterator> n = ::cuda::std::distance(first, last);
+    ::cuda::std::advance(end, n);
+
+    // do the for_each
+    thrust::for_each(exec, begin, end, f);
+
+    // return the end of the output range
+    return ::cuda::std::get<1>(end.get_iterator_tuple());
+  }
 } // end uninitialized_copy()
 
 // trivial copy constructor path
