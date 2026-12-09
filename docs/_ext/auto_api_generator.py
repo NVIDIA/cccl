@@ -229,10 +229,7 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            # Match primary namespaces and the nested namespaces included in the reference.
-            if name in ["cub", "thrust", "cuda", "cuda::fabric"] or name.startswith(
-                "cuda::experimental"
-            ):
+            if name in ["cub", "thrust", "cuda"] or name.startswith("cuda::"):
                 namespace_compounds.append(compound)
 
         # Extract classes and structs
@@ -372,7 +369,7 @@ def extract_doxygen_items(xml_dir):
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
                 refid = member.get("refid")
-                # Only include full namespace for nested namespaces (cudax)
+                # Include the full namespace for nested namespaces.
                 # For simple namespaces like 'thrust', 'cub', just use the function name
                 if namespace_name and "::" in namespace_name:
                     full_name = f"{namespace_name}::{name}"
@@ -384,6 +381,12 @@ def extract_doxygen_items(xml_dir):
                 if full_name not in items["function_groups"]:
                     items["function_groups"][full_name] = []
                 items["function_groups"][full_name].append(refid)
+
+            # Only free-function discovery extends to all nested CUDA namespaces.
+            if namespace_name.startswith("cuda::") and not namespace_name.startswith(
+                "cuda::experimental"
+            ):
+                continue
 
             for member in namespace_compound.findall('member[@kind="typedef"]'):
                 name = member.find("name").text
@@ -903,17 +906,17 @@ def generate_member_api_page(
                     content.append("")
         elif len(overload_refids) > 1 and xml_dir:
             # For functions with multiple overloads in namespace, extract signatures
-            namespace_name, _, simple_name = qualified_name.rpartition("::")
-            if project_name == "libcudacxx" and not namespace_name:
-                namespace_name = "cuda"
-            overload_name = (
-                f"{namespace_name}::{simple_name}" if namespace_name else simple_name
-            )
+            # For cudax, member_name already includes namespace, for others use project_name
+            if "::" in member_name:
+                # Extract namespace from the qualified name for cudax
+                namespace_parts = member_name.split("::")[:-1]
+                namespace_name = (
+                    "::".join(namespace_parts) if namespace_parts else project_name
+                )
+            else:
+                namespace_name = project_name
             signatures = extract_function_signatures(
-                member_name,
-                overload_refids,
-                xml_dir,
-                namespace=namespace_name or project_name,
+                member_name, overload_refids, xml_dir, namespace=namespace_name
             )
 
             if signatures:
@@ -924,6 +927,11 @@ def generate_member_api_page(
                 for idx, (refid, full_sig) in enumerate(signatures, 1):
                     # Extract just the parameter list from the full signature
                     # Look for the simple function name (without namespace) in the signature
+                    simple_name = (
+                        member_name.split("::")[-1]
+                        if "::" in member_name
+                        else member_name
+                    )
                     if simple_name in full_sig:
                         sig_idx = full_sig.rfind(simple_name)
                         if sig_idx != -1:
@@ -943,7 +951,7 @@ def generate_member_api_page(
 
                             # Use doxygenfunction with the specific parameter signature and qualified name
                             content.append(
-                                f".. doxygenfunction:: {overload_name}{params}"
+                                f".. doxygenfunction:: {qualified_name}{params}"
                             )
                             content.append(f"   :project: {project_name}")
                             content.append("   :no-link:")

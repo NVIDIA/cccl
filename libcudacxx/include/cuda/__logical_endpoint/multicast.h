@@ -153,8 +153,10 @@ class multicast_logical_endpoint
     ::cuda::__detail::__logical_endpoint_owner_base<multicast_logical_endpoint_ref,
                                                     ::cuda::__detail::__logical_endpoint_type::__multicast>;
 
+#  ifndef _CCCL_DOXYGEN_INVOKED
   friend _CCCL_HOST_API constexpr multicast_logical_endpoint_ref
   transform_launch_argument(::cuda::stream_ref, const multicast_logical_endpoint&) noexcept;
+#  endif // !_CCCL_DOXYGEN_INVOKED
 
 public:
   //! @brief Creates an empty logical endpoint owner.

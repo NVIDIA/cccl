@@ -149,8 +149,10 @@ class unicast_logical_endpoint
   using __base = ::cuda::__detail::__logical_endpoint_owner_base<unicast_logical_endpoint_ref,
                                                                  ::cuda::__detail::__logical_endpoint_type::__unicast>;
 
+#  ifndef _CCCL_DOXYGEN_INVOKED
   friend _CCCL_HOST_API constexpr unicast_logical_endpoint_ref
   transform_launch_argument(::cuda::stream_ref, const unicast_logical_endpoint&) noexcept;
+#  endif // !_CCCL_DOXYGEN_INVOKED
 
 public:
   //! @brief Creates an empty logical endpoint owner.
