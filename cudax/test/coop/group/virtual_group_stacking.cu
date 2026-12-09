@@ -14,11 +14,12 @@
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <class Group>
 __device__ void test_group_membership(const Group& group, cuda::std::uint32_t count, cuda::std::uint32_t rank)

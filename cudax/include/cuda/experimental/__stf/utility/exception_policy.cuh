@@ -4278,14 +4278,14 @@ private:
     }
     else
     {
-      return static_cast<long long>(::std::numeric_limits<_Int>::min());
+      return static_cast<long long>((::std::numeric_limits<_Int>::min)());
     }
   }
 
   template <class _Int>
   _CCCL_HOST_API static constexpr unsigned long long __limits_max()
   {
-    return static_cast<unsigned long long>(::std::numeric_limits<_Int>::max());
+    return static_cast<unsigned long long>((::std::numeric_limits<_Int>::max)());
   }
 
   template <class _Ans>
@@ -4439,7 +4439,7 @@ private:
   template <class _Int>
   [[nodiscard]] _CCCL_HOST_API bool __range_contains_int() const
   {
-    const auto __raw_max = ::std::numeric_limits<_Int>::max();
+    const auto __raw_max = (::std::numeric_limits<_Int>::max)();
     if constexpr (::cuda::std::is_unsigned_v<_Int>)
     {
       if (__p_->min_value < 0)
@@ -4450,7 +4450,7 @@ private:
     }
     else
     {
-      const auto __raw_min = ::std::numeric_limits<_Int>::min();
+      const auto __raw_min = (::std::numeric_limits<_Int>::min)();
       if (__p_->min_value < static_cast<long long>(__raw_min))
       {
         return false;
@@ -4560,7 +4560,7 @@ private:
           {
             if constexpr (::cuda::std::is_signed_v<_B>)
             {
-              return static_cast<long long>(__v) >= static_cast<long long>(::std::numeric_limits<_B>::min());
+              return static_cast<long long>(__v) >= static_cast<long long>((::std::numeric_limits<_B>::min)());
             }
             else
             {
@@ -4569,7 +4569,7 @@ private:
           }
         }
         return static_cast<unsigned long long>(__v)
-            <= static_cast<unsigned long long>(::std::numeric_limits<_B>::max());
+            <= static_cast<unsigned long long>((::std::numeric_limits<_B>::max)());
       };
       const auto __accept = [&](auto __tag) {
         using _Stored = typename decltype(__tag)::type;

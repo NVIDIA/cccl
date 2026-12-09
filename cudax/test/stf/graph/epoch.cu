@@ -16,6 +16,9 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cmath>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main()

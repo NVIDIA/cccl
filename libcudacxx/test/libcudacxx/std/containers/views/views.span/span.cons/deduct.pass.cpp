@@ -36,9 +36,9 @@
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <array>
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include "test_macros.h"
 
@@ -105,7 +105,7 @@ TEST_HOST_DEVICE_FUNC void test_cuda_std_array()
   }
 }
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 void test_std_array()
 {
   {
@@ -124,16 +124,16 @@ void test_std_array()
     assert(s.data() == arr.data());
   }
 }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
   test_iterator_sentinel();
   test_c_array();
   test_cuda_std_array();
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test_std_array();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

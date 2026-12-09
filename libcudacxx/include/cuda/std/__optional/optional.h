@@ -397,6 +397,16 @@ public:
                              : static_cast<value_type>(::cuda::std::forward<_Up>(__v));
   }
 
+  [[nodiscard]] _CCCL_API constexpr _Tp* get_ptr() noexcept
+  {
+    return this->has_value() ? ::cuda::std::addressof(this->__get()) : nullptr;
+  }
+
+  [[nodiscard]] _CCCL_API constexpr const _Tp* get_ptr() const noexcept
+  {
+    return this->has_value() ? ::cuda::std::addressof(this->__get()) : nullptr;
+  }
+
   template <class _Func>
   _CCCL_API constexpr auto and_then(_Func&& __f) &
   {
