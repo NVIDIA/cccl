@@ -488,8 +488,9 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
  *      power-of-two scale factor (exact, no rounding), and restore the sign.
  *
  * Against MPFR over the whole range of x, subnormal high limbs included
- * (u = 2^-24 or 2^-53): cbrt 1.5 u^2 worst, 0.16 mean; rcbrt 1.6 u^2
- * worst, 0.18 mean.
+ * (u = 2^-24 or 2^-53): cbrt 1.5 u^2 worst, 0.16 mean; rcbrt 1.8 u^2
+ * worst, 0.18 mean.  The largest rcbrt errors come from a low limb of
+ * half an ulp of the high limb.
  */
 template <typename _FpType>
 struct __fpmp2_cbrt_consts;

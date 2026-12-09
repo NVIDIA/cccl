@@ -16,10 +16,11 @@
 //  hold under --use_fast_math too.
 //
 //  fp64mp2 cbrt and rcbrt, at every accuracy level: the same reduction, each
-//  result within 2u^2 (u = 2^-53) of a reference of three doubles; the worst
-//  error over the sweeps the cases come from is 1.6u^2, the same on the host
-//  and the device. Also checked: the cube root of a cube and the reciprocal
-//  cube root of a power of 8 are exact, and the C99 Annex F special values.
+//  result within 2u^2 (u = 2^-53) of a reference of three doubles; the largest
+//  error measured is 1.8u^2, the same on the host and the device. Also checked:
+//  the cube root of a cube is exact, its cube a single double or a pair, the
+//  reciprocal cube root of a power of 8 is exact, and the C99 Annex F special
+//  values.
 //
 //===----------------------------------------------------------------------===//
 
@@ -434,6 +435,23 @@ TEST_HOST_DEVICE_FUNC void test_cbrt_fp64()
      0x1.1d1dc58d7929dp-341,
      -0x1.f595e532e0c36p-395,
      0x1.3d568b45f58ep-449},
+    // A low limb of half an ulp of the high limb: rcbrt errs by 1.68u^2 and 1.82u^2.
+    {-0x1.5ac1bdb15e5aap-1021,
+     -0x0.0000000000001p-1022,
+     -0x1.c1a1329c1ff71p-341,
+     -0x1.0a91e6d3ae8b4p-395,
+     -0x1.a7b15e29a0298p-449,
+     -0x1.2382d14d8fcecp+340,
+     -0x1.e64eafeae9e1cp+286,
+     -0x1.686c2cac48dabp+230},
+    {0x1.f3c30d3e45788p+1022,
+     -0x1p+969,
+     0x1.fbe34044289e5p+340,
+     -0x1.24edebc6050aap+285,
+     0x1.52d648591aef3p+230,
+     0x1.0212a2ef6a12dp-341,
+     0x1.c28e277160c47p-395,
+     0x1.5c589ad8fca28p-450},
   };
   for (cbrt_case_fp64 c : cases)
   {
@@ -455,6 +473,22 @@ TEST_HOST_DEVICE_FUNC void test_exact_fp64()
     const T neg       = cuda::cbrt(T(-cube));
     assert(pos.hi() == m && pos.lo() == 0.0);
     assert(neg.hi() == -m && neg.lo() == 0.0);
+  }
+  // Roots of 19 to 35 bits, whose cubes need both limbs: {m 2^k, (m^3 2^(3k))_hi, (m^3 2^(3k))_lo}.
+  const double pair_cubes[][3] = {
+    {0x1.00004p+18, 0x1.0000c0003p+54, 0x1p+0}, // 2^18 + 1
+    {0x1.696969694p+34, 0x1.682944ba0ee71p+103, -0x1.61afa5f5aed18p+49}, // 0x5a5a5a5a5
+    {0x1.ffffffffcp+124, 0x1.ffffffff4p+374, 0x1.7ffffffffp+306}, // (2^35 - 1) 2^90
+    {0x1.d6f3454p-304, 0x1.8e75e169218bp-910, 0x1.20e4cb4p-964}, // 123456789 2^-330
+    {0x1.00000004p+330, 0x1.0000000cp+990, 0x1.80000002p+931}, // (2^30 + 1) 2^300
+    {0x1.00000004p-321, 0x1.0000000cp-963, 0x1.80000002p-1022}, // (2^30 + 1) 2^-351
+  };
+  for (const auto& c : pair_cubes)
+  {
+    const T pos = cuda::cbrt(T(c[1], c[2]));
+    const T neg = cuda::cbrt(T(-c[1], -c[2]));
+    assert(pos.hi() == c[0] && pos.lo() == 0.0);
+    assert(neg.hi() == -c[0] && neg.lo() == 0.0);
   }
   const double powers[] = {0x1p+3, 0x1p-3, 0x1p+1020, 0x1p-1020, 0x1p-1074};
   const double recips[] = {0x1p-1, 0x1p+1, 0x1p-340, 0x1p+340, 0x1p+358};

@@ -2803,7 +2803,7 @@ other     35
 
 ..
 
-   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.6u² (u = 2⁻⁵³).*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.8u² (u = 2⁻⁵³).*
 
 --------------
 

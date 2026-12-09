@@ -274,7 +274,8 @@
       r - c^3 as an error-free pair and 1/(3 c^2) as a product of s^2,
       so the cube root of a cube is exact.  Both take the polynomial
       seed on the host and the device and return the same results on
-      both: within 1.5u^2 (cbrt) and 1.6u^2 (rcbrt), u = 2^-53.
+      both.  Largest errors measured: 1.5u^2 (cbrt) and 1.8u^2
+      (rcbrt), u = 2^-53.
 
     sinh(x), cosh(x), tanh(x) for fp32mp2:
       On the reduction and tables of exp and expm1: |x| is reduced to a
