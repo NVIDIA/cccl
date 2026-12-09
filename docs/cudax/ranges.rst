@@ -29,6 +29,12 @@ position, with the ``const`` and ``volatile`` of any other: ``refs(circle, squar
 view derived classes as their base without passing a base, cast one argument: ``refs(static_cast<Shape&>(circle),
 square)``.
 
+The same object may appear more than once, and each appearance refers to it::
+
+    int x{};
+    cuda::std::ranges::for_each(cuda::experimental::views::refs(x, x), [](int& y) { ++y; });
+    assert(x == 2);
+
 Only lvalues are accepted, and they must outlive the view. A range argument is one element: ``refs(r)`` views ``r``
 itself, not its elements.
 

@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/algorithm>
 #include <cuda/std/concepts>
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
@@ -108,14 +109,12 @@ __host__ __device__ constexpr bool test_refs()
     }
   }
   {
-    // The same object may appear more than once.
-    int a   = 1;
-    int sum = 0;
-    for (auto& x : cudax::views::refs(a, a, a))
-    {
-      sum += x;
-    }
-    if (sum != 3)
+    // The same object may appear more than once, and each appearance refers to it.
+    int x{};
+    cuda::std::ranges::for_each(cudax::views::refs(x, x), [](int& y) {
+      ++y;
+    });
+    if (x != 2)
     {
       return false;
     }
