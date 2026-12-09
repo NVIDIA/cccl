@@ -193,8 +193,9 @@ public:
 /**
  * Reset grid queue (call with 1 block of 1 thread)
  */
+//! Deprecated [Since 3.7]
 template <typename OffsetT>
-_CCCL_KERNEL_ATTRIBUTES void FillAndResetDrainKernel(GridQueue<OffsetT> grid_queue, OffsetT num_items)
+CCCL_DEPRECATED _CCCL_KERNEL_ATTRIBUTES void FillAndResetDrainKernel(GridQueue<OffsetT> grid_queue, OffsetT num_items)
 {
   grid_queue.FillAndResetDrain(num_items);
 }
