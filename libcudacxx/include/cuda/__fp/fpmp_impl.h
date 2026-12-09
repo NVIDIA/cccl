@@ -681,8 +681,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_seed(float __x) noexc
 // y is within an ulp of the root, which keeps the residual a - y^2 an exact single-limb
 // number; h only needs a few bits more than half of a limb. The host takes the correctly
 // rounded square root, the device a single-limb Newton step on its approximate reciprocal
-// square root. a is not zero: the kernel then returns NaN, which __fpmp2_high_sqrt_scaled
-// replaces.
+// square root. For a zero the device kernel returns NaN, which __fpmp2_high_sqrt_scaled
+// replaces. The host keeps the zero out of its division, which would raise the divide-by-zero
+// exception there.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_sqrt_seed(const float __a, float* __h) noexcept
 {
   float __y;
@@ -696,7 +697,7 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_sqrt_seed(const float __a, 
     }),
     ({
       __y  = ::sqrtf(__a);
-      *__h = 0.5f / __y;
+      *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;
     }))
   return __y;
 }
@@ -1015,7 +1016,7 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_sqrt_seed(const double __a
     }),
     ({
       __y  = ::cuda::std::sqrt(__a);
-      *__h = 0.5 / __y;
+      *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;
     }))
   return __y;
 }
