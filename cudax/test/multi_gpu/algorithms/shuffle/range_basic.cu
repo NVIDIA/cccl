@@ -11,14 +11,14 @@
 
 #include "shuffle_common.cuh"
 
-MULTI_GPU_TEST("HashGraph shuffle range conservation and boundaries", shuffle_test::types)
+MULTI_GPU_TEST("Feistel shuffle range conservation and boundaries", shuffle_test::types)
 {
   using T = typename c2h::get<0, TestType>;
 
   shuffle_test::cases<T, false>(this->communicators());
 }
 
-MULTI_GPU_TEST("HashGraph shuffle duplicate values", )
+MULTI_GPU_TEST("Feistel shuffle duplicate values", )
 {
   const auto comms    = this->communicators();
   const auto in_place = GENERATE(false, true);
@@ -27,7 +27,7 @@ MULTI_GPU_TEST("HashGraph shuffle duplicate values", )
     comms, std::vector<cuda::std::size_t>(comms.size(), 1031), in_place, 7U, true);
 }
 
-MULTI_GPU_TEST("HashGraph shuffle no local communicators preserves generator", )
+MULTI_GPU_TEST("Feistel shuffle no local communicators preserves generator", )
 {
   auto comms = cuda::std::span<cudax::mgmn::nccl_communicator_ref>{};
   auto envs  = cuda::std::span<cuda::stream_ref>{};
@@ -40,7 +40,7 @@ MULTI_GPU_TEST("HashGraph shuffle no local communicators preserves generator", )
   REQUIRE(generator == original);
 }
 
-MULTI_GPU_TEST("HashGraph permutation from a generated range of counting iterators", )
+MULTI_GPU_TEST("Feistel permutation from a generated range of counting iterators", )
 {
   using index        = cuda::std::uint64_t;
   const auto comms   = this->communicators();

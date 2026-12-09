@@ -41,7 +41,6 @@
 #include <cuda/experimental/mgmn/__algorithm/shuffle/execute.h>
 #include <cuda/experimental/mgmn/__concepts/common.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_gather.h>
-#include <cuda/experimental/mgmn/__concepts/has_all_reduce.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_to_all.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_to_all_v.h>
 
@@ -51,7 +50,7 @@
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
-namespace __detail::__hashgraph_shuffle
+namespace __detail::__feistel_shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
@@ -79,9 +78,8 @@ _CCCL_HOST_API void __dispatch(
   static_assert(::cuda::std::same_as<_Tp, ::cuda::std::iter_value_t<_OutputIt>>,
                 "Shuffle input and output value types must match");
   static_assert(__has_all_gather<_Comm, _IndexT*>);
-  static_assert(__has_all_reduce<_Comm, _IndexT*>);
   static_assert(__has_all_to_all<_Comm, _IndexT*>);
-  static_assert(__has_all_to_all_v<_Comm, _Record<_Tp>*>);
+  static_assert(__has_all_to_all_v<_Comm, _Tp*>);
 
   const auto __n = ::cuda::std::ranges::size(__comms);
 
@@ -99,16 +97,16 @@ _CCCL_HOST_API void __dispatch(
   ::std::uniform_int_distribution<_IndexT> __distribution{};
   const auto __seed = __distribution(__generator);
 
-  ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__execute(
+  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__execute(
     __comms, __envs, __inputs, __sizes, __outputs, __seed);
 }
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT
-} // namespace __detail::__hashgraph_shuffle
+} // namespace __detail::__feistel_shuffle
 
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
-//! @brief Copy a HashGraph permutation of a distributed sequence to distributed output.
+//! @brief Copy a pseudorandom permutation of a distributed sequence to distributed output.
 //!
 //! Communicators, execution environments, input iterators, sizes and output iterators
 //! describe the local ranks in lockstep. Every communicator rank participates, even
@@ -119,14 +117,13 @@ _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 //! local ranks; use this range overload when one host thread owns multiple GPUs.
 //!
 //! Each environment supplies a stream and optional memory resource. Communicators
-//! must support grouped all-gather, sum all-reduce, all-to-all and variable all-to-all.
+//! must support grouped all-gather, all-to-all and variable all-to-all.
 //! Work is ordered on the supplied streams; host metadata processing synchronizes
 //! intermediate phases. The caller synchronizes its streams before reading outputs.
 //!
-//! This experimental port preserves the existing HashGraph permutation generator:
-//! seed-dependent keys, hash partitioning, exchange and CSR ordering. Atomic insertion
-//! order can vary between runs. It does not guarantee uniform sampling of all
-//! permutations, fixed-seed repeatability, or the same ordering as thrust::shuffle.
+//! A global Feistel bijection assigns elements to destination ranks, and a local
+//! shuffle randomizes the order within each rank. This does not guarantee uniform
+//! sampling of all permutations, fixed-seed repeatability, or the same ordering as thrust::shuffle.
 //!
 //! The generator is consumed once through a uniform uint64 distribution per call
 //! with local communicators, including globally empty inputs. Separate participants
@@ -155,16 +152,15 @@ _CCCL_HOST_API void shuffle_copy(
   _Outputs&& __outputs,
   _URBG&& __generator)
 {
-  ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__dispatch(
+  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
     __policy, __comms, __envs, __inputs, __sizes, __outputs, ::cuda::std::forward<_URBG>(__generator));
 }
 
-//! @brief Shuffle a distributed sequence in place using HashGraph.
+//! @brief Shuffle a distributed sequence in place.
 //!
 //! The range and generator contracts are those of @c shuffle_copy. Input values
 //! are staged into owned storage before any output is written, so in-place use is
-//! safe. Every local range retains its original size. This retains HashGraph's
-//! permutation semantics and does not promise uniformity or repeatable ordering.
+//! safe. Every local range retains its original size.
 _CCCL_TEMPLATE(class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _URBG)
 _CCCL_REQUIRES(
   __range_of_communicators<_Comms> _CCCL_AND ::cuda::std::ranges::forward_range<_Envs> _CCCL_AND
@@ -178,11 +174,11 @@ _CCCL_HOST_API void shuffle(
   _URBG&& __generator)
 {
   // The engine stages all inputs before its first write to caller-owned storage.
-  ::cuda::experimental::mgmn::__detail::__hashgraph_shuffle::__dispatch(
+  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
     __policy, __comms, __envs, __inputs, __sizes, __inputs, ::cuda::std::forward<_URBG>(__generator));
 }
 
-//! @brief Copy a distributed HashGraph permutation for one local communicator rank.
+//! @brief Copy a pseudorandom permutation for one local communicator rank.
 //!
 //! Equivalent to a one-element range call. Every rank participates concurrently;
 //! use the range overload when several local ranks are driven by one host thread.

@@ -3,7 +3,7 @@
 
 #include "shuffle_common.cuh"
 
-MULTI_GPU_TEST("HashGraph shuffle threaded single-communicator conservation", shuffle_test::types)
+MULTI_GPU_TEST("Feistel shuffle threaded single-communicator conservation", shuffle_test::types)
 {
   using T = typename c2h::get<0, TestType>;
 
