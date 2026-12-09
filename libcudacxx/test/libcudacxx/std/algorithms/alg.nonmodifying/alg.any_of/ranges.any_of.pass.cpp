@@ -215,7 +215,10 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
+  // GCC 7 rejects reading an element through a pointer-to-member projection in a constant expression.
+#if !TEST_COMPILER(GCC, <, 8)
   static_assert(test());
+#endif // !TEST_COMPILER(GCC, <, 8)
 
   return 0;
 }
