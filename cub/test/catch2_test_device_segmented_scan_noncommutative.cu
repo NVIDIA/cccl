@@ -356,8 +356,7 @@ CUB_TEST("Device segmented scan with num_items works with non-commutative operat
   }
 }
 
-// The load-balanced grid gives every tile its own range when the work is a whole number of tiles and the resident
-// blocks can hold them.
+// A warp-transpose tuning with 128-item tiles
 struct transpose_policy_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const
@@ -417,6 +416,8 @@ CUB_TEST("Device segmented scan with load balancing works with non-commutative o
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
   using pair_t = op_t::pair_t;
 
+  // The load-balanced grid gives every tile its own range when the work is a whole number of tiles and the resident
+  // blocks can hold them.
   constexpr unsigned range_items = 64 * 2;
   const unsigned input_gap       = GENERATE(values({0u, 3u}));
   const unsigned output_gap      = GENERATE(values({0u, 5u}));
