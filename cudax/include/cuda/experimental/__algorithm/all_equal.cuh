@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__algorithm/ranges_find_if_not.h>
+#include <cuda/std/__algorithm/ranges_all_of.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
@@ -89,13 +89,12 @@ struct all_equal_t
       return false;
     }
     ++__first;
-    return ::cuda::std::ranges::find_if_not(
-             ::cuda::std::move(__first),
-             __last,
-             __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{
-               ::cuda::std::addressof(__pred), ::cuda::std::addressof(__front)},
-             ::cuda::std::move(__proj))
-        == __last;
+    return ::cuda::std::ranges::all_of(
+      ::cuda::std::move(__first),
+      ::cuda::std::move(__last),
+      __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{
+        ::cuda::std::addressof(__pred), ::cuda::std::addressof(__front)},
+      ::cuda::std::move(__proj));
   }
 
   _CCCL_TEMPLATE(class _Range, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
