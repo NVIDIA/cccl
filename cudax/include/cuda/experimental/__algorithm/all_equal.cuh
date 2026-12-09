@@ -29,6 +29,7 @@
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/projected.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -41,17 +42,19 @@
 
 namespace cuda::experimental
 {
-//! Whether @c __pred_(x, __front_) holds for an element @c x.
+//! Whether the predicate holds for an element @c x and the first element, in that order.
+//!
+//! It holds pointers rather than references so that it is copy-assignable, as an algorithm may require.
 template <class _Pred, class _Front>
 struct __equals_front
 {
-  _Pred& __pred_;
-  _Front& __front_;
+  _Pred* __pred_;
+  _Front* __front_;
 
   template <class _Up>
   [[nodiscard]] _CCCL_API constexpr bool operator()(_Up&& __x) const
   {
-    return static_cast<bool>(::cuda::std::invoke(__pred_, ::cuda::std::forward<_Up>(__x), __front_));
+    return static_cast<bool>(::cuda::std::invoke(*__pred_, ::cuda::std::forward<_Up>(__x), *__front_));
   }
 };
 
@@ -89,7 +92,8 @@ struct all_equal_t
     return ::cuda::std::ranges::find_if_not(
              ::cuda::std::move(__first),
              __last,
-             __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{__pred, __front},
+             __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{
+               ::cuda::std::addressof(__pred), ::cuda::std::addressof(__front)},
              ::cuda::std::move(__proj))
         == __last;
   }
