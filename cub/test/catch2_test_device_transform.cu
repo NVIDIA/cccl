@@ -1097,8 +1097,9 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
   REQUIRE(
     cudaSuccess
     == cub::DeviceTransform::Transform(
-      cuda::std::tuple{cuda::transform_iterator{thrust::raw_pointer_cast(input.data()), _1 + 1},
-                       thrust::raw_pointer_cast(input.data())},
+      // nvcc from CUDA 12.0 with MSVC cannot deduce the transform_iterator inside a deduced tuple
+      cuda::std::make_tuple(cuda::transform_iterator{thrust::raw_pointer_cast(input.data()), _1 + 1},
+                            thrust::raw_pointer_cast(input.data())),
       result.begin(),
       num_items,
       cuda::std::plus<>{},
@@ -1116,7 +1117,7 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
   auto no_bulk_copy_env = cuda::execution::tune(check_bulk_copy_policy<false>{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(
-            cuda::std::tuple{cuda::counting_iterator<int>{0}, thrust::raw_pointer_cast(input.data())},
+            cuda::std::make_tuple(cuda::counting_iterator<int>{0}, thrust::raw_pointer_cast(input.data())),
             result.begin(),
             num_items,
             cuda::std::plus<>{},
