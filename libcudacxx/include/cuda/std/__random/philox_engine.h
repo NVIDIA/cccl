@@ -436,16 +436,18 @@ public:
     }
 
     // input current position
-    __is >> __parsed.__j_;
+    size_t __index{};
+    __is >> __index;
 
     // restore flags
     __is.flags(__flags);
 
     if (!__is.fail())
     {
-      if (__parsed.__j_ < word_count)
+      if (__index < word_count)
       {
-        __e = __parsed;
+        __parsed.__j_ = static_cast<uint32_t>(__index);
+        __e           = __parsed;
       }
       else
       {
@@ -578,7 +580,7 @@ private:
   array<__word_type, word_count> __y_ = {};
   // Each generation produces n random numbers, which are returned one at a time.
   // __j_ cycles through [0, n-1].
-  size_t __j_ = 0;
+  uint32_t __j_ = 0;
 
 }; // end philox_engine
 
