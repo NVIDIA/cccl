@@ -32,7 +32,6 @@
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/forward.h>
-#include <cuda/std/__utility/move.h>
 #include <cuda/std/cstdint>
 
 #include <cuda/experimental/coop/__group/dispatch.cuh>
@@ -147,6 +146,13 @@ public:
   using __synchronizer_instance_type _CCCL_NODEBUG = _SynchronizerInstance;
   using arrival_token                              = _SynchronizerInstance::arrival_token;
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    constexpr auto __provides = _SynchronizerInstance::provides_arrive_wait();
+    static_assert(!__provides, "coalesced_group doesn't expect the synchronizer instance to provide arrive/wait apis");
+    return __provides;
+  }
+
   _CCCL_TEMPLATE(class _HierarchyLike)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>)
   _CCCL_DEVICE_API explicit coalesced_group(const _HierarchyLike& __hier_like)
@@ -191,8 +197,6 @@ public:
     return _MappingResult::is_always_contiguous();
   }
 
-  // todo(dabayer): Do we want to expose .arrive() and .wait()? Do we want to implement .sync() using them? Do we want
-  //                aligned/unaligned variants?
   _CCCL_DEVICE_API void sync() const
   {
     __synchronizer_instance_.do_sync(__hier_);
@@ -201,26 +205,6 @@ public:
   _CCCL_DEVICE_API void sync_aligned() const
   {
     __synchronizer_instance_.do_sync_aligned(__hier_);
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive() const
-  {
-    return __synchronizer_instance_.do_arrive(__hier_);
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive_aligned() const
-  {
-    return __synchronizer_instance_.do_arrive_aligned(__hier_);
-  }
-
-  _CCCL_DEVICE_API void wait(arrival_token&& __tok) const
-  {
-    __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
-  }
-
-  _CCCL_DEVICE_API void wait_aligned(arrival_token&& __tok) const
-  {
-    __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _InLevel)

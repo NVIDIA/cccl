@@ -15,6 +15,7 @@
 #include <cuda/barrier>
 #include <cuda/hierarchy>
 #include <cuda/std/atomic>
+#include <cuda/std/concepts>
 #include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
@@ -77,6 +78,56 @@ inline constexpr bool can_make_synchronizer_instance<
   cuda::std::void_t<decltype(cuda::std::declval<Synchronizer&>().make_instance(
     cuda::std::declval<const Unit&>(), cuda::std::declval<const Parent&>(), cuda::std::declval<const Result&>()))>> =
   true;
+
+template <class Group>
+_CCCL_CONCEPT can_arrive = _CCCL_REQUIRES_EXPR((Group), const Group& group)(group.arrive());
+
+template <class Group>
+_CCCL_CONCEPT can_arrive_aligned = _CCCL_REQUIRES_EXPR((Group), const Group& group)(group.arrive_aligned());
+
+template <class Group, class Token>
+_CCCL_CONCEPT can_wait =
+  _CCCL_REQUIRES_EXPR((Group, Token), const Group& group)(group.wait(cuda::std::declval<Token>()));
+
+template <class Group, class Token>
+_CCCL_CONCEPT can_wait_aligned =
+  _CCCL_REQUIRES_EXPR((Group, Token), const Group& group)(group.wait_aligned(cuda::std::declval<Token>()));
+
+template <bool Expected, class Group>
+__device__ void check_arrive_wait(const Group&)
+{
+  using Token = typename Group::arrival_token;
+  static_assert(cuda::std::is_same_v<decltype(Group::provides_arrive_wait()), bool>);
+  static_assert(Group::provides_arrive_wait() == Expected);
+  static_assert(cuda::std::is_void_v<Token> == !Expected);
+  static_assert(can_arrive<Group> == Expected);
+  static_assert(can_arrive_aligned<Group> == Expected);
+  static_assert(can_wait<Group, Token> == Expected);
+  static_assert(can_wait_aligned<Group, Token> == Expected);
+  static_assert(!can_wait<Group, Group>);
+  static_assert(!can_wait_aligned<Group, Group>);
+  if constexpr (Expected)
+  {
+    static_assert(!can_wait<Group, Token&>);
+    static_assert(!can_wait_aligned<Group, Token&>);
+    static_assert(cuda::std::is_move_constructible_v<Token>);
+    static_assert(cuda::std::is_move_assignable_v<Token>);
+    static_assert(cuda::std::is_destructible_v<Token>);
+  }
+}
+
+template <bool Expected, class Group>
+__device__ void test_group_synchronization(const Group& group)
+{
+  check_arrive_wait<Expected>(group);
+  group.sync();
+  group.sync_aligned();
+  if constexpr (Group::provides_arrive_wait())
+  {
+    group.wait(group.arrive());
+    group.wait_aligned(group.arrive_aligned());
+  }
+}
 
 // global_barriers_storage is mutable device state. The unnamed namespace gives each
 // translation unit its own barrier storage; sharing one copy across translation units

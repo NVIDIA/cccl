@@ -37,11 +37,8 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   static_assert(cuda::std::is_same_v<Unit, typename Group::unit_level>);
   static_assert(cuda::std::is_same_v<Level, typename Group::boundary_level>);
 
-  // Test Group::arrival_token.
+  check_arrive_wait<true>(group);
   using ArrivalToken = typename Group::arrival_token;
-  static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
-  static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
-  static_assert(cuda::std::is_destructible_v<ArrivalToken>);
 
   // Test that the group can be queried for it's hierarchy.
   {

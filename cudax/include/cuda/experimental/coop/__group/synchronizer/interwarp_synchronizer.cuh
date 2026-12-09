@@ -67,6 +67,11 @@ public:
   using arrival_token _CCCL_NODEBUG             = __dummy_arrival_token<__interwarp_synchronizer_instance>;
   using __packed_barrier_ids_type _CCCL_NODEBUG = _PackedBarrierIds;
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return true;
+  }
+
   [[nodiscard]] _CCCL_DEVICE_API constexpr static __interwarp_synchronizer_instance __invalid()
   {
     return __interwarp_synchronizer_instance{};

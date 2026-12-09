@@ -117,6 +117,7 @@ struct TestKernel2
 
     const cudax::coop::generic_group group2{
       cuda::gpu_thread, group1, cudax::coop::group_as{cuda::std::array{16, 16}}, cudax::coop::lane_synchronizer{}};
+    check_arrive_wait<false>(group2);
     test_group_membership(group2, 16, rank % 16);
     REQUIRE(group2.count(group1) == 2);
     REQUIRE(group2.rank(group1) == (rank % 32) / 16);
