@@ -20,7 +20,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include <testing.cuh>
+#include "group_testing.cuh"
 
 namespace
 {
@@ -40,11 +40,9 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   static_assert(cuda::std::is_same_v<Level, typename Group::unit_level>);
   static_assert(cuda::std::is_same_v<Level, typename Group::boundary_level>);
 
-  // Test Group::arrival_token.
+  check_arrive_wait<cuda::std::is_same_v<Level, cuda::cluster_level> || cuda::std::is_same_v<Level, cuda::grid_level>>(
+    group);
   using ArrivalToken = typename Group::arrival_token;
-  static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
-  static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
-  static_assert(cuda::std::is_destructible_v<ArrivalToken>);
 
   // Test that the group can be queried for it's hierarchy.
   {
@@ -77,6 +75,7 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   }
 
   // Test that the group can be synchronized using .arrive() + .wait() methods.
+  if constexpr (Group::provides_arrive_wait())
   {
     static_assert(cuda::std::is_same_v<ArrivalToken, decltype(group.arrive())>);
     // NOLINTNEXTLINE(cccl-simplify-type-traits)
@@ -110,6 +109,7 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   }
 
   // Test that the group can be synchronized using .arrive_aligned() + .wait_aligned() methods.
+  if constexpr (Group::provides_arrive_wait())
   {
     static_assert(cuda::std::is_same_v<ArrivalToken, decltype(group.arrive_aligned())>);
     // NOLINTNEXTLINE(cccl-simplify-type-traits)
