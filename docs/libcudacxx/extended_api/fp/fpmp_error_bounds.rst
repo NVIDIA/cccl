@@ -213,8 +213,10 @@ host against binary128 — whichever of the two is larger.
    each of six ranges. The ``fp64mp2`` ``sqrt``
    carries both rounding errors: measured against MPFR over 2\ :sup:`18` operands per range,
    the figure is the device's, which takes its reciprocal square root as the seed without
-   refining it; the host stays within 0.5. ``rsqrt(x)`` stays within 2.9 on the host and 4.2
-   on the device at ``high``.
+   refining it; the host stays within 0.5. ``rsqrt(x)`` at ``high`` stays within 2.9 on the host
+   and 4.2 on the device for ``fp32mp2``, against 4.7 and 5.9 for its short kernel. For ``fp64mp2``
+   it stays within 2.8 and 2.5, against 4.6 and 4.9, over 2\ :sup:`22` operands in each of three
+   ranges against MPFR.
 
 ``low`` and ``mid`` addition, ``low`` and ``mid`` ``fma``, and multiplication by a one-limb
 scalar at every level compute the *same value*; the normalizing levels additionally normalize it, which is exact, so they share a bound
