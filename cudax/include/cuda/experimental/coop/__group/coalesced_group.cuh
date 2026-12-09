@@ -202,7 +202,7 @@ public:
     __synchronizer_instance_.do_sync(__hier_);
   }
 
-  _CCCL_DEVICE_API void sync_aligned() const
+  _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
     __synchronizer_instance_.do_sync_aligned(__hier_);
   }

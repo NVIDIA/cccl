@@ -22,6 +22,8 @@
 #include <cuda/std/utility>
 #include <cuda/warp>
 
+#include <cuda/experimental/coop/group>
+
 #include "testing.cuh"
 
 // A borrowed view that requires mutable access to obtain its iterators.
@@ -79,37 +81,33 @@ inline constexpr bool can_make_synchronizer_instance<
     cuda::std::declval<const Unit&>(), cuda::std::declval<const Parent&>(), cuda::std::declval<const Result&>()))>> =
   true;
 
-template <class Group>
-_CCCL_CONCEPT can_arrive = _CCCL_REQUIRES_EXPR((Group), const Group& group)(group.arrive());
+template <class Group, class... Args>
+_CCCL_CONCEPT can_arrive =
+  _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.arrive(cuda::std::declval<Args>()...));
 
-template <class Group>
-_CCCL_CONCEPT can_arrive_aligned = _CCCL_REQUIRES_EXPR((Group), const Group& group)(group.arrive_aligned());
-
-template <class Group, class Token>
+template <class Group, class... Args>
 _CCCL_CONCEPT can_wait =
-  _CCCL_REQUIRES_EXPR((Group, Token), const Group& group)(group.wait(cuda::std::declval<Token>()));
-
-template <class Group, class Token>
-_CCCL_CONCEPT can_wait_aligned =
-  _CCCL_REQUIRES_EXPR((Group, Token), const Group& group)(group.wait_aligned(cuda::std::declval<Token>()));
+  _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.wait(cuda::std::declval<Args>()...));
 
 template <bool Expected, class Group>
 __device__ void check_arrive_wait(const Group&)
 {
-  using Token = typename Group::arrival_token;
+  using Aligned = const cudax::coop::aligned_t&;
+  using Token   = typename Group::arrival_token;
   static_assert(cuda::std::is_same_v<decltype(Group::provides_arrive_wait()), bool>);
   static_assert(Group::provides_arrive_wait() == Expected);
   static_assert(cuda::std::is_void_v<Token> == !Expected);
   static_assert(can_arrive<Group> == Expected);
-  static_assert(can_arrive_aligned<Group> == Expected);
+  static_assert(can_arrive<Group, Aligned> == Expected);
   static_assert(can_wait<Group, Token> == Expected);
-  static_assert(can_wait_aligned<Group, Token> == Expected);
+  static_assert(can_wait<Group, Aligned, Token> == Expected);
+  static_assert(!can_wait<Group, Token, Aligned>);
   static_assert(!can_wait<Group, Group>);
-  static_assert(!can_wait_aligned<Group, Group>);
+  static_assert(!can_wait<Group, Aligned, Group>);
   if constexpr (Expected)
   {
     static_assert(!can_wait<Group, Token&>);
-    static_assert(!can_wait_aligned<Group, Token&>);
+    static_assert(!can_wait<Group, Aligned, Token&>);
     static_assert(cuda::std::is_move_constructible_v<Token>);
     static_assert(cuda::std::is_move_assignable_v<Token>);
     static_assert(cuda::std::is_destructible_v<Token>);
@@ -121,11 +119,11 @@ __device__ void test_group_synchronization(const Group& group)
 {
   check_arrive_wait<Expected>(group);
   group.sync();
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
   if constexpr (Group::provides_arrive_wait())
   {
     group.wait(group.arrive());
-    group.wait_aligned(group.arrive_aligned());
+    group.wait(cudax::coop::aligned, group.arrive(cudax::coop::aligned));
   }
 }
 
