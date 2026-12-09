@@ -52,3 +52,36 @@ struct TestTransformOutputIteratorReduceByKey
   }
 };
 DECLARE_GENERIC_SIZED_UNITTEST_WITH_TYPES(TestTransformOutputIteratorReduceByKey, SignedIntegralTypes);
+
+TEST_CASE("TestTransformOutputIteratorReduceByKeyLongSegments", "[reduce_by_key]")
+{
+  // Segments longer than the intervals of the parallel TBB implementation, so partial sums are carried over
+  // intervals, including intervals that produce no output
+  constexpr int n              = 100000;
+  constexpr int segment_length = 25000;
+  constexpr int num_segments   = n / segment_length;
+
+  thrust::host_vector<int> h_keys(n);
+  for (int i = 0; i < n; ++i)
+  {
+    h_keys[i] = i / segment_length;
+  }
+  thrust::device_vector<int> d_keys = h_keys;
+  thrust::device_vector<int> d_values(n, 1);
+
+  thrust::device_vector<int> d_keys_result(num_segments);
+  thrust::device_vector<int> d_values_result(num_segments);
+
+  const auto ends = thrust::reduce_by_key(
+    thrust::device,
+    d_keys.begin(),
+    d_keys.end(),
+    d_values.begin(),
+    d_keys_result.begin(),
+    thrust::make_transform_output_iterator(d_values_result.begin(), ::cuda::std::negate<int>()));
+
+  REQUIRE(ends.first == d_keys_result.end());
+  REQUIRE(ends.second.base() == d_values_result.end());
+  REQUIRE(d_keys_result == (thrust::device_vector<int>{0, 1, 2, 3}));
+  REQUIRE(d_values_result == thrust::device_vector<int>(num_segments, -segment_length));
+}
