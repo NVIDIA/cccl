@@ -15,6 +15,12 @@
 
 #include <unittest/unittest.h>
 
+// Throwing from a function avoids warnings about unreachable code after a throw expression inside CHECK_THROWS_AS
+void throw_system_error(const std::error_code& ec)
+{
+  throw thrust::system_error(ec);
+}
+
 TEST_CASE("system_error is a std::system_error", "[system_error]")
 {
   STATIC_REQUIRE(std::is_base_of<std::system_error, thrust::system_error>::value);
@@ -33,9 +39,9 @@ TEST_CASE("system_error is a std::system_error", "[system_error]")
   CHECK(what.find("context") != std::string::npos);
   CHECK(what.find(ec.message()) != std::string::npos);
 
-  CHECK_THROWS_AS(throw thrust::system_error(ec), thrust::system_error);
-  CHECK_THROWS_AS(throw thrust::system_error(ec), std::system_error);
-  CHECK_THROWS_AS(throw thrust::system_error(ec), std::runtime_error);
+  CHECK_THROWS_AS(throw_system_error(ec), thrust::system_error);
+  CHECK_THROWS_AS(throw_system_error(ec), std::system_error);
+  CHECK_THROWS_AS(throw_system_error(ec), std::runtime_error);
 }
 
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
