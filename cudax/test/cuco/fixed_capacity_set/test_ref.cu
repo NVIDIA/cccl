@@ -31,8 +31,10 @@
 #include "test_common.cuh"
 #include <cooperative_groups/reduce.h>
 
+// %PARAM% TEST_CG_SIZE cg 1:2
+
 using key_types = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
-using cg_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
+using cg_sizes  = c2h::type_list<int_c<TEST_CG_SIZE>>;
 using scopes    = c2h::type_list<cuda::std::integral_constant<cuda::thread_scope, cuda::thread_scope_device>,
                                  cuda::std::integral_constant<cuda::thread_scope, cuda::thread_scope_block>>;
 using extents   = c2h::type_list<cuda::std::false_type, cuda::std::true_type>;
