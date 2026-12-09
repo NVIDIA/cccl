@@ -43,6 +43,8 @@ class CXXCompiler(object):
         self.source_lang = "c++"
         self.path = path
         self.first_arg = first_arg or ""
+        self.cmake_compile_flags = []
+        self.cmake_link_flags = []
         self.flags = list(flags or [])
         self.compile_flags = list(compile_flags or [])
         self.link_flags = list(link_flags or [])
@@ -190,6 +192,14 @@ class CXXCompiler(object):
         # A CMake list: `bash;<script>` on Windows.
         return os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
 
+    def baseFlags(self, mode):
+        flags = []
+        if mode != self.CM_Link:
+            flags += self.cmake_compile_flags
+        if mode in (self.CM_Link, self.CM_Default):
+            flags += self.cmake_link_flags
+        return flags + self.flags
+
     def _basicCmdCl(
         self, source_files, out, mode=CM_Default, flags=[], input_is_cxx=False
     ):
@@ -209,7 +219,7 @@ class CXXCompiler(object):
         elif mode == self.CM_Compile:
             cmd += ["/c"]
 
-        cmd += self.flags
+        cmd += self.baseFlags(mode)
         if self.use_verify:
             cmd += self.verify_flags
             assert mode in [self.CM_Default, self.CM_Compile]
@@ -262,7 +272,7 @@ class CXXCompiler(object):
             cmd += ["-E"]
         elif mode == self.CM_Compile or mode == self.CM_CheckCompileFlag:
             cmd += ["-c"]
-        cmd += self.flags
+        cmd += self.baseFlags(mode)
         if self.use_verify:
             cmd += self.verify_flags
             assert mode in [self.CM_Default, self.CM_Compile]

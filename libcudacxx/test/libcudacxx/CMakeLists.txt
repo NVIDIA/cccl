@@ -72,13 +72,9 @@ target_link_libraries(
   PRIVATE libcudacxx.compiler_interface dlpack::dlpack
 )
 
-if (LIBCUDACXX_ENABLE_TEST_ASSERTIONS)
-  target_compile_definitions(libcudacxx.lit PRIVATE CCCL_ENABLE_ASSERTIONS)
-endif()
-
 target_compile_definitions(
   libcudacxx.lit
-  PRIVATE CCCL_IGNORE_DEPRECATED_CPP_DIALECT LIBCUDACXX_IGNORE_DEPRECATED_ABI
+  PRIVATE LIBCUDACXX_IGNORE_DEPRECATED_ABI
 )
 
 message(STATUS "Lit enabled CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
