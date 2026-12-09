@@ -124,6 +124,11 @@ def bitonic_sort_keys(
         can be signed up to 64 bits or unsigned up to 32 bits. An
         out-of-range CuTe count traps on the device.
 
+        To read and write just the valid prefix, use ``algorithm="striped"``
+        and the same ``valid_items`` for both :func:`~cuda.coop.cutlass.load`
+        and :func:`~cuda.coop.cutlass.store`. Initialize the other input
+        positions with ``oob_default`` on the load.
+
     Returns
     -------
     cuda.coop.cutlass.ThreadData
@@ -169,10 +174,10 @@ def bitonic_sort_pairs(
     Each group of 16 lanes sorts its own key/value pairs.
 
     `Full example and test on GitHub
-    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_bitonic_sort.py>`__
+    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_bitonic_sort_documentation.py>`__
 
     .. literalinclude::
-        ../../../python/cuda_coop_cutlass/tests/runtime/test_bitonic_sort.py
+        ../../../python/cuda_coop_cutlass/tests/runtime/test_bitonic_sort_documentation.py
         :language: python
         :start-after: # cutlass-bitonic-sort-example-begin
         :end-before: # cutlass-bitonic-sort-example-end

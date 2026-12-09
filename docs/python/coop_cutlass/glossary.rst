@@ -151,8 +151,8 @@ Terms
 
    stable sort
       A sort that keeps equal keys in the order they had in the input.
-      ``radix_sort_keys`` and ``radix_sort_pairs`` are stable: keys that
-      are equal in the bits the sort compares keep their input order.
+      The :ref:`radix sorts <coop-cutlass-radix>` keep the input order of
+      keys that are equal in the bits the sort compares.
       The :ref:`bitonic <coop-cutlass-bitonic-sort>` and
       :ref:`merge <coop-cutlass-merge-sort>` sorts can return equal keys in
       any order.

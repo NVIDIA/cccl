@@ -28,6 +28,7 @@ say nothing about timing or performance.
    histogram
    run-length-decode
    merge-sort
+   bitonic-sort
    radix
    topk
 
