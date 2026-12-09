@@ -28,6 +28,7 @@
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/array>
@@ -458,6 +459,8 @@ public:
 #endif // _CCCL_HOSTED()
 
 private:
+  using __word_type = conditional_t<word_count == 4 && word_size == 32, uint32_t, result_type>;
+
   _CCCL_HOST_DEVICE_API constexpr void __increment_counter() noexcept
   {
     // Increment the big integer __x_ by 1, handling overflow.
@@ -495,13 +498,13 @@ private:
     return pair{__hi & max(), __lo & max()};
   }
 
-  static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo(result_type __a, result_type __b) noexcept
+  static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo(__word_type __a, __word_type __b) noexcept
   {
     if constexpr (word_size == 32 || word_size == 64)
     {
       using _Up       = __make_nbit_uint_t<word_size>;
-      auto __hi       = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
-      const auto __lo = (__a * __b) & max();
+      auto __hi       = static_cast<__word_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
+      const auto __lo = static_cast<__word_type>((__a * __b) & max());
       return pair{__hi, __lo};
     }
     else
@@ -536,8 +539,8 @@ private:
   _CCCL_HOST_DEVICE_API constexpr void __philox() noexcept
   {
     // Only two variants are allowed, n=2 or n=4
-    array<result_type, word_count> __S     = __x_;
-    array<result_type, word_count / 2> __K = __k_;
+    auto __S = __x_;
+    auto __K = __k_;
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (size_t __j = 0; __j < round_count; ++__j)
@@ -552,7 +555,7 @@ private:
       }
       else // word_count == 4
       {
-        array<result_type, word_count> __V = {__S[2], __S[1], __S[0], __S[3]};
+        array<__word_type, word_count> __V = {__S[2], __S[1], __S[0], __S[3]};
         auto [__hi0, __lo0]                = __mulhilo(__V[0], multipliers[0]);
         auto [__hi2, __lo2]                = __mulhilo(__V[2], multipliers[1]);
         __S[0]                             = __xor3(__hi0, __K[0], __V[1]);
@@ -568,12 +571,12 @@ private:
 
   // The counter X, a big integer stored as word_count w-bit words.
   // The least significant word is __x_[0].
-  array<result_type, word_count> __x_ = {};
+  array<__word_type, word_count> __x_ = {};
   // K is the "Key", storing the seed
-  array<result_type, word_count / 2> __k_ = {};
+  array<__word_type, word_count / 2> __k_ = {};
   // The output buffer Y
   // Each time __j_ reaches word_count, we generate word_count new values and store them in __y_.
-  array<result_type, word_count> __y_ = {};
+  array<__word_type, word_count> __y_ = {};
   // Each generation produces n random numbers, which are returned one at a time.
   // __j_ cycles through [0, n-1].
   size_t __j_ = 0;
