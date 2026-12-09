@@ -16,6 +16,8 @@
 #include <common/matchers.h>
 #include <common/type_traits.h>
 #include <llvm/ADT/SmallString.h>
+#include <llvm/ADT/SmallVector.h>
+#include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/StringRef.h>
 #include <llvm/Support/Regex.h>
 
@@ -195,13 +197,12 @@ AST_MATCHER_P(NamespaceDecl, ignoringInlineNamespaces, DeclarationMatcher, Inner
   return ctx->isRecord() || ctx->isFunctionOrMethod() || caller.Equals(get_non_inline_namespace_context(*ctx));
 }
 
-// Find the declaration context for an unqualified call's fixit prefix, or nullptr if unknown.
+// Find the declaration for an unqualified call's fixit prefix, or nullptr if unknown.
 //
 // call: Call expression whose declaration we need.
 // callee: Call target without parentheses or implicit casts.
 // ctx: AST context that owns the call.
-[[nodiscard]] const DeclContext*
-find_function_qualification_context(const CallExpr& call, const Expr& callee, ASTContext& ctx)
+[[nodiscard]] const NamedDecl* find_function_declaration(const CallExpr& call, const Expr& callee, ASTContext& ctx)
 {
   // Here, we have an ordinary function call. But we still can't just use the function's
   // declaration, because the call can come through a using declaration:
@@ -215,7 +216,7 @@ find_function_qualification_context(const CallExpr& call, const Expr& callee, AS
   // getFoundDecl() gives us the using declaration, so we can suggest ::cub::foo(0) instead.
   if (const auto* const reference = dyn_cast<DeclRefExpr>(&callee))
   {
-    return reference->getFoundDecl()->getNonTransparentDeclContext();
+    return reference->getFoundDecl();
   }
 
   // We can have an UnresolvedLookupExpr even when ordinary lookup finds the function template:
@@ -226,38 +227,31 @@ find_function_qualification_context(const CallExpr& call, const Expr& callee, AS
   //
   // It's complicated to deduce this, but luckily Clang can do it for us with the power of
   // heuristics.
-  const auto resolver = HeuristicResolver{ctx};
+  const auto resolver   = HeuristicResolver{ctx};
+  const auto candidates = resolver.resolveCalleeOfCallExpr(&call);
 
-  for (const auto* const decl : resolver.resolveCalleeOfCallExpr(&call))
-  {
-    if (const auto* const ctx = decl->getNonTransparentDeclContext())
-    {
-      return ctx;
-    }
-  }
-  return nullptr;
+  return candidates.empty() ? nullptr : candidates.front();
 }
 
-// Build a qualification fix from the supplied declaration context, if possible.
-//
-// callee: Call target without parentheses or implicit casts.
-// context: Declaration context to print as the prefix. Must be non-transparent if not null.
+// Build a qualification fix from the supplied declaration, if possible.
 //
 // namespace cub {
-//           ^-^ <-- context.
+//           ^-^ <-- namespace containing decl.
 //   using traits = other_ns::external;
+//         ^----^ <-- decl, the alias named by the first qualifier.
 //
 //   namespace detail {
 //     void example() { (traits::call)(); }
-//                       ^----------^ <-- callee, without the parentheses.
+//                       ^----------^ <-- callee, without parentheses or implicit casts.
 //   }
 // }
 //
 // The fixit produces (::cub::traits::call)().
-[[nodiscard]] std::optional<FixItHint>
-try_make_fixit(const Expr& callee, const SourceManager& SM, const DeclContext* context)
+[[nodiscard]] std::optional<FixItHint> try_make_fixit(const Expr& callee, const SourceManager& SM, const NamedDecl* decl)
 {
-  if (!context)
+  // E.g. ADL might only find unknown_function(value) when we instantiate the template.
+  // We can still warn, but we don't know which namespace to put in the fixit.
+  if (!decl)
   {
     return std::nullopt;
   }
@@ -289,48 +283,63 @@ try_make_fixit(const Expr& callee, const SourceManager& SM, const DeclContext* c
     return std::nullopt;
   }
 
-  constexpr auto next_scope = [](const DeclContext* scope) {
-    return scope->getParent()->getNonTransparentContext();
-  };
+  auto namespaces = llvm::SmallVector<StringRef>{};
+  auto name       = decl->getDeclName();
 
-  for (const auto* scope = context; !scope->isTranslationUnit(); scope = next_scope(scope))
+  for (const auto* scope = decl->getNonTransparentDeclContext(); !scope->isTranslationUnit();
+       scope             = scope->getParent()->getNonTransparentContext())
   {
-    // If any part of the declcontext stack is not a namespace, then making a qualification
-    // fixit is too complicated and we just give up.
-    //
-    // Note we already excluded class declcontexts in the original matcher, and
-    // is_exempt_type() excludes class-scoped type names. Also namespaces themselves cannot
-    // have a class/struct as their enclosing declcontext, so the only thing this guards
-    // against is function-local namespace aliases (in which case scope is the function).
-    if (!scope->isNamespace())
+    const auto* ns = dyn_cast<NamespaceDecl>(scope);
+
+    // A function-local namespace alias can get here. E.g. if example() declares
+    // "namespace local = cub::detail;", there's no namespace prefix we can put on local::foo().
+    if (!ns)
     {
       return std::nullopt;
     }
 
-    if (scope == context)
+    // We cannot name an anon namespace in the qualification
+    if (ns->isAnonymousNamespace())
     {
-      // We don't want ABI namespaces in the fixit. E.g. __string_view_detail::foo() inside
-      // cuda::std::__4 should become ::cuda::std::__string_view_detail::foo(). But the printer
-      // only suppresses inline namespaces in a declaration's context, so we also need to skip
-      // an inline namespace if it is the outermost declcontext ourselves.
-      //
-      // Likewise, we should skip all top-level anon namespaces, since these are printed as
-      // "::cub::(anonymous)::" if they are the bottom of the declcontext stack
-      if (const auto& ns = cast<NamespaceDecl>(*scope); ns.isInline() || ns.isAnonymousNamespace())
-      {
-        context = next_scope(scope);
-      }
+      continue;
     }
+
+    if (ns->isInline())
+    {
+      // We don't want ABI namespaces in the fixit. But we can't always leave them out. E.g.:
+      //
+      // namespace cuda {
+      //           ^--^ <-- ns->getParent()
+      //   void tag(int);
+      //   inline namespace abi {
+      //                    ^-^ <-- ns
+      //     void tag(long);
+      //          ^-^ <-- name
+      //     void example() { tag(0); }
+      //                      ^----^ <-- calls tag(long).
+      //   }
+      // }
+      //
+      // If we suggest ::cuda::tag(0), we silently change the call to tag(int). Clang sees
+      // the extra overload in cuda and tells us abi isn't redundant.
+      // But if each tag lives in an anonymous namespace, Clang counts zero in both scopes.
+      // We'd still call tag(int), so we can't trust that count when lookup(name) is empty.
+      if (ns->lookup(name).empty() || !ns->isRedundantInlineQualifierFor(name))
+      {
+        return std::nullopt;
+      }
+      continue;
+    }
+
+    namespaces.push_back(ns->getName());
+    name = ns->getDeclName();
   }
 
   auto prefix = SmallString<util::SMOL_LEN>{"::"};
 
-  if (!context->isTranslationUnit())
+  for (StringRef ns : llvm::reverse(namespaces))
   {
-    // The only scenario in which the declcontext of the call expression is unnamed at this
-    // point is if it's in the global namespace (recall we handle inline/anon namespaces, and
-    // unnamed classes above already).
-    prefix += util::fully_qualified_name(cast<NamedDecl>(*context));
+    prefix += ns;
     prefix += "::";
   }
 
@@ -508,7 +517,7 @@ public:
     {
       if (!has_local_import(callee, ctx))
       {
-        diagnose_(result, callee, find_function_qualification_context(call, callee, ctx));
+        diagnose_(result, callee, find_function_declaration(call, callee, ctx));
       }
       return;
     }
@@ -554,19 +563,19 @@ public:
     // alias declaration itself. getUnderlyingDecl() would give us ranges::views instead.
     if (root.getKind() == NestedNameSpecifier::Kind::Namespace)
     {
-      diagnose_(result, callee, root.getAsNamespaceAndPrefix().Namespace->getNonTransparentDeclContext());
+      diagnose_(result, callee, root.getAsNamespaceAndPrefix().Namespace);
     }
     else
     {
-      diagnose_(result, callee, declaration ? declaration->getNonTransparentDeclContext() : nullptr);
+      diagnose_(result, callee, declaration);
     }
   }
 
 private:
-  void diagnose_(const MatchFinder::MatchResult& result, const Expr& callee, const DeclContext* ctx)
+  void diagnose_(const MatchFinder::MatchResult& result, const Expr& callee, const NamedDecl* declaration)
   {
     auto d   = diag(callee.getBeginLoc(), "Fully qualify all call expressions to avoid accidental ADL.");
-    auto fix = try_make_fixit(callee, *result.SourceManager, ctx);
+    auto fix = try_make_fixit(callee, *result.SourceManager, declaration);
 
     if (!fix.has_value())
     {

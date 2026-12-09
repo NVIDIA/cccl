@@ -192,6 +192,35 @@ void example()
 }
 }
 
+namespace cuda::inline_collision
+{
+int tag(int);
+namespace detail { int nested(); }
+inline namespace abi
+{
+int tag(long);
+int example()
+{
+  return tag(0);
+  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
+  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
+  // CHECK-FIXES: Replacements: []
+}
+
+namespace detail
+{
+int nested();
+int example()
+{
+  return nested();
+  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
+  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
+  // CHECK-FIXES: Replacements: []
+}
+}
+}
+}
+
 // CHECK-FIXES-NOT: DiagnosticName:
 
 // clang-format on
