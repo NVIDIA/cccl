@@ -120,7 +120,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr _Tp bit_ceil(_Tp __t) noexcept
 {
   using _Up = _If<sizeof(_Tp) <= 4, uint32_t, _Tp>;
-  _CCCL_ASSERT(__t <= numeric_limits<_Tp>::max() / 2, "bit_ceil overflow");
+  _CCCL_ASSERT(__t <= (numeric_limits<_Tp>::max)() / 2, "bit_ceil overflow");
   // if __t == 0, __t - 1 == 0xFFFFFFFF, bit_width(0xFFFFFFFF) returns 32
   auto __width = ::cuda::std::bit_width(static_cast<_Up>(__t) - 1);
 #if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
@@ -134,7 +134,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
         // The result is computed as max(1, bit_width(__t - 1)) because it is more efficient than the ternary operator
         NV_IF_TARGET(NV_IS_DEVICE, //
                      (auto __shift = ::cuda::ptx::shl(_Up{1}, __width); // 2^(ceil(log2(__t - 1)))
-                      auto __ret   = static_cast<_Tp>(::cuda::std::max(_Up{1}, __shift)); //
+                      auto __ret   = static_cast<_Tp>((::cuda::std::max) (_Up{1}, __shift)); //
                       _CCCL_ASSUME(__ret >= __t);
                       return __ret;))
       }

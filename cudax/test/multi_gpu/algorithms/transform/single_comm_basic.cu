@@ -17,6 +17,7 @@
 #include <cuda/std/functional>
 #include <cuda/std/span>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/transform>
 
 #include <string>

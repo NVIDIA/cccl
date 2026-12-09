@@ -57,7 +57,7 @@ struct __simd_abs_generator
     }
     else if constexpr (is_integral_v<__result_t>)
     {
-      _CCCL_ASSERT(__x >= -numeric_limits<__result_t>::max(),
+      _CCCL_ASSERT(__x >= -(numeric_limits<__result_t>::max)(),
                    "cuda::std::simd::abs precondition: each element must be greater than the minimum value");
       return (__x < __result_t{0}) ? static_cast<__result_t>(-__x) : __x;
     }
@@ -73,7 +73,7 @@ struct __simd_abs_generator
 template <typename _Vec>
 [[nodiscard]] _CCCL_DEVICE_API inline _Vec __abs_8bit_x4(const _Vec& __x) noexcept
 {
-  _CCCL_ASSERT(::cuda::std::simd::none_of(__x == numeric_limits<typename _Vec::value_type>::min()),
+  _CCCL_ASSERT(::cuda::std::simd::none_of(__x == (numeric_limits<typename _Vec::value_type>::min)()),
                "cuda::std::simd::abs precondition: each element must be greater than the minimum "
                "value");
   // abs(x) = abs_diff(x, 0)

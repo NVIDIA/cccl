@@ -37,6 +37,7 @@
 #define __cccl_lib_byte                         201603L
 #define __cccl_lib_byteswap                     202110L
 #define __cccl_lib_clamp                        201603L
+#define __cccl_lib_clmul                        202611L
 #define __cccl_lib_constant_wrapper             202606L
 #define __cccl_lib_endian                       201907L
 #define __cccl_lib_forward_like                 202207L
@@ -61,6 +62,7 @@
 #endif // _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY && _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
 #define __cccl_lib_shift                        201806L
 #define __cccl_lib_simd_bitops                  202607L
+#define __cccl_lib_simd_clmul                   202611L
 #define __cccl_lib_to_address                   201711L
 #define __cccl_lib_to_array                     201907L
 #define __cccl_lib_to_underlying                202102L
@@ -92,7 +94,7 @@
 #define __cccl_lib_mdspan         202207L
 #define __cccl_lib_mdspan_copy    202606L
 #define __cccl_lib_null_iterators 201304L
-#define __cccl_lib_optional       202506L
+#define __cccl_lib_optional       202611L
 // # define __cccl_lib_quoted_string_io                     201304L
 #define __cccl_lib_result_of_sfinae            201210L
 #define __cccl_lib_robust_nonmodifying_seq_ops 201304L

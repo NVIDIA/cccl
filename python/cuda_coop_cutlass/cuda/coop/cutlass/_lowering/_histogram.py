@@ -316,7 +316,7 @@ def provider_histogram(
     sample_type, values = _types.resolve_thread_data_value_type(
         samples,
         allowed=_SAMPLES,
-        feature="samples",
+        feature="histogram samples",
         scope="cuda.coop.cutlass",
         resolve_type=_resolve_type,
     )

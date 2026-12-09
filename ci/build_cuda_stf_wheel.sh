@@ -6,7 +6,8 @@ set -euo pipefail
 
 # Install GCC 13 toolset (needed for the build) and ccache (shared between
 # cu12 and cu13 builds via /root/.ccache bind-mount from the host).
-/workspace/ci/util/retry.sh 5 30 dnf -y install \
+# The image's `cuda` repo is not needed here and its metadata sometimes 404s.
+/workspace/ci/util/retry.sh 5 30 dnf -y install --disablerepo=cuda \
   gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ ccache
 
 # When the caller bind-mounts a ccache dir, wire it through to CMake. This

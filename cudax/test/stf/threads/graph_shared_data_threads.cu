@@ -99,7 +99,7 @@ int main()
           return finished;
         }))
     {
-      fprintf(stderr, "Error: the threads did not submit their tasks in time (deadlock ?)\n");
+      ::std::fprintf(stderr, "Error: the threads did not submit their tasks in time (deadlock ?)\n");
       ::std::abort();
     }
   });
@@ -130,7 +130,7 @@ int main()
   }
 
   {
-    ::std::lock_guard<::std::mutex> lock(watchdog_mutex);
+    const ::std::scoped_lock lock(watchdog_mutex);
     finished = true;
   }
   watchdog_cv.notify_one();
