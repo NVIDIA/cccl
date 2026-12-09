@@ -26,15 +26,13 @@
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__functional/ranges_operations.h>
+#include <cuda/std/__functional/reference_wrapper.h>
 #include <cuda/std/__iterator/concepts.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/projected.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
-#include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_reference.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__type_traits/remove_reference.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/move.h>
 
@@ -44,15 +42,14 @@ namespace cuda::experimental::ranges
 {
 namespace __all_equal
 {
-//! Whether the predicate holds for an element @c x and the first element, in that order.
-//!
-//! It holds pointers rather than references so that it is copy-assignable, as an algorithm may require.
+// Pointers rather than references keep it copy-assignable, as an algorithm may require.
 template <class _Pred, class _Front>
 struct __equals_front
 {
   _Pred* __pred_;
   _Front* __front_;
 
+  _CCCL_EXEC_CHECK_DISABLE
   template <class _Up>
   [[nodiscard]] _CCCL_API constexpr bool operator()(_Up&& __x) const
   {
@@ -74,17 +71,10 @@ struct __fn
     {
       return true;
     }
-    using _Ref = ::cuda::std::invoke_result_t<_Proj&, ::cuda::std::iter_reference_t<_Iter>>;
-    // Hold the first projection by reference only when it refers into the range; a reference into a temporary would
-    // dangle once the statement ends.
-    using _Front = ::cuda::std::conditional_t<
-      ::cuda::std::is_lvalue_reference_v<_Ref>&& ::cuda::std::is_lvalue_reference_v<::cuda::std::iter_reference_t<_Iter>>,
-      _Ref,
-      ::cuda::std::remove_cvref_t<_Ref>>;
-    // Copy from an rvalue reference as a const lvalue, so the copy doesn't move out of the caller's element.
-    using _Source = ::cuda::std::
-      conditional_t<::cuda::std::is_rvalue_reference_v<_Ref>, const ::cuda::std::remove_reference_t<_Ref>&, _Ref>;
-    _Front __front = static_cast<_Source>(::cuda::std::invoke(__proj, *__first));
+    // Both bindings extend the life of a prvalue to the end of the call, so the first element is neither copied nor
+    // moved, and a move-only one works.
+    auto&& __elem  = *__first;
+    auto&& __front = ::cuda::std::invoke(__proj, ::cuda::std::forward<decltype(__elem)>(__elem));
     if (!static_cast<bool>(::cuda::std::invoke(__pred, __front, __front)))
     {
       return false;
@@ -93,9 +83,10 @@ struct __fn
     return ::cuda::std::ranges::all_of(
       ::cuda::std::move(__first),
       ::cuda::std::move(__last),
-      __equals_front<_Pred, ::cuda::std::remove_reference_t<_Front>>{
+      __equals_front<_Pred, ::cuda::std::remove_reference_t<decltype(__front)>>{
         ::cuda::std::addressof(__pred), ::cuda::std::addressof(__front)},
-      ::cuda::std::move(__proj));
+      // __front may refer into the projection, so it must not be moved.
+      ::cuda::std::ref(__proj));
   }
 
   _CCCL_TEMPLATE(class _Range, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
