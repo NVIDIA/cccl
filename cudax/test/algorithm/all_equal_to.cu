@@ -19,7 +19,7 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::ranges::all_equal_to;
+namespace cudax = cuda::experimental;
 
 // A single-pass iterator that counts how many elements it reads.
 struct counting_input_iterator
@@ -106,7 +106,7 @@ struct item
 
 template <class Range, class T>
 _CCCL_CONCEPT can_call_range = _CCCL_REQUIRES_EXPR((Range, T), Range&& range, const T& value)(
-  (all_equal_to(cuda::std::forward<Range>(range), value)));
+  (cudax::ranges::all_equal_to(cuda::std::forward<Range>(range), value)));
 
 // Values that can't be compared with the elements, and non-ranges, are rejected.
 static_assert(can_call_range<cuda::std::span<int>, int>);
@@ -176,12 +176,13 @@ struct plain_equal
 };
 
 template <class T>
-_CCCL_CONCEPT can_compare_by_default =
-  _CCCL_REQUIRES_EXPR((T), cuda::std::span<equality_only_a> range, const T& value)((all_equal_to(range, value)));
+_CCCL_CONCEPT can_compare_by_default = _CCCL_REQUIRES_EXPR((T), cuda::std::span<equality_only_a> range, const T& value)(
+  (cudax::ranges::all_equal_to(range, value)));
 
 template <class T>
-_CCCL_CONCEPT can_compare_with_plain_equal = _CCCL_REQUIRES_EXPR(
-  (T), cuda::std::span<equality_only_a> range, const T& value)((all_equal_to(range, value, plain_equal{})));
+_CCCL_CONCEPT can_compare_with_plain_equal =
+  _CCCL_REQUIRES_EXPR((T), cuda::std::span<equality_only_a> range, const T& value)(
+    (cudax::ranges::all_equal_to(range, value, plain_equal{})));
 
 // Like ranges::contains, all_equal_to by default rejects types comparable only through ==; a predicate that calls ==
 // accepts them.
@@ -199,17 +200,18 @@ __host__ __device__ constexpr bool test_all_equal_to()
   int mixed[]  = {7, 8, 7};
 
   // An empty range gives true, as all_of does.
-  if (!all_equal_to(cuda::std::span<int>{}, 7))
+  if (!cudax::ranges::all_equal_to(cuda::std::span<int>{}, 7))
   {
     return false;
   }
-  if (!all_equal_to(sevens, 7) || all_equal_to(sevens, 8) || all_equal_to(mixed, 7))
+  if (!cudax::ranges::all_equal_to(sevens, 7) || cudax::ranges::all_equal_to(sevens, 8)
+      || cudax::ranges::all_equal_to(mixed, 7))
   {
     return false;
   }
 
   // The iterator and sentinel overload agrees.
-  if (!all_equal_to(sevens, sevens + 3, 7) || all_equal_to(mixed, mixed + 3, 7))
+  if (!cudax::ranges::all_equal_to(sevens, sevens + 3, 7) || cudax::ranges::all_equal_to(mixed, mixed + 3, 7))
   {
     return false;
   }
@@ -217,14 +219,15 @@ __host__ __device__ constexpr bool test_all_equal_to()
   // A custom comparison is called as pred(element, value), once per element until one fails.
   int calls    = 0;
   int digits[] = {17, 27, 7};
-  if (!all_equal_to(digits, 37, same_last_digit{&calls}) || calls != 3)
+  if (!cudax::ranges::all_equal_to(digits, 37, same_last_digit{&calls}) || calls != 3)
   {
     return false;
   }
 
   // The element is the first argument and the value the second.
   int small[] = {1, 2};
-  if (!all_equal_to(small, 5, cuda::std::ranges::less{}) || all_equal_to(small, 0, cuda::std::ranges::less{}))
+  if (!cudax::ranges::all_equal_to(small, 5, cuda::std::ranges::less{})
+      || cudax::ranges::all_equal_to(small, 0, cuda::std::ranges::less{}))
   {
     return false;
   }
@@ -233,7 +236,8 @@ __host__ __device__ constexpr bool test_all_equal_to()
   for (int n = 0; n <= 3; ++n)
   {
     int calls = 0;
-    if (all_equal_to(sevens, sevens + n, 7, cuda::std::ranges::equal_to{}, counting_identity{&calls}) != true
+    if (cudax::ranges::all_equal_to(sevens, sevens + n, 7, cuda::std::ranges::equal_to{}, counting_identity{&calls})
+          != true
         || calls != n)
     {
       return false;
@@ -242,19 +246,21 @@ __host__ __device__ constexpr bool test_all_equal_to()
 
   // The comparison sees the projected element.
   item items[] = {{7}, {7}};
-  if (!all_equal_to(items, 7, cuda::std::ranges::equal_to{}, &item::value))
+  if (!cudax::ranges::all_equal_to(items, 7, cuda::std::ranges::equal_to{}, &item::value))
   {
     return false;
   }
 
   // An input range is read once, and the search stops at the first mismatch.
   int reads = 0;
-  if (!all_equal_to(counting_input_iterator{sevens, &reads}, counting_input_sentinel{sevens + 3}, 7) || reads != 3)
+  if (!cudax::ranges::all_equal_to(counting_input_iterator{sevens, &reads}, counting_input_sentinel{sevens + 3}, 7)
+      || reads != 3)
   {
     return false;
   }
   reads = 0;
-  if (all_equal_to(counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed + 3}, 7) || reads != 2)
+  if (cudax::ranges::all_equal_to(counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed + 3}, 7)
+      || reads != 2)
   {
     return false;
   }
@@ -267,21 +273,29 @@ __host__ __device__ bool test_all_equal_to_nan()
   const float nan = cuda::std::numeric_limits<float>::quiet_NaN();
   float nans[]    = {nan, nan};
   float ones[]    = {1.0f, 1.0f};
-  return !all_equal_to(nans, nan) && !all_equal_to(ones, nan) && all_equal_to(ones, 1.0f);
+  return !cudax::ranges::all_equal_to(nans, nan) && !cudax::ranges::all_equal_to(ones, nan)
+      && cudax::ranges::all_equal_to(ones, 1.0f);
 }
 
 __global__ void test_all_equal_to_on_device()
 {
-  REQUIRE_DEVICE(test_all_equal_to());
-  REQUIRE_DEVICE(test_all_equal_to_nan());
+  REQUIRE(test_all_equal_to());
+  REQUIRE(test_all_equal_to_nan());
 }
 
 C2H_TEST("all_equal_to is true when every element compares equal to the value", "[algorithm]")
 {
   static_assert(test_all_equal_to());
   REQUIRE(test_all_equal_to());
-  REQUIRE(test_all_equal_to_nan());
+}
 
+C2H_TEST("all_equal_to is false when the value or any element is NaN", "[algorithm]")
+{
+  REQUIRE(test_all_equal_to_nan());
+}
+
+C2H_TEST("all_equal_to works in device code", "[algorithm]")
+{
   test_all_equal_to_on_device<<<1, 1>>>();
   REQUIRE_CUDART(cudaGetLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());

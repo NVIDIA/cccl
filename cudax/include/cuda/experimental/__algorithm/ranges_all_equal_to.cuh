@@ -40,15 +40,14 @@ namespace cuda::experimental::ranges
 {
 namespace __all_equal_to
 {
-//! Whether the predicate holds for an element @c x and the value, in that order.
-//!
-//! It holds pointers rather than references so that it is copy-assignable, as an algorithm may require.
+// Pointers rather than references keep it copy-assignable, as an algorithm may require.
 template <class _Pred, class _Tp>
 struct __equals_value
 {
   _Pred* __pred_;
   const _Tp* __value_;
 
+  _CCCL_EXEC_CHECK_DISABLE
   template <class _Up>
   [[nodiscard]] _CCCL_API constexpr bool operator()(_Up&& __x) const
   {
