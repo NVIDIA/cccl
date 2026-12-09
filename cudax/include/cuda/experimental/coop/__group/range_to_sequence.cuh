@@ -33,6 +33,7 @@
 #include <cuda/std/__type_traits/is_valid_expansion.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__utility/constant_wrapper.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
 
@@ -59,12 +60,20 @@ __range_to_array(_Range& __range, ::cuda::std::index_sequence<_Is...>)
   return {((void) _Is, *__it++)...};
 }
 
-// Probe through a null wrapper. A static member still has an address. A null address cannot supply a range.
 template <class _Wrapper>
 [[nodiscard]] _CCCL_API constexpr auto __static_range_size(const _Wrapper* __wrapper)
   -> decltype(::cuda::std::ranges::distance(__wrapper->value))
 {
-  return ::cuda::std::addressof(__wrapper->value) != nullptr ? ::cuda::std::ranges::distance(__wrapper->value) : -1;
+  if constexpr (::cuda::std::__is_cuda_std_constant_wrapper_v<_Wrapper>)
+  {
+    // On NVCC/MSVC, value is a host reference. __get() returns the template argument directly.
+    return ::cuda::std::ranges::distance(_Wrapper::__get());
+  }
+  else
+  {
+    // Probe through a null wrapper. A static member still has an address.
+    return ::cuda::std::addressof(__wrapper->value) != nullptr ? ::cuda::std::ranges::distance(__wrapper->value) : -1;
+  }
 }
 
 _CCCL_TEMPLATE(class _Tp,
@@ -77,8 +86,15 @@ _CCCL_REQUIRES((_Size >= 0)
 [[nodiscard]] _CCCL_API constexpr auto __static_range_values(const _Wrapper* __wrapper)
 {
   // Deduce the array type here to keep the dependent size out of the return type emitted by NVCC 12.0.
-  return ::cuda::experimental::coop::__range_to_array(
-    __wrapper->value, ::cuda::std::make_index_sequence<static_cast<::cuda::std::size_t>(_Size)>{});
+  using _Indices = ::cuda::std::make_index_sequence<static_cast<::cuda::std::size_t>(_Size)>;
+  if constexpr (::cuda::std::__is_cuda_std_constant_wrapper_v<_Wrapper>)
+  {
+    return ::cuda::experimental::coop::__range_to_array(_Wrapper::__get(), _Indices{});
+  }
+  else
+  {
+    return ::cuda::experimental::coop::__range_to_array(__wrapper->value, _Indices{});
+  }
 }
 
 // A runtime range may also have a member named value. Probe its elements in a constant expression before selecting
