@@ -22,7 +22,7 @@
 #endif // no system header
 
 // IWYU pragma: begin_exports
-#include <cuda/experimental/__algorithm/all_equal.cuh>
+#include <cuda/experimental/__algorithm/ranges_all_equal.cuh>
 // IWYU pragma: end_exports
 
 #endif // __CUDAX_ALGORITHM_CUH

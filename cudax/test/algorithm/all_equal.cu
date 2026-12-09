@@ -21,7 +21,7 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::all_equal;
+using cuda::experimental::ranges::all_equal;
 
 // A single-pass iterator that counts how many elements it reads.
 struct counting_input_iterator
@@ -137,7 +137,8 @@ static_assert(!can_call_range<cuda::std::span<item>>);
 static_assert(!can_call_range<int>);
 
 // An algorithm may assign the predicate it is given, which reference members would forbid.
-static_assert(cuda::std::copyable<cuda::experimental::__equals_front<cuda::std::ranges::equal_to, const int>>);
+static_assert(
+  cuda::std::copyable<cuda::experimental::ranges::__all_equal::__equals_front<cuda::std::ranges::equal_to, const int>>);
 
 __host__ __device__ constexpr bool test_all_equal()
 {

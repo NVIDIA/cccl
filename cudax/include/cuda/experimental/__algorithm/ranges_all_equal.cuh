@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef __CUDAX_ALGORITHM_ALL_EQUAL_CUH
-#define __CUDAX_ALGORITHM_ALL_EQUAL_CUH
+#ifndef __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_CUH
+#define __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_CUH
 
 #include <cuda/std/detail/__config>
 
@@ -40,7 +40,9 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
+namespace cuda::experimental::ranges
+{
+namespace __all_equal
 {
 //! Whether the predicate holds for an element @c x and the first element, in that order.
 //!
@@ -58,8 +60,7 @@ struct __equals_front
   }
 };
 
-//! @brief Function object type of @c cuda::experimental::all_equal.
-struct all_equal_t
+struct __fn
 {
   _CCCL_TEMPLATE(
     class _Iter, class _Sent, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
@@ -67,7 +68,7 @@ struct all_equal_t
     ::cuda::std::forward_iterator<_Iter> _CCCL_AND ::cuda::std::sentinel_for<_Sent, _Iter> _CCCL_AND ::cuda::std::
       indirect_binary_predicate<_Pred, ::cuda::std::projected<_Iter, _Proj>, ::cuda::std::projected<_Iter, _Proj>>)
   [[nodiscard]] _CCCL_API constexpr bool
-  operator()(_Iter __first, _Sent __last, _Pred __pred = {}, _Proj __proj = {}) const
+  _CCCL_STATIC_CALL_OPERATOR(_Iter __first, _Sent __last, _Pred __pred = {}, _Proj __proj = {})
   {
     if (__first == __last)
     {
@@ -102,26 +103,31 @@ struct all_equal_t
                  _Pred,
                  ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>,
                  ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>>)
-  [[nodiscard]] _CCCL_API constexpr bool operator()(_Range&& __range, _Pred __pred = {}, _Proj __proj = {}) const
+  [[nodiscard]] _CCCL_API constexpr bool
+  _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Pred __pred = {}, _Proj __proj = {})
   {
-    return (*this)(::cuda::std::ranges::begin(__range),
-                   ::cuda::std::ranges::end(__range),
-                   ::cuda::std::move(__pred),
-                   ::cuda::std::move(__proj));
+    return __fn{}(::cuda::std::ranges::begin(__range),
+                  ::cuda::std::ranges::end(__range),
+                  ::cuda::std::move(__pred),
+                  ::cuda::std::move(__proj));
   }
 };
+} // namespace __all_equal
 
+inline namespace __cpo
+{
 //! @brief Whether every element of a range, after projection, compares equal to the first; @c true for an empty range.
 //!
 //! With @c p0 the projected first element, it is @c true if @c pred(p0, p0) holds and @c pred(x, p0) holds for every
 //! later projected element @c x, the element first and @c p0 second, as in @c all_equal_to. Later elements are never
 //! compared with each other, so with a @c pred that isn't transitive, such as a tolerance, the result depends on which
 //! element comes first. The self-comparison makes a range holding a single NaN give @c false. Each element is
-//! projected once. It needs a forward range. To check that a range is ordered, use @c ranges::is_sorted or
-//! @c ranges::adjacent_find.
-_CCCL_GLOBAL_CONSTANT all_equal_t all_equal{};
-} // namespace cuda::experimental
+//! projected once. It needs a forward range. To check that a range is ordered, use @c cuda::std::is_sorted or
+//! @c cuda::std::adjacent_find.
+_CCCL_GLOBAL_CONSTANT auto all_equal = __all_equal::__fn{};
+} // namespace __cpo
+} // namespace cuda::experimental::ranges
 
 #include <cuda/std/__cccl/epilogue.h>
 
-#endif // __CUDAX_ALGORITHM_ALL_EQUAL_CUH
+#endif // __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_CUH
