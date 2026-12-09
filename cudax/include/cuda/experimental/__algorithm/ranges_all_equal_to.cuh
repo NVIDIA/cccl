@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef __CUDAX_ALGORITHM_ALL_EQUAL_TO_CUH
-#define __CUDAX_ALGORITHM_ALL_EQUAL_TO_CUH
+#ifndef __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_TO_CUH
+#define __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_TO_CUH
 
 #include <cuda/std/detail/__config>
 
@@ -36,7 +36,9 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
+namespace cuda::experimental::ranges
+{
+namespace __all_equal_to
 {
 //! Whether the predicate holds for an element @c x and the value, in that order.
 //!
@@ -54,8 +56,7 @@ struct __equals_value
   }
 };
 
-//! @brief Function object type of @c cuda::experimental::all_equal_to.
-struct all_equal_to_t
+struct __fn
 {
   _CCCL_TEMPLATE(class _Iter,
                  class _Sent,
@@ -66,7 +67,7 @@ struct all_equal_to_t
     ::cuda::std::input_iterator<_Iter> _CCCL_AND ::cuda::std::sentinel_for<_Sent, _Iter>
       _CCCL_AND ::cuda::std::indirect_binary_predicate<_Pred, ::cuda::std::projected<_Iter, _Proj>, const _Tp*>)
   [[nodiscard]] _CCCL_API constexpr bool
-  operator()(_Iter __first, _Sent __last, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {}) const
+  _CCCL_STATIC_CALL_OPERATOR(_Iter __first, _Sent __last, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {})
   {
     return ::cuda::std::ranges::all_of(
       ::cuda::std::move(__first),
@@ -82,24 +83,28 @@ struct all_equal_to_t
                  ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>,
                  const _Tp*>)
   [[nodiscard]] _CCCL_API constexpr bool
-  operator()(_Range&& __range, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {}) const
+  _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, const _Tp& __value, _Pred __pred = {}, _Proj __proj = {})
   {
-    return (*this)(::cuda::std::ranges::begin(__range),
-                   ::cuda::std::ranges::end(__range),
-                   __value,
-                   ::cuda::std::move(__pred),
-                   ::cuda::std::move(__proj));
+    return __fn{}(::cuda::std::ranges::begin(__range),
+                  ::cuda::std::ranges::end(__range),
+                  __value,
+                  ::cuda::std::move(__pred),
+                  ::cuda::std::move(__proj));
   }
 };
+} // namespace __all_equal_to
 
+inline namespace __cpo
+{
 //! @brief Whether @c pred(proj(x), value) holds for every element @c x of a range; @c true for an empty range.
 //!
-//! It is to @c ranges::contains as @c ranges::all_of is to @c ranges::any_of: @c contains asks whether some element
-//! equals @c value, and @c all_equal_to whether every element does. It reads the range once, so it accepts input
-//! ranges.
-_CCCL_GLOBAL_CONSTANT all_equal_to_t all_equal_to{};
-} // namespace cuda::experimental
+//! It is to @c cuda::std::ranges::contains as @c cuda::std::ranges::all_of is to @c cuda::std::ranges::any_of:
+//! @c contains asks whether some element equals @c value, and @c all_equal_to whether every element does. It reads the
+//! range once, so it accepts input ranges.
+_CCCL_GLOBAL_CONSTANT auto all_equal_to = __all_equal_to::__fn{};
+} // namespace __cpo
+} // namespace cuda::experimental::ranges
 
 #include <cuda/std/__cccl/epilogue.h>
 
-#endif // __CUDAX_ALGORITHM_ALL_EQUAL_TO_CUH
+#endif // __CUDAX_ALGORITHM_RANGES_ALL_EQUAL_TO_CUH
