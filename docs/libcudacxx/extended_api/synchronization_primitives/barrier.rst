@@ -32,9 +32,10 @@ that takes an additional :ref:`cuda::thread_scope <libcudacxx-extended-api-memor
 
 The ``<cuda/barrier>`` header also provides
 :ref:`cuda::shared_memory_barrier <libcudacxx-api-class-cuda-ns-shared_memory_barrier>`
-for barriers that can be placed only in a thread block's shared memory. Its interface is based on
-``cuda::barrier``, with wait operations adapted to support status reporting. For example,
-``bar.wait(token, cuda::return_status)`` returns an ``operation_status`` that the caller can inspect.
+for block- or cluster-scope synchronization. The barrier must reside in a thread block's shared memory.
+It relies exclusively on PTX ``mbarrier`` instructions for synchronization and has no fallback for other
+scopes or memory spaces. Its interface is based on ``cuda::barrier``, with wait operations extended to
+report failures from asynchronous operations tracked by the barrier.
 
 If ``!(scope == cuda::thread_scope_block && cuda::device::is_address_from(this, cuda::device::address_space::shared))``, then the semantics are the same as
 `cuda::std::barrier <https://en.cppreference.com/w/cpp/thread/barrier>`_, otherwise, see below.
