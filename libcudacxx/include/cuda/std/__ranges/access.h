@@ -72,7 +72,7 @@ _CCCL_CONCEPT __unqualified_begin = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(!__member_begin<_Tp>),
   requires(__can_borrow<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
-  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(begin(__t)));
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(begin(__t))); // NOLINT(cccl-avoid-adl)
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn
@@ -176,7 +176,7 @@ _CCCL_CONCEPT __unqualified_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
   typename(iterator_t<_Tp>),
-  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(end(__t)));
+  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(end(__t))); // NOLINT(cccl-avoid-adl)
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

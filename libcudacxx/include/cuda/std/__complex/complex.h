@@ -253,7 +253,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hadd(__parts_.__re_, __re);
+      __parts_.__re_ = __hadd(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -265,7 +265,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hsub(__parts_.__re_, __re);
+      __parts_.__re_ = __hsub(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -277,8 +277,10 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hmul(__parts_.__re_, __re);
       __parts_.__im_ = __hmul(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -291,8 +293,10 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hdiv(__parts_.__re_, __re);
       __parts_.__im_ = __hdiv(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -309,7 +313,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -338,7 +343,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -371,8 +377,10 @@ public:
       const __complex_parts<_Tp> __rhs = __other.__parts_;
       // Both parts are compared before the results are combined, because the compiler loads the parts one by one
       // again if the second comparison depends on the first
+      // NOLINTBEGIN(cccl-avoid-adl)
       const bool __re_equal = __heq(__lhs.__re_, __rhs.__re_);
       const bool __im_equal = __heq(__lhs.__im_, __rhs.__im_);
+      // NOLINTEND(cccl-avoid-adl)
       return __re_equal && __im_equal;
     }
     else

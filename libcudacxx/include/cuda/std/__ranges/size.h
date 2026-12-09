@@ -86,7 +86,7 @@ _CCCL_CONCEPT __unqualified_size = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__size_enabled<_Tp>),
   requires(!__member_size<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
-  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(size(__t)));
+  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(size(__t))); // NOLINT(cccl-avoid-adl)
 
 template <class _Tp>
 _CCCL_CONCEPT __difference = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
