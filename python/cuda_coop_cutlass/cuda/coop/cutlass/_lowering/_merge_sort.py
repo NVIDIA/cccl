@@ -453,8 +453,6 @@ def provider_merge_sort(
         controls.append(
             (key_type, _sort.typed_value(oob_default, key_type, sentinel=True))
         )
-    if request.is_block and temp_storage is None:
-        temp_storage = TempStorage(auto_sync=True)
     return _sort.emit_sort(
         request,
         payloads,
