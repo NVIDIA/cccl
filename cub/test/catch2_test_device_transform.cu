@@ -1197,32 +1197,38 @@ CUB_TEST("DeviceTransform::Transform with a single transform_iterator input prod
   REQUIRE(expected == result);
 }
 
-// the iterator can produce elements that cannot be copied, e.g. references into a table
-struct noncopyable3
+// the iterator can produce elements that cannot be copied, only moved
+struct move_only3
 {
   char bytes[3];
-  noncopyable3()                    = default;
-  noncopyable3(const noncopyable3&) = delete;
+  move_only3()                        = default;
+  move_only3(move_only3&&)            = default;
+  move_only3& operator=(move_only3&&) = default;
 };
 
 struct table_lookup_op
 {
-  const noncopyable3* table;
-  __host__ __device__ const noncopyable3& operator()(int i) const
+  const char* table;
+  __host__ __device__ move_only3 operator()(int i) const
   {
-    return table[i];
+    move_only3 r;
+    for (int b = 0; b < 3; ++b)
+    {
+      r.bytes[b] = table[(3 * i) + b];
+    }
+    return r;
   }
 };
 
-struct read_noncopyable_op
+struct read_move_only_op
 {
-  __host__ __device__ int operator()(const noncopyable3& r) const
+  __host__ __device__ int operator()(const move_only3& r) const
   {
     return int{r.bytes[0]};
   }
 };
 
-CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing noncopyable references",
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing move-only values",
          "[device][transform]",
          CUB_SMALL)
 {
@@ -1244,13 +1250,11 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing no
   c2h::device_vector<int> indices = indices_h;
 
   c2h::device_vector<int> result(num_items, thrust::no_init);
-  transform_many(
-    cuda::std::make_tuple(cuda::transform_iterator{
-      thrust::raw_pointer_cast(indices.data()),
-      table_lookup_op{reinterpret_cast<const noncopyable3*>(thrust::raw_pointer_cast(table.data()))}}),
-    result.begin(),
-    num_items,
-    read_noncopyable_op{});
+  transform_many(cuda::std::make_tuple(cuda::transform_iterator{
+                   thrust::raw_pointer_cast(indices.data()), table_lookup_op{thrust::raw_pointer_cast(table.data())}}),
+                 result.begin(),
+                 num_items,
+                 read_move_only_op{});
 
   c2h::host_vector<int> expected(num_items);
   for (int i = 0; i < num_items; ++i)

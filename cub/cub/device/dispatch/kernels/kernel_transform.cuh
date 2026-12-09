@@ -926,14 +926,22 @@ struct ublkcp_fetch_operand_op
   const int& idx;
 
   template <typename AlignedPtr>
-  _CCCL_DEVICE_API decltype(auto) operator()(AlignedPtr aligned_ptr) const
+  _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
   {
     using T                     = typename AlignedPtr::value_type;
     const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
     const char* src             = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
-    // pass on what the iterator produces, e.g. a reference, so elements are not copied until needed
-    return aligned_ptr.rebind(reinterpret_cast<const T*>(src))[idx];
+    // returns by value, so what the iterator produces only needs to be movable
+    if constexpr (AlignedPtr::unwrappable)
+    {
+      return aligned_ptr.rebind(reinterpret_cast<const T*>(src))[idx];
+    }
+    else
+    {
+      // not going through rebind keeps the SASS for contiguous iterators on Hopper
+      return reinterpret_cast<const T*>(src)[idx];
+    }
   }
 };
 
