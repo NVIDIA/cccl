@@ -37,6 +37,7 @@
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
@@ -902,8 +903,12 @@ operator>>(::std::basic_istream<_CharT, _Traits>& __is, complex<_Tp>& __x)
 template <class _CharT, class _Traits>
 class __complex_counting_streambuf : public ::std::basic_streambuf<_CharT, _Traits>
 {
+  // `std::streamsize` is declared in <ios>, which is not included here, so take it from the dependent base instead
+  using __streamsize_t _CCCL_NODEBUG =
+    decltype(::cuda::std::declval<::std::basic_streambuf<_CharT, _Traits>&>().sputn(nullptr, 0));
+
 public:
-  ::std::streamsize __count_ = 0;
+  __streamsize_t __count_ = 0;
 
 protected:
   _CCCL_HOST_API typename _Traits::int_type overflow(typename _Traits::int_type __c) override
@@ -915,7 +920,7 @@ protected:
     return _Traits::not_eof(__c);
   }
 
-  _CCCL_HOST_API ::std::streamsize xsputn(const _CharT*, ::std::streamsize __n) override
+  _CCCL_HOST_API __streamsize_t xsputn(const _CharT*, __streamsize_t __n) override
   {
     __count_ += __n;
     return __n;
