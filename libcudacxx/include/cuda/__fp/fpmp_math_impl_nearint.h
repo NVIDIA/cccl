@@ -1598,11 +1598,23 @@ _CCCL_FPMP_CORE_API long long int __fpmp2_llround(const _FpType __x_hi, const _F
  * --------------------------------------------------------------------
  * Round to long lrint(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
+ * The llrint of the pair.  Where long is narrower than long long, a
+ * value outside long goes to the platform's own lrint on the pair
+ * rounded to a double, so it keeps the value the platform reports.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API long int __fpmp2_lrint(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  return static_cast<long int>(::cuda::__fpmp2_llrint<_FpType>(__x_hi, __x_lo));
+  const long long int __res = ::cuda::__fpmp2_llrint<_FpType>(__x_hi, __x_lo);
+  if constexpr (sizeof(long int) < sizeof(long long int))
+  {
+    if (__res < (::cuda::std::numeric_limits<long int>::min)()
+        || __res > (::cuda::std::numeric_limits<long int>::max)())
+    {
+      return ::cuda::std::lrint(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
+    }
+  }
+  return static_cast<long int>(__res);
 }
 
 /*
@@ -1615,11 +1627,22 @@ _CCCL_FPMP_CORE_API long int __fpmp2_lrint(const _FpType __x_hi, const _FpType _
  * --------------------------------------------------------------------
  * Round to long lround(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
+ * The llround of the pair; a value outside a long narrower than long
+ * long goes to the platform's own lround, as in lrint.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API long int __fpmp2_lround(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  return static_cast<long int>(::cuda::__fpmp2_llround<_FpType>(__x_hi, __x_lo));
+  const long long int __res = ::cuda::__fpmp2_llround<_FpType>(__x_hi, __x_lo);
+  if constexpr (sizeof(long int) < sizeof(long long int))
+  {
+    if (__res < (::cuda::std::numeric_limits<long int>::min)()
+        || __res > (::cuda::std::numeric_limits<long int>::max)())
+    {
+      return ::cuda::std::lround(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
+    }
+  }
+  return static_cast<long int>(__res);
 }
 
 /*

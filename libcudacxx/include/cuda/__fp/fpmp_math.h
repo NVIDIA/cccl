@@ -579,13 +579,15 @@
       agree on each platform.  The four integer roundings convert the
       exact rint / round of the pair limb by limb; NaN, infinities and
       |x| >= 2^63 go to the platform's conversion of the high limb, as
-      the scalar functions do.  The classification predicates,
-      copysign, frexp, modf, ilogb and logb test the float limbs
-      directly instead of widening them to double, and the predicates
-      classify both limbs and combine the answers by logic alone (no
-      arithmetic): a loose pair out of a low-accuracy operation can
-      carry an infinity or a NaN in lo alone, or be (+inf, -inf), which
-      is a NaN.  isnan: a NaN limb or two infinities of opposite sign;
+      the scalar functions do.  Where long is narrower than long long
+      (Windows), lrint and lround of a value outside long go to the
+      platform's lrint and lround of the pair rounded to a double.  The
+      classification predicates, copysign, frexp, modf, ilogb and logb
+      test the float limbs directly instead of widening them to double,
+      and the predicates classify both limbs and combine the answers by
+      logic alone (no arithmetic): a loose pair out of a low-accuracy
+      operation can carry an infinity or a NaN in lo alone, or be
+      (+inf, -inf), which is a NaN.  isnan: a NaN limb or two infinities of opposite sign;
       isinf: no NaN limb and one infinite limb or two of the same sign;
       isfinite: both limbs finite; signbit: hi's sign when the limbs
       agree or lo is zero (-0 is kept), else the sign of the larger

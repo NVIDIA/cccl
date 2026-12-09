@@ -895,6 +895,22 @@ TEST_HOST_DEVICE_FUNC void test_llrint_ends()
   assert(llrint(T(p63)) == ::cuda::std::llrint(0x1p63));
   assert(llround(T(-p63, F(-1))) == ::cuda::std::llround(-0x1p63));
   assert(llrint(T(p63, F(-0.25))) == ::cuda::std::llrint(0x1p63));
+
+  // lrint and lround at the ends of a 32-bit long: exact inside it. A value outside it gives the
+  // platform's lrint and lround of the same double, which is the value itself where long has 64 bits.
+  // The differences are exact pairs of either limb type.
+  const T p31(F(0x1p31));
+  const T m31(F(-0x1p31));
+  const T one(F(1));
+  const T tie(F(0.5));
+  assert(lrint(p31 - one) == 0x7fffffffL && lround(p31 - one) == 0x7fffffffL);
+  assert(lrint(m31) == -0x7fffffffL - 1 && lround(m31) == -0x7fffffffL - 1);
+  assert(lrint(m31 - tie) == -0x7fffffffL - 1 && lround(m31 + tie) == -0x7fffffffL - 1);
+  assert(lrint(p31) == ::cuda::std::lrint(0x1p31) && lround(p31) == ::cuda::std::lround(0x1p31));
+  assert(lrint(p31 - tie) == ::cuda::std::lrint(0x1p31 - 0.5));
+  assert(lround(p31 - tie) == ::cuda::std::lround(0x1p31 - 0.5));
+  assert(lround(m31 - tie) == ::cuda::std::lround(-0x1p31 - 0.5));
+  assert(lrint(m31 - one) == ::cuda::std::lrint(-0x1p31 - 1.0));
 }
 
 // ---- the integer roundings of fp64mp2 read both limbs ---------------------------
