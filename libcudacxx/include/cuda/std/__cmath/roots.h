@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -87,20 +88,19 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half sqrt(__half __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hsqrt(__x);), (return __float2half(::cuda::std::sqrt(__half2float(__x)));))
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 sqrt(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp sqrt(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hsqrt(__x);), (return __float2bfloat16(::cuda::std::sqrt(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hsqrt(__x);),
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::sqrt(::cuda::std::__nvfp16_to_float(__x)));))
 }
-#endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_API inline double sqrt(_Integer __x) noexcept
@@ -171,18 +171,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half cbrt(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp cbrt(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::cbrt(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::cbrt(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 cbrt(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::cbrt(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_API inline double cbrt(_Integer __x) noexcept

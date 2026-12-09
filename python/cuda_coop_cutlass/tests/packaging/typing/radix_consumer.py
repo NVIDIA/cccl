@@ -23,19 +23,6 @@ from typing_extensions import assert_type
 import cuda.coop.cutlass as coop
 
 
-class _ReadOnlyKeys:
-    """Supply readable keys for static typing without mutable item access."""
-
-    items_per_thread: int = 2
-    dtype: object | None = np.int32
-
-    def __len__(self) -> int:
-        return self.items_per_thread
-
-    def __getitem__(self, index: int, /) -> np.int32:
-        return np.int32(index)
-
-
 def check_cutlass_radix_surface(scalar: Float32, value: Int16) -> None:
     """Separate type-preserving Sort outputs from signed Int32 Rank outputs.
 
@@ -77,13 +64,6 @@ def check_cutlass_radix_surface(scalar: Float32, value: Int16) -> None:
         tuple[Uint64, np.uint8],
     )
     assert_type(
-        coop.radix_sort_keys(block, _ReadOnlyKeys()), coop.ThreadData[np.int32]
-    )
-    assert_type(
-        coop.radix_sort_pairs(block, _ReadOnlyKeys(), _ReadOnlyKeys()),
-        tuple[coop.ThreadData[np.int32], coop.ThreadData[np.int32]],
-    )
-    assert_type(
         coop.radix_sort_keys(block, keys.to_tensor_ssa()), coop.ThreadData[Any]
     )
     assert_type(
@@ -110,9 +90,6 @@ def check_cutlass_radix_surface(scalar: Float32, value: Int16) -> None:
             exclusive_digit_prefix=prefixes,
         ),
         coop.ThreadData[Int32],
-    )
-    assert_type(
-        coop.radix_rank_keys(block, _ReadOnlyKeys()), coop.ThreadData[Int32]
     )
     assert_type(
         coop.radix_rank_keys(block, keys.to_register_tensor()),

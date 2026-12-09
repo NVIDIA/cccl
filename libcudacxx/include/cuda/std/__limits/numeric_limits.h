@@ -31,27 +31,39 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
+
 #if _CCCL_CHECK_BUILTIN(builtin_huge_val) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_HUGE_VAL() __builtin_huge_val()
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_HUGE_VAL() static_cast<double>(__INFINITY__)
 #endif // ^^^ has _CCCL_BUILTIN_HUGE_VAL ^^^
 
 #if _CCCL_CHECK_BUILTIN(builtin_huge_vall) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_HUGE_VALL() __builtin_huge_vall()
-#elif _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(NVRTC)
+#elif _CCCL_COMPILER(MSVC) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_HUGE_VALL() static_cast<long double>(_CCCL_BUILTIN_HUGE_VAL())
 #endif // ^^^ has _CCCL_BUILTIN_HUGE_VALL ^^^
 
 #if _CCCL_CHECK_BUILTIN(builtin_nan) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_NAN() __builtin_nan("")
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_NAN() static_cast<double>(__NAN__)
 #endif // ^^^ has _CCCL_BUILTIN_NAN ^^^
 
 #if _CCCL_CHECK_BUILTIN(builtin_nanl) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_NANL() __builtin_nanl("")
-#elif _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(NVRTC)
+#elif _CCCL_COMPILER(MSVC) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_NANL() static_cast<long double>(_CCCL_BUILTIN_NAN())
 #endif // ^^^ has _CCCL_BUILTIN_NANL ^^^
 
@@ -619,6 +631,15 @@ class numeric_limits<const volatile _Tp> : public numeric_limits<_Tp>
 {};
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

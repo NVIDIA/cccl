@@ -144,6 +144,8 @@ fi
 if $TRACE_COMPILES; then
     # Replaces sccache, which does not cache a compile that writes a trace.
     export CMAKE_CUDA_COMPILER_LAUNCHER="$PWD/util/trace_nvcc.sh"
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dadditional_features=device-time-trace"
 fi
 
 # Default to pedantic mode in CI
@@ -408,6 +410,14 @@ function configure_preset()
     return "$status"
 }
 
+# Uploads the compile-time traces of a job that ran with -trace.
+function upload_traces() {
+    pushd .. > /dev/null
+    run_command "📦  Packaging compile-time traces" \
+        ci/util/artifacts/upload_packed.sh "zz_traces-${JOB_ID:?}" 'build/.*\.json\.zst'
+    popd > /dev/null
+}
+
 function build_preset() {
     local BUILD_NAME=$1
     local PRESET=$2
@@ -467,10 +477,7 @@ function build_preset() {
         end_group
 
         if $TRACE_COMPILES; then
-            pushd .. > /dev/null
-            run_command "📦  Packaging compile-time traces" \
-                ci/util/artifacts/upload_packed.sh "zz_traces-${JOB_ID:?}" 'build/.*\.json\.zst'
-            popd > /dev/null
+            upload_traces
         fi
     else
       sccache -s || :

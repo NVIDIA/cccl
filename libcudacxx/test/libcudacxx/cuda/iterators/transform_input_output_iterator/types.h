@@ -39,7 +39,7 @@ struct PlusOneMayThrow
   }
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 struct PlusOneHost
 {
   constexpr PlusOneHost() noexcept {}
@@ -48,7 +48,7 @@ struct PlusOneHost
     return x + 1;
   }
 };
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 struct PlusOneDevice

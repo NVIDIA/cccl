@@ -550,8 +550,8 @@ public:
   __sketch_bytes(::cuda::experimental::cuco::__sketch_size_kb_t __sketch_size_kb) noexcept
   {
     // minimum precision is 4 or 64 bytes
-    return ::cuda::std::max(static_cast<::cuda::std::size_t>(sizeof(__register_type) * (1ull << 4)),
-                            ::cuda::std::bit_floor(static_cast<::cuda::std::size_t>(__sketch_size_kb * 1024)));
+    return (::cuda::std::max) (static_cast<::cuda::std::size_t>(sizeof(__register_type) * (1ull << 4)),
+                               ::cuda::std::bit_floor(static_cast<::cuda::std::size_t>(__sketch_size_kb * 1024)));
   }
 
   //! @brief Gets the number of bytes required for the sketch storage.
@@ -569,7 +569,7 @@ public:
       static_cast<::cuda::std::int32_t>(::cuda::std::ceil(2.0 * ::cuda::std::log2(1.106 / __standard_deviation)));
 
     //  minimum precision is 4 or 64 bytes
-    const auto __precision_ = ::cuda::std::max(::cuda::std::int32_t{4}, __precision_from_sd);
+    const auto __precision_ = (::cuda::std::max) (::cuda::std::int32_t{4}, __precision_from_sd);
 
     // inverse of this function (omitting the minimum precision constraint) is
     // standard_deviation = 1.106 / exp((__precision_ * log(2.0)) / 2.0)

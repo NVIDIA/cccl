@@ -92,7 +92,7 @@ TEST_HOST_DEVICE_FUNC void test()
 #endif // _CCCL_HAS_WCHAR_T()
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class CharT>
 __global__ void test_host_device_abi_compatiblity_kernel(cuda::std::__fmt_parsed_spec<CharT> value)
 {
@@ -121,7 +121,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity<wchar_t>();
 #  endif // _CCCL_HAS_WCHAR_T()
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

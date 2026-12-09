@@ -388,10 +388,11 @@ it: the result of ``sqrt`` is then scaled back by ``2^-k``, that of ``rsqrt`` by
 ``high`` types (``fp32mp2_high``, ``fp64mp2_high``) ``sqrt`` and ``rsqrt`` are a different kernel,
 which adds the second-order term of its Newton step:
 for ``fp32mp2`` within ``1.3u²`` and ``2.9u²``, ``4.2u²`` for ``rsqrt`` on the device, against
-``2.5u²`` and ``8u²``, ``13u²`` on the device. It takes the same arguments, returns the same
-values for the special ones, and costs about 12% (``sqrt``) and 5% (``rsqrt``) of the throughput
-of the short kernel on a GPU; a branch that returned the IEEE 754 values would cost another 10 to
-15%.
+``2.5u²`` and ``4.7u²``, ``5.9u²`` on the device; for ``fp64mp2`` ``sqrt`` is within ``0.5u²`` on
+the host and ``1.9u²`` on the device. It takes the same arguments, returns the same
+values for the special ones, and costs about 13% (``sqrt``) and 18% (``rsqrt``) of the throughput
+of the short kernel on a GPU for ``fp32mp2``, and about 33% and 21% for ``fp64mp2``; a branch
+that returned the IEEE 754 values would cost another 10 to 15%.
 The math functions below return the C99 Annex F
 values for infinities, NaN and arguments outside their domain, except for the sign of a zero
 result, covered next.
@@ -411,9 +412,9 @@ below ``+0``. For ``fp32mp2`` they also include ``sin``,
 unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
 and ``atan(-0)`` are ``-0``, and ``atan2`` reads the sign bit of a zero ``y``), ``sinpi`` at a
 nonzero integer, whose zero has the sign of the argument, and ``cospi``, which is ``+0`` at every
-half-integer. For ``fp64mp2``,
-``sin(-0)`` and ``atan(-0)`` return ``+0`` where C99 Annex F has ``-0``, and ``atan2`` reads a zero
-argument as ``+0``, so ``atan2(-0, -1)`` is ``+pi``. ``signbit`` reports the high limb. Code that
+half-integer. ``fp64mp2`` does the same for the functions it shares kernels with: ``sin``,
+``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``asin``, ``atan`` and ``atan2``.
+``signbit`` reports the high limb. Code that
 distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
 arithmetic.
 
@@ -447,7 +448,8 @@ hardware where FP64 is rationed:
   ``10^6`` u² for the float pairs closest to a multiple near ``2^19``). ``sin``, ``cos``, ``tan``,
   ``sincos``, ``sinpi``, ``cospi`` and ``sincospi`` evaluate a longer kernel in ``fp32mp2_high``,
   whose largest error for the sine and the cosine is about a quarter below that of the shorter
-  kernel of the other levels. ``asin``, ``acos``, ``atan`` and ``atan2`` have two kernels: a
+  kernel of the other levels, and a third for ``sinpi`` and ``cospi``, whose shorter kernels are
+  polynomials in the fraction of ``x`` itself and never multiply it by pi. ``asin``, ``acos``, ``atan`` and ``atan2`` have two kernels: a
   table-driven one in ``fp32mp2_low`` and the default level, and polynomial ones in
   ``fp32mp2_high``, 1 to 1.5 bits more accurate for two to three times the instructions; the
   special values are the same at every level
@@ -514,8 +516,12 @@ dedicated implementation evaluate in ``double`` and split into the pair, and bin
 carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
-can express. Those functions need a binary128 backend to be evaluated in, and whether one is
-active is decided per compilation pass rather than by an option:
+can express. The exponentials, logarithms and trigonometric functions listed in the table have
+double-double implementations of their own: the kernels of ``fp32mp2`` with ``double`` limbs,
+measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
+alike, for results whose two limbs are normal numbers. The other functions
+need a binary128 backend to be evaluated in, and whether one is active is decided per
+compilation pass rather than by an option:
 
 .. list-table::
    :widths: 34 22 22 22
@@ -531,17 +537,18 @@ active is decided per compilation pass rather than by an option:
      - exact
      - exact
 
-   * - Transcendentals with a binary128 backend
+   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``,
+       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+     - float-float
+     - double-double
+     - double-double
+
+   * - Other transcendentals with a binary128 backend
      - float-float
      - binary128
      - binary64
 
    * - ``erf``, ``erfc``, ``normcdf``
-     - float-float
-     - binary64
-     - binary64
-
-   * - ``atan2``, on the device
      - float-float
      - binary64
      - binary64

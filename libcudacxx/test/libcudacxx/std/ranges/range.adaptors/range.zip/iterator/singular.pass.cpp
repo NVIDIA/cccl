@@ -49,7 +49,7 @@ struct ThrowOnIncrementIterator
 
   // nvrtc complains that = default is a host function. But if we add TEST_FUNC then nvcc will
   // complain that it ignores TEST_FUNC because it's = default
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   friend bool operator==(ThrowOnIncrementIterator const&, ThrowOnIncrementIterator const&) = default;
 #else // ^^^ C++20 && !nvrtc ^^^ / vvv C++17 || nvrtc vvv
   TEST_FUNC friend bool operator==(ThrowOnIncrementIterator const&, ThrowOnIncrementIterator const&);
