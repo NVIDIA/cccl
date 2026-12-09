@@ -80,7 +80,7 @@ class group_view;
 template <class _Fn>
 class binary_partition;
 
-template <::cuda::std::size_t _StaticUnitCount>
+template <::cuda::std::size_t _StaticUnitCount, bool _KeepPartial = false>
 class group_by;
 
 template <class _RangeView>
@@ -125,8 +125,8 @@ template <class _Tp>
 inline constexpr bool __is_group_mapping_v = false;
 template <class _Fn>
 inline constexpr bool __is_group_mapping_v<binary_partition<_Fn>> = true;
-template <::cuda::std::size_t _StaticUnitCount>
-inline constexpr bool __is_group_mapping_v<group_by<_StaticUnitCount>> = true;
+template <::cuda::std::size_t _StaticUnitCount, bool _KeepPartial>
+inline constexpr bool __is_group_mapping_v<group_by<_StaticUnitCount, _KeepPartial>> = true;
 template <class _RangeView>
 inline constexpr bool __is_group_mapping_v<group_as<_RangeView>> = true;
 template <>
@@ -140,6 +140,7 @@ inline constexpr bool __is_group_mapping_v<take<_StaticUnitCount>> = true;
 
 struct by_group_rank_t;
 struct by_unit_count_t;
+struct keep_partial_t;
 struct non_exhaustive_t;
 struct parent_group_t;
 struct __private_tag;

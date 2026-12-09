@@ -279,11 +279,74 @@ __device__ void test_group_by_non_exhaustive(Config config)
   }
 }
 
+template <unsigned N, class Config, class Width>
+__device__ void test_keep_partial(Config config, Width width)
+{
+  const cudax::coop::this_warp parent{config};
+  const ThreadsInWarpMappingResult prev;
+  const cudax::coop::group_by mapping{width, cudax::coop::keep_partial};
+  const auto result          = mapping.map(cuda::gpu_thread, parent, prev);
+  const auto optional_result = mapping.map(cudax::coop::non_exhaustive, cuda::gpu_thread, parent, prev);
+  using Result               = decltype(result);
+  static_assert(Result::is_always_exhaustive());
+  static_assert(Result::is_always_contiguous());
+  const unsigned lane  = cuda::gpu_thread.rank_as<unsigned>(cuda::warp);
+  const unsigned first = lane / N * N;
+  const unsigned count = (32 - first < N) ? 32 - first : N;
+  const unsigned mask  = (~0u >> (32 - count)) << first;
+  CHECK(result.is_valid());
+  CHECK(result.group_count() == 32 / N + (32 % N != 0));
+  CHECK(result.group_rank() == lane / N);
+  CHECK(result.unit_count() == count);
+  CHECK(result.unit_rank() == lane % N);
+  CHECK(result.lane_mask() == cuda::device::lane_mask{mask});
+  CHECK(optional_result.is_valid());
+  CHECK(optional_result.unit_count() == count);
+  CHECK(optional_result.lane_mask() == result.lane_mask());
+  if constexpr (cuda::std::is_same_v<Width, decltype(cuda::std::cw<N>)>
+                || cuda::std::is_same_v<Width, cuda::std::remove_cv_t<decltype(cuda::std::cw<N>)>>)
+  {
+    static_assert(Result::static_group_count() == 32 / N + (32 % N != 0));
+    static_assert(Result::static_unit_count(Result::static_group_count() - 1) == (32 % N != 0 ? 32 % N : N));
+  }
+}
+
+struct PartialBlockKernel
+{
+  template <class Config, class Width>
+  __device__ void operator()(const Config& config, Width width)
+  {
+    const cudax::coop::this_block block{config};
+    const cudax::coop::generic_group group{
+      cuda::gpu_thread,
+      block,
+      cudax::coop::group_by{width, cudax::coop::keep_partial},
+      cudax::coop::lane_synchronizer{}};
+    const auto rank  = cuda::gpu_thread.rank_as<unsigned>(block);
+    const auto count = cuda::gpu_thread.count_as<unsigned>(block);
+    const auto first = rank / 32 * 32;
+    const auto size  = count - first < 32 ? count - first : 32;
+    CHECK(group.count(block) == count / 32 + (count % 32 != 0));
+    CHECK(group.rank(block) == rank / 32);
+    CHECK(cuda::gpu_thread.count(group) == size);
+    CHECK(cuda::gpu_thread.rank(group) == rank % 32);
+    CHECK(group.__mapping_result().lane_mask() == cuda::device::lane_mask{~0u >> (32 - size)});
+    group.sync();
+  }
+};
+
 struct TestKernel
 {
   template <class Config>
   __device__ void operator()(const Config& config)
   {
+    test_keep_partial<1>(config, cuda::std::cw<1u>);
+    test_keep_partial<3>(config, cuda::std::cw<3u>);
+    test_keep_partial<7>(config, 7u);
+    test_keep_partial<32>(config, cuda::std::cw<32u>);
+    test_keep_partial<64>(config, cuda::std::cw<64u>);
+    test_keep_partial<64>(config, 64u);
+
     test_group_by<1>(config);
     test_group_by<2>(config);
     test_group_by<4>(config);
@@ -317,5 +380,19 @@ C2H_TEST("Group-by mapping", "[group]")
     cuda::launch(stream, config, TestKernel{});
   }
 
+  stream.sync();
+}
+
+C2H_TEST("Group-by mapping keeps a partial final tile", "[group]")
+{
+  const cuda::stream stream{cuda::devices[0]};
+  const auto static_config = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<76>());
+  cuda::launch(stream, static_config, PartialBlockKernel{}, cuda::std::cw<32>);
+  cuda::launch(stream, static_config, PartialBlockKernel{}, 32u);
+  const auto dynamic_config = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims(dim3{76, 1, 1}));
+  cuda::launch(stream, dynamic_config, PartialBlockKernel{}, cuda::std::cw<32>);
+  cuda::launch(stream, dynamic_config, PartialBlockKernel{}, 32u);
+  const auto small_config = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<12>());
+  cuda::launch(stream, small_config, PartialBlockKernel{}, cuda::std::cw<32>);
   stream.sync();
 }
