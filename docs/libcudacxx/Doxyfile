@@ -64,12 +64,13 @@ SEARCH_INCLUDES        = YES
 SKIP_FUNCTION_MACROS   = YES
 
 # Predefined macros for libcudacxx
+# Use a high PTX ISA value so Doxygen includes APIs guarded by a minimum ISA version.
 PREDEFINED = \
     "__device__=" \
     "__host__=" \
     "__global__=" \
     "__forceinline__=" \
-    "__cccl_ptx_isa=950" \
+    "__cccl_ptx_isa=9999" \
     "__declspec(x)=" \
     "__align__(x)=" \
     "_CCCL_DOXYGEN_INVOKED" \
