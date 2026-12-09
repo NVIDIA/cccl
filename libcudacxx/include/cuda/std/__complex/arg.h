@@ -34,23 +34,23 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // arg
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline _Tp arg(const complex<_Tp>& __c)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline _Tp arg(const complex<_Tp>& __c) noexcept
 {
   return ::cuda::std::atan2(__c.imag(), __c.real());
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float arg(float __re)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline float arg(float __re) noexcept
 {
   return ::cuda::std::atan2f(0.F, __re);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double arg(double __re)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline double arg(double __re) noexcept
 {
   return ::cuda::std::atan2(0.0, __re);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double arg(long double __re)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double arg(long double __re) noexcept
 {
   return ::cuda::std::atan2l(0.L, __re);
 }
@@ -59,7 +59,7 @@ template <class _Tp>
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp arg(_Tp __re)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp arg(_Tp __re) noexcept
 {
   return ::cuda::std::atan2(::cuda::std::__nvfp16_from_float<_Tp>(0.0f), __re);
 }
@@ -67,7 +67,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_integral_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double arg(_Tp __re)
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline double arg(_Tp __re) noexcept
 {
   // integrals need to be promoted to double
   return ::cuda::std::arg(static_cast<double>(__re));

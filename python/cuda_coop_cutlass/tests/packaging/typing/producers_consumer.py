@@ -9,11 +9,10 @@ from __future__ import annotations
 from typing import Generic, TypeVar
 
 import numpy as np
-from cutlass import Int32, Numeric
+from cutlass import Int32, Numeric, cute
 from typing_extensions import assert_type
 
 import cuda.coop.cutlass as coop
-from cuda.coop.cutlass._thread_data import CutlassTensorSSASample
 
 _ItemT = TypeVar("_ItemT")
 
@@ -122,8 +121,8 @@ def check_producers() -> None:
     metadata: coop.ThreadDataTensorMetadata = Metadata()
     payload = coop.ThreadData.load(combined)
     assert_type(payload, coop.ThreadData[Int32])
-    assert_type(payload.to_tensor_ssa(like=combined), CutlassTensorSSASample)
+    assert_type(payload.to_tensor_ssa(like=combined), cute.TensorSSA)
     assert_type(
         payload.to_tensor_ssa(like=metadata, dtype=Int32, shape=(2,)),
-        CutlassTensorSSASample,
+        cute.TensorSSA,
     )

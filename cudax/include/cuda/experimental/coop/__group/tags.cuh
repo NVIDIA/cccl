@@ -25,6 +25,13 @@
 
 namespace cuda::experimental::coop
 {
+struct _CCCL_TYPE_VISIBILITY_DEFAULT aligned_t
+{
+  _CCCL_HIDE_FROM_ABI explicit aligned_t() = default;
+};
+
+_CCCL_GLOBAL_CONSTANT aligned_t aligned{};
+
 struct _CCCL_TYPE_VISIBILITY_DEFAULT by_group_rank_t
 {
   _CCCL_HIDE_FROM_ABI explicit by_group_rank_t() = default;
