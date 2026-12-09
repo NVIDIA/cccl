@@ -71,7 +71,7 @@ struct TripleChevronFactory
     THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron inner;
 
     template <class K, class... Args>
-    CUB_RUNTIME_FUNCTION ::cudaError_t doit(K kernel, Args const&... args) const
+    [[nodiscard]] CUB_RUNTIME_FUNCTION ::cudaError_t doit(K kernel, Args const&... args) const
     {
       if (const auto error = CubDebug(check_streams_device_is_current(inner.stream)))
       {
@@ -81,7 +81,7 @@ struct TripleChevronFactory
     }
   };
 
-  CUB_RUNTIME_FUNCTION launcher operator()(
+  [[nodiscard]] CUB_RUNTIME_FUNCTION launcher operator()(
     dim3 grid,
     dim3 block,
     ::cuda::std::size_t shared_mem,

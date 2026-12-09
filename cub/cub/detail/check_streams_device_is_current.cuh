@@ -42,30 +42,31 @@ namespace detail
 //! `CCCL_DISABLE_STREAM_DEVICE_CHECK`. Otherwise, this function returns `cudaSuccess`. The default streams always
 //! follow the current device and are accepted. Streams that are capturing a graph are not checked, because their
 //! device cannot be queried.
-_CCCL_API inline cudaError_t check_streams_device_is_current([[maybe_unused]] cudaStream_t stream) noexcept
+[[nodiscard]] _CCCL_API inline ::cudaError_t
+check_streams_device_is_current([[maybe_unused]] ::cudaStream_t stream) noexcept
 {
 #  if defined(CCCL_ENABLE_ASSERTIONS) && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
   NV_IF_TARGET(NV_IS_HOST, ({
                  // The default streams always follow the current device.
                  if (stream == nullptr || stream == cudaStreamLegacy || stream == cudaStreamPerThread)
                  {
-                   return cudaSuccess;
+                   return ::cudaSuccess;
                  }
 
                  // Querying the device of a stream is not permitted, and invalidates the graph, while the stream is
                  // capturing.
-                 cudaStreamCaptureStatus capture_status{};
-                 if (const auto error = CubDebug(cudaStreamIsCapturing(stream, &capture_status)))
+                 ::cudaStreamCaptureStatus capture_status{};
+                 if (const auto error = CubDebug(::cudaStreamIsCapturing(stream, &capture_status)))
                  {
                    return error;
                  }
-                 if (capture_status != cudaStreamCaptureStatusNone)
+                 if (capture_status != ::cudaStreamCaptureStatusNone)
                  {
-                   return cudaSuccess;
+                   return ::cudaSuccess;
                  }
 
                  int current_device = -1;
-                 if (const auto error = CubDebug(cudaGetDevice(&current_device)))
+                 if (const auto error = CubDebug(::cudaGetDevice(&current_device)))
                  {
                    return error;
                  }
@@ -78,7 +79,7 @@ _CCCL_API inline cudaError_t check_streams_device_is_current([[maybe_unused]] cu
                  }
                  _CCCL_CATCH (const ::cuda::cuda_error& e)
                  {
-                   return CubDebug(static_cast<cudaError_t>(e.status()));
+                   return CubDebug(static_cast<::cudaError_t>(e.status()));
                  }
 
                  // Many users ignore CUB's return codes, so hard assert to make sure that they notice.
@@ -88,12 +89,12 @@ _CCCL_API inline cudaError_t check_streams_device_is_current([[maybe_unused]] cu
                    "suppress this assertion.");
                  if (stream_device != current_device)
                  {
-                   return cudaErrorInvalidDevice;
+                   return ::cudaErrorInvalidDevice;
                  }
                }))
 #  endif // defined(CCCL_ENABLE_ASSERTIONS) && !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
 
-  return cudaSuccess;
+  return ::cudaSuccess;
 }
 } // namespace detail
 
