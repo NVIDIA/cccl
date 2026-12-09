@@ -513,8 +513,18 @@ class CXXCompiler(object):
             return self.hasCompileFlag(flag)
         flags = ["-Werror", flag]
         old_use_warnings = self.use_warnings
+        old_source_lang = self.source_lang
         self.useWarnings(False)
+        if self.type == "clang":
+            # Probe as C++. In CUDA mode, clang can reject the input for unrelated reasons, e.g. a CUDA version it does
+            # not support, before it diagnoses an unknown warning option, and the flag would wrongly be reported as
+            # supported.
+            self.source_lang = "c++"
+            # CUDA-only driver arguments such as --cuda-gpu-arch are unused when compiling C++. With -Werror, the driver
+            # rejects them before the frontend can diagnose the unknown warning option.
+            flags += ["-Wno-unused-command-line-argument"]
         cmd = self.compileCmd("-", os.devnull, flags)
+        self.source_lang = old_source_lang
         self.useWarnings(old_use_warnings)
         # Remove '-v' because it will cause the command line invocation
         # to be printed as part of the error output.
