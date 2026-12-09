@@ -26,6 +26,7 @@ from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
 import cuda.coop.cutlass as coop
 from cuda.coop.cutlass._compiler import _bundle, _cache
 from tests.runtime.test_topk import _run
+from tests.runtime.test_warp_topk import _run_warp_selection
 from tests.runtime_support import device_array
 from tests.support.paths import TESTS_ROOT
 
@@ -92,6 +93,26 @@ def test_invalid_runtime_counts_trap(name, value):
 
     args = {"k": 17, "valid_items": 91}
     args[name] = value
+    _assert_device_trap(_run, **args)
+
+
+@pytest.mark.parametrize("k", (17, 1 << 32))
+def test_warp_runtime_k_exceeds_max_k(k):
+    # 17 exceeds max_k while fitting the 64-item tile. 2**32 narrows to 0.
+    # Limiting k to the one valid item before checking it would hide both.
+    _assert_device_trap(
+        _run_warp_selection,
+        width=16,
+        items=4,
+        mode="max",
+        pairs=True,
+        max_k=16,
+        partial=True,
+        controls=[(k, 1)],
+    )
+
+
+def _assert_device_trap(run, **kwargs):
     script = (
         "import sys, types\n"
         f"sys.path[:] = {sys.path!r}\n"
@@ -100,8 +121,8 @@ def test_invalid_runtime_counts_trap(name, value):
         "sys.modules['tests'] = tests\n"
         "import cuda.coop.cutlass as coop\n"
         f"assert coop.__file__ == {coop.__file__!r}\n"
-        "from tests.runtime.test_topk import _run\n"
-        f"_run(k={args['k']}, valid_items={args['valid_items']})\n"
+        f"from {run.__module__} import {run.__name__}\n"
+        f"{run.__name__}(**{kwargs!r})\n"
         "raise AssertionError('invalid count did not trap')\n"
     )
     completed = subprocess.run(

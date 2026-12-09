@@ -74,3 +74,11 @@ def check_cutlass_topk_surface() -> None:
         ),
         tuple[coop.ThreadData[Any], coop.ThreadData[Any]],
     )
+    warp = coop.this_warp()
+    assert_type(
+        coop.topk_min_keys(warp, keys, k=3), coop.ThreadData[np.float32]
+    )
+    assert_type(
+        coop.topk_max_pairs(warp.group_by(16), keys, values, k=7, max_k=16),
+        tuple[coop.ThreadData[np.float32], coop.ThreadData[Int16]],
+    )
