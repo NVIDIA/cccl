@@ -5,6 +5,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
+#include <thrust/system/cpp/memory.h>
 #include <thrust/uninitialized_copy.h>
 
 #include <cuda/std/utility>
@@ -287,4 +288,13 @@ TEST_CASE("TestUninitializedCopySinglePassInput", "[uninitialized_copy]")
   REQUIRE(end_n == storage_n.end());
   REQUIRE(storage_n.begin()[0].value == 11);
   REQUIRE(storage_n.begin()[2].value == 31);
+
+  // a thrust::pointer output yields proxy references
+  std::istringstream in_ptr("10 20 30");
+  UninitializedStorage<T, 3> storage_ptr;
+  thrust::cpp::pointer<T> end_ptr = thrust::uninitialized_copy(
+    std::istream_iterator<int>(in_ptr), std::istream_iterator<int>(), thrust::cpp::pointer<T>(storage_ptr.begin()));
+  REQUIRE(end_ptr.get() == storage_ptr.end());
+  REQUIRE(storage_ptr.begin()[0].value == 11);
+  REQUIRE(storage_ptr.begin()[2].value == 31);
 }

@@ -80,7 +80,8 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
     // a single pass input range cannot be measured first and traversed again, so construct while traversing it once
     for (; first != last; ++first, (void) ++result)
     {
-      f(*thrust::make_zip_iterator(first, result));
+      // unwrap proxy references, like thrust::for_each does for the forward path
+      f(thrust::raw_reference_cast(*thrust::make_zip_iterator(first, result)));
     }
     return result;
   }
