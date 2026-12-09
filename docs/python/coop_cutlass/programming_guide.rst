@@ -203,7 +203,7 @@ visualization pages draw what the primitives do:
        :func:`~cuda.coop.cutlass.topk_max_keys`,
        :func:`~cuda.coop.cutlass.topk_min_pairs`,
        :func:`~cuda.coop.cutlass.topk_max_pairs`
-     - Selects the smallest or largest keys of a block's tile.
+     - Selects the smallest or largest keys of a block, warp or group of lanes.
      - :doc:`TopK <visualizations/topk>`
    * - :ref:`Neighbor comparisons <coop-cutlass-neighbors>`
      - :func:`~cuda.coop.cutlass.adjacent_difference`,

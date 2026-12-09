@@ -2,11 +2,24 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""A top-k call selects the smallest or largest keys of a block's tile.
+"""A top-k call selects the smallest or largest keys of a group's tile.
 
-``k`` is the number of keys to select from the :term:`tile`. The call
-returns them in the first positions of the result, starting with thread 0,
-in no defined order. The inputs keep their values.
+.. list-table::
+   :header-rows: 1
+   :widths: 35 30 35
+
+   * - Group
+     - Layout
+     - Order of selected keys
+   * - Block
+     - :term:`Blocked <blocked>`
+     - Unspecified
+   * - Warp or group of lanes
+     - :term:`Striped <striped>`
+     - Ascending for min, descending for max
+
+Each group selects independently. The winners occupy the first positions
+of its result. The inputs keep their values. The figure shows a block.
 
 .. figure:: visualizations/topk.svg
    :alt: Eight threads hold two keys each, with a tile position from 0 to
@@ -43,8 +56,7 @@ return:
      - ``topk_max_pairs``
 
 ``topk_min_pairs`` and ``topk_max_pairs`` take a second payload with one
-value for each key. All four run on ``this_block()``, and each block of a
-launch selects from its own tile. They take these controls:
+value for each key. The four functions take these controls:
 
 .. list-table::
    :header-rows: 1
@@ -53,14 +65,16 @@ launch selects from its own tile. They take these controls:
    * - Control
      - What it does
    * - ``k``
-     - Sets the number of keys to select, from zero to the whole tile.
+     - Sets the number of keys to select.
+   * - ``max_k``
+     - Bounds ``k`` for a warp or a group of lanes at compile time.
    * - ``valid_items``
      - Selects from the first ``valid_items`` positions of the tile only.
    * - ``temp_storage``
-     - Puts the call's scratch in a :ref:`TempStorage <coop-temp-storage>`.
+     - Puts a block call's scratch in a :ref:`TempStorage <coop-temp-storage>`.
 
 The number of keys selected is ``k``, or ``valid_items`` when that is
-smaller. Sorting the selected keys with block merge sort requires a
+smaller. To sort a block's result, use block merge sort. It requires a
 power-of-two thread count, such as ``block=64``. Pass the result of
 ``topk_min_keys`` or ``topk_max_keys`` to
 :func:`~cuda.coop.cutlass.merge_sort_keys` with ``valid_items`` set to that
@@ -79,16 +93,29 @@ in ascending order:
     :start-after: # cutlass-topk-sorted-example-begin
     :end-before: # cutlass-topk-sorted-example-end
     :dedent: 4
+
+This kernel selects the largest 16 of 64 key/value pairs for each group
+of 16 lanes. Each lane reads four striped items and writes one winner.
+
+`Full example and test on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_topk_documentation.py>`__
+
+.. literalinclude::
+    ../../../python/cuda_coop_cutlass/tests/runtime/test_topk_documentation.py
+    :language: python
+    :start-after: # cutlass-warp-topk-example-begin
+    :end-before: # cutlass-warp-topk-example-end
+    :dedent: 4
 """
 
 # Implementation notes.
 #
-# Adapt payload inputs for block TopK selection.
+# Adapt payload inputs for TopK selection.
 #
 # ``_as_payload`` passes ThreadData through and converts CuTe register
 # tensors and TensorSSA values. Selection never writes its inputs and returns
 # new ThreadData. Keys and values keep independent
-# element types and need matching extents. The selected prefix is unsorted.
+# element types and need matching extents.
 #
 # A runtime k or valid_items is widened to 64 bits and compared with the tile
 # size before it is narrowed to CUB's int count, so a count such as 2**32
@@ -107,8 +134,9 @@ from ._thread_data import (
     _as_payload,
 )
 from ._typing import (
-    BlockGroup,
+    MemoryGroup,
     NumericScalar,
+    TraceInteger,
     _RegisterPayload,
 )
 from ._validation import _validate_temp_storage
@@ -118,11 +146,13 @@ _ValueT = TypeVar("_ValueT", bound=NumericScalar)
 _KeyT = TypeVar("_KeyT", bound=NumericScalar)
 
 
-def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
-    """Validate the block and adapt each input before lowering.
+def _topk(
+    group, keys, values, *, selection, k, max_k, valid_items, temp_storage
+):
+    """Validate the group and adapt each input before lowering.
 
     Check explicit scratch type and matching pair extents here. The shared
-    planner checks one-dimensional launch shape and static counts; the
+    planner checks launch shape and static counts; the
     provider resolves numeric dtypes and emits the checked C++ call.
     """
 
@@ -131,11 +161,14 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
         raise TypeError(
             f"cuda.coop.cutlass.{primitive} group must be a ThreadGroup"
         )
-    if group.kind != "block":
+    if group.kind not in {"block", "warp", "threads_within_warp"}:
         raise NotImplementedError(
-            "TopK supports only complete this_block() groups"
+            "TopK requires this_block(), this_warp(), or "
+            "this_warp().group_by(n)"
         )
     if temp_storage is not None:
+        if group.kind != "block":
+            raise ValueError("TopK temp_storage applies only to block groups")
         _validate_temp_storage(primitive, temp_storage)
     keys = _as_payload(keys, primitive=primitive, name="keys")
     if values is not None:
@@ -155,34 +188,37 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
         values=values,
         selection=selection,
         k=k,
+        max_k=max_k,
         valid_items=valid_items,
         temp_storage=temp_storage,
     )
 
 
 def topk_min_keys(
-    group: BlockGroup,
+    group: MemoryGroup,
     keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
+    max_k: TraceInteger | None = None,
     valid_items: IntegralScalar | None = None,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData:
-    """Select the smallest keys of a block's tile.
+    """Select the smallest keys of a group's tile.
 
     Parameters
     ----------
     group : ThreadGroup
-        ``this_block()``. The block is one-dimensional, with y and z sizes
-        of 1, as in ``launch(grid=1, block=64)``. Every thread of the block
-        makes the call, including a thread whose keys are all at or past
-        ``valid_items``.
+        ``this_block()`` for a one-dimensional block, ``this_warp()`` for
+        a warp, or ``this_warp().group_by(n)`` for each group of ``n``
+        neighboring lanes. Every thread of the group makes the call,
+        including threads whose keys are all at or past ``valid_items``.
     keys : ThreadData, CuTe register tensor or TensorSSA
-        This thread's keys. The tile is in :term:`blocked` order: item ``i``
-        of the thread with rank ``t`` is at position
-        ``t * items_per_thread + i``. A key has one of the ten element types
-        listed under :ref:`ThreadData <coop-thread-data>`.
+        This thread's keys. In a block, item ``i`` of rank ``t`` is at
+        position ``t * items_per_thread + i`` in the tile. In a warp or
+        group of lanes, it is at position ``i * group_width + t``, where
+        both width and rank refer to that group. A key has one of the ten
+        element types listed under :ref:`ThreadData <coop-thread-data>`.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
         result is a ``ThreadData`` that ``to_register_tensor`` or
@@ -191,66 +227,66 @@ def topk_min_keys(
         ``items_per_thread=1``. A scalar such as ``keys[0]`` is rejected
         when the kernel is compiled.
     k : int or CuTe integer
-        The number of keys to select across the block, from 0 to ``N``,
-        where ``N`` is the block size times the item count. Zero selects
-        nothing. Every thread of the block passes the same count, and the
-        package checks only that each thread's count is in range.
+        The number of keys to select across the group, from zero to the
+        tile size (group size times items per thread). For a warp call
+        with explicit ``max_k``, the upper limit is ``max_k``. Zero selects
+        nothing. Every thread of the group passes the same count.
 
         A Python or NumPy integer is fixed when the kernel is compiled, and
         one out of range is rejected then. A CuTe integer, such as a kernel
         argument declared ``cutlass.Int32``, is read while the kernel runs,
         and one out of range traps on the device. Its type is ``Int8`` to
         ``Int64`` or ``Uint8`` to ``Uint32``.
+    max_k : int, optional
+        The largest ``k`` this warp call can select. It is fixed when the
+        kernel is compiled and must be a positive multiple of the group
+        width, up to the tile size. A smaller bound reduces the work for
+        a runtime ``k``. With a constant ``k``, the default is the smallest
+        positive multiple of the group width that covers ``k``. With a
+        runtime ``k``, the default is the tile size. Block calls omit
+        ``max_k``.
     valid_items : int or CuTe integer, optional
-        The number of keys that take part: those at the first
-        ``valid_items`` positions of the tile. The count runs across the
-        block, so with four items per thread ``valid_items=6`` covers
-        thread 0 and the first two items of thread 1. When ``k`` is at
-        least ``valid_items``, every one of those keys is selected. The
-        default, ``None``, is the whole tile.
+        The number of keys that take part, from zero to the whole tile.
+        The first ``valid_items`` positions follow the group's layout.
+        When ``k`` is at least ``valid_items``, every valid key is selected.
+        The default, ``None``, is the whole tile.
 
-        The count takes the same forms and range as ``k``, and a count out
-        of range is handled the same way. Every thread of the block passes
-        the same ``valid_items``. One of the two counts can be a Python
-        value while the other is a CuTe value.
+        As with ``k``, the count can be a Python, NumPy or CuTe integer.
+        Every thread of the group passes the same ``valid_items``.
     temp_storage : TempStorage, optional
-        Every call needs scratch. Leave this out and the compiler provides
+        Block calls use scratch. Leave this out and the compiler provides
         the scratch and a barrier after the call. Pass a
         :ref:`TempStorage <coop-temp-storage>` to share the bytes with
         other calls. A barrier then follows the call only if the
-        ``TempStorage`` was created with ``auto_sync=True``.
+        ``TempStorage`` was created with ``auto_sync=True``. Warp calls
+        operate in registers and omit this argument.
 
     Returns
     -------
     cuda.coop.cutlass.ThreadData
         A new payload with the element type, item count and alignment of
-        ``keys``, which keeps its values. Across the block, the selected
-        keys fill the first positions of the result in no defined order:
-        ``k`` positions, or ``valid_items`` when that is smaller. With
-        ``k=7``, four items per thread and ``valid_items`` left out, thread
-        0 holds four selected keys, thread 1 holds three and the other
-        threads hold none.
+        ``keys``, which keeps its values. Read only the first
+        ``min(k, valid_items)`` positions in the group's layout. The
+        other positions hold unspecified values.
 
-        The positions after the selected keys hold unspecified values, so
-        read the selected positions only. Pass the number of keys selected
-        as ``valid_items`` to the call that reads the result, such as
-        :func:`~cuda.coop.cutlass.store`,
-        :func:`~cuda.coop.cutlass.merge_sort_keys` or another top-k call.
-        A kernel that reads the items itself reads item ``i`` of the
-        thread with rank ``t`` only when ``t * items_per_thread + i`` is
-        below that number.
+        A block places the selected keys in its blocked prefix in no
+        defined order. For example, with seven winners and four items per
+        thread, thread 0 holds four winners and thread 1 holds three.
+
+        A warp places the keys in ascending order in its striped prefix.
+        With a group width of 16 and 20 winners, each lane holds one winner
+        in item 0, and lanes 0 through 3 hold a second in item 1.
 
     Notes
     -----
-    Several equal keys can compete for the last selected positions. The
-    call selects as many of them as there are positions left, and which
-    ones it selects is unspecified.
+    Equal keys may occur in any relative order. At a tied cutoff, which
+    of the equivalent keys are selected is unspecified. For a particular
+    input and warp configuration the result is deterministic.
 
-    With ``Float32`` or ``Float64`` keys, ``-0.0`` and ``+0.0`` rank as
-    equal, and a selected zero keeps its sign. NaN keys have no defined
-    rank.
-
-    The call runs CUB's internal block top-k, which has no public class.
+    Floating-point keys must be free of NaNs for warp selection. The
+    comparison must define a strict weak ordering. For block selection a
+    NaN has no defined rank. Positive and negative zero compare equal,
+    and a selected zero keeps its sign.
 
     Examples
     --------
@@ -274,21 +310,23 @@ def topk_min_keys(
         None,
         selection="min",
         k=k,
+        max_k=max_k,
         valid_items=valid_items,
         temp_storage=temp_storage,
     )
 
 
 def topk_max_keys(
-    group: BlockGroup,
+    group: MemoryGroup,
     keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
+    max_k: TraceInteger | None = None,
     valid_items: IntegralScalar | None = None,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData:
-    """Select the largest keys of a block's tile.
+    """Select the largest keys of a group's tile.
 
     The same as :func:`~cuda.coop.cutlass.topk_min_keys` with the largest
     keys selected. It takes the same parameters.
@@ -296,14 +334,9 @@ def topk_max_keys(
     Returns
     -------
     cuda.coop.cutlass.ThreadData
-        A new payload. Across the block, the selected keys fill the first
-        positions of the result in no defined order: ``k`` positions, or
-        ``valid_items`` when that is smaller. The positions after them hold
-        unspecified values. ``keys`` keeps its values.
-
-    Notes
-    -----
-    The call runs CUB's internal block top-k, which has no public class.
+        A new payload. A warp places the selected keys in descending
+        order in its striped prefix. A block places them in its blocked
+        prefix in no defined order. ``keys`` keeps its values.
 
     Examples
     --------
@@ -327,22 +360,24 @@ def topk_max_keys(
         None,
         selection="max",
         k=k,
+        max_k=max_k,
         valid_items=valid_items,
         temp_storage=temp_storage,
     )
 
 
 def topk_min_pairs(
-    group: BlockGroup,
+    group: MemoryGroup,
     keys: ThreadData[_KeyT] | _RegisterPayload,
     values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
+    max_k: TraceInteger | None = None,
     valid_items: IntegralScalar | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
-    """Select the smallest keys of a block's tile, each with its value.
+    """Select the smallest keys of a group's tile, each with its value.
 
     The same as :func:`~cuda.coop.cutlass.topk_min_keys` with a second
     payload, ``values``. The other parameters are described there.
@@ -371,10 +406,6 @@ def topk_min_pairs(
         keys hold unspecified values in both payloads. ``keys`` and
         ``values`` keep their values.
 
-    Notes
-    -----
-    The call runs CUB's internal block top-k, which has no public class.
-
     Examples
     --------
     ``select_pairs`` gives each key its position in the tile as its value
@@ -402,22 +433,24 @@ def topk_min_pairs(
         values,
         selection="min",
         k=k,
+        max_k=max_k,
         valid_items=valid_items,
         temp_storage=temp_storage,
     )
 
 
 def topk_max_pairs(
-    group: BlockGroup,
+    group: MemoryGroup,
     keys: ThreadData[_KeyT] | _RegisterPayload,
     values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
+    max_k: TraceInteger | None = None,
     valid_items: IntegralScalar | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
-    """Select the largest keys of a block's tile, each with its value.
+    """Select the largest keys of a group's tile, each with its value.
 
     The same as :func:`~cuda.coop.cutlass.topk_min_pairs` with the largest
     keys selected. It takes the same parameters.
@@ -429,10 +462,6 @@ def topk_max_pairs(
         is at the position of its key. The positions after the selected
         keys hold unspecified values in both payloads. ``keys`` and
         ``values`` keep their values.
-
-    Notes
-    -----
-    The call runs CUB's internal block top-k, which has no public class.
 
     Examples
     --------
@@ -458,6 +487,7 @@ def topk_max_pairs(
         values,
         selection="max",
         k=k,
+        max_k=max_k,
         valid_items=valid_items,
         temp_storage=temp_storage,
     )

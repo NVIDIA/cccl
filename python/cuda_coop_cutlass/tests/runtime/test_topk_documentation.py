@@ -244,3 +244,45 @@ def test_topk_pairs_then_merge_sort_pairs(items_per_thread):
     np.testing.assert_array_equal(values[indices[:7]], largest[:7])
     np.testing.assert_array_equal(largest[7:], -101)
     np.testing.assert_array_equal(indices[7:], -101)
+
+
+def test_warp_topk_striped_pairs_example():
+    # cutlass-warp-topk-example-begin
+    import cutlass
+    from cutlass import cute
+
+    import cuda.coop.cutlass as coop
+
+    @cute.kernel
+    def select_pages(scores: cute.Tensor, page_ids: cute.Tensor):
+        # Each group of 16 lanes owns a row of 64 scores.
+        thread, _, _ = cute.arch.thread_idx()
+        row, lane = thread // 16, thread % 16
+        keys = coop.ThreadData(4, dtype=cutlass.Uint64)
+        pages = coop.ThreadData(4, dtype=cutlass.Int32)
+        for item in cutlass.range_constexpr(4):
+            page = lane + 16 * item
+            keys[item] = cutlass.Uint64(scores[row, page])
+            pages[item] = page
+        _, winners = coop.topk_max_pairs(
+            coop.this_warp().group_by(16), keys, pages, k=16
+        )
+        # Each lane owns one winner. Lane zero holds the highest score.
+        page_ids[row, lane] = winners[0]
+
+    @cute.jit
+    def launch(scores: cute.Pointer, page_ids: cute.Pointer):
+        rows = cute.make_tensor(
+            scores, cute.make_layout((2, 64), stride=(64, 1))
+        )
+        ids = cute.make_tensor(
+            page_ids, cute.make_layout((2, 16), stride=(16, 1))
+        )
+        select_pages(rows, ids).launch(grid=1, block=32)
+
+    # cutlass-warp-topk-example-end
+    scores = (np.arange(128, dtype=np.uint64) * 11 % 131).reshape(2, 64)
+    ids = np.full((2, 16), -1, dtype=np.int32)
+    with device_array(scores) as src, device_array(ids) as out:
+        launch(src, out)
+    np.testing.assert_array_equal(ids, np.argsort(scores, axis=1)[:, :-17:-1])

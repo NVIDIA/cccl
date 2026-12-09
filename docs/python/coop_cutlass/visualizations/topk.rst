@@ -6,13 +6,16 @@
 TopK
 ====
 
-A top-k call selects the smallest or largest keys of a block's :term:`tile`
+A block top-k call selects the smallest or largest keys of its :term:`tile`
 and returns them in the first positions of the result, in no defined order.
 :func:`~cuda.coop.cutlass.topk_min_pairs` and
 :func:`~cuda.coop.cutlass.topk_max_pairs` also return the value that came
 with each selected key.
 
-The explorer covers all four functions. It draws one block of eight teaching
+For warp selection and its sorted, striped output, see
+:ref:`Top-k selection <coop-cutlass-topk>`.
+
+The explorer covers block selection. It draws one block of eight teaching
 threads with one, two or four items each. Change ``k`` and ``valid_items``
 to see which positions of the result hold a selected key. With
 ``Repeated keys`` or ``All keys equal``, several equal keys can compete for

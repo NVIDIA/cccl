@@ -175,6 +175,7 @@ if not TYPE_CHECKING and numpy is None:
     IntegerValue: TypeAlias = int | CompilerIntegerLike
     SignedIntegerScalar: TypeAlias = int | CompilerIntegerLike
     IntegralScalar: TypeAlias = SignedIntegerScalar
+    TraceInteger: TypeAlias = int
 else:
     NumericScalar: TypeAlias = (
         int
@@ -202,6 +203,7 @@ else:
     )
 
     IntegralScalar: TypeAlias = SignedIntegerScalar | numpy.unsignedinteger[Any]
+    TraceInteger: TypeAlias = int | numpy.integer[Any]
 
 ValidItems: TypeAlias = IntegerValue
 
