@@ -38,17 +38,26 @@ struct circle : shape
 struct square : shape
 {};
 
-// The element type is the arguments' common type, worked out from their pointer types.
+// The element type is the argument type that each argument's pointer converts to.
 static_assert(cuda::std::same_as<ref_t<refs_t<int&, int&>>, int&>);
 static_assert(cuda::std::same_as<ref_t<refs_t<int&, const int&>>, const int&>);
 static_assert(cuda::std::same_as<ref_t<refs_t<const int&, int&>>, const int&>);
 static_assert(cuda::std::same_as<ref_t<refs_t<circle&, shape&>>, shape&>);
 static_assert(cuda::std::same_as<ref_t<refs_t<shape&, const circle&>>, const shape&>);
 static_assert(cuda::std::same_as<ref_t<refs_t<circle&, circle&>>, circle&>);
+// The element type carries every qualifier of any argument, even when no argument has them all.
+static_assert(cuda::std::same_as<ref_t<refs_t<int&, volatile int&>>, volatile int&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<const int&, volatile int&>>, const volatile int&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<volatile circle&, shape&>>, volatile shape&>);
 
-// The common type is formed left to right: two unrelated derived types have none until their base comes first.
+// The base may come anywhere among unrelated derived types, which have no common type without it.
 static_assert(cuda::std::same_as<ref_t<refs_t<shape&, circle&, square&>>, shape&>);
-static_assert(!can_refs<circle&, square&, shape&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<circle&, shape&, square&>>, shape&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<circle&, square&, shape&>>, shape&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<circle&, square&, const shape&>>, const shape&>);
+static_assert(cuda::std::same_as<ref_t<refs_t<const circle&, square&, shape&>>, const shape&>);
+static_assert(!can_refs<circle&, square&>);
+static_assert(!can_refs<circle&, square&, circle&>);
 
 // Arguments with no common pointer type, rvalues, which would dangle, and no arguments at all are rejected.
 static_assert(can_refs<int&>);
@@ -130,6 +139,20 @@ __host__ __device__ constexpr bool test_refs()
       x.scale = 7;
     }
     if (s.scale != 7 || c.scale != 7 || q.scale != 7)
+    {
+      return false;
+    }
+  }
+  {
+    // Without a base among the arguments, casting one of them to the base gives the base.
+    circle c{};
+    square q{};
+    circle d{};
+    for (shape& x : refs(c, q, static_cast<shape&>(d)))
+    {
+      x.scale = 5;
+    }
+    if (c.scale != 5 || q.scale != 5 || d.scale != 5)
     {
       return false;
     }

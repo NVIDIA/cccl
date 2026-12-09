@@ -18,8 +18,10 @@ Include ``<cuda/experimental/ranges.cuh>`` to use ``cuda::experimental::refs``.
 device. Copies of the view refer to the same objects.
 
 ``T&`` is a reference that every argument binds to without conversion, such as ``Shape&`` for a ``Shape`` and classes
-derived from it, or ``const int&`` for an ``int`` and a ``const int``. The base must come before any two unrelated
-derived classes: ``refs(shape, circle, square)`` works, but ``refs(circle, square, shape)`` does not.
+derived from it, or ``const int&`` for an ``int`` and a ``const int``. ``T`` is the type of one of the arguments, in any
+position, with the ``const`` and ``volatile`` of any other: ``refs(circle, square, shape)`` views three ``Shape&``. To
+view derived classes as their base without passing a base, cast one argument: ``refs(static_cast<Shape&>(circle),
+square)``.
 
 Only lvalues are accepted, and they must outlive the view. A range argument is one element: ``refs(r)`` views ``r``
 itself, not its elements.
