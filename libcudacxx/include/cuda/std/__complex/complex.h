@@ -27,6 +27,7 @@
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__fwd/complex.h>
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__tuple_dir/tuple_element.h>
 #include <cuda/std/__tuple_dir/tuple_size.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -89,7 +90,8 @@ struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts<_Tp, true>
   //! @brief Loads both parts together, like the copy constructor of `__half2`
   _CCCL_API __complex_parts(const __complex_parts& __other) noexcept
   {
-    *reinterpret_cast<::cuda::std::uint32_t*>(this) = *reinterpret_cast<const ::cuda::std::uint32_t*>(&__other);
+    *reinterpret_cast<::cuda::std::uint32_t*>(this) =
+      *reinterpret_cast<const ::cuda::std::uint32_t*>(::cuda::std::addressof(__other));
   }
 
   _CCCL_HIDE_FROM_ABI __complex_parts& operator=(const __complex_parts&) noexcept = default;
