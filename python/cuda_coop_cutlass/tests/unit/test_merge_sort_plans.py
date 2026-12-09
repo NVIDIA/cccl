@@ -19,7 +19,7 @@ import pytest
 from cuda.coop.cutlass import TempStorage, ThreadData
 from cuda.coop.cutlass._compiler import _rendering, _state, _storage
 from cuda.coop.cutlass._compiler._types import ALL_PROVIDER_TYPES
-from cuda.coop.cutlass._lowering import _merge_sort
+from cuda.coop.cutlass._lowering import _merge_sort, _sort
 from cuda.coop.cutlass._planning import (
     LaunchFacts,
     StorageOwnership,
@@ -86,7 +86,7 @@ def test_infinite_sentinel(dtype, negative, numpy_scalar):
     value = float("-inf" if negative else "inf")
     if numpy_scalar:
         value = (np.float32 if dtype is cutlass.Float32 else np.float64)(value)
-    result = _merge_sort._typed_value(value, dtype, sentinel=True)
+    result = _sort.typed_value(value, dtype, sentinel=True)
     assert isinstance(result, dtype)
     assert result.value == value
 
@@ -94,13 +94,13 @@ def test_infinite_sentinel(dtype, negative, numpy_scalar):
 @pytest.mark.parametrize("value", (float("nan"), np.float32("nan")))
 def test_nan_sentinel_rejected(value):
     with pytest.raises(ValueError, match="must not be NaN"):
-        _merge_sort._typed_value(value, cutlass.Float32, sentinel=True)
+        _sort.typed_value(value, cutlass.Float32, sentinel=True)
 
 
 @pytest.mark.parametrize("value", (float("inf"), np.float32("inf")))
 def test_infinite_sentinel_requires_matching_float_dtype(value):
     with pytest.raises(TypeError, match="dtype"):
-        _merge_sort._typed_value(value, cutlass.Int32, sentinel=True)
+        _sort.typed_value(value, cutlass.Int32, sentinel=True)
 
 
 @pytest.mark.parametrize("width", (1, 2, 4, 8, 16, 32))
@@ -182,7 +182,7 @@ def test_failed_storage_emission_restores_session(monkeypatch):
     monkeypatch.setattr(_state, "register_request", requests.append)
     monkeypatch.setattr(_state, "restore_active_session_state", restored.append)
     monkeypatch.setattr(
-        _merge_sort, "_make_rmem_tensor", lambda *args: SimpleNamespace()
+        _sort, "_make_rmem_tensor", lambda *args: SimpleNamespace()
     )
 
     def fail(*args, **kwargs):

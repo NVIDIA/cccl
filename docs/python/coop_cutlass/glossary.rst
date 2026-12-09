@@ -139,11 +139,12 @@ Terms
 
    key-value pair
       A key and a value that travels with it, such as the key's position in
-      the input. ``merge_sort_pairs``, ``radix_sort_pairs``,
-      ``topk_min_pairs`` and ``topk_max_pairs`` sort or select by the keys
-      and move each value with its key. The key payload and the value
-      payload have the same number of items per thread, and their element
-      types can differ. See
+      the input. ``bitonic_sort_pairs``, ``merge_sort_pairs``,
+      ``radix_sort_pairs``, ``topk_min_pairs`` and ``topk_max_pairs`` sort or
+      select by the keys and move each value with its key. The key and
+      value payloads have the same number of items per thread, and their
+      element types can differ. See
+      :ref:`Warp bitonic sorting <coop-cutlass-bitonic-sort>`,
       :ref:`Comparison sorting <coop-cutlass-merge-sort>`,
       :ref:`Radix sorting and ranking <coop-cutlass-radix>` and
       :ref:`Top-k selection <coop-cutlass-topk>`.
@@ -152,9 +153,9 @@ Terms
       A sort that keeps equal keys in the order they had in the input.
       ``radix_sort_keys`` and ``radix_sort_pairs`` are stable: keys that
       are equal in the bits the sort compares keep their input order.
-      ``merge_sort_keys`` and ``merge_sort_pairs`` can return equal keys in
-      any order. See :ref:`Radix sorting and ranking <coop-cutlass-radix>`
-      and :ref:`Comparison sorting <coop-cutlass-merge-sort>`.
+      The :ref:`bitonic <coop-cutlass-bitonic-sort>` and
+      :ref:`merge <coop-cutlass-merge-sort>` sorts can return equal keys in
+      any order.
 
    radix digit
       A few neighboring bits of a key, such as bits 0 to 3.

@@ -31,6 +31,7 @@ from ._model import (
     UnsupportedReasonCode,
 )
 from ._resolution import resolve_thread_group
+from .bitonic_sort import GroupBitonicSortSemantics
 from .exchange import GroupExchangeMode, GroupExchangeSemantics
 from .histogram import GroupHistogramSemantics
 from .load_store import (
@@ -54,6 +55,7 @@ from .topk import GroupTopKSemantics
 
 __all__ = [
     "ArgumentPrecondition",
+    "GroupBitonicSortSemantics",
     "GroupExchangeMode",
     "GroupExchangeSemantics",
     "GroupExecutionRequirements",
