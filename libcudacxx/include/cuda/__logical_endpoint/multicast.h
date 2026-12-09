@@ -123,6 +123,11 @@ public:
 //! This type is trivially copyable and can be passed to device code directly, including raw `<<<>>>` kernel launches.
 //! Owning `multicast_logical_endpoint` objects are also valid kernel arguments when using `cuda::launch`, which
 //! transforms them to this ref type before invoking the kernel.
+//!
+//! Construct a reference explicitly from a `cuda::logical_endpoint_id`.
+//! @rst
+//! .. include:: /libcudacxx/extended_api/logical_endpoint_operations.inc
+//! @endrst
 class multicast_logical_endpoint_ref
     : public ::cuda::__detail::__logical_endpoint_ref_base<::cuda::__detail::__logical_endpoint_type::__multicast>
 {
@@ -145,6 +150,13 @@ public:
 //! This type owns endpoint creation/import and destruction. It can be passed as a kernel argument through
 //! `cuda::launch`; CCCL launch argument transformation converts it to `multicast_logical_endpoint_ref`. Raw `<<<>>>`
 //! launches do not perform that transformation, so they should pass `multicast_logical_endpoint_ref` explicitly.
+//!
+//! Use `add_device(device)` to add a device to the multicast endpoint.
+//! @rst
+//! .. include:: /libcudacxx/extended_api/logical_endpoint_operations.inc
+//!
+//! .. include:: /libcudacxx/extended_api/logical_endpoint_owner_operations.inc
+//! @endrst
 class multicast_logical_endpoint
     : public ::cuda::__detail::__logical_endpoint_owner_base<multicast_logical_endpoint_ref,
                                                              ::cuda::__detail::__logical_endpoint_type::__multicast>
@@ -153,8 +165,10 @@ class multicast_logical_endpoint
     ::cuda::__detail::__logical_endpoint_owner_base<multicast_logical_endpoint_ref,
                                                     ::cuda::__detail::__logical_endpoint_type::__multicast>;
 
+#  ifndef _CCCL_DOXYGEN_INVOKED
   friend _CCCL_HOST_API constexpr multicast_logical_endpoint_ref
   transform_launch_argument(::cuda::stream_ref, const multicast_logical_endpoint&) noexcept;
+#  endif // !_CCCL_DOXYGEN_INVOKED
 
 public:
   //! @brief Creates an empty logical endpoint owner.
