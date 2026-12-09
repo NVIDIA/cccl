@@ -191,9 +191,9 @@ def make_radix_sort(
     Args:
         d_in_keys: Device array or DoubleBuffer containing the input keys to be sorted
         d_out_keys: Device array to store the sorted keys
-        d_in_values: Optional Device array or DoubleBuffer containing the input keys to be sorted
+        d_in_values: Optional Device array or DoubleBuffer containing the values to sort along with the keys
         d_out_values: Device array to store the sorted values
-        op: Callable representing the comparison operator
+        order: Sort order for the keys, either ``SortOrder.ASCENDING`` or ``SortOrder.DESCENDING``
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
