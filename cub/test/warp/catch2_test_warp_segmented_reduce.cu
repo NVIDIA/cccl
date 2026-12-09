@@ -382,9 +382,9 @@ CUB_TEST("Warp segmented logical reduction works",
   constexpr auto mode = c2h::get<2, TestType>::value;
   constexpr int width = params::logical_warp_threads;
 
-  using action_t = cuda::std::_If<(mode == reduce_mode::tail_flags),
-                                  warp_seg_reduce_tail_t<bool, red_op_t>,
-                                  warp_seg_reduce_head_t<bool, red_op_t>>;
+  using action_t = cuda::std::conditional_t<(mode == reduce_mode::tail_flags),
+                                            warp_seg_reduce_tail_t<bool, red_op_t>,
+                                            warp_seg_reduce_head_t<bool, red_op_t>>;
 
   c2h::host_vector<bool> h_in(params::tile_size);
   c2h::host_vector<uint8_t> h_flags(params::tile_size);
