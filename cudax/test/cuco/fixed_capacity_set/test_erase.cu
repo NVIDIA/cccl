@@ -28,7 +28,10 @@
 
 #include "test_common.cuh"
 
-using key_types     = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+// %PARAM% TEST_KEY_TYPE key 0:1:2:3
+
+using all_key_types = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+using key_types     = c2h::type_list<c2h::get<TEST_KEY_TYPE, all_key_types>>;
 using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
 using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
 using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>;
@@ -143,6 +146,7 @@ C2H_TEST("fixed_capacity_set erase", "[container][erase]", key_types, cg_sizes, 
   REQUIRE(holds_first_keys(full, capacity));
 }
 
+#if TEST_KEY_TYPE == 0
 C2H_TEST("fixed_capacity_set erase heterogeneous keys and custom equivalence",
          "[container][erase][heterogeneous]",
          cg_sizes,
@@ -178,7 +182,7 @@ C2H_TEST("fixed_capacity_set erase heterogeneous keys and custom equivalence",
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys / 2));
 }
 
-#if _CCCL_HAS_EXCEPTIONS()
+#  if _CCCL_HAS_EXCEPTIONS()
 C2H_TEST("fixed_capacity_set erase reports launch failures", "[container][erase]")
 {
   using key_type     = cuda::std::int32_t;
@@ -240,4 +244,5 @@ C2H_TEST("fixed_capacity_set erase requires a distinct erased key sentinel", "[c
               cudax::cuco::erased_key{sentinel}}),
     std::invalid_argument);
 }
-#endif // _CCCL_HAS_EXCEPTIONS()
+#  endif // _CCCL_HAS_EXCEPTIONS()
+#endif // TEST_KEY_TYPE == 0
