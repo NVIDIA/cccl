@@ -19,57 +19,6 @@ from tests.support.paths import TESTS_ROOT
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 
-def test_striped_pair_sort_example():
-    # cutlass-bitonic-sort-example-begin
-    from cutlass import cute
-
-    import cuda.coop.cutlass as coop
-
-    @cute.kernel
-    def sort_rows(
-        scores: cute.Pointer,
-        ids: cute.Pointer,
-        sorted_scores: cute.Pointer,
-        sorted_ids: cute.Pointer,
-    ):
-        lanes = coop.this_warp().group_by(16)
-        keys = coop.load(lanes, scores, items_per_thread=2, algorithm="striped")
-        values = coop.load(lanes, ids, items_per_thread=2, algorithm="striped")
-        ordered, winners = coop.bitonic_sort_pairs(
-            lanes, keys, values, descending=True
-        )
-        coop.store(lanes, sorted_scores, ordered, algorithm="striped")
-        coop.store(lanes, sorted_ids, winners, algorithm="striped")
-
-    @cute.jit
-    def launch(
-        scores: cute.Pointer,
-        ids: cute.Pointer,
-        sorted_scores: cute.Pointer,
-        sorted_ids: cute.Pointer,
-    ):
-        sort_rows(scores, ids, sorted_scores, sorted_ids).launch(
-            grid=1, block=32
-        )
-
-    # cutlass-bitonic-sort-example-end
-    ids = np.arange(64, dtype=np.int32)
-    scores = (ids * 13) % 37
-    ordered = np.full_like(scores, -1)
-    sorted_ids = np.full_like(ids, -1)
-    with (
-        device_array(scores) as src,
-        device_array(ids) as payload,
-        device_array(ordered) as dst,
-        device_array(sorted_ids) as assoc,
-    ):
-        launch(src, payload, dst, assoc)
-    expected = np.argsort(-scores.reshape(2, 32), axis=1)
-    expected += np.arange(2)[:, None] * 32
-    np.testing.assert_array_equal(sorted_ids, expected.ravel())
-    np.testing.assert_array_equal(ordered, scores[sorted_ids])
-
-
 def _check_sort(width, pairs, descending, counts, runtime, dtype):
     """Sort three striped items per lane, check each group's valid prefix."""
     groups = 64 // width
@@ -150,11 +99,13 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
         ).launch(grid=1, block=64)
 
     ids = np.arange(groups * tile, dtype=np.int32)
-    if dtype == np.float32:
+    if np.issubdtype(dtype, np.floating):
         # The signed-zero pair and repeated keys exercise unstable ties.
         pattern = [np.inf, -0.0, 1.25, 0.0, -np.inf, -1.25, 0.0]
     else:
-        pattern = [0, 2**64 - 1, 7, 2**63 - 1, 0, 2**63, 5]
+        bounds = np.iinfo(dtype)
+        midpoint = (int(bounds.min) + int(bounds.max) + 1) // 2
+        pattern = [bounds.min, bounds.max, 7, midpoint - 1, 0, midpoint, 5]
     keys = np.array(pattern, dtype=dtype)[ids % len(pattern)]
     ordered = np.zeros_like(keys)
     saved_keys = np.zeros_like(keys)
@@ -201,6 +152,23 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
 )
 def test_striped_sort(width, pairs, descending, counts, runtime, dtype):
     _check_sort(width, pairs, descending, counts, runtime, dtype)
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        np.int8,
+        np.uint8,
+        np.int16,
+        np.uint16,
+        np.int32,
+        np.uint32,
+        np.int64,
+        np.float64,
+    ],
+)
+def test_keys_only_subgroup_prefixes(dtype):
+    _check_sort(16, False, False, [0, 17, 47, 48], True, dtype)
 
 
 @pytest.mark.parametrize("count", [-1, 97, 1 << 32])
