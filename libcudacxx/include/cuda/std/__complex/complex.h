@@ -733,7 +733,8 @@ template <class _CharT, class _Traits>
 class __complex_counting_streambuf : public ::std::basic_streambuf<_CharT, _Traits>
 {
   // `std::streamsize` is declared in <ios>, which is not included here, so take it from the dependent base instead
-  using __streamsize_t = decltype(::cuda::std::declval<::std::basic_streambuf<_CharT, _Traits>&>().sputn(nullptr, 0));
+  using __streamsize_t _CCCL_NODEBUG =
+    decltype(::cuda::std::declval<::std::basic_streambuf<_CharT, _Traits>&>().sputn(nullptr, 0));
 
 public:
   __streamsize_t __count_ = 0;
