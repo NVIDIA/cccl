@@ -17,7 +17,7 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::ranges::any_and_all_of;
+namespace cudax = cuda::experimental;
 
 // A single-pass iterator that counts how many elements it reads.
 struct counting_input_iterator
@@ -100,7 +100,7 @@ struct item
 
 template <class Range, class Pred>
 _CCCL_CONCEPT can_call_range = _CCCL_REQUIRES_EXPR((Range, Pred), Range&& range, Pred pred)(
-  (any_and_all_of(cuda::std::forward<Range>(range), pred)));
+  (cudax::ranges::any_and_all_of(cuda::std::forward<Range>(range), pred)));
 
 // Ranges of elements the predicate can't take, non-ranges, and non-predicates are rejected.
 static_assert(can_call_range<cuda::std::span<int>, is_positive>);
@@ -114,17 +114,18 @@ __host__ __device__ constexpr bool test_any_and_all_of()
   int mixed[]    = {1, -2, 3};
 
   // An empty range gives false, unlike all_of.
-  if (any_and_all_of(cuda::std::span<int>{}, is_positive{}))
+  if (cudax::ranges::any_and_all_of(cuda::std::span<int>{}, is_positive{}))
   {
     return false;
   }
-  if (!any_and_all_of(positive, is_positive{}) || any_and_all_of(mixed, is_positive{}))
+  if (!cudax::ranges::any_and_all_of(positive, is_positive{}) || cudax::ranges::any_and_all_of(mixed, is_positive{}))
   {
     return false;
   }
 
   // The iterator and sentinel overload agrees.
-  if (!any_and_all_of(positive, positive + 3, is_positive{}) || any_and_all_of(positive, positive, is_positive{}))
+  if (!cudax::ranges::any_and_all_of(positive, positive + 3, is_positive{})
+      || cudax::ranges::any_and_all_of(positive, positive, is_positive{}))
   {
     return false;
   }
@@ -133,7 +134,8 @@ __host__ __device__ constexpr bool test_any_and_all_of()
   for (int n = 0; n <= 3; ++n)
   {
     int calls = 0;
-    if (any_and_all_of(positive, positive + n, is_positive{}, counting_identity{&calls}) != (n > 0) || calls != n)
+    if (cudax::ranges::any_and_all_of(positive, positive + n, is_positive{}, counting_identity{&calls}) != (n > 0)
+        || calls != n)
     {
       return false;
     }
@@ -141,26 +143,29 @@ __host__ __device__ constexpr bool test_any_and_all_of()
 
   // The predicate sees the projected element.
   item items[] = {{1}, {2}};
-  if (!any_and_all_of(items, is_positive{}, &item::value))
+  if (!cudax::ranges::any_and_all_of(items, is_positive{}, &item::value))
   {
     return false;
   }
 
   // An input range is read once, and the search stops at the first failure.
   int reads = 0;
-  if (!any_and_all_of(counting_input_iterator{positive, &reads}, counting_input_sentinel{positive + 3}, is_positive{})
+  if (!cudax::ranges::any_and_all_of(
+        counting_input_iterator{positive, &reads}, counting_input_sentinel{positive + 3}, is_positive{})
       || reads != 3)
   {
     return false;
   }
   reads = 0;
-  if (any_and_all_of(counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed + 3}, is_positive{})
+  if (cudax::ranges::any_and_all_of(
+        counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed + 3}, is_positive{})
       || reads != 2)
   {
     return false;
   }
   reads = 0;
-  if (any_and_all_of(counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed}, is_positive{})
+  if (cudax::ranges::any_and_all_of(
+        counting_input_iterator{mixed, &reads}, counting_input_sentinel{mixed}, is_positive{})
       || reads != 0)
   {
     return false;
@@ -170,14 +175,17 @@ __host__ __device__ constexpr bool test_any_and_all_of()
 
 __global__ void test_any_and_all_of_on_device()
 {
-  REQUIRE_DEVICE(test_any_and_all_of());
+  REQUIRE(test_any_and_all_of());
 }
 
 C2H_TEST("any_and_all_of is true for a non-empty range whose elements all match", "[algorithm]")
 {
   static_assert(test_any_and_all_of());
   REQUIRE(test_any_and_all_of());
+}
 
+C2H_TEST("any_and_all_of works in device code", "[algorithm]")
+{
   test_any_and_all_of_on_device<<<1, 1>>>();
   REQUIRE_CUDART(cudaGetLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
