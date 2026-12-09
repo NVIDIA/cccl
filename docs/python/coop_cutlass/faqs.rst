@@ -206,8 +206,9 @@ Does sorting each block sort the whole array?
 No. A merge sort or a radix sort orders the :term:`tile` of the group that
 makes the call. A kernel that sorts every block leaves each block's tile in
 order and the array as a whole unsorted. The package has no primitive that
-merges sorted tiles. A merge sort also runs on a warp or a group of lanes,
-and a radix sort runs on a block only.
+merges sorted tiles. A radix sort runs on a block only. A merge sort also
+runs on a warp or a group of lanes. A :ref:`bitonic sort <coop-cutlass-bitonic-sort>`
+sorts one warp or group of lanes in striped order.
 
 :ref:`Comparison sorting <coop-cutlass-merge-sort>` in the API reference
 says where the sorted keys end up across the threads. The

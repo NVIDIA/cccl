@@ -28,9 +28,8 @@ three:
 
    The three groups of the kernel above, on its block of 128 threads.
 
-The group selects the CUB class that runs. The primitives in the first five
-rows take a block or a warp, ``reduce_batched`` takes a warp only, and the
-rest take a block only:
+The table lists the CUB classes each group can use. A blank cell means
+the primitive does not support that group.
 
 .. list-table::
    :header-rows: 1
@@ -51,6 +50,9 @@ rest take a block only:
    * - ``exchange``
      - ``cub::BlockExchange``
      - ``cub::WarpExchange``
+   * - ``bitonic_sort_keys``, ``bitonic_sort_pairs``
+     -
+     - ``cub::detail::WarpBitonicSort``
    * - ``merge_sort_keys``, ``merge_sort_pairs``
      - ``cub::BlockMergeSort``
      - ``cub::WarpMergeSort``
