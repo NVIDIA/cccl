@@ -17,7 +17,7 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::any_and_all_of;
+using cuda::experimental::ranges::any_and_all_of;
 
 // A single-pass iterator that counts how many elements it reads.
 struct counting_input_iterator

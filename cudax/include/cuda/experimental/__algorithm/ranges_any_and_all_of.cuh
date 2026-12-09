@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef __CUDAX_ALGORITHM_ANY_AND_ALL_OF_CUH
-#define __CUDAX_ALGORITHM_ANY_AND_ALL_OF_CUH
+#ifndef __CUDAX_ALGORITHM_RANGES_ANY_AND_ALL_OF_CUH
+#define __CUDAX_ALGORITHM_RANGES_ANY_AND_ALL_OF_CUH
 
 #include <cuda/std/detail/__config>
 
@@ -32,15 +32,17 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
+namespace cuda::experimental::ranges
 {
-//! @brief Function object type of @c cuda::experimental::any_and_all_of.
-struct any_and_all_of_t
+namespace __any_and_all_of
+{
+struct __fn
 {
   _CCCL_TEMPLATE(class _Iter, class _Sent, class _Pred, class _Proj = ::cuda::std::identity)
   _CCCL_REQUIRES(::cuda::std::input_iterator<_Iter> _CCCL_AND ::cuda::std::sentinel_for<_Sent, _Iter>
                    _CCCL_AND ::cuda::std::indirect_unary_predicate<_Pred, ::cuda::std::projected<_Iter, _Proj>>)
-  [[nodiscard]] _CCCL_API constexpr bool operator()(_Iter __first, _Sent __last, _Pred __pred, _Proj __proj = {}) const
+  [[nodiscard]] _CCCL_API constexpr bool
+  _CCCL_STATIC_CALL_OPERATOR(_Iter __first, _Sent __last, _Pred __pred, _Proj __proj = {})
   {
     if (__first == __last)
     {
@@ -54,21 +56,26 @@ struct any_and_all_of_t
   _CCCL_REQUIRES(
     ::cuda::std::ranges::input_range<_Range> _CCCL_AND ::cuda::std::
       indirect_unary_predicate<_Pred, ::cuda::std::projected<::cuda::std::ranges::iterator_t<_Range>, _Proj>>)
-  [[nodiscard]] _CCCL_API constexpr bool operator()(_Range&& __range, _Pred __pred, _Proj __proj = {}) const
+  [[nodiscard]] _CCCL_API constexpr bool _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Pred __pred, _Proj __proj = {})
   {
-    return (*this)(::cuda::std::ranges::begin(__range),
-                   ::cuda::std::ranges::end(__range),
-                   ::cuda::std::move(__pred),
-                   ::cuda::std::move(__proj));
+    return __fn{}(::cuda::std::ranges::begin(__range),
+                  ::cuda::std::ranges::end(__range),
+                  ::cuda::std::move(__pred),
+                  ::cuda::std::move(__proj));
   }
 };
+} // namespace __any_and_all_of
 
+inline namespace __cpo
+{
 //! @brief Whether a range is non-empty and every element, after projection, satisfies a predicate.
 //!
-//! Unlike @c all_of, an empty range gives @c false. It reads the range once, so it accepts input ranges.
-_CCCL_GLOBAL_CONSTANT any_and_all_of_t any_and_all_of{};
-} // namespace cuda::experimental
+//! Unlike @c cuda::std::ranges::all_of, an empty range gives @c false. It reads the range once, so it accepts input
+//! ranges.
+_CCCL_GLOBAL_CONSTANT auto any_and_all_of = __any_and_all_of::__fn{};
+} // namespace __cpo
+} // namespace cuda::experimental::ranges
 
 #include <cuda/std/__cccl/epilogue.h>
 
-#endif // __CUDAX_ALGORITHM_ANY_AND_ALL_OF_CUH
+#endif // __CUDAX_ALGORITHM_RANGES_ANY_AND_ALL_OF_CUH
