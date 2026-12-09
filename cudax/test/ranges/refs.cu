@@ -16,16 +16,17 @@
 
 #include <c2h/catch2_test_helper.h>
 
-using cuda::experimental::views::refs;
+namespace cudax = cuda::experimental;
 
 template <class... Ts>
-_CCCL_CONCEPT can_refs = _CCCL_REQUIRES_EXPR((variadic Ts), Ts&&... objs)((refs(cuda::std::forward<Ts>(objs)...)));
+_CCCL_CONCEPT can_refs =
+  _CCCL_REQUIRES_EXPR((variadic Ts), Ts&&... objs)((cudax::views::refs(cuda::std::forward<Ts>(objs)...)));
 
 template <class R>
 using ref_t = cuda::std::ranges::range_reference_t<R>;
 
 template <class... Ts>
-using refs_t = decltype(refs(cuda::std::declval<Ts>()...));
+using refs_t = decltype(cudax::views::refs(cuda::std::declval<Ts>()...));
 
 struct shape
 {
@@ -76,7 +77,7 @@ static_assert(cuda::std::ranges::random_access_range<refs_t<int&, int&>>);
 static_assert(cuda::std::ranges::sized_range<refs_t<int&, int&>>);
 static_assert(!cuda::std::ranges::borrowed_range<refs_t<int&, int&>>);
 static_assert(cuda::std::copyable<refs_t<int&, int&>>);
-static_assert(noexcept(refs(cuda::std::declval<int&>(), cuda::std::declval<int&>())));
+static_assert(noexcept(cudax::views::refs(cuda::std::declval<int&>(), cuda::std::declval<int&>())));
 
 __host__ __device__ constexpr bool test_refs()
 {
@@ -85,7 +86,7 @@ __host__ __device__ constexpr bool test_refs()
     int a     = 1;
     int b     = 2;
     int c     = 3;
-    auto view = refs(a, b, c);
+    auto view = cudax::views::refs(a, b, c);
     if (view.size() != 3)
     {
       return false;
@@ -110,7 +111,7 @@ __host__ __device__ constexpr bool test_refs()
     // The same object may appear more than once.
     int a   = 1;
     int sum = 0;
-    for (auto& x : refs(a, a, a))
+    for (auto& x : cudax::views::refs(a, a, a))
     {
       sum += x;
     }
@@ -123,7 +124,7 @@ __host__ __device__ constexpr bool test_refs()
     // Mixing `const` and non-`const` objects views them as `const`.
     int a       = 1;
     const int b = 2;
-    auto view   = refs(a, b);
+    auto view   = cudax::views::refs(a, b);
     if (&view[0] != &a || &view[1] != &b)
     {
       return false;
@@ -134,7 +135,7 @@ __host__ __device__ constexpr bool test_refs()
     shape s{};
     circle c{};
     square q{};
-    for (shape& x : refs(s, c, q))
+    for (shape& x : cudax::views::refs(s, c, q))
     {
       x.scale = 7;
     }
@@ -148,7 +149,7 @@ __host__ __device__ constexpr bool test_refs()
     circle c{};
     square q{};
     circle d{};
-    for (shape& x : refs(c, q, static_cast<shape&>(d)))
+    for (shape& x : cudax::views::refs(c, q, static_cast<shape&>(d)))
     {
       x.scale = 5;
     }
@@ -161,7 +162,7 @@ __host__ __device__ constexpr bool test_refs()
     // A copy of the view refers to the same objects.
     int a       = 1;
     int b       = 2;
-    auto view   = refs(a, b);
+    auto view   = cudax::views::refs(a, b);
     auto copied = view;
     copied[0]   = 5;
     if (a != 5 || &copied[1] != &b)
@@ -173,8 +174,8 @@ __host__ __device__ constexpr bool test_refs()
     // The underlying view of pointers copies from a non-const lvalue, too, for one object or several.
     int a       = 1;
     int b       = 2;
-    auto one    = refs(a).base();
-    auto two    = refs(a, b).base();
+    auto one    = cudax::views::refs(a).base();
+    auto two    = cudax::views::refs(a, b).base();
     auto copied = one;
     auto all    = cuda::std::views::all(two);
     if (*copied.begin() != &a || all.begin()[1] != &b)
@@ -183,9 +184,9 @@ __host__ __device__ constexpr bool test_refs()
     }
   }
   {
-    // A range argument is one element: refs(r) views r itself, not the elements of r.
+    // A range argument is one element: cudax::views::refs(r) views r itself, not the elements of r.
     int values[] = {1, 2, 3};
-    auto view    = refs(values);
+    auto view    = cudax::views::refs(values);
     if (view.size() != 1 || &view[0] != &values)
     {
       return false;
@@ -196,7 +197,7 @@ __host__ __device__ constexpr bool test_refs()
     int a     = 1;
     int b     = 2;
     int c     = 3;
-    auto view = refs(a, b, c) | cuda::std::views::reverse;
+    auto view = cudax::views::refs(a, b, c) | cuda::std::views::reverse;
     auto it   = view.begin();
     if (&*it++ != &c || &*it++ != &b || &*it++ != &a || it != view.end())
     {
@@ -208,14 +209,17 @@ __host__ __device__ constexpr bool test_refs()
 
 __global__ void test_refs_on_device()
 {
-  REQUIRE_DEVICE(test_refs());
+  REQUIRE(test_refs());
 }
 
 C2H_TEST("refs views references to its arguments", "[ranges]")
 {
   static_assert(test_refs());
   REQUIRE(test_refs());
+}
 
+C2H_TEST("refs works in device code", "[ranges]")
+{
   test_refs_on_device<<<1, 1>>>();
   REQUIRE_CUDART(cudaGetLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
