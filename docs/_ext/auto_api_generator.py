@@ -4,6 +4,7 @@ Replicates repo-docs' automatic API generation functionality.
 """
 
 import os
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -398,6 +399,8 @@ def extract_doxygen_items(xml_dir, project_name):
                         guide_ids.add(decl.get("id"))
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
+                if project_name == "libcudacxx" and re.match(r"operator\b", name):
+                    continue
                 refid = member.get("refid")
                 # Include the full namespace for nested namespaces.
                 # For simple namespaces like 'thrust', 'cub', just use the function name
