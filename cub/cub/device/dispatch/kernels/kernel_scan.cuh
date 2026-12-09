@@ -36,11 +36,10 @@
 #  include <cub/device/dispatch/kernels/kernel_scan_lookahead.cuh>
 #endif // _CCCL_CUDACC_AT_LEAST(12, 8)
 
-#include <cuda/__atomic/atomic.h>
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__atomic/order.h>
-#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_unsigned.h>
 #include <cuda/std/cstdint>
@@ -352,9 +351,7 @@ template <int TilesPerBatch, typename AccumT>
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t claim_batch_tile(
   scan_batch_state<AccumT>* batch_state, ::cuda::std::uint64_t num_tiles, ::cuda::std::uint64_t& current_batch_idx)
 {
-  const auto tile_idx =
-    ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{batch_state->next_tile_idx}.fetch_add(
-      1, ::cuda::std::memory_order_relaxed);
+  const auto tile_idx = ::cuda::atomic_counter_ref{batch_state->next_tile_idx}.fetch_add(1);
   if (tile_idx >= num_tiles)
   {
     return tile_idx;
@@ -363,7 +360,7 @@ template <int TilesPerBatch, typename AccumT>
   const auto tile_batch_idx = tile_idx / TilesPerBatch;
   if (tile_batch_idx != current_batch_idx)
   {
-    auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{batch_state->batch_idx};
+    const ::cuda::atomic_counter_ref batch_idx{batch_state->batch_idx};
     while (batch_idx.load(::cuda::std::memory_order_acquire) < tile_batch_idx)
     {
     }
@@ -405,8 +402,7 @@ struct batch_completion_op
         batch_state->batched_sum.Alias() = tile_inclusive;
       }
 
-      auto lookbacks_completed =
-        ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{batch_state->lookbacks_completed};
+      const ::cuda::atomic_counter_ref lookbacks_completed{batch_state->lookbacks_completed};
       const auto completed = lookbacks_completed.fetch_add(1, ::cuda::std::memory_order_acq_rel) + 1;
       reset_batch          = completed == batch_tiles;
     }
@@ -422,11 +418,9 @@ struct batch_completion_op
       __syncthreads();
       if (threadIdx.x == 0)
       {
-        ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{batch_state->lookbacks_completed}.store(
-          0, ::cuda::std::memory_order_relaxed);
+        ::cuda::atomic_counter_ref{batch_state->lookbacks_completed}.store(0);
         // Publish the reset state and batch prefix to waiting CTAs.
-        ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{batch_state->batch_idx}.store(
-          batch_idx + 1, ::cuda::std::memory_order_release);
+        ::cuda::atomic_counter_ref{batch_state->batch_idx}.store(batch_idx + 1, ::cuda::std::memory_order_release);
       }
     }
   }
