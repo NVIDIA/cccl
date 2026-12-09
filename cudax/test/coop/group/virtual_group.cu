@@ -8,10 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/atomic>
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
@@ -33,13 +33,13 @@ __device__ void test_virtual_group(Config config, Level level)
     REQUIRE(cuda::gpu_thread.rank(vg) == cuda::gpu_thread.rank(g));
 
     static_assert(vg.static_count(g) == 1);
+    static_assert(vg.static_rank(g) == 0);
     REQUIRE(vg.count(g) == 1);
     REQUIRE(vg.rank(g) == 0);
 
     static_assert(vg.is_always_contiguous());
 
-    vg.sync();
-    vg.sync_aligned();
+    test_group_synchronization<decltype(g)::provides_arrive_wait()>(vg);
   }
 
   // Test virtual group with group_by mapping.
@@ -52,13 +52,13 @@ __device__ void test_virtual_group(Config config, Level level)
     REQUIRE(cuda::gpu_thread.count(vg) == n);
     REQUIRE(cuda::gpu_thread.rank(vg) == cuda::gpu_thread.rank(g) % n);
 
+    static_assert(vg.static_rank(g) == cuda::std::dynamic_extent);
     REQUIRE(vg.count(g) == cuda::gpu_thread.count(g) / n);
     REQUIRE(vg.rank(g) == cuda::gpu_thread.rank(g) / n);
 
     static_assert(vg.is_always_contiguous());
 
-    vg.sync();
-    vg.sync_aligned();
+    test_group_synchronization<decltype(g)::provides_arrive_wait()>(vg);
   }
 }
 

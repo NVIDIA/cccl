@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -114,7 +114,8 @@ _CCCL_CONCEPT __tuple_like = __tuple_like_ext<remove_cvref_t<_Tp>>;
 
 // Not on line 74 because of __COUNTER__ missing in NVRTC
 template <class _Tp>
-_CCCL_CONCEPT __pair_like = _CCCL_REQUIRES_EXPR((_Tp)) //
+_CCCL_CONCEPT __pair_like = _CCCL_REQUIRES_EXPR((_Tp))
+  // NOLINTNEXTLINE(cccl-modernize-type-traits): Preserve substitution failure for types without tuple_size.
   (requires(__tuple_like<_Tp>), requires(tuple_size<remove_cvref_t<_Tp>>::value == 2));
 
 _CCCL_END_NAMESPACE_CUDA_STD

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,8 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -30,6 +29,18 @@
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -69,8 +80,8 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint64_t{0}, true>
     constexpr result_type __r = _Mp % _Ap;
     const result_type __t0    = _Ap * (__x % __q);
     const result_type __t1    = __r * (__x / __q);
-    __x                       = __t0 + (__t0 < __t1) * _Mp - __t1;
-    __x += _Cp - (__x >= _Mp - _Cp) * _Mp;
+    __x                       = __t0 + (static_cast<result_type>(__t0 < __t1) * _Mp) - __t1;
+    __x += _Cp - (static_cast<result_type>(__x >= _Mp - _Cp) * _Mp);
     return __x;
   }
 };
@@ -86,7 +97,7 @@ struct __lce_ta<_Ap, 0, _Mp, ~uint64_t{0}, true>
     constexpr result_type __r = _Mp % _Ap;
     const result_type __t0    = _Ap * (__x % __q);
     const result_type __t1    = __r * (__x / __q);
-    __x                       = __t0 + (__t0 < __t1) * _Mp - __t1;
+    __x                       = __t0 + (static_cast<result_type>(__t0 < __t1) * _Mp) - __t1;
     return __x;
   }
 };
@@ -97,7 +108,7 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint64_t{0}, false>
   using result_type = uint64_t;
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type next(result_type __x) noexcept
   {
-    return (_Ap * __x + _Cp) % _Mp;
+    return ((_Ap * __x) + _Cp) % _Mp;
   }
 };
 
@@ -107,7 +118,7 @@ struct __lce_ta<_Ap, _Cp, 0, ~uint64_t{0}, false>
   using result_type = uint64_t;
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type next(result_type __x) noexcept
   {
-    return _Ap * __x + _Cp;
+    return (_Ap * __x) + _Cp;
   }
 };
 
@@ -127,8 +138,8 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint32_t{0}, true>
     constexpr result_type __r = __m % __a;
     const result_type __t0    = __a * (__x % __q);
     const result_type __t1    = __r * (__x / __q);
-    __x                       = __t0 + (__t0 < __t1) * __m - __t1;
-    __x += __c - (__x >= __m - __c) * __m;
+    __x                       = __t0 + (static_cast<result_type>(__t0 < __t1) * __m) - __t1;
+    __x += __c - (static_cast<result_type>(__x >= __m - __c) * __m);
     return __x;
   }
 };
@@ -146,7 +157,7 @@ struct __lce_ta<_Ap, 0, _Mp, ~uint32_t{0}, true>
     constexpr result_type __r = __m % __a;
     const result_type __t0    = __a * (__x % __q);
     const result_type __t1    = __r * (__x / __q);
-    __x                       = __t0 + (__t0 < __t1) * __m - __t1;
+    __x                       = __t0 + (static_cast<result_type>(__t0 < __t1) * __m) - __t1;
     return __x;
   }
 };
@@ -160,7 +171,7 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint32_t{0}, false>
     constexpr result_type __a = static_cast<result_type>(_Ap);
     constexpr result_type __c = static_cast<result_type>(_Cp);
     constexpr result_type __m = static_cast<result_type>(_Mp);
-    return (__a * __x + __c) % __m;
+    return ((__a * __x) + __c) % __m;
   }
 };
 
@@ -172,7 +183,7 @@ struct __lce_ta<_Ap, _Cp, 0, ~uint32_t{0}, false>
   {
     constexpr result_type __a = static_cast<result_type>(_Ap);
     constexpr result_type __c = static_cast<result_type>(_Cp);
-    return __a * __x + __c;
+    return (__a * __x) + __c;
   }
 };
 
@@ -255,14 +266,14 @@ public:
   }
   _CCCL_HOST_DEVICE_API constexpr void seed(result_type __s = default_seed) noexcept
   {
-    seed(integral_constant<bool, _Mv == 0>(), integral_constant<bool, _Cv == 0>(), __s);
+    seed(bool_constant<_Mv == 0>(), bool_constant<_Cv == 0>(), __s);
   }
   template <class _Sseq, enable_if_t<__is_seed_sequence<_Sseq, linear_congruential_engine>, int> = 0>
   _CCCL_HOST_DEVICE_API constexpr void seed(_Sseq& __q) noexcept
   {
     __seed(__q,
            integral_constant<uint32_t,
-                             1 + (_Mv == 0 ? (sizeof(result_type) * CHAR_BIT - 1) / 32 : (_Mv > 0x100000000ull))>());
+                             1 + (_Mv == 0 ? ((sizeof(result_type) * CHAR_BIT) - 1) / 32 : (_Mv > 0x100000000ull))>());
   }
 
   // generating functions
@@ -295,7 +306,7 @@ public:
           __acc_mult = (__acc_mult * __cur_mult) % modulus;
           if constexpr (increment != 0)
           {
-            __acc_plus = (__acc_plus * __cur_mult + __cur_plus) % modulus;
+            __acc_plus = ((__acc_plus * __cur_mult) + __cur_plus) % modulus;
           }
         }
         if constexpr (increment != 0)
@@ -402,6 +413,15 @@ using minstd_rand0 = linear_congruential_engine<uint_fast32_t, 16807, 0, 2147483
 using minstd_rand  = linear_congruential_engine<uint_fast32_t, 48271, 0, 2147483647>;
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

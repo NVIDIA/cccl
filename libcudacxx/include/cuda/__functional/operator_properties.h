@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -581,7 +581,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
@@ -699,7 +699,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {

@@ -2,18 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cub/device/device_memcpy.cuh>
-#include <cub/util_macro.cuh>
 
 #include <thrust/copy.h>
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/equal.h>
+#include <thrust/memory.h>
 #include <thrust/reduce.h>
-#include <thrust/transform.h>
 
 #include <cuda/iterator>
+#include <cuda/std/cstdint>
+
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <tuple>
+#include <vector>
 
 #include "catch2_test_device_memcpy_batched_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -107,9 +116,9 @@ try
 
   REQUIRE(d_out == h_out);
 }
-catch (std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceMemcpy::Batched works for a very large buffer",
@@ -141,9 +150,9 @@ try
   const bool all_equal = thrust::equal(d_out.cbegin(), d_out.cend(), input_data_it);
   REQUIRE(all_equal == true);
 }
-catch (std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceMemcpy::Batched works for a very large number of buffer",
@@ -224,7 +233,7 @@ try
 
   REQUIRE(d_out == h_out);
 }
-catch (std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }

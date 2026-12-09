@@ -1,7 +1,14 @@
+#include <thrust/device_vector.h>
 #include <thrust/functional.h>
+#include <thrust/host_vector.h>
 #include <thrust/transform.h>
 
+#include <cuda/functional>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
+
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 
 #include <unittest/unittest.h>
@@ -204,7 +211,7 @@ DECLARE_UNARY_LOGICAL_FUNCTIONAL_UNITTEST(logical_not, LogicalNot);
 
 // TODO(bgruber): replace by cuda::std::as_const in C++14
 template <class Tp>
-typename ::cuda::std::add_const<Tp>::type& as_const(Tp& t) noexcept
+::cuda::std::add_const_t<Tp>& as_const(Tp& t) noexcept
 {
   return t;
 }

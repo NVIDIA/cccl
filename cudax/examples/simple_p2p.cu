@@ -32,16 +32,23 @@
 
 #include <cuda/algorithm>
 #include <cuda/devices>
+#include <cuda/hierarchy>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/chrono>
+#include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/memory_resource.cuh>
+#include <cuda/experimental/stream.cuh>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
+#include <vector>
 
 namespace cudax = cuda::experimental;
 
@@ -206,7 +213,7 @@ try
   for (auto& dev : cuda::devices)
   {
     const auto dev_peers = dev.peers();
-    if (dev_peers.size() != 0)
+    if (!dev_peers.empty())
     {
       peers.assign(dev_peers.begin(), dev_peers.end());
       peers.insert(peers.begin(), dev);
@@ -214,7 +221,7 @@ try
     }
   }
 
-  if (peers.size() == 0)
+  if (peers.empty())
   {
     printf("Two or more GPUs with Peer-to-Peer access capability are required, waving the test.\n");
     return 0;

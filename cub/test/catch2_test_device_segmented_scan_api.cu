@@ -3,23 +3,26 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_scan.cuh>
 #include <cub/device/device_segmented_scan.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/cmath>
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 
+#include <cstddef>
 #include <iostream> // std::cerr
 #include <string>
 #include <vector>
 
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_scan_reference.cuh" // IWYU pragma: keep
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 void check_execution_status(cudaError_t status, const std::string& algo_name)
 {
@@ -99,7 +102,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum API with three offsets
   const size_t segment_size = 3;
 
   auto in_end_offsets = thrust::device_vector<size_t>{
-    0 * row_size + segment_size, 1 * row_size + segment_size, 2 * row_size + segment_size};
+    (0 * row_size) + segment_size, (1 * row_size) + segment_size, (2 * row_size) + segment_size};
 
   auto output            = thrust::device_vector<int>(num_segments * segment_size, thrust::no_init);
   auto out_begin_offsets = thrust::device_vector<size_t>{0, segment_size, 2 * segment_size};
@@ -217,7 +220,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with three offsets
   auto output = thrust::device_vector<int>((m + 1) * m, 0);
   // begin offsets to second element of each row
   const size_t lda       = m + 1;
-  auto out_begin_offsets = thrust::device_vector<size_t>{1, lda + 1, 2 * lda + 1, 3 * lda + 1};
+  auto out_begin_offsets = thrust::device_vector<size_t>{1, lda + 1, (2 * lda) + 1, (3 * lda) + 1};
 
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
@@ -503,8 +506,9 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum non-env overload is no
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> offsets{0, 1};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
-    nullptr, temp_storage_bytes, in.begin(), out.begin(), offsets.begin(), offsets.begin() + 1, 1);
+  REQUIRE(cudaSuccess
+          == cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
+            nullptr, temp_storage_bytes, in.begin(), out.begin(), offsets.begin(), offsets.begin() + 1, 1));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum non-env overload is not ambiguous (3 offsets)",
@@ -516,15 +520,17 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum non-env overload is no
   thrust::device_vector<int> in_offsets{0, 1};
   thrust::device_vector<int> out_offsets{0};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    in_offsets.begin(),
-    in_offsets.begin() + 1,
-    out_offsets.begin(),
-    1);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      in_offsets.begin(),
+      in_offsets.begin() + 1,
+      out_offsets.begin(),
+      1));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan non-env overload is not ambiguous (2 offsets)",
@@ -535,16 +541,18 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan non-env overload is n
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> offsets{0, 1};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    offsets.begin(),
-    offsets.begin() + 1,
-    1,
-    cuda::std::plus<>{},
-    5);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      offsets.begin(),
+      offsets.begin() + 1,
+      1,
+      cuda::std::plus<>{},
+      5));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan non-env overload is not ambiguous (3 offsets)",
@@ -556,17 +564,19 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan non-env overload is n
   thrust::device_vector<int> in_offsets{0, 1};
   thrust::device_vector<int> out_offsets{0};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    in_offsets.begin(),
-    in_offsets.begin() + 1,
-    out_offsets.begin(),
-    1,
-    cuda::std::plus<>{},
-    5);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      in_offsets.begin(),
+      in_offsets.begin() + 1,
+      out_offsets.begin(),
+      1,
+      cuda::std::plus<>{},
+      5));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum non-env overload is not ambiguous (2 offsets)",
@@ -577,8 +587,9 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum non-env overload is no
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> offsets{0, 1};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedSum(
-    nullptr, temp_storage_bytes, in.begin(), out.begin(), offsets.begin(), offsets.begin() + 1, 1);
+  REQUIRE(cudaSuccess
+          == cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+            nullptr, temp_storage_bytes, in.begin(), out.begin(), offsets.begin(), offsets.begin() + 1, 1));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum non-env overload is not ambiguous (3 offsets)",
@@ -590,15 +601,17 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum non-env overload is no
   thrust::device_vector<int> in_offsets{0, 1};
   thrust::device_vector<int> out_offsets{0};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedSum(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    in_offsets.begin(),
-    in_offsets.begin() + 1,
-    out_offsets.begin(),
-    1);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      in_offsets.begin(),
+      in_offsets.begin() + 1,
+      out_offsets.begin(),
+      1));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan non-env overload is not ambiguous (2 offsets)",
@@ -609,8 +622,17 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan non-env overload is n
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> offsets{0, 1};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedScan(
-    nullptr, temp_storage_bytes, in.begin(), out.begin(), offsets.begin(), offsets.begin() + 1, 1, cuda::std::plus<>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::InclusiveSegmentedScan(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      offsets.begin(),
+      offsets.begin() + 1,
+      1,
+      cuda::std::plus<>{}));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan non-env overload is not ambiguous (3 offsets)",
@@ -622,16 +644,18 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan non-env overload is n
   thrust::device_vector<int> in_offsets{0, 1};
   thrust::device_vector<int> out_offsets{0};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedScan(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    in_offsets.begin(),
-    in_offsets.begin() + 1,
-    out_offsets.begin(),
-    1,
-    cuda::std::plus<>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::InclusiveSegmentedScan(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      in_offsets.begin(),
+      in_offsets.begin() + 1,
+      out_offsets.begin(),
+      1,
+      cuda::std::plus<>{}));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit non-env overload is not ambiguous (2 offsets)",
@@ -642,16 +666,18 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit non-env overload 
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> offsets{0, 1};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    offsets.begin(),
-    offsets.begin() + 1,
-    1,
-    cuda::std::plus<>{},
-    5);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      offsets.begin(),
+      offsets.begin() + 1,
+      1,
+      cuda::std::plus<>{},
+      5));
 }
 
 CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit non-env overload is not ambiguous (3 offsets)",
@@ -663,15 +689,17 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit non-env overload 
   thrust::device_vector<int> in_offsets{0, 1};
   thrust::device_vector<int> out_offsets{0};
   size_t temp_storage_bytes = 0;
-  cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
-    nullptr,
-    temp_storage_bytes,
-    in.begin(),
-    out.begin(),
-    in_offsets.begin(),
-    in_offsets.begin() + 1,
-    out_offsets.begin(),
-    1,
-    cuda::std::plus<>{},
-    5);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
+      nullptr,
+      temp_storage_bytes,
+      in.begin(),
+      out.begin(),
+      in_offsets.begin(),
+      in_offsets.begin() + 1,
+      out_offsets.begin(),
+      1,
+      cuda::std::plus<>{},
+      5));
 }

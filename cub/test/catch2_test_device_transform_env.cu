@@ -3,15 +3,27 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/device/dispatch/tuning/tuning_transform.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
+#include <thrust/functional.h>
+
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
+#include <cuda/std/execution>
+#include <cuda/std/tuple>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "catch2_test_custom_streams.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 using namespace thrust::placeholders;
@@ -194,6 +206,42 @@ CUB_TEST("DeviceTransform::Transform can be tuned", "[reduce][device]", CUB_SMAL
   REQUIRE(result == expected);
 }
 
+// only change the block size and keep all other defaults
+struct my_policy_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    policy.algorithm                  = cub::TransformAlgorithm::prefetch;
+    policy.prefetch.threads_per_block = 8; // must be different from any value we use in production
+    return policy;
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform tuning can be modified", "[transform][device]", CUB_SMALL)
+{
+  const c2h::device_vector<unsigned> expected{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7};
+
+  // the default tuning must not already produce the thread id pattern of the transformed policy (blocks of 8 threads),
+  // otherwise the test passes vacuously
+  {
+    c2h::device_vector<unsigned> default_result(expected.size(), thrust::no_init);
+    REQUIRE(cudaSuccess
+            == cub::DeviceTransform::Transform(
+              cuda::std::tuple{}, default_result.data(), default_result.size(), get_thread_id{}));
+    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+    REQUIRE(default_result != expected);
+  }
+
+  c2h::device_vector<unsigned> result(expected.size(), thrust::no_init);
+  auto env = cuda::execution::tune(my_policy_transformer{});
+  REQUIRE(cudaSuccess
+          == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  REQUIRE(result == expected);
+}
+
 CUB_TEST("DeviceTransform::Transform can be tuned with custom stream", "[reduce][device]", CUB_SMALL)
 {
   c2h::device_vector<unsigned> result(3 * 8, thrust::no_init);
@@ -272,6 +320,12 @@ CUB_TEST("Test TransformPolicy properties", "[transform][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_prefetch)

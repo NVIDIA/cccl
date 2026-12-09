@@ -12,21 +12,25 @@
 // atomic CAS, which forces the insert path onto the non-packed fallback.
 
 // Temporary nvcc workaround __host__ __device__ dtor conflict in cuda::buffer
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif
 
-#include <cuda/__memory/align_up.h>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/memory>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <testing.cuh>
 
@@ -35,7 +39,7 @@ namespace cudax = cuda::experimental;
 template <class ValueType>
 __global__ void fill_sentinel_kernel(ValueType* slots, int cap, ValueType sentinel)
 {
-  const int i = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i < cap)
   {
     slots[i] = sentinel;
@@ -45,7 +49,7 @@ __global__ void fill_sentinel_kernel(ValueType* slots, int cap, ValueType sentin
 template <class RefType, class Key>
 __global__ void insert_kernel(RefType ref, int num_keys)
 {
-  const int i = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i < num_keys)
   {
     [[maybe_unused]] const bool inserted =
@@ -56,7 +60,7 @@ __global__ void insert_kernel(RefType ref, int num_keys)
 template <class RefType, class Key>
 __global__ void contains_kernel(RefType ref, int num_probes, int* out)
 {
-  const int i = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i < num_probes)
   {
     out[i] = ref.contains(static_cast<Key>(i)) ? 1 : 0;

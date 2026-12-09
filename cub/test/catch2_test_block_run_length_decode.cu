@@ -3,9 +3,12 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_run_length_decode.cuh>
+#include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_scan.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/util_debug.cuh>
 
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
@@ -13,7 +16,13 @@
 #include <cuda/iterator>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 /******************************************************************************
  * HELPER CLASS FOR RUN-LENGTH DECODING TESTS
@@ -341,7 +350,7 @@ void TestAlgorithmSpecialisation()
 
   enum class timer_id : uint32_t
   {
-    TIMER_SIZE_BEGIN = 0,
+    TIMER_SIZE_BEGIN,
     TIMER_SIZE_END,
     TIMER_DECODE_BEGIN,
     TIMER_DECODE_END,
@@ -350,7 +359,9 @@ void TestAlgorithmSpecialisation()
 
   // Get temporary storage requirements for the scan (for computing offsets for the per-block
   // run-length decoded items)
-  cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, d_decoded_sizes, d_decoded_offsets, num_blocks);
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, d_decoded_sizes, d_decoded_offsets, num_blocks));
 
   // Allocate device memory
   CubDebugExit(cudaMalloc(&temp_storage, temp_storage_bytes));

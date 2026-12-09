@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -54,7 +54,7 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
       __output_iter[__r] = *__first;
     }
   }
-  return __output_iter + ::cuda::std::min(__n, __k);
+  return __output_iter + (::cuda::std::min) (__n, __k);
 }
 
 template <class _PopulationIterator, class _SampleIterator, class _Distance, class _UniformRandomNumberGenerator>
@@ -67,7 +67,7 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
   forward_iterator_tag)
 {
   _Distance __unsampled_sz = ::cuda::std::distance(__first, __last);
-  for (__n = ::cuda::std::min(__n, __unsampled_sz); __n != 0; ++__first)
+  for (__n = (::cuda::std::min) (__n, __unsampled_sz); __n != 0; ++__first)
   {
     _Distance __r = ::cuda::std::uniform_int_distribution<_Distance>(0, --__unsampled_sz)(__g);
     if (__r < __n)
@@ -91,7 +91,7 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
   using _Difference  = typename iterator_traits<_PopulationIterator>::difference_type;
   static_assert(__has_forward_traversal<_PopulationIterator> || __has_random_access_traversal<_SampleIterator>,
                 "SampleIterator must meet the requirements of RandomAccessIterator");
-  using _CommonType = typename common_type<_Distance, _Difference>::type;
+  using _CommonType = common_type_t<_Distance, _Difference>;
   _CCCL_ASSERT(!is_signed_v<_Distance> || __n >= 0, "N must be a positive number.");
   return ::cuda::std::__sample(__first, __last, __output_iter, _CommonType(__n), __g, _PopCategory());
 }

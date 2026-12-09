@@ -2,11 +2,18 @@
 
 #include <thrust/copy.h>
 #include <thrust/iterator/constant_iterator.h>
+#include <thrust/iterator/detail/iterator_category_with_system_and_traversal.h>
+#include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traversal_tags.h>
 #include <thrust/reduce.h>
 #include <thrust/transform.h>
 
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/iterator>
 #include <cuda/std/type_traits>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -21,7 +28,7 @@ TEST_CASE("TestConstantIteratorTraits", "[constant_iterator]")
 
   static_assert(cuda::std::is_same_v<traits::difference_type, ptrdiff_t>);
   static_assert(cuda::std::is_same_v<traits::value_type, int>);
-  static_assert(cuda::std::is_same_v<traits::pointer, void>);
+  static_assert(cuda::std::is_same_v<traits::pointer, void>); // NOLINT(cccl-simplify-type-traits)
   static_assert(cuda::std::is_same_v<traits::reference, signed int>);
   static_assert(cuda::std::is_same_v<traits::iterator_category, category>);
 
@@ -72,8 +79,8 @@ TEST_CASE("TestConstantIteratorIncrement", "[constant_iterator]")
 
   REQUIRE(-2 == lhs - rhs);
 }
-static_assert(cuda::std::is_trivially_copy_constructible<thrust::constant_iterator<int>>::value);
-static_assert(cuda::std::is_trivially_copyable<thrust::constant_iterator<int>>::value);
+static_assert(cuda::std::is_trivially_copy_constructible_v<thrust::constant_iterator<int>>);
+static_assert(cuda::std::is_trivially_copyable_v<thrust::constant_iterator<int>>);
 
 TEST_CASE("TestConstantIteratorIncrementBig", "[constant_iterator]")
 {

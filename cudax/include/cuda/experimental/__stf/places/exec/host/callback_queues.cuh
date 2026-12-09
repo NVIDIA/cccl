@@ -17,7 +17,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,10 +25,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 #include <cuda/experimental/__utility/meyers_singleton.cuh>
 
 #include <cstdio>
+#include <cstring>
+#include <deque>
 #include <stack>
 
 #ifndef _CCCL_DOXYGEN_INVOKED // do not document
@@ -273,8 +277,7 @@ public:
   static void* callback_queue_worker(void* args)
   {
     // pthread calls this, so an exception must not leave it either.
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       // fprintf(stderr, "CALLBACK RUNNING...\n");
       auto* const cbq = static_cast<callback_queue*>(args);
       cudaCallbackQueueProgress(cbq, 1);
@@ -300,8 +303,7 @@ inline void callback_dispatcher(cudaStream_t, cudaError_t, void* userData)
 {
   // The CUDA runtime calls this back, so an exception must not leave it; it would also strand
   // the queue mutex.
-  ON_THROW(abort)
-  {
+  sump::abort->*[&] {
     auto* const cb_             = static_cast<cb*>(userData);
     callback_queue* const queue = cb_->queue;
 
@@ -315,8 +317,7 @@ inline void callback_dispatcher(cudaStream_t, cudaError_t, void* userData)
 
 inline void cudagraph_callback_dispatcher(void* userData)
 {
-  ON_THROW(abort)
-  {
+  sump::abort->*[&] {
     auto* const cb_ = static_cast<cb*>(userData);
 
     callback_queue* const queue = cb_->queue;

@@ -5,16 +5,26 @@
 
 #include <cub/device/device_find.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/type_traits>
+
+#include <cstddef>
+#include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -262,7 +272,7 @@ struct index_to_value
 {
   __host__ __device__ NotDefaultConstructible operator()(int i)
   {
-    return NotDefaultConstructible{static_cast<int>(i)};
+    return NotDefaultConstructible{i};
   }
 };
 
@@ -374,7 +384,7 @@ CUB_TEST("DeviceFind::UpperBound works", "[find][device][binary-search]", CUB_SM
 
 // this test exceeds 4GiB of memory and the range of 32-bit integers
 CUB_TEST("DeviceFind::LowerBound really large input",
-         "[find][device][binary-search][skip-cs-rangecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         "[find][device][binary-search][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
          CUB_LARGE)
 {
   try
@@ -383,16 +393,15 @@ CUB_TEST("DeviceFind::LowerBound really large input",
     const auto size  = std::int64_t{1} << GENERATE(30, 31, 32, 33);
     test_vectorized<value_type>(lower_bound, std_lower_bound, size);
   }
-  catch (const std::bad_alloc&)
+  catch (...)
   {
-    // allocation failure is not a test failure, so we can run tests on smaller GPUs
-    SUCCEED("allocation failure is not a test failure");
+    c2h::skip_if_allocation_failure();
   }
 }
 
 // this test exceeds 4GiB of memory and the range of 32-bit integers
 CUB_TEST("DeviceFind::UpperBound really large input",
-         "[find][device][binary-search][skip-cs-rangecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         "[find][device][binary-search][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
          CUB_LARGE)
 {
   try
@@ -401,9 +410,8 @@ CUB_TEST("DeviceFind::UpperBound really large input",
     const auto size  = std::int64_t{1} << GENERATE(30, 31, 32, 33);
     test_vectorized<value_type>(upper_bound, std_upper_bound, size);
   }
-  catch (const std::bad_alloc&)
+  catch (...)
   {
-    // allocation failure is not a test failure, so we can run tests on smaller GPUs
-    SUCCEED("allocation failure is not a test failure");
+    c2h::skip_if_allocation_failure();
   }
 }

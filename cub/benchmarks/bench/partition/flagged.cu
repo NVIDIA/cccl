@@ -1,15 +1,30 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/agent/agent_select_if.cuh>
 #include <cub/device/device_partition.cuh>
 
 #include <thrust/count.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/std/algorithm>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_select_if.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_TRANSPOSE trp 0:2:1
 // %RANGE% TUNE_LOAD ld 0:1:1
@@ -72,8 +87,8 @@ void flagged(nvbench::state& state, nvbench::type_list<T, OffsetT, UseDistinctPa
 {
   using offset_t                             = OffsetT;
   constexpr bool use_distinct_out_partitions = UseDistinctPartitionT::value;
-  using output_it_t                          = typename ::cuda::std::
-    conditional<use_distinct_out_partitions, cub::detail::select::partition_distinct_output_t<T*, T*>, T*>::type;
+  using output_it_t =
+    ::cuda::std::conditional_t<use_distinct_out_partitions, cub::detail::select::partition_distinct_output_t<T*, T*>, T*>;
 
   // Retrieve axis parameters
   const auto elements       = static_cast<std::size_t>(state.get_int64("Elements{io}"));

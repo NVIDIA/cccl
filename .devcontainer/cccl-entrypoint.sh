@@ -11,6 +11,10 @@ fi
 devcontainer-utils-post-create-command;
 devcontainer-utils-init-git;
 devcontainer-utils-post-attach-command;
+# GitHub can require authentication to clone a public repository.
+if [[ -n "${GH_TOKEN:-}" ]]; then
+    gh auth setup-git;
+fi
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
     echo "::endgroup::"
 fi

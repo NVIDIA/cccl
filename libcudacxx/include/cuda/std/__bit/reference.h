@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -277,7 +277,7 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_aligned(
     if (__first.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m = (~__storage_type(0) << __first.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       __storage_type __b = *__first.__seg_ & __m;
@@ -324,7 +324,7 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_unaligned(
     if (__first.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m   = (~__storage_type(0) << __first.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       __storage_type __b   = *__first.__seg_ & __m;
@@ -371,7 +371,7 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_unaligned(
     {
       __m                 = ~__storage_type(0) >> (__bits_per_word - __n);
       __storage_type __b  = *__first.__seg_ & __m;
-      __storage_type __dn = ::cuda::std::min(__n, static_cast<difference_type>(__clz_r));
+      __storage_type __dn = (::cuda::std::min) (__n, static_cast<difference_type>(__clz_r));
       __m                 = (~__storage_type(0) << __result.__ctz_) & (~__storage_type(0) >> (__clz_r - __dn));
       *__result.__seg_ &= ~__m;
       *__result.__seg_ |= __b << __result.__ctz_;
@@ -418,7 +418,7 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_backward_aligned(
     // do first word
     if (__last.__ctz_ != 0)
     {
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__last.__ctz_), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__last.__ctz_), __n);
       __n -= __dn;
       unsigned __clz_f   = __bits_per_word - __last.__ctz_;
       __storage_type __m = (~__storage_type(0) << (__last.__ctz_ - __dn)) & (~__storage_type(0) >> __clz_f);
@@ -495,13 +495,13 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_backward_unaligned(
     // do first word
     if (__last.__ctz_ != 0)
     {
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__last.__ctz_), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__last.__ctz_), __n);
       __n -= __dn;
       unsigned __clz_l     = __bits_per_word - __last.__ctz_;
       __storage_type __m   = (~__storage_type(0) << (__last.__ctz_ - __dn)) & (~__storage_type(0) >> __clz_l);
       __storage_type __b   = *__last.__seg_ & __m;
       unsigned __clz_r     = __bits_per_word - __result.__ctz_;
-      __storage_type __ddn = ::cuda::std::min(__dn, static_cast<difference_type>(__result.__ctz_));
+      __storage_type __ddn = (::cuda::std::min) (__dn, static_cast<difference_type>(__result.__ctz_));
       if (__ddn > 0)
       {
         __m = (~__storage_type(0) << (__result.__ctz_ - __ddn)) & (~__storage_type(0) >> __clz_r);
@@ -565,7 +565,7 @@ _CCCL_API constexpr __bit_iterator<_Cp, false> __copy_backward_unaligned(
       __m                 = ~__storage_type(0) << (__bits_per_word - __n);
       __storage_type __b  = *--__last.__seg_ & __m;
       __clz_r             = __bits_per_word - __result.__ctz_;
-      __storage_type __dn = ::cuda::std::min(__n, static_cast<difference_type>(__result.__ctz_));
+      __storage_type __dn = (::cuda::std::min) (__n, static_cast<difference_type>(__result.__ctz_));
       __m                 = (~__storage_type(0) << (__result.__ctz_ - __dn)) & (~__storage_type(0) >> __clz_r);
       *__result.__seg_ &= ~__m;
       *__result.__seg_ |= __b >> (__bits_per_word - __result.__ctz_);
@@ -635,7 +635,7 @@ _CCCL_API inline __bit_iterator<_Cr, false> __swap_ranges_aligned(
     if (__first.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m  = (~__storage_type(0) << __first.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       __storage_type __b1 = *__first.__seg_ & __m;
@@ -687,7 +687,7 @@ _CCCL_API inline __bit_iterator<_Cr, false> __swap_ranges_unaligned(
     if (__first.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m  = (~__storage_type(0) << __first.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       __storage_type __b1 = *__first.__seg_ & __m;
@@ -892,7 +892,7 @@ _CCCL_API constexpr bool __equal_unaligned(
     if (__first1.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first1.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m   = (~__storage_type(0) << __first1.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       __storage_type __b   = *__first1.__seg_ & __m;
@@ -958,7 +958,7 @@ _CCCL_API constexpr bool __equal_unaligned(
     {
       __m                 = ~__storage_type(0) >> (__bits_per_word - __n);
       __storage_type __b  = *__first1.__seg_ & __m;
-      __storage_type __dn = ::cuda::std::min(__n, static_cast<difference_type>(__clz_r));
+      __storage_type __dn = (::cuda::std::min) (__n, static_cast<difference_type>(__clz_r));
       __m                 = (~__storage_type(0) << __first2.__ctz_) & (~__storage_type(0) >> (__clz_r - __dn));
       if ((*__first2.__seg_ & __m) != (__b << __first2.__ctz_))
       {
@@ -996,7 +996,7 @@ _CCCL_API constexpr bool __equal_aligned(
     if (__first1.__ctz_ != 0)
     {
       unsigned __clz_f     = __bits_per_word - __first1.__ctz_;
-      difference_type __dn = ::cuda::std::min(static_cast<difference_type>(__clz_f), __n);
+      difference_type __dn = (::cuda::std::min) (static_cast<difference_type>(__clz_f), __n);
       __n -= __dn;
       __storage_type __m = (~__storage_type(0) << __first1.__ctz_) & (~__storage_type(0) >> (__clz_f - __dn));
       if ((*__first2.__seg_ & __m) != (*__first1.__seg_ & __m))

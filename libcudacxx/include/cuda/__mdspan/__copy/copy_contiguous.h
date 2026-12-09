@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,6 +27,8 @@
 #include <cuda/__device/all_devices.h>
 #include <cuda/__device/arch_id.h>
 #include <cuda/__device/arch_traits.h>
+#include <cuda/__device/attributes.h>
+#include <cuda/__driver/driver_api.h>
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
 #include <cuda/__mdspan/__copy/tensor_copy_utils.h>
@@ -99,7 +101,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_contiguous_kernel(
 
   for (auto __outer_idx = __block_idx.y; __outer_idx < __outer_size; __outer_idx += __grid_dim_y)
   {
-    const auto __base_idx = __outer_idx * __inner_size + __tile_offset + __thread_id;
+    const auto __base_idx = (__outer_idx * __inner_size) + __tile_offset + __thread_id;
     if (__remaining >= _TileSize)
     {
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -147,7 +149,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_contiguous_kernel(
 [[nodiscard]] _CCCL_HOST_API inline int __elem_per_thread(int __access_bytes, int __bytes_in_flight)
 {
   const auto __threads_per_sm = ::cuda::__max_threads_per_sm();
-  return ::cuda::std::max(__bytes_in_flight / (__access_bytes * __threads_per_sm), 1);
+  return (::cuda::std::max) (__bytes_in_flight / (__access_bytes * __threads_per_sm), 1);
 }
 
 // Dispatch a callable with a compile-time tile size derived from a runtime value.

@@ -8,16 +8,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_radix_sort.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,15 +26,21 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_radix_sort.cuh>
+#include <cub/util_namespace.cuh>
+#include <cub/util_runs_on.cuh>
 
 #include <cuda/__execution/require.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__memory/pointer_traits.h>
+#include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -157,9 +163,8 @@ inline constexpr bool __can_use_radix_sort =
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! All algorithms in DeviceRadixSort that accept an environment can be tuned by passing a custom
-//! :ref:`policy selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::RadixSortPolicy`, as shown in the
-//! example below:
+//! All algorithms in DeviceRadixSort can be tuned by passing a custom :ref:`policy selector <cub-policy-selectors>`
+//! that returns a :cpp:struct:`cub::RadixSortPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_env_api.cu
 //!      :language: c++
@@ -196,13 +201,14 @@ private:
     int end_bit,
     bool is_overwrite_okay,
     cudaStream_t stream,
-    DecomposerT decomposer = {},
-    TuningEnvT             = {})
+    DecomposerT decomposer              = {},
+    TuningEnvT                          = {},
+    const experimental::RunsOn& runs_on = {})
   {
     using default_policy_selector_t = detail::radix_sort::policy_selector_from_types<KeyT, ValueT, OffsetT>;
     using policy_selector_t =
-      ::cuda::std::execution::__query_result_or_t<TuningEnvT, RadixSortPolicy, default_policy_selector_t>;
-    return detail::radix_sort::dispatch<Order>(
+      detail::policy_selector_from_tuning_env_t<TuningEnvT, RadixSortPolicy, default_policy_selector_t>;
+    return _CUB::detail::radix_sort::dispatch<Order>(
       d_temp_storage,
       temp_storage_bytes,
       d_keys,
@@ -212,6 +218,7 @@ private:
       end_bit,
       is_overwrite_okay,
       stream,
+      runs_on,
       decomposer,
       policy_selector_t{});
   }
@@ -230,10 +237,11 @@ private:
     NumItemsT num_items,
     DecomposerT decomposer,
     cudaStream_t stream,
-    TuningEnvT tuning_env  = {},
-    int begin_bit          = 0,
-    int end_bit            = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
-    bool is_overwrite_okay = true)
+    const experimental::RunsOn& runs_on = {},
+    TuningEnvT tuning_env               = {},
+    int begin_bit                       = 0,
+    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
+    bool is_overwrite_okay              = true)
   {
     using offset_t                         = detail::choose_offset_t<NumItemsT>;
     static constexpr bool decomposer_check = detail::radix::decomposer_check<KeyT, DecomposerT>;
@@ -255,7 +263,8 @@ private:
         is_overwrite_okay,
         stream,
         decomposer,
-        tuning_env);
+        tuning_env,
+        runs_on);
     }
     _CCCL_UNREACHABLE();
   }
@@ -276,9 +285,10 @@ private:
     NumItemsT num_items,
     DecomposerT decomposer,
     cudaStream_t stream,
-    TuningEnvT tuning_env = {},
-    int begin_bit         = 0,
-    int end_bit           = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
+    const experimental::RunsOn& runs_on = {},
+    TuningEnvT tuning_env               = {},
+    int begin_bit                       = 0,
+    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
   {
     // We cast away const-ness, but will *not* write to these arrays. ``DispatchRadixSort::Dispatch`` will allocate
     // temporary storage and create a new double-buffer internally when the ``is_overwrite_ok`` flag is not set.
@@ -294,6 +304,7 @@ private:
       num_items,
       decomposer,
       stream,
+      runs_on,
       tuning_env,
       begin_bit,
       end_bit,
@@ -301,7 +312,7 @@ private:
   }
 
   // Name reported for NVTX ranges
-  _CCCL_HOST_DEVICE static constexpr auto GetName() -> const char*
+  _CCCL_HOST_DEVICE_API static constexpr auto GetName() -> const char*
   {
     return "cub::DeviceRadixSort";
   }
@@ -447,8 +458,11 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
           bytes,
@@ -460,7 +474,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -564,20 +579,22 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        false,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          false,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -706,8 +723,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
           bytes,
@@ -718,6 +738,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env,
           begin_bit,
           end_bit);
@@ -814,21 +835,23 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        d_values_in,
-        d_values_out,
-        num_items,
-        decomposer,
-        stream,
-        tuning_env,
-        begin_bit,
-        end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env,
+          begin_bit,
+          end_bit);
+      });
   }
 
   //! @rst
@@ -947,10 +970,23 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
-          storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, decomposer, stream, tuning_env);
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
       });
   }
 
@@ -1034,10 +1070,21 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
+      });
   }
 
   //! @rst
@@ -1174,8 +1221,11 @@ public:
 
     constexpr bool is_overwrite_okay = true;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
           bytes,
@@ -1187,7 +1237,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -1277,20 +1328,22 @@ public:
 
     using offset_t = detail::choose_offset_t<NumItemsT>;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        true,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          true,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -1410,10 +1463,13 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
       });
   }
 
@@ -1491,10 +1547,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
+      });
   }
 
   //! @rst
@@ -1627,10 +1684,13 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
       });
   }
 
@@ -1717,10 +1777,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
+      });
   }
 
   //! @rst
@@ -1861,8 +1922,11 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
           bytes,
@@ -1874,7 +1938,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -1978,20 +2043,22 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<ValueT> d_values(const_cast<ValueT*>(d_values_in), d_values_out);
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        false,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          false,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -2120,8 +2187,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
           bytes,
@@ -2132,6 +2202,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env,
           begin_bit,
           end_bit);
@@ -2254,10 +2325,23 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
-          storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, decomposer, stream, tuning_env);
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
       });
   }
 
@@ -2394,8 +2478,11 @@ public:
 
     constexpr bool is_overwrite_okay = true;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
           bytes,
@@ -2407,7 +2494,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -2497,20 +2585,22 @@ public:
 
     using offset_t = detail::choose_offset_t<NumItemsT>;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        true,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          true,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -2630,10 +2720,13 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
       });
   }
 
@@ -2767,10 +2860,13 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
       });
   }
 
@@ -2837,21 +2933,23 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        d_values_in,
-        d_values_out,
-        num_items,
-        decomposer,
-        stream,
-        tuning_env,
-        begin_bit,
-        end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env,
+          begin_bit,
+          end_bit);
+      });
   }
 
   //! @rst
@@ -2912,10 +3010,21 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage, bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          d_values_in,
+          d_values_out,
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
+      });
   }
 
   //! @rst
@@ -2972,10 +3081,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
+      });
   }
 
   //! @rst
@@ -3037,10 +3147,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
+      });
   }
 
   //! @}
@@ -3169,8 +3280,11 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
           bytes,
@@ -3182,7 +3296,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -3270,20 +3385,22 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        false,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          false,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -3400,8 +3517,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
           bytes,
@@ -3412,6 +3532,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env,
           begin_bit,
           end_bit);
@@ -3480,21 +3601,23 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        static_cast<NullType*>(nullptr),
-        static_cast<NullType*>(nullptr),
-        num_items,
-        decomposer,
-        stream,
-        tuning_env,
-        begin_bit,
-        end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          static_cast<NullType*>(nullptr),
+          static_cast<NullType*>(nullptr),
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env,
+          begin_bit,
+          end_bit);
+      });
   }
 
   //! @rst
@@ -3601,8 +3724,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
           storage,
           bytes,
@@ -3613,6 +3739,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env);
       });
   }
@@ -3670,19 +3797,21 @@ public:
   SortKeys(const KeyT* d_keys_in, KeyT* d_keys_out, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        static_cast<NullType*>(nullptr),
-        static_cast<NullType*>(nullptr),
-        num_items,
-        decomposer,
-        stream,
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          static_cast<NullType*>(nullptr),
+          static_cast<NullType*>(nullptr),
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
+      });
   }
 
   //! @rst
@@ -3804,8 +3933,11 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
           storage,
           bytes,
@@ -3817,7 +3949,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -3906,20 +4039,22 @@ public:
 
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Ascending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        true,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Ascending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          true,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -4026,10 +4161,13 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
       });
   }
 
@@ -4085,11 +4223,12 @@ public:
   SortKeys(DoubleBuffer<KeyT>& d_keys, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      DoubleBuffer<NullType> d_values;
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        DoubleBuffer<NullType> d_values;
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
+      });
   }
 
   //! @rst
@@ -4209,10 +4348,13 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Ascending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
       });
   }
 
@@ -4277,11 +4419,12 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      DoubleBuffer<NullType> d_values;
-      return radix_sort_with_decomposer<SortOrder::Ascending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        DoubleBuffer<NullType> d_values;
+        return radix_sort_with_decomposer<SortOrder::Ascending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
+      });
   }
 
   //! @rst Sorts keys into descending order using :math:`\approx 2N` auxiliary storage.
@@ -4404,8 +4547,11 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
           bytes,
@@ -4417,7 +4563,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -4505,20 +4652,22 @@ public:
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        false,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          false,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -4635,8 +4784,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
           bytes,
@@ -4647,6 +4799,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env,
           begin_bit,
           end_bit);
@@ -4754,8 +4907,11 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
           storage,
           bytes,
@@ -4766,6 +4922,7 @@ public:
           num_items,
           decomposer,
           stream,
+          runs_on,
           tuning_env);
       });
   }
@@ -4888,8 +5045,11 @@ public:
     // Null value type
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
           storage,
           bytes,
@@ -4901,7 +5061,8 @@ public:
           is_overwrite_okay,
           stream,
           {},
-          tuning_env);
+          tuning_env,
+          runs_on);
       });
   }
 
@@ -4990,20 +5151,22 @@ public:
 
     DoubleBuffer<NullType> d_values;
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return select_tuning_and_dispatch<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys,
-        d_values,
-        static_cast<offset_t>(num_items),
-        begin_bit,
-        end_bit,
-        true,
-        stream,
-        {},
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return select_tuning_and_dispatch<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys,
+          d_values,
+          static_cast<offset_t>(num_items),
+          begin_bit,
+          end_bit,
+          true,
+          stream,
+          {},
+          tuning_env,
+          runs_on);
+      });
   }
 
   //! @rst
@@ -5110,10 +5273,13 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
       });
   }
 
@@ -5234,10 +5400,13 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
     DoubleBuffer<NullType> d_values;
-    return detail::dispatch_with_env(
-      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return radix_sort_with_decomposer<SortOrder::Descending>(
-          storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
       });
   }
 
@@ -5298,21 +5467,23 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        static_cast<NullType*>(nullptr),
-        static_cast<NullType*>(nullptr),
-        num_items,
-        decomposer,
-        stream,
-        tuning_env,
-        begin_bit,
-        end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          static_cast<NullType*>(nullptr),
+          static_cast<NullType*>(nullptr),
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env,
+          begin_bit,
+          end_bit);
+      });
   }
 
   //! @rst
@@ -5362,19 +5533,21 @@ public:
     const KeyT* d_keys_in, KeyT* d_keys_out, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage,
-        bytes,
-        d_keys_in,
-        d_keys_out,
-        static_cast<NullType*>(nullptr),
-        static_cast<NullType*>(nullptr),
-        num_items,
-        decomposer,
-        stream,
-        tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage,
+          bytes,
+          d_keys_in,
+          d_keys_out,
+          static_cast<NullType*>(nullptr),
+          static_cast<NullType*>(nullptr),
+          num_items,
+          decomposer,
+          stream,
+          runs_on,
+          tuning_env);
+      });
   }
 
   //! @rst
@@ -5423,11 +5596,12 @@ public:
   SortKeysDescending(DoubleBuffer<KeyT>& d_keys, NumItemsT num_items, DecomposerT decomposer, const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      DoubleBuffer<NullType> d_values;
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        DoubleBuffer<NullType> d_values;
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env);
+      });
   }
 
   //! @rst
@@ -5485,11 +5659,12 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-      DoubleBuffer<NullType> d_values;
-      return radix_sort_with_decomposer<SortOrder::Descending>(
-        storage, bytes, d_keys, d_values, num_items, decomposer, stream, tuning_env, begin_bit, end_bit);
-    });
+    return _CUB::detail::dispatch_with_env_and_runs_on(
+      env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
+        DoubleBuffer<NullType> d_values;
+        return radix_sort_with_decomposer<SortOrder::Descending>(
+          storage, bytes, d_keys, d_values, num_items, decomposer, stream, runs_on, tuning_env, begin_bit, end_bit);
+      });
   }
 
   //! @}

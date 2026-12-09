@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -50,6 +50,18 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
+
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t* barrier_native_handle(barrier<thread_scope_block>& __b);
 _CCCL_END_NAMESPACE_CUDA_DEVICE
@@ -63,7 +75,7 @@ struct __block_scope_barrier_base
 template <>
 class barrier<thread_scope_block, ::cuda::std::__empty_completion> : public __block_scope_barrier_base
 {
-  using __barrier_base = ::cuda::std::__barrier_base<::cuda::std::__empty_completion, thread_scope_block>;
+  using __barrier_base _CCCL_NODEBUG = ::cuda::std::__barrier_base<::cuda::std::__empty_completion, thread_scope_block>;
   __barrier_base __barrier;
 
   _CCCL_DEVICE_API friend ::cuda::std::uint64_t* ::cuda::device::_LIBCUDACXX_ABI_NAMESPACE::barrier_native_handle(
@@ -81,7 +93,10 @@ class barrier<thread_scope_block, ::cuda::std::__empty_completion> : public __bl
   friend class ::cuda::std::__barrier_poll_tester_parity;
 
 public:
-  using arrival_token           = typename __barrier_base::arrival_token;
+  //! @brief The thread scope of the barrier.
+  static constexpr thread_scope scope = thread_scope_block;
+
+  using arrival_token           = __barrier_base::arrival_token;
   _CCCL_HIDE_FROM_ABI barrier() = default;
 
   barrier(const barrier&)            = delete;
@@ -168,7 +183,7 @@ private:
     const unsigned int __active  = __activeA & __activeB;
     const int __inc              = static_cast<int>(::cuda::std::popcount(__active) * __update);
 
-    const int __leader = static_cast<int>(::__ffs(static_cast<int>(__active))) - 1;
+    const int __leader = ::__ffs(static_cast<int>(__active)) - 1;
     // All threads in mask synchronize here, establishing cummulativity to the __leader:
     ::__syncwarp(__mask);
     arrival_token __token = {};
@@ -536,6 +551,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
   return reinterpret_cast<::cuda::std::uint64_t*>(&__b.__barrier);
 }
 _CCCL_END_NAMESPACE_CUDA_DEVICE
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

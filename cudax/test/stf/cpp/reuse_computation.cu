@@ -8,8 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/utility/run_once.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 
@@ -24,7 +25,7 @@ int main()
 
   for (int i = 0; i < N; i++)
   {
-    A[i] = 2 * i + 1;
+    A[i] = (2 * i) + 1;
   }
 
   auto lres = ctx.logical_data(A);
@@ -75,6 +76,6 @@ int main()
 
   for (int i = 0; i < N; i++)
   {
-    EXPECT(A[i] == (2 * i + 1) + 2 * i * niter);
+    EXPECT(A[i] == ((2 * i) + 1) + (2 * i * niter));
   }
 }

@@ -1,7 +1,11 @@
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/sort.h>
 #include <thrust/transform.h>
 
 #include <cuda/std/tuple>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -18,7 +22,7 @@ template <int N>
 struct GetFunctor
 {
   template <typename Tuple>
-  _CCCL_HOST_DEVICE typename cuda::std::tuple_element<N, Tuple>::type operator()(const Tuple& t)
+  _CCCL_HOST_DEVICE cuda::std::tuple_element_t<N, Tuple> operator()(const Tuple& t)
   {
     return cuda::std::get<N>(t);
   }

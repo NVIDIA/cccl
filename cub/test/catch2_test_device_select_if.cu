@@ -4,14 +4,15 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_select.cuh>
-#include <cub/device/dispatch/dispatch_select_if.cuh>
 
-#include <thrust/distance.h>
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
 #include <thrust/functional.h>
 #include <thrust/iterator/offset_iterator.h>
 #include <thrust/logical.h>
+#include <thrust/memory.h>
 #include <thrust/partition.h>
-#include <thrust/reverse.h>
+#include <thrust/sequence.h>
 
 #include <cuda/functional>
 #include <cuda/iterator>
@@ -19,11 +20,16 @@
 #include <cuda/std/limits>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSelect::If, select_if);
 
@@ -404,7 +410,7 @@ try
 
   const offset_t num_items = GENERATE_COPY(
     values({
-      offset_t{2} * max_partition_size + offset_t{20000000}, // 3 partitions
+      (offset_t{2} * max_partition_size) + offset_t{20000000}, // 3 partitions
       offset_t{2} * max_partition_size, // 2 partitions
       max_partition_size + offset_t{1}, // 2 partitions
       max_partition_size, // 1 partitions
@@ -432,10 +438,9 @@ try
   const bool all_results_correct = thrust::equal(out.cbegin(), out.cend(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }
-catch (std::bad_alloc&)
+catch (...)
 {
-  // Exceeding memory is not a failure.
-  SUCCEED("exceeding memory is not a failure");
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceSelect::If works for very large number of output items",
@@ -451,7 +456,7 @@ try
 
   const offset_t num_items = GENERATE_COPY(
     values({
-      offset_t{2} * max_partition_size + offset_t{20000000}, // 3 partitions
+      (offset_t{2} * max_partition_size) + offset_t{20000000}, // 3 partitions
       offset_t{2} * max_partition_size, // 2 partitions
       max_partition_size + offset_t{1}, // 2 partitions
       max_partition_size, // 1 or 2 partitions
@@ -482,10 +487,9 @@ try
   const bool all_results_correct = thrust::equal(out.cbegin(), out.cend(), in);
   REQUIRE(all_results_correct == true);
 }
-catch (std::bad_alloc&)
+catch (...)
 {
-  // Exceeding memory is not a failure.
-  SUCCEED("exceeding memory is not a failure");
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceSelect::If works with iterators", "[device][select_if]", CUB_SMALL)

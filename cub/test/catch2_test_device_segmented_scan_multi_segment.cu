@@ -3,14 +3,28 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/input_value.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_segmented_scan.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
+#include <cub/thread/thread_load.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/generate.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/cmath>
+#include <cuda/devices>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits> // std::integral_constant
 
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <utility>
@@ -18,7 +32,9 @@
 
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -191,7 +207,7 @@ struct init_op
   template <typename Tp>
   __host__ __device__ value_t operator()(Tp a) const
   {
-    using Up = typename cuda::std::make_unsigned<Tp>::type;
+    using Up = cuda::std::make_unsigned_t<Tp>;
     const Up m{63};
     return static_cast<value_t>(static_cast<Up>(a) % m);
   }
@@ -203,7 +219,7 @@ struct numeric_op
   using value_t = ValueT;
   __host__ __device__ value_t operator()(value_t a, value_t b) const
   {
-    using Up = typename cuda::std::make_unsigned<value_t>::type;
+    using Up = cuda::std::make_unsigned_t<value_t>;
     const Up m{63};
     const Up r_a = static_cast<Up>(a) % m;
     const Up r_b = static_cast<Up>(b) % m;
@@ -230,7 +246,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
          CUB_SMALL)
 {
   using op_t     = impl::bicyclic_monoid_op<unsigned int>;
-  using pair_t   = typename op_t::pair_t;
+  using pair_t   = op_t::pair_t;
   using offset_t = unsigned int;
 
   // WAR for MSVC which incorrectly deduces that these variables are declared, but unused
@@ -240,7 +256,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
 
   using policy_t = policy_selector_t<block_size, items_per_thread, max_segments_per_block>;
 
-  const unsigned num_items = block_size * items_per_thread * 101 + 1;
+  const unsigned num_items = (block_size * items_per_thread * 101) + 1;
   const c2h::device_vector<offset_t> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
   const size_t num_segments = offsets.size() - 1;
 

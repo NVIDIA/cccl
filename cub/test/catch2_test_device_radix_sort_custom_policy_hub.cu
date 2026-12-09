@@ -8,10 +8,34 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_radix_sort_downsweep.cuh>
+#include <cub/agent/agent_radix_sort_histogram.cuh>
+#include <cub/agent/agent_radix_sort_onesweep.cuh>
+#include <cub/agent/agent_scan.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_radix_rank.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/block/radix_rank_sort_operations.cuh>
+#include <cub/detail/double_buffer.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_radix_sort.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/device/dispatch/dispatch_radix_sort.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
+
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <climits>
+#include <cstddef>
+#include <cstdint>
 
 #include "catch2_radix_sort_helper.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 using namespace cub;
 
@@ -115,27 +139,31 @@ CUB_TEST("DispatchRadixSort::Dispatch: custom policy hub", "[keys][radix][sort][
   using dispatch_t =
     DispatchRadixSort<SortOrder::Ascending, key_t, NullType, offset_t, cub::detail::identity_decomposer_t, policy_hub_t>;
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    d_keys,
-    d_values,
-    num_items,
-    0,
-    sizeof(key_t) * CHAR_BIT,
-    /* is_overwrite_ok */ false,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      d_keys,
+      d_values,
+      num_items,
+      0,
+      sizeof(key_t) * CHAR_BIT,
+      /* is_overwrite_ok */ false,
+      /* stream */ nullptr));
   c2h::device_vector<uint8_t> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    d_keys,
-    d_values,
-    num_items,
-    0,
-    sizeof(key_t) * CHAR_BIT,
-    /* is_overwrite_ok */ false,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      d_keys,
+      d_values,
+      num_items,
+      0,
+      sizeof(key_t) * CHAR_BIT,
+      /* is_overwrite_ok */ false,
+      /* stream */ nullptr));
 
   const auto ref_keys = radix_sort_reference(in_keys, /* is_decending */ false);
   REQUIRE(ref_keys == out_keys);

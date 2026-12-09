@@ -1,19 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
-#include <thrust/sequence.h>
+#include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/std/utility>
+
+#include <cstddef>
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/utility.h>
 #include <catch2_test_launch_helper.h>
 
@@ -228,4 +232,32 @@ CUB_TEST("DeviceFor::ForEachInLayout no duplicates", "[ForEachInLayout][no_dupli
 
   auto num_of_once_marked_items = thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1);
   REQUIRE(num_of_once_marked_items == num_items);
+}
+
+struct call_counter_t
+{
+  int* d_count;
+
+  template <class... Ts>
+  __device__ void operator()(Ts...) const
+  {
+    atomicAdd(d_count, 1);
+  }
+};
+
+CUB_TEST(
+  "DeviceFor::ForEachInLayout handles extents with a zero dimension", "[ForEachInLayout][device]", CUB_SMALL, layouts)
+{
+  using layout_t  = c2h::get<0, TestType>;
+  using ext_t     = cuda::std::dextents<int, 3>;
+  using mapping_t = typename layout_t::template mapping<ext_t>;
+
+  c2h::device_vector<int> count(1, 0);
+  const call_counter_t op{thrust::raw_pointer_cast(count.data())};
+
+  device_for_each_in_layout(mapping_t{ext_t{0, 3, 4}}, op);
+  device_for_each_in_layout(mapping_t{ext_t{3, 0, 4}}, op);
+  device_for_each_in_layout(mapping_t{ext_t{3, 4, 0}}, op);
+
+  REQUIRE(count[0] == 0);
 }

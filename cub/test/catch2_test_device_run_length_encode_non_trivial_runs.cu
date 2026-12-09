@@ -3,20 +3,33 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/device/device_run_length_encode.cuh>
+#include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
+#include <cub/thread/thread_load.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/logical.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
+#include <cuda/devices>
 #include <cuda/iterator>
+#include <cuda/std/cstddef>
+#include <cuda/std/functional>
 
 #include <algorithm>
-#include <limits>
-#include <numeric>
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRunLengthEncode::NonTrivialRuns, run_length_encode);
 
@@ -51,11 +64,9 @@ struct index_to_item_op
       // Even number (once)
       return (OffsetT{2} * group);
     }
-    else
-    {
-      // Odd number (repeated twice)
-      return OffsetT{2} * group + OffsetT{1};
-    }
+
+    // Odd number (repeated twice)
+    return OffsetT{2} * group + OffsetT{1};
   }
 };
 
@@ -402,9 +413,9 @@ try
   check_offset_out_helper.check_all_results_correct();
   check_run_length_out_helper.check_all_results_correct();
 }
-catch (const std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns works for large runs of equal items",
@@ -455,7 +466,7 @@ try
   CHECK(expected_uniques == offsets_out);
   CHECK(expected_run_lengths == run_lengths_out);
 }
-catch (const std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }

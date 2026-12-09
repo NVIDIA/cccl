@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,10 +23,10 @@
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
 #include <cuda/std/__algorithm/copy.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -34,8 +34,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Comp, class _InIter1, class _Sent1, class _InIter2, class _Sent2, class _OutIter>
-_CCCL_API constexpr pair<remove_cvref_t<_InIter1>, remove_cvref_t<_OutIter>> __set_difference(
-  _InIter1 __first1, _Sent1 __last1, _InIter2 __first2, _Sent2 __last2, _OutIter __result, _Comp&& __comp)
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<remove_cvref_t<_InIter1>, remove_cvref_t<_OutIter>>
+__set_difference(_InIter1 __first1, _Sent1 __last1, _InIter2 __first2, _Sent2 __last2, _OutIter __result, _Comp&& __comp)
 {
   while (__first1 != __last1 && __first2 != __last2)
   {
@@ -75,7 +75,7 @@ _CCCL_API constexpr _OutputIterator set_difference(
            ::cuda::std::move(__last2),
            ::cuda::std::move(__result),
            __comp)
-    .second;
+    .out;
 }
 
 template <class _InputIterator1, class _InputIterator2, class _OutputIterator>
@@ -93,7 +93,7 @@ _CCCL_API constexpr _OutputIterator set_difference(
            ::cuda::std::move(__last2),
            ::cuda::std::move(__result),
            __less{})
-    .second;
+    .out;
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

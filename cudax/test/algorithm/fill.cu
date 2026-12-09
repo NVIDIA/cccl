@@ -8,6 +8,21 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/algorithm>
+#include <cuda/memory_pool>
+#include <cuda/memory_resource>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <cuda/experimental/container.cuh>
+
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 #include "common.cuh"
 
 C2H_TEST("Fill", "[data_manipulation]")
@@ -51,7 +66,7 @@ C2H_TEST("Mdspan Fill", "[data_manipulation]")
   {
     const cuda::std::dextents<size_t, 3> dynamic_extents{1, 2, 3};
     auto buffer = make_buffer_for_mdspan(dynamic_extents, 0);
-    cuda::std::mdspan<int, cuda::std::dextents<size_t, 3>> dynamic_mdspan(buffer.data(), dynamic_extents);
+    cuda::std::mdspan<int, cuda::std::dims<3>> dynamic_mdspan(buffer.data(), dynamic_extents);
 
     cuda::fill_bytes(stream, dynamic_mdspan, fill_byte);
     check_result_and_erase(stream, cuda::std::span(buffer.data(), buffer.size()));

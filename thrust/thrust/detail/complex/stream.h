@@ -8,18 +8,23 @@
 
 #include <thrust/complex.h>
 
+#include <cuda/std/__host_stdlib/iosfwd>
+
 THRUST_NAMESPACE_BEGIN
 template <typename ValueType, class CharT, class Traits>
-std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os, const complex<ValueType>& z)
+_CCCL_HOST_API std::basic_ostream<CharT, Traits>&
+operator<<(std::basic_ostream<CharT, Traits>& os, const complex<ValueType>& z)
 {
   os << '(' << z.real() << ',' << z.imag() << ')';
   return os;
 }
 
 template <typename ValueType, typename CharT, class Traits>
-std::basic_istream<CharT, Traits>& operator>>(std::basic_istream<CharT, Traits>& is, complex<ValueType>& z)
+_CCCL_HOST_API std::basic_istream<CharT, Traits>&
+operator>>(std::basic_istream<CharT, Traits>& is, complex<ValueType>& z)
 {
-  ValueType re, im;
+  ValueType re;
+  ValueType im;
 
   CharT ch;
   is >> ch;
@@ -36,7 +41,7 @@ std::basic_istream<CharT, Traits>& operator>>(std::basic_istream<CharT, Traits>&
       }
       else
       {
-        is.setstate(std::ios_base::failbit);
+        is.setstate(is.failbit);
       }
     }
     else if (ch == ')')
@@ -45,7 +50,7 @@ std::basic_istream<CharT, Traits>& operator>>(std::basic_istream<CharT, Traits>&
     }
     else
     {
-      is.setstate(std::ios_base::failbit);
+      is.setstate(is.failbit);
     }
   }
   else

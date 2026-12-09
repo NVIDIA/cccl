@@ -18,7 +18,7 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/type_traits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,8 +26,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+
+#include <unordered_map>
+#include <utility>
+
+#include <cuda.h>
 
 namespace cuda::experimental::stf::reserved
 {
@@ -102,7 +109,7 @@ cuda_kernel_limits_result compute_kernel_limits(const Fun&& f, size_t shared_mem
     static const int sm_count = cuda_try<cudaDeviceGetAttribute>(cudaDevAttrMultiProcessorCount, 0);
 
     // TODO there could be more than 1 block per SM, but we do not know the actual block sizes for now ...
-    res.min_grid_size = ::cuda::std::min(res.min_grid_size, sm_count);
+    res.min_grid_size = (::cuda::std::min) (res.min_grid_size, sm_count);
   }
 
   res.max_block_size = occupancy_res.block_size;

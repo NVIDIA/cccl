@@ -17,6 +17,7 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cstddef>
 #include <iostream>
 
 using namespace cuda::experimental::stf;
@@ -30,7 +31,7 @@ int main(int argc, char** argv)
 
   for (size_t ind = 0; ind < n; ind++)
   {
-    X[ind] = 1.0 * static_cast<double>(ind) + 42;
+    X[ind] = (1.0 * static_cast<double>(ind)) + 42;
     Y[ind] = 0.0;
   }
 

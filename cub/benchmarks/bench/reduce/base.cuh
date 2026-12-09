@@ -5,7 +5,21 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/__runtime/api_wrapper.h>
+
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_reduce.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#  include <cub/thread/thread_load.cuh>
+#  include <cub/util_arch.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 #if !TUNE_BASE
 template <typename AccumT>
@@ -23,7 +37,7 @@ struct policy_selector
 #endif // !TUNE_BASE
 
 template <typename T, typename OffsetT>
-void reduce(nvbench::state& state, nvbench::type_list<T, OffsetT>)
+_CCCL_HOST_API void reduce(nvbench::state& state, nvbench::type_list<T, OffsetT>)
 {
   using init_value_t = T;
 

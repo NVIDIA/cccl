@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,12 +13,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
-#include <cuda/std/__host_stdlib/ostream>
-#include <cuda/std/concepts>
+#include <cuda/std/__host_stdlib/iosfwd>
+
+#if _CCCL_HAS_CONCEPTS()
+#  include <cub/util_device.cuh>
+#endif // _CCCL_HAS_CONCEPTS()
 
 CUB_NAMESPACE_BEGIN
 
@@ -44,7 +49,9 @@ struct FindIfPolicy
   }
 
 #if _CCCL_HOSTED()
-  friend ::std::ostream& operator<<(::std::ostream& os, const FindIfPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const FindIfPolicy& p)
   {
     return os
         << "FindIfPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
@@ -87,7 +94,7 @@ struct policy_selector
       // 1-byte and 4-byte inputs: intentionally left untuned
     }
     // FindIfPolicy (GTX670: 154.0 @ 48M 4B items) - single policy for all ccs
-    const auto scaled = scale_mem_bound(128, 16, input_type_size);
+    const auto scaled = _CUB::detail::scale_mem_bound(128, 16, input_type_size);
     return FindIfPolicy{scaled.threads_per_block, scaled.items_per_thread, 4, LOAD_LDG};
   }
 };

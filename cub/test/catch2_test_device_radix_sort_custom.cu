@@ -5,21 +5,28 @@
 
 #include <cub/device/device_radix_sort.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h> // for examples
 #include <thrust/gather.h>
-#include <thrust/reverse.h>
+#include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
+
+#include <cuda/std/tuple>
 
 #include <algorithm>
 #include <bitset>
 #include <climits>
-#include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <ostream>
+#include <utility>
 
 #include "catch2_radix_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub/util_type.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortKeys, sort_keys);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortPairs, sort_pairs);
@@ -534,14 +541,18 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t> expected_output = {
       {-2.5f, 0}, //
@@ -578,12 +589,16 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     const custom_t* d_in = thrust::raw_pointer_cast(in.data());
     custom_t* d_out      = thrust::raw_pointer_cast(out.data());
 
-    cub::DeviceRadixSort::SortKeysDescending(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortKeysDescending(d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t> expected_output = {
       {+3.7f, 0}, //
@@ -626,14 +641,18 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     const int* d_vals_in = thrust::raw_pointer_cast(vals_in.data());
     int* d_vals_out      = thrust::raw_pointer_cast(vals_out.data());
 
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairs(
+        d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairs(
+        d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t> expected_keys = {
       {-2.5f, 0}, //
@@ -679,14 +698,18 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     const int* d_vals_in = thrust::raw_pointer_cast(vals_in.data());
     int* d_vals_out      = thrust::raw_pointer_cast(vals_out.data());
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairsDescending(
+        d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{});
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairsDescending(
+        d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_vals_in, d_vals_out, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t> expected_keys = {
       {+3.7f, 0}, //
@@ -731,12 +754,14 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
 
     cub::DoubleBuffer<custom_t> d_keys(d_keys_buf, d_keys_alt_buf);
 
-    cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t>& current = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -778,12 +803,16 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
 
     cub::DoubleBuffer<custom_t> d_keys(d_keys_buf, d_keys_alt_buf);
 
-    cub::DeviceRadixSort::SortKeysDescending(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortKeysDescending(d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t>& current = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -832,12 +861,16 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
     cub::DoubleBuffer<custom_t> d_keys(d_keys_buf, d_keys_alt_buf);
     cub::DoubleBuffer<int> d_vals(d_vals_buf, d_vals_alt_buf);
 
-    cub::DeviceRadixSort::SortPairs(d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairs(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortPairs(d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairs(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -892,14 +925,16 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
     cub::DoubleBuffer<custom_t> d_keys(d_keys_buf, d_keys_alt_buf);
     cub::DoubleBuffer<int> d_vals(d_vals_buf, d_vals_alt_buf);
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairsDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}));
 
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{});
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairsDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -935,8 +970,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
       {42.4f, 1ll << 60} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -961,16 +996,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortKeys(
-      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortKeys(
-      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t> expected_output = {
       {42.4f, 1ll << 60}, //
@@ -987,8 +1024,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {{42.4f, 1ll << 60}, {24.2f, 1ll << 61}};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1013,16 +1050,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortKeysDescending(
-      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortKeysDescending(
-      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t> expected_output = {
       {24.2f, 1ll << 61}, //
@@ -1044,8 +1083,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     c2h::device_vector<int> vals_in = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1073,34 +1112,38 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys_in,
-      d_keys_out,
-      d_vals_in,
-      d_vals_out,
-      num_items,
-      decomposer_t{},
-      begin_bit,
-      end_bit);
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairs(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys_in,
+        d_keys_out,
+        d_vals_in,
+        d_vals_out,
+        num_items,
+        decomposer_t{},
+        begin_bit,
+        end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys_in,
-      d_keys_out,
-      d_vals_in,
-      d_vals_out,
-      num_items,
-      decomposer_t{},
-      begin_bit,
-      end_bit);
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairs(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys_in,
+        d_keys_out,
+        d_vals_in,
+        d_vals_out,
+        num_items,
+        decomposer_t{},
+        begin_bit,
+        end_bit));
 
     const c2h::device_vector<custom_t> expected_keys = {
       {42.4f, 1ll << 60}, //
@@ -1125,8 +1168,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     c2h::device_vector<int> vals_in = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1154,34 +1197,38 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys_in,
-      d_keys_out,
-      d_vals_in,
-      d_vals_out,
-      num_items,
-      decomposer_t{},
-      begin_bit,
-      end_bit);
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairsDescending(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys_in,
+        d_keys_out,
+        d_vals_in,
+        d_vals_out,
+        num_items,
+        decomposer_t{},
+        begin_bit,
+        end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys_in,
-      d_keys_out,
-      d_vals_in,
-      d_vals_out,
-      num_items,
-      decomposer_t{},
-      begin_bit,
-      end_bit);
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceRadixSort::SortPairsDescending(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys_in,
+        d_keys_out,
+        d_vals_in,
+        d_vals_out,
+        num_items,
+        decomposer_t{},
+        begin_bit,
+        end_bit));
 
     const c2h::device_vector<custom_t> expected_keys = {
       {24.2f, 1ll << 61}, //
@@ -1208,8 +1255,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
       {42.4f, 1ll << 60} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1236,16 +1283,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortKeys(
-      d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortKeys(
-      d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeys(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -1269,8 +1318,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
       {24.2f, 1ll << 61} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1297,16 +1346,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortKeysDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortKeysDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortKeysDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -1331,8 +1382,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<int> vals_buf = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1363,16 +1414,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairs(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortPairs(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairs(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;
@@ -1404,8 +1457,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<int> vals_buf = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1436,16 +1489,18 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairsDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit));
 
     // 2) Allocate temp storage
     c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
     d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
     // 3) Sort keys
-    cub::DeviceRadixSort::SortPairsDescending(
-      d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit);
+    REQUIRE(cudaSuccess
+            == cub::DeviceRadixSort::SortPairsDescending(
+              d_temp_storage, temp_storage_bytes, d_keys, d_vals, num_items, decomposer_t{}, begin_bit, end_bit));
 
     const c2h::device_vector<custom_t>& current_keys = //
       d_keys.Current() == d_keys_buf ? keys_buf : keys_alt_buf;

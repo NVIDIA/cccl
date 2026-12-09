@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -33,7 +33,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 //! @brief A Feistel cipher for operating on power of two sized problems
 class __feistel_bijection
 {
-private:
   static constexpr uint32_t __num_rounds = 24;
 
   uint64_t __R_bits_{};
@@ -60,8 +59,10 @@ public:
   template <class _RNG>
   _CCCL_HOST_DEVICE_API __feistel_bijection(uint64_t __num_elements, _RNG&& __gen)
       : __feistel_bijection(
-          static_cast<uint64_t>(::cuda::std::max(
-            8, ::cuda::std::bit_width(::cuda::std::max(static_cast<uint64_t>(1), __num_elements) - 1))),
+          static_cast<uint64_t>(
+            (::cuda::std::max) (8,
+                                ::cuda::std::bit_width(
+                                  (::cuda::std::max) (static_cast<uint64_t>(1), __num_elements) - 1))),
           __from_total_bits_tag{})
   {
     ::cuda::std::uniform_int_distribution<uint32_t> __dist{}; // NOLINT(misc-const-correctness)
@@ -74,7 +75,8 @@ public:
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
   {
-    return 1ull << (__L_bits_ + __R_bits_);
+    // Zero denotes the full 64-bit domain, whose cardinality is not representable.
+    return (uint64_t{1} << __L_bits_) << __R_bits_;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t operator()(const uint64_t __val) const noexcept
@@ -91,7 +93,7 @@ public:
       const uint32_t __B_k     = static_cast<uint32_t>(__product);
       const uint32_t __L_prime = __F_k ^ __R;
 
-      const uint32_t __R_prime = (__B_k << (__R_bits_ - __L_bits_)) | __R >> __L_bits_;
+      const uint32_t __R_prime = (__B_k << (__R_bits_ - __L_bits_)) | (uint64_t{__R} >> __L_bits_);
       __L                      = __L_prime & __L_mask_;
       __R                      = __R_prime & __R_mask_;
     }

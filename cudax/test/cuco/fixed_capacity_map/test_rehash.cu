@@ -9,28 +9,32 @@
 //===----------------------------------------------------------------------===//
 
 // Temporary nvcc workaround for a cuda::buffer destructor conflict
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif // defined(__CUDACC__)
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cuda_runtime_api.h>
 #include <testing.cuh>
@@ -94,7 +98,7 @@ _CCCL_KERNEL_ATTRIBUTES void mark_erased_slots_kernel(
   typename Pair::first_type erased_key_sentinel)
 {
   using key_type = typename Pair::first_type;
-  const auto idx = static_cast<::cuda::std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  const auto idx = (static_cast<::cuda::std::size_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
 
   if (idx < capacity && slots[idx].first != empty_key_sentinel && slots[idx].first != erased_key_sentinel
       && slots[idx].first % key_type{erase_modulus} == key_type{0})

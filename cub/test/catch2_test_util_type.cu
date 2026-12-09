@@ -5,9 +5,14 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cstring>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/type_traits>
+
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
 
 CUB_TEST("Tests non_void_value_t", "[util][type]", CUB_SMALL)
@@ -66,16 +71,20 @@ CUB_TEST("Test CustomHalf", "[util][type]", CUB_SMALL)
 {
   // type not registered with cub::Traits
   STATIC_REQUIRE(!cub::detail::is_primitive<CustomHalf>::value);
+  // NOLINTNEXTLINE(cccl-modernize-type-traits): Test the class trait independently.
   STATIC_REQUIRE(!cuda::std::is_floating_point<CustomHalf>::value);
   STATIC_REQUIRE(!cuda::std::is_floating_point_v<CustomHalf>);
+  // NOLINTNEXTLINE(cccl-modernize-type-traits): Test the class trait independently.
   STATIC_REQUIRE(!cuda::is_floating_point<CustomHalf>::value);
   STATIC_REQUIRE(!cuda::is_floating_point_v<CustomHalf>);
   STATIC_REQUIRE(!cuda::std::numeric_limits<CustomHalf>::is_specialized);
 
   // type registered with cub::Traits (specializes NumericTraits, numeric_limits, and is_floating_point)
   STATIC_REQUIRE(cub::detail::is_primitive<half_t>::value);
+  // NOLINTNEXTLINE(cccl-modernize-type-traits): Test the class trait independently.
   STATIC_REQUIRE(!cuda::std::is_floating_point<half_t>::value); // the std traits are not affected
   STATIC_REQUIRE(!cuda::std::is_floating_point_v<half_t>);
+  // NOLINTNEXTLINE(cccl-modernize-type-traits): Test the class trait independently.
   STATIC_REQUIRE(cuda::is_floating_point<half_t>::value);
   STATIC_REQUIRE(cuda::is_floating_point_v<half_t>);
   STATIC_REQUIRE(cuda::std::numeric_limits<half_t>::is_specialized);

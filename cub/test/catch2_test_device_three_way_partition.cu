@@ -5,9 +5,10 @@
 
 #include <cub/device/device_partition.cuh>
 
+#include <thrust/memory.h>
 #include <thrust/partition.h>
 #include <thrust/random.h>
-#include <thrust/reduce.h>
+#include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 #include <thrust/tabulate.h>
 
@@ -15,11 +16,14 @@
 #include <cuda/iterator>
 #include <cuda/std/utility>
 
+#include <cstdint>
+
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
-#include "cub/util_type.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DevicePartition::If, partition);
 
@@ -471,8 +475,7 @@ try
   check_second_partition_helper.check_all_results_correct();
   check_third_partition_helper.check_all_results_correct();
 }
-catch (std::bad_alloc&)
+catch (...)
 {
-  // Exceeding memory is not a failure.
-  SUCCEED("exceeding memory is not a failure");
+  c2h::skip_if_allocation_failure();
 }

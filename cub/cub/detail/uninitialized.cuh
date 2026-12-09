@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -15,8 +15,9 @@
 #endif // no system header
 
 #include <cub/detail/unit_word.cuh>
+#include <cub/util_namespace.cuh>
 
-#include <cuda/std/cstddef>
+#include <cuda/std/__cstddef/types.h>
 
 CUB_NAMESPACE_BEGIN
 #ifndef _CCCL_DOXYGEN_INVOKED // Do not document
@@ -37,7 +38,7 @@ struct Uninitialized
   alignas(T) DeviceWord storage[WORDS];
 
   /// Alias
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T& Alias()
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE T& Alias()
   {
     return reinterpret_cast<T&>(*this);
   }

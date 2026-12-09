@@ -7,19 +7,32 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_partition.cuh>
+#include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/device/dispatch/tuning/tuning_select_if.cuh>
+#include <cub/device/dispatch/tuning/tuning_three_way_partition.cuh>
+#include <cub/thread/thread_load.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/tune.h>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
+#include <cuda/std/execution>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DevicePartition::If, device_partition_if);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DevicePartition::Flagged, device_partition_flagged);
@@ -315,6 +328,28 @@ struct three_way_partition_policy_selector
   }
 };
 
+template <unsigned int BlockThreads>
+struct partition_policy_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::PartitionPolicy policy) const
+    -> cub::PartitionPolicy
+  {
+    policy.lookback.threads_per_block = static_cast<int>(BlockThreads);
+    return policy;
+  }
+};
+
+template <unsigned int BlockThreads>
+struct three_way_partition_policy_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ThreeWayPartitionPolicy policy) const
+    -> cub::ThreeWayPartitionPolicy
+  {
+    policy.lookback.threads_per_block = static_cast<int>(BlockThreads);
+    return policy;
+  }
+};
+
 using block_sizes =
   c2h::type_list<cuda::std::integral_constant<unsigned int, 64>, cuda::std::integral_constant<unsigned int, 128>>;
 
@@ -352,6 +387,30 @@ CUB_TEST("DevicePartition::Flagged can be tuned", "[partition][device]", CUB_SMA
   REQUIRE(d_block_size[0] == target_block_size);
 }
 
+CUB_TEST_CASE("DevicePartition::If tuning can be modified", "[partition][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  auto d_in                                = c2h::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8};
+  auto d_out                               = c2h::device_vector<int>(8, thrust::no_init);
+  auto d_num_selected                      = c2h::device_vector<unsigned int>(1, thrust::no_init);
+  auto d_block_size                        = c2h::device_vector<unsigned int>(1);
+
+  const block_size_extracting_op<less_than_5_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
+
+  auto env = cuda::execution::tune(partition_policy_transformer<target_block_size>{});
+
+  {
+    device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, env);
+  REQUIRE(d_num_selected[0] == 4);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
 struct less_than_7_t
 {
   __host__ __device__ bool operator()(int val) const
@@ -374,6 +433,52 @@ CUB_TEST("DevicePartition::If three-way can be tuned", "[partition][device]", CU
   const greater_than_t<int> large_selector{50};
 
   auto env = cuda::execution::tune(three_way_partition_policy_selector<target_block_size>{});
+
+  device_partition_if(
+    d_in.begin(),
+    d_small_out.begin(),
+    d_large_out.begin(),
+    d_unselected_out.begin(),
+    d_num_selected.begin(),
+    static_cast<int>(d_in.size()),
+    small_selector,
+    large_selector,
+    env);
+  REQUIRE(d_num_selected[0] == 5);
+  REQUIRE(d_num_selected[1] == 1);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST_CASE("DevicePartition::If three-way tuning can be modified", "[partition][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  auto d_in                                = c2h::device_vector<int>{0, 2, 3, 9, 5, 2, 81, 8};
+  auto d_small_out                         = c2h::device_vector<int>(8);
+  auto d_large_out                         = c2h::device_vector<int>(8);
+  auto d_unselected_out                    = c2h::device_vector<int>(8);
+  auto d_num_selected                      = c2h::device_vector<int>(2, thrust::no_init);
+  auto d_block_size                        = c2h::device_vector<unsigned int>(1);
+
+  const block_size_extracting_op<less_than_7_t> small_selector{thrust::raw_pointer_cast(d_block_size.data())};
+  const greater_than_t<int> large_selector{50};
+
+  auto env = cuda::execution::tune(three_way_partition_policy_transformer<target_block_size>{});
+
+  {
+    device_partition_if(
+      d_in.begin(),
+      d_small_out.begin(),
+      d_large_out.begin(),
+      d_unselected_out.begin(),
+      d_num_selected.begin(),
+      static_cast<int>(d_in.size()),
+      small_selector,
+      large_selector,
+      stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
 
   device_partition_if(
     d_in.begin(),
@@ -431,6 +536,12 @@ CUB_TEST("Test ThreeWayPartitionPolicy properties", "[partition][device]", CUB_S
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)
@@ -480,6 +591,12 @@ CUB_TEST("Test PartitionPolicy properties", "[partition][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

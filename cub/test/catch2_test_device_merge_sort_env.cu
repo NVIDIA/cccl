@@ -7,19 +7,30 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_merge_sort.cuh>
+#include <cub/device/dispatch/tuning/tuning_merge_sort.cuh>
+#include <cub/thread/thread_load.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/devices>
 #include <cuda/execution>
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceMergeSort::SortPairs, device_merge_sort_pairs);
@@ -490,6 +501,44 @@ CUB_TEST("DeviceMergeSort::SortPairs can be tuned", "[merge_sort][device]", CUB_
   c2h::device_vector<unsigned int> d_block_size(1);
   auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
   auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+
+  device_merge_sort_pairs(d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+template <int ThreadsPerBlock>
+struct merge_sort_tuning_transform
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::MergeSortPolicy policy) const
+    -> cub::MergeSortPolicy
+  {
+    policy.threads_per_block = ThreadsPerBlock;
+    return policy;
+  }
+};
+
+CUB_TEST_CASE("DeviceMergeSort::SortPairs tuning can be modified", "[merge_sort][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  c2h::device_vector<int> d_keys{4, 1, 3, 2};
+  c2h::device_vector<int> d_values{0, 1, 2, 3};
+  c2h::device_vector<unsigned int> d_block_size(1);
+  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  auto env        = cuda::execution::tune(merge_sort_tuning_transform<target_block_size>{});
+
+  {
+    auto d_keys_default   = d_keys;
+    auto d_values_default = d_values;
+    device_merge_sort_pairs(
+      d_keys_default.data().get(),
+      d_values_default.data().get(),
+      static_cast<int>(d_keys_default.size()),
+      compare_op,
+      stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
 
   device_merge_sort_pairs(d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -1155,6 +1204,12 @@ CUB_TEST("Test MergeSortPolicy properties", "[merge_sort][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

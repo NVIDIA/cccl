@@ -20,6 +20,7 @@ GLOBAL_CMAKE_OPTIONS=()
 DISABLE_CUB_BENCHMARKS= # Enable to force-disable building CUB benchmarks.
 PEDANTIC=${PEDANTIC:-} # Enable strict warnings. Default: on in CI, off locally.
 CONFIGURE_ONLY=false
+TRACE_COMPILES=false
 CTEST_PARALLEL_LEVEL=1
 
 # Check if the correct number of arguments has been provided
@@ -36,6 +37,7 @@ function usage {
     echo "  -std: CUDA/C++ standard (Defaults to 17)"
     echo "  -arch: Target CUDA arches, e.g. \"60-real;70;80-virtual\" (Defaults to value in presets file)"
     echo "  -enable-tile: Enable tile support"
+    echo "  -trace: Write a compile-time trace of each nvcc compile to <object>.json.zst"
     echo "  --test-par: CTest parallel level (Defaults to 1)"
     echo "  -pedantic/--pedantic: Enable strict warnings-as-errors and expose CCCL header warnings (default in CI)"
     echo "  -cmake-options: Additional options to pass to CMake"
@@ -82,6 +84,7 @@ while [[ "${#args[@]}" -ne 0 ]]; do
     -cuda) CUDA_COMPILER="${args[1]}"; args=("${args[@]:2}");;
     -arch) CUDA_ARCHS="${args[1]}";    args=("${args[@]:2}");;
     -enable-tile) GLOBAL_CMAKE_OPTIONS+=("-DCCCL_ENABLE_TILE=ON"); args=("${args[@]:1}");;
+    -trace) TRACE_COMPILES=true; args=("${args[@]:1}");;
     --test-par) CTEST_PARALLEL_LEVEL="${args[1]}"; args=("${args[@]:2}");;
     -pedantic | --pedantic) PEDANTIC=1; args=("${args[@]:1}");;
     -disable-benchmarks) export DISABLE_CUB_BENCHMARKS=1; args=("${args[@]:1}");;
@@ -136,6 +139,13 @@ fi
 
 if [[ -n "${CUDA_ARCHS}" ]]; then
     GLOBAL_CMAKE_OPTIONS+=("-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHS}")
+fi
+
+if $TRACE_COMPILES; then
+    # Replaces sccache, which does not cache a compile that writes a trace.
+    export CMAKE_CUDA_COMPILER_LAUNCHER="$PWD/util/trace_nvcc.sh"
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dadditional_features=device-time-trace"
 fi
 
 # Default to pedantic mode in CI
@@ -200,6 +210,12 @@ export CXX="${HOST_COMPILER}"
 export CUDACXX="${CUDA_COMPILER}"
 export CUDAHOSTCXX="${HOST_COMPILER}"
 export CXX_STANDARD
+
+# Compile each TU for all CUDA architectures in parallel. 10 is just an upper bound: sccache caps it at the arch count.
+# Only safe under sccache, whose jobserver limits the whole build to one device compiler (cicc, ptxas) per CPU.
+if [[ "${CMAKE_CUDA_COMPILER_LAUNCHER:-}" == *sccache* ]]; then
+    export NVCC_APPEND_FLAGS="${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--threads=10"
+fi
 
 # shellcheck source=ci/pretty_printing.sh
 source ./pretty_printing.sh
@@ -328,14 +344,17 @@ function run_cuda_smoke_test() {
 
     local configure_preset
     configure_preset="$(cccl_configure_preset_for_test "${test_preset}")"
-    local smoke_bin="${BUILD_DIR}/${configure_preset}/bin/cccl.test.cuda_runtime_smoke"
 
-    if [[ -x "${smoke_bin}" ]]; then
-        run_ci_timed_command "CUDA smoke ${BUILD_NAME}" "${smoke_bin}" || return $?
-    elif cccl_smoke_tests_enabled "${configure_preset}"; then
-        echo "Error: CCCL_ENABLE_CUDA_SMOKE_TESTS=ON but smoke binary not found: ${smoke_bin}" >&2
-        return 1
+    if ! cccl_smoke_tests_enabled "${configure_preset}"; then
+        return 0
     fi
+
+    local preset_dir="${BUILD_DIR}/${configure_preset}"
+
+    pushd .. > /dev/null
+    run_ci_timed_command "CUDA smoke ${BUILD_NAME}" \
+        ctest --test-dir "${preset_dir}" -L cuda_smoke --output-on-failure --stop-on-failure || { local rc=$?; popd > /dev/null; return "$rc"; }
+    popd > /dev/null
 }
 
 function print_test_time_summary()
@@ -389,6 +408,14 @@ function configure_preset()
     fi
 
     return "$status"
+}
+
+# Uploads the compile-time traces of a job that ran with -trace.
+function upload_traces() {
+    pushd .. > /dev/null
+    run_command "📦  Packaging compile-time traces" \
+        ci/util/artifacts/upload_packed.sh "zz_traces-${JOB_ID:?}" 'build/.*\.json\.zst'
+    popd > /dev/null
 }
 
 function build_preset() {
@@ -448,6 +475,10 @@ function build_preset() {
               that is tiny."
         ./ninja_summary.py -C "${BUILD_DIR}"/"${PRESET}" || echo "Warning: ninja_summary.py failed to execute properly."
         end_group
+
+        if $TRACE_COMPILES; then
+            upload_traces
+        fi
     else
       sccache -s || :
     fi
@@ -481,7 +512,7 @@ function test_preset()
 
     pushd .. > /dev/null
     status=0
-    run_ci_timed_command "$GROUP_NAME" ctest --output-on-failure --output-log "${ctest_log}" --preset="$PRESET" || status=$?
+    run_ci_timed_command "$GROUP_NAME" ctest --output-on-failure --output-log "${ctest_log}" --preset="$PRESET" -LE '^cuda_smoke$' || status=$?
     popd > /dev/null
 
     print_test_time_summary "${ctest_log}"

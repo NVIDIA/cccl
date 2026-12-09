@@ -13,12 +13,12 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <string>
 #  include <typeinfo>
 
 #  include "demangle.h"
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 // TypeID - Represent a unique identifier for a type. TypeID allows equality
 // comparisons between different types.

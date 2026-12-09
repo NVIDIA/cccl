@@ -15,7 +15,7 @@
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
-#if defined(_LIBCUDACXX_HAS_MEMORY)
+#ifdef _LIBCUDACXX_HAS_MEMORY
 #  include <cuda/std/memory>
 #endif // _LIBCUDACXX_HAS_MEMORY
 
@@ -158,7 +158,7 @@ TEST_FUNC constexpr void test()
   }
 }
 
-#if defined(_LIBCUDACXX_HAS_MEMORY)
+#ifdef _LIBCUDACXX_HAS_MEMORY
 template <class InIter, class OutIter>
 TEST_FUNC constexpr void test1()
 {
@@ -197,14 +197,14 @@ TEST_FUNC constexpr bool test()
   test<NonTrivialMove*, NonTrivialMove*>();
   test<NonTrivialDestructor*, NonTrivialDestructor*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<int*, host_only_iterator<int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<int*, device_only_iterator<int*>>();))
 #endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS
 
-#if defined(_LIBCUDACXX_HAS_MEMORY)
+#ifdef _LIBCUDACXX_HAS_MEMORY
   test1<bidirectional_iterator<cuda::std::unique_ptr<int>*>, bidirectional_iterator<cuda::std::unique_ptr<int>*>>();
   test1<bidirectional_iterator<cuda::std::unique_ptr<int>*>, random_access_iterator<cuda::std::unique_ptr<int>*>>();
   test1<bidirectional_iterator<cuda::std::unique_ptr<int>*>, cuda::std::unique_ptr<int>*>();

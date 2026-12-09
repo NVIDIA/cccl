@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/iterator/cache_modified_input_iterator.cuh>
+#include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_load.cuh>
 
-#include <thrust/sequence.h>
+#include <thrust/memory.h>
+
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/fill_striped.h>
 
 template <cub::WarpLoadAlgorithm LoadAlgorithm,
@@ -80,11 +85,11 @@ struct guarded_load_t
     for (int item = 0; item < ItemsPerThread; item++)
     {
       const auto expected_value =
-        static_cast<T>(linear_tid * ItemsPerThread + item); // NOLINT(bugprone-misplaced-widening-cast)
+        static_cast<T>((linear_tid * ItemsPerThread) + item); // NOLINT(bugprone-misplaced-widening-cast)
 
       const bool is_oob = LoadAlgorithm == cub::WarpLoadAlgorithm::WARP_LOAD_STRIPED
-                          ? item * LogicalWarpThreads + lane_id >= valid_items
-                          : lane_id * ItemsPerThread + item >= valid_items;
+                          ? (item * LogicalWarpThreads) + lane_id >= valid_items
+                          : (lane_id * ItemsPerThread) + item >= valid_items;
 
       if (is_oob)
       {
@@ -124,7 +129,7 @@ struct unguarded_load_t
     for (int item = 0; item < ItemsPerThread; item++)
     {
       const auto expected_value =
-        static_cast<T>(threadIdx.x * ItemsPerThread + item); // NOLINT(bugprone-misplaced-widening-cast)
+        static_cast<T>((threadIdx.x * ItemsPerThread) + item); // NOLINT(bugprone-misplaced-widening-cast)
 
       if (reg[item] != expected_value)
       {

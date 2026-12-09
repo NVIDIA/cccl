@@ -19,6 +19,7 @@
 #include <cstring>
 #include <format>
 #include <mutex>
+#include <sstream>
 #include <vector>
 
 #include "cccl/c/types.h"
@@ -270,6 +271,8 @@ try
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
 #include <cub/device/dispatch/kernels/kernel_radix_sort.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 
 struct __align__({1}) storage_t {{
   char data[{0}];
@@ -635,6 +638,7 @@ CUresult cccl_device_radix_sort_impl(
       end_bit,
       is_overwrite_okay,
       stream,
+      /*runs_on_guarantee=*/{},
       decomposer,
       *static_cast<cub::detail::radix_sort::policy_selector*>(build.runtime_policy),
       radix_sort::radix_sort_kernel_source{build},

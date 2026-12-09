@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,317 +21,331 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/hierarchy>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__exception/exception_macros.h>
-#include <cuda/std/__host_stdlib/stdexcept>
+#include <cuda/std/__fwd/span.h>
 #include <cuda/std/__numeric/accumulate.h>
+#include <cuda/std/__ranges/access.h>
+#include <cuda/std/__ranges/all.h>
+#include <cuda/std/__ranges/concepts.h>
+#include <cuda/std/__ranges/size.h>
+#include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/cmp.h>
+#include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
+#include <cuda/std/array>
 #include <cuda/std/cstdint>
-#include <cuda/std/span>
 
 #include <cuda/experimental/coop/__group/fwd.cuh>
-#include <cuda/experimental/coop/__group/mapping/common.cuh>
 #include <cuda/experimental/coop/__group/mapping/mapping_result.cuh>
-#include <cuda/experimental/coop/__group/queries.cuh>
-#include <cuda/experimental/coop/__group/traits.cuh>
+#include <cuda/experimental/coop/__group/range_to_sequence.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !defined(_CCCL_DOXYGEN_INVOKED)
-
-// todo(dabayer): do we want to always use uint32_t for all counts/ranks?
+#ifndef _CCCL_DOXYGEN_INVOKED
 
 namespace cuda::experimental::coop
 {
-template <::cuda::std::size_t... _StaticUnitCounts>
-struct __group_as_static_tag;
-
-template <::cuda::std::size_t... _StaticUnitCounts, bool _IsAlwaysExhaustive>
-class group_as<__group_as_static_tag<_StaticUnitCounts...>, _IsAlwaysExhaustive>
+// The group rank and first unit are relative to the range searched. A zero count denotes a unit outside the partition.
+struct __group_as_location
 {
-  static_assert(((_StaticUnitCounts != 0) && ...), "all _StaticUnitCounts must not be zero");
-  static_assert((::cuda::std::in_range<::cuda::std::uint32_t>(_StaticUnitCounts) && ...),
-                "all _StaticUnitCounts must be within uint32_t range");
+  ::cuda::std::uint32_t __group_rank_;
+  ::cuda::std::uint32_t __first_unit_;
+  ::cuda::std::uint32_t __unit_count_;
+};
 
-  static constexpr auto __unit_counts_sum = (0 + ... + _StaticUnitCounts);
-
-public:
-  _CCCL_HIDE_FROM_ABI explicit group_as() = default;
-
-  _CCCL_TEMPLATE(bool _IsAlwaysExhaustive2 = _IsAlwaysExhaustive)
-  _CCCL_REQUIRES(_IsAlwaysExhaustive2)
-  _CCCL_DEVICE_API explicit constexpr group_as(
-    const ::cuda::std::integer_sequence<::cuda::std::size_t, _StaticUnitCounts...>&) noexcept
-  {}
-
-  _CCCL_TEMPLATE(bool _IsAlwaysExhaustive2 = _IsAlwaysExhaustive)
-  _CCCL_REQUIRES((!_IsAlwaysExhaustive2))
-  _CCCL_DEVICE_API explicit constexpr group_as(
-    const ::cuda::std::integer_sequence<::cuda::std::size_t, _StaticUnitCounts...>&, const non_exhaustive_t&) noexcept
-  {}
-
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_group_count() noexcept
-  {
-    return sizeof...(_StaticUnitCounts);
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i) noexcept
-  {
-    if (__i >= sizeof...(_StaticUnitCounts))
+template <::cuda::std::size_t... _Counts>
+struct __group_as_search
+{
+  // Each search node uses two of these compile-time offsets to size its left subtree.
+  static constexpr auto __offsets = [] {
+    ::cuda::std::array<::cuda::std::uint32_t, sizeof...(_Counts) + 1> __result{};
+    constexpr ::cuda::std::uint32_t __sizes[]{static_cast<::cuda::std::uint32_t>(_Counts)...};
+    for (::cuda::std::size_t __i = 0; __i < sizeof...(_Counts); ++__i)
     {
-      _CCCL_THROW(::std::out_of_range, "__i is out of range");
+      __result[__i + 1] = __result[__i] + __sizes[__i];
     }
-    constexpr ::cuda::std::size_t __static_unit_counts[]{_StaticUnitCounts...};
-    return __static_unit_counts[__i];
-  }
+    return __result;
+  }();
 
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool is_always_exhaustive() noexcept
+  template <::cuda::std::size_t _First, ::cuda::std::size_t _Last>
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr __group_as_location __find(::cuda::std::uint32_t __unit) noexcept
   {
-    return _IsAlwaysExhaustive;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API constexpr ::cuda::std::uint32_t unit_count(::cuda::std::size_t __i) const noexcept
-  {
-    return static_cast<::cuda::std::uint32_t>(static_unit_count(__i));
-  }
-
-  template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
-  map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const noexcept
-  {
-    constexpr ::cuda::std::uint32_t __unit_counts[]{static_cast<::cuda::std::uint32_t>(_StaticUnitCounts)...};
-
-    constexpr auto __static_prev_ngroups = _PrevMappingResult::static_group_count();
-    constexpr auto __static_prev_nunits  = _PrevMappingResult::static_unit_count();
-    constexpr auto __static_curr_ngroups = sizeof...(_StaticUnitCounts);
-    constexpr auto __static_ngroups =
-      (__static_prev_ngroups != ::cuda::std::dynamic_extent)
-        ? (__static_prev_ngroups * __static_curr_ngroups)
-        : ::cuda::std::dynamic_extent;
-
-    using _MappingResult =
-      __mapping_result<__static_ngroups,
-                       ::cuda::std::dynamic_extent,
-                       _PrevMappingResult::is_always_exhaustive() && _IsAlwaysExhaustive,
-                       _PrevMappingResult::is_always_contiguous()>;
-
-    if (!__prev_mapping_result.is_valid())
+    if constexpr (_Last - _First == 1)
     {
-      return _MappingResult::__invalid();
-    }
-
-    const auto __prev_nunits      = __prev_mapping_result.unit_count();
-    const auto __prev_unit_rank   = __prev_mapping_result.unit_rank();
-    constexpr auto __curr_ngroups = static_cast<::cuda::std::uint32_t>(sizeof...(_StaticUnitCounts));
-    const auto __ngroups          = __prev_mapping_result.group_count() * __curr_ngroups;
-
-    if constexpr (_IsAlwaysExhaustive)
-    {
-      if constexpr (__static_prev_nunits != ::cuda::std::dynamic_extent)
-      {
-        static_assert(__static_prev_nunits == __unit_counts_sum,
-                      "group_as mapping _IsAlwaysExhaustive precondition violation");
-      }
-      else
-      {
-        _CCCL_ASSERT(__prev_nunits == static_cast<::cuda::std::uint32_t>(__unit_counts_sum),
-                     "group_as mapping _IsAlwaysExhaustive precondition violation");
-      }
+      constexpr auto __size = __offsets[_Last] - __offsets[_First];
+      return {0, 0, __size};
     }
     else
     {
-      if constexpr (__static_prev_nunits != ::cuda::std::dynamic_extent)
+      constexpr auto __mid        = _First + ((_Last - _First) / 2);
+      constexpr auto __left_units = __offsets[__mid] - __offsets[_First];
+      if constexpr (__left_units != 0)
       {
-        static_assert(__static_prev_nunits >= __unit_counts_sum,
-                      "group_as mapping requires more units than are available");
+        if (__unit < __left_units)
+        {
+          return __find<_First, __mid>(__unit);
+        }
       }
-      else
-      {
-        _CCCL_ASSERT(__prev_nunits >= static_cast<::cuda::std::uint32_t>(__unit_counts_sum),
-                     "group_as mapping requires more units than are available");
-      }
-
-      if (__prev_unit_rank >= static_cast<::cuda::std::uint32_t>(__unit_counts_sum))
-      {
-        return _MappingResult::__invalid();
-      }
+      auto __right = __find<__mid, _Last>(__unit - __left_units);
+      __right.__group_rank_ += static_cast<::cuda::std::uint32_t>(__mid - _First);
+      __right.__first_unit_ += __left_units;
+      return __right;
     }
-
-    ::cuda::std::uint32_t __sum = 0;
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (::cuda::std::uint32_t __i = 0; __i < __curr_ngroups; ++__i)
-    {
-      const auto __i_count = __unit_counts[__i];
-      if (__prev_unit_rank < __sum + __i_count)
-      {
-        const auto __group_rank = __prev_mapping_result.group_rank() * __curr_ngroups + __i;
-        const auto __n          = __i_count;
-        const auto __rank       = __prev_unit_rank - __sum;
-        const auto __lane_mask =
-          (::cuda::std::is_same_v<_Unit, thread_level>)
-            ? ::cuda::experimental::coop::__make_lane_mask_for_n<_PrevMappingResult::is_always_contiguous()>(
-                __prev_mapping_result.lane_mask(), __n, __rank)
-            : __prev_mapping_result.lane_mask();
-        return _MappingResult{__ngroups, __group_rank, __n, __rank, __lane_mask};
-      }
-      __sum += __i_count;
-    }
-    _CCCL_UNREACHABLE();
   }
 };
 
-template <::cuda::std::size_t _StaticGroupCount>
-struct __group_as_dynamic_tag;
-
-template <::cuda::std::size_t _StaticGroupCount, bool _IsAlwaysExhaustive>
-class group_as<__group_as_dynamic_tag<_StaticGroupCount>, _IsAlwaysExhaustive>
+template <bool _Exhaustive>
+[[nodiscard]] _CCCL_API constexpr bool
+__group_as_fits(::cuda::std::size_t __total, ::cuda::std::size_t __available) noexcept
 {
-  static_assert(_StaticGroupCount != ::cuda::std::dynamic_extent, "group_as requires static number of groups");
+  return _Exhaustive ? __total == __available : __total <= __available;
+}
 
-  ::cuda::std::uint32_t __unit_counts_[_StaticGroupCount];
-
-public:
-  _CCCL_TEMPLATE(bool _IsAlwaysExhaustive2 = _IsAlwaysExhaustive)
-  _CCCL_REQUIRES(_IsAlwaysExhaustive2)
-  _CCCL_DEVICE_API explicit constexpr group_as(
-    ::cuda::std::span<const ::cuda::std::uint32_t, _StaticGroupCount> __unit_counts) noexcept
+template <bool _Exhaustive, class _Range, class _PrevMappingResult>
+[[nodiscard]] _CCCL_DEVICE_API __group_as_location
+__group_as_find(_Range& __counts, ::cuda::std::uint32_t __ngroups, const _PrevMappingResult& __prev)
+{
+  if constexpr (::cuda::std::ranges::common_range<_Range>)
   {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (::cuda::std::size_t __i = 0; __i < _StaticGroupCount; ++__i)
+    _CCCL_ASSERT(
+      ::cuda::experimental::coop::__group_as_fits<_Exhaustive>(
+        ::cuda::std::accumulate(::cuda::std::ranges::begin(__counts), ::cuda::std::ranges::end(__counts), 0u),
+        __prev.unit_count()),
+      "group_as counts are incompatible with the previous unit count");
+  }
+
+  const auto __unit                  = __prev.unit_rank();
+  ::cuda::std::uint32_t __first_unit = 0;
+  auto __it                          = ::cuda::std::ranges::begin(__counts);
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::uint32_t __i = 0; __i < __ngroups; ++__i, ++__it)
+  {
+    const auto __count = static_cast<::cuda::std::uint32_t>(*__it);
+    if (__unit < __first_unit + __count)
     {
-      _CCCL_ASSERT(__unit_counts[__i] > 0, "none of the __unit_counts can be 0");
-      __unit_counts_[__i] = __unit_counts[__i];
+      return {__i, __first_unit, __count};
+    }
+    __first_unit += __count;
+  }
+  if constexpr (!_Exhaustive)
+  {
+    return {};
+  }
+  _CCCL_UNREACHABLE();
+}
+
+template <bool _Exhaustive, ::cuda::std::size_t... _Counts, class _PrevMappingResult>
+[[nodiscard]] _CCCL_DEVICE_API __group_as_location
+__group_as_find(::cuda::std::index_sequence<_Counts...>, ::cuda::std::uint32_t, const _PrevMappingResult& __prev)
+{
+  constexpr auto __total = (_Counts + ...);
+  _CCCL_ASSERT(::cuda::experimental::coop::__group_as_fits<_Exhaustive>(__total, __prev.unit_count()),
+               "group_as counts are incompatible with the previous unit count");
+  if constexpr (__total != 0)
+  {
+    const auto __unit = __prev.unit_rank();
+    if (_Exhaustive || __unit < __total)
+    {
+      return __group_as_search<_Counts...>::template __find<0, sizeof...(_Counts)>(__unit);
     }
   }
+  return {};
+}
 
-  _CCCL_TEMPLATE(bool _IsAlwaysExhaustive2 = _IsAlwaysExhaustive)
-  _CCCL_REQUIRES((!_IsAlwaysExhaustive2))
-  _CCCL_DEVICE_API explicit constexpr group_as(
-    ::cuda::std::span<const ::cuda::std::uint32_t, _StaticGroupCount> __unit_counts, const non_exhaustive_t&) noexcept
+template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult, class _Partition>
+[[nodiscard]] _CCCL_DEVICE_API auto
+__group_as_map(const _PrevMappingResult& __prev_mapping_result, _Partition& __partition)
+{
+  using ::cuda::std::dynamic_extent;
+
+  constexpr auto __prev_static_group_count = _PrevMappingResult::static_group_count();
+  constexpr auto __curr_static_group_count = ::cuda::std::ranges::__static_size_v<_Partition>;
+  constexpr auto __static_group_count =
+    (__prev_static_group_count != dynamic_extent && __curr_static_group_count != dynamic_extent)
+      ? __prev_static_group_count * __curr_static_group_count
+      : dynamic_extent;
+
+  using _MappingResult =
+    __mapping_result<__uniform_static_unit_count<__static_group_count, dynamic_extent>,
+                     _Exhaustive,
+                     _PrevMappingResult::is_always_contiguous()>;
+
+  if constexpr (!_PrevMappingResult::is_always_exhaustive())
   {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (::cuda::std::size_t __i = 0; __i < _StaticGroupCount; ++__i)
-    {
-      _CCCL_ASSERT(__unit_counts[__i] > 0, "none of the __unit_counts can be 0");
-      __unit_counts_[__i] = __unit_counts[__i];
-    }
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_group_count() noexcept
-  {
-    return _StaticGroupCount;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i) noexcept
-  {
-    if (__i >= _StaticGroupCount)
-    {
-      _CCCL_THROW(::std::out_of_range, "__i is out of range");
-    }
-    return ::cuda::std::dynamic_extent;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool is_always_exhaustive() noexcept
-  {
-    return _IsAlwaysExhaustive;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API constexpr ::cuda::std::uint32_t unit_count(::cuda::std::size_t __i) const noexcept
-  {
-    if (__i >= _StaticGroupCount)
-    {
-      _CCCL_THROW(::std::out_of_range, "__i is out of range");
-    }
-    return __unit_counts_[__i];
-  }
-
-  template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
-  map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const noexcept
-  {
-    constexpr auto __static_prev_ngroups = _PrevMappingResult::static_group_count();
-    constexpr auto __static_prev_nunits  = _PrevMappingResult::static_unit_count();
-    constexpr auto __static_curr_ngroups = _StaticGroupCount;
-    constexpr auto __static_ngroups =
-      (__static_prev_ngroups != ::cuda::std::dynamic_extent)
-        ? (__static_prev_ngroups * __static_curr_ngroups)
-        : ::cuda::std::dynamic_extent;
-
-    using _MappingResult =
-      __mapping_result<__static_ngroups,
-                       ::cuda::std::dynamic_extent,
-                       _PrevMappingResult::is_always_exhaustive() && _IsAlwaysExhaustive,
-                       _PrevMappingResult::is_always_contiguous()>;
-
     if (!__prev_mapping_result.is_valid())
     {
       return _MappingResult::__invalid();
     }
+  }
 
-    const auto __prev_nunits      = __prev_mapping_result.unit_count();
-    const auto __prev_unit_rank   = __prev_mapping_result.unit_rank();
-    constexpr auto __curr_ngroups = static_cast<::cuda::std::uint32_t>(_StaticGroupCount);
-    const auto __ngroups          = __prev_mapping_result.group_count() * __curr_ngroups;
+  const auto __curr_ngroups = static_cast<::cuda::std::uint32_t>(::cuda::std::ranges::size(__partition));
+  const auto __location =
+    ::cuda::experimental::coop::__group_as_find<_Exhaustive>(__partition, __curr_ngroups, __prev_mapping_result);
+  if (!_Exhaustive && __location.__unit_count_ == 0)
+  {
+    return _MappingResult::__invalid();
+  }
 
-    // If the mapping is exhaustive, check the preconditions, otherwise remove the last partial group.
-    if constexpr (_IsAlwaysExhaustive)
-    {
-      _CCCL_ASSERT(::cuda::std::accumulate(__unit_counts_, __unit_counts_ + __curr_ngroups, 0u) == __prev_nunits,
-                   "group_as mapping _IsAlwaysExhaustive precondition violation");
-    }
-    else if (__prev_unit_rank >= ::cuda::std::accumulate(__unit_counts_, __unit_counts_ + __curr_ngroups, 0u))
-    {
-      return _MappingResult::__invalid();
-    }
+  const auto __ngroups    = __prev_mapping_result.group_count() * __curr_ngroups;
+  const auto __group_rank = (__prev_mapping_result.group_rank() * __curr_ngroups) + __location.__group_rank_;
+  const auto __rank       = __prev_mapping_result.unit_rank() - __location.__first_unit_;
+  const auto __lane_mask =
+    ::cuda::experimental::coop::__make_lane_mask_for_n<_Unit, _Bound, _PrevMappingResult::is_always_contiguous()>(
+      __prev_mapping_result.lane_mask(), __location.__unit_count_, __rank);
+  return _MappingResult{__ngroups, __group_rank, __location.__unit_count_, __rank, __lane_mask};
+}
 
-    ::cuda::std::uint32_t __sum = 0;
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (::cuda::std::uint32_t __i = 0; __i < __curr_ngroups; ++__i)
-    {
-      const auto __i_count = __unit_counts_[__i];
-      if (__prev_unit_rank < __sum + __i_count)
-      {
-        const auto __group_rank = __prev_mapping_result.group_rank() * __curr_ngroups + __i;
-        const auto __n          = __i_count;
-        const auto __rank       = __prev_unit_rank - __sum;
-        const auto __lane_mask =
-          (::cuda::std::is_same_v<_Unit, thread_level>)
-            ? ::cuda::experimental::coop::__make_lane_mask_for_n<_PrevMappingResult::is_always_contiguous()>(
-                __prev_mapping_result.lane_mask(), __n, __rank)
-            : __prev_mapping_result.lane_mask();
-        return _MappingResult{__ngroups, __group_rank, __n, __rank, __lane_mask};
-      }
-      __sum += __i_count;
-    }
-    _CCCL_UNREACHABLE();
+template <class _RangeView>
+class group_as
+{
+  static_assert(::cuda::std::ranges::sized_range<_RangeView>, "_RangeView must be a sized range");
+  static_assert(::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_RangeView>, ::cuda::std::uint32_t>,
+                "_RangeView's value_type must be convertible to uint32_t");
+
+  _RangeView __unit_counts_;
+
+public:
+  // The viewable-range constraint excludes group_as itself.
+  _CCCL_TEMPLATE(class _Range)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_RangeView, ::cuda::std::ranges::views::all_t<_Range>>)
+  _CCCL_DEVICE_API explicit group_as(_Range&& __unit_counts) // NOLINT(bugprone-forwarding-reference-overload)
+      : __unit_counts_{::cuda::std::ranges::views::all(::cuda::std::forward<_Range>(__unit_counts))}
+  {}
+
+  _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
+  _CCCL_REQUIRES((!::cuda::std::ranges::range<const _RangeView>) )
+  [[nodiscard]] _CCCL_DEVICE_API auto
+  map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result)
+  {
+    return ::cuda::experimental::coop::__group_as_map<true, _Unit, typename _ParentGroup::boundary_level>(
+      __prev_mapping_result, __unit_counts_);
+  }
+
+  _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
+  _CCCL_REQUIRES((!::cuda::std::ranges::range<const _RangeView>) )
+  [[nodiscard]] _CCCL_DEVICE_API auto
+  map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result)
+  {
+    return ::cuda::experimental::coop::__group_as_map<false, _Unit, typename _ParentGroup::boundary_level>(
+      __prev_mapping_result, __unit_counts_);
+  }
+
+  _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
+  _CCCL_REQUIRES(::cuda::std::ranges::range<const _RangeView>)
+  [[nodiscard]] _CCCL_DEVICE_API auto
+  map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
+  {
+    return ::cuda::experimental::coop::__group_as_map<true, _Unit, typename _ParentGroup::boundary_level>(
+      __prev_mapping_result, __unit_counts_);
+  }
+
+  _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
+  _CCCL_REQUIRES(::cuda::std::ranges::range<const _RangeView>)
+  [[nodiscard]] _CCCL_DEVICE_API auto
+  map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
+  {
+    return ::cuda::experimental::coop::__group_as_map<false, _Unit, typename _ParentGroup::boundary_level>(
+      __prev_mapping_result, __unit_counts_);
   }
 };
 
-template <::cuda::std::size_t... _StaticUnitCounts>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-group_as(const ::cuda::std::integer_sequence<::cuda::std::size_t, _StaticUnitCounts...>&)
-  -> group_as<__group_as_static_tag<_StaticUnitCounts...>, true>;
+template <::cuda::std::size_t... _Counts>
+class group_as<::cuda::std::index_sequence<_Counts...>>
+{
+  static_assert(sizeof...(_Counts) > 0, "group_as requires at least one group");
+  static_assert((::cuda::std::in_range<::cuda::std::uint32_t>(_Counts) && ...),
+                "group_as counts must be representable as uint32_t");
+  static constexpr ::cuda::std::size_t __sum = (::cuda::std::size_t{0} + ... + _Counts);
+  static_assert(::cuda::std::in_range<::cuda::std::uint32_t>(__sum), "group_as count sum must fit in uint32_t");
 
-template <::cuda::std::size_t... _StaticUnitCounts>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-group_as(const ::cuda::std::integer_sequence<::cuda::std::size_t, _StaticUnitCounts...>&, const non_exhaustive_t&)
-  -> group_as<__group_as_static_tag<_StaticUnitCounts...>, false>;
+  template <bool _Exhaustive, class _PrevMappingResult, class _DynamicResult, ::cuda::std::size_t... _Is>
+  [[nodiscard]] _CCCL_DEVICE_API static auto
+  __make_non_uniform_mapping_result(const _DynamicResult& __result, ::cuda::std::index_sequence<_Is...>)
+  {
+    constexpr ::cuda::std::size_t __counts[]{_Counts...};
+    using _Result = __mapping_result<__static_unit_counts<__counts[_Is % sizeof...(_Counts)]...>,
+                                     _Exhaustive,
+                                     _PrevMappingResult::is_always_contiguous()>;
+    if (!__result.is_valid())
+    {
+      return _Result::__invalid();
+    }
+    return _Result{__result.group_rank(), __result.unit_rank(), __result.lane_mask()};
+  }
 
-_CCCL_TEMPLATE(class _Tp)
+  template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult>
+  [[nodiscard]] _CCCL_DEVICE_API auto __do_map(const _PrevMappingResult& __prev) const
+  {
+    // Check every statically known input size, including non-uniform previous groups.
+    constexpr bool __compatible = [] {
+      if constexpr (_PrevMappingResult::has_uniform_static_unit_count())
+      {
+        constexpr auto __n = _PrevMappingResult::static_unit_count();
+        return __n == ::cuda::std::dynamic_extent
+            || ::cuda::experimental::coop::__group_as_fits<_Exhaustive>(__sum, __n);
+      }
+      else if constexpr (_PrevMappingResult::static_group_count() != ::cuda::std::dynamic_extent)
+      {
+        for (::cuda::std::size_t __i = 0; __i < _PrevMappingResult::static_group_count(); ++__i)
+        {
+          const auto __n = _PrevMappingResult::static_unit_count(__i);
+          if (!::cuda::experimental::coop::__group_as_fits<_Exhaustive>(__sum, __n))
+          {
+            return false;
+          }
+        }
+      }
+      return true;
+    }();
+    static_assert(__compatible, "group_as counts are incompatible with the previous static unit counts");
+
+    constexpr ::cuda::std::index_sequence<_Counts...> __partition{};
+    const auto __result = ::cuda::experimental::coop::__group_as_map<_Exhaustive, _Unit, _Bound>(__prev, __partition);
+
+    if constexpr (_PrevMappingResult::static_group_count() != ::cuda::std::dynamic_extent)
+    {
+      return __make_non_uniform_mapping_result<_Exhaustive, _PrevMappingResult>(
+        __result, ::cuda::std::make_index_sequence<_PrevMappingResult::static_group_count() * sizeof...(_Counts)>{});
+    }
+    else
+    {
+      return __result;
+    }
+  }
+
+public:
+  _CCCL_TEMPLATE(class _StaticRange)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<__to_integer_sequence_t<::cuda::std::size_t, _StaticRange>,
+                                        ::cuda::std::index_sequence<_Counts...>>)
+  _CCCL_DEVICE_API explicit constexpr group_as(const _StaticRange&) noexcept {}
+
+  template <class _Unit, class _ParentGroup, class _PrevMappingResult>
+  [[nodiscard]] _CCCL_DEVICE_API auto map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev) const
+  {
+    return __do_map<true, _Unit, typename _ParentGroup::boundary_level>(__prev);
+  }
+
+  template <class _Unit, class _ParentGroup, class _PrevMappingResult>
+  [[nodiscard]] _CCCL_DEVICE_API auto
+  map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev) const
+  {
+    return __do_map<false, _Unit, typename _ParentGroup::boundary_level>(__prev);
+  }
+};
+
+_CCCL_TEMPLATE(class _Range)
 _CCCL_REQUIRES(
-  __is_spannable<_Tp> _CCCL_AND ::cuda::std::
-    is_same_v<::cuda::std::uint32_t, _SpanValueType<decltype(::cuda::std::span(::cuda::std::declval<_Tp&>()))>>)
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_Tp& __v)
-  -> group_as<__group_as_dynamic_tag<decltype(::cuda::std::span(__v))::extent>, true>;
+  (!__can_to_integer_sequence<::cuda::std::size_t, _Range>)
+    _CCCL_AND ::cuda::std::ranges::sized_range<_Range> _CCCL_AND ::cuda::std::ranges::viewable_range<_Range>
+      _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, ::cuda::std::uint32_t>)
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_Range&&) -> group_as<::cuda::std::ranges::views::all_t<_Range>>;
 
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(
-  __is_spannable<_Tp> _CCCL_AND ::cuda::std::
-    is_same_v<::cuda::std::uint32_t, _SpanValueType<decltype(::cuda::std::span(::cuda::std::declval<_Tp&>()))>>)
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_Tp& __v, const non_exhaustive_t&)
-  -> group_as<__group_as_dynamic_tag<decltype(::cuda::std::span(__v))::extent>, false>;
+_CCCL_TEMPLATE(class _StaticRange)
+_CCCL_REQUIRES(__can_to_integer_sequence<::cuda::std::size_t, _StaticRange>)
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_as(_StaticRange&&)
+  -> group_as<__checked_to_integer_sequence_t<::cuda::std::size_t, _StaticRange>>;
 } // namespace cuda::experimental::coop
 
 #endif // !_CCCL_DOXYGEN_INVOKED

@@ -45,7 +45,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr cpp17_output_iterator(cpp17_output_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -104,7 +104,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class T, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class T, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr cpp17_input_iterator(cpp17_input_iterator<U, T>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -174,7 +174,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr forward_iterator(forward_iterator<U>&& other)
       : it_(cuda::std::move(other.it_))
   {
@@ -247,7 +247,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr bidirectional_iterator(bidirectional_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -324,7 +324,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr random_access_iterator(random_access_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -616,7 +616,7 @@ public:
   using difference_type   = typename cuda::std::iterator_traits<It>::difference_type;
   using pointer           = It;
   using reference         = typename cuda::std::iterator_traits<It>::reference;
-  using element_type      = typename cuda::std::remove_pointer<It>::type;
+  using element_type      = cuda::std::remove_pointer_t<It>;
 
   TEST_FUNC constexpr It base() const
   {
@@ -630,14 +630,14 @@ public:
       : it_(it)
   {}
 
-  template <class U, class = cuda::std::enable_if_t<cuda::std::is_constructible<It, const U&>::value>>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_constructible_v<It, const U&>>>
   TEST_FUNC constexpr contiguous_iterator(const contiguous_iterator<U>& u)
       : it_(u.it_)
   {}
 
-  template <class U,
-            class = cuda::std::enable_if_t<cuda::std::is_constructible<It, U>::value
-                                           && cuda::std::is_default_constructible<U>::value>>
+  template <
+    class U,
+    class = cuda::std::enable_if_t<cuda::std::is_constructible_v<It, U> && cuda::std::is_default_constructible_v<U>>>
   TEST_FUNC constexpr contiguous_iterator(contiguous_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -1205,13 +1205,13 @@ struct iter_value_or_void<
   It,
   cuda::std::enable_if_t<cuda::std::input_or_output_iterator<It> && !cuda::std::input_iterator<It>>>
 {
-  using type = void;
+  using type _CCCL_NODEBUG = void;
 };
 
 template <class It>
 struct iter_value_or_void<It, cuda::std::enable_if_t<cuda::std::input_iterator<It>>>
 {
-  using type = cuda::std::iter_value_t<It>;
+  using type _CCCL_NODEBUG = cuda::std::iter_value_t<It>;
 };
 
 template <class It>
@@ -2112,7 +2112,7 @@ struct ProxySentinel
   }
 };
 
-#if !defined(_LIBCUDACXX_HAS_NO_INCOMPLETE_RANGES)
+#ifndef _LIBCUDACXX_HAS_NO_INCOMPLETE_RANGES
 template <cuda::std::ranges::input_range Base>
   requires cuda::std::ranges::view<Base>
 struct ProxyRange
@@ -2269,7 +2269,7 @@ public:
 };
 static_assert(cuda::std::random_access_iterator<advance_only_iterator>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class It>
 class host_only_iterator
 {
@@ -2297,7 +2297,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   constexpr host_only_iterator(host_only_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {
@@ -2396,7 +2396,7 @@ public:
   void operator,(T const&) = delete;
 };
 static_assert(cuda::std::random_access_iterator<host_only_iterator<int*>>);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if TEST_CUDA_COMPILATION()
 template <class It>
@@ -2426,7 +2426,7 @@ public:
       : it_(u.it_)
   {}
 
-  template <class U, class = typename cuda::std::enable_if<cuda::std::is_default_constructible<U>::value>::type>
+  template <class U, class = cuda::std::enable_if_t<cuda::std::is_default_constructible_v<U>>>
   TEST_DEVICE_FUNC constexpr device_only_iterator(device_only_iterator<U>&& u)
       : it_(cuda::std::move(u.it_))
   {

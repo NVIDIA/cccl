@@ -3,26 +3,55 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <thrust/detail/config.h>
+
 #include <cub/device/device_for.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/device/dispatch/kernels/kernel_transform.cuh>
 #include <cub/iterator/cache_modified_output_iterator.cuh>
+#include <cub/thread/thread_store.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
+#include <thrust/functional.h>
 #include <thrust/iterator/transform_output_iterator.h>
+#include <thrust/iterator/zip_iterator.h>
+#include <thrust/reduce.h>
 #include <thrust/sequence.h>
+#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
+#include <thrust/system/cuda/execution_policy.h>
 #include <thrust/zip_function.h>
 
+#include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/cmath>
 #include <cuda/iterator>
-#include <cuda/std/__functional/identity.h>
-#include <cuda/std/__memory/is_sufficiently_aligned.h>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/memory>
+#include <cuda/std/tuple>
+#include <cuda/std/type_traits>
+#include <cuda/type_traits>
 
+#include <nv/target>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <ostream>
 #include <sstream>
+#include <string>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/test_util_vec.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -138,10 +167,9 @@ try
   std::transform(input_h.begin(), input_h.end(), reference_h.begin(), times_seven{});
   REQUIRE((reference_h == result));
 }
-catch (const std::bad_alloc&)
+catch (...)
 {
-  // allocation failure is not a test failure, so we can run tests on smaller GPUs
-  SUCCEED("allocation failure is not a test failure");
+  c2h::skip_if_allocation_failure();
 }
 
 template <int Alignment>
@@ -177,7 +205,7 @@ struct overaligned_addable_and_equal_comparable_policy
 template <int Alignment>
 using overaligned_t = c2h::custom_type_t<overaligned_addable_and_equal_comparable_policy<Alignment>::template type>;
 
-using huge_t = c2h::custom_type_t<c2h::equal_comparable_t, c2h::accumulateable_t, c2h::huge_data<666>::type>;
+using huge_t = c2h::custom_type_t<c2h::equal_comparable_t, c2h::accumulateable_t, c2h::huge_data<672>::type>;
 static_assert(alignof(huge_t) == 8, "Need a large type with alignment < 16");
 
 using uncommon_types = c2h::type_list<
@@ -752,10 +780,10 @@ CUB_TEST("DeviceTransform::Transform buffer start alignment",
     10, // try to hit sub-size-alignment, small and full tile code paths
     130,
     100'000,
-    128 * 22 /* blackwell u8 tilesize */ + 2,
-    128 * 11 /* blackwell u16 tilesize */ + 2,
-    128 * 6 /* blackwell u32 tilesize */ + 2,
-    128 * 3 /* blackwell u64 tilesize */ + 2);
+    (128 * 22) /* blackwell u8 tilesize */ + 2,
+    (128 * 11) /* blackwell u16 tilesize */ + 2,
+    (128 * 6) /* blackwell u32 tilesize */ + 2,
+    (128 * 3) /* blackwell u64 tilesize */ + 2);
 
   // we should hit byte offsets up until 64 (128 is the highest bulk_copy_alignment)
   const int offset_a = GENERATE(1, 2, 4, 8, 15, 16, 32, 64, 127);
@@ -786,36 +814,45 @@ CUB_TEST("DeviceTransform::Transform buffer start alignment",
 namespace Catch
 {
 template <typename T>
-struct StringMaker<cub::detail::transform::aligned_base_ptr<T>>
+struct StringMaker<cuda::device::__aligned_ptr<T>>
 {
-  static auto convert(cub::detail::transform::aligned_base_ptr<T> abp) -> std::string
+  static auto convert(cuda::device::__aligned_ptr<T> abp) -> std::string
   {
     std::stringstream ss;
-    ss << "{ptr: " << abp.ptr << ", head_padding: " << abp.head_padding << "}";
+    ss << "{ptr: " << static_cast<const void*>(abp.__ptr_) << ", head_padding: " << abp.__head_padding_ << "}";
     return ss.str();
   }
 };
 } // namespace Catch
 
 // TODO(bgruber): rewrite this example using int3
-CUB_TEST("DeviceTransform::Transform aligned_base_ptr", "[device][transform]", CUB_SMALL)
+CUB_TEST("DeviceTransform::Transform aligned_ptr", "[device][transform]", CUB_SMALL)
 {
   alignas(128) int arr[256];
   using namespace cub::detail::transform;
-  CHECK(make_aligned_base_ptr(&arr[0], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 0});
-  CHECK(make_aligned_base_ptr(&arr[1], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 4});
-  CHECK(make_aligned_base_ptr(&arr[5], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 20});
-  CHECK(make_aligned_base_ptr(&arr[31], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[0]), 124});
-  CHECK(make_aligned_base_ptr(&arr[32], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[32]), 0});
-  CHECK(make_aligned_base_ptr(&arr[33], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[32]), 4});
-  CHECK(make_aligned_base_ptr(&arr[127], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[96]), 124});
-  CHECK(make_aligned_base_ptr(&arr[128], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[128]), 0});
-  CHECK(make_aligned_base_ptr(&arr[129], 128) == aligned_base_ptr<int>{reinterpret_cast<char*>(&arr[128]), 4});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[0], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[0]), 0});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[1], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[0]), 4});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[5], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[0]), 20});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[31], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[0]), 124});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[32], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[32]), 0});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[33], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[32]), 4});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[127], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[96]), 124});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[128], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[128]), 0});
+  CHECK(cuda::device::__make_aligned_ptr(&arr[129], 128)
+        == cuda::device::__aligned_ptr<int>{reinterpret_cast<char*>(&arr[128]), 4});
 }
 
-CUB_TEST("DeviceTransform::Transform aligned_base_ptr", "[device][transform]", CUB_SMALL)
+CUB_TEST("DeviceTransform::Transform aligned_ptr", "[device][transform]", CUB_SMALL)
 {
-  using It         = cuda::std::reverse_iterator<thrust::detail::normal_iterator<thrust::device_ptr<int>>>;
+  using It         = thrust::device_vector<int>::reverse_iterator;
   using kernel_arg = cub::detail::transform::kernel_arg<It>;
 
   STATIC_REQUIRE(cuda::std::is_constructible_v<kernel_arg>);
@@ -935,7 +972,7 @@ __global__ void fill_pdl_kernel(T* data, size_t n, T value)
 
   for (int j = 0; j < ItemsPerPthread; j++)
   {
-    const int i = threadIdx.x + j * ThreadsPerBlock;
+    const int i = threadIdx.x + (j * ThreadsPerBlock);
     if (i < n)
     {
       data[i] = value;
@@ -970,8 +1007,11 @@ CUB_TEST("DeviceTransform::Transform PDL overlap check", "[device][transform]", 
   // completely async work of filling, 2x transforming and 1x reduction. we also avoid using the launch wrapper, since
   // it would synchronize
   fill_pdl(thrust::raw_pointer_cast(data.data()), num_items, 42);
-  cub::DeviceTransform::Transform(cuda::std::make_tuple(data.begin()), data.begin(), num_items, cuda::std::negate{});
-  cub::DeviceTransform::Transform(cuda::std::make_tuple(data.begin()), flags.begin(), num_items, _1 == -42);
+  REQUIRE(cudaSuccess
+          == cub::DeviceTransform::Transform(
+            cuda::std::make_tuple(data.begin()), data.begin(), num_items, cuda::std::negate{}));
+  REQUIRE(cudaSuccess
+          == cub::DeviceTransform::Transform(cuda::std::make_tuple(data.begin()), flags.begin(), num_items, _1 == -42));
   thrust::reduce_into(
     thrust::cuda::par_nosync, flags.begin(), flags.end(), result.begin(), true, cuda::std::logical_and{});
   REQUIRE(result[0]); // access finally synchronize

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,9 +17,14 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_merge_sort.cuh>
 #include <cub/warp/warp_store.cuh>
+
+#include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
 
@@ -98,80 +103,96 @@ class AgentSubWarpSort
 
   struct BinaryOpT
   {
+    // __half and __nv_bfloat16 are handled here and not by overloads, because <cuda_fp16.h> and <cuda_bf16.h> may not
+    // be included yet. Their functions are called unqualified so that lookup happens when T is known.
     template <typename T>
-    _CCCL_DEVICE bool operator()(T lhs, T rhs) const noexcept
+    _CCCL_DEVICE_API bool operator()(T lhs, T rhs) const noexcept
     {
-      if constexpr (IsDescending)
-      {
-        return lhs > rhs;
-      }
-      else
-      {
-        return lhs < rhs;
-      }
-      _CCCL_UNREACHABLE();
-    }
-
 #if _CCCL_HAS_NVFP16()
-    _CCCL_DEVICE bool operator()(__half lhs, __half rhs) const noexcept
-    {
-      // Need to explicitly cast to float for SM <= 52.
-      if constexpr (IsDescending)
+      if constexpr (::cuda::std::is_same_v<T, __half>)
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __hgt(lhs, rhs);), (return __half2float(lhs) > __half2float(rhs);));
+        // Need to explicitly cast to float for SM <= 52.
+        if constexpr (IsDescending)
+        {
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_53, (return __hgt(lhs, rhs);), (return __half2float(lhs) > __half2float(rhs);));
+        }
+        else
+        {
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_53, (return __hlt(lhs, rhs);), (return __half2float(lhs) < __half2float(rhs);));
+        }
       }
       else
-      {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __hlt(lhs, rhs);), (return __half2float(lhs) < __half2float(rhs);));
-      }
-      _CCCL_UNREACHABLE();
-    }
 #endif // _CCCL_HAS_NVFP16()
-
 #if _CCCL_HAS_NVBF16()
-    _CCCL_DEVICE bool operator()(__nv_bfloat16 lhs, __nv_bfloat16 rhs) const noexcept
-    {
-      // Need to explicitly cast to float for SM < 80.
-      if constexpr (IsDescending)
+        if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
       {
-        NV_IF_ELSE_TARGET(
-          NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return __bfloat162float(lhs) > __bfloat162float(rhs);));
+        // Need to explicitly cast to float for SM < 80.
+        if constexpr (IsDescending)
+        {
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return __bfloat162float(lhs) > __bfloat162float(rhs);));
+        }
+        else
+        {
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return __bfloat162float(lhs) < __bfloat162float(rhs);));
+        }
       }
       else
+#endif // _CCCL_HAS_NVBF16()
       {
-        NV_IF_ELSE_TARGET(
-          NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return __bfloat162float(lhs) < __bfloat162float(rhs);));
+        if constexpr (IsDescending)
+        {
+          return lhs > rhs;
+        }
+        else
+        {
+          return lhs < rhs;
+        }
       }
       _CCCL_UNREACHABLE();
     }
-#endif // _CCCL_HAS_NVBF16()
   };
 
-#if _CCCL_HAS_NVFP16()
-  _CCCL_DEVICE static bool equal(__half lhs, __half rhs)
-  {
-    // Need to explicitly cast to float for SM <= 52.
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __heq(lhs, rhs);), (return __half2float(lhs) == __half2float(rhs);));
-  }
-#endif // _CCCL_HAS_NVFP16()
-
-#if _CCCL_HAS_NVBF16()
-  _CCCL_DEVICE static bool equal(__nv_bfloat16 lhs, __nv_bfloat16 rhs)
-  {
-    // Need to explicitly cast to float for SM < 80.
-    NV_IF_ELSE_TARGET(
-      NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return __bfloat162float(lhs) == __bfloat162float(rhs);));
-  }
-#endif // _CCCL_HAS_NVBF16()
-
   template <typename T>
-  _CCCL_DEVICE static bool equal(T lhs, T rhs)
+  _CCCL_DEVICE_API static bool equal(T lhs, T rhs)
   {
-    return lhs == rhs;
+#if _CCCL_HAS_NVFP16()
+    if constexpr (::cuda::std::is_same_v<T, __half>)
+    {
+      // Need to explicitly cast to float for SM <= 52.
+      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return __heq(lhs, rhs);), (return __half2float(lhs) == __half2float(rhs);));
+    }
+    else
+#endif // _CCCL_HAS_NVFP16()
+#if _CCCL_HAS_NVBF16()
+      if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
+    {
+      // Need to explicitly cast to float for SM < 80.
+      NV_IF_ELSE_TARGET(
+        NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return __bfloat162float(lhs) == __bfloat162float(rhs);));
+    }
+    else
+#endif // _CCCL_HAS_NVBF16()
+    {
+      return lhs == rhs;
+    }
   }
 
 public:
   static constexpr bool KEYS_ONLY = ::cuda::std::is_same_v<ValueT, cub::NullType>;
+
+  static_assert(PolicyT::WARP_THREADS <= detail::warp_threads,
+                "SegmentedSortSubWarpMergeSortPolicy: threads_per_warp must not exceed the warp size (32)");
+  // WarpMergeSort expects and produces a blocked arrangement of items
+  static_assert(PolicyT::LOAD_ALGORITHM != WARP_LOAD_STRIPED,
+                "SegmentedSortSubWarpMergeSortPolicy: load_algorithm must not be WARP_LOAD_STRIPED, since the "
+                "sub-warp merge sort requires a blocked arrangement");
+  static_assert(PolicyT::STORE_ALGORITHM != WARP_STORE_STRIPED,
+                "SegmentedSortSubWarpMergeSortPolicy: store_algorithm must not be WARP_STORE_STRIPED, since the "
+                "sub-warp merge sort produces a blocked arrangement");
 
   using WarpMergeSortT = WarpMergeSort<KeyT, PolicyT::ITEMS_PER_THREAD, PolicyT::WARP_THREADS, ValueT>;
 
@@ -201,11 +222,11 @@ public:
 
   _TempStorage& storage;
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE explicit AgentSubWarpSort(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit AgentSubWarpSort(TempStorage& temp_storage)
       : storage(temp_storage.Alias())
   {}
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ProcessSegment(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessSegment(
     int segment_size, KeysLoadItT keys_input, KeyT* keys_output, ItemsLoadItT values_input, ValueT* values_output)
   {
     WarpMergeSortT warp_merge_sort(storage.sort);
@@ -275,7 +296,7 @@ private:
    * Only the first thread of a virtual warp is used for soring.
    */
   template <typename CompareOpT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ShortCircuit(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ShortCircuit(
     unsigned int linear_tid,
     OffsetT segment_size,
     KeysLoadItT keys_input,

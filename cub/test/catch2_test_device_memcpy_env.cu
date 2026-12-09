@@ -7,29 +7,34 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_memcpy.cuh>
 #include <cub/device/dispatch/tuning/tuning_batch_memcpy.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/tune.h>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceMemcpy::Batched, device_memcpy_batched);
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
-
-#include <cuda/__execution/require.h>
 
 #include "cub_test_macros.h"
 
@@ -153,6 +158,17 @@ struct batch_memcpy_tuning
   }
 };
 
+template <int BlockThreads>
+struct batch_memcpy_tuning_transform
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability /*cc*/, cub::BatchedCopyPolicy policy) const
+    -> cub::BatchedCopyPolicy
+  {
+    policy.lookback.small_buffer.threads_per_block = BlockThreads;
+    return policy;
+  }
+};
+
 using block_sizes =
   c2h::type_list<cuda::std::integral_constant<unsigned int, 64>, cuda::std::integral_constant<unsigned int, 128>>;
 
@@ -180,6 +196,43 @@ CUB_TEST("DeviceMemcpy::Batched can be tuned", "[memcpy][device]", CUB_SMALL, bl
   const block_size_extracting_constant_iterator sizes(bytes_per_buffer, thrust::raw_pointer_cast(d_block_size.data()));
 
   auto env = cuda::execution::tune(batch_memcpy_tuning<target_block_size>{});
+
+  device_memcpy_batched(input_it, output_it, sizes, num_buffers, env);
+
+  REQUIRE(d_dst == d_src);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST("DeviceMemcpy::Batched tuning can be modified", "[memcpy][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+
+  // 3 buffers of 2 ints each (8 bytes)
+  auto d_src     = c2h::device_vector<int>{10, 20, 30, 40, 50, 60};
+  auto d_dst     = c2h::device_vector<int>(6, thrust::no_init);
+  auto d_offsets = c2h::device_vector<int>{0, 2, 4, 6};
+
+  const int num_buffers          = 3;
+  constexpr int bytes_per_buffer = 2 * static_cast<int>(sizeof(int));
+
+  const cuda::counting_iterator<int> iota(0);
+  auto input_it = cuda::transform_iterator(
+    iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
+  auto output_it = cuda::transform_iterator(
+    iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
+
+  c2h::device_vector<unsigned int> d_block_size(1);
+  const block_size_extracting_constant_iterator sizes(bytes_per_buffer, thrust::raw_pointer_cast(d_block_size.data()));
+
+  // the default tuning must not already use the target block size, otherwise the test passes vacuously
+  {
+    device_memcpy_batched(input_it, output_it, sizes, num_buffers, stdexec::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  auto env = cuda::execution::tune(batch_memcpy_tuning_transform<target_block_size>{});
 
   device_memcpy_batched(input_it, output_it, sizes, num_buffers, env);
 
@@ -392,6 +445,12 @@ CUB_TEST("Test BatchedCopyPolicy properties", "[memcpy][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(

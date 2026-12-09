@@ -1,19 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include <cub/config.cuh>
-
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
-#include <thrust/sequence.h>
+#include <thrust/memory.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/std/utility>
+
+#include <cstddef>
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/utility.h>
 #include <catch2_test_launch_helper.h>
 
@@ -196,4 +200,37 @@ CUB_TEST("DeviceFor::ForEachInExtents works", "[ForEachInExtents]", CUB_SMALL)
   const auto num_of_once_marked_items =
     static_cast<offset_t>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
   REQUIRE(num_of_once_marked_items == num_items);
+}
+
+struct call_counter_t
+{
+  int* d_count;
+
+  template <class... Ts>
+  __device__ void operator()(Ts...) const
+  {
+    atomicAdd(d_count, 1);
+  }
+};
+
+CUB_TEST("DeviceFor::ForEachInExtents handles extents with a zero dimension", "[ForEachInExtents][device]", CUB_SMALL)
+{
+  c2h::device_vector<int> count(1, 0);
+  const call_counter_t op{thrust::raw_pointer_cast(count.data())};
+
+  SECTION("dynamic extents")
+  {
+    device_for_each_in_extents(cuda::std::dextents<int, 2>{0, 5}, op);
+    device_for_each_in_extents(cuda::std::dextents<int, 2>{5, 0}, op);
+    device_for_each_in_extents(cuda::std::dextents<int, 3>{3, 0, 4}, op);
+  }
+
+  SECTION("static extents")
+  {
+    device_for_each_in_extents(cuda::std::extents<int, 0, 5>{}, op);
+    device_for_each_in_extents(cuda::std::extents<int, 5, 0>{}, op);
+    device_for_each_in_extents(cuda::std::extents<int, 3, cuda::std::dynamic_extent, 4>{0}, op);
+  }
+
+  REQUIRE(count[0] == 0);
 }

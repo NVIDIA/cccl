@@ -4,15 +4,29 @@
 #include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/__iterator/transform_iterator.h>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/cmath>
+#include <cuda/std/__iterator/incrementable_traits.h>
+#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/array>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
+#include <cstddef>
 #include <iostream>
 
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
 // %RANGE% TUNE_THREADS tpb 128:1024:32
@@ -232,7 +246,7 @@ template <typename InputT, typename OutputT>
   using accum_t = OutputT;
   using input_t = InputT;
 
-  cudaStreamSynchronize(stream);
+  _CCCL_TRY_RUNTIME_API(cudaStreamSynchronize, "Sync failed", stream);
 
   thrust::host_vector<accum_t> h_out(output);
   thrust::host_vector<input_t> h_inp(input);

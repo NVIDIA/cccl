@@ -17,24 +17,38 @@
 #define CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/device/device_batched_topk.cuh>
 #include <cub/device/dispatch/dispatch_batched_topk.cuh>
+#include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/reduce.h>
 
+#include <cuda/__device/compute_capability.h>
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/output_ordering.h>
 #include <cuda/__execution/require.h>
 #include <cuda/__execution/tie_break.h>
 #include <cuda/__execution/tune.h>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/argument>
 #include <cuda/iterator>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__execution/env.h>
 #include <cuda/std/cstdint>
+
+#include <cstddef>
 
 #include <nvbench_helper.cuh>
 
 #include "common.cuh"
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_store.cuh>
+#endif // !TUNE_BASE
 
 #ifndef TUNE_BACKEND
 #  error "indexed_common.cuh requires the includer to define TUNE_BACKEND (0 baseline / 1 cluster / 2 automatic)"
@@ -111,7 +125,7 @@ inline constexpr auto selected_tie_break =
 template <typename KeyT, typename ValueT, typename OffsetT, cuda::std::int64_t MaxK>
 struct topk_backend_selector
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability cc) const
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const
     -> cub::detail::batched_topk::topk_policy
   {
     // The baseline backend cannot honor a deterministic result set / concrete tie-break request. The `sizeof(KeyT) ==
@@ -184,7 +198,7 @@ template <typename KeyInputItItT,
           typename KParamT,
           typename NumSegmentsParameterT,
           typename EnvT>
-_CCCL_HOST_API static cudaError_t batched_topk_indexed(
+_CCCL_HOST_API cudaError_t batched_topk_indexed(
   KeyInputItItT d_keys_in,
   KeyOutputItItT d_keys_out,
   ValueInputItItT d_values_in,
@@ -221,7 +235,7 @@ _CCCL_HOST_API static cudaError_t batched_topk_indexed(
 // produced by a counting iterator that restarts at 0 for every segment, so indices are not (pre-)materialized in global
 // memory
 template <typename KeyT, typename IndexT, int MaxSegmentSize, int K>
-void decode_style_variable_topk_indexed(
+_CCCL_HOST_API void decode_style_variable_topk_indexed(
   nvbench::state& state, nvbench::type_list<KeyT, IndexT, nvbench::enum_type<MaxSegmentSize>, nvbench::enum_type<K>>)
 {
   if constexpr (K > MaxSegmentSize)

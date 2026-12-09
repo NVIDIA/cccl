@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -37,9 +37,9 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
   _CCCL_ASSERT(__y != _Tp{0}, "division by zero");
   if constexpr (::cuda::std::is_signed_v<_Tp>)
   {
-    if (__x == ::cuda::std::numeric_limits<_Tp>::min() && __y == _Tp{-1})
+    if (__x == (::cuda::std::numeric_limits<_Tp>::min)() && __y == _Tp{-1})
     {
-      return {::cuda::std::numeric_limits<_Tp>::max(), true};
+      return {(::cuda::std::numeric_limits<_Tp>::max)(), true};
     }
   }
   return {static_cast<_Tp>(__x / __y), false};

@@ -41,7 +41,7 @@ TEST_FUNC constexpr void test_add_overflow(Lhs lhs, Rhs rhs, bool overflow)
   // test bool add_overflow(Lhs lhs, Rhs rhs, Result & result) overload
   {
     Result result{};
-    bool has_overflow = cuda::add_overflow<Result>(result, lhs, rhs);
+    const bool has_overflow = cuda::add_overflow<Result>(result, lhs, rhs);
     // nvcc 12.0 seems not to be able to compute this correctly during constant evaluation.
 #if _CCCL_CUDA_COMPILER(NVCC, ==, 12, 0)
     if (!overflow || cuda::std::is_unsigned_v<Result>)
@@ -175,6 +175,15 @@ TEST_FUNC constexpr void test_type()
 
 TEST_FUNC constexpr bool test()
 {
+  // A positive mixed-sign sum can exceed the destination maximum.
+  constexpr auto uint_max = cuda::std::numeric_limits<unsigned>::max();
+  constexpr auto int_min  = cuda::std::numeric_limits<int>::min();
+  test_add_overflow<int>(uint_max, -1, true);
+  test_add_overflow<int>(int_min, uint_max, false);
+  test_add_overflow<int>(int_min + 1, uint_max, true);
+  test_add_overflow<cuda::std::uint8_t>(256u, -1, false);
+  test_add_overflow<cuda::std::uint8_t>(257u, -1, true);
+
   test_type<signed char>();
   test_type<unsigned char>();
   test_type<short>();
