@@ -417,7 +417,8 @@ unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on ent
 and ``atan(-0)`` are ``-0``, and ``atan2`` reads the sign bit of a zero ``y``), ``sinpi`` at a
 nonzero integer, whose zero has the sign of the argument, and ``cospi``, which is ``+0`` at every
 half-integer. ``fp64mp2`` does the same for the functions it shares kernels with: ``sin``,
-``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``asin``, ``atan`` and ``atan2``.
+``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``sinh``, ``tanh``, ``asinh``,
+``atanh``, ``asin``, ``atan`` and ``atan2``.
 ``signbit`` reports the high limb. Code that
 distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
 arithmetic.
@@ -458,7 +459,8 @@ hardware where FP64 is rationed:
   ``fp32mp2_high``, 1 to 1.5 bits more accurate for two to three times the instructions; the
   special values are the same at every level
 - **Hyperbolic** — ``sinh``, ``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh`` (``sinh`` and
-  ``cosh`` stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``;
+  ``cosh`` stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``, and
+  in ``fp64mp2`` up to ``710.476`` against ``709.783``;
   ``sinh``, ``tanh`` and ``atanh`` have a second ``fp32mp2`` kernel in ``fp32mp2_high``, with about
   half the worst-case error of the faster one the other levels share)
 - **Error functions** — ``erf``, ``erfc``, ``erfcx``, ``erfinv``, ``erfcinv`` (``erfc`` and
@@ -521,8 +523,8 @@ carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
-double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms
-and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with ``double`` limbs,
+double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms,
+trigonometric and hyperbolic functions listed in the table: the kernels of ``fp32mp2`` with ``double`` limbs,
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
 backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
@@ -549,7 +551,8 @@ default, whether one is active is decided per compilation pass:
      - double-double
 
    * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``,
-       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``, ``sinh``, ``cosh``,
+       ``tanh``, ``asinh``, ``acosh``, ``atanh``
      - float-float
      - double-double
      - double-double

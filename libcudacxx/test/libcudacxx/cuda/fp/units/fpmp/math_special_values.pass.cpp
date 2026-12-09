@@ -780,12 +780,15 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
     assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
-    // these add the limbs of their argument, so they need no repair
     assert(approx_eq(static_cast<double>(sinh(q)), 0.2526123168081683));
+    assert(approx_eq(static_cast<double>(cosh(q)), 1.0314130998795732));
     assert(approx_eq(static_cast<double>(tanh(q)), 0.24491866240370913));
     assert(approx_eq(static_cast<double>(asinh(q)), 0.24746646154726346));
     assert(approx_eq(static_cast<double>(atanh(q)), 0.25541281188299536));
+    assert(approx_eq(static_cast<double>(sinh(-q)), -0.2526123168081683));
+    assert(approx_eq(static_cast<double>(atanh(-q)), -0.25541281188299536));
     assert(approx_eq(static_cast<double>(acosh(q + D(1.0))), 0.6931471805599453));
+    // these add the limbs of their argument, so they need no repair
     assert(approx_eq(static_cast<double>(sinpi(q)), 0.7071067811865476));
     assert(approx_eq(static_cast<double>(cospi(q)), 0.7071067811865476));
   }
@@ -798,6 +801,11 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(acos(v)), 1.0471975511965979));
   assert(approx_eq(static_cast<double>(atan(v)), 0.4636476090008061));
   assert(approx_eq(static_cast<double>(atan2(D(1.0), v)), 1.1071487177940904));
+  assert(approx_eq(static_cast<double>(sinh(v)), 0.5210953054937474));
+  assert(approx_eq(static_cast<double>(cosh(v)), 1.1276259652063807));
+  assert(approx_eq(static_cast<double>(tanh(v)), 0.46211715726000974));
+  assert(approx_eq(static_cast<double>(asinh(v)), 0.48121182505960347));
+  assert(approx_eq(static_cast<double>(atanh(v)), 0.5493061443340549));
   assert(approx_eq(static_cast<double>(atan2(v, D(1.0))), 0.4636476090008061));
   assert(approx_eq(static_cast<double>(log(v)), -0.6931471805599453));
   assert(approx_eq(static_cast<double>(expm1(v)), 0.6487212707001282));
