@@ -18,9 +18,8 @@
 #endif // no system header
 #include <thrust/system/error_code.h>
 
-#include <cuda/std/__type_traits/integral_constant.h>
-
 #include <string>
+#include <system_error>
 
 THRUST_NAMESPACE_BEGIN
 
@@ -36,8 +35,10 @@ namespace system
 namespace cuda::errc
 {
 /*! \p errc_t enumerates the kinds of CUDA Runtime errors.
+ *  Deprecated [Since 3.7]
  */
-enum errc_t // NOLINT(cppcoreguidelines-use-enum-class)
+enum CCCL_DEPRECATED_BECAUSE("Use cudaError_t with thrust::cuda_category() instead")
+errc_t // NOLINT(cppcoreguidelines-use-enum-class)
 {
   // from cuda/include/driver_types.h
   // mirror their order
@@ -102,12 +103,12 @@ enum errc_t // NOLINT(cppcoreguidelines-use-enum-class)
 
 namespace cuda_cub::detail
 {
-class cuda_error_category : public error_category
+class cuda_error_category : public std::error_category
 {
 public:
   _CCCL_HIDE_FROM_ABI cuda_error_category() = default;
 
-  _CCCL_HOST_API const char* name() const override
+  _CCCL_HOST_API const char* name() const noexcept override
   {
     return "cuda";
   }
@@ -120,65 +121,52 @@ public:
     char const* c_name             = ::cudaGetErrorName(static_cast<cudaError_t>(ev));
     return std::string(c_name ? c_name : unknown_name) + ": " + (c_str ? c_str : unknown_str);
   }
-
-  _CCCL_HOST_API inline error_condition default_error_condition(int ev) const override;
 }; // end cuda_error_category
 } // end namespace cuda_cub::detail
 
-/*! \return A reference to an object of a type derived from class \p thrust::error_category.
- *  \note The object's \p equivalent virtual functions shall behave as specified
- *        for the class \p thrust::error_category. The object's \p name virtual function shall
- *        return a pointer to the string <tt>"cuda"</tt>. The object's
- *        \p default_error_condition virtual function shall behave as follows:
- *
- *        If the argument <tt>ev</tt> corresponds to a CUDA error value, the function
- *        shall return <tt>error_condition(ev,cuda_category())</tt>.
- *        Otherwise, the function shall return <tt>system_category.default_error_condition(ev)</tt>.
+/*! \return A reference to an object of a type derived from class \p std::error_category.
+ *  \note The object's \p equivalent and \p default_error_condition virtual functions shall behave as specified
+ *        for the class \p std::error_category. The object's \p name virtual function shall
+ *        return a pointer to the string <tt>"cuda"</tt>.
  */
-_CCCL_PUBLIC_HOST_API inline const error_category& cuda_category()
+_CCCL_PUBLIC_HOST_API inline const std::error_category& cuda_category()
 {
   static const cuda_cub::detail::cuda_error_category result;
   return result;
 }
 
-// XXX N3000 prefers is_error_code_enum<cuda::errc>
-
-/*! Specialization of \p is_error_code_enum for \p cuda::errc::errc_t
- */
-template <>
-struct is_error_code_enum<cuda::errc::errc_t> : ::cuda::std::true_type
-{};
+_CCCL_SUPPRESS_DEPRECATED_PUSH
 
 // XXX replace cuda::errc::errc_t with cuda::errc upon c++0x
 /*! \return <tt>error_code(static_cast<int>(e), cuda::error_category())</tt>
+ *  Deprecated [Since 3.7]
  */
-_CCCL_HOST_API inline error_code make_error_code(cuda::errc::errc_t e)
+CCCL_DEPRECATED_BECAUSE("Use std::error_code(cudaError_t, thrust::cuda_category()) instead")
+_CCCL_HOST_API inline std::error_code
+make_error_code(cuda::errc::errc_t e)
 {
-  return error_code(static_cast<int>(e), cuda_category());
+  return std::error_code(static_cast<int>(e), cuda_category());
 }
 
 // XXX replace cuda::errc::errc_t with cuda::errc upon c++0x
 /*! \return <tt>error_condition(static_cast<int>(e), cuda::error_category())</tt>.
+ *  Deprecated [Since 3.7]
  */
-_CCCL_HOST_API inline error_condition make_error_condition(cuda::errc::errc_t e)
+CCCL_DEPRECATED_BECAUSE("Use std::error_condition(cudaError_t, thrust::cuda_category()) instead")
+_CCCL_HOST_API inline std::error_condition
+make_error_condition(cuda::errc::errc_t e)
 {
-  return error_condition(static_cast<int>(e), cuda_category());
+  return std::error_condition(static_cast<int>(e), cuda_category());
 }
 
-namespace cuda_cub::detail
+// std::error_code and std::error_condition find these functions by ADL in the namespace of errc_t
+namespace cuda::errc
 {
-_CCCL_HOST_API inline error_condition cuda_error_category::default_error_condition(int ev) const
-{
-  using namespace cuda::errc;
+using system::make_error_code;
+using system::make_error_condition;
+} // namespace cuda::errc
 
-  if (ev < ::cudaErrorUnknown)
-  {
-    return make_error_condition(static_cast<errc_t>(ev));
-  }
-
-  return system_category().default_error_condition(ev);
-}
-} // end namespace cuda_cub::detail
+_CCCL_SUPPRESS_DEPRECATED_POP
 } // namespace system
 
 namespace cuda_cub
@@ -195,3 +183,12 @@ namespace errc = system::cuda::errc;
 using system::cuda_category;
 
 THRUST_NAMESPACE_END
+
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+namespace std
+{
+template <>
+struct is_error_code_enum<THRUST_NS_QUALIFIER::system::cuda::errc::errc_t> : true_type
+{};
+} // namespace std
+_CCCL_SUPPRESS_DEPRECATED_POP
