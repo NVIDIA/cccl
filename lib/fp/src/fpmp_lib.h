@@ -1061,6 +1061,172 @@ _CCCL_FPMP_BUILTIN_DECL void
 __fp64mp2_frexp(const double x_hi, const double x_lo, double* res_hi, double* res_lo, int* nptr) noexcept;
 _CCCL_FPMP_BUILTIN_DECL void __fp64mp2_modf(
   const double x_hi, const double x_lo, double* res_hi, double* res_lo, double* iptr_hi, double* iptr_lo) noexcept;
+
+// The high accuracy level of the square root and of the math functions that have one.
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_acos(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_asin(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_atan(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_atanh(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_cos(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_cospi(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_erfc(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_erfcx(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_expm1(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_log1p(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_normcdf(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_sin(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_sinh(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_sinpi(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_tan(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_tanh(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_sqrt(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp32mp2_high_rsqrt(const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_atan2(
+  const float y_hi, const float y_lo, const float x_hi, const float x_lo, float* res_hi, float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_sincos(
+  const float x_hi, const float x_lo, float* sin_hi, float* sin_lo, float* cos_hi, float* cos_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_sincospi(
+  const float x_hi, const float x_lo, float* sin_hi, float* sin_lo, float* cos_hi, float* cos_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_norm3d(
+  const float a_hi,
+  const float a_lo,
+  const float b_hi,
+  const float b_lo,
+  const float c_hi,
+  const float c_lo,
+  float* res_hi,
+  float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_rnorm3d(
+  const float a_hi,
+  const float a_lo,
+  const float b_hi,
+  const float b_lo,
+  const float c_hi,
+  const float c_lo,
+  float* res_hi,
+  float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_norm4d(
+  const float a_hi,
+  const float a_lo,
+  const float b_hi,
+  const float b_lo,
+  const float c_hi,
+  const float c_lo,
+  const float d_hi,
+  const float d_lo,
+  float* res_hi,
+  float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp32mp2_high_rnorm4d(
+  const float a_hi,
+  const float a_lo,
+  const float b_hi,
+  const float b_lo,
+  const float c_hi,
+  const float c_lo,
+  const float d_hi,
+  const float d_lo,
+  float* res_hi,
+  float* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_acos(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_asin(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_atan(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_atanh(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_cos(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_cospi(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_erfc(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_erfcx(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_expm1(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_log1p(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_normcdf(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_sin(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_sinh(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_sinpi(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_tan(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_tanh(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_sqrt(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void
+__fp64mp2_high_rsqrt(const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_atan2(
+  const double y_hi, const double y_lo, const double x_hi, const double x_lo, double* res_hi, double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_sincos(
+  const double x_hi, const double x_lo, double* sin_hi, double* sin_lo, double* cos_hi, double* cos_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_sincospi(
+  const double x_hi, const double x_lo, double* sin_hi, double* sin_lo, double* cos_hi, double* cos_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_norm3d(
+  const double a_hi,
+  const double a_lo,
+  const double b_hi,
+  const double b_lo,
+  const double c_hi,
+  const double c_lo,
+  double* res_hi,
+  double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_rnorm3d(
+  const double a_hi,
+  const double a_lo,
+  const double b_hi,
+  const double b_lo,
+  const double c_hi,
+  const double c_lo,
+  double* res_hi,
+  double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_norm4d(
+  const double a_hi,
+  const double a_lo,
+  const double b_hi,
+  const double b_lo,
+  const double c_hi,
+  const double c_lo,
+  const double d_hi,
+  const double d_lo,
+  double* res_hi,
+  double* res_lo) noexcept;
+_CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_rnorm4d(
+  const double a_hi,
+  const double a_lo,
+  const double b_hi,
+  const double b_lo,
+  const double c_hi,
+  const double c_lo,
+  const double d_hi,
+  const double d_lo,
+  double* res_hi,
+  double* res_lo) noexcept;
 _CCCL_END_NAMESPACE_CUDA
 
 #include <cuda/std/__cccl/epilogue.h>

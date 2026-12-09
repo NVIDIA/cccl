@@ -10,16 +10,23 @@ operation. This directory builds the library that defines those entry points.
 lib/fp/
 ├── CMakeLists.txt         host archive, cccl_fp_add_custom_objects()
 ├── device/CMakeLists.txt  device archives (the sources compiled as CUDA)
+├── codegen/
+│   ├── gen_lib_src.py     writes src/*.cpp
+│   └── README.md          how to run and extend it
 └── src/
     ├── fpmp_lib.cpp       definitions of the fpmp entry points (generated)
     ├── fpmp_lib.h         their declarations
-    ├── fpemu_lib.cpp      definitions of the fpemu entry points
+    ├── fpemu_lib.cpp      definitions of the fpemu entry points (generated)
     └── fpemu_lib.h        their declarations
 ```
 
 The headers in `src/` are private to the library. A program that uses the
 library includes `<cuda/fpmp>` as usual; the declarations it needs come from
 there.
+
+`src/*.cpp` are generated and checked in. After a change to `src/fpmp_lib.h`,
+write them again with `python3 lib/fp/codegen/gen_lib_src.py`; see
+[codegen/README.md](codegen/README.md).
 
 ## Building
 
