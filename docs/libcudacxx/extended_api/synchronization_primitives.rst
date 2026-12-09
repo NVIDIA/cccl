@@ -9,6 +9,7 @@ Synchronization Primitives
 
    synchronization_primitives/atomic
    synchronization_primitives/atomic_ref
+   synchronization_primitives/atomic_counter
    synchronization_primitives/latch
    synchronization_primitives/barrier
    synchronization_primitives/counting_semaphore
@@ -35,6 +36,11 @@ Synchronization Primitives
      - System-wide `std::atomic_ref <https://en.cppreference.com/w/cpp/atomic/atomic_ref>`_ objects and operations
      - libcu++ 1.7.0 / CCCL 2.0.0
      - CUDA 11.6
+
+   * - :ref:`cuda::atomic_counter <libcudacxx-extended-api-synchronization-atomic-counter>`
+     - Minimal atomic counters for device code
+     - CCCL 3.7.0
+     - CUDA 13.7
 
 .. rubric:: Latches
 
