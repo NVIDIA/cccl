@@ -361,10 +361,10 @@ struct stream_checking_allocator
   void deallocate(pointer ptr, std::size_t)
   {
     freed_while_busy |= cudaStreamQuery(stream) != cudaSuccess;
-    cudaFree(ptr.get());
+    (void) cudaFree(ptr.get());
   }
 
-  cudaStream_t stream;
+  cudaStream_t stream{};
   bool freed_while_busy = false;
 };
 
