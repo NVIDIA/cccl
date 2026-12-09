@@ -20,8 +20,12 @@ import pytest
 
 ir = import_module("cutlass._mlir.ir")
 Int32 = import_module("cutlass.base_dsl.typing").Int32
+Float32 = import_module("cutlass.base_dsl.typing").Float32
+Float16 = import_module("cutlass.base_dsl.typing").Float16
+BFloat16 = import_module("cutlass.base_dsl.typing").BFloat16
+Boolean = import_module("cutlass.base_dsl.typing").Boolean
 _payload = import_module("cuda.coop.cutlass._thread_data")
-_coerce_thread_payload = _payload._coerce_thread_payload
+_as_payload = _payload._as_payload
 _make_rmem_tensor = _payload._make_rmem_tensor
 _UNSET = _payload._UNSET
 ThreadData = _payload.ThreadData
@@ -54,6 +58,56 @@ def test_payload_storage_and_copy(alignment):
         cloned[1] = 6
         assert cloned.values("test") == (42, 6, 8)
         assert tuple(cloned) == (42, 6, 8)
+
+
+@pytest.mark.parametrize("clone", (copy, deepcopy))
+def test_copy_partial_subclass_keeps_stored_items(clone):
+    # ThreadData is not meant to be subclassed. Copies keep the stored
+    # items rather than what an overridden __getitem__ returns.
+    class WrappedItems(ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index)[0]
+
+    shared = [7]
+    source = WrappedItems(3, alignment=64)
+    source[0] = (shared,)
+    source[2] = (shared,)
+
+    result = clone(source)
+    assert result.items_per_thread == 3
+    assert result.alignment == source.alignment
+    assert result.dtype is source.dtype
+    assert type(result) is ThreadData
+    assert result[0] == ([7],)
+    assert result[0][0] is result[2][0]
+    assert (result[0][0] is shared) == (clone is copy)
+    with pytest.raises(ValueError, match="item 1 is uninitialized"):
+        result[1]
+
+
+def test_convert_partial_subclass_reads_stored_items():
+    class ScaledItems(ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index) * 10
+
+    source = ScaledItems(2, alignment=64)
+    source[0] = 3
+    for target in (ThreadData, ScaledItems):
+        result = target.from_payload(source, dtype=np.int32)
+        assert type(result) is target
+        assert result.items_per_thread == 2
+        assert result.alignment == 64
+        assert result.dtype is np.int32
+        # The stored item converts; only a ScaledItems result scales it.
+        assert result[0] == (30 if target is ScaledItems else 3)
+        with pytest.raises(ValueError, match="item 1 is uninitialized"):
+            result[1]
+
+    with pytest.raises(ValueError, match=r"missing index\(es\): 1"):
+        tuple(source)
+    source[1] = 4
+    assert tuple(source) == (3, 4)
+    assert source.values("demo") == (3, 4)
 
 
 @pytest.mark.parametrize(
@@ -132,14 +186,11 @@ def test_memory_payloads_require_explicit_register_conversion():
 @pytest.mark.parametrize("value", [1, 2.0, np.int16(3), np.float64(4)])
 def test_scalar_payloads_are_not_converted_to_vectors(value):
     assert (
-        _coerce_thread_payload(
-            value,
-            scope="cuda.coop.cutlass",
-            primitive_name="store",
-            arg_name="value",
-        )
+        _as_payload(value, primitive="store", name="value", allow_scalar=True)
         is value
     )
+    with pytest.raises(TypeError, match="store value must be a ThreadData"):
+        _as_payload(value, primitive="store", name="value")
 
 
 @pytest.mark.parametrize("alignment", [None, 1, 32, 64, 128])
@@ -420,23 +471,409 @@ def test_explicit_cast_checks_finite_float_before_narrowing():
         ThreadData.from_fn(1, lambda _: value, dtype=np.float32)
 
 
-class _FailingReadable:
+def _unread(*args):
+    pytest.fail("read an item of a rejected payload argument")
+
+
+class _StructuralPayload:
+    """The removed duck-typed form: extent, dtype, length and indexing."""
+
     items_per_thread = 2
     dtype = Int32
 
     def __len__(self):
         return 2
 
-    def __getitem__(self, index):
-        if index == 1:
-            raise KeyError("boom")
-        return Int32(index)
+    __getitem__ = _unread
 
 
-def test_snapshot_wraps_readable_item_errors():
-    with pytest.raises(TypeError, match="merge_sort_keys keys") as info:
-        _payload._snapshot_readable_payload(
-            _FailingReadable(), name="keys", primitive="merge_sort_keys"
+class _ShapedVector:
+    """Vector-like metadata without a CuTe class."""
+
+    shape = (2,)
+    dtype = Int32
+    __getitem__ = _unread
+
+
+class _PayloadList(list):
+    items_per_thread = 2
+    dtype = None
+
+
+class _Proxy:
+    """Forward attributes to a payload, with explicit indexing."""
+
+    def __init__(self, target):
+        self._target = target
+
+    def __getattr__(self, name):
+        return getattr(self._target, name)
+
+    __getitem__ = _unread
+
+
+class _TransparentProxy(_Proxy):
+    @property
+    def __class__(self):
+        return type(self._target)
+
+
+@pytest.mark.parametrize("form", ["thread_data", "tensor_ssa"])
+def test_explicit_proxy_conversion_reads_indexed_items(form):
+    reads = []
+
+    class View(_TransparentProxy):
+        def __getitem__(self, index):
+            reads.append(index)
+            return self._target[index] * Int32(10)
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            data = ThreadData.from_values(Int32(1), Int32(2), dtype=Int32)
+            target = data if form == "thread_data" else data.to_tensor_ssa()
+            result = ThreadData.from_payload(View(target), items_per_thread=2)
+            assert type(result) is ThreadData
+            assert reads == [0, 1]
+        assert module.operation.verify()
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        _StructuralPayload,
+        _ShapedVector,
+        lambda: _PayloadList([1, 2]),
+        lambda: (Int32(1), Int32(2)),
+        lambda: _Proxy(ThreadData.from_values(1, 2)),
+        lambda: _TransparentProxy(ThreadData.from_values(1, 2)),
+    ],
+    ids=[
+        "structural",
+        "shaped",
+        "list-subclass",
+        "tuple",
+        "proxy",
+        "transparent",
+    ],
+)
+@pytest.mark.parametrize("allow_scalar", [False, True])
+def test_item_containers_are_not_payloads(make, allow_scalar):
+    with pytest.raises(TypeError) as info:
+        _as_payload(
+            make(),
+            primitive="merge_sort_keys",
+            name="keys",
+            allow_scalar=allow_scalar,
         )
-    assert "item 1" in str(info.value)
-    assert isinstance(info.value.__cause__, KeyError)
+    message = str(info.value)
+    assert "merge_sort_keys keys must be a ThreadData" in message
+    assert "ThreadData.from_values or ThreadData.from_fn" in message
+
+
+def test_memory_backed_argument_asks_for_a_load():
+    for value in (
+        np.array([1, 2], dtype=np.int32),
+        SimpleNamespace(memspace=cute.AddressSpace.gmem),
+    ):
+        with pytest.raises(TypeError, match="group-first load"):
+            _as_payload(
+                value, primitive="scan", name="value", allow_scalar=True
+            )
+
+
+def test_thread_data_argument_is_used_without_a_copy():
+    data = ThreadData.from_values(1, 2)
+    assert _as_payload(data, primitive="topk_min_keys", name="keys") is data
+
+
+def test_cute_register_forms_become_new_payloads():
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            data = ThreadData.from_values(1, 2, 3, dtype=Int32)
+            for value in (data.to_tensor_ssa(), data.to_register_tensor()):
+                payload = _as_payload(
+                    value, primitive="exchange", name="value", group_width=32
+                )
+                assert isinstance(payload, ThreadData)
+                assert payload is not data
+                assert payload.items_per_thread == 3
+                assert payload.dtype is Int32
+        assert module.operation.verify()
+
+
+def test_vector_items_must_match_their_own_dtype():
+    class Vector:
+        shape = (2,)
+        dtype = Int32
+
+        def __getitem__(self, index):
+            return (Int32(0), Float32(1.5))[index]
+
+    with pytest.raises(TypeError, match="item 1 is Float32.*dtype Int32"):
+        ThreadData.from_vector(Vector())
+    converted = ThreadData.from_vector(Vector(), dtype=Int32)
+    assert [type(item) for item in converted] == [Int32, Int32]
+
+
+def test_vector_host_items_take_their_dtype():
+    class Vector:
+        shape = (2,)
+        dtype = Int32
+
+        def __getitem__(self, index):
+            return (1, np.int64(2))[index]
+
+    assert [type(item) for item in ThreadData.from_vector(Vector())] == [
+        Int32,
+        Int32,
+    ]
+
+
+@pytest.mark.parametrize(
+    "metadata, make_item, expected_type",
+    [
+        (bool, lambda: Boolean(True), Boolean),
+        (np.bool_, lambda: Boolean(True), Boolean),
+        (np.float16, lambda: Float16(1.0), Float16),
+        (Float16, lambda: Float16(1.0), Float16),
+        (np.dtype(">i4"), lambda: Int32(1), Int32),
+        (np.dtype(">f4"), lambda: Float32(1.0), Float32),
+        (np.dtype("S4"), lambda: Int32(1), Int32),
+    ],
+    ids=["bool", "np.bool_", "np.float16", "Float16", ">i4", ">f4", "opaque"],
+)
+def test_vector_metadata_preserves_matching_items(
+    metadata, make_item, expected_type
+):
+    value = make_item()
+
+    class Vector:
+        shape = (1,)
+        dtype = metadata
+
+        def __getitem__(self, index):
+            return value
+
+    result = ThreadData.from_vector(Vector())
+    assert result.items_per_thread == 1
+    assert type(result[0]) is expected_type
+
+
+@pytest.mark.parametrize(
+    "raw_type, metadata, matches",
+    [
+        ("i32", Int32, True),
+        ("i32", np.uint32, True),
+        ("si32", Int32, True),
+        ("ui32", Int32, False),
+        ("i64", Int32, False),
+        ("f32", Int32, False),
+        ("f32", Float32, True),
+        ("bf16", Float16, False),
+        ("f16", Float16, True),
+    ],
+)
+def test_raw_ir_items_match_metadata(raw_type, metadata, matches):
+    from cutlass._mlir.dialects import func
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            fn = func.FuncOp(
+                "probe", ir.FunctionType.get([ir.Type.parse(raw_type)], [])
+            )
+            entry = fn.add_entry_block()
+            with ir.InsertionPoint(entry):
+
+                class Vector:
+                    shape = (1,)
+                    dtype = metadata
+
+                    def __getitem__(self, index):
+                        return entry.arguments[index]
+
+                if matches:
+                    result = ThreadData.from_vector(Vector())
+                    assert result[0].ir_value().type == entry.arguments[0].type
+                else:
+                    with pytest.raises(
+                        TypeError, match=f"item 0 is {raw_type}"
+                    ):
+                        ThreadData.from_vector(Vector())
+                if raw_type in {"i64", "f32"} and metadata is Int32:
+                    converted = ThreadData.from_vector(Vector(), dtype=Int32)
+                    assert converted[0].ir_value().type == Int32.mlir_type
+
+                func.ReturnOp([])
+        assert module.operation.verify()
+
+
+def test_traced_non_provider_vector_items_preserve_cutlass_type():
+    from cutlass._mlir.dialects import func
+
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            fn_type = ir.FunctionType.get(
+                [ir.IntegerType.get_signless(1), ir.F16Type.get()], []
+            )
+            fn = func.FuncOp("probe", fn_type)
+            entry = fn.add_entry_block()
+            with ir.InsertionPoint(entry):
+                func.ReturnOp([])
+                for metadata, item, expected in (
+                    (bool, Boolean(entry.arguments[0]), Boolean),
+                    (np.float16, Float16(entry.arguments[1]), Float16),
+                ):
+
+                    class Vector:
+                        shape = (1,)
+                        dtype = metadata
+
+                        def __getitem__(self, index):
+                            return item
+
+                    result = ThreadData.from_vector(Vector())
+                    assert type(result[0]) is expected
+        assert module.operation.verify()
+
+
+@pytest.mark.parametrize(
+    "metadata, make_item, pattern",
+    [
+        (Float16, lambda: BFloat16(1.0), "item 0 is BFloat16.*dtype Float16"),
+        (np.float16, lambda: Float32(1.5), "item 0 is Float32.*dtype Float16"),
+        (bool, lambda: Float32(1.5), "item 0 is Float32.*dtype Boolean"),
+        (np.bool_, lambda: Int32(0), "item 0 is Int32.*dtype Boolean"),
+        (complex, lambda: Int32(1), "item 0 is Int32.*dtype complex"),
+        (
+            np.dtype(">i4"),
+            lambda: Float32(1.5),
+            "item 0 is Float32.*dtype Int32",
+        ),
+    ],
+    ids=["Float16", "np.float16", "bool", "np.bool_", "complex", ">i4"],
+)
+def test_vector_items_of_another_cutlass_type_are_named(
+    metadata, make_item, pattern
+):
+    class Vector:
+        shape = (1,)
+        dtype = metadata
+
+        def __getitem__(self, index):
+            return make_item()
+
+    with pytest.raises(TypeError, match=pattern):
+        ThreadData.from_vector(Vector())
+
+
+def test_register_tensor_items_must_match_element_type():
+    class Fragment:
+        memspace = cute.AddressSpace.rmem
+        shape = (2,)
+        element_type = Int32
+
+        def __getitem__(self, index):
+            return (Int32(0), Float32(1.5))[index]
+
+    with pytest.raises(TypeError, match="item 1 is Float32.*dtype Int32"):
+        ThreadData.from_register_tensor(Fragment())
+    with pytest.raises(TypeError, match="item 1 is Float32.*dtype Int32"):
+        ThreadData.from_payload(Fragment())
+    converted = ThreadData.from_register_tensor(Fragment(), dtype=Int32)
+    assert [type(item) for item in converted] == [Int32, Int32]
+
+
+def test_traced_scalar_is_a_scalar():
+    from cutlass import Vector
+    from cutlass.base_dsl.typing import Pointer
+
+    assert not _payload._is_cutlass_dsl_dtype(Pointer)
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            scalar = Int32(3).ir_value()
+            assert (
+                _as_payload(
+                    scalar, primitive="scan", name="value", allow_scalar=True
+                )
+                is scalar
+            )
+            with pytest.raises(TypeError, match="got the scalar"):
+                _as_payload(scalar, primitive="exchange", name="value")
+
+            vector = Vector.from_elements([Int32(1), Int32(2)], Int32)
+            for allow_scalar in (False, True):
+                with pytest.raises(
+                    TypeError,
+                    match=(
+                        "got Vector.*ThreadData.from_values"
+                        " or ThreadData.from_fn"
+                    ),
+                ):
+                    _as_payload(
+                        vector,
+                        primitive="scan",
+                        name="value",
+                        allow_scalar=allow_scalar,
+                    )
+
+            layout = cute.make_layout(2)
+            with pytest.raises(TypeError, match="got _Layout"):
+                _as_payload(layout, primitive="exchange", name="value")
+
+
+def test_object_without_indexing_is_left_to_the_primitive():
+    value = object()
+    assert (
+        _as_payload(value, primitive="scan", name="value", allow_scalar=True)
+        is value
+    )
+    with pytest.raises(TypeError, match="exchange value must be a ThreadData"):
+        _as_payload(value, primitive="exchange", name="value")
+
+
+def test_unassigned_items_are_reported_with_the_argument():
+    with pytest.raises(
+        ValueError, match="merge_sort_keys keys requires"
+    ) as info:
+        _as_payload(ThreadData(2), primitive="merge_sort_keys", name="keys")
+    assert "missing index(es): 0, 1" in str(info.value)
+
+
+def test_public_annotations_evaluate():
+    import inspect
+    import typing
+
+    import cuda.coop.cutlass as coop
+
+    for name in coop.__all__:
+        function = getattr(coop, name)
+        if inspect.isfunction(function):
+            typing.get_type_hints(function)
+
+
+def test_primitive_annotations_accept_only_nominal_cute_register_forms():
+    from typing import get_args, get_origin, get_type_hints
+
+    from cutlass import Vector
+
+    import cuda.coop.cutlass as coop
+
+    for func, parameter in (
+        (coop.store, "value"),
+        (coop.merge_sort_keys, "keys"),
+    ):
+        hints = get_args(get_type_hints(func)[parameter])
+        # Python 3.10 reports the alias ThreadData[T] as a class. Only a
+        # plain class has no origin.
+        register_classes = tuple(
+            arg
+            for arg in hints
+            if isinstance(arg, type) and get_origin(arg) is None
+        )
+        assert set(register_classes) == {cute.Tensor, cute.TensorSSA}
+        assert not issubclass(Vector, register_classes)
