@@ -1304,10 +1304,15 @@ private:
       }
       else
       {
-        const flag_value_t tail_input = full_tile ? items[items_per_thread - 1] : select_item(items, last_item);
+        const bool holds_tail = static_cast<int>(threadIdx.x) == last_thread;
+        flag_value_t tail_input;
+        if (holds_tail)
+        {
+          tail_input = full_tile ? items[items_per_thread - 1] : select_item(items, last_item);
+        }
         block_scan_t(temp_storage.tile.scan).ExclusiveScan(items, items, running_prefix, pair_scan_op);
 
-        if (static_cast<int>(threadIdx.x) == last_thread)
+        if (holds_tail)
         {
           tails[0] = pair_scan_op(full_tile ? items[items_per_thread - 1] : select_item(items, last_item), tail_input);
         }
