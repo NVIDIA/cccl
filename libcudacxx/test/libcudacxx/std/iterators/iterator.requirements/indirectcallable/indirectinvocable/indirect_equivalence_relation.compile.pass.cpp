@@ -112,13 +112,13 @@ struct BadRelation5
 static_assert(!cuda::std::indirect_equivalence_relation<BadRelation5, It1, It2>);
 
 // Should work even when the callable can't be called with iter_common_reference_t, since P2997R1
-struct CommonReferenceNotCallable
+struct GoodRelation6
 {
   template <class T, class U>
   TEST_FUNC bool operator()(T const&, U const&) const;
   bool operator()(cuda::std::iter_common_reference_t<It1>, cuda::std::iter_common_reference_t<It2>) const = delete;
 };
-static_assert(cuda::std::indirect_equivalence_relation<CommonReferenceNotCallable, It1, It2>);
+static_assert(cuda::std::indirect_equivalence_relation<GoodRelation6, It1, It2>);
 
 int main(int, char**)
 {
