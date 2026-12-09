@@ -28,6 +28,7 @@
 #endif
 
 #include <cuda/atomic>
+#include <cuda/std/__algorithm/upper_bound.h>
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -50,19 +51,6 @@ _CCCL_DEVICE_API _IndexT __atomic_add(_IndexT* __target, _IndexT __value) noexce
   return ::cuda::atomic_ref<_IndexT, _Scope>{*__target}.fetch_add(__value, ::cuda::std::memory_order_relaxed);
 }
 
-[[nodiscard]] _CCCL_HOST_API _IndexT __mix64(_IndexT __value) noexcept
-{
-  // SplitMix64's fixed increment and mixing constants.
-  constexpr _IndexT __increment   = 0x9e3779b97f4a7c15ULL;
-  constexpr _IndexT __multiplier1 = 0xbf58476d1ce4e5b9ULL;
-  constexpr _IndexT __multiplier2 = 0x94d049bb133111ebULL;
-
-  __value += __increment;
-  __value = (__value ^ (__value >> 30)) * __multiplier1;
-  __value = (__value ^ (__value >> 27)) * __multiplier2;
-  return __value ^ (__value >> 31);
-}
-
 [[nodiscard]] _CCCL_DEVICE_API _IndexT
 __find_dest_rank(_IndexT __dst, const _IndexT* __restrict__ __prefix, _IndexT __ranks, _IndexT __uniform_size) noexcept
 {
@@ -70,28 +58,15 @@ __find_dest_rank(_IndexT __dst, const _IndexT* __restrict__ __prefix, _IndexT __
   {
     return __dst / __uniform_size;
   }
-  // Upper-bound binary search on prefix[0..ranks] where prefix[r] <= dst < prefix[r+1].
-  _IndexT __lo = 0;
-  _IndexT __hi = __ranks;
 
-  while (__lo + 1 < __hi)
-  {
-    const _IndexT __mid = __lo + (__hi - __lo) / 2;
+  // The first end offset greater than dst identifies its rank, skipping empty ranks.
+  const auto* __ends = __prefix + 1;
 
-    if (__prefix[__mid] <= __dst)
-    {
-      __lo = __mid;
-    }
-    else
-    {
-      __hi = __mid;
-    }
-  }
-  return __lo;
+  return static_cast<_IndexT>(::cuda::std::upper_bound(__ends, __ends + __ranks, __dst) - __ends);
 }
 
-template <class _Bijection>
-struct _HistogramShared
+template <bool _UseShared, class _Bijection>
+struct _Histogram
 {
   _Bijection __bijection;
   _IndexT __global_offset;
@@ -105,11 +80,14 @@ struct _HistogramShared
   {
     extern __shared__ _IndexT __smem[];
 
-    for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
+    if constexpr (_UseShared)
     {
-      __smem[__r] = 0;
+      for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
+      {
+        __smem[__r] = 0;
+      }
+      __syncthreads();
     }
-    __syncthreads();
 
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
 
@@ -119,44 +97,28 @@ struct _HistogramShared
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
 
-      __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
-    }
-    __syncthreads();
-
-    for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
-    {
-      const _IndexT __c = __smem[__r];
-
-      if (__c != 0)
+      if constexpr (_UseShared)
       {
-        __atomic_add<::cuda::thread_scope_device>(&__counts[__r], __c);
+        __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
+      }
+      else
+      {
+        __atomic_add<::cuda::thread_scope_device>(&__counts[__dst_rank], 1);
       }
     }
-  }
-};
 
-template <class _Bijection>
-struct _HistogramGlobal
-{
-  _Bijection __bijection;
-  _IndexT __global_offset;
-  _IndexT __local_count;
-  const _IndexT* __prefix;
-  _IndexT __ranks;
-  _IndexT __uniform_size;
-  _IndexT* __counts;
-
-  _CCCL_DEVICE_API void operator()() const
-  {
-    const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
-
-    for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
-         __i += __stride)
+    if constexpr (_UseShared)
     {
-      const _IndexT __dst      = __bijection(__global_offset + __i);
-      const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
+      __syncthreads();
+      for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
+      {
+        const _IndexT __count = __smem[__r];
 
-      __atomic_add<::cuda::thread_scope_device>(&__counts[__dst_rank], 1);
+        if (__count != 0)
+        {
+          __atomic_add<::cuda::thread_scope_device>(&__counts[__r], __count);
+        }
+      }
     }
   }
 };

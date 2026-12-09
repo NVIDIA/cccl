@@ -23,11 +23,12 @@
 #endif // no system header
 
 #include <cuda/__nvtx/nvtx.h>
+#include <cuda/__stream/get_stream.h>
 #include <cuda/std/__concepts/same_as.h>
+#include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/addressof.h>
-#include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__type_traits/is_callable.h>
@@ -37,8 +38,8 @@
 #include <cuda/std/span>
 
 #include <cuda/experimental/__utility/result_policy.cuh>
-#include <cuda/experimental/mgmn/__algorithm/common.h>
 #include <cuda/experimental/mgmn/__algorithm/shuffle/execute.h>
+#include <cuda/experimental/mgmn/__algorithm/shuffle/kernels.h>
 #include <cuda/experimental/mgmn/__concepts/common.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_gather.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_to_all.h>
@@ -50,63 +51,7 @@
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
-namespace __detail::__feistel_shuffle
-{
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
-
-template <class _Policy, class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs, class _Urbg>
-_CCCL_HOST_API void __dispatch(
-  const ::cuda::experimental::__result_policy_base<_Policy>&,
-  _Comms&& __comms,
-  _Envs&& __envs,
-  _Inputs&& __inputs,
-  _Sizes&& __sizes,
-  _Outputs&& __outputs,
-  _Urbg&& __generator)
-{
-  static_assert(::cuda::std::same_as<_Policy, ::cuda::experimental::distributed_t>,
-                "Only distributed shuffle results are supported");
-  static_assert(::cuda::std::ranges::sized_range<_Comms>);
-
-  using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
-  using _Comm _CCCL_NODEBUG     = ::cuda::std::ranges::range_value_t<_Comms>;
-  using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
-  using _OutputIt _CCCL_NODEBUG = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Outputs>>;
-  using _Tp _CCCL_NODEBUG       = ::cuda::std::iter_value_t<_InputIt>;
-
-  static_assert(::cuda::std::__is_callable_v<::cuda::get_stream_t, _Env>, "Environment must contain a stream");
-  static_assert(::cuda::std::same_as<_Tp, ::cuda::std::iter_value_t<_OutputIt>>,
-                "Shuffle input and output value types must match");
-  static_assert(__has_all_gather<_Comm, _IndexT*>);
-  static_assert(__has_all_to_all<_Comm, _IndexT*>);
-  static_assert(__has_all_to_all_v<_Comm, _Tp*>);
-
-  const auto __n = ::cuda::std::ranges::size(__comms);
-
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__outputs)) == __n,
-               "Shuffle local rank ranges must have matching lengths");
-  if (__n == 0)
-  {
-    return;
-  }
-
-  _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
-  // Keep this distribution host-only so std engines work without --expt-relaxed-constexpr.
-  ::std::uniform_int_distribution<_IndexT> __distribution{};
-  const auto __seed = __distribution(__generator);
-
-  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__execute(
-    __comms, __envs, __inputs, __sizes, __outputs, __seed);
-}
-
-_CCCL_END_NAMESPACE_ARCH_DEPENDENT
-} // namespace __detail::__feistel_shuffle
-
-_CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
-
 //! @brief Copy a pseudorandom permutation of a distributed sequence to distributed output.
 //!
 //! Communicators, execution environments, input iterators, sizes and output iterators
@@ -153,8 +98,42 @@ _CCCL_HOST_API void shuffle_copy(
   _Outputs&& __outputs,
   _Urbg&& __generator)
 {
-  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
-    __policy, __comms, __envs, __inputs, __sizes, __outputs, ::cuda::std::forward<_Urbg>(__generator));
+  using _IndexT _CCCL_NODEBUG   = __detail::__feistel_shuffle::_IndexT;
+  using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
+  using _Comm _CCCL_NODEBUG     = ::cuda::std::ranges::range_value_t<_Comms>;
+  using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
+  using _OutputIt _CCCL_NODEBUG = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Outputs>>;
+  using _Tp _CCCL_NODEBUG       = ::cuda::std::iter_value_t<_InputIt>;
+
+  static_assert(::cuda::std::same_as<_Policy, ::cuda::experimental::distributed_t>,
+                "Only distributed shuffle results are supported");
+  static_assert(::cuda::std::ranges::sized_range<_Comms>);
+  static_assert(::cuda::std::__is_callable_v<::cuda::get_stream_t, _Env>, "Environment must contain a stream");
+  static_assert(::cuda::std::same_as<_Tp, ::cuda::std::iter_value_t<_OutputIt>>,
+                "Shuffle input and output value types must match");
+  static_assert(__has_all_gather<_Comm, _IndexT*>);
+  static_assert(__has_all_to_all<_Comm, _IndexT*>);
+  static_assert(__has_all_to_all_v<_Comm, _Tp*>);
+
+  const auto __n = ::cuda::std::ranges::size(__comms);
+
+  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n
+                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n
+                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n
+                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__outputs)) == __n,
+               "Shuffle local rank ranges must have matching lengths");
+  if (__n == 0)
+  {
+    return;
+  }
+
+  _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
+  // Keep this distribution host-only so std engines work without --expt-relaxed-constexpr.
+  ::std::uniform_int_distribution<_IndexT> __distribution{};
+  const auto __seed = __distribution(__generator);
+
+  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__execute(
+    __comms, __envs, __inputs, __sizes, __outputs, __seed);
 }
 
 //! @brief Shuffle a distributed sequence in place.
@@ -175,7 +154,7 @@ _CCCL_HOST_API void shuffle(
   _Urbg&& __generator)
 {
   // The engine stages all inputs before its first write to caller-owned storage.
-  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__dispatch(
+  ::cuda::experimental::mgmn::shuffle_copy(
     __policy, __comms, __envs, __inputs, __sizes, __inputs, ::cuda::std::forward<_Urbg>(__generator));
 }
 
