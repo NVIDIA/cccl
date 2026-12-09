@@ -32,7 +32,7 @@ struct Predicate
   TEST_HOST_DEVICE_FUNC bool operator()(int);
 };
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class It, class Sent = It>
 concept HasAllOfIt = requires(It it, Sent sent) { cuda::std::ranges::all_of(it, sent, Predicate{}); };
 #else
@@ -56,7 +56,7 @@ static_assert(!HasAllOfIt<cpp20_input_iterator<int*>, InputRangeNotSentinelEqual
 static_assert(!HasAllOfIt<int*, int>);
 static_assert(!HasAllOfIt<int, int*>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class Pred>
 concept HasAllOfPred = requires(int* it, Pred pred) { cuda::std::ranges::all_of(it, it, pred); };
 #else
@@ -74,7 +74,7 @@ static_assert(HasAllOfPred<Predicate>);
 static_assert(!HasAllOfPred<IndirectUnaryPredicateNotCopyConstructible>);
 static_assert(!HasAllOfPred<IndirectUnaryPredicateNotPredicate>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class R>
 concept HasAllOfR = requires(R r) { cuda::std::ranges::all_of(r, Predicate{}); };
 #else

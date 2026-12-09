@@ -32,7 +32,7 @@ struct Predicate
   TEST_HOST_DEVICE_FUNC bool operator()(int);
 };
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class It, class Sent = It>
 concept HasNoneOfIt = requires(It it, Sent sent) { cuda::std::ranges::none_of(it, sent, Predicate{}); };
 #else
@@ -56,7 +56,7 @@ static_assert(!HasNoneOfIt<cpp20_input_iterator<int*>, InputRangeNotSentinelEqua
 static_assert(!HasNoneOfIt<int*, int>);
 static_assert(!HasNoneOfIt<int, int*>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class Pred>
 concept HasNoneOfPred = requires(int* it, Pred pred) { cuda::std::ranges::none_of(it, it, pred); };
 #else
@@ -74,7 +74,7 @@ static_assert(HasNoneOfPred<Predicate>);
 static_assert(!HasNoneOfPred<IndirectUnaryPredicateNotCopyConstructible>);
 static_assert(!HasNoneOfPred<IndirectUnaryPredicateNotPredicate>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class R>
 concept HasNoneOfR = requires(R r) { cuda::std::ranges::none_of(r, Predicate{}); };
 #else
