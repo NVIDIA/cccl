@@ -473,8 +473,8 @@ hardware where FP64 is rationed:
   which starts at the lowest set bit of either one: in ``fmod(2^100 + 2^-120, 2^100)`` the
   dividend's tail puts that bit at ``2^-120``, where the divisor spans 221 bits and the call is
   past the limit; the other levels compute on the pair rounded to 53 significant bits, as a
-  ``double`` would. The ``fp64mp2`` ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``
-  are ``double`` fallbacks on the pair rounded to ``double``, not exact on the pair)
+  ``double`` would. The ``fp64mp2`` ``remquo`` is a ``double`` fallback on the pair rounded to
+  ``double``, not exact on the pair)
 - **Probability** — ``normcdf``, ``normcdfinv``, and ``icdf`` for ``fp32mp2`` only, which turns a 32- or 64-bit
   uniform integer into a Gaussian variate. Taking an integer rather than a pair, it is the one
   function here that ADL cannot find, so it has to be written ``cuda::icdf(bits)``, and its
@@ -525,8 +525,7 @@ double-double kernels, which carry both limbs in every build. So are the exponen
 and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with ``double`` limbs,
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
-backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
-pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
+backend, except ``remquo``, which rounds the pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
 default, whether one is active is decided per compilation pass:
 
 .. list-table::
@@ -540,8 +539,8 @@ default, whether one is active is decided per compilation pass:
 
    * - Exact operations and predicates
      - exact
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
+     - exact; ``binary64`` for ``remquo``
+     - exact; ``binary64`` for ``remquo``
 
    * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
      - float-float; ``double`` for the four norms in ``fp32mp2_high``

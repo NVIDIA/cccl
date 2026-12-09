@@ -112,10 +112,10 @@
     - round(x)  : Round to nearest integer - dedicated fp32mp2 optimization
     - rint(x)   : Round to nearest, ties to even - exact on the limb pair
     - nearbyint(x): Round to nearest, ties to even (no FE exception) - exact on the limb pair
-    - lrint(x)  : Round to long int - dedicated fp32mp2 (exact, over rint)
-    - lround(x) : Round to long int (away from zero) - dedicated fp32mp2 (exact, over round)
-    - llrint(x) : Round to long long int - dedicated fp32mp2 (exact, over rint)
-    - llround(x): Round to long long int (away from zero) - dedicated fp32mp2 (exact, over round)
+    - lrint(x)  : Round to long int - exact on the limb pair (over rint)
+    - lround(x) : Round to long int (away from zero) - exact on the limb pair (over round)
+    - llrint(x) : Round to long long int - exact on the limb pair (over rint)
+    - llround(x): Round to long long int (away from zero) - exact on the limb pair (over round)
 
     Floating-Point Manipulation:
     - fabs(x)   : Absolute value - dedicated fp32mp2 optimization (operates on (hi, lo) directly)
@@ -566,8 +566,9 @@
     - Delegate to standard double-precision system functions
     - Intended as API stubs; they do not provide full multi-precision accuracy yet
 
-    fdim, remquo, lrint, lround, llrint, llround for fp32mp2:
-      Exact on the limb pair, no FP64.  fdim compares the pairs
+    fdim, remquo for fp32mp2,
+    lrint, lround, llrint, llround for fp32mp2 and fp64mp2:
+      Exact on the limb pair, no FP64 for fp32mp2.  fdim compares the pairs
       lexicographically and takes the accurate difference (+0 when
       x <= y, NaN propagated, +inf when the difference overflows).
       remquo's remainder is remainder's, bit for bit at every level
@@ -646,8 +647,6 @@
  * leak into headers/translation units that include this file. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
 #  undef _CCCL_FPMP_MATH_FALLBACK_2A
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 #  undef _CCCL_FPMP_MATH_ONLY_FP32_FP64
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A
@@ -655,8 +654,6 @@
 #  undef _CCCL_FPMP_MATH_DISPATCH_3A
 #  undef _CCCL_FPMP_MATH_DISPATCH_4A
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETINT
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETLL
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETL
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_2OUT
 #  undef _CCCL_FPMP_MATH_DISPATCH_INT_FP
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A_QUO
