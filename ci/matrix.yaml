@@ -87,6 +87,12 @@ workflows:
   #
   # IMPORTANT: Do NOT delete or remove the `override:` key below, even when it is empty.
   override:
+    - {jobs: ['run_gpu'], project: 'target', gpu: ['h100', 'rtxpro6000', 'rtxa6000', 't4'],
+       args: '--preset cub-lid0 --build-targets "generate_ctest_json cub.test.device.merge.lid_0 cub.test.device.find.lid_0" --ctest-targets "cub.test.device.merge.lid_0 cub.test.device.find.lid_0"'}
+    - {jobs: ['run_gpu'], project: 'target', gpu: 'rtxa6000',
+       args: '--preset cub-lid1 --build-targets "generate_ctest_json cub.test.device.merge.lid_1 cub.test.device.find.lid_1" --ctest-targets "cub.test.device.merge.lid_1 cub.test.device.find.lid_1"'}
+    - {jobs: ['run_gpu'], project: 'target', gpu: 'rtxa6000',
+       args: '--preset cub-lid2 --build-targets "generate_ctest_json cub.test.device.merge.lid_2 cub.test.device.find.lid_2" --ctest-targets "cub.test.device.merge.lid_2 cub.test.device.find.lid_2"'}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}
