@@ -28,9 +28,8 @@ three:
 
    The three groups of the kernel above, on its block of 128 threads.
 
-The group selects the CUB class that runs. The primitives in the first five
-rows take a block or a warp, ``reduce_batched`` takes a warp only, and the
-rest take a block only:
+The group selects the CUB primitive that runs. A blank cell marks a group
+that the function does not accept.
 
 .. list-table::
    :header-rows: 1
@@ -65,7 +64,7 @@ rest take a block only:
      -
    * - The four ``topk`` functions
      - CUB's block top-k
-     -
+     - ``cub::detail::WarpBitonicTopK``
    * - ``adjacent_difference``, ``discontinuity``
      - ``cub::BlockAdjacentDifference``, ``cub::BlockDiscontinuity``
      -
@@ -92,9 +91,9 @@ These rules hold for every primitive:
   plain integer argument reaches the launch as a CuTe value, and the block
   size is then known only at run time.
 * A block can have one, two or three dimensions, and its threads are ranked
-  x first, then y, then z. The three histogram functions, the four
-  ``topk`` functions and
-  the two ``run_length_decode`` functions take one-dimensional blocks only.
+  x first, then y, then z. The three histogram functions and the two
+  ``run_length_decode`` functions require a one-dimensional block.
+  The four ``topk`` functions have the same requirement for block calls.
 * A warp group needs a block whose size is a multiple of 32, so that every
   warp is complete.
 * Each group works on its own :term:`tile`. Load and Store place the tiles

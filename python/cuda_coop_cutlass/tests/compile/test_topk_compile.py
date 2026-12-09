@@ -57,7 +57,7 @@ def _compile(
         keys[0], keys[1] = dtype(7), dtype(3)
         for item in cutlass.range_constexpr(values.items_per_thread):
             values[item] = cutlass.Float64(item)
-        group = coop.this_warp() if bad == "group" else coop.this_block()
+        group = coop.this_thread() if bad == "group" else coop.this_block()
         k = count if static_k is None else static_k
         valid = count if partial else None
         if cutlass.const_expr(bad == "uint64"):
@@ -116,7 +116,7 @@ def test_static_counts(k):
 @pytest.mark.parametrize(
     "bad,pairs,message",
     (
-        ("group", False, "this_block"),
+        ("group", False, "group"),
         ("uint64", False, "integer"),
         ("float", False, "integer"),
         ("bool", False, "integer"),

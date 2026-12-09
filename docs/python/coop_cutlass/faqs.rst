@@ -188,8 +188,9 @@ rejects.
 Does TopK return sorted results?
 --------------------------------
 
-No. The selected keys fill the first positions of the result in no defined
-order. To get them in order, pass the result of ``topk_min_keys`` or
+Warp groups return the selected keys in sorted, striped order. Block groups
+return them in a blocked prefix in no defined order. To sort that prefix,
+pass the result of ``topk_min_keys`` or
 ``topk_max_keys`` to :func:`~cuda.coop.cutlass.merge_sort_keys` with
 ``valid_items`` set to the number of keys selected and an ``oob_default``
 that sorts after them. The first kernel in

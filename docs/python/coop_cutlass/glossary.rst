@@ -222,8 +222,7 @@ Terms
 
    top-k
       Selection of up to ``k`` smallest or largest keys, optionally with a
-      value for each key. The selected keys fill the first positions of the
-      result in no defined order. See
+      value for each key. See
       :ref:`Top-k selection <coop-cutlass-topk>` in the API reference and
       the :doc:`explorer <visualizations/topk>`.
 

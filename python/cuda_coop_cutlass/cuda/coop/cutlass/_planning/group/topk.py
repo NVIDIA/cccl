@@ -2,27 +2,33 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Plan block TopK results, participation, and scratch ownership.
+"""Plan block and warp TopK results, participation, and scratch ownership.
 
 Count bindings distinguish compile-time values from runtime inputs. The plan
 retains each payload's full extent while the public TopK contract limits reads
 to the selected prefix. Compiler adapters preserve inputs with working
 copies. By default, lowering arranges scratch; an explicit TempStorage makes
-it caller-owned. Importing this module registers TopK for block groups.
+it caller-owned. Warp TopK operates on registers.
 Planning does not allocate memory or run the call.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
+from numbers import Integral
 from typing import Any
 
 from .._bindings import ArgumentBinding, BindingKind
 from .._symbols import semantic_token
 from .._types import ArgumentKind, ParameterClassification, ParameterRole
 from ..block.topk import make_block_topk_specialization
+from ..warp.topk import make_warp_topk_specialization
 from ._dispatch import _register_group_operation_family
-from ._execution_requirements import _build_execution_requirements
+from ._execution_requirements import (
+    _build_execution_requirements,
+    _unsupported_cub_warp_width,
+)
 from ._model import (
     GroupLoweringPlan,
     GroupLoweringTarget,
@@ -46,8 +52,8 @@ class GroupTopKSemantics:
     ``valid_items`` means the full tile. Count bindings are part of semantic
     identity so different static counts do not share the same request key.
 
-    Construction checks the binding objects. The block specialization later
-    validates dimensions, extent, direction, and known count values.
+    Warp selection can specialize the comparison network for a static
+    maximum. The primitive factory validates this limit and the count bounds.
     """
 
     key_dtype: Any
@@ -58,6 +64,7 @@ class GroupTopKSemantics:
     valid_items: ArgumentBinding = field(
         default_factory=ArgumentBinding.omitted
     )
+    max_k: int | None = None
 
     def __post_init__(self) -> None:
         """Keep static and runtime counts in explicit binding objects."""
@@ -66,12 +73,18 @@ class GroupTopKSemantics:
             raise TypeError("topk k must be an ArgumentBinding")
         if not isinstance(self.valid_items, ArgumentBinding):
             raise TypeError("topk valid_items must be an ArgumentBinding")
+        if self.max_k is not None:
+            if isinstance(self.max_k, (bool, Enum)) or not isinstance(
+                self.max_k, Integral
+            ):
+                raise TypeError("TopK max_k must be a compile-time integer")
+            object.__setattr__(self, "max_k", int(self.max_k))
 
     @property
     def semantic_key(self) -> tuple[Any, ...]:
         """Key the request by dtypes, shape, direction, and count bindings."""
 
-        return (
+        key = (
             "topk",
             semantic_token(self.key_dtype),
             semantic_token(self.value_dtype),
@@ -80,6 +93,7 @@ class GroupTopKSemantics:
             self.k.semantic_key,
             self.valid_items.semantic_key,
         )
+        return key if self.max_k is None else (*key, self.max_k)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, GroupTopKSemantics):
@@ -134,32 +148,42 @@ def _classifications(operation):
                     else ParameterRole.INPUT,
                 )
             )
+    if operation.max_k is not None:
+        result.append(
+            ParameterClassification(
+                "max_k", ArgumentKind.STATIC, ParameterRole.CONSTANT
+            )
+        )
     return tuple(result)
 
 
 def _plan_topk(call, resolved, launch, operation):
-    """Select CUB TopK and describe each thread's result and shared scratch.
+    """Choose a blocked block selection or a sorted, striped warp selection."""
 
-    The dispatcher admits only complete block groups. Specialization uses the
-    exact launch dimensions and rejects unsupported shapes or invalid static
-    counts. Record one key result and an optional value result, each
-    retaining its input dtype and per-thread extent. These extents do not
-    make the tail outside ``min(k, valid_items)`` readable.
-
-    Require every member to use the same counts. Omitted ``valid_items`` is
-    already fixed by the tile shape, so only ``k`` needs that precondition.
-    By default, lowering arranges scratch; this planner records its contract.
-    """
-
-    specialization = make_block_topk_specialization(
-        key_dtype=operation.key_dtype,
-        value_dtype=operation.value_dtype,
-        block_dim=launch.exact_block_dim,
-        items_per_thread=operation.items_per_thread,
-        selection=operation.selection,
-        k=operation.k,
-        num_valid=operation.valid_items,
-    ).specialization
+    if resolved.kind == "block":
+        if operation.max_k is not None:
+            raise ValueError("TopK max_k applies only to warp groups")
+        specialization = make_block_topk_specialization(
+            key_dtype=operation.key_dtype,
+            value_dtype=operation.value_dtype,
+            block_dim=launch.exact_block_dim,
+            items_per_thread=operation.items_per_thread,
+            selection=operation.selection,
+            k=operation.k,
+            num_valid=operation.valid_items,
+        ).specialization
+        target = GroupLoweringTarget.CUB_BLOCK
+        cpp_class = "cub::detail::block_topk"
+        storage = StorageOwnership.IMPLEMENTATION
+    else:
+        width, error = _unsupported_cub_warp_width(call, resolved)
+        if error is not None:
+            return error
+        assert width is not None
+        specialization = make_warp_topk_specialization(operation, width)
+        target = GroupLoweringTarget.CUB_WARP
+        cpp_class = "cub::detail::WarpBitonicTopK"
+        storage = StorageOwnership.NONE
     results = [("keys", operation.key_dtype)]
     if operation.value_dtype is not None:
         results.append(("values", operation.value_dtype))
@@ -179,14 +203,14 @@ def _plan_topk(call, resolved, launch, operation):
     requirements = _build_execution_requirements(
         resolved,
         launch,
-        storage_ownership=StorageOwnership.IMPLEMENTATION,
+        storage_ownership=storage,
         cpp_type=None,
         uniform_arguments=("k",)
         if operation.valid_items.kind is BindingKind.OMITTED
         else ("k", "valid_items"),
     )
     return GroupLoweringPlan(
-        target=GroupLoweringTarget.CUB_BLOCK,
+        target=target,
         call=call,
         resolved_group=resolved,
         implementation=specialization,
@@ -197,8 +221,8 @@ def _plan_topk(call, resolved, launch, operation):
         temp_storage=requirements.temp_storage,
         provenance=ImplementationProvenance(
             library="CUB",
-            header="cub/block/block_topk.cuh",
-            cpp_class="cub::detail::block_topk",
+            header=specialization.includes[0],
+            cpp_class=cpp_class,
             method=specialization.method_name,
         ),
     )
@@ -208,6 +232,6 @@ _register_group_operation_family(
     GroupTopKSemantics,
     classifications=_classifications,
     planner=_plan_topk,
-    group_kinds=frozenset({"block"}),
-    unsupported_group_message="TopK supports only complete this_block() groups",
+    group_kinds=frozenset({"block", "warp", "threads_within_warp"}),
+    unsupported_group_message="TopK requires a block, warp, or logical warp",
 )
