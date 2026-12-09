@@ -64,7 +64,7 @@
 //! _CCCL_ASSERT_IMPL_HOST should never be used directly
 #if _CCCL_OS(QNX)
 #  define _CCCL_ASSERT_IMPL_HOST(expression, message) ((void) 0)
-#elif _CCCL_COMPILER(NVRTC) // There is no host standard library in nvrtc
+#elif _CCCL_CUDA_COMPILER(NVRTC) // There is no host standard library in nvrtc
 #  define _CCCL_ASSERT_IMPL_HOST(expression, message) ((void) 0)
 #elif __has_include(<yvals.h>) && _CCCL_OS(WINDOWS) // Windows uses _STL_VERIFY from <yvals.h>
 #  include <yvals.h>
@@ -105,7 +105,7 @@ void __assert_fail(const char* __assertion, const char* __file, unsigned int __l
 //! _CCCL_ASSERT_IMPL_DEVICE should never be used directly
 #if _CCCL_OS(QNX) || _CCCL_OS(APPLE)
 #  define _CCCL_ASSERT_IMPL_DEVICE(expression, message) ((void) 0)
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_ASSERT_IMPL_DEVICE(expression, message)    \
     _CCCL_BUILTIN_EXPECT(static_cast<bool>(expression), 1) \
     ? (void) 0 : __assertfail(message, __FILE__, __LINE__, __func__, sizeof(char))

@@ -27,7 +27,12 @@
 #if _CCCL_HAS_EXCEPTIONS()
 
 #  if __cpp_lib_variant >= 201606L
-#    include <variant>
+// The MSVC STL defines ::std::bad_variant_access in <exception> since Visual Studio 2022 17.4
+#    if _CCCL_HOST_STD_LIB(STL) && _MSVC_STL_UPDATE >= 202208L
+#      include <cuda/std/__host_stdlib/exception> // for ::std::bad_variant_access
+#    else // ^^^ _CCCL_HOST_STD_LIB(STL) ^^^ / vvv other host standard library vvv
+#      include <variant>
+#    endif // ^^^ other host standard library ^^^
 #  else // ^^^ __cpp_lib_variant >= 201606L ^^^ / vvv __cpp_lib_variant < 201606L vvv
 #    include <cuda/std/__host_stdlib/exception>
 #  endif // ^^^ __cpp_lib_variant < 201606L ^^^

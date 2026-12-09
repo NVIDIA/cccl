@@ -99,7 +99,7 @@ template <typename _Tp>
   }
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename _Tp>
 [[nodiscard]] _CCCL_HOST_API int __cccl_countl_zero_impl_host(_Tp __v) noexcept
 {
@@ -114,7 +114,7 @@ template <typename _Tp>
   return ::cuda::std::__cccl_countl_zero_impl_constexpr(__v);
 #    endif // ^^^ !_CCCL_COMPILER(MSVC) ^^^
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  if _CCCL_CUDA_COMPILATION()
 template <typename _Tp>

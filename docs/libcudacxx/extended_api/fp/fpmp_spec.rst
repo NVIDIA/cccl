@@ -2488,25 +2488,25 @@ other     25
 
 **Special Values Table:**
 
-========= =========
+========= =============================
 **Input** Value
-========= =========
-**-INF**  -inf
-**-maxN** -1.8e+308
-**-1**    -1
-**-minN** -2.2e-308
-**-maxD** -2.2e-308
-**-minD** -4.9e-324
-**-0**    -0
+========= =============================
+**-INF**  nan
+**-maxN** nan
+**-1**    nan
+**-minN** nan
+**-maxD** nan
+**-minD** nan
+**-0**    +0
 **+0**    +0
-**+minD** 4.9e-324
-**+maxD** 2.2e-308
-**+minN** 2.2e-308
+**+minD** nan (device), 2.2e-162 (host)
+**+maxD** nan (device), 1.5e-154 (host)
+**+minN** 1.5e-154
 **+1**    1
-**+maxN** 1.8e+308
-**+INF**  +inf
+**+maxN** 1.3e+154
+**+INF**  nan
 **QNAN**  nan
-========= =========
+========= =============================
 
 --------------
 
@@ -2629,25 +2629,25 @@ other     23
 
 **Special Values Table:**
 
-========= =========
+========= =============================
 **Input** Value
-========= =========
-**-INF**  -inf
-**-maxN** -1.8e+308
-**-1**    -1
-**-minN** -2.2e-308
-**-maxD** -2.2e-308
-**-minD** -4.9e-324
-**-0**    -0
-**+0**    +0
-**+minD** 4.9e-324
-**+maxD** 2.2e-308
-**+minN** 2.2e-308
+========= =============================
+**-INF**  nan
+**-maxN** nan
+**-1**    nan
+**-minN** nan
+**-maxD** nan
+**-minD** nan
+**-0**    nan
+**+0**    nan
+**+minD** nan (device), 4.5e+161 (host)
+**+maxD** nan (device), 6.7e+153 (host)
+**+minN** 6.7e+153
 **+1**    1
-**+maxN** 1.8e+308
-**+INF**  +inf
+**+maxN** 7.5e-155
+**+INF**  nan
 **QNAN**  nan
-========= =========
+========= =============================
 
 --------------
 
@@ -2984,7 +2984,7 @@ other     14
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3066,7 +3066,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3147,7 +3147,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3228,7 +3228,7 @@ other     28
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.7u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3307,7 +3307,7 @@ other     20
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.7u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3386,7 +3386,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.5u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3465,7 +3465,7 @@ other     21
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.1u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3543,7 +3543,7 @@ other     52
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 5.3u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3622,7 +3622,7 @@ other     227
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.8u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3701,7 +3701,7 @@ other     230
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 2.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -3780,7 +3780,7 @@ other     229
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 6.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4008,7 +4008,7 @@ other     9
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 3.8u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4085,7 +4085,7 @@ other     10
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 4.2u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4163,7 +4163,7 @@ other     6
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.9u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -4260,7 +4260,7 @@ other     46
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 3.4u² (u = 2⁻⁵³), over results whose two limbs are normal numbers.*
 
 --------------
 
@@ -5959,25 +5959,25 @@ other     25
 
 **Special Values Table:**
 
-========= =====
+========= =============
 **Input** Value
-========= =====
+========= =============
 **-INF**  -inf
-**-maxN** -1
+**-maxN** -(1 - 2^-24)
 **-1**    -0.5
 **-minN** -0.5
-**-maxD** -1
+**-maxD** -(1 - 2^-23)
 **-minD** -0.5
 **-0**    -0
 **+0**    +0
 **+minD** 0.5
-**+maxD** 1
+**+maxD** 1 - 2^-23
 **+minN** 0.5
 **+1**    0.5
-**+maxN** 1
+**+maxN** 1 - 2^-24
 **+INF**  +inf
 **QNAN**  nan
-========= =====
+========= =============
 
 .. _type-fp64mp2-10:
 
@@ -6025,25 +6025,25 @@ other     28
 
 **Special Values Table:**
 
-========= =========
+========= =============
 **Input** Value
-========= =========
+========= =============
 **-INF**  -inf
-**-maxN** -1.8e+308
-**-1**    -1
-**-minN** -2.2e-308
-**-maxD** -2.2e-308
-**-minD** -4.9e-324
+**-maxN** -(1 - 2^-53)
+**-1**    -0.5
+**-minN** -0.5
+**-maxD** -(1 - 2^-52)
+**-minD** -0.5
 **-0**    -0
 **+0**    +0
-**+minD** 4.9e-324
-**+maxD** 2.2e-308
-**+minN** 2.2e-308
-**+1**    1
-**+maxN** 1.8e+308
+**+minD** 0.5
+**+maxD** 1 - 2^-52
+**+minN** 0.5
+**+1**    0.5
+**+maxN** 1 - 2^-53
 **+INF**  +inf
 **QNAN**  nan
-========= =========
+========= =============
 
 .. _libcudacxx-extended-api-fp-fpmp-spec-comparison-operations:
 
@@ -8624,7 +8624,7 @@ SASS Instructions Summary
 Per-function instruction counts (NOPs excluded) for every ``(type, method)`` combination that exposes a *dedicated* implementation. Empty cells (``—``) mean either:
 
 -  the combination wasn't built / tested, or
--  the combination is a wrapper over higher-precision system math — specifically the ``fp64mp2`` path of ``exp``/``log``/``pow``/``sin``/``cos``/``tanh``/``cbrt``/``rcbrt``/ ``erf``/``erfc``/``boys_f0``/``normcdfinv``/``floor``/``ceil``/ ``round``/``trunc``, which falls back to system ``fp64`` / reference ``fp128`` math and drags in arbitrary ``libm`` sub-routines whose count isn't comparable to the dedicated implementations (see :ref:`Mathematical Functions <libcudacxx-extended-api-fp-fpmp-spec-mathematical-functions>`).
+-  the combination is a wrapper over higher-precision system math — specifically the ``fp64mp2`` path of ``pow``/``sinh``/``tanh``/``cbrt``/``rcbrt``/ ``erf``/``erfc``/``boys_f0``/``normcdfinv``/``floor``/``ceil``/ ``round``/``trunc``, which falls back to system ``fp64`` / reference ``fp128`` math and drags in arbitrary ``libm`` sub-routines whose count isn't comparable to the dedicated implementations (see :ref:`Mathematical Functions <libcudacxx-extended-api-fp-fpmp-spec-mathematical-functions>`).
 
 .. raw:: html
 

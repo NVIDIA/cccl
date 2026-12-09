@@ -326,7 +326,7 @@ template <typename _Vec>
     using _ValueType _CCCL_NODEBUG  = typename _Vec::value_type;
     using _CommonType _CCCL_NODEBUG = common_type_t<__simd_size_type, _ValueType>;
     static_assert(is_arithmetic_v<_ValueType>, "iota requires an arithmetic element type");
-    static_assert(_CommonType{_Vec::size() - 1} <= _CommonType{numeric_limits<_ValueType>::max()},
+    static_assert(_CommonType{_Vec::size() - 1} <= _CommonType{(numeric_limits<_ValueType>::max)()},
                   "iota indices must be representable");
     return _Vec{__iota_generator<_ValueType>{}};
   }

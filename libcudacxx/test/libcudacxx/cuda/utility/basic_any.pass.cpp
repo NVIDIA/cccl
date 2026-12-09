@@ -696,7 +696,7 @@ struct HasBoth
   int val;
 };
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 _CCCL_HOST void test_iset_dynamic_cast()
 {
   // Start with both interfaces, narrow to one, verify cross-cast to the other fails
@@ -743,13 +743,13 @@ _CCCL_HOST void test_iset_dynamic_cast()
   }
 #  endif // _CCCL_HAS_EXCEPTIONS()
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
   NV_IF_TARGET(NV_IS_HOST, (test_basic_any<SmallType>(); test_basic_any<LargeType>();))
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test_iset_dynamic_cast();))
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
   return 0;
 }
