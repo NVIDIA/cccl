@@ -1,8 +1,8 @@
-# Generator of the libcufp sources
+# Generator of the fp library sources
 
-`gen_lib_src.py` writes `lib/fp/src/fpmp_lib.cpp` and `lib/fp/src/fpemu_lib.cpp`.
-The sources are checked in, so building the library needs no Python. The script
-needs Python 3.10 or newer and nothing outside the standard library.
+`gen_lib_src.py` writes `lib/fp/src/fpmp_lib.cpp`, the source of `libfpmp`. The
+source is checked in, so building the library needs no Python. The script needs
+Python 3.10 or newer and nothing outside the standard library.
 
 ## Usage
 
@@ -42,39 +42,34 @@ if `<cuda/__fp/fpmp_math_impl_lib.h>` calls a math entry point that
 `src/fpmp_lib.h` does not declare. Either way a program would not link against
 the library.
 
-## Adding a component, moving fpemu to wrappers
+## Adding a library
 
-`COMPONENTS`, at the end of the script, has one entry per source. An entry is
-one of:
+`COMPONENTS`, at the end of the script, has one `Wrappers` entry per library.
+The source of a component gets one definition per entry point declared in
+`src/<component>_lib.h`, and each definition calls a kernel of the headers.
+`fpmp` is the only entry today.
 
-| Kind | Source |
-|---|---|
-| `Wrappers` | One definition per entry point declared in `src/<component>_lib.h`. The definition calls a kernel of the headers. |
-| `Verbatim` | A fixed text. |
+A library for another component, `<cuda/fpemu>` for example, needs:
 
-fpmp is a `Wrappers` entry. fpemu is a `Verbatim` entry, because its headers
-define the entry points themselves. To generate fpemu the way fpmp is
-generated, replace its entry:
+1. `src/fpemu_lib.h` with the declarations of its entry points.
+2. An entry in `COMPONENTS`:
 
-```python
-def _fpemu_forward(return_type: str, name: str, parameters: str) -> str:
-    call = ...  # the kernel that implements `name`, called with _arguments(parameters)
-    return f"{call};" if return_type == "void" else f"return {call};"
+   ```python
+   def _fpemu_forward(return_type: str, name: str, parameters: str) -> str:
+       call = ...  # the kernel that implements `name`, called with _arguments(parameters)
+       return f"{call};" if return_type == "void" else f"return {call};"
 
 
-FPEMU = Wrappers(
-    component="fpemu",
-    decorators=("_CCCL_FPEMU_BUILTIN_DECL",),
-    symbol=r"__fp64emu_\w+",
-    forward=_fpemu_forward,
-    includes=("<cuda/fpemu>", "<fpemu_lib.h>"),
-)
-```
+   FPEMU = Wrappers(
+       component="fpemu",
+       decorators=("_CCCL_FPEMU_BUILTIN_DECL",),
+       symbol=r"__fp64emu_\w+",
+       forward=_fpemu_forward,
+       includes=("<cuda/fpemu>", "<fpemu_lib.h>"),
+   )
+   ```
 
-The declarations of `src/fpemu_lib.h` are understood as they are. What is left
-to write is `_fpemu_forward()`, the mapping from the name of an entry point to
-its kernel. `kept_guards`, `preamble` and `expected` are optional; see the
-comments of `Wrappers`.
-
-A new component also needs its source in `cccl_fp_get_sources()` of
-`lib/fp/CMakeLists.txt`.
+   `kept_guards`, `preamble` and `expected` are optional; see the comments of
+   `Wrappers`.
+3. `fpemu` in `cccl_fp_get_components()` of `lib/fp/CMakeLists.txt`, which adds
+   the targets `cccl.fpemu.host`, `cccl.fpemu.static` and `cccl.fpemu.lto`.
