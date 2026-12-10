@@ -3,12 +3,11 @@
 System Diagnostics
 ----------------------------
 
-  - :cpp:struct:`thrust::system::is_error_code_enum <thrust::system::is_error_code_enum>`
-  - :cpp:struct:`thrust::system::is_error_condition_enum <thrust::system::is_error_condition_enum>`
-  - :cpp:class:`thrust::system::error_category <thrust::system::error_category>`
-  - :cpp:class:`thrust::system::error_code <thrust::system::error_code>`
-  - :cpp:class:`thrust::system::error_condition <thrust::system::error_condition>`
   - :cpp:class:`thrust::system::system_error <thrust::system::system_error>`
+
+Thrust reports errors as ``thrust::system_error``, which derives from ``std::system_error``.
+Its ``code()`` is a ``std::error_code`` whose category for CUDA Runtime errors is ``thrust::cuda_category()``
+and whose value is the ``cudaError_t``.
 
 .. toctree::
    :glob:

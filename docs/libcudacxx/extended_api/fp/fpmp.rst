@@ -377,26 +377,30 @@ below ``2u²`` where the product with the converted ``c`` reaches ``3u²``; the 
 value, one instruction cheaper. The :ref:`error bounds <libcudacxx-extended-api-fp-fpmp-error-bounds>`
 page lists each case.
 
-``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself and take no branch for special
-arguments, at every accuracy level: they expect a positive, finite argument whose high limb is a normal number. ``sqrt(0)``
-is ``0``, but ``rsqrt(0)`` is NaN rather than infinity, both return NaN for ``+inf``, for a negative
-argument and for NaN. On the device they also return NaN for a subnormal argument, except in
-``fp64mp2_high``, where the result is finite and of reduced accuracy. ``sqrt`` keeps its accuracy
-down to a high limb of about ``2^-100`` for ``fp32mp2`` and ``2^-960`` for ``fp64mp2``; below that
-its residual term is subnormal and the error grows (11 u² at ``2^-108`` for ``fp32mp2``, 100 u² at
-``2^-976`` for ``fp64mp2``). Code that can meet such arguments should test for them
-before the call, and scale a subnormal or tiny argument by an even power of two ``2^(2k)`` around
+``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
+``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
+argument and for NaN, at every accuracy level. In the ``low`` and default types they take no
+branch and expect a positive, finite argument whose high limb is a normal number: on the device
+both return NaN for a subnormal argument, and ``sqrt`` keeps
+its accuracy down to a high limb of about ``2^-100`` for ``fp32mp2`` and ``2^-960`` for
+``fp64mp2``; below that its residual term is subnormal and the error grows (11 u² at ``2^-108``
+for ``fp32mp2``, 100 u² at ``2^-976`` for ``fp64mp2``). Code that can meet such arguments should
+use a ``high`` type, or test for them
+before the call and scale a subnormal or tiny argument by an even power of two ``2^(2k)`` around
 it: the result of ``sqrt`` is then scaled back by ``2^-k``, that of ``rsqrt`` by ``2^k``. In the
 ``high`` types (``fp32mp2_high``, ``fp64mp2_high``) ``sqrt`` and ``rsqrt`` are a different kernel,
 which adds the second-order term of its Newton step:
 for ``fp32mp2`` within ``1.3u²`` and ``2.9u²``, ``4.2u²`` for ``rsqrt`` on the device, against
 ``2.5u²`` and ``4.7u²``, ``5.9u²`` on the device. For ``fp64mp2`` it is within ``0.5u²`` and ``2.8u²``
 on the host and ``1.9u²`` and ``2.5u²`` on the device, against ``2.5u²`` and ``4.6u²`` on the host
-and ``2.6u²`` and ``4.9u²`` on the device. Except for a subnormal argument of ``fp64mp2_high`` on
-the device, it takes the same arguments and returns the same values for the special ones. It
-costs about 13% (``sqrt``) and 18% (``rsqrt``) of the throughput of the short kernel on a GPU for
-``fp32mp2``, and about 33% and 21% for ``fp64mp2``; a branch
-that returned the IEEE 754 values would cost another 10 to 15%.
+and ``2.6u²`` and ``4.9u²`` on the device. The kernel costs about 13% (``sqrt``) and 18% (``rsqrt``) of
+the throughput of the short kernel on a GPU for ``fp32mp2``, and about 33% and 21% for ``fp64mp2``.
+The ``high`` types also take every positive, finite argument, on the host and on the device: one
+whose high limb is below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), a subnormal one
+included, is scaled into the kernel's range and gets the kernel's accuracy, and a negative one
+returns NaN like any other negative argument. The test and the branch for it cost ``fp32mp2`` a
+further 5 to 10% (``sqrt``) and 10 to 16% (``rsqrt``) of the throughput of a loop of nothing but
+the call, and ``fp64mp2`` nothing.
 The math functions below return the C99 Annex F
 values for infinities, NaN and arguments outside their domain, except for the sign of a zero
 result, covered next.
@@ -521,8 +525,9 @@ carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
-double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms
-and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with ``double`` limbs,
+double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms,
+cube roots and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with
+``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube exactly),
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
 backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
@@ -548,8 +553,8 @@ default, whether one is active is decided per compilation pass:
      - double-double
      - double-double
 
-   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``,
-       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``cbrt``,
+       ``rcbrt``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
      - float-float
      - double-double
      - double-double

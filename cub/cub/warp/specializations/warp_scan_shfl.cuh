@@ -585,7 +585,7 @@ struct WarpScanShfl
 
     KeyT pred_key = _CUB::ShuffleUp<LogicalWarpThreads>(inclusive_output.key, 1, 0, member_mask);
 
-    unsigned int ballot = __ballot_sync(member_mask, (pred_key != inclusive_output.key));
+    unsigned int ballot = ::__ballot_sync(member_mask, (pred_key != inclusive_output.key));
 
     // Mask away all lanes greater than ours and use logical lane IDs, as expected by InclusiveScanStep.
     ballot = (ballot & ::cuda::ptx::get_sreg_lanemask_le()) >> _CUB::detail::logical_warp_base_id<LogicalWarpThreads>();
