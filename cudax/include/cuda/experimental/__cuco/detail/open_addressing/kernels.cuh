@@ -262,20 +262,20 @@ template <class _Ref, class _Iterator>
   }
 }
 
-//! @brief Inserts each element and returns the mapped value and insertion status.
+//! @brief Inserts each element and returns the mapped value or key and insertion status.
 //!
 //! @tparam _CgSize Number of threads cooperating on each insertion
 //! @tparam _BlockSize Number of threads per block
 //! @tparam _InputIt Device accessible random access input iterator
-//! @tparam _FoundIt Device accessible output iterator assignable from the mapped type
+//! @tparam _FoundIt Device accessible output iterator assignable from the mapped or key type
 //! @tparam _InsertedIt Device accessible output iterator assignable from bool
-//! @tparam _Ref Device reference to the map
+//! @tparam _Ref Device reference to the container
 //!
 //! @param[in] __first Beginning of the input sequence
-//! @param[in] __n Number of input pairs
-//! @param[out] __found_begin Beginning of the mapped-value output sequence
+//! @param[in] __n Number of input elements
+//! @param[out] __found_begin Beginning of the mapped-value or key output sequence
 //! @param[out] __inserted_begin Beginning of the insertion-status output sequence
-//! @param[in,out] __ref Map in which to insert the input pairs
+//! @param[in,out] __ref Container in which to insert the input elements
 template <int _CgSize, int _BlockSize, class _InputIt, class _FoundIt, class _InsertedIt, class _Ref>
 _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __insert_and_find_n(
   _InputIt __first, ::cuda::std::size_t __n, _FoundIt __found_begin, _InsertedIt __inserted_begin, _Ref __ref)

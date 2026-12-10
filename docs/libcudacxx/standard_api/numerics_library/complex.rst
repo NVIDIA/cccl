@@ -38,4 +38,7 @@ Extensions
   Our implementation includes support for the ``__nv_bfloat16`` type from ``<cuda_bf16.h>``, when the conditions for the
   support of ``__half`` are fulfilled, and when ``CCCL_DISABLE_BF16_SUPPORT`` and ``CCCL_DISABLE_FP16_SUPPORT`` are **not** defined.
 
+  ``<cuda/std/complex>`` does not include ``<cuda_fp16.h>`` and ``<cuda_bf16.h>``. Include the header that defines the type
+  before using ``complex<__half>`` or ``complex<__nv_bfloat16>``.
+
 - C++20 constexpr ``<complex>`` is available in C++14.

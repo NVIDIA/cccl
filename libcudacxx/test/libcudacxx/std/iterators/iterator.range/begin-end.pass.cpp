@@ -42,10 +42,10 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
 #  include <utility>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 // cuda::std::array is explicitly allowed to be initialized with A a = { init-list };.
 // Disable the missing braces warning for this reason.
@@ -131,7 +131,7 @@ TEST_HOST_DEVICE_FUNC void test_const_array(const T (&array)[Sz])
 
 TEST_HOST_DEVICE_FUNC void test_ambiguous_std()
 {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // clang-format off
   NV_IF_TARGET(NV_IS_HOST, (
     {
@@ -171,7 +171,7 @@ TEST_HOST_DEVICE_FUNC void test_ambiguous_std()
   ))
 
   // clang-format on
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)

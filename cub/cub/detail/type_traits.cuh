@@ -3,7 +3,7 @@
 
 /**
  * \file
- * Wrappers and extensions around <type_traits> utilities.
+ * Wrappers and extensions around `<type_traits>` utilities.
  */
 
 #pragma once

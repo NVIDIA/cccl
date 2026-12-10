@@ -152,7 +152,7 @@ public:
     this->ptr        = const_cast<::cuda::std::remove_cv_t<QualifiedT>*>(ptr);
     this->tex_offset = static_cast<difference_type>(tex_offset);
 
-    const cudaChannelFormatDesc channel_desc = cudaCreateChannelDesc<TextureWord>();
+    const cudaChannelFormatDesc channel_desc = ::cudaCreateChannelDesc<TextureWord>();
     cudaResourceDesc res_desc{};
     cudaTextureDesc tex_desc{};
     res_desc.resType                = cudaResourceTypeLinear;
@@ -160,13 +160,13 @@ public:
     res_desc.res.linear.desc        = channel_desc;
     res_desc.res.linear.sizeInBytes = bytes;
     tex_desc.readMode               = cudaReadModeElementType;
-    return CubDebug(cudaCreateTextureObject(&tex_obj, &res_desc, &tex_desc, nullptr));
+    return CubDebug(::cudaCreateTextureObject(&tex_obj, &res_desc, &tex_desc, nullptr));
   }
 
   /// Unbind this iterator from its texture reference
   _CCCL_HOST_API cudaError_t UnbindTexture()
   {
-    return CubDebug(cudaDestroyTextureObject(tex_obj));
+    return CubDebug(::cudaDestroyTextureObject(tex_obj));
   }
 #endif // _CCCL_HOSTED()
 
@@ -287,7 +287,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < TEXTURE_MULTIPLE; ++i)
     {
-      words[i] = tex1Dfetch<TextureWord>(tex_obj, tex_idx_base + i);
+      words[i] = ::tex1Dfetch<TextureWord>(tex_obj, tex_idx_base + i);
     }
 
     // Load from words

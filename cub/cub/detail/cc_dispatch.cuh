@@ -48,7 +48,7 @@ struct device_policy_getter : PolicySelector
   }
 };
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 #  if _CCCL_STD_VER < 2020 && !_CCCL_COMPILER(GCC, <, 8)
 template <typename CudaCcSeq, typename PolicySelector, size_t... Is>
 struct lowest_cc_resolver;
@@ -154,7 +154,7 @@ dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability 
     ::cuda::std::make_index_sequence<::cuda::__target_compute_capabilities().size()>{});
 }
 
-#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // if we are compiling CCCL.C with runtime policies, we cannot query the policy hub at compile time
 _CCCL_EXEC_CHECK_DISABLE
@@ -166,7 +166,7 @@ dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability 
     return policy_selector(device_cc);
   });
 }
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 } // namespace detail
 
 CUB_NAMESPACE_END

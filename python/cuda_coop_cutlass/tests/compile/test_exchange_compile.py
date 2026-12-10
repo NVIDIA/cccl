@@ -164,7 +164,7 @@ class _Mode(str, Enum):
 @pytest.mark.parametrize(
     "case, expected",
     (
-        ("scalar", "fixed-size ThreadData"),
+        ("scalar", "must be a ThreadData, a CuTe TensorSSA"),
         ("warp_scatter", "mode for .* groups must be one of"),
         ("missing_ranks", "requires ranks"),
         ("extra_ranks", "does not accept ranks"),

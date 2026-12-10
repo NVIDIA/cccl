@@ -318,7 +318,7 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         continue-on-error: true
         with:
-          name: wheel-cccl-linux-amd64-py3.14
+          name: wheel-cccl-linux-amd64-py3.15
           path: artifact
 
       - name: Check if wheel exists
@@ -336,7 +336,7 @@ jobs:
         if: steps.check-wheel.outputs.skip != 'true'
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
-          python-version: '3.14'
+          python-version: '3.15'
 
       - name: Install wheel
         if: steps.check-wheel.outputs.skip != 'true'

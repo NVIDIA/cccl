@@ -117,13 +117,13 @@ struct agent_t
     {
       OffsetT nth_vector_of_thread = i / VecSize;
       OffsetT element_in_vector    = i % VecSize;
-      OffsetT vector_of_tile       = nth_vector_of_thread * ThreadsPerBlock + threadIdx.x;
+      OffsetT vector_of_tile       = (nth_vector_of_thread * ThreadsPerBlock) + threadIdx.x;
 
-      OffsetT index = tile_offset + vector_of_tile * VecSize + element_in_vector;
+      OffsetT index = tile_offset + (vector_of_tile * VecSize) + element_in_vector;
 
       if (index < num_items && predicate(input_items[i]))
       {
-        atomicMin(&temp_storage.block_result, index);
+        ::atomicMin(&temp_storage.block_result, index);
         // every thread goes over multiple elements per thread for every tile. If a thread finds a local minimum it
         // doesn't need to proceed further (inner early exit).
         return true;
@@ -137,14 +137,14 @@ struct agent_t
   {
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      const auto index = tile_offset + threadIdx.x + i * blockDim.x;
+      const auto index = tile_offset + threadIdx.x + (i * blockDim.x);
       if (index < num_items)
       {
         // using raw_reference_cast and passing directly to predicate should avoid creating a copy, and thus prevent
         // bugs like: http://github.com/NVIDIA/cccl/issues/3591
         if (predicate(THRUST_NS_QUALIFIER::raw_reference_cast(d_in[index])))
         {
-          atomicMin(&temp_storage.block_result, index);
+          ::atomicMin(&temp_storage.block_result, index);
           return true;
         }
       }
@@ -191,13 +191,13 @@ struct agent_t
           ? ConsumeTile(tile_offset, ::cuda::std::bool_constant<attempt_vectorization>{})
           : ConsumeTile(tile_offset, ::cuda::std::false_type{});
 
-      const bool found_block = __syncthreads_or(found_thread);
+      const bool found_block = ::__syncthreads_or(found_thread);
       if (found_block)
       {
         // our block found it, update global position and exit
         if (threadIdx.x == 0 && temp_storage.block_result < num_items)
         {
-          atomicMin(found_pos_ptr, temp_storage.block_result);
+          ::atomicMin(found_pos_ptr, temp_storage.block_result);
         }
         return;
       }
