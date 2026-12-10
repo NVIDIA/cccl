@@ -76,7 +76,9 @@ template <class _Tp>
 [[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmax_bf16_pre_sm80(_Tp __x, _Tp __y) noexcept
 {
   float __result;
-  asm("max.f32 %0, %1, %2;" : "=f"(__result) : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y)));
+  asm("max.f32 %0, %1, %2;"
+      : "=f"(__result)
+      : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y))); // NOLINT(cccl-avoid-adl)
   return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
 }
 
@@ -84,7 +86,9 @@ template <class _Tp>
 [[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmin_bf16_pre_sm80(_Tp __x, _Tp __y) noexcept
 {
   float __result;
-  asm("min.f32 %0, %1, %2;" : "=f"(__result) : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y)));
+  asm("min.f32 %0, %1, %2;"
+      : "=f"(__result)
+      : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y))); // NOLINT(cccl-avoid-adl)
   return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
 }
 #endif // _CCCL_HAS_NVBF16() && _CCCL_CUDA_COMPILATION()
@@ -152,6 +156,9 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp> fmax(_Tp __x, _Tp __y) noexcept
 {
+  // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
+  //
+  // NOLINTBEGIN(cccl-avoid-adl)
 #if _CCCL_HAS_NVFP16()
   // The half and bfloat16 branches can become identical under some CUDA Toolkit versions.
   // NOLINTBEGIN(bugprone-branch-clone)
@@ -231,6 +238,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
       }
       return ::cuda::std::isless(__x, __y) ? __y : __x;
     }
+  // NOLINTEND(cccl-avoid-adl)
 }
 
 [[nodiscard]] _CCCL_API constexpr float fmaxf(float __x, float __y) noexcept
@@ -301,6 +309,9 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp> fmin(_Tp __x, _Tp __y) noexcept
 {
+  // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
+  //
+  // NOLINTBEGIN(cccl-avoid-adl)
 #if _CCCL_HAS_NVFP16()
   // The half and bfloat16 branches can become identical under some CUDA Toolkit versions.
   // NOLINTBEGIN(bugprone-branch-clone)
@@ -380,6 +391,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
       }
       return ::cuda::std::isgreater(__x, __y) ? __y : __x;
     }
+  // NOLINTEND(cccl-avoid-adl)
 }
 
 [[nodiscard]] _CCCL_API constexpr float fminf(float __x, float __y) noexcept

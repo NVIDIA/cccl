@@ -23,6 +23,8 @@
 #include <ios>
 #include <sstream>
 
+#include "cuda_fp_types.h"
+
 template <class T>
 void test()
 {

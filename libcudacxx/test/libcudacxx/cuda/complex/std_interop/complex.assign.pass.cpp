@@ -39,11 +39,30 @@ void test_assignment()
   assert(from_real_imag.imag() == static_cast<T>(1337.0));
 }
 
+template <class T, class U>
+void test_compound_assignment()
+{
+  ::cuda::std::complex<T> value{static_cast<T>(-1.0), static_cast<T>(1.0)};
+  const ::std::complex<U> real_imag{static_cast<U>(42.0), static_cast<U>(1337.0)};
+
+  value += real_imag;
+  assert(value.real() == static_cast<T>(41.0));
+  assert(value.imag() == static_cast<T>(1338.0));
+
+  value -= real_imag;
+  assert(value.real() == static_cast<T>(-1.0));
+  assert(value.imag() == static_cast<T>(1.0));
+}
+
 void test()
 {
   test_assignment<float, float>();
   test_assignment<double, float>();
   test_assignment<double, double>();
+
+  test_compound_assignment<float, float>();
+  test_compound_assignment<double, float>();
+  test_compound_assignment<double, double>();
 }
 
 int main(int arg, char** argv)

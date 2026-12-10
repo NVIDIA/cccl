@@ -18,7 +18,7 @@
 
 #include <cub/detail/array_utils.cuh> // to_array()
 #include <cub/detail/type_traits.cuh> // are_same()
-#include <cub/thread/thread_load.cuh> // UnrolledCopy
+#include <cub/thread/thread_load.cuh> // unrolled_copy_impl
 #include <cub/thread/thread_operators.cuh>
 #include <cub/thread/thread_simd.cuh>
 #include <cub/util_namespace.cuh>
@@ -33,6 +33,7 @@
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_one_of.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
@@ -359,9 +360,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE auto ThreadReduceSimd(const Input& input, Red
   using SimdArray               = ::cuda::std::array<SimdType, length / simd_ratio>;
   static_assert(simd_ratio == 2, "Only SIMD size == 2 is supported");
   // Use cuda::std::array to avoid an NVCC internal compiler error when bit_cast is applied to a raw array
-  // UnrolledCopy copy every element before the cast
+  // unrolled_copy_impl copies every element before the cast
   ::cuda::std::array<T, length_rounded> local_array; // NOLINT(cppcoreguidelines-pro-type-member-init)
-  _CUB::UnrolledCopy<length_rounded>(input, local_array.data());
+  _CUB::detail::unrolled_copy_impl(input, local_array.data(), ::cuda::std::make_integer_sequence<int, length_rounded>{});
   auto simd_input      = ::cuda::std::bit_cast<SimdArray>(local_array);
   auto simd_reduction  = _CUB::ThreadReduce(simd_input, SimdReduceOp{});
   auto unpacked_values = ::cuda::std::bit_cast<UnpackedType>(simd_reduction);

@@ -24,8 +24,16 @@
 template <typename T>
 TEST_FUNC constexpr bool constexpr_test()
 {
+  constexpr T maxV = cuda::std::numeric_limits<T>::max();
+  constexpr T inf  = cuda::std::numeric_limits<T>::infinity();
+  // The distance between maxV and its predecessor
+  constexpr T ulp = maxV / (T(2) / cuda::std::numeric_limits<T>::epsilon() - T(1));
   return cuda::std::lerp(T(0.0), T(12), T(0.0)) == T(0.0) && cuda::std::lerp(T(12), T(0.0), T(0.5)) == T(6)
-      && cuda::std::lerp(T(0.0), T(12), T(2)) == T(24);
+      && cuda::std::lerp(T(0.0), T(12), T(2)) == T(24) && cuda::std::lerp(T(0.0), T(12), inf) == inf
+      && cuda::std::lerp(T(12), T(0.0), inf) == -inf && cuda::std::lerp(T(12), T(24), -inf) == -inf
+      && cuda::std::lerp(-maxV, maxV, T(0.0)) == -maxV && cuda::std::lerp(-maxV, maxV, T(0.5)) == T(0.0)
+      && cuda::std::lerp(-maxV, maxV, T(1)) == maxV && cuda::std::lerp(maxV, -maxV, inf) == -inf
+      && cuda::std::lerp(T(1.5) * ulp, maxV, T(1)) == maxV && cuda::std::lerp(T(-1.5) * ulp, -maxV, T(1)) == -maxV;
 }
 
 template <typename T>
@@ -36,6 +44,7 @@ TEST_FUNC void test()
 
   const T maxV = cuda::std::numeric_limits<T>::max();
   const T inf  = cuda::std::numeric_limits<T>::infinity();
+  const T nan  = cuda::std::numeric_limits<T>::quiet_NaN();
 
   //  Things that can be compared exactly
   assert((cuda::std::lerp(T(0.0), T(12), T(0.0)) == T(0.0)));
@@ -51,15 +60,53 @@ TEST_FUNC void test()
   assert((cuda::std::lerp(maxV, maxV / T(10), T(0.0)) == maxV));
   assert((cuda::std::lerp(maxV / T(10), maxV, T(1)) == maxV));
 
-  assert((cuda::std::lerp(T(2.3), T(2.3), inf) == T(2.3)));
+  // The difference of the endpoints overflows
+  assert(cuda::std::lerp(-maxV, maxV, T(0.0)) == -maxV);
+  assert(cuda::std::lerp(-maxV, maxV, T(0.5)) == T(0.0));
+  assert(cuda::std::lerp(-maxV, maxV, T(1)) == maxV);
+  assert(cuda::std::lerp(maxV, -maxV, T(1)) == -maxV);
+
+  // The sum `a + (b - a)` overflows, because the difference and the sum are both rounded away from zero
+  const T ulp = maxV / (T(2) / cuda::std::numeric_limits<T>::epsilon() - T(1));
+  assert(cuda::std::lerp(T(1.5) * ulp, maxV, T(1)) == maxV);
+  assert(cuda::std::lerp(T(-1.5) * ulp, -maxV, T(1)) == -maxV);
 
   assert(cuda::std::lerp(T(0.0), T(0.0), T(23)) == T(0.0));
+  assert(cuda::std::lerp(T(2.3), T(2.3), T(23)) == T(2.3));
 
-  // __half and __nvbfloat have precision issues here
-  if constexpr (!cuda::std::__is_extended_floating_point_v<T>)
-  {
-    assert(cuda::std::isnan(cuda::std::lerp(T(0.0), T(0.0), T(inf))));
-  }
+  // An infinite weight gives the infinity in the direction from a to b, also if one of them is zero
+  assert(cuda::std::lerp(T(0.0), T(12), inf) == inf);
+  assert(cuda::std::lerp(T(0.0), T(12), -inf) == -inf);
+  assert(cuda::std::lerp(T(12), T(0.0), inf) == -inf);
+  assert(cuda::std::lerp(T(12), T(0.0), -inf) == inf);
+  assert(cuda::std::lerp(T(0.0), T(-12), inf) == -inf);
+  assert(cuda::std::lerp(T(-12), T(0.0), inf) == inf);
+  assert(cuda::std::lerp(T(-0.0), T(12), inf) == inf);
+  assert(cuda::std::lerp(T(12), T(-0.0), inf) == -inf);
+  assert(cuda::std::lerp(T(-12), T(12), inf) == inf);
+  assert(cuda::std::lerp(T(-12), T(12), -inf) == -inf);
+  assert(cuda::std::lerp(T(12), T(-12), inf) == -inf);
+  assert(cuda::std::lerp(-maxV, maxV, inf) == inf);
+  assert(cuda::std::lerp(T(12), T(24), inf) == inf);
+  assert(cuda::std::lerp(T(12), T(24), -inf) == -inf);
+  assert(cuda::std::lerp(T(24), T(12), inf) == -inf);
+  assert(cuda::std::lerp(T(-12), T(-24), inf) == -inf);
+
+  // An infinite weight gives NaN if the endpoints are equal
+  assert(cuda::std::isnan(cuda::std::lerp(T(0.0), T(0.0), inf)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(0.0), T(0.0), -inf)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(-0.0), T(0.0), inf)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(2.3), T(2.3), inf)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(2.3), T(2.3), -inf)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(-2.3), T(-2.3), inf)));
+
+  // A NaN weight gives NaN
+  assert(cuda::std::isnan(cuda::std::lerp(T(0.0), T(12), nan)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(12), T(24), nan)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(24), T(12), nan)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(-12), T(12), nan)));
+  assert(cuda::std::isnan(cuda::std::lerp(-maxV, maxV, nan)));
+  assert(cuda::std::isnan(cuda::std::lerp(T(2.3), T(2.3), nan)));
 }
 
 int main(int, char**)

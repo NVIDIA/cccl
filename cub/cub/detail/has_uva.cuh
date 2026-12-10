@@ -32,14 +32,14 @@ CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
 {
   has_uva           = false;
   int device        = -1;
-  cudaError_t error = CubDebug(cudaGetDevice(&device));
+  cudaError_t error = CubDebug(::cudaGetDevice(&device));
   if (cudaSuccess != error)
   {
     return error;
   }
 
   int uva = 0;
-  error   = CubDebug(cudaDeviceGetAttribute(&uva, cudaDevAttrUnifiedAddressing, device));
+  error   = CubDebug(::cudaDeviceGetAttribute(&uva, cudaDevAttrUnifiedAddressing, device));
   if (cudaSuccess != error)
   {
     return error;

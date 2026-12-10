@@ -44,11 +44,14 @@ namespace cudax = cuda::experimental;
 template <int N>
 using int_c = ::cuda::std::integral_constant<int, N>;
 
-using key_types     = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using mapped_types  = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
-using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
-using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
+// %PARAM% TEST_MAPPED_TYPE mapped 0:1
+
+using key_types        = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using all_mapped_types = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using mapped_types     = c2h::type_list<c2h::get<TEST_MAPPED_TYPE, all_mapped_types>>;
+using cg_sizes         = c2h::type_list<int_c<1>, int_c<2>>;
+using bucket_sizes     = c2h::type_list<int_c<1>, int_c<2>>;
+using probing_kinds    = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
 
 // Payloads are offset from their key so a bug that passes the key instead of the whole slot is caught.
 constexpr int payload_offset = 7;
@@ -270,6 +273,7 @@ C2H_TEST("fixed_capacity_map for_each", "[container]", key_types, mapped_types, 
     ::thrust::cuda::par.on(stream.get()), cleared_visits.data(), cleared_visits.data() + num_keys, is_zero{}));
 }
 
+#if TEST_MAPPED_TYPE == 0
 struct collision_hash
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr cuda::std::size_t operator()(int) const noexcept
@@ -328,3 +332,4 @@ C2H_TEST("fixed_capacity_map for_each stops after a unique match", "[container]"
   REQUIRE(num_comparisons > 0);
   REQUIRE(num_comparisons <= cg_size * bucket_size);
 }
+#endif // TEST_MAPPED_TYPE == 0
