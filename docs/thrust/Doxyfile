@@ -15,6 +15,7 @@ INPUT                  = ../../thrust/thrust \
                          ../../thrust/thrust/random \
                          ../../thrust/thrust/system \
                          ../../thrust/thrust/system/cpp \
+                         ../../thrust/thrust/system/hpx \
                          ../../thrust/thrust/system/omp \
                          ../../thrust/thrust/system/tbb \
                          ../../thrust/thrust/type_traits \

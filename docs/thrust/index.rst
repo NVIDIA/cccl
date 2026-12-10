@@ -24,7 +24,7 @@ Thrust
 Thrust is the C++ parallel algorithms library which inspired the introduction of parallel algorithms to the
 C++ Standard Library. Thrust's **high-level** interface greatly enhances programmer **productivity** while
 enabling performance portability between GPUs and multicore CPUs.
-It builds on top of established parallel programming frameworks (such as CUDA, TBB, and OpenMP).
+It builds on top of established parallel programming frameworks (such as CUDA, TBB, OpenMP, and HPX).
 It also provides a number of general-purpose facilities similar to those found in the C++ Standard Library.
 
 Thrust is an open source project; it is available on `GitHub <https://github.com/NVIDIA/cccl>`__
