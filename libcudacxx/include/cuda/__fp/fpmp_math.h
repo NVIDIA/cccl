@@ -733,10 +733,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * below only for |lo| at half an ulp of hi. An FP64 comparison costs as much as an FP64
  * multiplication on a GPU with a reduced FP64 rate.
  *
- * exp, exp2, exp10 and cosh need no such step: they take the size of the argument (cosh also its
- * sign) and the multiple of their reduction from x_hi + x_lo and add the limbs without assuming
- * an order between them. The limbs still have to be in order of magnitude or to overlap:
- * exp2((2^-30, 1)) drops the high limb.
+ * The argument of cosh takes the same step for another reason. cosh takes the size and the sign
+ * of its argument from x_hi + x_lo, but its reduction subtracts the multiple of ln2/128 from the
+ * high limb first, which is exact only where that limb is close to the value: (2^54, 2 - 2^54) is
+ * 2, and its cosh is off by 2^-9 without the step.
+ *
+ * exp, exp2 and exp10 take no such step: they take the size of the argument and the multiple of
+ * their reduction from x_hi + x_lo and add the limbs without assuming an order between them. The
+ * limbs still have to be in order of magnitude or to overlap: exp2((2^-30, 1)) drops the high
+ * limb.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -1115,8 +1120,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> sinh(const fpmp
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> cosh(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_cosh(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_cosh(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

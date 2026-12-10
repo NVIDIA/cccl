@@ -123,7 +123,9 @@ struct __fpmp2_hyperbolic_consts<double>
   static constexpr double __atanh_series = 0x1p-54; // no series: see __internal_fpmp2_atanh
 };
 
-// e^x = 2^n y for 0 <= x_hi <= __sinh_max: returns n, with y in [1, 2) as a pair.
+// e^x = 2^n y for 0 <= x_hi <= __sinh_max: returns n, and y as a pair. With x = k ln2/128 + phi and
+// j = k - 128 n in [0, 128), y is 2^(j/128) e^phi, in [2^(-1/256), 2^(255/256)]: at least 1 for
+// n = 0, and below 1 where j = 0 and phi < 0, which takes n > 0.
 template <typename _FpType>
 [[nodiscard]] _CCCL_FPMP_CORE_API int
 __internal_fpmp2_exp_mantissa(const _FpType __x_hi, const _FpType __x_lo, _FpType* __y_hi, _FpType* __y_lo) noexcept
@@ -451,8 +453,9 @@ _CCCL_FPMP_CORE_API void
 __internal_fpmp2_cosh(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
   using _Cp = __fpmp2_hyperbolic_consts<_FpType>;
-  // The sign and the size of x are those of x_hi + x_lo, which a pair with a zero high limb over a
-  // nonzero low one (a low-accuracy cancellation) needs; for a normalized pair the sum is x_hi.
+  // The sign and the size of x are those of x_hi + x_lo, which is x_hi for a normalized pair. The
+  // reduction needs more of a pair of fpmp2_accuracy::low: a high limb close to the value, which
+  // __fpmp2_math_arg sees to.
   const _FpType __s = ::cuda::__fpmp_add_rn(__x_hi, __x_lo);
   if (!(::cuda::__fpmp_internal_fabs(__s) <= _Cp::__sinh_max))
   {

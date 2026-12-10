@@ -649,7 +649,8 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(atan(q)), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(sin(-q)), -0.24740395925452294));
     assert(approx_eq(static_cast<double>(atan(-q)), -0.24497866312686414));
-    // exp, exp2, exp10 and cosh take the size and the sign of such a pair from the sum of its limbs
+    // exp, exp2 and exp10 take the size of such a pair from the sum of its limbs; cosh is
+    // renormalized like sinh
     assert(approx_eq(static_cast<double>(exp(q)), 1.2840254166877414));
     assert(approx_eq(static_cast<double>(exp2(q)), 1.189207115002721));
     assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
@@ -671,6 +672,9 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(exp(T(0.0f, 3.0f))), 20.085536923187668));
   assert(approx_eq(static_cast<double>(exp10(T(1.0f, 0.5f))), 31.622776601683793));
   assert(approx_eq(static_cast<double>(cosh(T(0.0f, -50.0f))), 2.592352764293536e+21));
+  // limbs that cancel: (2^25, 2 - 2^25) is 2, which the high limb is far from
+  assert(approx_eq(static_cast<double>(cosh(T(0x1p25f, 2.0f - 0x1p25f))), 3.7621956910836314));
+  assert(approx_eq(static_cast<double>(cosh(T(-0x1p25f, 0x1p25f - 2.0f))), 3.7621956910836314));
   assert(approx_eq(static_cast<double>(sin(T(0.0f, 3.0f))), 0.1411200080598672));
   assert(approx_eq(static_cast<double>(acosh(T(0.0f, 1.5f))), 0.9624236501192069));
   // acosh decides x < 1 on both limbs: (1 - 2^-24, 2^-23) is 1 + 2^-24, and (1, -2^-30) is below 1
@@ -812,6 +816,9 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(atan2(D(1.0), v)), 1.1071487177940904));
   assert(approx_eq(static_cast<double>(sinh(v)), 0.5210953054937474));
   assert(approx_eq(static_cast<double>(cosh(v)), 1.1276259652063807));
+  // limbs that cancel: (2^54, 2 - 2^54) is 2, which the high limb is far from
+  assert(approx_eq(static_cast<double>(cosh(D(0x1p54, 2.0 - 0x1p54))), 3.7621956910836314));
+  assert(approx_eq(static_cast<double>(cosh(D(-0x1p54, 0x1p54 - 2.0))), 3.7621956910836314));
   assert(approx_eq(static_cast<double>(tanh(v)), 0.46211715726000974));
   assert(approx_eq(static_cast<double>(asinh(v)), 0.48121182505960347));
   assert(approx_eq(static_cast<double>(atanh(v)), 0.5493061443340549));
