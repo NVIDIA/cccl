@@ -113,9 +113,9 @@ public:
     using ::cuda::std::is_signed_v;
     using ::cuda::std::is_unsigned_v;
     static_assert(::cuda::std::__cccl_is_integer_v<_Lhs>, "cuda::fast_mod_div: T is required to be an integer type");
-    static_assert(
-      ::cuda::std::cmp_less_equal(::cuda::std::numeric_limits<_Lhs>::max(), ::cuda::std::numeric_limits<_Tp>::max()),
-      "cuda::fast_mod_div: dividend type must be less than or equal to divisor type");
+    static_assert(::cuda::std::cmp_less_equal(
+                    (::cuda::std::numeric_limits<_Lhs>::max)(), (::cuda::std::numeric_limits<_Tp>::max)()),
+                  "cuda::fast_mod_div: dividend type must be less than or equal to divisor type");
     if constexpr (is_signed_v<_Lhs>)
     {
       _CCCL_ASSERT(__dividend >= 0, "dividend must be non-negative");
@@ -134,7 +134,7 @@ public:
         return static_cast<__common_t>(static_cast<__ucommon_t>(__udividend) >> __shift_);
       }
       // if dividend is a signed type, overflow is not possible
-      if (is_signed_v<_Lhs> || __udividend != ::cuda::std::numeric_limits<__unsigned_lhs_t>::max()) // avoid overflow
+      if (is_signed_v<_Lhs> || __udividend != (::cuda::std::numeric_limits<__unsigned_lhs_t>::max)()) // avoid overflow
       {
         __udividend += static_cast<__unsigned_lhs_t>(__divisor1.__add);
       }

@@ -23,6 +23,7 @@
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_sort.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_sort_lrb.cuh>
@@ -30,7 +31,6 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
@@ -84,7 +84,8 @@ _CCCL_HOST_API cudaError_t dispatch_partition(
   // One allocation holds counts, offsets (with an end sentinel), and cursors; the other holds IDs.
   const size_t sizes[] = {sizeof(unsigned) * ((3 * total_bins) + 1), sizeof(unsigned) * size_t{num_segments}};
   void* allocations[2]{};
-  if (const auto error = CubDebug(alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
+  if (const auto error =
+        CubDebug(_CUB::detail::alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
   {
     return error;
   }
@@ -96,7 +97,7 @@ _CCCL_HOST_API cudaError_t dispatch_partition(
   auto* offsets = counts + total_bins;
   auto* cursors = offsets + total_bins + 1;
   result        = {offsets, static_cast<unsigned*>(allocations[1])};
-  if (const auto error = CubDebug(cudaMemsetAsync(counts, 0, total_bins * sizeof(unsigned), stream)))
+  if (const auto error = CubDebug(::cudaMemsetAsync(counts, 0, total_bins * sizeof(unsigned), stream)))
   {
     return error;
   }
@@ -135,11 +136,11 @@ _CCCL_HOST_API cudaError_t dispatch_partition(
       return error;
     }
   }
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
   {
     return error;
   }
-  return CubDebug(DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 // Configure shared scratch and validate occupancy for one sorting kernel. Neither depends on the input, so one call
@@ -159,7 +160,7 @@ _CCCL_HOST_API cudaError_t configure_sort_kernel(KernelLauncherFactory launcher_
   constexpr size_t dynamic_smem_bytes  = implementation_t::template scratch_bytes<Key>();
   // Explicit opt-in is required by the larger merge kernels. Infeasible tunings fail.
   if (const auto error =
-        CubDebug(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
+        CubDebug(::cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
   {
     return error;
   }
@@ -203,11 +204,11 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel(
   {
     return error;
   }
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
   {
     return error;
   }
-  return CubDebug(DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 // Configure every kernel in the list and read the SM count that sizes their grids. Dispatch calls this once, before
@@ -228,12 +229,16 @@ _CCCL_HOST_API cudaError_t configure_sort_kernel_list(
     return error;
   }
   cudaError_t error = cudaSuccess;
-  ((error =
-      error == cudaSuccess
-        ? configure_sort_kernel<typename Kernels::template kernel_t<KernelIndices>, Order, Key, BeginIterator, EndIterator>(
-            launcher_factory,
-            typename Kernels::template kernel_t<KernelIndices>::template selected_policy_getter<PolicyGetter>{})
-        : error),
+  ((error = error == cudaSuccess
+            ? _CUB::detail::segmented_sort_lrb::configure_sort_kernel<
+                typename Kernels::template kernel_t<KernelIndices>,
+                Order,
+                Key,
+                BeginIterator,
+                EndIterator>(
+                launcher_factory,
+                typename Kernels::template kernel_t<KernelIndices>::template selected_policy_getter<PolicyGetter>{})
+            : error),
    ...);
   return error;
 }
@@ -263,7 +268,7 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel_list(
   cudaError_t error = cudaSuccess;
   ((error =
       error == cudaSuccess
-        ? launch_sort_kernel<typename Kernels::template kernel_t<KernelIndices>, Order>(
+        ? _CUB::detail::segmented_sort_lrb::launch_sort_kernel<typename Kernels::template kernel_t<KernelIndices>, Order>(
             {bins.bin_offsets + Kernels::template kernel_bin_begin_idx<PolicyGetter>(KernelIndices), bins.segment_ids},
             begins,
             ends,
@@ -324,13 +329,13 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
     i += grid_size;
   }
-  return CubDebug(DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 // Host-launched keys-only backend. GroupMerge handles bounded bins and radix handles overflow.
@@ -372,11 +377,11 @@ _CCCL_HOST_API cudaError_t dispatch(
   }
   else
   {
-    if (!can_use_lrb<Key>(cc))
+    if (!_CUB::detail::segmented_sort_lrb::can_use_lrb<Key>(cc))
     {
       return cudaErrorNotSupported;
     }
-    return dispatch_compute_cap(PolicySelector{}, cc, [&](auto policy_getter) -> cudaError_t {
+    return _CUB::detail::dispatch_compute_cap(PolicySelector{}, cc, [&](auto policy_getter) -> cudaError_t {
       using policy_getter_t _CCCL_NODEBUG = decltype(policy_getter);
       using kernels_t _CCCL_NODEBUG       = group_merge_sort_kernels_t<Key, PolicySelector>;
       using capacities_t _CCCL_NODEBUG    = typename kernels_t::template capacities_t<policy_getter_t>;
@@ -386,7 +391,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       };
       const auto partition =
         [&](void* storage, size_t& bytes, BeginIterator current_begins, EndIterator current_ends, unsigned count) {
-          return dispatch_partition<capacities_t, partition_subpolicy_selector<PolicySelector>>(
+          return _CUB::detail::segmented_sort_lrb::dispatch_partition<capacities_t,
+                                                                      partition_subpolicy_selector<PolicySelector>>(
             storage,
             bytes,
             current_begins,
@@ -407,7 +413,8 @@ _CCCL_HOST_API cudaError_t dispatch(
       // Like the existing segmented sort, reserve the alternate key buffer whenever the caller's buffers must survive.
       const size_t sizes[] = {partition_bytes, is_overwrite_okay ? 0 : static_cast<size_t>(num_items) * sizeof(Key)};
       void* allocations[2]{};
-      if (const auto error = CubDebug(alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
+      if (const auto error =
+            CubDebug(_CUB::detail::alias_temporaries(temp_storage, temp_storage_bytes, allocations, sizes)))
       {
         return error;
       }
@@ -429,8 +436,9 @@ _CCCL_HOST_API cudaError_t dispatch(
       const device_double_buffer<Key> radix_buffers(passes % 2 ? out : other, passes % 2 ? other : out);
 
       int sm_count = 0;
-      if (const auto error = configure_sort_kernel_list<kernels_t, Order, Key, BeginIterator, EndIterator>(
-            sm_count, launcher_factory, ::cuda::std::make_index_sequence<kernels_t::size>{}, policy_getter))
+      if (const auto error = _CUB::detail::segmented_sort_lrb::
+            configure_sort_kernel_list<kernels_t, Order, Key, BeginIterator, EndIterator>(
+              sm_count, launcher_factory, ::cuda::std::make_index_sequence<kernels_t::size>{}, policy_getter))
       {
         return error;
       }
@@ -447,7 +455,7 @@ _CCCL_HOST_API cudaError_t dispatch(
           return error;
         }
         // The overflow range is known only on the device, so read it back instead of predicting it from num_items.
-        if (const auto error = launch_radix_overflow<Order>(
+        if (const auto error = _CUB::detail::segmented_sort_lrb::launch_radix_overflow<Order>(
               result.segment_ids,
               result.bin_offsets + capacities_t::size,
               current_begins,
@@ -461,7 +469,7 @@ _CCCL_HOST_API cudaError_t dispatch(
         {
           return error;
         }
-        if (const auto error = launch_sort_kernel_list<kernels_t, Order>(
+        if (const auto error = _CUB::detail::segmented_sort_lrb::launch_sort_kernel_list<kernels_t, Order>(
               result,
               current_begins,
               current_ends,
@@ -504,18 +512,19 @@ _CCCL_HOST_API cudaError_t dispatch(
 {
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   DoubleBuffer<Key> keys(const_cast<Key*>(in), out);
-  return dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(
-    temp_storage,
-    temp_storage_bytes,
-    begins,
-    ends,
-    num_segments,
-    num_items,
-    keys,
-    false,
-    result,
-    stream,
-    launcher_factory);
+  return _CUB::detail::segmented_sort_lrb::
+    dispatch<Order, Key, BeginIterator, EndIterator, KernelLauncherFactory, PolicySelector>(
+      temp_storage,
+      temp_storage_bytes,
+      begins,
+      ends,
+      num_segments,
+      num_items,
+      keys,
+      false,
+      result,
+      stream,
+      launcher_factory);
 }
 } // namespace detail::segmented_sort_lrb
 

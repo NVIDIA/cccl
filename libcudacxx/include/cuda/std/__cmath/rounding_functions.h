@@ -23,8 +23,10 @@
 
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/signbit.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/fp.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/fenv.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -65,9 +67,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 
 // rint of __float128 is shared by llrint, lrint, nearbyint and rint, so it is defined ahead of all of them
-#  if _CCCL_CHECK_BUILTIN(builtin_rintf128)
+// clang < 19 lowers the f128 rounding builtins to the long double calls (e.g. rintl), which is wrong for __float128
+#  if _CCCL_CHECK_BUILTIN(builtin_rintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_RINTF128(...) __builtin_rintf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_rintf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_rintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 
 // nvcc doesn't implement __builtin_rintf128 on device
 #  if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
@@ -101,14 +104,14 @@ template <class _Integer>
 {
   const __float128 __r = ::cuda::std::__rint_fp128(__x);
   // -min() is a power of two, so the bounds are exact
-  constexpr __float128 __bound = -static_cast<__float128>(numeric_limits<_Integer>::min());
+  constexpr __float128 __bound = -static_cast<__float128>((numeric_limits<_Integer>::min)());
   if (__r >= -__bound && __r < __bound)
   {
     return static_cast<_Integer>(__r);
   }
   // The result is unspecified for NaN and out of range values. Avoid the undefined conversion and return min(), as
   // the x86 conversion instructions do
-  return numeric_limits<_Integer>::min();
+  return (numeric_limits<_Integer>::min)();
 }
 
 // llround and lround are defined before round
@@ -119,14 +122,14 @@ template <class _Integer>
 {
   const __float128 __r = ::cuda::std::round(__x);
   // -min() is a power of two, so the bounds are exact
-  constexpr __float128 __bound = -static_cast<__float128>(numeric_limits<_Integer>::min());
+  constexpr __float128 __bound = -static_cast<__float128>((numeric_limits<_Integer>::min)());
   if (__r >= -__bound && __r < __bound)
   {
     return static_cast<_Integer>(__r);
   }
   // The result is unspecified for NaN and out of range values, and converting them is undefined, so return min() like
   // the x86 conversion instructions do
-  return numeric_limits<_Integer>::min();
+  return (numeric_limits<_Integer>::min)();
 }
 #endif // _CCCL_HAS_FLOAT128()
 
@@ -140,9 +143,9 @@ template <class _Integer>
 
 #if _CCCL_HAS_FLOAT128()
 // Unlike __builtin_fabsf128, older gcc (e.g. gcc-7) lacks the f128 rounding builtins, so rely on __has_builtin only
-#  if _CCCL_CHECK_BUILTIN(builtin_ceilf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_ceilf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_CEILF128(...) __builtin_ceilf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_ceilf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_ceilf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_ceilf128 on device
@@ -196,20 +199,19 @@ template <class _Integer>
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half ceil(__half __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hceil(__x);), (return __float2half(::cuda::std::ceil(__half2float(__x)));))
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 ceil(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp ceil(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hceil(__x);), (return __float2bfloat16(::cuda::std::ceil(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hceil(__x);), // NOLINT(cccl-avoid-adl)
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::ceil(::cuda::std::__nvfp16_to_float(__x)));))
 }
-#endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 ceil(__float128 __x) noexcept
@@ -239,9 +241,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_floor)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_floorf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_floorf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_FLOORF128(...) __builtin_floorf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_floorf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_floorf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_floorf128 on device
@@ -297,19 +299,16 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half floor(__half __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hfloor(__x);), (return __float2half(::cuda::std::floor(__half2float(__x)));))
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 floor(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp floor(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hfloor(__x);), (return __float2bfloat16(::cuda::std::floor(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hfloor(__x);), // NOLINT(cccl-avoid-adl)
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::floor(::cuda::std::__nvfp16_to_float(__x)));))
 }
-#endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 floor(__float128 __x) noexcept
@@ -393,18 +392,13 @@ _CCCL_API inline long long llrintl(long double __x) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline long long llrint(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API long long llrint(_Tp __x) noexcept
 {
-  return ::cuda::std::llrintf(__half2float(__x));
+  return ::cuda::std::llrintf(::cuda::std::__nvfp16_to_float(__x));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline long long llrint(__nv_bfloat16 __x) noexcept
-{
-  return ::cuda::std::llrintf(__bfloat162float(__x));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline long long llrint(__float128 __x) noexcept
@@ -482,18 +476,13 @@ _CCCL_API inline long long llroundl(long double __x) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline long long llround(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API long long llround(_Tp __x) noexcept
 {
-  return ::cuda::std::llroundf(__half2float(__x));
+  return ::cuda::std::llroundf(::cuda::std::__nvfp16_to_float(__x));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline long long llround(__nv_bfloat16 __x) noexcept
-{
-  return ::cuda::std::llroundf(__bfloat162float(__x));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline long long llround(__float128 __x) noexcept
@@ -571,18 +560,13 @@ _CCCL_API inline long lrintl(long double __x) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline long lrint(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API long lrint(_Tp __x) noexcept
 {
-  return ::cuda::std::lrintf(__half2float(__x));
+  return ::cuda::std::lrintf(::cuda::std::__nvfp16_to_float(__x));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline long lrint(__nv_bfloat16 __x) noexcept
-{
-  return ::cuda::std::lrintf(__bfloat162float(__x));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline long lrint(__float128 __x) noexcept
@@ -660,18 +644,13 @@ _CCCL_API inline long lroundl(long double __x) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline long lround(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API long lround(_Tp __x) noexcept
 {
-  return ::cuda::std::lroundf(__half2float(__x));
+  return ::cuda::std::lroundf(::cuda::std::__nvfp16_to_float(__x));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline long lround(__nv_bfloat16 __x) noexcept
-{
-  return ::cuda::std::lroundf(__bfloat162float(__x));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline long lround(__float128 __x) noexcept
@@ -694,9 +673,9 @@ _CCCL_API inline long lround(_Integer __x) noexcept
 #  define _CCCL_BUILTIN_NEARBYINTL(...) __builtin_nearbyintl(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(builtin_nearbyint)
 
-#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128)
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #  define _CCCL_BUILTIN_NEARBYINTF128(...) __builtin_nearbyintf128(__VA_ARGS__)
-#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 
 // nvcc doesn't implement __builtin_nearbyintf128 on device
 #if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
@@ -751,18 +730,13 @@ _CCCL_API inline long lround(_Integer __x) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half nearbyint(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp nearbyint(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::nearbyintf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::nearbyintf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 nearbyint(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::nearbyintf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 nearbyint(__float128 __x) noexcept
@@ -865,18 +839,14 @@ _CCCL_API inline long double nextafterl(long double __x, long double __y) noexce
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half nextafter(__half __x, __half __y) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp nextafter(_Tp __x, _Tp __y) noexcept
 {
-  return __float2half(::cuda::std::nextafterf(__half2float(__x), __half2float(__y)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(
+    ::cuda::std::nextafterf(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 nextafter(__nv_bfloat16 __x, __nv_bfloat16 __y) noexcept
-{
-  return __float2bfloat16(::cuda::std::nextafterf(__bfloat162float(__x), __bfloat162float(__y)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
 _CCCL_API inline __promote_t<_A1, _A2> nextafter(_A1 __x, _A2 __y) noexcept
@@ -941,18 +911,13 @@ _CCCL_API inline long double nexttowardl(long double __x, long double __y) noexc
 }
 
 #  if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half nexttoward(__half __x, long double __y) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp nexttoward(_Tp __x, long double __y) noexcept
 {
-  return __float2half(::cuda::std::nexttowardf(__half2float(__x), __y));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::nexttowardf(::cuda::std::__nvfp16_to_float(__x), __y));
 }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
-
-#  if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 nexttoward(__nv_bfloat16 __x, long double __y) noexcept
-{
-  return __float2bfloat16(::cuda::std::nexttowardf(__bfloat162float(__x), __y));
-}
-#  endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 _CCCL_API inline double nexttoward(_Integer __x, long double __y) noexcept
@@ -1017,19 +982,16 @@ _CCCL_API inline double nexttoward(_Integer __x, long double __y) noexcept
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half rint(__half __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::hrint(__x);), (return __float2half(::cuda::std::rint(__half2float(__x)));))
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 rint(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp rint(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::hrint(__x);), (return __float2bfloat16(::cuda::std::rint(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return hrint(__x);), // NOLINT(cccl-avoid-adl)
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::rint(::cuda::std::__nvfp16_to_float(__x)));))
 }
-#endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 rint(__float128 __x) noexcept
@@ -1053,9 +1015,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_round)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_roundf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_roundf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_ROUNDF128(...) __builtin_roundf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_roundf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_roundf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_roundf128 on device
@@ -1111,18 +1073,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half round(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp round(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::roundf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::roundf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 round(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::roundf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 round(__float128 __x) noexcept
@@ -1158,9 +1115,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_trunc)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_truncf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_truncf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_TRUNCF128(...) __builtin_truncf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_truncf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_truncf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_truncf128 on device
@@ -1216,19 +1173,16 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half trunc(__half __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::htrunc(__x);), (return __float2half(::cuda::std::trunc(__half2float(__x)));))
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 trunc(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp trunc(_Tp __x) noexcept
 {
   NV_IF_ELSE_TARGET(
-    NV_IS_DEVICE, (return ::htrunc(__x);), (return __float2bfloat16(::cuda::std::trunc(__bfloat162float(__x)));))
+    NV_IS_DEVICE,
+    (return htrunc(__x);), // NOLINT(cccl-avoid-adl)
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::trunc(::cuda::std::__nvfp16_to_float(__x)));))
 }
-#endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 trunc(__float128 __x) noexcept

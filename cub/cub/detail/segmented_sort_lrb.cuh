@@ -110,8 +110,8 @@ template <typename Expansion, int Begin = 0, int End = Expansion::capacities::si
   else
   {
     constexpr int mid = Begin + ((End - Begin) / 2);
-    return bin_idx < mid ? lookup_bin_config<Expansion, Begin, mid>(bin_idx)
-                         : lookup_bin_config<Expansion, mid, End>(bin_idx);
+    return bin_idx < mid ? _CUB::detail::segmented_sort_lrb::lookup_bin_config<Expansion, Begin, mid>(bin_idx)
+                         : _CUB::detail::segmented_sort_lrb::lookup_bin_config<Expansion, mid, End>(bin_idx);
   }
 }
 

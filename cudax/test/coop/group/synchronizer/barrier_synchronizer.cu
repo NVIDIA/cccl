@@ -64,6 +64,7 @@ __device__ void test_synchronizer_instance(
   static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
   static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
 
+  static_assert(SynchronizerInstance::provides_arrive_wait());
   using ArrivalToken = typename SynchronizerInstance::arrival_token;
 
   // Test arrival_token type.

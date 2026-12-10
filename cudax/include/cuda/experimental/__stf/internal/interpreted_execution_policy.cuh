@@ -75,7 +75,7 @@ public:
     _CCCL_HOST_API level(::std::pair<hw_scope, size_t> desc, size_t local_mem = 0)
         : local_mem(local_mem)
     {
-      level_desc.push_back(mv(desc));
+      level_desc.push_back(::cuda::experimental::stf::mv(desc));
     }
     _CCCL_HOST_API level(::std::initializer_list<::std::pair<hw_scope, size_t>> desc, size_t local_mem = 0)
         : level_desc(desc.begin(), desc.end())
@@ -145,7 +145,7 @@ public:
 
   _CCCL_HOST_API void add_level(level l)
   {
-    levels.push_back(mv(l));
+    levels.push_back(::cuda::experimental::stf::mv(l));
   }
 
   _CCCL_HOST_API void set_level_mem(int level, size_t size)

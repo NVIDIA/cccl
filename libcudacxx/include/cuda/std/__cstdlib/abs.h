@@ -50,6 +50,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
   return ::cuda::std::llabs(__val);
 }
 
+#if _CCCL_HAS_INT128()
+[[nodiscard]] _CCCL_API constexpr __int128_t abs(__int128_t __val) noexcept
+{
+  return (__val < 0) ? -__val : __val;
+}
+#endif // _CCCL_HAS_INT128()
+
 _CCCL_END_NAMESPACE_CUDA_STD
 
 #include <cuda/std/__cccl/epilogue.h>

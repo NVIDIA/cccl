@@ -23,9 +23,9 @@
 #include <cuda/std/cassert>
 #include <cuda/std/span>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <array>
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include "test_macros.h"
 
@@ -123,9 +123,9 @@ TEST_FUNC constexpr void test()
 __host__ __device__ constexpr bool test()
 {
   test<cuda::std::array>();
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<std::array>();));
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

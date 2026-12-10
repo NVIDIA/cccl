@@ -20,11 +20,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/in_in_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -32,14 +32,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Predicate, class _AlgPolicy, class _ForwardIterator, class _Sentinel>
-_CCCL_API constexpr pair<_ForwardIterator, _ForwardIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_in_result<_ForwardIterator, _ForwardIterator>
 __partition_impl(_ForwardIterator __first, _Sentinel __last, _Predicate __pred, forward_iterator_tag)
 {
   while (true)
   {
     if (__first == __last)
     {
-      return ::cuda::std::make_pair(::cuda::std::move(__first), ::cuda::std::move(__first));
+      return {::cuda::std::move(__first), ::cuda::std::move(__first)};
     }
     if (!__pred(*__first))
     {
@@ -57,12 +57,12 @@ __partition_impl(_ForwardIterator __first, _Sentinel __last, _Predicate __pred, 
       ++__first;
     }
   }
-  return ::cuda::std::make_pair(::cuda::std::move(__first), ::cuda::std::move(__p));
+  return {::cuda::std::move(__first), ::cuda::std::move(__p)};
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Predicate, class _AlgPolicy, class _BidirectionalIterator, class _Sentinel>
-_CCCL_API constexpr pair<_BidirectionalIterator, _BidirectionalIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_in_result<_BidirectionalIterator, _BidirectionalIterator>
 __partition_impl(_BidirectionalIterator __first, _Sentinel __sentinel, _Predicate __pred, bidirectional_iterator_tag)
 {
   _BidirectionalIterator __original_last = _IterOps<_AlgPolicy>::next(__first, __sentinel);
@@ -74,7 +74,7 @@ __partition_impl(_BidirectionalIterator __first, _Sentinel __sentinel, _Predicat
     {
       if (__first == __last)
       {
-        return ::cuda::std::make_pair(::cuda::std::move(__first), ::cuda::std::move(__original_last));
+        return {::cuda::std::move(__first), ::cuda::std::move(__original_last)};
       }
       if (!__pred(*__first))
       {
@@ -86,7 +86,7 @@ __partition_impl(_BidirectionalIterator __first, _Sentinel __sentinel, _Predicat
     {
       if (__first == --__last)
       {
-        return ::cuda::std::make_pair(::cuda::std::move(__first), ::cuda::std::move(__original_last));
+        return {::cuda::std::move(__first), ::cuda::std::move(__original_last)};
       }
     } while (!__pred(*__last));
     _IterOps<_AlgPolicy>::iter_swap(__first, __last);
@@ -96,7 +96,7 @@ __partition_impl(_BidirectionalIterator __first, _Sentinel __sentinel, _Predicat
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _ForwardIterator, class _Sentinel, class _Predicate, class _IterCategory>
-_CCCL_API constexpr pair<_ForwardIterator, _ForwardIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_in_result<_ForwardIterator, _ForwardIterator>
 __partition(_ForwardIterator __first, _Sentinel __last, _Predicate&& __pred, _IterCategory __iter_category)
 {
   return ::cuda::std::__partition_impl<remove_cvref_t<_Predicate>&, _AlgPolicy>(
@@ -110,7 +110,7 @@ _CCCL_API constexpr _ForwardIterator partition(_ForwardIterator __first, _Forwar
   using _IterCategory = __iterator_traits_category_or_concept_t<_ForwardIterator>;
   auto __result       = ::cuda::std::__partition<_ClassicAlgPolicy>(
     ::cuda::std::move(__first), ::cuda::std::move(__last), __pred, _IterCategory());
-  return __result.first;
+  return __result.in1;
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD
