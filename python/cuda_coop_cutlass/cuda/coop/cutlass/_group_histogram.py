@@ -318,7 +318,7 @@ def histogram_composite(
         default ``sharing="shared"``, reserve counters from a different
         object or use CuTe's ``SmemAllocator``. This rule also applies to
         slices and other views of a reservation. The compiler rejects views
-        it can trace to the shared scratch descriptor. For a pointer
+        it can trace to the shared scratch object. For a pointer
         selected or computed at runtime, the caller must ensure every
         possible counter region is separate from scratch.
     algorithm : {"atomic", "sort"}, optional
