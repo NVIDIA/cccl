@@ -17,6 +17,7 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
+#include <cuda/std/__new/device_new.h> // IWYU pragma: keep
 #include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN
@@ -42,7 +43,7 @@ private:
   const unsigned linear_tid;
 
   template <typename CompareOp>
-  _CCCL_DEVICE_API void merge_pair(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_pair(
     const key_t* input,
     key_t* output,
     const int* offsets,
@@ -65,7 +66,7 @@ private:
       return;
     }
 
-    cursor_t<CompareOp> cursor(input, pair, window.begin, compare_op);
+    cursor_t<CompareOp> cursor{input, pair, window.begin, compare_op};
     constexpr int capacity = items_per_thread + 2;
 
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -73,18 +74,18 @@ private:
     {
       if (item < count)
       {
-        output[pair.begin + window.begin + item] = cursor.next();
+        ::new (static_cast<void*>(output + pair.begin + window.begin + item)) key_t(cursor.next());
       }
     }
     // An oversized pair can exceed the small unrolled prefix.
     for (int item = capacity; item < count; ++item)
     {
-      output[pair.begin + window.begin + item] = cursor.next();
+      ::new (static_cast<void*>(output + pair.begin + window.begin + item)) key_t(cursor.next());
     }
   }
 
   template <typename CompareOp>
-  _CCCL_DEVICE_API void merge_thread(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_thread(
     const key_t* input,
     key_t* output,
     const int* offsets,
@@ -99,14 +100,14 @@ private:
     {
       const auto pair = layout_t::find_pair(position, offsets, runs, span);
       const int count = ::cuda::min(window.end, pair.end) - position;
-      cursor_t<CompareOp> cursor(input, pair, position - pair.begin, compare_op);
+      cursor_t<CompareOp> cursor{input, pair, position - pair.begin, compare_op};
 
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < items_per_thread; ++item)
       {
         if (item < count)
         {
-          output[position + item] = cursor.next();
+          ::new (static_cast<void*>(output + position + item)) key_t(cursor.next());
         }
       }
       position += count;
@@ -114,13 +115,13 @@ private:
   }
 
 public:
-  _CCCL_DEVICE_API block_merge_ping_pong(storage_t& temp_storage, const unsigned tid)
-      : temp_storage(temp_storage)
-      , linear_tid(tid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_ping_pong(storage_t& temp_storage, const unsigned tid)
+      : temp_storage{temp_storage}
+      , linear_tid{tid}
   {}
 
   template <typename CompareOp>
-  [[nodiscard]] _CCCL_DEVICE_API const key_t*
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const key_t*
   merge_to_shared(key_t* keys, const int* offsets, const int runs, CompareOp compare_op)
   {
     const int total     = offsets[runs];
@@ -133,7 +134,7 @@ public:
 
     if (linear_tid == 0)
     {
-      output[total] = key_t{};
+      ::new (static_cast<void*>(output + total)) key_t{};
     }
     for (int span = 1, round = 0; span < effective; span *= 2, ++round)
     {
@@ -153,7 +154,7 @@ public:
   }
 
   template <typename CompareOp>
-  _CCCL_DEVICE_API void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   merge(key_t* keys, const int* offsets, const int runs, key_t (&out)[items_per_thread], CompareOp compare_op)
   {
     const key_t* result = merge_to_shared(keys, offsets, runs, compare_op);

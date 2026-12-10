@@ -27,7 +27,7 @@
 // %PARAM% GEOMETRY geometry 0:1:2:3:4
 #ifndef GEOMETRY
 #  define GEOMETRY 0
-#endif
+#endif // GEOMETRY
 
 template <int X, int Y, int Z, int Items>
 struct merge_geometry
@@ -49,7 +49,7 @@ using algorithms = c2h::enum_type_list<cub::BlockMergeAlgorithm,
                                        cub::BlockMergeAlgorithm::PING_PONG,
                                        cub::BlockMergeAlgorithm::REGISTER_STAGED>;
 using stable_key = c2h::custom_type_t<c2h::less_comparable_t, c2h::equal_comparable_t>;
-using key_types  = c2h::type_list<std::int8_t, std::uint32_t, std::int64_t, float, double, stable_key>;
+using key_types  = c2h::type_list<int8_t, uint32_t, int64_t, float, double, stable_key>;
 
 inline constexpr int max_runs      = 32;
 inline constexpr int offset_stride = max_runs + 1;
@@ -163,7 +163,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
 
 // Generate values once per scenario; stable payloads identify their input order.
 template <typename T>
-[[nodiscard]] c2h::host_vector<T> make_keys(c2h::seed_t seed, int count)
+[[nodiscard]] static c2h::host_vector<T> make_keys(c2h::seed_t seed, int count)
 {
   c2h::device_vector<T> generated(count, thrust::default_init);
 
@@ -192,7 +192,7 @@ template <typename T>
   return keys;
 }
 
-[[nodiscard]] inline c2h::host_vector<int> even_boundaries(int total)
+[[nodiscard]] static c2h::host_vector<int> even_boundaries(int total)
 {
   c2h::host_vector<int> boundaries(max_runs * offset_stride, 0);
 
@@ -208,7 +208,7 @@ template <typename T>
   return boundaries;
 }
 
-[[nodiscard]] inline c2h::host_vector<int> random_boundaries(c2h::seed_t seed, int total)
+[[nodiscard]] static c2h::host_vector<int> random_boundaries(c2h::seed_t seed, int total)
 {
   c2h::host_vector<int> boundaries(max_runs * offset_stride, 0);
   std::mt19937 random(static_cast<std::mt19937::result_type>(seed.get()));
@@ -230,7 +230,7 @@ template <typename T>
   return boundaries;
 }
 
-[[nodiscard]] inline c2h::host_vector<int> single_run_boundaries(int total)
+[[nodiscard]] static c2h::host_vector<int> single_run_boundaries(int total)
 {
   c2h::host_vector<int> boundaries(max_runs * offset_stride, 0);
 
@@ -248,7 +248,7 @@ template <typename T>
 }
 
 template <typename T, typename Geometry, cub::BlockMergeAlgorithm Algorithm>
-void check_runs(
+static void check_runs(
   c2h::host_vector<T> input,
   const c2h::host_vector<int>& boundaries,
   bool descending,
@@ -620,7 +620,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
     keys[640] = 0;
   }
   ::__syncthreads();
-  backend merge(storage, threadIdx.x);
+  backend merge{storage, threadIdx.x};
   if (shared_output)
   {
     const int* result = merge.merge_to_shared(keys, offsets, runs, cuda::std::less<>{});
@@ -673,4 +673,50 @@ CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block
   REQUIRE(expected == output);
 }
 
-#endif
+_CCCL_KERNEL_ATTRIBUTES void
+check_run_order(const int* keys, const int* offsets, int* results, int runs, int total, bool descending)
+{
+  using policy         = cub::detail::block_merge_policy<int, 32, 2>;
+  results[threadIdx.x] = policy::is_sorted(keys, offsets, runs, total, threadIdx.x, merge_order{descending});
+}
+
+CUB_TEST("BlockMerge validates order within each run", "[block][merge][preconditions]", CUB_SMALL)
+{
+  const bool descending = GENERATE(false, true);
+  const bool unsorted   = GENERATE(false, true);
+  const bool empty      = GENERATE(false, true);
+  c2h::host_vector<int> keys{2, 3, 0, 1, 1, 4};
+  if (descending)
+  {
+    for (auto& key : keys)
+    {
+      key = -key;
+    }
+  }
+  if (unsorted)
+  {
+    std::swap(keys[0], keys[1]);
+  }
+  // Empty runs and inversions between different runs are valid.
+  const c2h::host_vector<int> offsets =
+    empty ? c2h::host_vector<int>{0, 0, 0, 0, 0} : c2h::host_vector<int>{0, 2, 2, 4, 6};
+  c2h::device_vector<int> input      = keys;
+  c2h::device_vector<int> boundaries = offsets;
+  c2h::device_vector<int> results(32, 0);
+  check_run_order<<<1, 32>>>(
+    thrust::raw_pointer_cast(input.data()),
+    thrust::raw_pointer_cast(boundaries.data()),
+    thrust::raw_pointer_cast(results.data()),
+    4,
+    empty ? 0 : static_cast<int>(keys.size()),
+    descending);
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  const c2h::host_vector<int> actual = results;
+  const bool all_sorted              = std::all_of(actual.begin(), actual.end(), [](int value) {
+    return value != 0;
+  });
+  REQUIRE(all_sorted == (empty || !unsorted));
+}
+
+#endif // GEOMETRY == 0

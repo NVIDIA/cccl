@@ -15,10 +15,10 @@
 
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
+#include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
-#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__warp/warp_shuffle.h>
 
 CUB_NAMESPACE_BEGIN
@@ -38,7 +38,7 @@ class block_merge_register_staged
   static constexpr int pair_capacity    = items_per_thread + 2;
   const unsigned linear_tid;
 
-  [[nodiscard]] _CCCL_DEVICE_API unsigned
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned
   pair_fit_mask(const int* offsets, const int runs, const int effective, const int log_runs)
   {
     if (!layout_t::use_pairs(effective))
@@ -46,11 +46,13 @@ class block_merge_register_staged
       return 0;
     }
 
-    using warp_reduce_t = _CUB::WarpReduce<int>;
-    __shared__ warp_reduce_t::TempStorage warp_storage[layout_t::warps > 0 ? layout_t::warps : 1];
+    using warp_reduce_t                = _CUB::WarpReduce<int>;
+    using warp_storage_t _CCCL_NODEBUG = warp_reduce_t::TempStorage;
+    constexpr int storage_warps        = layout_t::warps > 0 ? layout_t::warps : 1;
+    __shared__ warp_storage_t warp_storage[storage_warps];
     const unsigned warp_id = linear_tid / warp_threads;
 
-    const int lane   = static_cast<int>(::cuda::ptx::get_sreg_laneid());
+    const int lane   = _CUB::detail::logical_lane_id();
     const int offset = offsets[::cuda::min(lane, runs)];
     unsigned mask    = 0;
     // The final round always produces blocked register output instead.
@@ -60,8 +62,8 @@ class block_merge_register_staged
       const int pairs        = effective / group_size;
       const int begin_lane   = lane * group_size;
       const int end_lane     = (lane + 1) * group_size;
-      const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % 32).data;
-      const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % 32).data;
+      const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % 32u).data;
+      const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % 32u).data;
       const int end          = end_lane >= 32 ? offsets[runs] : shuffled_end;
       const int length       = lane < pairs ? end - begin : 0;
       const int warp_max     = warp_reduce_t{warp_storage[warp_id]}.Max(length);
@@ -74,7 +76,7 @@ class block_merge_register_staged
   }
 
   template <typename CompareOp>
-  [[nodiscard]] _CCCL_DEVICE_API window_t stage_pair(
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE window_t stage_pair(
     const key_t* keys,
     const int* offsets,
     const int runs,
@@ -94,7 +96,7 @@ class block_merge_register_staged
 
     if (count > 0)
     {
-      cursor_t<CompareOp> cursor(keys, pair, window.begin, compare_op);
+      cursor_t<CompareOp> cursor{keys, pair, window.begin, compare_op};
 
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < pair_capacity; ++item)
@@ -109,7 +111,7 @@ class block_merge_register_staged
   }
 
   template <typename CompareOp>
-  _CCCL_DEVICE_API void merge_thread(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_thread(
     const key_t* keys,
     const int* offsets,
     const int runs,
@@ -124,7 +126,7 @@ class block_merge_register_staged
     {
       const auto pair = layout_t::find_pair(position, offsets, runs, span);
       const int stop  = ::cuda::min(window.end, pair.end);
-      cursor_t<CompareOp> cursor(keys, pair, position - pair.begin, compare_op);
+      cursor_t<CompareOp> cursor{keys, pair, position - pair.begin, compare_op};
 
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < items_per_thread; ++item)
@@ -142,12 +144,12 @@ class block_merge_register_staged
 public:
   using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<1>;
 
-  _CCCL_DEVICE_API block_merge_register_staged(storage_t&, const unsigned tid)
-      : linear_tid(tid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_register_staged(storage_t&, const unsigned tid)
+      : linear_tid{tid}
   {}
 
   template <typename CompareOp>
-  _CCCL_DEVICE_API void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   merge(key_t* keys, const int* offsets, const int runs, key_t (&out)[items_per_thread], CompareOp compare_op)
   {
     const int total = offsets[runs];
@@ -201,7 +203,7 @@ public:
   }
 
   template <typename CompareOp>
-  [[nodiscard]] _CCCL_DEVICE_API const key_t*
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const key_t*
   merge_to_shared(key_t* keys, const int* offsets, const int runs, CompareOp compare_op)
   {
     key_t out[items_per_thread];
