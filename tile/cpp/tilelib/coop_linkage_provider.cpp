@@ -852,31 +852,46 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
     }
     std::vector<PrimitiveResourceEstimate> resource_estimates;
     std::string resource_error;
-    const bool resources_proved =
-      admitted_metas.empty()
-      || (admitted_metas.front().request
-          && estimate_primitive_resources_batch(
-            &runtime,
-            admitted_metas,
-            admitted_metas.front().request->target().sm_arch,
-            build_resource_source_for_primitive,
-            &resource_estimates,
-            &resource_error));
-    if (!resources_proved)
+    if (!estimate_primitive_resources_batch(
+          &runtime,
+          admitted_metas,
+          discovery_target,
+          build_resource_source_for_primitive,
+          &resource_estimates,
+          &resource_error))
     {
-      return lp::ProviderError(
-        "cuda.coop.tile could not query primitive resources for " + decl_symbol,
-        resource_error.empty() ? "[LP-PROVIDER-INTERNAL-001] exact scratch storage could not be queried"
-                               : std::move(resource_error));
+      // A failed candidate must not hide other usable implementations of
+      // this call. Keep the batched fast path and retry only on failure.
+      bool any_proved = false;
+      if (admitted_metas.size() > 1)
+      {
+        resource_estimates.assign(admitted_metas.size(), {});
+        for (size_t i = 0; i < admitted_metas.size(); ++i)
+        {
+          if (estimate_primitive_resources(
+                &runtime,
+                admitted_metas[i],
+                discovery_target,
+                build_resource_source_for_primitive,
+                &resource_estimates[i]))
+          {
+            any_proved = true;
+          }
+        }
+      }
+      if (!any_proved)
+      {
+        return lp::ProviderError(
+          "cuda.coop.tile could not query primitive resources for " + decl_symbol,
+          resource_error.empty() ? "[LP-PROVIDER-INTERNAL-001] exact scratch storage could not be queried"
+                                 : std::move(resource_error));
+      }
     }
     for (size_t meta_index = 0; meta_index < admitted_metas.size(); ++meta_index)
     {
-      const CallMetadata& meta = admitted_metas[meta_index];
-      const PrimitiveResourceEstimate estimate =
-        resources_proved && meta_index < resource_estimates.size()
-          ? resource_estimates[meta_index]
-          : PrimitiveResourceEstimate{};
-      if (!resources_proved || !meta.request || !estimate.modeled || estimate.static_smem_bytes == 0
+      const CallMetadata& meta                  = admitted_metas[meta_index];
+      const PrimitiveResourceEstimate& estimate = resource_estimates[meta_index];
+      if (!meta.request || !estimate.modeled || estimate.static_smem_bytes == 0
           || estimate.scratch_alignment_bytes == 0)
       {
         std::ostringstream trace;
