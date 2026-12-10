@@ -402,22 +402,23 @@ namespace __detail
 template <size_t _Np>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn;
 
-#  define _M0(_N) , class _CCCL_PP_CAT(_, _N)
+#  define _M0(_N) , class _##_N
 // Nest through the __type_call alias. EDG-based front ends (nvcc, NVRTC, NVHPC) parse directly nested dependent
 // member template-ids like `typename _Fn::template __call<...>` in time exponential in the nesting depth.
 #  define _M1(_N) __type_call < _Fn,
-#  define _M2(_N) , _CCCL_PP_CAT(_, _N)
-#  define _M3(_N) _M2(_CCCL_PP_DEC(_N)) >
+#  define _M2(_N) , _##_N
+#  define _M3(_N) _M2(_N) >
 
-#  define _LIBCUDACXX_TYPE_FOLD_LEFT(_N)                                                                       \
-    template <>                                                                                                \
-    struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn<_N>                                               \
-    {                                                                                                          \
-      template <class _Fn, class _State _CCCL_PP_REPEAT(_N, _M0)>                                              \
-      using __call _CCCL_NODEBUG = _CCCL_PP_REPEAT(_N, _M1) _State _CCCL_PP_REPEAT(_N, _M3, _N, _CCCL_PP_DEC); \
+#  define _LIBCUDACXX_TYPE_FOLD_LEFT(_N)                                                                    \
+    template <>                                                                                             \
+    struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn<_N>                                            \
+    {                                                                                                       \
+      template <class _Fn, class _State _CCCL_PP_REPEAT(_N, _M0)>                                           \
+      using __call _CCCL_NODEBUG = _CCCL_PP_REPEAT(_N, _M1) _State _CCCL_PP_REPEAT_REVERSE_NESTED(_N, _M3); \
     };
 
-_CCCL_PP_REPEAT_REVERSE(_CCCL_PP_INC(_CCCL_META_UNROLL_LIMIT), _LIBCUDACXX_TYPE_FOLD_LEFT)
+_LIBCUDACXX_TYPE_FOLD_LEFT(_CCCL_META_UNROLL_LIMIT)
+_CCCL_PP_REPEAT_REVERSE(_CCCL_META_UNROLL_LIMIT, _LIBCUDACXX_TYPE_FOLD_LEFT)
 
 template <size_t _Np>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn
@@ -427,7 +428,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn
     __type_call<__type_fold_left_fn<_CCCL_META_UNROLL_LIMIT>,
                 _Fn,
                 __type_call_indirect<__type_fold_left_fn<_Np - _CCCL_META_UNROLL_LIMIT>, _Fn, _State, _Rest...> //
-                  _CCCL_PP_REPEAT(_CCCL_META_UNROLL_LIMIT, _M2, 0, _CCCL_PP_INC)>;
+                  _CCCL_PP_REPEAT(_CCCL_META_UNROLL_LIMIT, _M2)>;
 };
 
 template <class _Init, class _Fn>
