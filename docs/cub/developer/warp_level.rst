@@ -3,160 +3,72 @@
 Warp-level
 ************************************
 
-CUB warp-level algorithms are specialized for execution by threads in the same CUDA warp.
-These algorithms may only be invoked by ``1 <= n <= 32`` *consecutive* threads in the same warp.
+A CUB warp-level collective lets a group of lanes in one hardware warp operate on their inputs together.
+For example, :cpp:struct:`cub::WarpScan` computes a prefix scan.
+Its ``InclusiveSum`` method gives each lane the sum of its input and the inputs of all preceding lanes in its group.
 
 Overview
 ====================================
 
-Warp-level functionality is provided by types (classes) to provide encapsulation and enable partial template specialization.
+A hardware warp has 32 lanes. The ``LogicalWarpThreads`` template parameter sets the number of lanes
+in a logical warp at compile time. The default for ``WarpScan`` is 32.
 
-For example, :cpp:struct:`cub::WarpReduce` is a class template:
-
-.. code-block:: c++
-
-    template <typename T,
-              int      LOGICAL_WARP_THREADS = 32>
-    class WarpReduce {
-      // ...
-      // (1)   define `_TempStorage` type
-      // ...
-      _TempStorage &temp_storage;
-    public:
-
-      // (2)   wrap `_TempStorage` in uninitialized memory
-      struct TempStorage : Uninitialized<_TempStorage> {};
-
-      __device__ __forceinline__ WarpReduce(TempStorage &temp_storage)
-      // (3)   reinterpret cast
-        : temp_storage(temp_storage.Alias())
-      {}
-
-      // (4)   actual algorithms
-      __device__ __forceinline__ T Sum(T input);
-    };
-
-In CUDA, the hardware warp size is 32 threads.
-However, CUB enables warp-level algorithms on "logical" warps of ``1 <= n <= 32`` threads.
-The size of the logical warp is required at compile time via the ``LOGICAL_WARP_THREADS`` non-type template parameter.
-This value is defaulted to the hardware warp size of ``32``.
-There is a vital difference in the behavior of warp-level algorithms that depends on the value of ``LOGICAL_WARP_THREADS``:
-
-- If ``LOGICAL_WARP_THREADS`` is a power of two - warp is partitioned into *sub*-warps,
-  each reducing its data independently from other *sub*-warps.
-  The terminology used in CUB: ``32`` threads are called hardware warp.
-  Groups with less than ``32`` threads are called *logical* or *virtual* warp since it doesn't correspond directly to any hardware unit.
-- If ``LOGICAL_WARP_THREADS`` is **not** a power of two - there's no partitioning.
-  Only physical lanes ``[0, LOGICAL_WARP_THREADS)`` execute the algorithm in each hardware warp.
-  Other lanes must not invoke the same collective. Groups never cross hardware-warp boundaries.
-
-.. TODO: Add diagram showing non-power of two logical warps.
+- With ``cub::WarpScan<int, 8>``, a hardware warp contains four independent groups.
+  Lanes 0 through 7 scan together, lanes 8 through 15 scan together, and so on.
+- With ``cub::WarpScan<int, 7>``, only lanes 0 through 6 of each hardware warp call the scan.
+  Each hardware warp contains one participating group.
 
 Temporary storage usage
 ====================================
 
-Some warp-level algorithms require temporary storage for scratch space and inter-thread communication.
-The temporary storage needed for a given instantiation of an algorithm is known at compile time
-and is exposed through the ``TempStorage`` member type definition.
-It is the caller's responsibility to create this temporary storage and provide it to the constructor of the algorithm type.
-For collectives that use shared scratch storage, reusing that storage requires synchronization
-to ensure the first invocation is complete. ``WarpReduce`` does not use shared scratch storage;
-its ``TempStorage`` argument is retained for interface compatibility, and consecutive reductions
-do not require a barrier solely for storage reuse.
+The caller allocates one ``WarpScan::TempStorage`` object per participating group and passes it to the constructor.
+When a scan uses shared memory, synchronize the participating lanes before they reuse that storage.
 
-.. TODO: Add more explanation of the `TempStorage` type and the `Uninitialized` wrapper.
-.. TODO: Explain if `TempStorage` is required to be shared memory or not.
-
+The example uses one block of 32 threads for each group of seven integers.
+Lanes 0 through 6 scan the input, synchronize with mask ``0x7f``, and scan the prefix sums with the same storage.
 
 .. code-block:: c++
 
-    using WarpReduce = cub::WarpReduce<int>;
+    #include <cub/warp/warp_scan.cuh>
 
-    // WarpReduce accepts storage but does not use it as shared scratch
-    __shared__ WarpReduce::TempStorage temp_storage[4];
+    __global__ void scan_twice(const int* input, int* output)
+    {
+      using WarpScan = cub::WarpScan<int, 7>;
+      __shared__ WarpScan::TempStorage storage;
 
-    // Get this thread's warp id
-    int warp_id = threadIdx.x / 32;
-    int aggregate_1 = WarpReduce(temp_storage[warp_id]).Sum(thread_data_1);
-    // No storage-reuse barrier is needed between these reductions
-    int aggregate_2 = WarpReduce(temp_storage[warp_id]).Sum(thread_data_2);
+      const int lane = threadIdx.x;
+      if (lane < 7)
+      {
+        const int i = 7 * blockIdx.x + lane;
+        WarpScan scan(storage);
+        int prefix;
+        scan.InclusiveSum(input[i], prefix);
+        __syncwarp(0x7f);
+        scan.InclusiveSum(prefix, output[i]);
+      }
+    }
 
+With seven input values of 1, the first scan gives ``1, 2, 3, 4, 5, 6, 7``.
+The second scan writes ``1, 3, 6, 10, 15, 21, 28``.
 
 Specialization
 ====================================
 
-The goal of CUB is to provide users with algorithms that abstract the complexities of achieving speed-of-light performance across a variety of use cases and hardware.
-It is a CUB developer's job to abstract this complexity from the user by providing a uniform interface that statically dispatches to the optimal code path.
-This is usually accomplished via customizing the implementation based on compile time information like the logical warp size, the data type, and the target architecture.
-For logical warps larger than one, :cpp:struct:`cub::WarpReduce` selects the shuffle-based implementation:
+``WarpScan`` selects its implementation from the logical warp size.
+For a power of two, ``detail::WarpScanShfl`` uses shuffle instructions to exchange values between lanes.
+For other sizes, ``detail::WarpScanSmem`` uses a shared array.
+The selected implementation supplies the storage type.
 
-.. code-block:: c++
+.. literalinclude:: ../../../cub/cub/warp/warp_scan.cuh
+   :language: c++
+   :start-at: using InternalWarpScan =
+   :end-at: typename InternalWarpScan::TempStorage;
+   :dedent: 2
 
-    using InternalWarpReduce = detail::WarpReduceShfl<T, LOGICAL_WARP_THREADS>;
+The public ``TempStorage`` alias wraps ``_TempStorage`` in ``Uninitialized``.
+The constructor gets a reference to the underlying storage with ``temp_storage.Alias()``.
+Both implementations expose the same ``InclusiveSum`` interface through ``WarpScan``.
 
-Power-of-two logical warps use the hardware shuffle segmentation mask.
-Other sizes use a full-warp shuffle width with an explicit last-lane clamp and a member mask naming only the
-participating prefix. This does not require padding inputs or an identity element for the reduction operator.
-The shuffle routines perform ``ceil(log2(LOGICAL_WARP_THREADS))`` reduction steps.
-Supported full-warp reductions may instead use hardware ``redux`` instructions,
-and supported boolean reductions use warp-vote instructions. The single-lane specialization returns its input directly.
-
-Specializations provide different shared memory requirements,
-so the actual ``_TempStorage`` type is defined as:
-
-.. code-block:: c++
-
-    using _TempStorage = typename InternalWarpReduce::TempStorage;
-
-and an algorithm implementation looks like:
-
-.. code-block:: c++
-
-    __device__ __forceinline__ T Sum(T input, int valid_items) {
-      return InternalWarpReduce(temp_storage)
-          .template Reduce<false>(input, valid_items, ::cuda::std::plus<>{});
-    }
-
-
-
-``__CUDA_ARCH__`` cannot be used because it is conflicting with the PTX dispatch refactoring and limited NVHPC support.
-Due to  this limitation, we can't specialize on the PTX version.
-``NV_IF_TARGET`` shall be used by specializations instead:
-
-.. code-block:: c++
-
-    template <typename T, int LOGICAL_WARP_THREADS>
-    struct WarpReduceShfl
-    {
-
-
-    template <typename ReductionOp>
-    __device__ __forceinline__ T ReduceImpl(T input, int valid_items,
-                                            ReductionOp reduction_op)
-    {
-      // ... base case (SM < 80) ...
-    }
-
-    template <class U = T>
-    __device__ __forceinline__
-      typename std::enable_if<std::is_same_v<int, U> ||
-                              std::is_same_v<unsigned int, U>,
-                              T>::type
-        ReduceImpl(T input,
-                  int,               // valid_items
-                  ::cuda::std::plus<>) // reduction_op
-    {
-      T output = input;
-
-      NV_IF_TARGET(NV_PROVIDES_SM_80,
-                  (output = __reduce_add_sync(member_mask, input);),
-                  (output = ReduceImpl<::cuda::std::plus<>>(
-                        input, LOGICAL_WARP_THREADS, ::cuda::std::plus<>{});));
-
-      return output;
-    }
-
-
-    };
-
-Specializations are stored in the ``cub/warp/specializations`` directory.
+Warp specializations are in ``cub/warp/specializations/``.
+For code that requires a specific GPU architecture, use the target macros described in
+:doc:`/cccl/development/macro`, such as ``NV_IF_TARGET``.
