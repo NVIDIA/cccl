@@ -39,7 +39,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 [[nodiscard]] _CCCL_DEVICE_API constexpr bool __use_packed_byte_saturation(::cuda::std::size_t __size) noexcept
 {
 #  if _CCCL_HAS_SIMD_SAT()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return true;)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return true;)
 #  endif // _CCCL_HAS_SIMD_SAT()
   // For a single lane the scalar fallback needs fewer instructions.
   return __size > 1;
