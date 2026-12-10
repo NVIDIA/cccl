@@ -4,6 +4,8 @@
 
 import importlib
 import os
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -20,20 +22,34 @@ def _varint(value: int) -> bytes:
     return bytes(buffer)
 
 
-@pytest.fixture
-def _gate_frontend(monkeypatch):
-    configure_e2e_environment(monkeypatch)
-
-
 @pytest.mark.link
-@pytest.mark.usefixtures("_gate_frontend")
-def test_tilelib_call_only_stack_resolves_sum_across_dtypes_and_extents():
+def test_tilelib_call_only_stack_resolves_sum_across_dtypes_and_extents(
+    monkeypatch, tmp_path
+):
     """Gate declaration-free calls against the CCCL-owned TileLib."""
+    configure_e2e_environment(monkeypatch)
     ct = importlib.import_module("cuda.tile")
     coop = importlib.import_module("cuda.coop.tile")
-    default_tile_context = importlib.import_module(
-        "cuda.tile._cext"
-    ).default_tile_context
+    cext = importlib.import_module("cuda.tile._cext")
+    compiler = importlib.import_module("cuda.tile._compile")
+    if toolkit := os.environ.get("CUDA_COOP_TILE_CUDA_ROOT"):
+        # PATH now starts with the requested toolkit. Bypass pip preference
+        # and an earlier compiler lookup without modifying its shared cache.
+        monkeypatch.setattr(compiler, "_find_pip_tileiras", lambda: None)
+        binary = compiler._find_compiler_bin.__wrapped__()
+        executable = "tileiras.exe" if os.name == "nt" else "tileiras"
+        assert (
+            Path(binary.path).resolve()
+            == (Path(toolkit) / "bin" / executable).resolve()
+        )
+        monkeypatch.setattr(compiler, "_find_compiler_bin", lambda: binary)
+    tile_context = cext.TileContext(
+        config=replace(
+            cext.default_tile_context.config,
+            cache_dir=None,
+            temp_dir=str(tmp_path),
+        )
+    )
     preview_call_type = importlib.import_module(
         "cuda.tile_preview"
     ).PreviewForeignCall
@@ -73,7 +89,7 @@ def test_tilelib_call_only_stack_resolves_sum_across_dtypes_and_extents():
     result = _get_compile_result(
         mixed_sum_kernel._pyfunc,
         arguments,
-        default_tile_context,
+        tile_context,
         # Force bytecode generation and TileIR linking so this does not stop at
         # an in-memory PreviewForeignCall shape check.
         return_bytecode=True,
