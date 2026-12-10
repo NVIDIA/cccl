@@ -32,12 +32,6 @@ inline constexpr _IndexT __threads_per_block = 256;
 inline constexpr _IndexT __max_blocks        = 4096;
 inline constexpr _IndexT __max_smem_ranks    = 1024;
 
-template <::cuda::thread_scope _Scope>
-_CCCL_DEVICE_API _IndexT __atomic_add(_IndexT* __target, _IndexT __value) noexcept
-{
-  return ::cuda::atomic_ref<_IndexT, _Scope>{*__target}.fetch_add(__value, ::cuda::std::memory_order_relaxed);
-}
-
 [[nodiscard]] _CCCL_DEVICE_API _IndexT
 __find_dest_rank(_IndexT __dst, const _IndexT* __restrict__ __prefix, _IndexT __ranks, _IndexT __uniform_size) noexcept
 {
@@ -86,11 +80,11 @@ struct _Histogram
 
       if constexpr (_UseShared)
       {
-        __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
+        ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
       }
       else
       {
-        __atomic_add<::cuda::thread_scope_device>(&__counts[__dst_rank], 1);
+        ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__counts[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
       }
     }
 
@@ -103,7 +97,7 @@ struct _Histogram
 
         if (__count != 0)
         {
-          __atomic_add<::cuda::thread_scope_device>(&__counts[__r], __count);
+          ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__counts[__r]}.fetch_add(__count, ::cuda::std::memory_order_relaxed);
         }
       }
     }
@@ -141,7 +135,7 @@ struct _ScatterShared
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
 
-      __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
+      ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
     }
     __syncthreads();
 
@@ -151,7 +145,7 @@ struct _ScatterShared
 
       if (__c != 0)
       {
-        __smem[__r] = __atomic_add<::cuda::thread_scope_device>(&__cursors[__r], __c);
+        __smem[__r] = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__r]}.fetch_add(__c, ::cuda::std::memory_order_relaxed);
       }
     }
     __syncthreads();
@@ -161,7 +155,7 @@ struct _ScatterShared
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos      = __atomic_add<::cuda::thread_scope_block>(&__smem[__dst_rank], 1);
+      const _IndexT __pos      = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
 
       __send_buf[__pos] = __input[__i];
     }
@@ -190,7 +184,7 @@ struct _ScatterGlobal
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos      = __atomic_add<::cuda::thread_scope_device>(&__cursors[__dst_rank], 1);
+      const _IndexT __pos      = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
 
       __send_buf[__pos] = __input[__i];
     }
