@@ -668,6 +668,21 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(norm3d(q, T(3.0f), T(4.0f))), 5.0062460986251967));
     assert(approx_eq(static_cast<double>(norm3d(q, T(0x1p100f), T(0.0f))), 0x1p100));
   }
+  // exp, exp2 and exp10 renormalize a pair whose high limb is far from its value before they
+  // reduce it. Limbs that cancel: (2^25, 2 - 2^25) is 2. Limbs of like size: (-255 - 2^-16, 257)
+  // is 2 - 2^-16. Limbs in the wrong order: (2^-30, 1).
+  const T two_cancel(0x1p25f, 2.0f - 0x1p25f);
+  assert(same_limbs(exp(two_cancel), exp(T(2.0f))) && same_limbs(exp(-two_cancel), exp(T(-2.0f))));
+  assert(same_limbs(exp2(two_cancel), exp2(T(2.0f))) && same_limbs(exp10(two_cancel), exp10(T(2.0f))));
+  assert(approx_eq(static_cast<double>(exp(two_cancel)), 7.38905609893065));
+  assert(approx_eq(static_cast<double>(exp10(-two_cancel)), 0.01));
+  const T two_like(-0x1.fe0002p+7f, 257.0f);
+  const T two_like_normalized(0x1.ffffp+0f, 0.0f);
+  assert(same_limbs(exp(two_like), exp(two_like_normalized)));
+  assert(same_limbs(exp2(two_like), exp2(two_like_normalized)));
+  assert(same_limbs(exp10(two_like), exp10(two_like_normalized)));
+  assert(approx_eq(static_cast<double>(exp2(two_like)), 3.9999576938772576));
+  assert(same_limbs(exp2(T(0x1p-30f, 1.0f)), exp2(T(1.0f, 0x1p-30f))));
   assert(approx_eq(static_cast<double>(exp(T(0.0f, 3.0f))), 20.085536923187668));
   assert(approx_eq(static_cast<double>(exp10(T(1.0f, 0.5f))), 31.622776601683793));
   assert(approx_eq(static_cast<double>(cosh(T(0.0f, -50.0f))), 2.592352764293536e+21));
@@ -829,8 +844,22 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(same_limbs(asin(q), asin(r)) && same_limbs(acos(q), acos(r)) && same_limbs(atan(q), atan(r)));
     assert(same_limbs(log(q), log(r)) && same_limbs(log2(q), log2(r)) && same_limbs(log10(q), log10(r)));
     assert(same_limbs(log1p(q), log1p(r)) && same_limbs(expm1(q), expm1(r)));
+    assert(same_limbs(exp(q), exp(r)) && same_limbs(exp2(q), exp2(r)) && same_limbs(exp10(q), exp10(r)));
     assert(same_limbs(atan2(q, D(1.0)), atan2(r, D(1.0))) && same_limbs(atan2(D(1.0), q), atan2(D(1.0), r)));
   }
+  // exp, exp2 and exp10 of limbs that cancel ((2^54, 2 - 2^54) is 2), of limbs of like size
+  // ((-255 - 2^-45, 257) is 2 - 2^-45) and of limbs in the wrong order
+  const D dtwo_cancel(0x1p54, 2.0 - 0x1p54);
+  assert(same_limbs(exp(dtwo_cancel), exp(D(2.0))) && same_limbs(exp(-dtwo_cancel), exp(D(-2.0))));
+  assert(same_limbs(exp2(dtwo_cancel), exp2(D(2.0))) && same_limbs(exp10(dtwo_cancel), exp10(D(2.0))));
+  assert(approx_eq(static_cast<double>(exp(dtwo_cancel)), 7.38905609893065));
+  assert(approx_eq(static_cast<double>(exp10(-dtwo_cancel)), 0.01));
+  const D dtwo_like(-0x1.fe00000000001p+7, 257.0);
+  const D dtwo_like_normalized(0x1.fffffffffff8p+0, 0.0);
+  assert(same_limbs(exp(dtwo_like), exp(dtwo_like_normalized)));
+  assert(same_limbs(exp2(dtwo_like), exp2(dtwo_like_normalized)));
+  assert(same_limbs(exp10(dtwo_like), exp10(dtwo_like_normalized)));
+  assert(same_limbs(exp2(D(0x1p-30, 1.0)), exp2(D(1.0, 0x1p-30))));
   assert(approx_eq(static_cast<double>(expm1(D(0x1p-150, 0.25))), 0.2840254166877415));
   assert(approx_eq(static_cast<double>(log1p(D(-0x1p-100, 0x1p-9))), 0.0019512201303540276));
   assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));
