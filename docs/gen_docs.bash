@@ -6,11 +6,11 @@
 #   ./gen_docs.bash                    - Build documentation
 #   ./gen_docs.bash --allow-dep-install - Build, auto-install missing system deps
 #   ./gen_docs.bash clean              - Clean build directory
-#   ./gen_docs.bash clean --all        - Clean build directory and Doxygen build
+#   ./gen_docs.bash clean --all        - Clean build directory and Doxygen
 #
-# The script uses Doxygen 1.9.6 to ensure consistent documentation
-# generation: the release binary on Linux x86_64, a source build elsewhere.
-# It is stored in _build/doxygen-build/ and reused for subsequent runs.
+# The script downloads the Doxygen 1.9.6 release binary to ensure
+# consistent documentation generation. The binary is stored in
+# _build/doxygen-build/ and reused for subsequent runs.
 
 set -euo pipefail
 
@@ -32,22 +32,16 @@ cd "$SCRIPT_PATH"
 
 BUILDDIR="_build"
 DOXYGEN_BUILD_DIR="${SCRIPT_PATH}/_build/doxygen-build"
-DOXYGEN_SRC_DIR="${SCRIPT_PATH}/_build/doxygen-src"
 
 # Handle clean command (before dep checks — clean doesn't need deps)
 if [[ "$CLEAN" = true ]]; then
     echo "Cleaning build directory..."
     rm -rf "${BUILDDIR:?}"/*
     if [[ "$CLEAN_ALL" = true ]]; then
-        echo "Also removing Doxygen source and build directories..."
-        rm -rf "${DOXYGEN_SRC_DIR}" "${DOXYGEN_BUILD_DIR}"
+        echo "Also removing Doxygen..."
+        rm -rf "${DOXYGEN_BUILD_DIR}"
     fi
     exit 0
-fi
-
-DOXYGEN_RELEASE_URL=""
-if [[ "$OSTYPE" == "linux"* && "$(uname -m)" == "x86_64" ]]; then
-    DOXYGEN_RELEASE_URL="https://github.com/doxygen/doxygen/releases/download/Release_1_9_6/doxygen-1.9.6.linux.bin.tar.gz"
 fi
 
 # Check and optionally install system dependencies
@@ -55,10 +49,6 @@ check_system_deps() {
     local missing=()
     # Map of command -> package name
     local -A cmd_to_pkg=([git]=git)
-    if [[ -z "${DOXYGEN_RELEASE_URL}" ]]; then
-        # Tools for the Doxygen source build
-        cmd_to_pkg+=([cmake]=cmake [ninja]=ninja-build [flex]=flex [bison]=bison)
-    fi
 
     # python3-venv is a package, not a command — check by trying to create a venv
     if ! python3 -m venv --help &>/dev/null; then
@@ -101,7 +91,14 @@ check_system_deps
 declare -a SPHINXOPTS="(${SPHINXOPTS:---keep-going -W})"
 DOXYGEN_BIN="${DOXYGEN_BUILD_DIR}/bin/doxygen"
 
-# Use custom-built doxygen if available, otherwise fall back to system doxygen
+# The release binary is for Linux x86_64. Other platforms use the system doxygen.
+if [[ ! -f "${DOXYGEN_BIN}" && "$OSTYPE" == "linux"* && "$(uname -m)" == "x86_64" ]]; then
+    echo "Downloading Doxygen 1.9.6..."
+    mkdir -p "${DOXYGEN_BUILD_DIR}"
+    wget -qO- https://github.com/doxygen/doxygen/releases/download/Release_1_9_6/doxygen-1.9.6.linux.bin.tar.gz \
+        | tar -xz -C "${DOXYGEN_BUILD_DIR}" --strip-components=1 doxygen-1.9.6/bin/doxygen
+fi
+
 if [[ -f "${DOXYGEN_BIN}" ]]; then
     DOXYGEN="${DOXYGEN_BIN}"
 else
@@ -134,75 +131,6 @@ if [[ -z "$(find img -name '*.png')" ]]; then
         echo "${img}"
         cp cubimg/"${img}" img/"${img}"
     done
-fi
-
-# Function to build Doxygen 1.9.6
-build_doxygen() {
-    echo "Building Doxygen 1.9.6..."
-
-    # Clone Doxygen if not already cloned
-    if [[ ! -d "${DOXYGEN_SRC_DIR}" ]]; then
-        echo "Cloning Doxygen repository..."
-        git clone https://github.com/doxygen/doxygen.git "${DOXYGEN_SRC_DIR}"
-    fi
-
-    # Checkout Release_1_9_6
-    cd "${DOXYGEN_SRC_DIR}"
-    git fetch
-    git checkout Release_1_9_6
-
-    # Create build directory
-    mkdir -p "${DOXYGEN_BUILD_DIR}"
-    cd "${DOXYGEN_BUILD_DIR}"
-
-    # Configure based on platform
-    echo "Configuring Doxygen build..."
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        # macOS
-        echo "Detected macOS, configuring with LLVM paths..."
-        if ! command -v brew &> /dev/null; then
-            echo "Warning: Homebrew not found, building without libclang support"
-            cmake -GNinja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-                "${DOXYGEN_SRC_DIR}"
-        else
-            cmake -GNinja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-                -Duse_libclang=NO \
-                -DBISON_EXECUTABLE="$(brew --prefix bison)/bin/bison" \
-                "${DOXYGEN_SRC_DIR}"
-        fi
-    else
-        # Linux/Ubuntu
-        echo "Configuring for Linux/Ubuntu..."
-        cmake -GNinja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -Duse_libclang=NO \
-            "${DOXYGEN_SRC_DIR}"
-    fi
-
-    # Build Doxygen
-    echo "Building Doxygen (this may take a few minutes)..."
-    ninja
-
-    echo "Doxygen 1.9.6 built successfully at ${DOXYGEN_BIN}"
-    cd "${SCRIPT_PATH}"
-}
-
-# Get Doxygen 1.9.6 if it is not there yet
-if [[ ! -f "${DOXYGEN_BIN}" ]]; then
-    if [[ -n "${DOXYGEN_RELEASE_URL}" ]]; then
-        echo "Downloading Doxygen 1.9.6..."
-        mkdir -p "${DOXYGEN_BUILD_DIR}"
-        wget -qO- "${DOXYGEN_RELEASE_URL}" \
-            | tar -xz -C "${DOXYGEN_BUILD_DIR}" --strip-components=1 doxygen-1.9.6/bin/doxygen
-    else
-        echo "Custom Doxygen 1.9.6 not found, building it now..."
-        build_doxygen
-    fi
-    DOXYGEN="${DOXYGEN_BIN}"
-else
-    echo "Using Doxygen 1.9.6 from ${DOXYGEN_BIN}"
 fi
 
 # Check if documentation dependencies are installed
