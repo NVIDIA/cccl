@@ -41,7 +41,7 @@ __device__ void update_invoke_count()
 template <class Group>
 __device__ void check_and_reset_invoke_count(const Group& group)
 {
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
   __threadfence();
 
   REQUIRE(cuda::atomic_ref<cuda::std::size_t, cuda::thread_scope_device>{invoke_count} == 1);
@@ -52,7 +52,7 @@ __device__ void check_and_reset_invoke_count(const Group& group)
     cuda::atomic_ref<cuda::std::size_t, cuda::thread_scope_device>{invoke_count} = 0;
   }
   __threadfence();
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
 }
 
 template <class Group>

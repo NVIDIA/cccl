@@ -26,31 +26,13 @@ from tests.runtime_support import (
     parametrize_sweep,
     values_for,
 )
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
+)
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 _INTEGER_KEYS = (np.int32, np.uint32, np.int64, np.uint64)
-
-
-class _Readonly:
-    """Expose a payload snapshot that has no item-assignment method.
-
-    Extent, dtype, and alignment stay visible; the dtype may still be None.
-    The operation can copy this input, infer its dtype, and return a separate
-    result without writing to the input.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread = source.items_per_thread
-        self.dtype = source.dtype
-        self.alignment = source.alignment
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _keys(dtype, size):
@@ -179,7 +161,7 @@ def _run_sort(
     control_type=cutlass.Int64,
     scalar=False,
     striped=False,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     block=(8, 4, 2),
     blocks=2,
@@ -261,8 +243,11 @@ def _run_sort(
                 values[item] = payloads[
                     offset + thread * items_per_thread + item
                 ]
-        if cutlass.const_expr(readonly):
-            key_input, value_input = _Readonly(keys), _Readonly(values)
+        if cutlass.const_expr(rebuilt):
+            key_input, value_input = (
+                rebuilt_payload(keys),
+                rebuilt_payload(values),
+            )
         else:
             key_input, value_input = keys, values
         if cutlass.const_expr(sharing is None):
@@ -448,7 +433,7 @@ def _run_rank(
     prefix=False,
     prefix_inferred=False,
     scalar=False,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     block=(8, 4, 2),
     blocks=2,
@@ -510,8 +495,8 @@ def _run_rank(
             )
             for item in cutlass.range_constexpr(items_per_thread):
                 keys[item] = sources[offset + thread * items_per_thread + item]
-        if cutlass.const_expr(readonly):
-            input_keys = _Readonly(keys)
+        if cutlass.const_expr(rebuilt):
+            input_keys = rebuilt_payload(keys)
         else:
             input_keys = keys
         if cutlass.const_expr(scalar):
@@ -697,11 +682,11 @@ def test_nonzero_begin_with_default_end(dtype):
 
 
 @pytest.mark.parametrize("pairs", (False, True))
-def test_readonly_inferred_sort_composes(pairs):
+def test_rebuilt_inferred_sort_composes(pairs):
     _run_sort(
         dtype=np.int64,
         pairs=pairs,
-        readonly=True,
+        rebuilt=True,
         inferred=True,
         chain=True,
     )
@@ -776,8 +761,8 @@ def test_prefix_ascending_bin_ownership(bits, block, descending):
     )
 
 
-def test_readonly_inferred_rank_composes():
-    _run_rank(dtype=np.uint64, readonly=True, inferred=True, chain=True)
+def test_rebuilt_inferred_rank_composes():
+    _run_rank(dtype=np.uint64, rebuilt=True, inferred=True, chain=True)
 
 
 @pytest.mark.parametrize("descending", (False, True))

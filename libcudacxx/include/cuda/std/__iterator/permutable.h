@@ -38,13 +38,10 @@ concept permutable = forward_iterator<_Iterator> && indirectly_movable_storable<
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _Iterator>
-_CCCL_CONCEPT_FRAGMENT(__permutable_,
-                       requires()(requires(forward_iterator<_Iterator>),
-                                  requires(indirectly_movable_storable<_Iterator, _Iterator>),
-                                  requires(indirectly_swappable<_Iterator, _Iterator>)));
-
-template <class _Iterator>
-_CCCL_CONCEPT permutable = _CCCL_FRAGMENT(__permutable_, _Iterator);
+_CCCL_CONCEPT permutable = _CCCL_REQUIRES_EXPR((_Iterator))(
+  requires(forward_iterator<_Iterator>),
+  requires(indirectly_movable_storable<_Iterator, _Iterator>),
+  requires(indirectly_swappable<_Iterator, _Iterator>));
 
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 

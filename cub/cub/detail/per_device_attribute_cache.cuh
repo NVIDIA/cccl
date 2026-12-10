@@ -30,7 +30,7 @@
 #  include <atomic> // saves 146ms compile-time over <cuda/std/atomic> (CCCL 3.1)
 #endif // _CCCL_HOSTED()
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -167,4 +167,4 @@ _CCCL_HOST_API inline PerDeviceAttributeCache& GetPerDeviceAttributeCache()
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

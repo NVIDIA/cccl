@@ -144,6 +144,8 @@ fi
 if $TRACE_COMPILES; then
     # Replaces sccache, which does not cache a compile that writes a trace.
     export CMAKE_CUDA_COMPILER_LAUNCHER="$PWD/util/trace_nvcc.sh"
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dadditional_features=device-time-trace"
 fi
 
 # Default to pedantic mode in CI

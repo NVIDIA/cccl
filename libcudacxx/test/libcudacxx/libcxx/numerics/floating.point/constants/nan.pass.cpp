@@ -55,9 +55,9 @@ TEST_FUNC void test_fp_nan()
   }
 
   // NVRTC doesn't implement __builtin_nan, so we fallback to __builtin_bit_cast which is available since 12.3
-#if !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#if !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
   static_assert(((void) cuda::std::__fp_nan<T>(), true));
-#endif // !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
 }
 
 template <class T, cuda::std::enable_if_t<!cuda::std::__fp_has_nan_v<cuda::std::__fp_format_of_v<T>>, int> = 0>

@@ -60,12 +60,13 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::is_integra
       && _CCCL_IS_CONSTANT_P(__b) && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
   {
     const auto __mask = static_cast<_UProm>(__b) - 1;
-    _CCCL_ASSERT(static_cast<_UProm>(__a) <= static_cast<_UProm>(::cuda::std::numeric_limits<_Common>::max()) - __mask,
-                 "cuda::round_up: result overflow");
+    _CCCL_ASSERT(
+      static_cast<_UProm>(__a) <= static_cast<_UProm>((::cuda::std::numeric_limits<_Common>::max)()) - __mask,
+      "cuda::round_up: result overflow");
     return static_cast<_Common>((static_cast<_UProm>(__a) + __mask) & ~__mask);
   }
   const auto __c = ::cuda::ceil_div(static_cast<_Prom>(__a), static_cast<_Prom>(__b));
-  _CCCL_ASSERT(static_cast<_Common>(__c) <= ::cuda::std::numeric_limits<_Common>::max() / static_cast<_Common>(__b),
+  _CCCL_ASSERT(static_cast<_Common>(__c) <= (::cuda::std::numeric_limits<_Common>::max)() / static_cast<_Common>(__b),
                "cuda::round_up: result overflow");
   return static_cast<_Common>(static_cast<_Prom>(__c) * static_cast<_Prom>(__b));
 }

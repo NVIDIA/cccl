@@ -212,7 +212,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::min(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::min) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }
@@ -224,7 +224,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::max(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::max) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }
