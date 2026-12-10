@@ -171,16 +171,14 @@ unrolled_copy_impl(RandomAccessIterator src, T* dst, ::cuda::std::integer_sequen
 
 //! Deprecated [Since 3.7]
 template <int Count, CacheLoadModifier MODIFIER, typename T>
-CCCL_DEPRECATED_BECAUSE("Call cub::ThreadLoad for each element instead") _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-UnrolledThreadLoad(T const* src, T* dst)
+CCCL_DEPRECATED _CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledThreadLoad(T const* src, T* dst)
 {
   _CUB::detail::unrolled_thread_load_impl<MODIFIER>(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
 }
 
 //! Deprecated [Since 3.7]
 template <int Count, typename RandomAccessIterator, typename T>
-CCCL_DEPRECATED_BECAUSE("Use cuda::std::copy_n instead") _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-UnrolledCopy(RandomAccessIterator src, T* dst)
+CCCL_DEPRECATED _CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledCopy(RandomAccessIterator src, T* dst)
 {
   _CUB::detail::unrolled_copy_impl(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
 }
