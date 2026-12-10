@@ -724,6 +724,16 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   D frd = frexp(D(0.0, -0x1p-600), &n);
   assert(frd.hi() == -0.5 && frd.lo() == 0.0 && n == -599);
   assert(ilogb(w) == -2 && logb(-w).hi() == -2.0);
+  // fp64mp2_low cbrt and rcbrt read their argument as the norms do: a zero high limb of either sign
+  // over a low limb of either sign, and a high limb far below the low one
+  assert(approx_eq(static_cast<double>(cbrt(w)), 0.62996052494743658));
+  assert(approx_eq(static_cast<double>(rcbrt(-w)), -1.5874010519681994));
+  assert(approx_eq(static_cast<double>(cbrt(D(-0.0, 0.25))), 0.62996052494743658));
+  assert(approx_eq(static_cast<double>(rcbrt(D(0x1p-600, 0.25))), 1.5874010519681994));
+  D cr = cbrt(D(0.0, -0x1p-600));
+  assert(cr.hi() == -0x1p-200 && cr.lo() == 0.0);
+  cr = rcbrt(D(0.0, 0x1p-600));
+  assert(cr.hi() == 0x1p200 && cr.lo() == 0.0);
   // fp64mp2_low hypot, rhypot and the norms, also next to an operand whose high limb is far below it
   assert(approx_eq(static_cast<double>(hypot(w, D(0.0))), 0.25));
   assert(approx_eq(static_cast<double>(hypot(w, D(0x1p-600))), 0.25));

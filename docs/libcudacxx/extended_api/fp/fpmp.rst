@@ -521,8 +521,9 @@ carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
-double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms
-and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with ``double`` limbs,
+double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms,
+cube roots and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with
+``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube exactly),
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
 backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
@@ -548,8 +549,8 @@ default, whether one is active is decided per compilation pass:
      - double-double
      - double-double
 
-   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``,
-       ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``cbrt``,
+       ``rcbrt``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
      - float-float
      - double-double
      - double-double
