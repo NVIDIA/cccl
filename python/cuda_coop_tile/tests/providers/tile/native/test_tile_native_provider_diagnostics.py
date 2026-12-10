@@ -202,16 +202,21 @@ def test_native_provider_merge_sort_rejects_non_power_of_two_workers(
 
 
 @pytest.mark.parametrize(
-    "resolved_scope,cta_warps,accepted",
+    "extent,discovery_warps,resolved_scope,cta_warps,accepted",
     [
-        (2, -1, True),
-        (2, 4, True),
-        (2, 33, False),
-        (TILEIR_EXEC_SCOPE_CTA, 1, False),
+        (32, 4, 2, -1, True),
+        (32, 4, 2, 4, True),
+        (32, 4, 2, 33, False),
+        (32, 4, TILEIR_EXEC_SCOPE_CTA, 1, False),
+        (64, 4, 2, 4, True),
+        (128, 3, 2, 3, True),
+        (128, 8, 2, 8, True),
+        (64, 2, TILEIR_EXEC_SCOPE_CTA, 2, True),
+        (128, 4, TILEIR_EXEC_SCOPE_CTA, 4, True),
     ],
 )
-def test_native_provider_merge_sort_requires_warp_scope(
-    monkeypatch, resolved_scope, cta_warps, accepted
+def test_native_provider_merge_sort_validates_selected_scope(
+    monkeypatch, extent, discovery_warps, resolved_scope, cta_warps, accepted
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     instance = _create_provider(lib)
@@ -219,9 +224,10 @@ def test_native_provider_merge_sort_requires_warp_scope(
         callsite, discovery_keepalive = _merge_sort_callsite(
             "keys", 1, "i32", None, False, False
         )
-        discovery_keepalive[0][0].value = 32
-        callsite.const_arguments[0].int_val = 32
+        discovery_keepalive[0][0].value = extent
+        callsite.const_arguments[0].int_val = extent
         request, request_keepalive = _provide_request(callsite)
+        request.compilation_context.num_warps_per_cta = discovery_warps
         catalog = _provide_impls(instance, request)
         (symbol,) = re.findall(
             rb"cuda_coop_tile_merge_sort_keys_impl__lpv4_[0-9a-f]+__scratch_\d+x\d+",
@@ -231,8 +237,8 @@ def test_native_provider_merge_sort_requires_warp_scope(
         call, keepalive = _resolved_merge_sort_call(
             "keys", 1, "i32", None, False, False, impl_symbol=symbol.decode()
         )
-        keepalive[0][0].value = 32
-        call.const_arguments[0].int_val = 32
+        keepalive[0][0].value = extent
+        call.const_arguments[0].int_val = extent
         # Warp scope constrains participants, not the surrounding physical CTA.
         call.impl.contents.execution_context_constraints.scope = resolved_scope
         call.impl.contents.execution_context_constraints.num_warps_per_cta = -1

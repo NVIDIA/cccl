@@ -77,8 +77,9 @@ The thread counts a call accepts depend on its family:
      - The tile length
 
 A merge sort of 32 keys and a radix rank of 32 or 64 keys accept any
-thread count. A TopK of 32 keys also accepts any thread count when the CUB
-headers include warp bitonic TopK.
+thread count. A keys-only merge sort of 64 or 128 keys also accepts any
+thread count with the CUB warp shuffle sort header. A TopK of 32 keys
+accepts any thread count with the CUB warp bitonic TopK header.
 
 When the kernel's count does not fit one of its calls, the kernel does not
 compile. In Python ``ct.launch`` raises ``CompilerExecutionError``, and in
