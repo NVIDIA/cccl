@@ -1,20 +1,34 @@
-name: Build Windows ARM64 Python wheel
+name: Build and Test Windows ARM64 Python Wheels
 
 on:
-  workflow_dispatch:
+  pull_request:
+  workflow_call:
+    inputs:
+      gpu-runner:
+        description: Label of a Windows ARM64 runner with an NVIDIA GPU and CUDA driver
+        type: string
 
 permissions:
   contents: read
 
+env:
+  CUDA_VERSION: '13.5.0'
+
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
   build-wheel:
+    # Upstream PRs run this workflow through the copy-pr-bot CI entry point.
+    if: github.event_name != 'pull_request' || github.event.repository.fork
+    name: Build and smoke-test (Python ${{ matrix.python-version }})
     runs-on: windows-11-arm
     timeout-minutes: 90
-    defaults:
-      run:
-        shell: pwsh
-    env:
-      CUDA_PATH: 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5'
+    strategy:
+      fail-fast: false
+      matrix: &python-matrix
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t']
 
     steps:
       - name: Checkout
@@ -26,111 +40,59 @@ jobs:
       - name: Set up native Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python-version }}
           architecture: arm64
 
-      - name: Install CUDA Toolkit 13.5
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $installerName = 'cuda_13.5.0_windows_arm64.exe'
-          $installer = Join-Path $env:RUNNER_TEMP $installerName
-          $url = "https://developer.download.nvidia.com/compute/cuda/13.5.0/local_installers/$installerName"
-          curl.exe --fail --location --retry 5 --silent --show-error --output $installer $url
-          $signature = Get-AuthenticodeSignature -FilePath $installer
-          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'NVIDIA') {
-              throw "CUDA installer signature verification failed: $($signature.StatusMessage)"
-          }
+      - name: Set up CUDA Toolkit ${{ env.CUDA_VERSION }}
+        run: ./ci/windows/install_cuda_win_arm64.ps1 -CudaVersion $env:CUDA_VERSION
 
-          $components = @(
-              'nvcc_13.5', 'crt_13.5', 'cudart_13.5', 'nvvm_13.5',
-              'nvrtc_13.5', 'nvrtc_dev_13.5', 'nvjitlink_13.5', 'cccl_13.5'
-          )
-          $installerProcess = Start-Process -FilePath $installer -ArgumentList (@('-s', '-n') + $components) -Wait -PassThru
-          if ($installerProcess.ExitCode -notin @(0, 3010)) { # codespell:ignore notin
-              throw "CUDA installer exited with code $($installerProcess.ExitCode)"
-          }
+      - name: Build and repair the wheel
+        run: ./ci/windows/build_cuda_cccl_wheel_win_arm64.ps1
 
-          $cudaBin = Join-Path $env:CUDA_PATH 'bin'
-          & (Join-Path $cudaBin 'nvcc.exe') --version
-          $cudaBin >> $env:GITHUB_PATH
-          Remove-Item -LiteralPath $installer
-
-      - name: Build and repair the Windows ARM64 wheel
-        working-directory: python/cuda_cccl
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          python -c "import sysconfig; assert sysconfig.get_platform() == 'win-arm64', sysconfig.get_platform()"
-
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
-          if (-not $vsPath) {
-              throw 'Visual Studio with the ARM64 C++ toolchain was not found'
-          }
-          Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
-          Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments '-arch=arm64 -host_arch=arm64'
-          if ($env:VSCMD_ARG_TGT_ARCH -ne 'arm64' -or $env:VSCMD_ARG_HOST_ARCH -ne 'arm64') {
-              throw 'Expected the native ARM64 MSVC toolchain'
-          }
-
-          $env:CMAKE_GENERATOR = 'Ninja'
-          $cudaRoot = $env:CUDA_PATH.Replace('\', '/')
-          $unrepaired = Join-Path $env:RUNNER_TEMP 'cuda-cccl-unrepaired'
-          $wheelhouse = Join-Path $env:GITHUB_WORKSPACE 'wheelhouse'
-          python -m pip wheel --no-deps --wheel-dir $unrepaired --verbose `
-              --config-settings 'cmake.define.CMAKE_C_COMPILER=cl.exe' `
-              --config-settings 'cmake.define.CMAKE_CXX_COMPILER=cl.exe' `
-              --config-settings "cmake.define.CMAKE_CUDA_COMPILER=$cudaRoot/bin/nvcc.exe" `
-              --config-settings "cmake.define.CUDAToolkit_ROOT=$cudaRoot" .
-
-          $wheels = @(Get-ChildItem $unrepaired -Filter 'cuda_cccl-*-cp314-cp314-win_arm64.whl' -File)
-          if ($wheels.Count -ne 1) {
-              throw "Expected one CPython 3.14 Windows ARM64 wheel, found $($wheels.Count)"
-          }
-          # Match the regular Windows wheel's CUDA DLL exclusions. The toolkit
-          # supplies those DLLs and the wheel already contains CCCL's own DLLs.
-          $exclude = 'cccl.c.parallel*.dll;libnvcc.dll;nvrtc64_*.dll;nvrtc-builtins64_*.dll;nvJitLink_*.dll;nvfatbin*.dll;cudart64_*.dll;nvcuda.dll;dbghelp.dll'
-          python -m pip install 'delvewheel>=1.13.1'
-          python -m delvewheel repair $wheels[0].FullName -w $wheelhouse --analyze-existing `
-              --namespace-pkg cuda --exclude $exclude --add-path (Join-Path $env:SystemRoot 'System32')
-
-      - name: Install the wheel and smoke-test cuda.compute
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $wheels = @(Get-ChildItem wheelhouse -Filter 'cuda_cccl-*-cp314-cp314-win_arm64.whl' -File)
-          if ($wheels.Count -ne 1) {
-              throw "Expected one repaired Windows ARM64 wheel, found $($wheels.Count)"
-          }
-          $wheel = $wheels[0].FullName
-          @'
-          import struct
-          import sys
-          import zipfile
-
-          with zipfile.ZipFile(sys.argv[1]) as wheel:
-              binaries = [
-                  path for path in wheel.namelist()
-                  if path.startswith("cuda/compute/cu13/") and path.endswith((".pyd", ".dll"))
-              ]
-              assert any(path.endswith(".pyd") for path in binaries), "Missing Cython extension"
-              assert any(path.endswith(".dll") for path in binaries), "Missing CCCL DLL"
-              for path in binaries:
-                  with wheel.open(path) as binary:
-                      header = binary.read(64)
-                      assert header[:2] == b"MZ", path
-                      binary.seek(struct.unpack_from("<I", header, 0x3C)[0])
-                      assert binary.read(6) == b"PE\0\0\x64\xaa", f"{path} is not ARM64"
-          '@ | python - $wheel
-          $venv = Join-Path $env:RUNNER_TEMP 'cuda-cccl-smoke'
-          python -m venv $venv
-          $smokePython = Join-Path $venv 'Scripts\python.exe'
-          & $smokePython -m pip install "${wheel}[minimal-sysctk13]"
-          & $smokePython -m pip check
-          # The hosted runner has no GPU. Check the installed package import.
-          & $smokePython -I -c "import cuda.compute; print(cuda.compute.__file__); print('CUDA bindings available:', cuda.compute._BINDINGS_AVAILABLE)"
+      - name: Smoke-test the installed wheel
+        run: ./ci/windows/test_cuda_cccl_wheel_win_arm64.ps1
 
       - name: Upload the smoke-tested wheel
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: cuda-cccl-windows-arm64-py3.14
+          name: cuda-cccl-windows-arm64-py${{ matrix.python-version }}
           path: wheelhouse/*.whl
           if-no-files-found: error
+
+  test-wheel:
+    # Only vetted PR commits in NVIDIA repositories may use the GPU runner.
+    if: >-
+      ${{
+        inputs.gpu-runner != '' &&
+        github.event_name == 'push' &&
+        startsWith(github.ref, 'refs/heads/pull-request/') &&
+        !github.event.repository.fork &&
+        contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner)
+      }}
+    name: Test on GPU (Python ${{ matrix.python-version }})
+    needs: build-wheel
+    runs-on: ${{ inputs.gpu-runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: *python-matrix
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up CUDA Toolkit ${{ env.CUDA_VERSION }}
+        run: ./ci/windows/install_cuda_win_arm64.ps1 -CudaVersion $env:CUDA_VERSION
+
+      - name: Download the matching wheel
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: cuda-cccl-windows-arm64-py${{ matrix.python-version }}
+          path: wheelhouse
+
+      - name: Test the installed wheel on GPU
+        env:
+          PY_VERSION: ${{ matrix.python-version }}
+        run: ./ci/windows/test_cuda_cccl_wheel_win_arm64.ps1 -Gpu -PyVersion $env:PY_VERSION

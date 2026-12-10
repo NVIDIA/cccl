@@ -267,6 +267,21 @@ jobs:
     with:
       job-array: ${{ toJSON(fromJSON(needs.build-workflow.outputs.workflow)['windows_standalone']['jobs'][matrix.name]) }}
 
+  windows-arm64-python-wheels:
+    name: Windows ARM64 Python wheels
+    needs: build-workflow
+    if: >-
+      ${{
+        needs.build-workflow.outputs.matrix_enabled == 'true' &&
+        !github.event.repository.fork &&
+        contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner)
+      }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-python-wheel-win-arm64.yml
+    with:
+      gpu-runner: ${{ vars.WINDOWS_ARM64_GPU_RUNNER }}
+
   verify-devcontainers:
     name: Verify Dev Containers
     needs: build-workflow
@@ -653,6 +668,7 @@ jobs:
       - dispatch-groups-windows-two-stage
       - dispatch-groups-linux-standalone
       - dispatch-groups-windows-standalone
+      - windows-arm64-python-wheels
       - verify-devcontainers
       - docs-build
       - test-cpu-import
@@ -683,6 +699,7 @@ jobs:
           check_result "verify-devcontainers" "success" "${{needs.verify-devcontainers.result}}"
           check_result "docs-build"           "success" "${{needs.docs-build.result}}"
           check_result "test-cpu-import"      "success" "${{needs.test-cpu-import.result}}"
+          check_result "windows-arm64-python-wheels" "success|skipped" "${{needs.windows-arm64-python-wheels.result}}"
 
           # A dispatch group with no jobs is skipped.
           check_result "dispatch-groups-linux-two-stage"    "success|skipped" "${{needs.dispatch-groups-linux-two-stage.result}}"
