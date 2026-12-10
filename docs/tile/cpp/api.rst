@@ -824,18 +824,13 @@ equal tiles. The third counts two tiles in 128 bins and adds the results:
 
    **input** is a one-dimensional tile of ``N`` samples of type
    ``unsigned char``. Every position is a sample, and no argument leaves
-   positions out. Each sample must be less than ``Bins``.
+   positions out.
 
    **Bins** is the first template argument: 32, 64, 128 or 256.
 
-   The result is a new tile of ``Bins`` counts of type ``int``. When every
-   sample is less than ``Bins``, every position is defined: a value that no
-   sample holds has a count of 0, and the counts add up to ``N``. ``input``
-   keeps its values.
-
-   With 256 bins every sample has a bin. With fewer, a sample of ``Bins``
-   or more has no bin. Nothing checks the samples, and a kernel that passes
-   such a sample has undefined behavior.
+   The result is a new tile of ``Bins`` counts of type ``int``. The counts
+   add up to the number of samples below ``Bins``. A bin with no matching
+   sample holds 0. ``input`` keeps its values.
 
    Each call starts from zero and counts one tile. To count several tiles
    together, add their results, as the last line above does. In a partly

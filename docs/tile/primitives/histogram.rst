@@ -85,10 +85,8 @@ Position ``b`` holds the number of samples equal to ``b``, as a 32-bit
 integer. Every position is defined, and a value that no sample holds has a
 count of 0. The input keeps its values.
 
-Every sample is an unsigned byte and must be less than the number of bins.
-With 256 bins every byte has a bin. With 32, 64 or 128 bins a sample can be
-too large for any bin. Nothing checks the samples, and a kernel that counts
-such a sample has undefined behavior.
+Every sample is an unsigned byte. With 256 bins every byte has a bin.
+With 32, 64 or 128 bins, only samples below the bin count contribute.
 
 Other counts
 ------------

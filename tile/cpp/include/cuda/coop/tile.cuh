@@ -1270,7 +1270,7 @@ _CCCL_COOP_TILE_REDUCE_OVERLOAD(::cuda::std::bit_xor, "bit_xor", true)
  * @brief Count unsigned-byte samples into an `int` Tile of extent `Bins`.
  *
  * `N` must be a positive multiple of 32.
- * `T` must be `unsigned char` and each sample must be less than `Bins`. `Bins` is 32, 64, 128, or
+ * `T` must be `unsigned char`. Only samples below `Bins` contribute to the result. `Bins` is 32, 64, 128, or
  * 256, as required by the CUDA Tile shape rules. The selected worker count must divide both
  * `N` and `Bins`. Counts start at zero for each call.
  */
