@@ -119,10 +119,13 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     return;
   }
 
+  const _IndexT __meta_primary_offset = 0;
+  const _IndexT __meta_recv_offset    = __ranks;
+  const _IndexT __meta_prefix_offset  = 2 * __ranks;
+  const _IndexT __meta_total_size     = 3 * __ranks + 1;
+
   struct _RankState
   {
-    // Packed metadata scratch: [0, ranks) = sizes / counts / cursors, [ranks, 2*ranks) = recv_counts,
-    // [2*ranks, 3*ranks+1) = prefix.
     _BufferFor<_Resource, _IndexT> __meta_buf;
     _BufferFor<_Resource, _Tp> __send_buf;
     _BufferFor<_Resource, _Tp> __recv_buf;
@@ -153,7 +156,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     const auto& __buffer_env = __sanitize_buffer_env(__env);
 
     __states.push_back(_RankState{
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, 3 * __ranks + 1, ::cuda::no_init, __buffer_env},
+      _BufferFor<_Resource, _IndexT>{__stream, __resource, __meta_total_size, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
       ::std::vector<::cuda::std::size_t>(__ranks),
@@ -226,7 +229,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   {
     const auto __stream  = __st.__meta_buf.stream();
     auto* __counts_ptr   = __st.__meta_buf.data();
-    auto* __prefix_ptr   = __st.__meta_buf.data() + 2 * __ranks;
+    auto* __prefix_ptr   = __st.__meta_buf.data() + __meta_prefix_offset;
 
     ::cuda::fill_bytes(__stream, ::cuda::std::span<_IndexT>{__counts_ptr, __ranks}, 0);
     if (!__is_uniform)
@@ -279,7 +282,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_to_all(
-        __guard, __st.__meta_buf.data(), __st.__meta_buf.data() + __ranks, 1, __st.__meta_buf.stream());
+        __guard, __st.__meta_buf.data(), __st.__meta_buf.data() + __meta_recv_offset, 1, __st.__meta_buf.stream());
     }
   }
 
@@ -298,7 +301,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     __recv.resize(__ranks);
     ::cuda::copy_bytes(__stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data(), __ranks}, ::cuda::std::span{__send}, __config);
     ::cuda::copy_bytes(
-      __stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data() + __ranks, __ranks}, ::cuda::std::span{__recv}, __config);
+      __stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data() + __meta_recv_offset, __ranks}, ::cuda::std::span{__recv}, __config);
   }
   for (auto& __st : __states)
   {
@@ -360,10 +363,10 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __bijection,
             __prefix[__comm.rank()],
             __st.__local_count,
-            __st.__meta_buf.data() + 2 * __ranks,
+            __st.__meta_buf.data() + __meta_prefix_offset,
             __ranks,
             __uniform_size,
-            __st.__meta_buf.data(),
+            __st.__meta_buf.data() + __meta_primary_offset,
             __st.__send_buf.data()});
       }
       else
@@ -378,10 +381,10 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __bijection,
             __prefix[__comm.rank()],
             __st.__local_count,
-            __st.__meta_buf.data() + 2 * __ranks,
+            __st.__meta_buf.data() + __meta_prefix_offset,
             __ranks,
             __uniform_size,
-            __st.__meta_buf.data(),
+            __st.__meta_buf.data() + __meta_primary_offset,
             __st.__send_buf.data()});
       }
     }
