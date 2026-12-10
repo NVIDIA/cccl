@@ -455,17 +455,19 @@ def test_histogram_composite(algorithm, dtype, seed, bins, manual_sync):
 
 
 @pytest.mark.parametrize(
-    "sharing,same_storage,rebuild_view",
+    "sharing,same_storage,view",
     [
-        ("shared", True, False),
-        ("shared", True, True),
-        ("exclusive", True, False),
-        ("shared", False, False),
+        ("shared", True, "direct"),
+        ("shared", True, "rebuilt"),
+        ("shared", True, "offset"),
+        ("shared", True, "slice"),
+        ("exclusive", True, "direct"),
+        ("shared", False, "direct"),
+        ("shared", False, "offset"),
+        ("shared", False, "slice"),
     ],
 )
-def test_histogram_composite_reserved_counters(
-    sharing, same_storage, rebuild_view
-):
+def test_histogram_composite_reserved_counters(sharing, same_storage, view):
     """Keep reserved counters live while sort uses its scratch region."""
     bins = 70
     threads = 64
@@ -475,11 +477,23 @@ def test_histogram_composite_reserved_counters(
         block = coop.this_block()
         tid = block.rank()
         storage = coop.TempStorage(sharing=sharing, auto_sync=False)
-        counters = storage.reserve(bins, cutlass.Int32)
-        if cutlass.const_expr(rebuild_view):
+        if cutlass.const_expr(view == "offset"):
+            reserved = storage.reserve(bins + 16, cutlass.Int32)
             counters = cute.make_tensor(
-                counters.iterator, cute.make_layout(bins)
+                reserved.iterator + 16, cute.make_layout(bins)
             )
+        elif cutlass.const_expr(view == "slice"):
+            reserved = storage.reserve(2 * bins, cutlass.Int32)
+            table = cute.make_tensor(
+                reserved.iterator, cute.make_layout((bins, 2))
+            )
+            counters = table[None, 1]
+        else:
+            counters = storage.reserve(bins, cutlass.Int32)
+            if cutlass.const_expr(view == "rebuilt"):
+                counters = cute.make_tensor(
+                    counters.iterator, cute.make_layout(bins)
+                )
         coop.histogram_init(block, counters)
         if cutlass.const_expr(same_storage):
             scratch = storage

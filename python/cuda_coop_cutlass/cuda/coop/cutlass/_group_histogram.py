@@ -316,7 +316,11 @@ def histogram_composite(
         sort scratch from the same :class:`TempStorage`, use
         ``sharing="exclusive"`` so each gets its own slice. With the
         default ``sharing="shared"``, reserve counters from a different
-        object or use CuTe's ``SmemAllocator``.
+        object or use CuTe's ``SmemAllocator``. This rule also applies to
+        slices and other views of a reservation. The compiler rejects views
+        it can trace to the shared scratch descriptor. For a pointer
+        selected or computed at runtime, the caller must ensure every
+        possible counter region is separate from scratch.
     algorithm : {"atomic", "sort"}, optional
         The counting algorithm. The default is ``"atomic"``.
     temp_storage : TempStorage, optional

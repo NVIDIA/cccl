@@ -21,30 +21,62 @@ def _check_sort_scratch(pointer, temp_storage):
 
     from .._compiler._state import active_bundle_session
 
-    # Follow the base address through the CuTe operations used by reserve(),
-    # recast_tensor() and make_tensor(). A layout or offset is not an owner.
+    reservations = [
+        event.smem_addr_placeholder
+        for event in active_bundle_session().deferred_temp_storage_event_list()
+        if event.temp_storage is temp_storage._identity_owner
+        and event.reservation_layout is not None
+    ]
+    if not reservations:
+        return
+
+    # In these CuTe operations operand zero supplies the underlying storage.
+    # The remaining operands describe layouts, coordinates or offsets.
     value = pointer.value
-    while getattr(value.owner, "name", None) in (
-        "cute.get_iter",
-        "cute.make_view",
-        "cute.recast_iter",
-        "cute.inttoptr",
-        "cute.assume",
-        "arith.extsi",
-        "arith.extui",
-    ):
-        value = extract_mlir_values(value.owner.operands[0])[0]
-    for event in active_bundle_session().deferred_temp_storage_event_list():
-        if (
-            event.temp_storage is temp_storage._identity_owner
-            and event.reservation_layout is not None
-            and ir.Value.__eq__(value, event.smem_addr_placeholder)
+    while True:
+        owner = value.owner
+        name = getattr(owner, "name", None)
+        if name in ("arith.addi", "arith.subi", "arith.andi"):
+            # Pointer.align adjusts the integer address with constant offsets
+            # and a mask. Stop if a second runtime value enters the address.
+            if (
+                getattr(owner.operands[1].owner, "name", None)
+                != "arith.constant"
+            ):
+                break
+        elif name not in (
+            "cute.add_offset",
+            "cute.coalesce",
+            "cute.composition",
+            "cute.dice",
+            "cute.filter",
+            "cute.filter_zeros",
+            "cute.flat_divide",
+            "cute.get_iter",
+            "cute.group_modes",
+            "cute.local_partition",
+            "cute.local_tile",
+            "cute.logical_divide",
+            "cute.make_view",
+            "cute.recast_iter",
+            "cute.slice",
+            "cute.tiled_divide",
+            "cute.zipped_divide",
+            "cute.inttoptr",
+            "cute.ptrtoint",
+            "cute.assume",
+            "arith.extsi",
+            "arith.extui",
+            "arith.trunci",
         ):
-            raise ValueError(
-                "histogram_composite counters and sort scratch overlap. "
-                'Use TempStorage(sharing="exclusive") or reserve the '
-                "counters from a separate TempStorage."
-            )
+            break
+        value = extract_mlir_values(owner.operands[0])[0]
+    if any(ir.Value.__eq__(value, address) for address in reservations):
+        raise ValueError(
+            "histogram_composite counters and sort scratch use the same "
+            'shared TempStorage. Use TempStorage(sharing="exclusive") or '
+            "reserve the counters from a separate TempStorage."
+        )
 
 
 def counter_extent(counters, temp_storage=None):
