@@ -121,11 +121,9 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   struct _RankState
   {
-    _BufferFor<_Resource, _IndexT> __sizes_buf;
-    _BufferFor<_Resource, _IndexT> __prefix_buf;
-    _BufferFor<_Resource, _IndexT> __counts_buf;
-    _BufferFor<_Resource, _IndexT> __cursors_buf;
-    _BufferFor<_Resource, _IndexT> __recv_counts_buf;
+    // Packed metadata scratch: [0, ranks) = sizes / counts / cursors, [ranks, 2*ranks) = recv_counts,
+    // [2*ranks, 3*ranks+1) = prefix.
+    _BufferFor<_Resource, _IndexT> __meta_buf;
     _BufferFor<_Resource, _Tp> __send_buf;
     _BufferFor<_Resource, _Tp> __recv_buf;
     ::std::vector<::cuda::std::size_t> __send_counts;
@@ -155,11 +153,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     const auto& __buffer_env = __sanitize_buffer_env(__env);
 
     __states.push_back(_RankState{
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, __ranks, ::cuda::no_init, __buffer_env},
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, __ranks + 1, ::cuda::no_init, __buffer_env},
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, __ranks, ::cuda::no_init, __buffer_env},
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, __ranks, ::cuda::no_init, __buffer_env},
-      _BufferFor<_Resource, _IndexT>{__stream, __resource, __ranks, ::cuda::no_init, __buffer_env},
+      _BufferFor<_Resource, _IndexT>{__stream, __resource, 3 * __ranks + 1, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
       ::std::vector<::cuda::std::size_t>(__ranks),
@@ -173,7 +167,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     ::cuda::copy_bytes(
       __stream,
       ::cuda::std::span<const _IndexT>{&__local_n, 1},
-      ::cuda::std::span<_IndexT>{__st.__sizes_buf.data() + __comm.rank(), 1},
+      ::cuda::std::span<_IndexT>{__st.__meta_buf.data() + __comm.rank(), 1},
       ::cuda::copy_configuration{
         ::cuda::host_memory_location, __stream.device(), ::cuda::source_access_order::during_api_call});
   }
@@ -184,25 +178,21 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
       __comm.all_gather(
-        __guard, __st.__sizes_buf.data() + __comm.rank(), __st.__sizes_buf.data(), 1, __st.__sizes_buf.stream());
+        __guard, __st.__meta_buf.data() + __comm.rank(), __st.__meta_buf.data(), 1, __st.__meta_buf.stream());
     }
   }
 
   ::std::vector<_IndexT> __host_sizes(__ranks);
   {
-    const auto& __sizes_buf = __states.front().__sizes_buf;
-    const auto __stream     = __sizes_buf.stream();
+    const auto& __meta_buf = __states.front().__meta_buf;
+    const auto __stream    = __meta_buf.stream();
 
     ::cuda::copy_bytes(
       __stream,
-      __sizes_buf,
+      ::cuda::std::span<const _IndexT>{__meta_buf.data(), __ranks},
       ::cuda::std::span{__host_sizes},
       ::cuda::copy_configuration{__stream.device(), ::cuda::host_memory_location, ::cuda::source_access_order::stream});
     __stream.sync();
-  }
-  for (auto& __st : __states)
-  {
-    __st.__sizes_buf.destroy();
   }
 
   ::std::vector<_IndexT> __prefix(__ranks + 1, 0);
@@ -234,15 +224,17 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   // 2. Pass 1: histogram destination ranks on each GPU.
   for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
   {
-    const auto __stream = __st.__counts_buf.stream();
+    const auto __stream  = __st.__meta_buf.stream();
+    auto* __counts_ptr   = __st.__meta_buf.data();
+    auto* __prefix_ptr   = __st.__meta_buf.data() + 2 * __ranks;
 
-    ::cuda::fill_bytes(__stream, __st.__counts_buf, 0);
+    ::cuda::fill_bytes(__stream, ::cuda::std::span<_IndexT>{__counts_ptr, __ranks}, 0);
     if (!__is_uniform)
     {
       ::cuda::copy_bytes(
         __stream,
         ::cuda::std::span<const _IndexT>{__prefix},
-        __st.__prefix_buf,
+        ::cuda::std::span<_IndexT>{__prefix_ptr, __ranks + 1},
         ::cuda::copy_configuration{
           ::cuda::host_memory_location, __stream.device(), ::cuda::source_access_order::during_api_call});
     }
@@ -261,10 +253,10 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __bijection,
             __prefix[__comm.rank()],
             __st.__local_count,
-            __st.__prefix_buf.data(),
+            __prefix_ptr,
             __ranks,
             __uniform_size,
-            __st.__counts_buf.data()});
+            __counts_ptr});
       };
 
       // HistogramEven over lazy destination ranks needs global scratch and stops
@@ -286,7 +278,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
-      __comm.all_to_all(__guard, __st.__counts_buf.data(), __st.__recv_counts_buf.data(), 1, __st.__counts_buf.stream());
+      __comm.all_to_all(
+        __guard, __st.__meta_buf.data(), __st.__meta_buf.data() + __ranks, 1, __st.__meta_buf.stream());
     }
   }
 
@@ -297,20 +290,19 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   for (auto&& [__st, __send, __recv] :
        ::cuda::std::ranges::views::zip(__states, __host_send_counts, __host_recv_counts))
   {
-    const auto __stream = __st.__counts_buf.stream();
+    const auto __stream = __st.__meta_buf.stream();
     const ::cuda::copy_configuration __config{
       __stream.device(), ::cuda::host_memory_location, ::cuda::source_access_order::stream};
 
     __send.resize(__ranks);
     __recv.resize(__ranks);
-    ::cuda::copy_bytes(__stream, __st.__counts_buf, ::cuda::std::span{__send}, __config);
-    ::cuda::copy_bytes(__stream, __st.__recv_counts_buf, ::cuda::std::span{__recv}, __config);
+    ::cuda::copy_bytes(__stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data(), __ranks}, ::cuda::std::span{__send}, __config);
+    ::cuda::copy_bytes(
+      __stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data() + __ranks, __ranks}, ::cuda::std::span{__recv}, __config);
   }
   for (auto& __st : __states)
   {
-    __st.__counts_buf.stream().sync();
-    __st.__counts_buf.destroy();
-    __st.__recv_counts_buf.destroy();
+    __st.__meta_buf.stream().sync();
   }
 
   for (::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
@@ -334,12 +326,12 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     _CCCL_ASSERT(__s_off == __st.__local_count && __r_off == __st.__local_count,
                  "Shuffle counts must preserve rank sizes");
 
-    const auto __stream = __st.__cursors_buf.stream();
+    const auto __stream = __st.__meta_buf.stream();
 
     ::cuda::copy_bytes(
       __stream,
       ::cuda::std::span<const _IndexT>{__send_offsets},
-      __st.__cursors_buf,
+      ::cuda::std::span<_IndexT>{__st.__meta_buf.data(), __ranks},
       ::cuda::copy_configuration{
         ::cuda::host_memory_location, __stream.device(), ::cuda::source_access_order::during_api_call});
   }
@@ -368,10 +360,10 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __bijection,
             __prefix[__comm.rank()],
             __st.__local_count,
-            __st.__prefix_buf.data(),
+            __st.__meta_buf.data() + 2 * __ranks,
             __ranks,
             __uniform_size,
-            __st.__cursors_buf.data(),
+            __st.__meta_buf.data(),
             __st.__send_buf.data()});
       }
       else
@@ -386,17 +378,16 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __bijection,
             __prefix[__comm.rank()],
             __st.__local_count,
-            __st.__prefix_buf.data(),
+            __st.__meta_buf.data() + 2 * __ranks,
             __ranks,
             __uniform_size,
-            __st.__cursors_buf.data(),
+            __st.__meta_buf.data(),
             __st.__send_buf.data()});
       }
     }
 
     // Deallocate on the same stream so Pass 2 can finish using the scratch.
-    __st.__prefix_buf.destroy();
-    __st.__cursors_buf.destroy();
+    __st.__meta_buf.destroy();
   }
 
   // 6. Single Alltoallv of raw values (no destination metadata on the wire).
