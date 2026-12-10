@@ -259,6 +259,50 @@ TEST_SPLICE(60, TEST_LIST_56, 57, 58, 59, 60)
 TEST_SPLICE(63, TEST_LIST_56, 57, 58, 59, 60, 61, 62, 63)
 TEST_SPLICE(64, TEST_LIST_64)
 
+// _CCCL_PP_IS_PAREN
+static_assert(_CCCL_PP_IS_PAREN((a, b)) == 1);
+static_assert(_CCCL_PP_IS_PAREN((a) b) == 1);
+static_assert(_CCCL_PP_IS_PAREN(a) == 0);
+static_assert(_CCCL_PP_IS_PAREN(a(b)) == 0);
+static_assert(_CCCL_PP_IS_PAREN() == 0);
+
+// _CCCL_PP_IF_PAREN: the selected value may be a macro that takes the arguments which follow
+#define TEST_PAREN(...)    (10 + _CCCL_PP_COUNT(__VA_ARGS__))
+#define TEST_NO_PAREN(...) (20 + _CCCL_PP_COUNT(__VA_ARGS__))
+
+static_assert(_CCCL_PP_IF_PAREN((a, b), 1, 2) == 1);
+static_assert(_CCCL_PP_IF_PAREN((a) b, 1, 2) == 1);
+static_assert(_CCCL_PP_IF_PAREN(a, 1, 2) == 2);
+static_assert(_CCCL_PP_IF_PAREN(a(b), 1, 2) == 2);
+static_assert(_CCCL_PP_IF_PAREN(, 1, 2) == 2);
+static_assert(_CCCL_PP_IF_PAREN((a, b), TEST_PAREN, TEST_NO_PAREN)(a, b) == 12);
+static_assert(_CCCL_PP_IF_PAREN(a(b), TEST_PAREN, TEST_NO_PAREN)(a, b, c) == 23);
+
+// _CCCL_PP_SWITCH: the first token of the arguments selects the case, which receives all arguments
+#define TEST_SWITCH_SWITCH_first                   _CCCL_PP_CASE(TEST_FIRST)
+#define TEST_SWITCH_SWITCH_second                  _CCCL_PP_CASE(TEST_SECOND)
+#define TEST_SWITCH_CASE_TEST_FIRST(...)           (10 + _CCCL_PP_COUNT(__VA_ARGS__))
+#define TEST_SWITCH_CASE_TEST_SECOND(...)          (20 + _CCCL_PP_COUNT(__VA_ARGS__))
+#define TEST_SWITCH_CASE__CCCL_SWITCH_DEFAULT(...) (30 + _CCCL_PP_COUNT(__VA_ARGS__))
+
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, first) == 11);
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, first a, b) == 12);
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, second(a, b), c, d) == 23);
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, third) == 31);
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, a first, second) == 32);
+static_assert(_CCCL_PP_SWITCH(TEST_SWITCH, ) == 31);
+
+// A case may switch again on what follows its name.
+#define TEST_NESTED_SWITCH_nested                   _CCCL_PP_CASE(TEST_NESTED)
+#define TEST_NESTED_CASE_TEST_NESTED(_ARG)          _CCCL_PP_SWITCH2(TEST_SWITCH, TEST_EAT_##_ARG)
+#define TEST_NESTED_CASE__CCCL_SWITCH_DEFAULT(_ARG) 0
+#define TEST_EAT_nested
+
+static_assert(_CCCL_PP_SWITCH(TEST_NESTED, nested first) == 11);
+static_assert(_CCCL_PP_SWITCH(TEST_NESTED, nested second) == 21);
+static_assert(_CCCL_PP_SWITCH(TEST_NESTED, nested third) == 31);
+static_assert(_CCCL_PP_SWITCH(TEST_NESTED, first) == 0);
+
 int main(int, char**)
 {
   return 0;
