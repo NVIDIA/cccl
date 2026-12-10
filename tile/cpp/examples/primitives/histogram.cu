@@ -115,7 +115,10 @@ std::vector<int> counted(const unsigned char* samples, int items, int bins)
   std::vector<int> counts(bins);
   for (int i = 0; i < items; ++i)
   {
-    ++counts[samples[i]];
+    if (samples[i] < bins)
+    {
+      ++counts[samples[i]];
+    }
   }
   return counts;
 }
@@ -158,6 +161,7 @@ int main()
   {
     values[i] = static_cast<unsigned char>(i * i % 32);
   }
+  values[31] = 255;
   // The 32 counts sit at the front of a longer array, and the kernel must
   // leave the rest of it alone.
   for (int i = 32; i < 64; ++i)

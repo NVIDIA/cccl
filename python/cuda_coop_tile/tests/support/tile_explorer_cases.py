@@ -2182,9 +2182,7 @@ def _histogram_notes(bins: int, pattern: str) -> list[str]:
         )
     elif pattern == "largest":
         notes.append(
-            f"Every sample must be less than {bins}. A sample of {bins} or "
-            "more has no bin, and the behavior of the kernel is then "
-            "undefined."
+            f"Only samples below {bins} contribute to the returned counts."
         )
     # The tile has 256 samples, so only the number of bins asks for a hint.
     if bins < 128:

@@ -1363,7 +1363,6 @@ def histogram(
     samples : Tile
         A one-dimensional tile of ``N`` samples of element type ``uint8``.
         Every position is a sample, and no argument leaves positions out.
-        Each sample must be less than ``bins``.
     bins : int, optional
         The number of bins: 32, 64, 128 or 256, the default. A Python
         integer, fixed when the kernel is compiled.
@@ -1373,17 +1372,12 @@ def histogram(
     Returns
     -------
     Tile
-        A new tile of ``bins`` counts of element type ``int32``. When every
-        sample is less than ``bins``, every position is defined: a value
-        that no sample holds has a count of 0, and the counts add up to
-        ``N``. ``samples`` keeps its values.
+        A new tile of ``bins`` counts of element type ``int32``. The counts
+        add up to the number of samples below ``bins``. A bin with no
+        matching sample holds 0. ``samples`` keeps its values.
 
     Notes
     -----
-    With 256 bins every sample has a bin. With fewer, a sample of ``bins``
-    or more has no bin. Nothing checks the samples, and a kernel that
-    passes such a sample has undefined behavior.
-
     Each call starts from zero and counts one tile. To count several tiles
     together, add their results.
 
