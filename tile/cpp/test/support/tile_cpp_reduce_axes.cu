@@ -170,7 +170,7 @@ bool run_case()
 int main()
 {
   if (!run_case<double, 0>() || !run_case<double, 4>() || !run_case<double, 8>() || !run_case<double, 16>()
-      || !run_case<float, 8>() || !run_case<int, 16>())
+      || !run_case<float, 0>() || !run_case<float, 8>() || !run_case<int, 16>())
   {
     return EXIT_FAILURE;
   }

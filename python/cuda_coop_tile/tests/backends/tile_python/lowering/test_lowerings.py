@@ -968,6 +968,35 @@ def test_sum_lowering_emits_preview_call_and_metadata(monkeypatch, tmp_path):
     assert _record_constant_args(records[0])["Algorithm"] == "warp_reductions"
 
 
+@pytest.mark.parametrize(
+    "rows,width,algorithm,expected",
+    [
+        (8, 64, None, "raking"),
+        (8, 128, None, "raking"),
+        (8, 256, None, "raking"),
+        (8, 64, "warp_reductions", "warp_reductions"),
+        (4, 64, None, "warp_reductions"),
+        (8, 16, None, "warp_reductions"),
+    ],
+)
+def test_reduce_axis_algorithm(
+    monkeypatch, tmp_path, rows, width, algorithm, expected
+):
+    lowerings, datatype, records = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    values = _Var("values", _TileType(datatype.float32, (rows, width)))
+    lowerings.sum_impl(
+        values,
+        _Const(1),
+        _Const(False),
+        _Const(algorithm),
+        _Const(None),
+        _Const(False),
+    )
+    assert _record_constant_args(records[0])["Algorithm"] == expected
+
+
 def test_tuple_output_lowering_builds_tuple_and_metadata(monkeypatch, tmp_path):
     lowerings, datatype, records = _make_provider_backed_lowerings(
         monkeypatch, tmp_path
