@@ -8,9 +8,9 @@
 #   ./gen_docs.bash clean              - Clean build directory
 #   ./gen_docs.bash clean --all        - Clean build directory and Doxygen build
 #
-# The script will optionally build Doxygen 1.9.6 from source to ensure
-# consistent documentation generation. The built Doxygen will be stored
-# in _build/doxygen-build/ and reused for subsequent runs.
+# The script uses Doxygen 1.9.6 to ensure consistent documentation
+# generation: the release binary on Linux x86_64, a source build elsewhere.
+# It is stored in _build/doxygen-build/ and reused for subsequent runs.
 
 set -euo pipefail
 
@@ -45,18 +45,20 @@ if [[ "$CLEAN" = true ]]; then
     exit 0
 fi
 
+DOXYGEN_RELEASE_URL=""
+if [[ "$OSTYPE" == "linux"* && "$(uname -m)" == "x86_64" ]]; then
+    DOXYGEN_RELEASE_URL="https://github.com/doxygen/doxygen/releases/download/Release_1_9_6/doxygen-1.9.6.linux.bin.tar.gz"
+fi
+
 # Check and optionally install system dependencies
 check_system_deps() {
     local missing=()
     # Map of command -> package name
-    local -A cmd_to_pkg=(
-        [cmake]=cmake
-        [dot]=graphviz
-        [ninja]=ninja-build
-        [flex]=flex
-        [bison]=bison
-        [git]=git
-    )
+    local -A cmd_to_pkg=([git]=git)
+    if [[ -z "${DOXYGEN_RELEASE_URL}" ]]; then
+        # Tools for the Doxygen source build
+        cmd_to_pkg+=([cmake]=cmake [ninja]=ninja-build [flex]=flex [bison]=bison)
+    fi
 
     # python3-venv is a package, not a command — check by trying to create a venv
     if ! python3 -m venv --help &>/dev/null; then
@@ -187,13 +189,20 @@ build_doxygen() {
     cd "${SCRIPT_PATH}"
 }
 
-# Check if custom Doxygen needs to be built
+# Get Doxygen 1.9.6 if it is not there yet
 if [[ ! -f "${DOXYGEN_BIN}" ]]; then
-    echo "Custom Doxygen 1.9.6 not found, building it now..."
-    build_doxygen
+    if [[ -n "${DOXYGEN_RELEASE_URL}" ]]; then
+        echo "Downloading Doxygen 1.9.6..."
+        mkdir -p "${DOXYGEN_BUILD_DIR}"
+        wget -qO- "${DOXYGEN_RELEASE_URL}" \
+            | tar -xz -C "${DOXYGEN_BUILD_DIR}" --strip-components=1 doxygen-1.9.6/bin/doxygen
+    else
+        echo "Custom Doxygen 1.9.6 not found, building it now..."
+        build_doxygen
+    fi
     DOXYGEN="${DOXYGEN_BIN}"
 else
-    echo "Using custom-built Doxygen 1.9.6 from ${DOXYGEN_BIN}"
+    echo "Using Doxygen 1.9.6 from ${DOXYGEN_BIN}"
 fi
 
 # Check if documentation dependencies are installed
