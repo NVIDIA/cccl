@@ -175,7 +175,8 @@ bool run_case()
 
 int main()
 {
-  if (!run_case<256, 128>() || !run_case<32, 32>() || !run_case<32, 128>())
+  if (!run_case<256, 128>() || !run_case<64, 32>() || !run_case<128, 32>() || !run_case<32, 32>()
+      || !run_case<32, 128>())
   {
     return EXIT_FAILURE;
   }

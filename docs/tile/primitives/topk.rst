@@ -161,8 +161,10 @@ reference: :func:`~cuda.coop.tile.merge_sort_keys` in Python and
 Shorter tiles
 -------------
 
-With CUDA 13.5 a tile of fewer than 128 keys needs
+With CUDA 13.5 a tile of 64 keys needs
 :ref:`a worker hint on the kernel <tile-scan-shorter-tile>`, as a scan does.
+A tile of 32 keys accepts any worker count with the warp bitonic TopK
+headers. With older CUB headers, use one worker warp.
 The lengths a TopK takes are under ``keys`` in the
 :ref:`Python reference <tile-python-topk>` and the
 :ref:`C++ reference <tile-cpp-topk>`.

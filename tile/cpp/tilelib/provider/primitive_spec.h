@@ -48,6 +48,7 @@ struct Topology
   int items_per_thread                 = 0;
   int decoded_items_per_thread         = 0;
   int reduction_batches_per_invocation = 1;
+  bool use_warp_sort                   = false;
 };
 
 enum class TargetArchitectureFamily
@@ -272,12 +273,14 @@ private:
       , topology_(topology)
   {}
 
-  friend MetadataResult select_implementation(const LogicalRequest&, int64_t, std::optional<ImplementationSpec>*);
+  friend MetadataResult select_implementation(const LogicalRequest&, int64_t, std::optional<ImplementationSpec>*, bool);
 
   LogicalRequest demand_;
   Topology topology_;
 };
 
+[[nodiscard]] const char* optional_warp_sort_name(FamilyId family) noexcept;
+[[nodiscard]] std::string optional_warp_sort_header(FamilyId family);
 [[nodiscard]] bool uses_warp_execution_scope(const ImplementationSpec& request) noexcept;
 FamilyId family_id(const PrimitiveSpec& primitive);
 const char* family_name(FamilyId family);

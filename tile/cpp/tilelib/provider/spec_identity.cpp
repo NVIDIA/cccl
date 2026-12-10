@@ -55,7 +55,7 @@ void append_items_per_thread(std::ostringstream& out, const Topology& topology)
 // change generated source.
 std::string metadata_impl(const ImplementationSpec& request, bool pin_constant_spelling = false)
 {
-  return std::visit(
+  std::string metadata = std::visit(
     overloaded{
       [&](const ReduceSpec& spec) {
         std::ostringstream out;
@@ -206,6 +206,11 @@ std::string metadata_impl(const ImplementationSpec& request, bool pin_constant_s
         return out.str();
       }},
     request.primitive());
+  if (request.topology().use_warp_sort)
+  {
+    metadata += std::string(";algorithm=") + optional_warp_sort_name(family_id(request.primitive()));
+  }
+  return metadata;
 }
 
 std::string primitive_identity(const ImplementationSpec& request, bool pin_constant_spelling)

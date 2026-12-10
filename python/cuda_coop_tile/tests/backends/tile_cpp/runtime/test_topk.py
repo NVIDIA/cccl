@@ -33,6 +33,11 @@ def test_cpp_topk_keys_pairs_full_partial_runtime(tmp_path):
         )
     }
     for family in ("keys", "pairs"):
+        assert any(
+            f"cuda_coop_tile_topk_{family}|" in key
+            and ";algorithm=warp_bitonic_topk" in key
+            for key in semantics
+        )
         for threads in (128, 256):
             for descending in (0, 1):
                 for full_tile in (0, 1):
