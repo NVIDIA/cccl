@@ -101,7 +101,7 @@ Store, Reduce, Scan, Merge Sort, Radix Sort, TopK, Adjacent Difference,
 Discontinuity, ``histogram`` and Run Length Decode.
 :func:`~cuda.coop.cutlass.histogram_composite` accepts a ``TempStorage``
 with ``algorithm="sort"``. Exchange, Shuffle, Radix Rank and the warp
-primitives always manage their own scratch.
+primitives manage any scratch they use.
 
 You can also use the region for your own data.
 :meth:`~cuda.coop.cutlass.TempStorage.reserve` returns a typed shared tensor

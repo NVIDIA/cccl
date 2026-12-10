@@ -101,7 +101,7 @@ kernel that does both calls ``exchange`` in between.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 from cuda.coop.cutlass._planning import GroupExchangeMode
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
@@ -112,10 +112,8 @@ from cuda.coop.cutlass._typing import (
 )
 
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _coerce_thread_payload,
+    _as_payload,
 )
 from ._thread_group import (
     _require_complete_warp_partition,
@@ -125,11 +123,13 @@ from ._typing import (
     BlockGroup,
     ExchangeMode,
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
+    _RegisterPayload,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
+_RankT = TypeVar("_RankT", bound=SignedIntegerScalar)
+_FlagT = TypeVar("_FlagT", bound=IntegralScalar)
 
 
 _SCOPE = "cuda.coop.cutlass"
@@ -157,32 +157,15 @@ def _normalize_exchange_mode(mode, *, group_kind):
     return GroupExchangeMode(token)
 
 
-def _payload(value, *, name):
-    """Adapt a register container and require a per-thread payload.
+def _payload(value: object, *, name: str) -> ThreadData[Any]:
+    """Require a ThreadData, CuTe register tensor or TensorSSA payload."""
 
-    Calls accept readable ThreadData or a CuTe
-    register tensor or TensorSSA value. Convert these inputs with
-    ``ThreadData.from_payload``.
-    """
-
-    value = _coerce_thread_payload(
-        value,
-        scope=_SCOPE,
-        primitive_name="exchange",
-        arg_name=name,
-    )
-    if not isinstance(value, ThreadData):
-        raise TypeError(
-            f"{_SCOPE}.exchange {name} must be a fixed-size ThreadData"
-        )
-    return value
+    return _as_payload(value, primitive="exchange", name=name)
 
 
 def exchange(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _RegisterPayload,
     /,
     *,
     mode: BlockExchangeMode
@@ -190,14 +173,8 @@ def exchange(
     | Literal[
         "scatter_to_striped_guarded", "scatter_to_striped_flagged"
     ] = "striped_to_blocked",
-    ranks: ReadableThreadDataLike[SignedIntegerScalar]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | None = None,
-    valid_flags: ReadableThreadDataLike[IntegralScalar]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | None = None,
+    ranks: ThreadData[_RankT] | _RegisterPayload | None = None,
+    valid_flags: ThreadData[_FlagT] | _RegisterPayload | None = None,
     warp_time_slicing: bool = False,
 ) -> ThreadData:
     """Rearrange the items that the threads of a group hold.

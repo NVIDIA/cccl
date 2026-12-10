@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -24,15 +24,20 @@
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
+#include <cub/detail/max_sm_occupancy.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_select_if.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 #include <cub/util_vsmem.cuh>
 
@@ -88,8 +93,9 @@ public:
 
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void advance(TotalNumItemsT num_items, bool next_partition_is_the_last)
   {
-    using ::cuda::std::swap;
-    swap(d_num_selected_in, d_num_selected_out);
+    // Note: no ADL swap here. Both of these are raw pointers so we can save the compiler a few
+    // cycles looking up the appropriate swap() function.
+    ::cuda::std::swap(d_num_selected_in, d_num_selected_out);
     first_partition = false;
     last_partition  = next_partition_is_the_last;
     total_previous_num_items += num_items;

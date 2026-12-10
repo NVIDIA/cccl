@@ -67,17 +67,15 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import IntegerValue
 
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _coerce_thread_payload,
+    _as_payload,
 )
 from ._typing import (
     ArrayShuffleMode,
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
     ScalarShuffleMode,
+    _RegisterPayload,
 )
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -85,10 +83,7 @@ _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
 def shuffle(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     mode: ArrayShuffleMode | ScalarShuffleMode = "down",
@@ -213,11 +208,8 @@ def shuffle(
         raise ValueError(
             "cuda.coop.cutlass.shuffle mode must be up, down, offset, or rotate"
         )
-    value = _coerce_thread_payload(
-        value,
-        scope="cuda.coop.cutlass",
-        primitive_name="shuffle",
-        arg_name="value",
+    value = _as_payload(
+        value, primitive="shuffle", name="value", allow_scalar=True
     )
     from ._compiler._launch import current_kernel_launch_facts
     from ._lowering._shuffle import provider_shuffle

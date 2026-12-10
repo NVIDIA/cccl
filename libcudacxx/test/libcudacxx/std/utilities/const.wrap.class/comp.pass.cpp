@@ -236,7 +236,7 @@ static_assert(HasNoexceptGreaterEqual<cuda::std::constant_wrapper<6>, cuda::std:
 static_assert(HasNoexceptSpaceship<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<3>>);
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 // NoOps
 static_assert(!HasEqual<cuda::std::constant_wrapper<NoOps{}>, cuda::std::constant_wrapper<NoOps{}>>);
@@ -279,7 +279,7 @@ static_assert(!HasNoexceptGreater<cuda::std::constant_wrapper<OpsReturnNonStruct
 static_assert(!HasNoexceptGreaterEqual<cuda::std::constant_wrapper<OpsReturnNonStructural{6}>, cuda::std::constant_wrapper<OpsReturnNonStructural{3}>>);
 // clang-format on
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
@@ -384,7 +384,7 @@ TEST_FUNC constexpr bool test()
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // WithOps comparisons - returns constant_wrapper<bool_value>
@@ -473,7 +473,7 @@ TEST_FUNC constexpr bool test()
 #  endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // Mix with runtime param: these operators are not used (built-in operators)

@@ -524,7 +524,7 @@ call of the kernel's launcher:
 
 * The CUDA toolkit. NVRTC must report the same version as the CUDA headers
   the package found, and nvJitLink the same major version and a minor
-  version at least as new.
+  version at least as new. On Windows, nvJitLink must also be 13.5 or later.
 * The CCCL headers. The wheel includes them.
   ``CUDA_COOP_CUTLASS_CCCL_ROOT`` selects others, and a root without them
   is rejected.

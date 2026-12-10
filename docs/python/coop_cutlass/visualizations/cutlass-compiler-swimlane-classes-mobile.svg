@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1562" role="img" aria-labelledby="swimlane-mobile-title swimlane-mobile-desc">
   <title id="swimlane-mobile-title">Compilation handoffs: Python classes (mobile)</title>
-  <desc id="swimlane-mobile-desc">Vertical implementation-level handoffs across CuTeDSL, BundleSession, _trace_finalize_hook, NVRTC, SmemAllocator, nvJitLink, and JitCompiledFunction.</desc>
+  <desc id="swimlane-mobile-desc">Vertical implementation-level handoffs across CuTeDSL, BundleSession, _trace_finalize_hook, NVRTC, SmemAllocator, nvJitLink, and JitCompiledFunction. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="360" height="1562" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <line x1="180.0" y1="107.0" x2="180.0" y2="143.5" stroke="#44556b" stroke-width="1.5"/>
@@ -35,7 +35,7 @@
     <line x1="180.0" y1="1137.0" x2="180.0" y2="1173.5" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
     <polygon points="175.5,1173.5 184.5,1173.5 180.0,1180.5" fill="#44556b"/>
     <rect x="86.8" y="1148.0" width="186.5" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
-    <text x="180.0" y="1163.2" text-anchor="middle" font-size="11.2px" font-weight="bold" fill="#243849">Final IR + link-libraries</text>
+    <text x="180.0" y="1163.2" text-anchor="middle" font-size="11.2px" font-weight="bold" fill="#243849">Final IR + link inputs</text>
     <line x1="180.0" y1="1274.0" x2="180.0" y2="1310.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="175.5,1310.5 184.5,1310.5 180.0,1317.5" fill="#44556b"/>
     <rect x="90.0" y="1285.0" width="180.0" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
@@ -114,23 +114,23 @@
       <text x="26.0" y="1064.0" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass · Convergence &amp; link input</text>
       <text x="26.0" y="1081.0" font-family="monospace" font-size="12px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
       <text x="26.0" y="1099.5" font-size="12px" font-weight="normal" fill="#33475b">Rewrite calls to convergent llvm.call.</text>
-      <text x="26.0" y="1116.5" font-size="12px" font-weight="normal" fill="#33475b">append_link_library_attr() on module.</text>
+      <text x="26.0" y="1116.5" font-size="12px" font-weight="normal" fill="#33475b">_attach_link_inputs() records paths.</text>
     </g>
     <g data-node="CuTeDSL.generate_original_ir()">
       <rect x="12.0" y="1181.0" width="336.0" height="93.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
       <path d="M 18.0 1181.6 H 17.5 Q 12.6 1181.6 12.6 1187.5 V 1267.5 Q 12.6 1273.4 17.5 1273.4 H 18.0 Z" fill="#3b76b5"/>
       <text x="26.0" y="1201.0" font-size="10.8px" font-weight="bold" fill="#1e4f82">CuTe Compiler · Module hash &amp; lowering</text>
       <text x="26.0" y="1218.0" font-family="monospace" font-size="12px" font-weight="bold" fill="#172b3a">CuTeDSL.generate_original_ir()</text>
-      <text x="26.0" y="1236.5" font-size="12px" font-weight="normal" fill="#33475b">Hash finalized module, merge link</text>
-      <text x="26.0" y="1253.5" font-size="12px" font-weight="normal" fill="#33475b">options, and compile kernel IR.</text>
+      <text x="26.0" y="1236.5" font-size="12px" font-weight="normal" fill="#33475b">Hash the final IR. On Linux, merge</text>
+      <text x="26.0" y="1253.5" font-size="12px" font-weight="normal" fill="#33475b">link inputs. Lower the kernel IR.</text>
     </g>
     <g data-node="nvJitLink">
       <rect x="12.0" y="1318.0" width="336.0" height="93.0" rx="7" fill="#ffffff" stroke="#8d74b8" stroke-width="1.3"/>
       <path d="M 18.0 1318.6 H 17.5 Q 12.6 1318.6 12.6 1324.5 V 1404.5 Q 12.6 1410.4 17.5 1410.4 H 18.0 Z" fill="#694ea0"/>
       <text x="26.0" y="1338.0" font-size="10.8px" font-weight="bold" fill="#4c337d">nvJitLink · Device LTO linker</text>
       <text x="26.0" y="1355.0" font-family="monospace" font-size="12px" font-weight="bold" fill="#172b3a">nvJitLink</text>
-      <text x="26.0" y="1373.5" font-size="12px" font-weight="normal" fill="#33475b">Resolve and inline provider symbols.</text>
-      <text x="26.0" y="1390.5" font-size="12px" font-weight="normal" fill="#33475b">Return the linked cubin.</text>
+      <text x="26.0" y="1373.5" font-size="12px" font-weight="normal" fill="#33475b">On Windows, lower_and_link() calls</text>
+      <text x="26.0" y="1390.5" font-size="12px" font-weight="normal" fill="#33475b">nvJitLink and embeds the cubin.</text>
     </g>
     <g data-node="JitCompiledFunction">
       <rect x="12.0" y="1455.0" width="336.0" height="93.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>

@@ -243,7 +243,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_MIN_MAX_RELU()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::max(__lhs, __rhs), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::max) (__lhs, __rhs), __vec_t{_Tp{0}});
 }
 
 //! @brief Performs an element-wise minimum followed by ReLU.
@@ -275,7 +275,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_MIN_MAX_RELU()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::min(__lhs, __rhs), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::min) (__lhs, __rhs), __vec_t{_Tp{0}});
 }
 
 //! @brief Performs an element-wise maximum of three vectors followed by ReLU.
@@ -309,7 +309,8 @@ max_relu(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
 #endif // _CCCL_HAS_SIMD_MIN_MAX_RELU()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::max(::cuda::std::simd::max(__a, __b), __c), __vec_t{_Tp{0}});
+  return (
+    ::cuda::std::simd::max) ((::cuda::std::simd::max) ((::cuda::std::simd::max) (__a, __b), __c), __vec_t{_Tp{0}});
 }
 
 //! @brief Performs an element-wise minimum of three vectors followed by ReLU.
@@ -343,7 +344,8 @@ min_relu(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
 #endif // _CCCL_HAS_SIMD_MIN_MAX_RELU()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::min(::cuda::std::simd::min(__a, __b), __c), __vec_t{_Tp{0}});
+  return (
+    ::cuda::std::simd::max) ((::cuda::std::simd::min) ((::cuda::std::simd::min) (__a, __b), __c), __vec_t{_Tp{0}});
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

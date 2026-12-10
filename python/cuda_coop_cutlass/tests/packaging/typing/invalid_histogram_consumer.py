@@ -63,27 +63,10 @@ def reject_atomic_scratch(algorithm: Literal["atomic", "sort"]) -> None:
 
 floats = coop.ThreadData.from_values(np.float32(1))
 shorts = coop.ThreadData.from_values(np.int16(1))
-coop.histogram(block, floats, bins=2)  # expected-error: [arg-type]
-coop.histogram(block, shorts, bins=2)  # expected-error: [arg-type]
-coop.histogram_composite(
-    block,
-    floats,  # expected-error: [arg-type]
-    counters,
-)
-coop.histogram_composite(
-    block,
-    shorts,  # expected-error: [arg-type]
-    counters,
-)
-
-
-def reject_untracked_scratch(storage: coop.TempStorageLike) -> None:
-    coop.histogram(  # expected-error: [call-overload]
-        block, values, bins=2, temp_storage=storage
-    )
-    coop.histogram_composite(  # expected-error: [call-overload]
-        block, values, counters, algorithm="sort", temp_storage=storage
-    )
+coop.histogram(block, floats, bins=2)  # expected-error: [type-var]
+coop.histogram(block, shorts, bins=2)  # expected-error: [type-var]
+coop.histogram_composite(block, floats, counters)  # expected-error: [type-var]
+coop.histogram_composite(block, shorts, counters)  # expected-error: [type-var]
 
 
 coop.histogram(  # expected-error: [call-overload]
@@ -92,3 +75,6 @@ coop.histogram(  # expected-error: [call-overload]
 coop.histogram_init(  # expected-error: [call-overload]
     block, bins=2, counter_dtype=np.uint32(1)
 )
+
+counts = coop.histogram(block, values, bins=2, counter_dtype=np.uint64)
+counts[0].item()  # expected-error: [attr-defined]

@@ -109,7 +109,7 @@ The functions take these controls:
 #
 # Adapt radix inputs and preserve public result shapes.
 #
-# Sort accepts scalar or readable/register payloads and returns fresh keys
+# Sort accepts scalar, ThreadData or register payloads and returns fresh keys
 # and optional associated values. Rank returns Int32 positions and can also
 # write a separate bin-prefix payload. All forms require a complete block.
 
@@ -119,24 +119,22 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import CompilerIntegerLike, CompilerScalarLike
 
 from ._temp_storage import TempStorage
-from ._thread_data import ThreadData, _snapshot_readable_payload
+from ._thread_data import ThreadData, _as_payload
+from ._typing import _RegisterPayload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
 except ModuleNotFoundError as exc:
     if exc.name != "numpy":
         raise
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from cuda.coop.cutlass._typing import IntegerValue
 
-from ._thread_data import CutlassTensorSample, CutlassTensorSSASample
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
-    TempStorageLike,
-    ThreadDataLike,
 )
 
 _KeyT = TypeVar(
@@ -151,6 +149,7 @@ _KeyT = TypeVar(
 )
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
+_InputT = TypeVar("_InputT")
 
 _RankKeyT = TypeVar(
     "_RankKeyT",
@@ -173,15 +172,12 @@ def _validate_group(group):
         )
 
 
-def _input(value, name, primitive):
-    """Copy readable payloads and adapt register containers.
+def _input(
+    value: _InputT, name: str, primitive: str
+) -> ThreadData[Any] | _InputT:
+    """Adapt a payload argument; a scalar becomes a one-item payload later."""
 
-    A scalar key or value is adapted as a one-item payload.
-    """
-
-    return _snapshot_readable_payload(
-        value, name=name, primitive=primitive, allow_scalar=True
-    )
+    return _as_payload(value, primitive=primitive, name=name, allow_scalar=True)
 
 
 def _sort(
@@ -213,10 +209,8 @@ def _sort(
                 f"cuda.coop.cutlass.{primitive} {name} must be "
                 "a compile-time bool"
             )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            "cuda.coop.cutlass radix temp_storage must be TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
     keys = _input(keys, "keys", primitive)
     if values is not None:
         values = _input(values, "values", primitive)
@@ -251,16 +245,13 @@ def _sort(
 
 def radix_sort_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _KeyT,
+    keys: ThreadData[_KeyT] | _RegisterPayload | _KeyT,
     /,
     *,
     begin_bit: IntegerValue = 0,
     end_bit: IntegerValue | None = None,
     descending: bool = False,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     blocked_to_striped: bool = False,
 ) -> ThreadData | _KeyT:
     """Sort the keys of a block's tile by their bits.
@@ -287,9 +278,7 @@ def radix_sort_keys(
         ``t * items_per_thread + i``.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
-        result is a ``ThreadData``. An object of your own that has
-        ``items_per_thread``, ``dtype``, ``len()`` and integer indexing is
-        read as a payload too. A tensor in global or shared memory is
+        result is a ``ThreadData``. A tensor in global or shared memory is
         rejected when the kernel is compiled, so read it with
         :func:`~cuda.coop.cutlass.load` first. A ``ThreadData`` of one item
         is a payload. For the scalar form, pass ``keys[0]``.
@@ -391,20 +380,14 @@ def radix_sort_keys(
 
 def radix_sort_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _KeyT,
-    values: ReadableThreadDataLike[_ValueT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ValueT,
+    keys: ThreadData[_KeyT] | _RegisterPayload | _KeyT,
+    values: ThreadData[_ValueT] | _RegisterPayload | _ValueT,
     /,
     *,
     begin_bit: IntegerValue = 0,
     end_bit: IntegerValue | None = None,
     descending: bool = False,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     blocked_to_striped: bool = False,
 ) -> tuple[ThreadData, ThreadData] | tuple[_KeyT, _ValueT]:
     """Sort the keys of a block's tile and move each key's value with it.
@@ -478,19 +461,14 @@ def radix_sort_pairs(
 
 def radix_rank_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_RankKeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _RankKeyT,
+    keys: ThreadData[_RankKeyT] | _RegisterPayload | _RankKeyT,
     /,
     *,
     begin_bit: int = 0,
     end_bit: int | None = None,
     radix_bits: int | None = None,
     descending: bool = False,
-    exclusive_digit_prefix: ThreadDataLike[np.int32]
-    | ThreadDataLike[CompilerIntegerLike]
-    | None = None,
+    exclusive_digit_prefix: ThreadData | None = None,
 ) -> ThreadData | CompilerIntegerLike:
     """Find where each key of a block's tile goes in a sort by one digit.
 

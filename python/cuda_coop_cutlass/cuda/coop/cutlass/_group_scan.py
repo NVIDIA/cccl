@@ -109,29 +109,25 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from enum import Enum
-from typing import Any, Literal, TypeVar
+from typing import Literal, TypeVar
 
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     ScanAlgorithm,
     ScanOperator,
-    TempStorageLike,
-    ThreadDataLike,
     ValidItems,
 )
 from cuda.coop.cutlass._validation import _validate_temp_storage
 
 from ._device_operator import DeviceOperator
+from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _coerce_thread_payload,
+    _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
@@ -153,10 +149,7 @@ def _selector(value, *, name, choices):
 
 def scan(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     mode: Literal["exclusive", "inclusive"] = "exclusive",
@@ -166,9 +159,9 @@ def scan(
     | None = None,
     initial_value: NumericScalar | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData | None = None,
 ) -> ThreadData | _ItemT:
     """Scan a group's values with an operator.
 
@@ -248,7 +241,8 @@ def scan(
         Pass a :ref:`TempStorage <coop-temp-storage>` to share the bytes
         with other calls, such as Load and Store. A barrier then follows
         the call only if the ``TempStorage`` was created with
-        ``auto_sync=True``. Warps and groups of lanes take ``None``.
+        ``auto_sync=True``. Warps and groups of lanes take ``None`` and
+        exchange values through register shuffles.
 
     Returns
     -------
@@ -317,11 +311,8 @@ def scan(
             )
     elif temp_storage is not None:
         _validate_temp_storage("scan", temp_storage)
-    value = _coerce_thread_payload(
-        value,
-        scope=_SCOPE,
-        primitive_name="scan",
-        arg_name="value",
+    value = _as_payload(
+        value, primitive="scan", name="value", allow_scalar=True
     )
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
@@ -345,10 +336,7 @@ def scan(
 
 def exclusive_scan(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     scan_op: ScanOperator
@@ -357,9 +345,9 @@ def exclusive_scan(
     | None = None,
     initial_value: NumericScalar | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData | None = None,
 ) -> ThreadData | _ItemT:
     """Combine the items before each item, starting from ``initial_value``.
 
@@ -412,10 +400,7 @@ def exclusive_scan(
 
 def inclusive_scan(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     scan_op: ScanOperator
@@ -423,9 +408,9 @@ def inclusive_scan(
     | Callable[[object, object], object]
     | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData | None = None,
 ) -> ThreadData | _ItemT:
     """Combine each item with the items before it.
 
@@ -473,16 +458,13 @@ def inclusive_scan(
 
 def exclusive_sum(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData | None = None,
 ) -> ThreadData | _ItemT:
     """Sum the items before each item, starting from zero.
 
@@ -529,16 +511,13 @@ def exclusive_sum(
 
 def inclusive_sum(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-    | _ItemT,
+    value: ThreadData[_ItemT] | _RegisterPayload | _ItemT,
     /,
     *,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData | None = None,
 ) -> ThreadData | _ItemT:
     """Sum each item and the items before it.
 

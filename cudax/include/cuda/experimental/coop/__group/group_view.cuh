@@ -146,6 +146,11 @@ public:
   using __synchronizer_instance_type _CCCL_NODEBUG = _SynchronizerInstance;
   using arrival_token                              = typename _Group::arrival_token;
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return _Group::provides_arrive_wait();
+  }
+
   group_view() = delete;
 
   _CCCL_HIDE_FROM_ABI group_view(const group_view&) = default;
@@ -232,34 +237,40 @@ public:
     return _MappingResult::is_always_contiguous();
   }
 
-  // todo(dabayer): Do we want to expose .arrive() and .wait()? Do we want to implement .sync() using them? Do we want
-  //                aligned/unaligned variants?
   _CCCL_DEVICE_API void sync() const
   {
     __synchronizer_instance_.do_sync(__hier_);
   }
 
-  _CCCL_DEVICE_API void sync_aligned() const
+  _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
     __synchronizer_instance_.do_sync_aligned(__hier_);
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive() const
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive() const
   {
     return __synchronizer_instance_.do_arrive(__hier_);
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive_aligned() const
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive(const aligned_t&) const
   {
     return __synchronizer_instance_.do_arrive_aligned(__hier_);
   }
 
-  _CCCL_DEVICE_API void wait(arrival_token&& __tok) const
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  _CCCL_DEVICE_API void wait(typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
     __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
   }
 
-  _CCCL_DEVICE_API void wait_aligned(arrival_token&& __tok) const
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  _CCCL_DEVICE_API void wait(const aligned_t&, typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
     __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
   }

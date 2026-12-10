@@ -39,14 +39,13 @@ partial tile, fill it with the index of an extra bin, as in
 # Count block-wide integer samples into bins for CuTe kernels.
 #
 # Check the group, bin count, output extent, algorithm, and scratch here.
-# These controls are fixed at compile time. Copy samples into a new
-# ThreadData so read-only payloads and CuTe register tensors or TensorSSA
-# values are accepted. The lowering provider then resolves the dtypes and
-# emits the call.
+# These controls are fixed at compile time. ``_as_payload`` passes a
+# ThreadData through and converts a CuTe register tensor or TensorSSA. The
+# lowering provider then resolves the dtypes and emits the call.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar
+from typing import TypeVar
 
 from cuda.coop.cutlass._planning.block._common import normalize_positive_int
 from cuda.coop.cutlass._planning.block.histogram import (
@@ -56,7 +55,9 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import CompilerIntegerLike
 
 from ._temp_storage import TempStorage
-from ._thread_data import _snapshot_readable_payload
+from ._thread_data import ThreadData, _as_payload
+from ._typing import BlockGroup, _cute, _RegisterPayload
+from ._validation import _validate_temp_storage
 
 try:
     import numpy as np
@@ -65,16 +66,13 @@ except ModuleNotFoundError as exc:
         raise
 from typing import Literal
 
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
+_SampleT = TypeVar(
+    "_SampleT",
+    bound=(
+        "int | np.uint8 | np.int32 | np.uint32 | np.int64 | np.uint64"
+        " | CompilerIntegerLike"
+    ),
 )
-from ._typing import BlockGroup, ReadableThreadDataLike
-
-if TYPE_CHECKING:
-    from cutlass import cute
-
 _Counter = TypeVar(
     "_Counter",
     "np.int32",
@@ -87,17 +85,7 @@ _Counter = TypeVar(
 
 def histogram(
     group: BlockGroup,
-    samples: ReadableThreadDataLike[
-        int
-        | np.uint8
-        | np.int32
-        | np.uint32
-        | np.int64
-        | np.uint64
-        | CompilerIntegerLike
-    ]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    samples: ThreadData[_SampleT] | _RegisterPayload,
     /,
     *,
     bins: int,
@@ -175,7 +163,7 @@ def histogram(
     -------
     cuda.coop.cutlass.ThreadData
         This thread's counters, a new payload of ``bins_per_thread`` items
-        in the element type that ``counter_dtype`` selects. They are in
+        of the CuTe scalar type selected by ``counter_dtype``. They are in
         :term:`striped` order: on a block of ``G`` threads, item ``i`` of
         the thread with rank ``t`` holds the count of bin ``t + i * G``.
         Every item is defined, and an item whose bin index is ``bins`` or
@@ -226,11 +214,9 @@ def histogram(
     bins = normalize_positive_int("bins", bins)
     bins_per_thread = normalize_positive_int("bins_per_thread", bins_per_thread)
     algorithm = normalize_histogram_algorithm(algorithm)
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("histogram temp_storage must be CUTLASS TempStorage")
-    samples = _snapshot_readable_payload(
-        samples, name="samples", primitive="histogram"
-    )
+    if temp_storage is not None:
+        _validate_temp_storage("histogram", temp_storage)
+    samples = _as_payload(samples, primitive="histogram", name="samples")
     from ._compiler._launch import current_kernel_launch_facts
     from ._lowering._histogram import provider_histogram
 
@@ -255,12 +241,12 @@ def _require_block(group, primitive):
 
 def histogram_init(
     group: BlockGroup,
-    counters: cute.Tensor | None = None,
+    counters: _cute.Tensor | None = None,
     /,
     *,
     bins: int | None = None,
     counter_dtype: type[int | _Counter] | np.dtype | None = None,
-) -> cute.Tensor:
+) -> _cute.Tensor:
     """Zero the shared counters of a one-dimensional block.
 
     Parameters
@@ -306,18 +292,8 @@ def histogram_init(
 
 def histogram_composite(
     group: BlockGroup,
-    samples: ReadableThreadDataLike[
-        int
-        | np.uint8
-        | np.int32
-        | np.uint32
-        | np.int64
-        | np.uint64
-        | CompilerIntegerLike
-    ]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    counters: cute.Tensor,
+    samples: ThreadData[_SampleT] | _RegisterPayload,
+    counters: _cute.Tensor,
     /,
     *,
     algorithm: Literal["atomic", "sort"] = "atomic",
@@ -374,10 +350,8 @@ def histogram_composite(
     """
     _require_block(group, "histogram_composite")
     algorithm = normalize_histogram_algorithm(algorithm)
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            "histogram_composite temp_storage must be CUTLASS TempStorage"
-        )
+    if temp_storage is not None:
+        _validate_temp_storage("histogram_composite", temp_storage)
     if temp_storage is not None and algorithm == "atomic":
         raise ValueError(
             'histogram_composite with algorithm="atomic" updates counters '
@@ -389,7 +363,7 @@ def histogram_composite(
     from ._lowering._histogram_init import counter_extent
 
     bins = counter_extent(counters)
-    samples = _snapshot_readable_payload(
+    samples = _as_payload(
         samples, name="samples", primitive="histogram_composite"
     )
     provider_histogram_composite(

@@ -16,8 +16,6 @@ address to CUB and probes the primitive's own scratch type.
 import hashlib
 from dataclasses import dataclass, replace
 
-import numpy as np
-
 from cuda.coop.cutlass._planning import (
     Algorithm,
     GroupLoweringPlan,
@@ -38,6 +36,7 @@ from cutlass.cute.ffi import ffi
 from .._compiler import _rendering, _state, _storage, _types
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
+from .._validation import _is_dtype_selector
 
 _SAMPLES = frozenset({Uint8, Int32, Uint32, Int64, Uint64})
 _COUNTERS = frozenset({Int32, Uint32, Int64, Uint64})
@@ -356,7 +355,7 @@ def _histogram_samples(samples):
     sample_type, values = _types.resolve_thread_data_value_type(
         samples,
         allowed=_SAMPLES,
-        feature="samples",
+        feature="histogram samples",
         scope="cuda.coop.cutlass",
         resolve_type=_resolve_type,
     )
@@ -369,7 +368,7 @@ def _histogram_samples(samples):
 def _counter_type(selector):
     if selector is None:
         return Int32
-    if not isinstance(selector, (type, np.dtype)):
+    if not _is_dtype_selector(selector):
         raise TypeError("histogram counter_dtype must be a scalar type")
     return _resolve_type(selector, allowed=_COUNTERS, feature="counter_dtype")
 

@@ -83,12 +83,11 @@ in ascending order:
 
 # Implementation notes.
 #
-# Adapt readable payloads for block TopK selection.
+# Adapt payload inputs for block TopK selection.
 #
-# Turn each input into a fixed-size ThreadData snapshot. Readable payloads,
-# including read-only ones, are copied item by item; CuTe register tensors and
-# TensorSSA values are converted. Selection reads only these copies and returns
-# new ThreadData, so inputs remain unchanged. Keys and values keep independent
+# ``_as_payload`` passes ThreadData through and converts CuTe register
+# tensors and TensorSSA values. Selection never writes its inputs and returns
+# new ThreadData. Keys and values keep independent
 # element types and need matching extents. The selected prefix is unsorted.
 #
 # A runtime k or valid_items is widened to 64 bits and compared with the tile
@@ -104,17 +103,15 @@ from cuda.coop.cutlass._typing import IntegralScalar
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
-    TempStorageLike,
+    _RegisterPayload,
 )
+from ._validation import _validate_temp_storage
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
 
@@ -122,7 +119,7 @@ _KeyT = TypeVar("_KeyT", bound=NumericScalar)
 
 
 def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
-    """Validate the block and snapshot each input before lowering.
+    """Validate the block and adapt each input before lowering.
 
     Check explicit scratch type and matching pair extents here. The shared
     planner checks one-dimensional launch shape and static counts; the
@@ -138,13 +135,11 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
         raise NotImplementedError(
             "TopK supports only complete this_block() groups"
         )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError("TopK temp_storage must be CUTLASS TempStorage")
-    keys = _snapshot_readable_payload(keys, name="keys", primitive=primitive)
+    if temp_storage is not None:
+        _validate_temp_storage(primitive, temp_storage)
+    keys = _as_payload(keys, primitive=primitive, name="keys")
     if values is not None:
-        values = _snapshot_readable_payload(
-            values, name="values", primitive=primitive
-        )
+        values = _as_payload(values, primitive=primitive, name="values")
         if keys.items_per_thread != values.items_per_thread:
             raise ValueError(
                 "TopK keys and values must have matching items_per_thread"
@@ -167,14 +162,12 @@ def _topk(group, keys, values, *, selection, k, valid_items, temp_storage):
 
 def topk_min_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Select the smallest keys of a block's tile.
 
@@ -193,10 +186,8 @@ def topk_min_keys(
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
         result is a ``ThreadData`` that ``to_register_tensor`` or
-        ``to_tensor_ssa`` converts back. An object of your own that has
-        ``items_per_thread``, ``dtype``, ``len()`` and integer indexing is
-        read as a payload too. With one key per thread, pass a payload of
-        one item, such as the one ``load`` returns with
+        ``to_tensor_ssa`` converts back. With one key per thread, pass a
+        payload of one item, such as the one ``load`` returns with
         ``items_per_thread=1``. A scalar such as ``keys[0]`` is rejected
         when the kernel is compiled.
     k : int or CuTe integer
@@ -290,14 +281,12 @@ def topk_min_keys(
 
 def topk_max_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Select the largest keys of a block's tile.
 
@@ -345,17 +334,13 @@ def topk_max_keys(
 
 def topk_min_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    values: ReadableThreadDataLike[_ValueT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
     """Select the smallest keys of a block's tile, each with its value.
 
@@ -424,17 +409,13 @@ def topk_min_pairs(
 
 def topk_max_pairs(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    values: ReadableThreadDataLike[_ValueT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     k: IntegralScalar,
     valid_items: IntegralScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData, ThreadData]:
     """Select the largest keys of a block's tile, each with its value.
 

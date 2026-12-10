@@ -63,26 +63,19 @@ from cuda.coop.cutlass._typing import (
     ContextualInitialValue,
     NonSumScanOperator,
     NumericScalar,
-    ReadableThreadDataLike,
     ScanAlgorithm,
     ScanOperator,
     SumScanOperator,
-    TempStorageLike,
-    ThreadDataLike,
     ValidItems,
 )
 
 from ._device_operator import DeviceOperator
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
-from ._typing import BlockGroup, WarpGroup
+from ._temp_storage import TempStorage
+from ._thread_data import ThreadData
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 _ScalarT = TypeVar("_ScalarT", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 _NumpyScanUfuncName: TypeAlias = Literal[
     "add",
     "multiply",
@@ -117,9 +110,9 @@ _SeededScanOperator: TypeAlias = (
 class _BlockSeededScanOptions(TypedDict, Generic[_ItemT], total=False):
     scan_op: _ScanOperator | None
     algorithm: ScanAlgorithm | None
-    temp_storage: TempStorageLike | None
+    temp_storage: TempStorage | None
     valid_items: None
-    aggregate_output: ThreadDataLike[_ItemT] | None
+    aggregate_output: ThreadData[_ItemT] | None
 
 class _BlockSeededScanModeOptions(_BlockSeededScanOptions[_ItemT], total=False):
     mode: Literal["exclusive"]
@@ -129,11 +122,53 @@ class _WarpSeededScanOptions(TypedDict, Generic[_ItemT], total=False):
     algorithm: None
     temp_storage: None
     valid_items: ValidItems | None
-    aggregate_output: ThreadDataLike[_ItemT] | None
+    aggregate_output: ThreadData[_ItemT] | None
 
 class _WarpSeededScanModeOptions(_WarpSeededScanOptions[_ItemT], total=False):
     mode: Literal["exclusive"]
 
+@overload
+def scan(
+    group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    mode: Literal["exclusive"] = "exclusive",
+    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
+    initial_value: NumericScalar | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[Any] | None = None,
+) -> ThreadData[Any]: ...
+@overload
+def scan(
+    group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    mode: Literal["exclusive"] = "exclusive",
+    scan_op: _SeededScanOperator,
+    initial_value: NumericScalar,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[Any] | None = None,
+) -> ThreadData[Any]: ...
+@overload
+def scan(
+    group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    mode: Literal["inclusive"],
+    scan_op: _ScanOperator | None = None,
+    initial_value: None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[Any] | None = None,
+) -> ThreadData[Any]: ...
 @overload
 def scan(
     group: BlockGroup,
@@ -144,9 +179,9 @@ def scan(
     scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
     initial_value: ContextualInitialValue[_ScalarT] | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def scan(
@@ -338,9 +373,9 @@ def scan(
     scan_op: _SeededScanOperator,
     initial_value: ContextualInitialValue[_ScalarT],
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def scan(
@@ -352,28 +387,28 @@ def scan(
     scan_op: _ScanOperator | None = None,
     initial_value: None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: Literal["exclusive"] = "exclusive",
     scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
     initial_value: ContextualInitialValue[_ItemT] | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
 ) -> ThreadData[_ItemT]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt8T],
+    value: ThreadData[_NumpyInt8T],
     /,
     *,
     initial_value: _CutlassInt8,
@@ -382,7 +417,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt8T],
+    value: ThreadData[_CompilerInt8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -391,7 +426,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint8T],
+    value: ThreadData[_NumpyUint8T],
     /,
     *,
     initial_value: _CutlassUint8,
@@ -400,7 +435,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint8T],
+    value: ThreadData[_CompilerUint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -409,7 +444,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt16T],
+    value: ThreadData[_NumpyInt16T],
     /,
     *,
     initial_value: _CutlassInt16,
@@ -418,7 +453,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt16T],
+    value: ThreadData[_CompilerInt16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -427,7 +462,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint16T],
+    value: ThreadData[_NumpyUint16T],
     /,
     *,
     initial_value: _CutlassUint16,
@@ -436,7 +471,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint16T],
+    value: ThreadData[_CompilerUint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -445,7 +480,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt32T],
+    value: ThreadData[_NumpyInt32T],
     /,
     *,
     initial_value: _CutlassInt32,
@@ -454,7 +489,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt32T],
+    value: ThreadData[_CompilerInt32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -463,7 +498,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint32T],
+    value: ThreadData[_NumpyUint32T],
     /,
     *,
     initial_value: _CutlassUint32,
@@ -472,7 +507,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint32T],
+    value: ThreadData[_CompilerUint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -481,7 +516,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt64T],
+    value: ThreadData[_NumpyInt64T],
     /,
     *,
     initial_value: _CutlassInt64,
@@ -490,7 +525,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt64T],
+    value: ThreadData[_CompilerInt64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -499,7 +534,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint64T],
+    value: ThreadData[_NumpyUint64T],
     /,
     *,
     initial_value: _CutlassUint64,
@@ -508,7 +543,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint64T],
+    value: ThreadData[_CompilerUint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -517,7 +552,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyFloat32T],
+    value: ThreadData[_NumpyFloat32T],
     /,
     *,
     initial_value: _CutlassFloat32,
@@ -526,7 +561,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerFloat32T],
+    value: ThreadData[_CompilerFloat32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -535,7 +570,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyFloat64T],
+    value: ThreadData[_NumpyFloat64T],
     /,
     *,
     initial_value: _CutlassFloat64,
@@ -544,7 +579,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerFloat64T],
+    value: ThreadData[_CompilerFloat64T],
     /,
     *,
     initial_value: _SeedFloat64,
@@ -553,73 +588,31 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    mode: Literal["exclusive"] = "exclusive",
-    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
-    initial_value: NumericScalar | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
-) -> ThreadData[Any]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: Literal["exclusive"] = "exclusive",
     scan_op: _SeededScanOperator,
     initial_value: ContextualInitialValue[_ItemT],
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
 ) -> ThreadData[_ItemT]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    mode: Literal["exclusive"] = "exclusive",
-    scan_op: _SeededScanOperator,
-    initial_value: NumericScalar,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
-) -> ThreadData[Any]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     mode: Literal["inclusive"],
     scan_op: _ScanOperator | None = None,
     initial_value: None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
 ) -> ThreadData[_ItemT]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    mode: Literal["inclusive"],
-    scan_op: _ScanOperator | None = None,
-    initial_value: None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
-) -> ThreadData[Any]: ...
 @overload
 def scan(
     group: WarpGroup,
@@ -632,7 +625,7 @@ def scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def scan(
@@ -826,7 +819,7 @@ def scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def scan(
@@ -840,30 +833,8 @@ def scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
-def exclusive_sum(
-    group: BlockGroup,
-    value: _ScalarT,
-    /,
-    *,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
-) -> _ScalarT: ...
-@overload
-def exclusive_sum(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
-    /,
-    *,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
-) -> ThreadData[_ItemT]: ...
 @overload
 def exclusive_sum(
     group: BlockGroup,
@@ -871,10 +842,32 @@ def exclusive_sum(
     /,
     *,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData[Any] | None = None,
 ) -> ThreadData[Any]: ...
+@overload
+def exclusive_sum(
+    group: BlockGroup,
+    value: _ScalarT,
+    /,
+    *,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
+) -> _ScalarT: ...
+@overload
+def exclusive_sum(
+    group: BlockGroup,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
+) -> ThreadData[_ItemT]: ...
 @overload
 def exclusive_sum(
     group: WarpGroup,
@@ -884,30 +877,8 @@ def exclusive_sum(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
-def inclusive_sum(
-    group: BlockGroup,
-    value: _ScalarT,
-    /,
-    *,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
-) -> _ScalarT: ...
-@overload
-def inclusive_sum(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
-    /,
-    *,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
-) -> ThreadData[_ItemT]: ...
 @overload
 def inclusive_sum(
     group: BlockGroup,
@@ -915,10 +886,32 @@ def inclusive_sum(
     /,
     *,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData[Any] | None = None,
 ) -> ThreadData[Any]: ...
+@overload
+def inclusive_sum(
+    group: BlockGroup,
+    value: _ScalarT,
+    /,
+    *,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
+) -> _ScalarT: ...
+@overload
+def inclusive_sum(
+    group: BlockGroup,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
+) -> ThreadData[_ItemT]: ...
 @overload
 def inclusive_sum(
     group: WarpGroup,
@@ -928,8 +921,34 @@ def inclusive_sum(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
+@overload
+def exclusive_scan(
+    group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
+    initial_value: NumericScalar | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[Any] | None = None,
+) -> ThreadData[Any]: ...
+@overload
+def exclusive_scan(
+    group: BlockGroup,
+    value: _RegisterPayload,
+    /,
+    *,
+    scan_op: _SeededScanOperator,
+    initial_value: NumericScalar,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[Any] | None = None,
+) -> ThreadData[Any]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
@@ -939,9 +958,9 @@ def exclusive_scan(
     scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
     initial_value: ContextualInitialValue[_ScalarT] | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def exclusive_scan(
@@ -1132,27 +1151,27 @@ def exclusive_scan(
     scan_op: _SeededScanOperator,
     initial_value: ContextualInitialValue[_ScalarT],
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
     initial_value: ContextualInitialValue[_ItemT] | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
 ) -> ThreadData[_ItemT]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt8T],
+    value: ThreadData[_NumpyInt8T],
     /,
     *,
     initial_value: _CutlassInt8,
@@ -1161,7 +1180,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt8T],
+    value: ThreadData[_CompilerInt8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -1170,7 +1189,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint8T],
+    value: ThreadData[_NumpyUint8T],
     /,
     *,
     initial_value: _CutlassUint8,
@@ -1179,7 +1198,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint8T],
+    value: ThreadData[_CompilerUint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -1188,7 +1207,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt16T],
+    value: ThreadData[_NumpyInt16T],
     /,
     *,
     initial_value: _CutlassInt16,
@@ -1197,7 +1216,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt16T],
+    value: ThreadData[_CompilerInt16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -1206,7 +1225,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint16T],
+    value: ThreadData[_NumpyUint16T],
     /,
     *,
     initial_value: _CutlassUint16,
@@ -1215,7 +1234,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint16T],
+    value: ThreadData[_CompilerUint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -1224,7 +1243,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt32T],
+    value: ThreadData[_NumpyInt32T],
     /,
     *,
     initial_value: _CutlassInt32,
@@ -1233,7 +1252,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt32T],
+    value: ThreadData[_CompilerInt32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -1242,7 +1261,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint32T],
+    value: ThreadData[_NumpyUint32T],
     /,
     *,
     initial_value: _CutlassUint32,
@@ -1251,7 +1270,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint32T],
+    value: ThreadData[_CompilerUint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -1260,7 +1279,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyInt64T],
+    value: ThreadData[_NumpyInt64T],
     /,
     *,
     initial_value: _CutlassInt64,
@@ -1269,7 +1288,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerInt64T],
+    value: ThreadData[_CompilerInt64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -1278,7 +1297,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyUint64T],
+    value: ThreadData[_NumpyUint64T],
     /,
     *,
     initial_value: _CutlassUint64,
@@ -1287,7 +1306,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerUint64T],
+    value: ThreadData[_CompilerUint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -1296,7 +1315,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyFloat32T],
+    value: ThreadData[_NumpyFloat32T],
     /,
     *,
     initial_value: _CutlassFloat32,
@@ -1305,7 +1324,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerFloat32T],
+    value: ThreadData[_CompilerFloat32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -1314,7 +1333,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_NumpyFloat64T],
+    value: ThreadData[_NumpyFloat64T],
     /,
     *,
     initial_value: _CutlassFloat64,
@@ -1323,7 +1342,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ReadableThreadDataLike[_CompilerFloat64T],
+    value: ThreadData[_CompilerFloat64T],
     /,
     *,
     initial_value: _SeedFloat64,
@@ -1332,42 +1351,16 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
-    initial_value: NumericScalar | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
-) -> ThreadData[Any]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
+    value: ThreadData[_ItemT],
     /,
     *,
     scan_op: _SeededScanOperator,
     initial_value: ContextualInitialValue[_ItemT],
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
 ) -> ThreadData[_ItemT]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _RegisterPayload,
-    /,
-    *,
-    scan_op: _SeededScanOperator,
-    initial_value: NumericScalar,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
-) -> ThreadData[Any]: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
@@ -1379,7 +1372,7 @@ def exclusive_scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
 @overload
 def exclusive_scan(
@@ -1572,32 +1565,8 @@ def exclusive_scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
-def inclusive_scan(
-    group: BlockGroup,
-    value: _ScalarT,
-    /,
-    *,
-    scan_op: _ScanOperator | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
-) -> _ScalarT: ...
-@overload
-def inclusive_scan(
-    group: BlockGroup,
-    value: ReadableThreadDataLike[_ItemT],
-    /,
-    *,
-    scan_op: _ScanOperator | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadDataLike[_ItemT] | None = None,
-) -> ThreadData[_ItemT]: ...
 @overload
 def inclusive_scan(
     group: BlockGroup,
@@ -1606,10 +1575,34 @@ def inclusive_scan(
     *,
     scan_op: _ScanOperator | None = None,
     algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
     valid_items: None = None,
-    aggregate_output: ThreadDataLike[Any] | None = None,
+    aggregate_output: ThreadData[Any] | None = None,
 ) -> ThreadData[Any]: ...
+@overload
+def inclusive_scan(
+    group: BlockGroup,
+    value: _ScalarT,
+    /,
+    *,
+    scan_op: _ScanOperator | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
+) -> _ScalarT: ...
+@overload
+def inclusive_scan(
+    group: BlockGroup,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    scan_op: _ScanOperator | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
+) -> ThreadData[_ItemT]: ...
 @overload
 def inclusive_scan(
     group: WarpGroup,
@@ -1620,5 +1613,5 @@ def inclusive_scan(
     algorithm: None = None,
     temp_storage: None = None,
     valid_items: ValidItems | None = None,
-    aggregate_output: ThreadDataLike[_ScalarT] | None = None,
+    aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...

@@ -73,8 +73,8 @@ is compared with it. The two primitives take these controls:
 
 # Implementation notes.
 #
-# Adapt inputs for block adjacent differences and head/tail flags. Copy
-# readable payloads or convert CuTe register inputs before planning.
+# Adapt inputs for block adjacent differences and head/tail flags.
+# ``_as_payload`` converts CuTe register inputs before planning.
 # Adjacent differences retain the value dtype; discontinuity returns Int32
 # flags. Both preserve the input and use separate output storage.
 
@@ -89,18 +89,16 @@ from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._typing import (
     BlockGroup,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
-    TempStorageLike,
+    _RegisterPayload,
 )
+from ._validation import _validate_temp_storage
 
 _T = TypeVar("_T", bound=NumericScalar)
 
@@ -119,9 +117,8 @@ def _neighbors(
     """Check group, mode, tile-neighbor options, and scratch type.
 
     The shared validator rejects outside-tile neighbors that the mode cannot
-    use and a successor with a partial right difference. Copy the input before
-    the provider resolves the dtype, the static or runtime count, scratch,
-    and result arrays.
+    use and a successor with a partial right difference. The provider resolves
+    the dtype, the static or runtime count, scratch, and result arrays.
     """
 
     if not isinstance(group, ThreadGroup):
@@ -139,14 +136,9 @@ def _neighbors(
         predecessor=tile_predecessor_item is not None,
         successor=tile_successor_item is not None,
     )
-    if temp_storage is not None and not isinstance(temp_storage, TempStorage):
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} temp_storage must be "
-            "CUTLASS TempStorage"
-        )
-    values = _snapshot_readable_payload(
-        values, name="values", primitive=operation
-    )
+    if temp_storage is not None:
+        _validate_temp_storage(operation, temp_storage)
+    values = _as_payload(values, primitive=operation, name="values")
     from ._compiler._launch import current_kernel_launch_facts
     from ._lowering._neighbors import provider_neighbors
 
@@ -165,16 +157,14 @@ def _neighbors(
 
 def adjacent_difference(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    values: ThreadData[_T] | _RegisterPayload,
     /,
     *,
     direction: Literal["left", "right"] = "left",
     valid_items: IntegerValue | None = None,
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Subtract the neighboring item from each item of a block's tile.
 
@@ -296,15 +286,13 @@ def adjacent_difference(
 
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    values: ThreadData[_T] | _RegisterPayload,
     /,
     *,
     mode: Literal["heads", "tails", "heads_and_tails"] = "heads",
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData | tuple[ThreadData, ThreadData]:
     """Flag the items of a block's tile that differ from their neighbor.
 

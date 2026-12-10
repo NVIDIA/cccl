@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -19,6 +19,7 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/thread/thread_sort.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/ipow.h>
@@ -26,6 +27,7 @@
 #include <cuda/__cmath/round_down.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
@@ -117,7 +119,7 @@ struct agent_group_merge
   {
     if constexpr (is_warp)
     {
-      __syncwarp();
+      ::__syncwarp();
     }
     else
     {
@@ -191,7 +193,7 @@ struct agent_group_merge
         }
       }
       NullType values[ItemsPerThread];
-      StableOddEvenSort(keys, values, compare_op);
+      _CUB::StableOddEvenSort(keys, values, compare_op);
     }
 
     for (int merged_threads = 2; merged_threads <= config.threads_per_segment; merged_threads *= 2)
@@ -211,7 +213,7 @@ struct agent_group_merge
         (::cuda::std::min) (segment_end_idx_shared, keys1_end_shared + (merged_threads / 2 * ItemsPerThread));
       const int diag           = (::cuda::std::min) (keys2_end_shared - keys1_beg_shared,
                                                      (thread_idx_in_group & (merged_threads - 1)) * ItemsPerThread);
-      const int partition_diag = MergePath(
+      const int partition_diag = _CUB::MergePath(
         keys_shared + keys1_beg_shared,
         keys_shared + keys1_end_shared,
         keys1_end_shared - keys1_beg_shared,
@@ -219,7 +221,7 @@ struct agent_group_merge
         diag,
         compare_op);
       int indices[ItemsPerThread];
-      SerialMerge(
+      _CUB::SerialMerge(
         keys_shared,
         keys1_beg_shared + partition_diag,
         keys1_end_shared + diag - partition_diag,

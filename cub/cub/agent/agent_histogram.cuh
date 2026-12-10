@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -26,6 +26,7 @@
 #include <cub/grid/grid_queue.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -315,7 +316,7 @@ struct AgentHistogram
 
         if (output_bin >= 0)
         {
-          atomicAdd(&d_output_histograms[ch][output_bin], count);
+          ::atomicAdd(&d_output_histograms[ch][output_bin], count);
         }
       }
     }
@@ -352,7 +353,7 @@ struct AgentHistogram
           if (bins[item] >= 0)
           {
             NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                              (atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
+                              (::atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
                               (atomicAdd(privatized_histograms[ch] + bins[item], accumulator);));
           }
 
@@ -365,7 +366,7 @@ struct AgentHistogram
       if (bins[items_per_thread - 1] >= 0)
       {
         NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                          (atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
+                          (::atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
                           (atomicAdd(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);));
       }
     }
@@ -390,7 +391,7 @@ struct AgentHistogram
         if (bin >= 0)
         {
           NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                            (atomicAdd_block(privatized_histograms[ch] + bin, 1);),
+                            (::atomicAdd_block(privatized_histograms[ch] + bin, 1);),
                             (atomicAdd(privatized_histograms[ch] + bin, 1);));
         }
       }

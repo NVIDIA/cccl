@@ -90,7 +90,7 @@
 
 // test if _CCCL_CHAR_IS_UNSIGNED() detection for NVRTC works correctly
 // if not, go take a look at cuda::std::is_unsigned_v
-#if TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVRTC)
 #  include <cuda/std/type_traits>
 static_assert(_CCCL_CHAR_IS_UNSIGNED() == cuda::std::is_unsigned_v<char>);
 #endif

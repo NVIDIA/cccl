@@ -263,9 +263,7 @@ def test_composite_rejects_explicit_atomic_scratch(options):
 
 
 def test_composite_rejects_invalid_storage_type():
-    with pytest.raises(
-        TypeError, match="temp_storage must be CUTLASS TempStorage"
-    ):
+    with pytest.raises(TypeError, match="temp_storage must be TempStorage"):
         histogram_composite(
             this_block(), object(), object(), temp_storage=object()
         )
@@ -310,7 +308,9 @@ def test_inferred_histogram_samples_must_fit_int32(composite, algorithm):
             )
 
 
-@pytest.mark.parametrize("selector", (1, np.uint32(1), cutlass.Int32(1)))
+@pytest.mark.parametrize(
+    "selector", (1, np.uint32(1), cutlass.Int32(1), "int32")
+)
 @pytest.mark.parametrize("allocate", (False, True))
 def test_scalar_counter_selector_rejected_before_allocation(
     selector, allocate, monkeypatch

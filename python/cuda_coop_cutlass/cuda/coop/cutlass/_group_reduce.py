@@ -82,7 +82,7 @@ item of a lane's payload.
 # Implementation notes.
 #
 # Validate Reduce calls for CuTe kernels and adapt register payloads.
-# Convert readable payloads, register tensors, and TensorSSA values to
+# ``_as_payload`` converts register tensors and TensorSSA values to
 # ThreadData. The planner selects CUB block or warp reductions and records
 # root-only results and the scratch allocation policy.
 
@@ -97,23 +97,21 @@ from cuda.coop.cutlass._planning import ArgumentBinding
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     ReduceAlgorithm,
     ReduceOperator,
-    TempStorageLike,
     ValidItems,
 )
 
 from ._compiler._launch import current_kernel_launch_facts
 from ._device_operator import DeviceOperator
 from ._group_load_store import _is_boolean
+from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    _coerce_thread_payload,
+    ThreadData,
+    _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 from ._validation import _validate_temp_storage
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
@@ -172,10 +170,7 @@ def _normalize_algorithm(algorithm):
 
 def reduce(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | _ItemT
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
     binary_op: ReduceOperator
@@ -184,7 +179,7 @@ def reduce(
     | None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> _ItemT:
     """Combine a group's values into one result with an operator.
 
@@ -202,7 +197,8 @@ def reduce(
 
         A group of 17 to 31 lanes is lanes 0 to ``n - 1`` of each warp.
         Make it with ``group_by(n, exhaustive=False)`` and put the call
-        inside ``if group.is_member():``, so that the other lanes skip it.
+        inside ``if group.is_member():``. A nonmember lane that enters the
+        reduction traps before accessing shared scratch.
         :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` has an example.
     value : scalar, ThreadData, CuTe register tensor or TensorSSA
         One scalar per thread or a payload. Every item of a payload goes
@@ -246,6 +242,8 @@ def reduce(
         other calls, such as Load and Store. A barrier then follows the
         call only if the ``TempStorage`` was created with
         ``auto_sync=True``. Warps and groups of lanes take ``None``.
+        Power-of-two warp groups use register shuffles. Groups of 17 to 31
+        lanes reserve one shared scratch slice per physical warp.
 
     Returns
     -------
@@ -318,11 +316,8 @@ def reduce(
     op = normalize_operator(binary_op)
     algorithm = _normalize_algorithm(algorithm)
     valid_binding = _classify_valid_items(valid_items)
-    value = _coerce_thread_payload(
-        value,
-        scope=_SCOPE,
-        primitive_name="reduce",
-        arg_name="value",
+    value = _as_payload(
+        value, primitive="reduce", name="value", allow_scalar=True
     )
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
@@ -344,15 +339,12 @@ def reduce(
 
 def sum(
     group: BlockGroup | WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | _ItemT
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> _ItemT:
     """Add a group's values into one result.
 

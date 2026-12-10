@@ -12,16 +12,19 @@ or compiler support; runtime tracing checks those requirements.
 from collections.abc import Callable, Iterator
 from typing import Any, Generic, Protocol, TypeAlias, overload
 
+import numpy as np
 from typing_extensions import TypeVar
 
-from ._typing import ThreadDataLike
+from cutlass import Numeric, cute
 
 _ItemT = TypeVar("_ItemT", default=Any)
 _ValueT = TypeVar("_ValueT")
-_SourceT_co = TypeVar("_SourceT_co", covariant=True)
+_DeviceT = TypeVar("_DeviceT", bound=Numeric)
+_NumpyT = TypeVar("_NumpyT", bound=np.generic)
+_SourceT_co = TypeVar("_SourceT_co", covariant=True, default=Any)
 _ProducerT = TypeVar("_ProducerT")
 
-class CutlassTensorSample(Protocol):
+class CutlassTensorSample(Protocol[_SourceT_co]):
     """Describe the attributes read from a mutable CuTe tensor.
 
     Each operation checks whether register or global memory is required.
@@ -33,7 +36,7 @@ class CutlassTensorSample(Protocol):
     def shape(self) -> object: ...
     @property
     def memspace(self) -> object: ...
-    def __getitem__(self, index: int, /) -> Any: ...
+    def __getitem__(self, index: int, /) -> _SourceT_co: ...
     def load(self) -> object: ...
 
 class CutlassTensorSSASample(Protocol):
@@ -113,28 +116,69 @@ class ThreadDataSource(
 ):
     """Producer supporting both register loading and tensor reconstruction."""
 
-class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
+class ThreadData(Generic[_ItemT]):
     """Fixed-size per-thread payload with CuTe register conversions."""
 
     items_per_thread: int
     dtype: object | None
     alignment: int | None
 
+    @overload
+    def __init__(
+        self,
+        items_per_thread: int,
+        dtype: type[Any] | np.dtype[Any] | None = None,
+        *,
+        values: tuple[_ItemT, ...] | list[_ItemT],
+        alignment: int | None = None,
+    ) -> None: ...
+    @overload
     def __init__(
         self,
         items_per_thread: int,
         dtype: type[_ItemT] | None = None,
         *,
-        values: tuple[_ItemT, ...] | list[_ItemT] | None = None,
+        values: None = None,
+        alignment: int | None = None,
+    ) -> None: ...
+    @overload
+    def __init__(
+        self: ThreadData[_NumpyT],
+        items_per_thread: int,
+        dtype: np.dtype[_NumpyT],
+        *,
+        values: None = None,
         alignment: int | None = None,
     ) -> None: ...
     @classmethod
     def from_values(
         cls,
         first: _ValueT,
+        /,
         *rest: _ValueT,
-        dtype: type[Any] | None = None,
+        dtype: type[Any] | np.dtype[Any] | None = None,
     ) -> ThreadData[_ValueT]: ...
+    # A NumPy selector constructs NumPy scalars for host inputs. A device
+    # expression instead converts to the corresponding CUTLASS scalar.
+    # Opaque class metadata leaves each source item unchanged.
+    @overload
+    @classmethod
+    def from_fn(
+        cls,
+        items_per_thread: int,
+        fn: Callable[[int], _ProducerT],
+        *,
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
+    @overload
+    @classmethod
+    def from_fn(
+        cls,
+        items_per_thread: int,
+        fn: Callable[[int], _ProducerT],
+        *,
+        dtype: type[_ValueT],
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
     @overload
     @classmethod
     def from_fn(
@@ -142,8 +186,8 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
         items_per_thread: int,
         fn: Callable[[int], object],
         *,
-        dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]: ...
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_NumpyT | Numeric]: ...
     @overload
     @classmethod
     def from_fn(
@@ -157,11 +201,29 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
     @classmethod
     def from_register_tensor(
         cls,
-        fragment: CutlassTensorSample,
+        fragment: CutlassTensorSample[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
+    @overload
+    @classmethod
+    def from_register_tensor(
+        cls,
+        fragment: CutlassTensorSample[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]: ...
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
+    @overload
+    @classmethod
+    def from_register_tensor(
+        cls,
+        fragment: CutlassTensorSample,
+        *,
+        items_per_thread: int | None = None,
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_NumpyT | Numeric]: ...
     @overload
     @classmethod
     def from_register_tensor(
@@ -175,11 +237,20 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
     @classmethod
     def from_vector(
         cls,
-        vector: object,
+        vector: _ThreadDataVectorSource[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT | _DeviceT]: ...
+    @overload
+    @classmethod
+    def from_vector(
+        cls,
+        vector: _ThreadDataVectorSource[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]: ...
+    ) -> ThreadData[_ProducerT | _ValueT | Numeric]: ...
     @overload
     @classmethod
     def from_vector(
@@ -187,7 +258,16 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
         vector: object,
         *,
         items_per_thread: int | None = None,
-        dtype: None = None,
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_NumpyT | Numeric]: ...
+    @overload
+    @classmethod
+    def from_vector(
+        cls,
+        vector: object,
+        *,
+        items_per_thread: int | None = None,
+        dtype: type[Any] | None = None,
     ) -> ThreadData[Any]: ...
     @overload
     @classmethod
@@ -198,15 +278,35 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
         items_per_thread: int | None = None,
         dtype: None = None,
     ) -> ThreadData[_ValueT]: ...
+    # An indexable value can be an existing ThreadData. Its dtype metadata
+    # decides whether conversion casts the items or preserves the object.
     @overload
     @classmethod
     def from_payload(
         cls,
-        payload: object,
+        payload: _ThreadDataVectorSource[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_DeviceT]: ...
+    @overload
+    @classmethod
+    def from_payload(
+        cls,
+        payload: _ThreadDataVectorSource[_ProducerT],
         *,
         items_per_thread: int | None = None,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]: ...
+    ) -> ThreadData[_ProducerT] | ThreadData[_ValueT | Numeric]: ...
+    @overload
+    @classmethod
+    def from_payload(
+        cls,
+        payload: _ThreadDataVectorSource[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_NumpyT | Numeric]: ...
     @overload
     @classmethod
     def from_payload(
@@ -214,29 +314,73 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
         payload: object,
         *,
         items_per_thread: int | None = None,
-        dtype: None = None,
+        dtype: type[Any] | np.dtype[Any] | None = None,
     ) -> ThreadData[Any]: ...
     @overload
     @classmethod
     def load(
         cls,
-        source: ThreadDataLoadSource[Any],
+        source: ThreadDataLoadSource[_ProducerT],
         *,
         items_per_thread: int | None = None,
-        dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]:
-        """Load and cast a statically sized producer payload to ``dtype``."""
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_DeviceT]:
+        """Preserve matching payloads or cast loaded register values."""
 
     @overload
     @classmethod
     def load(
         cls,
-        source: _ThreadDataIndexableLoadSource[Any],
+        source: ThreadDataLoadSource[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: type[_ValueT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_ValueT | Numeric]:
+        """Preserve matching payloads or cast loaded register values."""
+
+    @overload
+    @classmethod
+    def load(
+        cls,
+        source: ThreadDataLoadSource[_ProducerT],
+        *,
+        items_per_thread: int | None = None,
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_NumpyT | Numeric]:
+        """Preserve matching payloads or cast loaded register values."""
+
+    @overload
+    @classmethod
+    def load(
+        cls,
+        source: _ThreadDataIndexableLoadSource[_ProducerT],
+        *,
+        items_per_thread: int,
+        dtype: type[_DeviceT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_DeviceT]:
+        """Preserve matching payloads or cast loaded register values."""
+
+    @overload
+    @classmethod
+    def load(
+        cls,
+        source: _ThreadDataIndexableLoadSource[_ProducerT],
         *,
         items_per_thread: int,
         dtype: type[_ValueT],
-    ) -> ThreadData[_ValueT]:
-        """Load and cast an explicitly sized producer payload to ``dtype``."""
+    ) -> ThreadData[_ProducerT] | ThreadData[_ValueT | Numeric]:
+        """Preserve matching payloads or cast loaded register values."""
+
+    @overload
+    @classmethod
+    def load(
+        cls,
+        source: _ThreadDataIndexableLoadSource[_ProducerT],
+        *,
+        items_per_thread: int,
+        dtype: np.dtype[_NumpyT],
+    ) -> ThreadData[_ProducerT] | ThreadData[_NumpyT | Numeric]:
+        """Preserve matching payloads or cast loaded register values."""
 
     @overload
     @classmethod
@@ -260,40 +404,19 @@ class ThreadData(ThreadDataLike[_ItemT], Generic[_ItemT]):
     ) -> ThreadData[_ValueT]:
         """Load an indexable producer payload using an explicit item count."""
 
-    @overload
-    @classmethod
-    def load(
-        cls,
-        source: ThreadDataLoadSource[Any],
-        *,
-        items_per_thread: int | None = None,
-        dtype: object,
-    ) -> ThreadData[Any]:
-        """Load a statically sized producer using opaque dtype metadata."""
-
-    @overload
-    @classmethod
-    def load(
-        cls,
-        source: _ThreadDataIndexableLoadSource[Any],
-        *,
-        items_per_thread: int,
-        dtype: object,
-    ) -> ThreadData[Any]:
-        """Load an explicitly sized producer using opaque dtype metadata."""
     def to_tensor_ssa(
         self,
         *,
-        dtype: object | None = None,
+        dtype: type[Any] | np.dtype[Any] | None = None,
         shape: object | None = None,
         like: ThreadDataTensorMetadata | None = None,
-    ) -> CutlassTensorSSASample: ...
+    ) -> cute.TensorSSA: ...
     def to_register_tensor(
         self,
         *,
-        dtype: object | None = None,
+        dtype: type[Any] | np.dtype[Any] | None = None,
         shape: object | None = None,
-    ) -> CutlassTensorSample: ...
+    ) -> cute.Tensor: ...
     def __len__(self) -> int: ...
     def __getitem__(self, index: int) -> _ItemT: ...
     def __setitem__(self, index: int, value: _ItemT) -> None: ...

@@ -2,10 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Declare the block histogram's per-thread and shared-counter interfaces.
+"""Declare static result types for the block histogram operations.
 
-Histogram returns striped per-thread counts with the selected counter type.
-Initialization returns a shared tensor. Composite adds a tile to that tensor.
+Histogram returns CuTe counters of the width and signedness selected by
+counter_dtype. An omitted selector or Python int gives Int32 counters.
+The result contains bins_per_thread items. Initialization returns a shared
+tensor. Composite adds a tile to its counters.
 """
 
 from typing import Literal, TypeAlias, overload
@@ -16,15 +18,8 @@ from typing_extensions import TypeVar
 from cutlass import Int32, Int64, Uint8, Uint32, Uint64, cute
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
-from ._typing import (
-    BlockGroup,
-    ReadableThreadDataLike,
-)
+from ._thread_data import ThreadData
+from ._typing import BlockGroup, _RegisterPayload
 
 _Sample: TypeAlias = (
     int
@@ -40,30 +35,15 @@ _Sample: TypeAlias = (
     | Uint64
 )
 
-_Samples: TypeAlias = (
-    ReadableThreadDataLike[_Sample]
-    | CutlassTensorSample
-    | CutlassTensorSSASample
-)
-_Counter = TypeVar(
-    "_Counter",
-    np.int32,
-    np.uint32,
-    np.int64,
-    np.uint64,
-    Int32,
-    Uint32,
-    Int64,
-    Uint64,
-)
-_NumpyCounter = TypeVar(
-    "_NumpyCounter", np.int32, np.uint32, np.int64, np.uint64
-)
+_SampleT = TypeVar("_SampleT", bound=_Sample)
+_Samples: TypeAlias = ThreadData[_SampleT] | _RegisterPayload
+
+_Counter = TypeVar("_Counter", Int32, Uint32, Int64, Uint64)
 
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -75,19 +55,7 @@ def histogram(
 @overload
 def histogram(
     group: BlockGroup,
-    samples: _Samples,
-    /,
-    *,
-    bins: int,
-    bins_per_thread: int = 1,
-    counter_dtype: np.dtype[_NumpyCounter],
-    algorithm: Literal["atomic", "sort"] = "atomic",
-    temp_storage: TempStorage | None = None,
-) -> ThreadData[_NumpyCounter]: ...
-@overload
-def histogram(
-    group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     /,
     *,
     bins: int,
@@ -96,13 +64,67 @@ def histogram(
     algorithm: Literal["atomic", "sort"] = "atomic",
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[_Counter]: ...
+
+# NumPy's width types overlap in mypy. Match the 64-bit selectors first.
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.int64] | np.dtype[np.int64],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Int64]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.uint64] | np.dtype[np.uint64],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Uint64]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.int32] | np.dtype[np.int32],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Int32]: ...
+@overload
+def histogram(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    /,
+    *,
+    bins: int,
+    bins_per_thread: int = 1,
+    counter_dtype: type[np.uint32] | np.dtype[np.uint32],
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Uint32]: ...
 @overload
 def histogram_init(
     group: BlockGroup,
     /,
     *,
     bins: int,
-    counter_dtype: type[int | _Counter] | np.dtype[_NumpyCounter] | None = None,
+    counter_dtype: type[
+        int | _Counter | np.int32 | np.uint32 | np.int64 | np.uint64
+    ]
+    | np.dtype[np.int32 | np.uint32 | np.int64 | np.uint64]
+    | None = None,
 ) -> cute.Tensor: ...
 @overload
 def histogram_init(
@@ -111,7 +133,7 @@ def histogram_init(
 @overload
 def histogram_composite(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     counters: cute.Tensor,
     /,
     *,
@@ -121,7 +143,7 @@ def histogram_composite(
 @overload
 def histogram_composite(
     group: BlockGroup,
-    samples: _Samples,
+    samples: _Samples[_SampleT],
     counters: cute.Tensor,
     /,
     *,
