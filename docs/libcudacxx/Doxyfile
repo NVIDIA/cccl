@@ -42,6 +42,8 @@ EXTRACT_LOCAL_CLASSES  = YES
 HIDE_UNDOC_MEMBERS     = NO
 HIDE_UNDOC_CLASSES     = NO
 SHOW_INCLUDE_FILES     = YES
+# TODO: Add a second, generic Doxygen pass that exposes internal bases and renders their
+# inherited public members. Then remove the documentation-only endpoint declarations.
 INLINE_INHERITED_MEMB  = YES
 FULL_PATH_NAMES        = YES
 STRIP_FROM_PATH        = ../../libcudacxx

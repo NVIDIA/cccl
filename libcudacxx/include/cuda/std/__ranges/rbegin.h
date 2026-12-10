@@ -47,55 +47,44 @@ _CCCL_HOST_DEVICE void rbegin() = delete;
 #endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
 #if _CCCL_HAS_CONCEPTS()
-template <class _Tp>
-concept __member_rbegin = __can_borrow<_Tp> && __workaround_52970<_Tp> && requires(_Tp&& __t) {
+template <class _Rp>
+concept __member_rbegin = __can_borrow<_Rp> && __workaround_52970<_Rp> && requires(_Rp&& __t) {
   { _LIBCUDACXX_AUTO_CAST(__t.rbegin()) } -> input_or_output_iterator;
 };
 
-template <class _Tp>
+template <class _Rp>
 concept __unqualified_rbegin =
-  !__member_rbegin<_Tp> && __can_borrow<_Tp> && __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
+  !__member_rbegin<_Rp> && __can_borrow<_Rp> && __class_or_enum<remove_cvref_t<_Rp>> && requires(_Rp&& __t) {
     { _LIBCUDACXX_AUTO_CAST(rbegin(__t)) } -> input_or_output_iterator;
   };
 
-template <class _Tp>
+template <class _Rp>
 concept __can_reverse =
-  __can_borrow<_Tp> && !__member_rbegin<_Tp> && !__unqualified_rbegin<_Tp> && requires(_Tp&& __t) {
+  __can_borrow<_Rp> && !__member_rbegin<_Rp> && !__unqualified_rbegin<_Rp> && requires(_Rp&& __t) {
     { ::cuda::std::ranges::begin(__t) } -> same_as<decltype(::cuda::std::ranges::end(__t))>;
     { ::cuda::std::ranges::begin(__t) } -> bidirectional_iterator;
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__member_rbegin_,
-                       requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                                           requires(__workaround_52970<_Tp>),
-                                           _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(__t.rbegin())));
+template <class _Rp>
+_CCCL_CONCEPT __member_rbegin = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
+  requires(__can_borrow<_Rp>),
+  requires(__workaround_52970<_Rp>),
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(__t.rbegin()));
 
-template <class _Tp>
-_CCCL_CONCEPT __member_rbegin = _CCCL_FRAGMENT(__member_rbegin_, _Tp);
+template <class _Rp>
+_CCCL_CONCEPT __unqualified_rbegin = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
+  requires(!__member_rbegin<_Rp>),
+  requires(__can_borrow<_Rp>),
+  requires(__class_or_enum<remove_cvref_t<_Rp>>),
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(rbegin(__t)));
 
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __unqualified_rbegin_,
-  requires(_Tp&& __t)(requires(!__member_rbegin<_Tp>),
-                      requires(__can_borrow<_Tp>),
-                      requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(rbegin(__t))));
-
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_rbegin = _CCCL_FRAGMENT(__unqualified_rbegin_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __can_reverse_,
-  requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                      requires(!__member_rbegin<_Tp>),
-                      requires(!__unqualified_rbegin<_Tp>),
-                      _Same_as(decltype(::cuda::std::ranges::end(__t)))::cuda::std::ranges::begin(__t),
-                      _Satisfies(bidirectional_iterator)::cuda::std::ranges::begin(__t)));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_reverse = _CCCL_FRAGMENT(__can_reverse_, _Tp);
+template <class _Rp>
+_CCCL_CONCEPT __can_reverse = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
+  requires(__can_borrow<_Rp>),
+  requires(!__member_rbegin<_Rp>),
+  requires(!__unqualified_rbegin<_Rp>),
+  _Same_as(decltype(::cuda::std::ranges::end(__t)))::cuda::std::ranges::begin(__t),
+  _Satisfies(bidirectional_iterator)::cuda::std::ranges::begin(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

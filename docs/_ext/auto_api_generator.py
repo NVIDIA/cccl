@@ -229,7 +229,10 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            if name in ["cub", "thrust", "cuda"] or name.startswith("cuda::"):
+            # Match primary namespaces and nested namespaces for cudax
+            if name in ["cub", "thrust", "cuda"] or name.startswith(
+                "cuda::experimental"
+            ):
                 namespace_compounds.append(compound)
 
         # Extract classes and structs
@@ -369,7 +372,7 @@ def extract_doxygen_items(xml_dir):
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
                 refid = member.get("refid")
-                # Include the full namespace for nested namespaces.
+                # Only include full namespace for nested namespaces (cudax)
                 # For simple namespaces like 'thrust', 'cub', just use the function name
                 if namespace_name and "::" in namespace_name:
                     full_name = f"{namespace_name}::{name}"
@@ -381,12 +384,6 @@ def extract_doxygen_items(xml_dir):
                 if full_name not in items["function_groups"]:
                     items["function_groups"][full_name] = []
                 items["function_groups"][full_name].append(refid)
-
-            # Only free-function discovery extends to all nested CUDA namespaces.
-            if namespace_name.startswith("cuda::") and not namespace_name.startswith(
-                "cuda::experimental"
-            ):
-                continue
 
             for member in namespace_compound.findall('member[@kind="typedef"]'):
                 name = member.find("name").text
