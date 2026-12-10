@@ -24,6 +24,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__ptx/instructions/fence.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 
@@ -55,22 +56,30 @@ _CCCL_DEVICE_API inline void __cuda_atomic_membar(__thread_scope_device_tag)
 { asm volatile("membar.gl;" ::: "memory"); }
 _CCCL_DEVICE_API inline void __cuda_atomic_membar(__thread_scope_system_tag)
 { asm volatile("membar.sys;" ::: "memory"); }
+#if __cccl_ptx_isa >= 600
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_block_tag, __cuda_atomic_order_acq_rel)
-{ asm volatile("fence.acq_rel.cta;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_acq_rel, ::cuda::ptx::scope_cta); }
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_block_tag, __cuda_atomic_order_seq_cst)
-{ asm volatile("fence.sc.cta;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_sc, ::cuda::ptx::scope_cta); }
+#endif // __cccl_ptx_isa >= 600
+#if __cccl_ptx_isa >= 780
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_cluster_tag, __cuda_atomic_order_acq_rel)
-{ asm volatile("fence.acq_rel.cluster;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_acq_rel, ::cuda::ptx::scope_cluster); }
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_cluster_tag, __cuda_atomic_order_seq_cst)
-{ asm volatile("fence.sc.cluster;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_sc, ::cuda::ptx::scope_cluster); }
+#endif // __cccl_ptx_isa >= 780
+#if __cccl_ptx_isa >= 600
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_device_tag, __cuda_atomic_order_acq_rel)
-{ asm volatile("fence.acq_rel.gpu;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_acq_rel, ::cuda::ptx::scope_gpu); }
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_device_tag, __cuda_atomic_order_seq_cst)
-{ asm volatile("fence.sc.gpu;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_sc, ::cuda::ptx::scope_gpu); }
+#endif // __cccl_ptx_isa >= 600
+#if __cccl_ptx_isa >= 600
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_system_tag, __cuda_atomic_order_acq_rel)
-{ asm volatile("fence.acq_rel.sys;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_acq_rel, ::cuda::ptx::scope_sys); }
 _CCCL_DEVICE_API inline void __cuda_atomic_fence(__thread_scope_system_tag, __cuda_atomic_order_seq_cst)
-{ asm volatile("fence.sc.sys;" ::: "memory"); }
+{ ::cuda::ptx::fence(::cuda::ptx::sem_sc, ::cuda::ptx::scope_sys); }
+#endif // __cccl_ptx_isa >= 600
 
 template <class _Order, class _Sco>
 _CCCL_DEVICE_API void

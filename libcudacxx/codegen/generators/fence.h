@@ -51,12 +51,12 @@ _CCCL_DEVICE_API inline void __cuda_atomic_membar({0})
 
   // Argument ID Reference
   // 0 - Fence scope tag
-  // 1 - Fence scope
+  // 1 - Fence order, as the suffix of the cuda::ptx::sem_ tag
   // 2 - Fence order tag
-  // 3 - Fence order
+  // 3 - Fence scope, as the suffix of the cuda::ptx::scope_ tag
   constexpr auto intrinsic_fence = R"XXX(
 _CCCL_DEVICE_API inline void __cuda_atomic_fence({0}, {2})
-{{ asm volatile("fence{1}{3};" ::: "memory"); }})XXX";
+{{ ::cuda::ptx::fence(::cuda::ptx::sem_{1}, ::cuda::ptx::scope_{3}); }})XXX";
 
   const Scope fence_scopes[] = {
     Scope::CTA,
@@ -72,10 +72,15 @@ _CCCL_DEVICE_API inline void __cuda_atomic_fence({0}, {2})
 
   for (const auto& sco : fence_scopes)
   {
+    const int ptx_isa = sco == Scope::Cluster ? 780 : 600;
+
+    out << std::format("\n#if __cccl_ptx_isa >= {}", ptx_isa);
     for (const auto& sem : fence_semantics)
     {
-      out << std::format(intrinsic_fence, scope_tag(sco), semantic(sem), semantic_tag(sem), scope(sco));
+      out << std::format(
+        intrinsic_fence, scope_tag(sco), semantic(sem).substr(1), semantic_tag(sem), scope(sco).substr(1));
     }
+    out << std::format("\n#endif // __cccl_ptx_isa >= {}", ptx_isa);
   }
   out << "\n"
       << R"XXX(

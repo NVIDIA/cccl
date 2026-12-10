@@ -56,8 +56,11 @@ inline constexpr bool is_shfl_down_op_supported_v =
     return output;                                                                                           \
   }
 
+// No cuda::ptx equivalent, the add reuses the predicate register set by shfl
+// NOLINTBEGIN(cccl-prefer-cuda-ptx)
 _CUB_SHFL_DOWN_OP_32BIT(unsigned, "u32", "r")
 _CUB_SHFL_DOWN_OP_32BIT(float, "f32", "f")
+// NOLINTEND(cccl-prefer-cuda-ptx)
 
 #undef _CUB_SHFL_DOWN_OP_32BIT
 
@@ -90,9 +93,11 @@ _CUB_SHFL_DOWN_OP_32BIT(float, "f32", "f")
     return output;                                                                                           \
   }
 
+// NOLINTBEGIN(cccl-prefer-cuda-ptx)
 _CUB_SHFL_DOWN_OP_64BIT(unsigned long long, "u64", "l")
 _CUB_SHFL_DOWN_OP_64BIT(long long, "s64", "l")
 _CUB_SHFL_DOWN_OP_64BIT(double, "f64", "d")
+// NOLINTEND(cccl-prefer-cuda-ptx)
 
 #undef _CUB_SHFL_DOWN_OP_64BIT
 } // namespace detail

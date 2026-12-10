@@ -41,6 +41,7 @@ inline void FormatHeader(std::ostream& out)
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__ptx/instructions/fence.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 

@@ -27,6 +27,7 @@
 #include <cuda/__memory/align_down.h> // IWYU pragma: keep
 #include <cuda/__memory/align_up.h> // IWYU pragma: keep
 #include <cuda/__memory/ptr_rebind.h>
+#include <cuda/__ptx/instructions/prefetch.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 
 #include <nv/target>
@@ -152,19 +153,14 @@ private:
     _CCCL_PRAGMA_NOUNROLL()
     for (int offset = start; offset < total_bytes; offset += step)
     {
-      const auto gmem_ptr = ::__cvta_generic_to_global(src_ptr + offset);
-      // TODO: replace with cuda::ptx::prefetch_L1/L2 once exposed in libcudacxx
-      // clang-tidy ignores the differing asm strings: https://github.com/llvm/llvm-project/issues/198616
-      // NOLINTBEGIN(bugprone-branch-clone)
       if constexpr (Level == LoadPrefetch::l1)
       {
-        asm volatile("prefetch.global.L1 [%0];" : : "l"(gmem_ptr) : "memory");
+        ::cuda::ptx::prefetch_L1(src_ptr + offset);
       }
       else
       {
-        asm volatile("prefetch.global.L2 [%0];" : : "l"(gmem_ptr) : "memory");
+        ::cuda::ptx::prefetch_L2(src_ptr + offset);
       }
-      // NOLINTEND(bugprone-branch-clone)
     }
   }
 };
