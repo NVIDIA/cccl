@@ -53,7 +53,11 @@
           detail: `${location} holds ${entry.label}. ${position < valid ? "Inside" : "Outside"} the valid prefix.`,
         };
         input.push(token);
-        selected.push({ ...token, muted: !winners.includes(entry) });
+        const won = winners.includes(entry);
+        selected.push({
+          ...token, muted: !won,
+          detail: `${token.detail} ${won ? "Selected." : "Not selected."}`,
+        });
 
         const winner = winners[position];
         if (winner) {
@@ -67,7 +71,7 @@
           });
         } else {
           output.push({
-            id: `unused-${index}`, row: "output", index, label: "?", muted: true,
+            id: `unused-${index}`, row: "output", index, label: "?", color: lane, muted: true,
             detail: `${location} follows the selected prefix. Its value is unspecified.`,
           });
         }

@@ -98,7 +98,7 @@ in ascending order:
    :alt: In group 0 the three winners are 7:A, 6:F and 3:E. In group 1
          they are 5:C, 4:H and 1:G. The third pair in each group
          returns to its first lane.
-   :width: 100%
+   :width: 408px
 
    Each group of two lanes selects its three largest pairs. Read one
    item across the lanes in a group before moving to the next item.
