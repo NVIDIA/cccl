@@ -30,8 +30,7 @@ Requirements
 Build and install the wheel
 ---------------------------
 
-On Windows, run the :ref:`Windows toolkit setup <tile-windows-toolkit-setup>`
-first. Then, from the root of the CCCL repository:
+From the root of the CCCL repository on Linux:
 
 .. code-block:: bash
 
@@ -39,6 +38,18 @@ first. Then, from the root of the CCCL repository:
        -Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=/path/to/cuda-tile-translate \
        -Ccmake.define.CUDAToolkit_ROOT=/usr/local/cuda-13.5
    python -m pip install dist/cuda_coop_tile-*.whl
+   python -m pip check
+
+On Windows, run the :ref:`Windows toolkit setup <tile-windows-toolkit-setup>`
+and build from the repository root in PowerShell:
+
+.. code-block:: powershell
+
+   python -m pip wheel --no-deps .\python\cuda_coop_tile -w dist `
+       "-Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=C:\path\to\cuda-tile-translate.exe" `
+       "-Ccmake.define.CUDAToolkit_ROOT=$env:CUDA_ROOT"
+   $wheel = Get-Item .\dist\cuda_coop_tile-*.whl
+   python -m pip install $wheel.FullName
    python -m pip check
 
 :ref:`Configuration <tile-configuration-cmake>` describes these settings

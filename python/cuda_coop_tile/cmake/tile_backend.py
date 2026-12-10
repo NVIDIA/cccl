@@ -5,6 +5,7 @@
 """Keep the source-distribution provenance check enabled for PEP 517 builds."""
 
 import os
+from email.parser import BytesHeaderParser
 from pathlib import Path
 
 from scikit_build_core import build as _backend
@@ -12,6 +13,22 @@ from scikit_build_core import build as _backend
 
 def __getattr__(name):
     return getattr(_backend, name)
+
+
+def dynamic_metadata(settings, project):
+    pkg_info = Path("PKG-INFO")
+    if pkg_info.is_file():
+        with pkg_info.open("rb") as metadata:
+            version = BytesHeaderParser().parse(metadata).get("Version")
+        if not version:
+            raise ValueError(
+                "Tile source distribution requires a PKG-INFO version"
+            )
+        return {"version": version}
+
+    from scikit_build_core.metadata.setuptools_scm import Provider
+
+    return Provider.dynamic_metadata(settings, project)
 
 
 def _sdist_settings(config_settings):
