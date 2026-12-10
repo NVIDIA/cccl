@@ -116,7 +116,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 #  if _LIBCUDACXX_HAS_NVFP16()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return __hisnan(__x);
+    return __hisnan(__x); // NOLINT(cccl-avoid-adl)
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -134,7 +134,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 #  if _LIBCUDACXX_HAS_NVFP16()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return __hisnan(__x);
+    return __hisnan(__x); // NOLINT(cccl-avoid-adl)
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 

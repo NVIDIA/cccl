@@ -254,7 +254,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hadd(__parts_.__re_, __re);
+      __parts_.__re_ = __hadd(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -266,7 +266,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hsub(__parts_.__re_, __re);
+      __parts_.__re_ = __hsub(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -278,8 +278,10 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hmul(__parts_.__re_, __re);
       __parts_.__im_ = __hmul(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -292,8 +294,10 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hdiv(__parts_.__re_, __re);
       __parts_.__im_ = __hdiv(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -310,7 +314,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -339,7 +344,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -372,8 +378,10 @@ public:
       const __complex_parts<_Tp> __rhs = __other.__parts_;
       // Both parts are compared before the results are combined, because the compiler loads the parts one by one
       // again if the second comparison depends on the first
+      // NOLINTBEGIN(cccl-avoid-adl)
       const bool __re_equal = __heq(__lhs.__re_, __rhs.__re_);
       const bool __im_equal = __heq(__lhs.__im_, __rhs.__im_);
+      // NOLINTEND(cccl-avoid-adl)
       return __re_equal && __im_equal;
     }
     else
@@ -495,7 +503,7 @@ operator*(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   }
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 
-  __abcd_results<_Tp> __partials = __complex_calculate_partials(__a, __b, __c, __d);
+  __abcd_results<_Tp> __partials = ::cuda::std::__complex_calculate_partials(__a, __b, __c, __d);
 
   _Tp __x = __partials.__ac - __partials.__bd;
   _Tp __y = __partials.__ad + __partials.__bc;
@@ -555,7 +563,7 @@ operator*(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
     }
     if (__recalc)
     {
-      __partials = __complex_calculate_partials(__a, __b, __c, __d);
+      __partials = ::cuda::std::__complex_calculate_partials(__a, __b, __c, __d);
 
       __x = numeric_limits<_Tp>::infinity() * (__partials.__ac - __partials.__bd);
       __y = numeric_limits<_Tp>::infinity() * (__partials.__ad + __partials.__bc);
@@ -648,8 +656,8 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   }
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 
-  __abcd_results<_Tp> __partials = __complex_calculate_partials(__a, __b, __c, __d);
-  __ab_results<_Tp> __denom_vec  = __complex_piecewise_mul(__c, __d, __c, __d);
+  __abcd_results<_Tp> __partials = ::cuda::std::__complex_calculate_partials(__a, __b, __c, __d);
+  __ab_results<_Tp> __denom_vec  = ::cuda::std::__complex_piecewise_mul(__c, __d, __c, __d);
 
   _Tp __denom = __denom_vec.__a + __denom_vec.__b;
   _Tp __x     = ::cuda::std::__constexpr_scalbn((__partials.__ac + __partials.__bd) / __denom, -__ilogbw);

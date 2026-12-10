@@ -353,10 +353,12 @@ __fpmp2_sqrt(const _FpType __a_hi, const _FpType __a_lo, _FpType* __res_hi, _FpT
  * December 1997, pp. 561-589, with the step's own second-order term added, so that the
  * error of the seed, squared, does not remain in the result.
  *
- * Like the kernels above they take no branch: they expect a positive, finite operand whose
- * high limb is a normal number, and return what the kernels above do outside of that
- * (sqrt(0) = 0; NaN for a negative, infinite or NaN operand and for rsqrt(0)). A branch for
- * the special operands costs these kernels 13 to 20 % of their throughput on a GPU.
+ * Like the kernels above they take no branch. They expect a positive, finite operand whose
+ * high limb is not below 2^-96 (fp32mp2) or 2^-960 (fp64mp2): under that the residual of the
+ * square root is subnormal, and the device's seed of a subnormal operand is infinite or
+ * inaccurate. They return NaN for a zero, negative, infinite or NaN operand.
+ * __fpmp2_high_sqrt_scaled and __fpmp2_high_rsqrt_scaled, which the high types call, add the
+ * operands below that range.
  */
 
 /* Compute high-accuracy reciprocal square root. With r the seed and s = 1 - a r^2,
@@ -409,8 +411,7 @@ __fpmp2_high_sqrt(const _FpType __a_hi, const _FpType __a_lo, _FpType* __res_hi,
      * t of more than half an ulp of y once more. Against MPFR, on the host and on the device:
      * 1.26 u^2 max, 0.15 u^2 mean, against 2.5 u^2 and 0.23 u^2 for __fpmp2_sqrt, at 19
      * against 16 operations. Carrying the rounding error of e and adding t to y before the
-     * correction (the fp64mp2 branch) reaches 0.5 u^2 at 24 operations. Like __fpmp2_sqrt it
-     * keeps its accuracy down to a high limb of about 2^-100. */
+     * correction (the fp64mp2 branch) reaches 0.5 u^2 at 24 operations. */
     _FpType __rem          = ::cuda::__fpmp_fma_rn(-::cuda::__fpmp_add_rn(__y, __y), __t, __s);
     __rem                  = ::cuda::__fpmp_add_rn(__rem, __a_lo);
     __rem                  = ::cuda::__fpmp_fma_rn(-__t, __t, __rem);
@@ -679,6 +680,71 @@ __fpmp2_high_rsqrt<double>(const double __a_hi, const double __a_lo, double* __r
 }
 
 #endif // _CCCL_FPMP_USE_LIB
+
+/*
+ * --------------------------------------------------------------------
+ * Square root & reciprocal square root of the fpmp2_accuracy::high types
+ * --------------------------------------------------------------------
+ * The high kernels with the operands below their range added. An operand whose high limb is
+ * under 2^-96 (fp32mp2) or 2^-960 (fp64mp2) in magnitude, a subnormal one included, is scaled
+ * by 2^64 or 2^256, and the kernel's result by the reciprocal of the root of that factor
+ * (sqrt) or by the root (rsqrt). All of that is exact, so such an operand gets the accuracy of
+ * the kernel. A negative one
+ * gives NaN, like any other negative operand. sqrt(0) is the zero operand itself and
+ * rsqrt(0) is NaN; a zero high limb with a NaN or infinite low limb gives NaN.
+ *
+ * The kernel runs on the operand as it is, and again on the scaled one if the operand is
+ * tiny. On a GPU that test and branch cost the fp32mp2 sqrt 5 to 10 % and rsqrt 10 to 16 % of
+ * the throughput of a loop of nothing but the call; the fp64mp2 sqrt loses nothing, as the
+ * test replaces the one for zero its seed had. Selecting the scale factors ahead of a single
+ * kernel run costs 15 to 20 %.
+ */
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void
+__fpmp2_high_sqrt_scaled(const _FpType __a_hi, const _FpType __a_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  ::cuda::__fpmp2_high_sqrt(__a_hi, __a_lo, __res_hi, __res_lo);
+  if (::cuda::__fpmp_sqrt_is_tiny(__a_hi))
+  {
+    const _FpType __zero = static_cast<_FpType>(0.0);
+    const _FpType __up   = static_cast<_FpType>(sizeof(_FpType) == 4 ? 0x1p+64 : 0x1p+256);
+    const _FpType __down = static_cast<_FpType>(sizeof(_FpType) == 4 ? 0x1p-32 : 0x1p-128);
+    _FpType __r_hi, __r_lo;
+    // The fused multiply-add takes a subnormal operand as it is under --use_fast_math too, where
+    // the device compares one equal to zero: the test for zero is on the scaled high limb.
+    const _FpType __s_hi = ::cuda::__fpmp_fma_rn(__a_hi, __up, -__zero);
+    ::cuda::__fpmp2_high_sqrt(__s_hi, ::cuda::__fpmp_fma_rn(__a_lo, __up, -__zero), &__r_hi, &__r_lo);
+    // A zero operand returns itself. |lo| * 0 is +0, which leaves the sign of a zero high limb,
+    // or NaN for a NaN or infinite low limb, which makes both limbs NaN.
+    const bool __is_zero    = ::cuda::__fpmp_is_zero(__s_hi);
+    const _FpType __lo_zero = ::cuda::__fpmp_mul_rn(::cuda::__fpmp_internal_fabs(__a_lo), __zero);
+    *__res_hi = __is_zero ? ::cuda::__fpmp_sub_rn(__a_hi, __lo_zero) : ::cuda::__fpmp_mul_rn(__r_hi, __down);
+    *__res_lo = __is_zero ? ::cuda::__fpmp_mul_rn(__a_lo, __zero) : ::cuda::__fpmp_mul_rn(__r_lo, __down);
+  }
+} // __fpmp2_high_sqrt_scaled
+
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void
+__fpmp2_high_rsqrt_scaled(const _FpType __a_hi, const _FpType __a_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  ::cuda::__fpmp2_high_rsqrt(__a_hi, __a_lo, __res_hi, __res_lo);
+  // The fp64mp2 kernel needs no scaling: its seed takes a subnormal operand, and nothing else
+  // in it depends on the magnitude of the operand.
+  if constexpr (sizeof(_FpType) == 4)
+  {
+    if (::cuda::__fpmp_sqrt_is_tiny(__a_hi))
+    {
+      const _FpType __zero = static_cast<_FpType>(0.0);
+      const _FpType __up   = static_cast<_FpType>(0x1p+64);
+      const _FpType __down = static_cast<_FpType>(0x1p+32);
+      _FpType __r_hi, __r_lo;
+      ::cuda::__fpmp2_high_rsqrt(
+        ::cuda::__fpmp_fma_rn(__a_hi, __up, -__zero), ::cuda::__fpmp_fma_rn(__a_lo, __up, -__zero), &__r_hi, &__r_lo);
+      *__res_hi = ::cuda::__fpmp_mul_rn(__r_hi, __down);
+      *__res_lo = ::cuda::__fpmp_mul_rn(__r_lo, __down);
+    }
+  }
+} // __fpmp2_high_rsqrt_scaled
 
 // a / c for a scalar c that one limb holds exactly: the low and default divisions without
 // the term that multiplies the divisor's zero low limb, which for finite operands leaves
