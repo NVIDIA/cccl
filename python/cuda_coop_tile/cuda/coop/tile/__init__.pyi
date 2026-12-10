@@ -478,7 +478,9 @@ def reduce(
         operations. Pass it by keyword: the second positional argument is
         ``axis``.
     algorithm : str, optional
-        ``"warp_reductions"``, the default, computes each result on 32 of
+        The default is ``"raking"`` for eight results of 64, 128 or 256
+        elements each and ``"warp_reductions"`` otherwise.
+        ``"warp_reductions"`` computes each result on 32 of
         the kernel's threads with ``cub::WarpReduce``. For ``float64``, an
         even number of results of 2, 4, 8 or 16 values each is computed in
         pairs with ``cub::WarpReduceBatched``. ``"raking"`` uses
@@ -581,8 +583,8 @@ def sum(
     keepdims : bool, optional
         ``True`` keeps each summed axis in the result, with extent one.
     algorithm : str, optional
-        ``"warp_reductions"``, the default, ``"raking"`` or
-        ``"raking_commutative_only"``.
+        ``"warp_reductions"``, ``"raking"`` or ``"raking_commutative_only"``.
+        The default follows :func:`reduce`.
     methods : tuple, optional
         ``algorithm`` as a tuple of a name and a value.
     broadcast : bool, optional

@@ -201,17 +201,14 @@ the whole kernel with each.
 
 .. _tile-multirow-reduction-workaround:
 
-Row reductions in C++ with CUDA 13.5
-------------------------------------
+Row reductions with CUDA 13.5
+-----------------------------
 
-With CUDA 13.5.37 on a GPU of compute capability 12.0, a C++ row reduction
-with the default algorithm can write out of bounds. Compute Sanitizer reports
-the write, and the results were correct in every run. Pass the ``raking``
-policy to a call that reduces the rows of a matrix, as the example above
-does. The
-:ref:`C++ reference <tile-cpp-reduce>` lists the shapes where this was seen.
-From Python, Compute Sanitizer reported nothing for row reductions of an 8
-by 128 matrix with the default algorithm.
+CUDA 13.5.37 on compute capability 12.0 can generate an out-of-bounds
+write for ``warp_reductions`` on eight rows. Compute Sanitizer reported
+the write for Python rows of 64 values and C++ rows of 64, 128 or 256.
+Both languages default to ``raking`` for eight results of these widths.
+An explicit ``warp_reductions`` still selects the affected algorithm.
 
 Python and C++
 --------------
