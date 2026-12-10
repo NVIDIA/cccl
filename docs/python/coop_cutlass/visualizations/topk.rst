@@ -28,7 +28,7 @@ lanes in a group before moving to the next item in those lanes.
          :alt: Lanes 0 and 1 return the pairs 7:A, 6:F and 3:E.
                Lanes 2 and 3 independently return 5:C, 4:H and 1:G.
                Each group's third pair lands in its first lane.
-         :width: 100%
+         :width: 408px
 
          ``topk_max_pairs`` selects three of four pairs in each group of
          two lanes. The letter is the value that travels with the key.
@@ -43,9 +43,9 @@ lanes in a group before moving to the next item in those lanes.
       Output item 0      7:A     6:F       5:C     4:H
       Output item 1      3:E      ?        1:G      ?
 
-With ``k=3``, group 0 returns 7, 6 and 3. Its third winner, 3, goes
-to item 1 of lane 0. Group 1 places its third winner, 1, in item 1 of
-lane 2. A question mark marks an unspecified output slot.
+In the default example, group 0 returns 7, 6 and 3. Its third winner
+goes to item 1 of lane 0. Group 1 places its third winner, 1, in item 1
+of lane 2. A question mark marks an unspecified output slot.
 
 Switch to one group of four lanes to select across all eight inputs.
 Change ``valid_items`` to select from a shorter striped prefix in each
