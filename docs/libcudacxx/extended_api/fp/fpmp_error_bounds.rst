@@ -205,8 +205,13 @@ host against binary128 — whichever of the two is larger.
    within 5.9 (``fp32mp2``) and 4.9 (``fp64mp2``) on the device, and within 4.7 and 4.6 on the
    host. The specification's own tables predate these kernels.
 .. [#high] ``sqrt`` and ``rsqrt`` of a ``high`` type add the second-order term of their Newton
-   step, which removes the seed floor described in *Conventions*. Like the short kernels they
-   take no branch, and the same operands. The ``fp32mp2`` ``sqrt`` rounds its remainder and its
+   step, which removes the seed floor described in *Conventions*. Unlike the short kernels they
+   also take operands below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), subnormal ones
+   included, which all but the ``fp64mp2`` ``rsqrt`` scale into the kernel's range behind a
+   branch; that one takes them as they are. The figures hold there
+   too, except that the ``fp32mp2`` ``sqrt`` reaches 1.5 for an operand whose low limb is exactly
+   half an ulp of its high limb, which is common once the low limb is subnormal. The ``fp32mp2``
+   ``sqrt`` rounds its remainder and its
    correction once each, which keeps it within three operations of the short kernel: 1.26 on
    the host and on the device, whose results differ in the last bit for 7% of the operands,
    against a reference with a 64-bit significand over 2\ :sup:`21` to 2\ :sup:`23` operands in
