@@ -506,7 +506,7 @@ void test_shuffle_uniform_permutation_base()
   using T = typename Vector::value_type;
 
   const size_t m                  = 5;
-  const size_t num_samples        = 1000;
+  const size_t num_samples        = 2000;
   const size_t total_permutations = 1 * 2 * 3 * 4 * 5;
   std::map<thrust::host_vector<T>, size_t, vector_compare> permutation_counts;
   Vector sequence(m);
