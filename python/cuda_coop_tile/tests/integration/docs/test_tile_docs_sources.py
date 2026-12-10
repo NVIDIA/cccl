@@ -434,7 +434,7 @@ def _downloads(text: str, directory: Path) -> list[Path]:
     """The file of each ``:download:`` role in RST ``text``."""
     return [
         _target_path((explicit or bare).strip(), directory)
-        for explicit, bare in _DOWNLOAD.findall(text)
+        for explicit, bare in _DOWNLOAD.findall("\n".join(_rst_lines(text)))
     ]
 
 
@@ -630,6 +630,27 @@ def test_docstring_literalincludes_find_file_and_markers() -> None:
 def test_included_code_comes_from_a_tested_tree(include: _Include) -> None:
     path = _target_path(include.target, include.source.parent)
     roots = [REPO_ROOT / root for root in _CODE_ROOTS]
+    if path.suffix in {".py", ".cu"}:
+        assert {"start-after", "start-at"} & include.options.keys(), _label(
+            include
+        )
+        # The two first-program pages show block_scan through main.
+        full_program = (
+            include.source == _DOCS_ROOT / "python/index.rst"
+            and path
+            == REPO_ROOT / "python/cuda_coop_tile/examples/block_scan.py"
+        ) or (
+            include.source == _DOCS_ROOT / "cpp/index.rst"
+            and path == REPO_ROOT / "tile/cpp/examples/block_scan.cu"
+        )
+        if not full_program:
+            assert {"end-before", "end-at"} & include.options.keys(), _label(
+                include
+            )
+        if include.source.parent == _DOCS_ROOT / "primitives":
+            assert {"start-after", "end-before"} <= include.options.keys(), (
+                _label(include)
+            )
     assert any(root in path.parents for root in roots), _report(
         include, [f"not under any of {', '.join(_CODE_ROOTS)}"]
     )

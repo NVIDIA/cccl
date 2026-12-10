@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ...support.paths import PACKAGE_ROOT, REPO_ROOT
 from ._tile_examples import code_blocks
+from .test_tile_docs_sources import _parse_directives
 
 DOCS_ROOT = REPO_ROOT / "docs"
 TILE_DOCS = DOCS_ROOT / "tile"
@@ -51,22 +52,8 @@ def _parameters(function: ast.FunctionDef) -> str:
 
 
 def _directives(page: Path, name: str):
-    pattern = re.compile(rf"^( *)\.\. {re.escape(name)}::(.*)$")
-    lines = _read(page).splitlines(keepends=True)
-    for index, line in enumerate(lines):
-        match = pattern.match(line)
-        if match is None:
-            continue
-        indent = len(match.group(1))
-        body = []
-        for following in lines[index + 1 :]:
-            if (
-                following.strip()
-                and len(following) - len(following.lstrip()) <= indent
-            ):
-                break
-            body.append(following[indent:])
-        yield match.group(2), "".join(body)
+    for directive in _parse_directives(_read(page), (name,)):
+        yield directive.argument, "\n".join(line for _, line in directive.body)
 
 
 def _resolve(page: Path, target: str) -> Path:

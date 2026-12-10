@@ -344,7 +344,10 @@ def test_topk_kernel_matches_reference(function, with_valid_items, monkeypatch):
         if pairs:
             sources = top_values[:count].tolist()
             assert len(set(sources)) == count, (function, settings)
-            assert all(position < len(keys) for position in sources)
+            assert all(
+                0 <= position < (valid if valid is not None else len(keys))
+                for position in sources
+            )
             assert [keys[position] for position in sources] == selected
         checked += 1
     assert checked
