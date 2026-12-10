@@ -24,6 +24,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__type_traits/is_same.h>
+
 #include <cuda/std/__cccl/prologue.h>
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -51,13 +53,6 @@ using __cccl_enable_if_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template t
 
 template <class _Tp, bool _Bp>
 using __cccl_requires_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template type<_Tp>;
-
-// Barebones is_same implementation to use outside of cuda::std
-template <class, class>
-inline constexpr bool __cccl_is_same_v = false;
-
-template <class _Tp>
-inline constexpr bool __cccl_is_same_v<_Tp, _Tp> = true;
 
 #if _CCCL_HAS_CONCEPTS() || defined(_CCCL_DOXYGEN_INVOKED)
 #  define _CCCL_TEMPLATE(...)                template <__VA_ARGS__>
@@ -378,8 +373,8 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
       using _CCCL_PP_CAT(__cccl_requires_expr_named_, _ID)                                                          \
         _CCCL_NODEBUG = struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                     \
       struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                                       \
-      static_assert(::__cccl_is_same_v<_CCCL_PP_CAT(__cccl_requires_expr_named_, _ID),                              \
-                                       _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)>,                            \
+      static_assert(::cuda::std::is_same_v<_CCCL_PP_CAT(__cccl_requires_expr_named_, _ID),                          \
+                                           _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)>,                        \
                     "NVRTC names the helper struct of a _CCCL_REQUIRES_EXPR after the template parameters and the " \
                     "line, and an enclosing namespace has a helper struct of this name. Rename a template "         \
                     "parameter of this concept");
