@@ -960,7 +960,7 @@ an ``unsigned int`` the kernel receives as an argument:
    run tiles. A call with any other number matches no declaration.
 
    **run_values** is a one-dimensional tile of ``N`` values, one for each
-   run.
+   run. As for every Tile dimension, ``N`` is a power of two.
 
    **run_lengths** is a tile of the same extent that holds how many times
    each value repeats. Its element type ``LengthT`` is ``unsigned int``,
