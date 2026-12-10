@@ -97,6 +97,10 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
         assert not {"CMakeFiles", "__pycache__", ".venv"} & set(path.parts)
 
 
+@pytest.mark.skipif(
+    not hasattr(tarfile, "data_filter"),
+    reason="requires tar extraction filters",
+)
 def test_repacking_uses_only_the_extracted_sources(tmp_path, capfd):
     archive_path = _build_sdist(PACKAGE_ROOT, tmp_path / "original")
     neighborhood = tmp_path / "neighbors"
@@ -105,10 +109,34 @@ def test_repacking_uses_only_the_extracted_sources(tmp_path, capfd):
         archive.extractall(unpacked, filter="data")
     (source,) = unpacked.iterdir()
 
+    # Put the archive under a Git repository with a different package version.
+    for args in (
+        ["init"],
+        [
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=test@localhost",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "fixture",
+        ],
+        ["-c", "tag.gpgsign=false", "tag", "cuda-coop-tile-v9.8.7"],
+    ):
+        subprocess.run(
+            ["git", "-c", f"core.hooksPath={tmp_path / 'hooks'}", *args],
+            cwd=neighborhood,
+            check=True,
+        )
+
     adjacent = neighborhood / "tile"
     adjacent.mkdir()
     (adjacent / "neighbor.cuh").write_text("// external fixture")
     repacked = _build_sdist(source, tmp_path / "repacked")
+    assert repacked.name == archive_path.name
     with tarfile.open(repacked) as archive:
         names = [member.name for member in archive.getmembers()]
     assert any(n.endswith("/_cccl/cub/cub/version.cuh") for n in names)

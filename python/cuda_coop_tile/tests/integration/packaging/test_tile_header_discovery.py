@@ -160,5 +160,11 @@ def test_cccl_dir_selects_the_installed_config_prefix(monkeypatch, tmp_path):
     _create_header_bundle(headers)
     monkeypatch.delenv("CUDA_COOP_CCCL_ROOT", raising=False)
     monkeypatch.delenv("CCCL_ROOT", raising=False)
+    for name in ("CUDA_HOME", "CUDA_ROOT", "CUDA_PATH", "CUDA_TOOLKIT_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    toolkit = tmp_path / "toolkit"
+    (toolkit / "include").mkdir(parents=True)
+    (toolkit / "include/cuda_runtime.h").touch()
+    monkeypatch.setenv("CUDA_COOP_TILE_CUDA_ROOT", str(toolkit))
     monkeypatch.setenv("CCCL_DIR", str(config))
     assert resolve_include_paths(start=tmp_path).cccl == (headers,)
