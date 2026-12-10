@@ -230,7 +230,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  ifdef _CCCL_BUILTIN_REMAINDERF128
   return _CCCL_BUILTIN_REMAINDERF128(__x, __y);
 #  else // ^^^ _CCCL_BUILTIN_REMAINDERF128 ^^^ / vvv !_CCCL_BUILTIN_REMAINDERF128 vvv
-  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_remainder(__x, __y);))
+  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_remainder(__x, __y);)
   int __quotient;
   return ::cuda::std::__remquo_fp128_impl(__x, __y, &__quotient);
 #  endif // ^^^ !_CCCL_BUILTIN_REMAINDERF128 ^^^
@@ -247,7 +247,17 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
+// Admitting __float128 promotes mixed calls like remainder(__float128, double) to __float128, rather than making them
+// ambiguous between the __float128 and double overloads
+template <class _Tp>
+inline constexpr bool __is_remainder_promotable_v =
+  is_arithmetic_v<_Tp>
+#if _CCCL_HAS_FLOAT128()
+  || is_same_v<_Tp, __float128>
+#endif // _CCCL_HAS_FLOAT128()
+  ;
+
+template <class _A1, class _A2, enable_if_t<__is_remainder_promotable_v<_A1> && __is_remainder_promotable_v<_A2>, int> = 0>
 [[nodiscard]] _CCCL_API inline __promote_t<_A1, _A2> remainder(_A1 __x, _A2 __y) noexcept
 {
   using __result_type = __promote_t<_A1, _A2>;
@@ -348,7 +358,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
+template <class _A1, class _A2, enable_if_t<__is_remainder_promotable_v<_A1> && __is_remainder_promotable_v<_A2>, int> = 0>
 [[nodiscard]] _CCCL_API inline __promote_t<_A1, _A2> remquo(_A1 __x, _A2 __y, int* __quotient) noexcept
 {
   using __result_type = __promote_t<_A1, _A2>;

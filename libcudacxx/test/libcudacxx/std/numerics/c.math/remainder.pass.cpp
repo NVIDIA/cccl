@@ -584,6 +584,24 @@ TEST_FUNC void test(const T val)
   {
     test_exact<T>();
   }
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // mixing with double promotes to __float128 in either order, 1 + epsilon would round to 1 in double
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remainder(T{}, double{})), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remainder(double{}, T{})), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remquo(T{}, double{}, nullptr)), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remquo(double{}, T{}, nullptr)), T>);
+    const T eps  = cuda::std::numeric_limits<T>::epsilon();
+    int quotient = -1;
+    assert(eq(cuda::std::remainder(T(1) + eps, 1.0), eps));
+    assert(eq(cuda::std::remainder(1.0, T(1) + eps), -eps));
+    assert(eq(cuda::std::remquo(T(3) + T(2) * eps, 1.0, &quotient), T(2) * eps));
+    assert(quotient == 3);
+    assert(eq(cuda::std::remquo(1.0, T(1) + eps, &quotient), -eps));
+    assert(quotient == 1);
+  }
+#endif // _CCCL_HAS_FLOAT128()
 }
 
 TEST_FUNC void test(const float val)
