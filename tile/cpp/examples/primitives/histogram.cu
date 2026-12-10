@@ -161,7 +161,7 @@ int main()
   {
     values[i] = static_cast<unsigned char>(i * i % 32);
   }
-  values[31] = 255;
+  values[29] = 255;
   // The 32 counts sit at the front of a longer array, and the kernel must
   // leave the rest of it alone.
   for (int i = 32; i < 64; ++i)
