@@ -40,9 +40,6 @@ class DefaultTargetInfo(object):
     def allow_cxxabi_link(self):
         return True
 
-    def add_sanitizer_features(self, sanitizer_type, features):
-        pass
-
     def use_lit_shell_default(self):
         return False
 
@@ -155,16 +152,8 @@ class DarwinLocalTI(DefaultTargetInfo):
         flags += ["-lSystem"]
 
     def configure_env(self, env):
-        library_paths = []
-        # Configure the library path for libc++
         if self.full_config.cxx_runtime_root:
-            library_paths += [self.full_config.cxx_runtime_root]
-
-        # Configure the abi library path
-        if self.full_config.abi_library_root:
-            library_paths += [self.full_config.abi_library_root]
-        if library_paths:
-            env["DYLD_LIBRARY_PATH"] = ":".join(library_paths)
+            env["DYLD_LIBRARY_PATH"] = self.full_config.cxx_runtime_root
 
     def allow_cxxabi_link(self):
         # Don't link libc++abi explicitly on OS X because the symbols
@@ -223,18 +212,7 @@ class LinuxLocalTI(DefaultTargetInfo):
                 flags += ["-Xlinker=-lpthread,-lrt"]
             else:
                 flags += ["-lpthread", "-lrt"]
-        flags += ["-lc"]
-        builtins_lib = self.full_config.get_lit_conf("builtins_library")
-        if builtins_lib:
-            flags += [builtins_lib]
-        else:
-            flags += ["-lgcc"]
-        san = self.full_config.get_lit_conf("use_sanitizer", "").strip()
-        if san:
-            # The libraries and their order are taken from the
-            # linkSanitizerRuntimeDeps function in
-            # clang/lib/Driver/Tools.cpp
-            flags += ["-lpthread", "-lrt", "-lm", "-ldl"]
+        flags += ["-lc", "-lgcc"]
 
 
 class WindowsLocalTI(DefaultTargetInfo):

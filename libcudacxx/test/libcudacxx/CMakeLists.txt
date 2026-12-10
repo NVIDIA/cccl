@@ -76,6 +76,8 @@ target_compile_definitions(
   libcudacxx.lit
   PRIVATE LIBCUDACXX_IGNORE_DEPRECATED_ABI
 )
+# The tests use assert even in Release builds.
+target_compile_options(libcudacxx.lit PRIVATE -UNDEBUG)
 
 message(STATUS "Lit enabled CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
 
@@ -110,21 +112,43 @@ else() # NOT LIBCUDACXX_TEST_WITH_NVRTC
   set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "False")
 endif()
 
-# enable tile support
-if (CCCL_ENABLE_TILE)
-  set(LIBCUDACXX_ENABLE_TILE True)
-else()
-  set(LIBCUDACXX_ENABLE_TILE False)
-endif()
-
-if (CCCL_FORCE_TILE_TESTS)
-  set(LIBCUDACXX_FORCE_TILE_TESTS True)
-else()
-  set(LIBCUDACXX_FORCE_TILE_TESTS False)
-endif()
-
 if (${CMAKE_CUDA_COMPILER_ID} STREQUAL "Clang")
+  # The imported runtime target supplies the CUDA runtime for this link.
+  set_property(TARGET libcudacxx.lit PROPERTY CUDA_RUNTIME_LIBRARY None)
   target_link_libraries(libcudacxx.lit PRIVATE CUDA::cuda_driver CUDA::cudart)
+  target_compile_options(libcudacxx.lit PRIVATE -Wno-unused-parameter)
+elseif (
+  CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA"
+  AND NOT LIBCUDACXX_TEST_WITH_NVRTC
+)
+  target_compile_options(libcudacxx.lit PRIVATE --extended-lambda)
+  # The lit suite exercises deprecated interfaces and intentionally unused parameters.
+  if (MSVC)
+    target_compile_definitions(
+      libcudacxx.lit
+      PRIVATE _CRT_SECURE_NO_WARNINGS _SILENCE_CXX20_CISO646_REMOVED_WARNING
+    )
+    target_compile_options(
+      libcudacxx.lit
+      PRIVATE -Xcompiler=/wd4100,/wd4127,/wd4180,/wd4309,/wd4996
+    )
+  else()
+    target_compile_options(
+      libcudacxx.lit
+      PRIVATE -Xcompiler=-Wno-unused-parameter,-Wno-deprecated-declarations
+    )
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      target_compile_options(
+        libcudacxx.lit
+        PRIVATE -Xcompiler=-Wno-literal-suffix
+      )
+    elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      target_compile_options(
+        libcudacxx.lit
+        PRIVATE -Xcompiler=-Wno-user-defined-literals
+      )
+    endif()
+  endif()
 elseif (${CMAKE_CUDA_COMPILER_ID} STREQUAL "NVHPC")
   target_compile_options(libcudacxx.lit PRIVATE -stdpar)
   target_link_options(libcudacxx.lit PRIVATE -stdpar)
@@ -160,13 +184,6 @@ set(
 )
 
 set(LIBCUDACXX_TEST_STANDARD_VER "c++${CMAKE_CUDA_STANDARD}")
-
-# Pedantic = werror ON and system header pragma OFF (both at their cmake defaults)
-if (CCCL_ENABLE_WERROR AND NOT CCCL_ENABLE_PRAGMA_SYSTEM_HEADER)
-  set(LIBCUDACXX_ENABLE_PEDANTIC_WARNINGS True)
-else()
-  set(LIBCUDACXX_ENABLE_PEDANTIC_WARNINGS False)
-endif()
 
 set(lit_site_cfg_path "${CMAKE_CURRENT_BINARY_DIR}/lit.site.cfg")
 configure_lit_site_cfg(

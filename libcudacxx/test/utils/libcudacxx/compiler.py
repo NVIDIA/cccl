@@ -30,7 +30,7 @@ class CXXCompiler(object):
         verify_supported=None,
         verify_flags=None,
         use_verify=False,
-        treat_warnings_as_errors=False,
+        treat_warnings_as_errors=None,
         modules_flags=None,
         use_modules=False,
         use_ccache=False,
@@ -194,10 +194,51 @@ class CXXCompiler(object):
 
     def baseFlags(self, mode):
         flags = []
-        if mode != self.CM_Link:
-            flags += self.cmake_compile_flags
         if mode in (self.CM_Link, self.CM_Default):
             flags += self.cmake_link_flags
+        # Compile options must still override driver defaults in a combined command.
+        if mode != self.CM_Link:
+            flags += self.cmake_compile_flags
+        if self.treat_warnings_as_errors is False:
+            filtered = []
+            for flag in flags:
+                if (
+                    flag in ("-Werror", "/WX", "--promote_warnings")
+                    and filtered
+                    and filtered[-1] in ("-Xcompiler", "--compiler-options", "-Xcudafe")
+                ):
+                    filtered.pop()
+                elif flag not in (
+                    "-Xcudafe=--promote_warnings",
+                    "-Xcompiler=-Werror",
+                    "-Xcompiler=/WX",
+                    "--compiler-options=-Werror",
+                    "--compiler-options=/WX",
+                    "-Werror=all-warnings",
+                    "-Werror",
+                    "/WX",
+                ):
+                    filtered.append(flag)
+            flags = filtered
+        elif self.treat_warnings_as_errors:
+            if self.type == "nvcc":
+                if not {
+                    "-Werror=all-warnings",
+                    "-Xcudafe=--promote_warnings",
+                    "--promote_warnings",
+                }.intersection(flags):
+                    flags.append("-Werror=all-warnings")
+                host_flag = "/WX" if self.host_cxx.type == "msvc" else "-Werror"
+                if not {
+                    host_flag,
+                    "-Xcompiler=" + host_flag,
+                    "--compiler-options=" + host_flag,
+                }.intersection(flags):
+                    flags.extend(["-Xcompiler", host_flag])
+            else:
+                flag = "/WX" if self.type == "msvc" else "-Werror"
+                if flag not in flags:
+                    flags.append(flag)
         return flags + self.flags
 
     def _basicCmdCl(
@@ -223,10 +264,6 @@ class CXXCompiler(object):
         if self.use_verify:
             cmd += self.verify_flags
             assert mode in [self.CM_Default, self.CM_Compile]
-        if self.treat_warnings_as_errors:
-            if self.type == "nvcc":
-                cmd += ["-Werror=all-warnings", "-Xcompiler"]
-            cmd += ["/WX"]
         if self.use_modules:
             cmd += self.modules_flags
         if mode != self.CM_Link:
@@ -256,10 +293,12 @@ class CXXCompiler(object):
             cmd += ["-o", out]
         if input_is_cxx:
             cmd += ["-x", self.source_lang]
+        base_flags = self.baseFlags(mode)
         if (
             self.type == "clang"
             and self.source_lang == "cu"
             and self.cuda_path is not None
+            and not any(f.partition("=")[0] == "--cuda-path" for f in base_flags)
         ):
             cmd += ["--cuda-path=" + self.cuda_path]
         if isinstance(source_files, list):
@@ -272,17 +311,10 @@ class CXXCompiler(object):
             cmd += ["-E"]
         elif mode == self.CM_Compile or mode == self.CM_CheckCompileFlag:
             cmd += ["-c"]
-        cmd += self.baseFlags(mode)
+        cmd += base_flags
         if self.use_verify:
             cmd += self.verify_flags
             assert mode in [self.CM_Default, self.CM_Compile]
-        if self.treat_warnings_as_errors:
-            if self.type == "nvcc":
-                host_cxx_type = self.host_cxx.type
-                cmd += ["-Werror=all-warnings", "-Xcompiler"]
-            else:
-                host_cxx_type = self.type
-            cmd += ["/WX"] if host_cxx_type == "msvc" else ["-Werror"]
         if self.use_modules:
             cmd += self.modules_flags
         if mode != self.CM_Link:
@@ -475,11 +507,15 @@ class CXXCompiler(object):
         if self.type == "clang" and self.source_lang == "cu":
             flags += ["-Wno-unused-command-line-argument"]
 
-        empty_cpp = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "empty.cpp"
+        # NVRTCC wraps the source in a kernel that calls main.
+        probe_source = (
+            "../../support/lit_flags_dummy.cu" if self.type == "nvrtcc" else "empty.cpp"
+        )
+        probe_source = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), probe_source
         )
         cmd, out, err, rc = self.checkCompileFlag(
-            empty_cpp, out=os.devnull, flags=flags
+            probe_source, out=os.devnull, flags=flags
         )
         if out.find("flag is not supported with the configured host compiler") != -1:
             return False
