@@ -65,7 +65,10 @@ def _run(
     )
     _executable(
         tools / "pip",
-        '#!/bin/bash\nprintf "%s\\n" "$*" >> "$PIP_LOG"\n',
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "with open(os.environ['PIP_LOG'], 'a') as f:\n"
+        "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n",
     )
     _executable(
         tools / "nvcc",
@@ -74,6 +77,8 @@ def _run(
     _executable(tools / "compare", '#!/bin/bash\nprintf "# Summary\\n\\nFixture\\n"\n')
     env = dict(
         os.environ,
+        # CI's noninteractive bash profile can put the real tools ahead of the stubs.
+        BASH_ENV=os.devnull,
         PATH=str(tools) + os.pathsep + os.environ["PATH"],
         FAKE_PIP=str(tools / "pip"),
         PIP_LOG=str(tmp_path / "pip.log"),
@@ -92,18 +97,26 @@ def _run(
 
 
 @pytest.mark.parametrize("project", [None, "cuda_coop_cutlass"])
-def test_selected_project_installs_and_runs_in_both_environments(tmp_path, project):
+def test_selected_project_installs_and_runs_in_both_environments(
+    tmp_path, project, monkeypatch
+):
+    profile = tmp_path / "bash_env"
+    profile.write_text("echo 'inherited BASH_ENV was sourced' >&2\nexit 1\n")
+    monkeypatch.setenv("BASH_ENV", str(profile))
     result, target = _run(tmp_path, project)
     assert result.returncode == 0, result.stdout + result.stderr
-    installs = (tmp_path / "pip.log").read_text()
+    installs = [
+        json.loads(line) for line in (tmp_path / "pip.log").read_text().splitlines()
+    ]
     if project == "cuda_coop_cutlass":
-        expected_install = (
-            "install -e "
-            "--config-settings=cmake.define.CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE=ON "
-            f"{target.parents[1]}[bench,cu13]"
-        )
+        expected_install = [
+            "install",
+            "--config-settings=cmake.define.CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE=ON",
+            "-e",
+            f"{target.parents[1]}[bench,cu13]",
+        ]
     else:
-        expected_install = f"install -e {target.parents[1]}[bench-cu13]"
+        expected_install = ["install", "-e", f"{target.parents[1]}[bench-cu13]"]
     assert installs.count(expected_install) == 2
     runs = [
         json.loads(line) for line in (tmp_path / "runs.jsonl").read_text().splitlines()

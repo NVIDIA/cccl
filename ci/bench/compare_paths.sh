@@ -429,7 +429,7 @@ setup_python_venv() {
   if [[ ! -d "${package_dir}" ]]; then
     die "Python source directory not found: ${package_dir}"
   fi
-  local -a pip_install_args=(-e)
+  local -a pip_install_args=()
   if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
     [[ "${cuda_major}" == 13 ]] || die "cuda_coop_cutlass benchmarks require CUDA 13."
     package_extra="bench,cu13"
@@ -449,7 +449,7 @@ setup_python_venv() {
       shift 2
       python3 -m venv "$venv"
       "$venv/bin/pip" install --upgrade pip
-      "$venv/bin/pip" install "$@" "$pkg"
+      "$venv/bin/pip" install "$@" -e "$pkg"
       "$venv/bin/pip" install "cuda-bench[compare]>=0.3.0"
     ' bash "${venv_path}" "${package_dir}[${package_extra}]" "${pip_install_args[@]}"
   )
