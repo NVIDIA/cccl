@@ -147,6 +147,9 @@ if [[ -n "${CUDA_ARCHS}" ]]; then
     GLOBAL_CMAKE_OPTIONS+=("-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHS}")
 fi
 
+# TEMP: cold-build trial. Build without sccache.
+unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_CUDA_COMPILER_LAUNCHER
+
 if $TRACE_COMPILES; then
     # Replaces sccache, which does not cache a compile that writes a trace.
     export CMAKE_CUDA_COMPILER_LAUNCHER="$PWD/util/trace_nvcc.sh"

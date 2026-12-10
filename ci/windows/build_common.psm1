@@ -63,6 +63,9 @@ if ($env:GITHUB_ACTIONS) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=OFF" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=ON"'
 }
 
+# TEMP: cold-build trial. Build without sccache.
+$env:CMAKE_C_COMPILER_LAUNCHER = $env:CMAKE_CXX_COMPILER_LAUNCHER = $env:CMAKE_CUDA_COMPILER_LAUNCHER = $null
+
 if ($TRACE_COMPILES) {
     # Replaces sccache, which does not cache a compile that writes a trace.
     $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
