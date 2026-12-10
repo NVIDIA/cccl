@@ -15,7 +15,8 @@
 //  at the three accuracy levels of both types: the steps on either side of a
 //  power of two, pairs between grid points (a sparse pair, 2p + 1 digits), a y
 //  between x and its neighbor, the range below min(), zero, the largest finite
-//  value and the infinities, NaN, and loose pairs at fpmp2_accuracy::low.
+//  value and the infinities, NaN, the two pairs of one value, and loose pairs at
+//  fpmp2_accuracy::low.
 //
 //===----------------------------------------------------------------------===//
 
@@ -191,6 +192,49 @@ TEST_HOST_DEVICE_FUNC void test_ends()
   assert(cuda::std::isnan(nextafter(qnan, MP2(L(1))).hi()));
   assert(cuda::std::isnan(nextafter(MP2(L(1)), qnan).hi()));
   assert(cuda::std::isnan(nextafter(qnan, qnan).hi()));
+
+  // A pair that fpmp_isnan reports is a NaN operand: a NaN in either limb, or two infinities of
+  // opposite sign, which an overflowing product leaves at fpmp2_accuracy::low. Two infinities
+  // of one sign are that infinity.
+  const L nan = cuda::std::numeric_limits<L>::quiet_NaN();
+  assert(cuda::std::isnan(nextafter(MP2(inf, -inf), MP2(L(1))).hi()));
+  assert(cuda::std::isnan(nextafter(MP2(-inf, inf), MP2(L(1))).hi()));
+  assert(cuda::std::isnan(nextafter(MP2(L(1)), MP2(inf, -inf)).hi()));
+  assert(cuda::std::isnan(nextafter(MP2(inf, nan), MP2(L(1))).hi()));
+  assert(cuda::std::isnan(nextafter(MP2(L(1), nan), MP2(L(2))).hi()));
+  assert(cuda::std::isnan(nextafter(MP2(L(1)), MP2(L(2), nan)).hi()));
+  assert(same_limbs(nextafter(MP2(inf, inf), MP2(zero)), mx));
+  assert(same_limbs(nextafter(MP2(-inf, -inf), MP2(zero)), lowest));
+}
+
+// ---- the two pairs of one value within |lo| <= ulp(hi)/2 ------------------------------
+
+template <class MP2, class L>
+TEST_HOST_DEVICE_FUNC void test_two_forms()
+{
+  const L eps = cuda::std::numeric_limits<MP2>::epsilon().hi(); // 2^(1-2p)
+  const L u   = cuda::std::ldexp(L(1), -cuda::std::numeric_limits<L>::digits); // half an ulp of 1
+  const L one = L(1);
+  const L two = L(2);
+
+  // (1, -u) is the limb 1 - u, in the binade below 1: one step of eps/2 either way.
+  const L below = one - u;
+  const MP2 x(one, -u);
+  assert(limbs(nextafter(x, MP2(L(0))), below, -eps / 2));
+  assert(limbs(nextafter(x, MP2(two)), below, eps / 2));
+  assert(limbs(nextafter(x, MP2(below)), below, L(0)));
+  assert(limbs(nextafter(MP2(below), x), below, L(0)));
+  assert(limbs(nextafter(MP2(below, -eps / 2), x), below, L(0)));
+
+  // A tie: 1 + 3u is (1 + 2u, u) and (1 + 4u, -u), and rounds to the second.
+  const MP2 odd(one + 2 * u, u);
+  const MP2 even(one + 4 * u, -u);
+  assert(limbs(nextafter(odd, MP2(two)), one + 4 * u, eps - u));
+  assert(limbs(nextafter(odd, MP2(L(0))), one + 2 * u, u - eps));
+  assert(same_limbs(nextafter(even, MP2(two)), nextafter(odd, MP2(two))));
+  assert(same_limbs(nextafter(even, MP2(L(0))), nextafter(odd, MP2(L(0)))));
+  assert(same_limbs(nextafter(odd, even), even));
+  assert(same_limbs(nextafter(even, odd), even));
 }
 
 // ---- loose pairs of fpmp2_accuracy::low ----------------------------------------------
@@ -219,6 +263,7 @@ TEST_HOST_DEVICE_FUNC void test_all()
   test_off_grid<MP2, L>();
   test_small<MP2, L>();
   test_ends<MP2, L>();
+  test_two_forms<MP2, L>();
 }
 
 int main(int, char**)

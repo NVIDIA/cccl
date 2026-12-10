@@ -214,6 +214,10 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
  * subtracted from the integer that is left. That is exact for a normal and a subnormal limb
  * alike, and no subnormal q passes through an addition. Fast2Sum then renormalizes the pair.
  *
+ * The operands are pairs with hi = RN(hi + lo), and with a zero low limb under a high limb that
+ * is not finite: the step reads the digits of x, and x is compared with y limb by limb.
+ * nextafter in fpmp_math.h brings its operands to that form (__fpmp2_normalized_arg).
+ *
  * The special operands:
  *
  *   nextafter(NaN, y), nextafter(x, NaN)  ->  NaN

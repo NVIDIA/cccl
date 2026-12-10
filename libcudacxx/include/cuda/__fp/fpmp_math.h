@@ -610,7 +610,10 @@
       between grid points moves to the nearer one toward y, and a y
       between x and its neighbor is the result.  The step is applied
       to the low limb, cut to the grid by masking its bits, and the
-      pair renormalized with Fast2Sum (fpmp_math_impl_manip.h).
+      pair renormalized with Fast2Sum (fpmp_math_impl_manip.h).  Both
+      operands are renormalized first, at every level: the pairs
+      (1, -u) and (1 - u, 0) hold one value and step alike.  A pair
+      that fpmp_isnan reports is a NaN operand.
 
     fp64mp2 implementations:
     - exp, exp2, exp10, expm1, log, log2, log10, log1p, cbrt, rcbrt, sin, cos, tan, sincos,
@@ -914,11 +917,14 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 }
 
 /*
- * An operand of nextafter, which steps on the digits of the normalized pair. At
- * fpmp2_accuracy::low a pair of two finite limbs is renormalized, which leaves a normalized one
- * as it is, and a non-finite low limb under a finite high limb becomes the value, with a zero
- * low limb. A zero low limb is left alone, so that a zero keeps its sign. The other levels keep
- * their operands normalized.
+ * An operand of nextafter, which steps on the digits of the pair and compares x with y limb by
+ * limb, so it needs the one pair with hi = RN(hi + lo) for each value. The operands of
+ * fpmp2_accuracy::low need not be normalized, and at the other levels |lo| <= ulp(hi)/2 admits
+ * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a tie. So a pair of two
+ * finite limbs is renormalized at every level, which leaves a pair of that form as it is. A pair
+ * with a non-finite limb becomes the sum of its limbs with a zero low limb: the infinity or the
+ * NaN of a low limb under a finite high limb, and a NaN for two infinities of opposite sign, as
+ * fpmp_isnan has it. A zero low limb is left alone, so that a zero keeps its sign.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -926,19 +932,16 @@ __fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _Fp
 {
   *__x_hi = __x.hi();
   *__x_lo = __x.lo();
-  if constexpr (_TypeAcc == fpmp2_accuracy::low)
+  if (__x.lo() != _FpType(0))
   {
-    if (::cuda::std::isfinite(__x.hi()) && __x.lo() != _FpType(0))
+    if (::cuda::std::isfinite(__x.hi()) && ::cuda::std::isfinite(__x.lo()))
     {
-      if (::cuda::std::isfinite(__x.lo()))
-      {
-        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
-      }
-      else
-      {
-        *__x_hi = __x.lo();
-        *__x_lo = _FpType(0);
-      }
+      *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+    }
+    else
+    {
+      *__x_hi = __x.hi() + __x.lo();
+      *__x_lo = _FpType(0);
     }
   }
 }
