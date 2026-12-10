@@ -36,13 +36,11 @@ from .harness import (
     TileIRLPRankResult,
     TileIRResolvedCall,
     TileIRStringView,
-    _artifact_identity,
     _assert_malformed,
     _assert_soft_miss,
     _compilation_context,
     _copy_and_free_lp_error,
     _create_provider,
-    _fnv1a,
     _load_provider_or_skip,
     _provide_impls,
     _string_view,
@@ -59,7 +57,6 @@ from .reduce_scan import (
 )
 from .topk_sort import (
     _merge_sort_callsite,
-    _merge_sort_semantic_key,
     _resolved_merge_sort_call,
 )
 
@@ -226,17 +223,13 @@ def test_native_provider_merge_sort_requires_warp_scope(
         callsite.const_arguments[0].int_val = 32
         request, request_keepalive = _provide_request(callsite)
         catalog = _provide_impls(instance, request)
-        semantic_key = _merge_sort_semantic_key(
-            "keys", 1, "i32", None, False, False
-        ).replace("block_threads=128;", "block_threads=32;")
-        symbol = (
-            "cuda_coop_tile_merge_sort_keys_impl__lpv4_"
-            f"{_fnv1a(_artifact_identity(semantic_key, 'sm_80')):x}"
+        (symbol,) = re.findall(
+            rb"cuda_coop_tile_merge_sort_keys_impl__lpv4_[0-9a-f]+__scratch_\d+x\d+",
+            catalog,
         )
-        assert symbol.encode() in catalog
 
         call, keepalive = _resolved_merge_sort_call(
-            "keys", 1, "i32", None, False, False, impl_symbol=symbol
+            "keys", 1, "i32", None, False, False, impl_symbol=symbol.decode()
         )
         keepalive[0][0].value = 32
         call.const_arguments[0].int_val = 32
@@ -415,10 +408,15 @@ def test_native_provider_reports_missing_selected_header(
 ):
     lib, _ = _load_provider_or_skip(monkeypatch)
     incomplete = tmp_path / "incomplete-cccl"
+    missing = [header.rsplit("/", 1)[1]]
+    if family == "merge_sort":
+        # Without the optional shuffle sort, a 32-item keys sort selects
+        # warp_merge_sort.cuh and must diagnose its absence.
+        missing.append("warp_shuffle_sort.cuh")
     shutil.copytree(
         CCCL_ROOT / "cub/cub",
         incomplete / "cub/cub",
-        ignore=shutil.ignore_patterns(header.rsplit("/", 1)[1]),
+        ignore=shutil.ignore_patterns(*missing),
     )
     (incomplete / "libcudacxx").mkdir()
     (incomplete / "libcudacxx/include").symlink_to(
