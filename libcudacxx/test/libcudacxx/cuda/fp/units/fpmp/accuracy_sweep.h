@@ -40,10 +40,10 @@
 // 1e-16, and the cell's baseline is in units of 2^-106. Its arguments are then exact doubles,
 // the pair's head alone, so that the reference gets the argument the pair algorithm gets
 // (random_argument in sampling.h). That is also where the library's fp64mp2 math functions
-// without a pair algorithm (pow, cbrt, the hyperbolic functions and their inverses, fmod and
+// without a pair algorithm (pow, the hyperbolic functions and their inverses, fmod and
 // remainder) fall back to double and have no extended precision to lose; where the device has
 // binary128 and the build opts into CUDA's binary128 intrinsics they compute in it, and the
-// baseline records that path. The fp64mp2 rcbrt, sinpi, cospi, erfcx, erfinv, erfcinv,
+// baseline records that path. The fp64mp2 sinpi, cospi, erfcx, erfinv, erfcinv,
 // normcdfinv and boys_f0 are binary64 on every path, and erf, erfc and normcdf until CUDA has
 // binary128 erf: those cells are checked against the double library at the same rounded
 // argument and have no baseline entry (see fp64mp2_extended in ops.h).
@@ -293,12 +293,12 @@ template <class... Ops>
     fpmp_test::sweep_log2_samples_fp128 <= baseline_log2_samples_fp128 || !fpmp_test::fp128_reference
       ? ""
       : "; more binary128 samples than the baseline's: its rule is reported, not applied");
-  std::printf("fp64mp2 pow, cbrt, hyperbolic functions, fmod, remainder: %s\n",
+  std::printf("fp64mp2 pow, hyperbolic functions, fmod, remainder: %s\n",
               fpmp_test::fp64mp2_math_binary128 ? "the library's binary128 path (CUDA's intrinsics)"
               : fpmp_test::fp64mp2_math_quad
                 ? "through double (the build does not opt into CUDA's binary128 intrinsics), no extended precision"
                 : "the library's double fallback (no binary128 on the device), no extended precision");
-  std::printf("fp64mp2 rcbrt, sinpi, cospi, erfcx, erfinv, erfcinv, normcdfinv, boys_f0: through double on every path; "
+  std::printf("fp64mp2 sinpi, cospi, erfcx, erfinv, erfcinv, normcdfinv, boys_f0: through double on every path; "
               "erf, erfc, normcdf: %s\n",
               fpmp_test::fp64mp2_erf_binary128 ? "the library's binary128 path" : "through double");
   // the inputs first: a sweep is worth what its samples cover

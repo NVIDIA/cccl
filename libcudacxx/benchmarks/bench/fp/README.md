@@ -50,12 +50,13 @@ time the reference precision over `Func{ct}` alone:
   measured against double, which sees its gross errors only: the column shows `-` there, and the
   arguments are exact doubles (the pair's head alone), so that the reference gets the argument
   the pair algorithm gets. It also shows `-` for an fp64mp2 function the library computes in
-  double by design in the build: its fp64mp2 math without a pair algorithm (pow, cbrt, the
-  hyperbolic functions and their inverses, fmod and remainder; the arithmetic, the roots, hypot,
-  the exponentials and logarithms, sin, cos, tan, the inverse trigonometric functions and the
-  rounding functions have one) goes through double unless the device has binary128 and the
-  build opts into CUDA's binary128 intrinsics (`-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`); rcbrt,
-  sinpi, cospi, erfcx, erfinv, erfcinv, normcdfinv and boys_f0 do so on every path, and erf,
+  double by design in the build: its fp64mp2 math without a pair algorithm (pow, the
+  hyperbolic functions and their inverses, fmod and remainder; the arithmetic, the square and
+  cube roots and their reciprocals, hypot, the exponentials and logarithms, sin, cos, tan, the
+  inverse trigonometric functions and the rounding functions have one) goes through double
+  unless the device has binary128 and the build opts into CUDA's binary128 intrinsics
+  (`-D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1`); sinpi, cospi, erfcx, erfinv, erfcinv, normcdfinv
+  and boys_f0 do so on every path, and erf,
   erfc and normcdf until CUDA has binary128 erf. Such a function is checked against the double
   library at the same rounded argument, where a double-level result has no u² worth tracking
   (against binary128 its error near a zero of the function would be the argument's rounding,

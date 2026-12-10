@@ -14,7 +14,7 @@
 // libcudacxx/benchmarks/fp/fp_sweep_baseline.py; regenerate it from a benchmark table after a
 // deliberate accuracy change rather than editing it by hand.
 //
-// Source: CCCL main d0f4bcd32b, RTX 6000 Ada (sm_89) with device binary128, 2026-12-08
+// Source: CCCL main f4e719d5ca, RTX 6000 Ada (sm_89) with device binary128, 2026-12-10
 
 #ifndef TEST_FPMP_ACCURACY_SWEEP_BASELINE_H
 #define TEST_FPMP_ACCURACY_SWEEP_BASELINE_H
@@ -24,7 +24,7 @@ namespace fpmp_sweep
 inline constexpr int baseline_log2_samples       = 20;
 inline constexpr int baseline_log2_samples_fp128 = 16;
 inline constexpr const char* baseline_source =
-  "CCCL main d0f4bcd32b, RTX 6000 Ada (sm_89) with device binary128, 2026-12-08";
+  "CCCL main f4e719d5ca, RTX 6000 Ada (sm_89) with device binary128, 2026-12-10";
 
 // func, type, level, u2
 inline constexpr baseline_entry baseline[] = {
@@ -186,9 +186,9 @@ inline constexpr baseline_entry baseline[] = {
   {"cbrt", "fp32mp2", "low", 1.421},
   {"cbrt", "fp32mp2", "mid", 1.421},
   {"cbrt", "fp32mp2", "high", 1.421},
-  {"cbrt", "fp64mp2", "low", 0.5357},
-  {"cbrt", "fp64mp2", "mid", 0.5357},
-  {"cbrt", "fp64mp2", "high", 0.5357},
+  {"cbrt", "fp64mp2", "low", 1.205},
+  {"cbrt", "fp64mp2", "mid", 1.205},
+  {"cbrt", "fp64mp2", "high", 1.205},
   {"hypot", "fp32mp2", "low", 2.764},
   {"hypot", "fp32mp2", "mid", 2.764},
   {"hypot", "fp32mp2", "high", 2.764},
@@ -204,6 +204,9 @@ inline constexpr baseline_entry baseline[] = {
   {"rcbrt", "fp32mp2", "low", 1.229},
   {"rcbrt", "fp32mp2", "mid", 1.229},
   {"rcbrt", "fp32mp2", "high", 1.229},
+  {"rcbrt", "fp64mp2", "low", 1.092},
+  {"rcbrt", "fp64mp2", "mid", 1.092},
+  {"rcbrt", "fp64mp2", "high", 1.092},
   {"rhypot", "fp32mp2", "low", 5.138},
   {"rhypot", "fp32mp2", "mid", 5.138},
   {"rhypot", "fp32mp2", "high", 5.138},
