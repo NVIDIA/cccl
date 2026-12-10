@@ -348,17 +348,13 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       const auto __blocks = static_cast<unsigned>(
         ::cuda::std::min<_IndexT>(__max_blocks, (__st.__local_count - 1) / __threads_per_block + 1));
 
-      if (__ranks <= __max_smem_ranks)
-      {
-        const auto __cfg = ::cuda::make_config(
-          ::cuda::grid_dims(__blocks),
-          ::cuda::block_dims<__threads_per_block>(),
-          ::cuda::dynamic_shared_memory<_IndexT[]>(__ranks));
-
+      const auto __dims =
+        ::cuda::make_hierarchy(::cuda::grid_dims(__blocks), ::cuda::block_dims<__threads_per_block>());
+      const auto __launch_scatter = [&](const auto&... __opts) -> void {
         ::cuda::launch(
           __stream,
-          __cfg,
-          _ScatterShared<_InputIt, _Tp, decltype(__bijection)>{
+          ::cuda::make_config(__dims, __opts...),
+          _Scatter<(sizeof...(__opts) != 0), _InputIt, _Tp, decltype(__bijection)>{
             __input,
             __bijection,
             __prefix[__comm.rank()],
@@ -368,24 +364,15 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
             __uniform_size,
             __st.__meta_buf.data() + __meta_primary_offset,
             __st.__send_buf.data()});
+      };
+
+      if (__ranks <= __max_smem_ranks)
+      {
+        __launch_scatter(::cuda::dynamic_shared_memory<_IndexT[]>(__ranks));
       }
       else
       {
-        const auto __cfg = ::cuda::make_config(::cuda::grid_dims(__blocks), ::cuda::block_dims<__threads_per_block>());
-
-        ::cuda::launch(
-          __stream,
-          __cfg,
-          _ScatterGlobal<_InputIt, _Tp, decltype(__bijection)>{
-            __input,
-            __bijection,
-            __prefix[__comm.rank()],
-            __st.__local_count,
-            __st.__meta_buf.data() + __meta_prefix_offset,
-            __ranks,
-            __uniform_size,
-            __st.__meta_buf.data() + __meta_primary_offset,
-            __st.__send_buf.data()});
+        __launch_scatter();
       }
     }
 

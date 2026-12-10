@@ -104,8 +104,8 @@ struct _Histogram
   }
 };
 
-template <class _InputIt, class _Tp, class _Bijection>
-struct _ScatterShared
+template <bool _UseShared, class _InputIt, class _Tp, class _Bijection>
+struct _Scatter
 {
   _InputIt __input;
   _Bijection __bijection;
@@ -120,71 +120,57 @@ struct _ScatterShared
   _CCCL_DEVICE_API void operator()() const
   {
     extern __shared__ _IndexT __smem[];
-
-    for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
-    {
-      __smem[__r] = 0;
-    }
-    __syncthreads();
-
     const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
 
-    for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
-         __i += __stride)
+    if constexpr (_UseShared)
     {
-      const _IndexT __dst      = __bijection(__global_offset + __i);
-      const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-
-      ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
-    }
-    __syncthreads();
-
-    for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
-    {
-      const _IndexT __c = __smem[__r];
-
-      if (__c != 0)
+      for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
       {
-        __smem[__r] = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__r]}.fetch_add(__c, ::cuda::std::memory_order_relaxed);
+        __smem[__r] = 0;
       }
+      __syncthreads();
+
+      for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
+           __i += __stride)
+      {
+        const _IndexT __dst      = __bijection(__global_offset + __i);
+        const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
+
+        ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(
+          1, ::cuda::std::memory_order_relaxed);
+      }
+      __syncthreads();
+
+      for (_IndexT __r = threadIdx.x; __r < __ranks; __r += blockDim.x)
+      {
+        const _IndexT __c = __smem[__r];
+
+        if (__c != 0)
+        {
+          __smem[__r] = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__r]}.fetch_add(
+            __c, ::cuda::std::memory_order_relaxed);
+        }
+      }
+      __syncthreads();
     }
-    __syncthreads();
 
     for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
       const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos      = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
+      _IndexT __pos{};
 
-      __send_buf[__pos] = __input[__i];
-    }
-  }
-};
-
-template <class _InputIt, class _Tp, class _Bijection>
-struct _ScatterGlobal
-{
-  _InputIt __input;
-  _Bijection __bijection;
-  _IndexT __global_offset;
-  _IndexT __local_count;
-  const _IndexT* __prefix;
-  _IndexT __ranks;
-  _IndexT __uniform_size;
-  _IndexT* __cursors;
-  _Tp* __send_buf;
-
-  _CCCL_DEVICE_API void operator()() const
-  {
-    const _IndexT __stride = static_cast<_IndexT>(gridDim.x) * blockDim.x;
-
-    for (_IndexT __i = static_cast<_IndexT>(blockIdx.x) * blockDim.x + threadIdx.x; __i < __local_count;
-         __i += __stride)
-    {
-      const _IndexT __dst      = __bijection(__global_offset + __i);
-      const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
-      const _IndexT __pos      = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__dst_rank]}.fetch_add(1, ::cuda::std::memory_order_relaxed);
+      if constexpr (_UseShared)
+      {
+        __pos = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(
+          1, ::cuda::std::memory_order_relaxed);
+      }
+      else
+      {
+        __pos = ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_device>{__cursors[__dst_rank]}.fetch_add(
+          1, ::cuda::std::memory_order_relaxed);
+      }
 
       __send_buf[__pos] = __input[__i];
     }
