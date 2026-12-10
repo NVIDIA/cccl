@@ -301,7 +301,7 @@ public:
   //!
   //! @param __key The key to count for
   //!
-  //! @return Number of occurrences found by the current thread
+  //! @return Number of occurrences found by the calling thread. Caller must sum over the group
   template <class _ProbeKey>
   [[nodiscard]] _CCCL_DEVICE_API size_type count(_ProbeKey __key) const noexcept
   {
@@ -317,7 +317,7 @@ public:
   //! @param __group The Cooperative Group used to perform group count
   //! @param __key The key to count for
   //!
-  //! @return Number of occurrences found by the current thread
+  //! @return Number of occurrences found by the calling thread. Caller must sum over the group
   template <class _ProbeKey, class _ParentCG>
   [[nodiscard]] _CCCL_DEVICE_API size_type
   count(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, _ProbeKey __key) const noexcept

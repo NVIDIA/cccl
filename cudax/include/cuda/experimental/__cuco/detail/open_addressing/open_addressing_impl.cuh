@@ -582,7 +582,7 @@ public:
     _Predicate __pred,
     _Ref __container_ref) const
   {
-    const auto __num_keys = ::cuda::std::distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       __stream.sync();
