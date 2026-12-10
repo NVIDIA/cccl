@@ -448,7 +448,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __count_if_n(
 
   if (threadIdx.x == 0)
   {
-    (void) detail::__atomic_fetch_add<_Ref::thread_scope>(__count, __block_count);
+    (void) detail::__atomic_fetch_add<::cuda::thread_scope_device>(__count, __block_count);
   }
 }
 
