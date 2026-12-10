@@ -312,7 +312,11 @@ def histogram_composite(
         A contiguous, naturally aligned shared tensor with one 32- or
         64-bit integer counter per bin. Its static length gives the bin
         count. Each counter starts from its current value. Choose a type
-        that holds the accumulated totals.
+        that holds the accumulated totals. To reserve counters and supply
+        sort scratch from the same :class:`TempStorage`, use
+        ``sharing="exclusive"`` so each gets its own slice. With the
+        default ``sharing="shared"``, reserve counters from a different
+        object or use CuTe's ``SmemAllocator``.
     algorithm : {"atomic", "sort"}, optional
         The counting algorithm. The default is ``"atomic"``.
     temp_storage : TempStorage, optional
@@ -362,7 +366,7 @@ def histogram_composite(
     from ._lowering._histogram import provider_histogram_composite
     from ._lowering._histogram_init import counter_extent
 
-    bins = counter_extent(counters)
+    bins = counter_extent(counters, temp_storage)
     samples = _as_payload(
         samples, name="samples", primitive="histogram_composite"
     )

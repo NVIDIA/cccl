@@ -454,6 +454,64 @@ def test_histogram_composite(algorithm, dtype, seed, bins, manual_sync):
     np.testing.assert_array_equal(preserved, values)
 
 
+@pytest.mark.parametrize(
+    "sharing,same_storage,rebuild_view",
+    [
+        ("shared", True, False),
+        ("shared", True, True),
+        ("exclusive", True, False),
+        ("shared", False, False),
+    ],
+)
+def test_histogram_composite_reserved_counters(
+    sharing, same_storage, rebuild_view
+):
+    """Keep reserved counters live while sort uses its scratch region."""
+    bins = 70
+    threads = 64
+
+    @cute.kernel
+    def kernel(source: cute.Pointer, destination: cute.Pointer):
+        block = coop.this_block()
+        tid = block.rank()
+        storage = coop.TempStorage(sharing=sharing, auto_sync=False)
+        counters = storage.reserve(bins, cutlass.Int32)
+        if cutlass.const_expr(rebuild_view):
+            counters = cute.make_tensor(
+                counters.iterator, cute.make_layout(bins)
+            )
+        coop.histogram_init(block, counters)
+        if cutlass.const_expr(same_storage):
+            scratch = storage
+        else:
+            scratch = coop.TempStorage(auto_sync=False)
+        samples = coop.load(block, source, items_per_thread=2)
+        coop.histogram_composite(
+            block, samples, counters, algorithm="sort", temp_storage=scratch
+        )
+        block.sync()
+        output = cute.make_tensor(destination, cute.make_layout(bins))
+        output[tid] = counters[tid]
+        if tid + threads < bins:
+            output[tid + threads] = counters[tid + threads]
+
+    @cute.jit
+    def launch(source: cute.Pointer, destination: cute.Pointer):
+        kernel(source, destination).launch(grid=1, block=threads)
+
+    values = (np.arange(2 * threads, dtype=np.int32) * 13) % bins
+    observed = np.full(bins, -1, dtype=np.int32)
+    with device_array(values) as src, device_array(observed) as dst:
+        if same_storage and sharing == "shared":
+            with pytest.raises(
+                (ValueError, DSLRuntimeError), match="counters.*sort scratch"
+            ):
+                cute.compile(launch, src, dst)
+            return
+        launch(src, dst)
+    np.testing.assert_array_equal(observed, np.bincount(values, minlength=bins))
+
+
 def test_histogram_init_separate_allocations():
     """Allocate two independent counter arrays on an init-only launch."""
 

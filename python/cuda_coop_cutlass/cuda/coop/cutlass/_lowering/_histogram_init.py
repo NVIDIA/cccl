@@ -15,7 +15,39 @@ from .._temp_storage import TempStorage
 from ._histogram import _COUNTERS, _counter_type
 
 
-def counter_extent(counters):
+def _check_sort_scratch(pointer, temp_storage):
+    from cutlass._mlir import ir
+    from cutlass.base_dsl import extract_mlir_values
+
+    from .._compiler._state import active_bundle_session
+
+    # Follow the base address through the CuTe operations used by reserve(),
+    # recast_tensor() and make_tensor(). A layout or offset is not an owner.
+    value = pointer.value
+    while getattr(value.owner, "name", None) in (
+        "cute.get_iter",
+        "cute.make_view",
+        "cute.recast_iter",
+        "cute.inttoptr",
+        "cute.assume",
+        "arith.extsi",
+        "arith.extui",
+    ):
+        value = extract_mlir_values(value.owner.operands[0])[0]
+    for event in active_bundle_session().deferred_temp_storage_event_list():
+        if (
+            event.temp_storage is temp_storage._identity_owner
+            and event.reservation_layout is not None
+            and ir.Value.__eq__(value, event.smem_addr_placeholder)
+        ):
+            raise ValueError(
+                "histogram_composite counters and sort scratch overlap. "
+                'Use TempStorage(sharing="exclusive") or reserve the '
+                "counters from a separate TempStorage."
+            )
+
+
+def counter_extent(counters, temp_storage=None):
     """Return the static bin count for a directly addressable C++ array."""
 
     message = (
@@ -48,6 +80,8 @@ def counter_extent(counters):
         stride == 1 or (shape == 1 and stride == 0)
     ):
         raise TypeError(message)
+    if temp_storage is not None and temp_storage.sharing == "shared":
+        _check_sort_scratch(pointer, temp_storage)
     return int(shape)
 
 
