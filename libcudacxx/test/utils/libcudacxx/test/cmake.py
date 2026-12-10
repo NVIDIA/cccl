@@ -43,6 +43,21 @@ def fragment_args(fragments):
     return [arg for item in fragments for arg in split_fragment(item["fragment"])]
 
 
+def link_flags(link, build_dir):
+    flags = []
+    for item in link.get("commandFragments", []):
+        args = split_fragment(item["fragment"])
+        if item["role"] == "libraries":
+            # lit can link from a different directory than the generated build rule.
+            for i, arg in enumerate(args):
+                if not arg.startswith(("-", "/")) and not os.path.isabs(arg):
+                    path = os.path.join(build_dir, arg)
+                    if os.path.isfile(path):
+                        args[i] = path
+        flags.extend(args)
+    return flags
+
+
 def compile_flags(group):
     flags = ["-D" + item["define"] for item in group.get("defines", [])]
     for item in group.get("includes", []):

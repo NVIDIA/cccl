@@ -76,7 +76,6 @@ class Configuration(object):
         self.libcudacxx_obj_root = None
         self.cxx_library_root = None
         self.cxx_runtime_root = None
-        self.abi_library_root = None
         self.exec_env = dict(os.environ)
         self.exec_env["CUDA_MODULE_LOADING"] = "EAGER"
         self.use_target = False
@@ -281,20 +280,20 @@ class Configuration(object):
         self.configure_deployment()
         self.configure_src_root()
         self.configure_obj_root()
+        self.configure_cxx_stdlib_under_test()
+        self.configure_cxx_library_root()
+        self.configure_use_clang_verify()
+        self.configure_use_thread_safety()
         target = cmake.load_target(
             self.config.project_obj_root,
             self.config.build_mode,
             self.config.cmake_target,
         )
         self.cxx.cmake_compile_flags = cmake.compile_flags(target["compileGroups"][0])
-        self.cxx.cmake_link_flags = cmake.fragment_args(
-            target["link"]["commandFragments"]
+        self.cxx.cmake_link_flags = cmake.link_flags(
+            target["link"], self.config.project_obj_root
         )
         self.configure_cuda_architectures()
-        self.configure_cxx_stdlib_under_test()
-        self.configure_cxx_library_root()
-        self.configure_use_clang_verify()
-        self.configure_use_thread_safety()
         self.configure_no_execute()
         self.configure_execute_external()
         self.configure_compile_flags()
@@ -304,7 +303,6 @@ class Configuration(object):
         if self.cxx.type != "nvrtcc":
             self.configure_debug_mode()
             self.configure_warnings()
-            self.configure_sanitizer()
             self.configure_modules()
             self.configure_coroutines()
             self.configure_substitutions()
@@ -452,7 +450,6 @@ class Configuration(object):
                 self.cxx = CXXCompiler(
                     cxx,
                     cxx_first_arg,
-                    compile_flags=self.get_lit_conf("cmake_cxx_flags"),
                     cuda_path=self.get_lit_conf("cuda_path"),
                 )
             cxx_type = self.cxx.type
@@ -697,10 +694,10 @@ class Configuration(object):
         if self.cxx.hasCompileFlag("-fdelayed-template-parsing"):
             self.config.available_features.add("fdelayed-template-parsing")
 
-        if self.get_lit_bool("enable_tile", False):
+        if "--enable-tile" in self.cxx.cmake_compile_flags:
             self.config.available_features.add("enable-tile")
 
-        if self.get_lit_bool("force_tile", False):
+        if "-DCCCL_FORCE_TILE_TESTS" in self.cxx.cmake_compile_flags:
             self.config.available_features.add("force-tile")
 
         if "msvc" not in self.config.available_features:
@@ -743,14 +740,10 @@ class Configuration(object):
             self.cxx.libcudacxx_gdb = libcudacxx_gdb
 
     def configure_compile_flags(self):
-        # Release builds define NDEBUG. Tests use ordinary assert for runtime checks.
-        self.cxx.compile_flags.append("-UNDEBUG")
         self.configure_default_compile_flags()
         # Configure extra flags
         compile_flags_str = self.get_lit_conf("compile_flags", "")
         self.cxx.compile_flags += shlex.split(compile_flags_str)
-        if self.is_windows:
-            self.cxx.compile_flags += ["-D_CRT_SECURE_NO_WARNINGS"]
 
         if self.cxx.type in ("nvcc", "nvrtcc") and any(
             flag in ("--use_fast_math", "-use_fast_math")
@@ -762,10 +755,14 @@ class Configuration(object):
             self.cxx.compile_flags += ["-DTEST_HAS_CUDA_FAST_MATH=1"]
         if self.cxx.type == "nvrtcc":
             self.config.available_features.add("nvrtc")
-        if self.cxx.type == "nvcc":
-            self.cxx.compile_flags += ["--extended-lambda"]
-        if self.cxx.type == "clang":
-            self.cxx.compile_flags += ["-O1"]
+
+        # Keep assertions enabled even when the configured flags define NDEBUG.
+        for flags in (self.cxx.cmake_compile_flags, self.cxx.compile_flags):
+            while "-DNDEBUG" in flags:
+                flags.remove("-DNDEBUG")
+            while "-UNDEBUG" in flags:
+                flags.remove("-UNDEBUG")
+        self.cxx.compile_flags.append("-UNDEBUG")
 
     def configure_cuda_architectures(self):
         compute_archs = self.get_lit_conf("compute_archs")
@@ -779,14 +776,20 @@ class Configuration(object):
             elif compute_archs == "all-major":
                 compute_archs = self.get_all_major_compute_capabilities()
 
-            # Offline compilers already get their default architectures from CMake.
-            override = "compute_archs" in self.lit_config.params
+            # NVRTC needs concrete output architectures for nvcc shorthands such as -arch=native.
+            override = "compute_archs" in self.lit_config.params or (
+                self.cxx.type == "nvrtcc"
+                and not any(
+                    f.startswith(("-gencode", "--generate-code"))
+                    for f in self.cxx.cmake_compile_flags
+                )
+            )
             flags = set()
             for entry in re.split(r"[\s;,]+", compute_archs):
                 arch, _, mode = entry.partition("-")
                 number, suffix = re.fullmatch(r"(\d+)([a-z]?)", arch).groups()
                 versions.append((int(number), suffix))
-                if not override and self.cxx.type != "nvrtcc":
+                if not override:
                     continue
                 if self.cxx.type == "clang":
                     flags.add("--cuda-gpu-arch=sm_" + arch)
@@ -804,10 +807,7 @@ class Configuration(object):
                 self.cxx.cmake_link_flags = cmake.without_cuda_architectures(
                     self.cxx.cmake_link_flags, self.cxx.type
                 )
-                if override:
-                    self.cxx.flags.extend(sorted(flags))
-                else:
-                    self.cxx.compile_flags.extend(sorted(flags))
+                self.cxx.flags.extend(sorted(flags))
 
         lowest = min(versions, default=(0, ""))
         for number, suffix in (
@@ -835,15 +835,27 @@ class Configuration(object):
                 if std in ("23", "c++23", "c++2b")
                 else f"/std:{std}"
             )
-        if "std" in self.lit_config.params or (
-            self.cxx.type == "nvrtcc" and stdflag not in self.cxx.cmake_compile_flags
-        ):
+        if "std" in self.lit_config.params:
+            dialect_options = ("-std=", "--std=", "/std:")
+            self.cxx.cmake_compile_flags = [
+                f
+                for f in self.cxx.cmake_compile_flags
+                if not f.startswith(dialect_options)
+            ]
+            self.cxx.cmake_link_flags = [
+                f
+                for f in self.cxx.cmake_link_flags
+                if not f.startswith(dialect_options)
+            ]
             probe = [stdflag]
             if self.cxx.type == "clang":
                 probe += ["-Wno-unknown-cuda-version", "--no-cuda-version-check"]
             if not self.cxx.hasCompileFlag(probe):
                 raise OSError(f"Configured compiler does not support flag {stdflag}")
             self.cxx.flags.append(stdflag)
+        elif self.cxx.type == "nvrtcc" and stdflag not in self.cxx.cmake_compile_flags:
+            # CMake can omit the offline compiler's default dialect. NVRTC has its own default.
+            self.cxx.compile_flags.append(stdflag)
         feature = (
             std.replace("gnu++", "c++")
             .replace("1z", "17")
@@ -855,19 +867,20 @@ class Configuration(object):
         self.configure_compile_flags_header_includes()
         self.target_info.add_cxx_compile_flags(self.cxx.compile_flags)
         # Configure feature flags.
-        self.configure_compile_flags_exceptions()
-        self.configure_compile_flags_rtti()
+        if (
+            self.cxx.type == "nvrtcc"
+            or "-DCCCL_DISABLE_EXCEPTIONS" in self.cxx.cmake_compile_flags
+        ):
+            self.config.available_features.add("libcpp-no-exceptions")
+        if (
+            self.cxx.type == "nvrtcc"
+            or "-DCCCL_DISABLE_RTTI" in self.cxx.cmake_compile_flags
+        ):
+            self.config.available_features.add("libcpp-no-rtti")
         self.configure_compile_flags_abi_version()
         # Use verbose output for better errors
         if not self.cxx.use_ccache or self.cxx.type == "msvc":
             self.cxx.flags += ["-v"]
-        sysroot = self.get_lit_conf("sysroot")
-        if sysroot:
-            self.cxx.flags += ["--sysroot=" + sysroot]
-        gcc_toolchain = self.get_lit_conf("gcc_toolchain")
-        if gcc_toolchain:
-            self.cxx.flags += ["--gcc-toolchain=" + gcc_toolchain]
-
         # Suppress attribute related warnings when compiling with nvcc 12.0 and gcc because they lead to warnings in
         # compute_XX.cudafe1.stub.c which are promoted to errors.
         if (
@@ -893,17 +906,6 @@ class Configuration(object):
         # Add includes for support headers used in the tests.
         support_path = os.path.join(self.libcudacxx_src_root, "test", "support")
         self.cxx.compile_flags += ["-I" + support_path]
-
-        # Add includes for the PSTL headers
-        pstl_src_root = self.get_lit_conf("pstl_src_root")
-        pstl_obj_root = self.get_lit_conf("pstl_obj_root")
-        if pstl_src_root is not None and pstl_obj_root is not None:
-            self.cxx.compile_flags += ["-I" + os.path.join(pstl_src_root, "include")]
-            self.cxx.compile_flags += [
-                "-I" + os.path.join(pstl_obj_root, "generated_headers")
-            ]
-            self.cxx.compile_flags += ["-I" + os.path.join(pstl_src_root, "test")]
-            self.config.available_features.add("parallel-algorithms")
 
         # FIXME(EricWF): variant_size.pass.cpp requires a slightly larger
         # template depth with older Clang versions.
@@ -934,14 +936,7 @@ class Configuration(object):
         ):
             self.lit_config.note("using the system cxx headers")
             return
-        if cxx_headers is None:
-            self.cxx.compile_flags += [
-                "-I" + os.path.join(self.libcudacxx_src_root, "../thrust/")
-            ]
-            self.cxx.compile_flags += [
-                "-I" + os.path.join(self.libcudacxx_src_root, "../cub/")
-            ]
-        else:
+        if cxx_headers is not None:
             if not os.path.isdir(cxx_headers):
                 self.lit_config.fatal(
                     "cxx_headers='%s' is not a directory." % cxx_headers
@@ -1012,37 +1007,6 @@ class Configuration(object):
             self.config.available_features.add(m)
         return feature_macros
 
-    def configure_compile_flags_exceptions(self):
-        enable_exceptions = self.get_lit_bool("enable_exceptions", True)
-        nvrtc = self.get_lit_bool("is_nvrtc", False)
-
-        if not enable_exceptions:
-            self.config.available_features.add("libcpp-no-exceptions")
-            if "nvhpc" in self.config.available_features:
-                # NVHPC reports all expressions as `noexcept(true)` with its
-                # "no exceptions" mode. Override the setting from CMake as
-                # a temporary workaround for that.
-                pass
-            # TODO: I don't know how to shut off exceptions with MSVC.
-            elif "msvc" not in self.config.available_features:
-                if self.cxx.type == "nvcc":
-                    self.cxx.compile_flags += ["-Xcompiler"]
-                self.cxx.compile_flags += ["-fno-exceptions"]
-        elif nvrtc:
-            self.config.available_features.add("libcpp-no-exceptions")
-
-    def configure_compile_flags_rtti(self):
-        self.config.available_features.add("libcpp-no-rtti")
-        if self.cxx.type == "nvcc":
-            self.cxx.compile_flags += ["-Xcompiler"]
-        if "nvhpc" in self.config.available_features:
-            self.cxx.compile_flags += ["--no_rtti"]
-        elif "msvc" in self.config.available_features:
-            self.cxx.compile_flags += ["/GR-"]
-            self.cxx.compile_flags += ["-D_SILENCE_CXX20_CISO646_REMOVED_WARNING"]
-        else:
-            self.cxx.compile_flags += ["-fno-rtti"]
-
     def configure_compile_flags_abi_version(self):
         abi_unstable = self.get_lit_bool("abi_unstable")
         if abi_unstable:
@@ -1054,16 +1018,12 @@ class Configuration(object):
         if nvcc_host_compiler and self.cxx.type == "nvcc":
             self.cxx.link_flags += ["-ccbin={0}".format(nvcc_host_compiler)]
 
-        if self.is_windows:
-            self.cxx.link_flags += ["--use-local-env"]
-
         # Configure library path
         self.configure_link_flags_cxx_library_path()
-        self.configure_link_flags_abi_library_path()
 
         # Configure libraries
         if self.cxx_stdlib_under_test == "libc++":
-            if self.get_lit_conf("name") != "libcu++":
+            if self.config.name != "libcu++":
                 if (
                     "nvhpc" not in self.config.available_features
                     or not self.cxx.is_nvrtc
@@ -1077,9 +1037,9 @@ class Configuration(object):
                         if self.cxx.type == "nvcc":
                             self.cxx.link_flags += ["-Xcompiler"]
                         self.cxx.link_flags += ["-nostdlib"]
-            if self.is_windows:
-                self.cxx.link_flags += ["-lmsvcrtd"]
-            self.target_info.add_cxx_link_flags(self.cxx.link_flags)
+                if self.is_windows:
+                    self.cxx.link_flags += ["-lmsvcrtd"]
+                self.target_info.add_cxx_link_flags(self.cxx.link_flags)
         elif self.cxx_stdlib_under_test == "libstdc++":
             self.config.available_features.add("c++experimental")
             self.cxx.link_flags += ["-lstdc++fs", "-lm", "-pthread"]
@@ -1106,22 +1066,6 @@ class Configuration(object):
                     ]
                 else:
                     self.cxx.link_flags += ["-Wl,-rpath," + self.cxx_runtime_root]
-
-    def configure_link_flags_abi_library_path(self):
-        # Configure ABI library paths.
-        self.abi_library_root = self.get_lit_conf("abi_library_path")
-        if self.abi_library_root:
-            self.cxx.link_flags += ["-L" + self.abi_library_root]
-            if not self.is_windows:
-                if self.cxx.type == "nvcc":
-                    self.cxx.link_flags += [
-                        "-Xcompiler",
-                        '"-Wl,-rpath,' + self.cxx_runtime_root + '"',
-                    ]
-                else:
-                    self.cxx.link_flags += ["-Wl,-rpath," + self.abi_library_root]
-            else:
-                self.add_path(self.exec_env, self.abi_library_root)
 
     def configure_color_diagnostics(self):
         use_color = self.get_lit_conf("color_diagnostics")
@@ -1152,190 +1096,12 @@ class Configuration(object):
             self.lit_config.fatal('Invalid value for debug_level "%s".' % debug_level)
 
     def configure_warnings(self):
-        default_enable_warnings = (
-            "clang" in self.config.available_features
-            or "msvc" in self.config.available_features
-            or "nvcc" in self.config.available_features
-        )
-        enable_warnings = self.get_lit_bool("enable_warnings", default_enable_warnings)
-        enable_pedantic = self.get_lit_bool("enable_pedantic_warnings", default=True)
-        self.cxx.useWarnings(enable_warnings)
-        self.cxx.treatWarningsAsErrors(enable_pedantic)
-        if "nvcc" in self.config.available_features:
-            if "msvc" in self.config.available_features:
-                # warning C4100: 'quack': unreferenced formal parameter
-                self.cxx.warning_flags += ["-Xcompiler", "-wd4100"]
-                # warning C4127: conditional expression is constant
-                self.cxx.warning_flags += ["-Xcompiler", "-wd4127"]
-                # warning C4180: qualifier applied to function type has no meaning; ignored
-                self.cxx.warning_flags += ["-Xcompiler", "-wd4180"]
-                # warning C4309: 'moo': truncation of constant value
-                self.cxx.warning_flags += ["-Xcompiler", "-wd4309"]
-                # warning C4996: deprecation warnings
-                self.cxx.warning_flags += ["-Xcompiler", "-wd4996"]
-            else:
-                # TODO: Re-enable soon.
-                def addIfHostSupports(flag):
-                    if hasattr(
-                        self.cxx, "host_cxx"
-                    ) and self.cxx.host_cxx.hasWarningFlag(flag):
-                        self.cxx.warning_flags += ["-Xcompiler", flag]
-
-                if "gcc" in self.config.available_features:
-                    addIfHostSupports(
-                        "-Wno-literal-suffix"
-                    )  # GCC warning about reserved UDLs
-                addIfHostSupports(
-                    "-Wno-user-defined-literals"
-                )  # Clang warning about reserved UDLs
-                addIfHostSupports("-Wno-unused-parameter")
-                addIfHostSupports(
-                    "-Wno-unused-local-typedefs"
-                )  # GCC warning local typdefs
-                addIfHostSupports("-Wno-deprecated-declarations")
-                if "-Xcompiler=-Wno-noexcept-type" not in self.cxx.cmake_compile_flags:
-                    addIfHostSupports("-Wno-noexcept-type")
-
-                if "gcc-4.8" in self.config.available_features:
-                    # GCC pre-GCC5 spuriously generates these on reasonable aggregate initialization.
-                    addIfHostSupports("-Wno-missing-field-initializers")
-
-                # TODO: port the warning disables from the non-NVCC path?
-
-                if enable_pedantic:
-                    self.cxx.warning_flags += [
-                        "-D_LIBCUDACXX_DISABLE_PRAGMA_GCC_SYSTEM_HEADER"
-                    ]
-                pass
-        else:
-            self.cxx.warning_flags += [
-                "-Wall",
-                "-Wextra",
-            ]
-            if enable_pedantic:
-                self.cxx.warning_flags += [
-                    "-D_LIBCUDACXX_DISABLE_PRAGMA_GCC_SYSTEM_HEADER",
-                ]
-            if self.cxx.hasWarningFlag("-Wuser-defined-warnings"):
-                self.cxx.warning_flags += ["-Wuser-defined-warnings"]
-                self.config.available_features.add("diagnose-if-support")
-            self.cxx.addWarningFlagIfSupported("-Wshadow")
-            self.cxx.addWarningFlagIfSupported("-Wno-unused-command-line-argument")
-            self.cxx.addWarningFlagIfSupported("-Wno-attributes")
-            self.cxx.addWarningFlagIfSupported("-Wno-pessimizing-move")
-            self.cxx.addWarningFlagIfSupported("-Wno-c++11-extensions")
-            self.cxx.addWarningFlagIfSupported("-Wno-user-defined-literals")
-            self.cxx.addWarningFlagIfSupported("-Wno-noexcept-type")
-            self.cxx.addWarningFlagIfSupported("-Wno-aligned-allocation-unavailable")
-            # See the NVCC flags above. These are compile flags rather than warning flags, so that they also apply to
-            # `%compile` and when warnings are disabled, because -Werror is added in both cases.
-            for flag in [
-                "-Wno-c++20-extensions",
-                "-Wno-c++23-extensions",
-                "-Wno-c++2b-extensions",
-                "-Wno-c++26-extensions",
-            ]:
-                if (
-                    self.cxx.hasWarningFlag(flag)
-                    and flag not in self.cxx.cmake_compile_flags
-                ):
-                    self.cxx.compile_flags += [flag]
-            if "nvhpc" in self.config.available_features:
-                self.cxx.warning_flags += [
-                    "--diag_suppress=is_constant_evaluated_in_nonconstexpr_context",
-                    "--diag_suppress=if_consteval_in_nonconstexpr_function",
-                ]
-                self.cxx.compile_flags += [
-                    "--diag_suppress=static_member_operator_not_allowed",
-                    "--diag_suppress=if_consteval_nonstandard",
-                ]
-            # These warnings should be enabled in order to support the MSVC
-            # team using the test suite; They enable the warnings below and
-            # expect the test suite to be clean.
-            self.cxx.addWarningFlagIfSupported("-Wsign-compare")
-            self.cxx.addWarningFlagIfSupported("-Wunused-variable")
-            self.cxx.addWarningFlagIfSupported("-Wunused-parameter")
-            self.cxx.addWarningFlagIfSupported("-Wunreachable-code")
-
-        std = self.get_lit_conf("std", None)
-        if std in ["c++98", "c++03"]:
-            if "nvcc" not in self.config.available_features:
-                # The '#define static_assert' provided by libc++ in C++03 mode
-                # causes an unused local typedef whenever it is used.
-                self.cxx.addWarningFlagIfSupported("-Wno-unused-local-typedefs")
-
-    def configure_sanitizer(self):
-        san = self.get_lit_conf("use_sanitizer", "").strip()
-        if san:
-            self.target_info.add_sanitizer_features(san, self.config.available_features)
-            # Search for llvm-symbolizer along the compiler path first
-            # and then along the PATH env variable.
-            symbolizer_search_paths = os.environ.get("PATH", "")
-            cxx_path = libcudacxx.util.which(self.cxx.path)
-            if cxx_path is not None:
-                symbolizer_search_paths = (
-                    os.path.dirname(cxx_path) + os.pathsep + symbolizer_search_paths
-                )
-            llvm_symbolizer = libcudacxx.util.which(
-                "llvm-symbolizer", symbolizer_search_paths
-            )
-
-            def add_ubsan():
-                self.cxx.flags += [
-                    "-fsanitize=undefined",
-                    "-fno-sanitize=float-divide-by-zero",
-                    "-fno-sanitize-recover=all",
-                ]
-                self.exec_env["UBSAN_OPTIONS"] = "print_stacktrace=1"
-                self.config.available_features.add("ubsan")
-
-            # Setup the sanitizer compile flags
-            self.cxx.flags += ["-g", "-fno-omit-frame-pointer"]
-            if (
-                san == "Address"
-                or san == "Address;Undefined"
-                or san == "Undefined;Address"
-            ):
-                self.cxx.flags += ["-fsanitize=address"]
-                if llvm_symbolizer is not None:
-                    self.exec_env["ASAN_SYMBOLIZER_PATH"] = llvm_symbolizer
-                # FIXME: Turn ODR violation back on after PR28391 is resolved
-                # https://bugs.llvm.org/show_bug.cgi?id=28391
-                self.exec_env["ASAN_OPTIONS"] = "detect_odr_violation=0"
-                self.config.available_features.add("asan")
-                self.config.available_features.add("sanitizer-new-delete")
-                self.cxx.compile_flags += ["-O1"]
-                if san == "Address;Undefined" or san == "Undefined;Address":
-                    add_ubsan()
-            elif san == "Memory" or san == "MemoryWithOrigins":
-                self.cxx.flags += ["-fsanitize=memory"]
-                if san == "MemoryWithOrigins":
-                    self.cxx.compile_flags += ["-fsanitize-memory-track-origins"]
-                if llvm_symbolizer is not None:
-                    self.exec_env["MSAN_SYMBOLIZER_PATH"] = llvm_symbolizer
-                self.config.available_features.add("msan")
-                self.config.available_features.add("sanitizer-new-delete")
-                self.cxx.compile_flags += ["-O1"]
-            elif san == "Undefined":
-                add_ubsan()
-                self.cxx.compile_flags += ["-O2"]
-            elif san == "Thread":
-                self.cxx.flags += ["-fsanitize=thread"]
-                self.config.available_features.add("tsan")
-                self.config.available_features.add("sanitizer-new-delete")
-            else:
-                self.lit_config.fatal(
-                    "unsupported value for use_sanitizer: {0}".format(san)
-                )
-            san_lib = self.get_lit_conf("sanitizer_library")
-            if san_lib:
-                if self.cxx.type == "nvcc":
-                    self.cxx.link_flags += [
-                        "-Xcompiler",
-                        '"-Wl,-rpath,' + os.path.dirname(san_lib) + '"',
-                    ]
-                else:
-                    self.cxx.link_flags += ["-Wl,-rpath," + os.path.dirname(san_lib)]
+        self.cxx.useWarnings(self.get_lit_bool("enable_warnings", True))
+        if self.cxx.type == "clang" and self.cxx.hasWarningFlag(
+            "-Wuser-defined-warnings"
+        ):
+            self.config.available_features.add("diagnose-if-support")
+            self.cxx.warning_flags.append("-Wuser-defined-warnings")
 
     def configure_coroutines(self):
         if self.cxx.hasCompileFlag("-fcoroutines-ts"):
@@ -1409,15 +1175,14 @@ class Configuration(object):
             verify_str = " " + " ".join(self.cxx.verify_flags) + " "
             sub.append(("%verify", verify_str))
         # Add compile and link shortcuts
-        compile_str = cxx_path + " -o %t.o %s -c " + compile_flags_str
-        link_str = cxx_path + " -o %t.exe %t.o " + link_flags_str
-        assert type(link_str) is str
-        build_str = cxx_path + " -o %t.exe %s " + all_flags
+        compile_str = cxx_path + ' -o "%t.o" "%s" -c ' + compile_flags_str
+        link_str = cxx_path + ' -o "%t.exe" "%t.o" ' + link_flags_str
+        build_str = cxx_path + ' -o "%t.exe" "%s" ' + all_flags
         if self.cxx.use_modules:
             sub.append(("%compile_module", compile_str))
             sub.append(("%build_module", build_str))
         elif self.cxx.modules_flags is not None:
-            modules_str = " ".join(self.cxx.modules_flags) + " "
+            modules_str = shlex.join(self.cxx.modules_flags)
             sub.append(("%compile_module", compile_str + " " + modules_str))
             sub.append(("%build_module", build_str + " " + modules_str))
         sub.append(("%compile", compile_str))
@@ -1425,7 +1190,7 @@ class Configuration(object):
         sub.append(("%build", build_str))
         # Configure exec prefix substitutions.
         # Configure run env substitution.
-        sub.append(("%run", "%t.exe"))
+        sub.append(("%run", '"%t.exe"'))
         # Configure not program substitutions
         not_py = os.path.join(self.libcudacxx_src_root, "test", "utils", "not.py")
         not_str = "%s %s " % (shlex.quote(sys.executable), shlex.quote(not_py))
