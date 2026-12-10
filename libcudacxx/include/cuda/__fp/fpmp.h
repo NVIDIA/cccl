@@ -1514,7 +1514,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
   _FpType __rhi, __rlo;
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
-    ::cuda::__fpmp2_high_sqrt(__x.hi(), __x.lo(), &__rhi, &__rlo);
+    ::cuda::__fpmp2_high_sqrt_scaled(__x.hi(), __x.lo(), &__rhi, &__rlo);
   }
   else
   {
@@ -1529,7 +1529,7 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
   _FpType __rhi, __rlo;
   if constexpr (_TypeAcc == fpmp2_accuracy::high)
   {
-    ::cuda::__fpmp2_high_rsqrt(__x.hi(), __x.lo(), &__rhi, &__rlo);
+    ::cuda::__fpmp2_high_rsqrt_scaled(__x.hi(), __x.lo(), &__rhi, &__rlo);
   }
   else
   {

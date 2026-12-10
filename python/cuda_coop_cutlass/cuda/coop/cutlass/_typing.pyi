@@ -13,7 +13,13 @@ from typing import Any, Literal, Protocol, TypeAlias, TypeVar
 
 import numpy
 
+from cutlass import cute as _cute
+
 from ._thread_group import ThreadGroup
+
+# TensorSSA inherits from a native MLIR base without a stub. Place register
+# overloads first so mypy selects their result before a generic overload.
+_RegisterPayload: TypeAlias = _cute.Tensor | _cute.TensorSSA
 
 _ItemT = TypeVar("_ItemT")
 
@@ -188,9 +194,6 @@ class _ExactScalar(Protocol[_ItemT]):
 ContextualInitialValue: TypeAlias = (
     _ExactScalar[_ItemT] | _ExactScalar[int] | _ExactScalar[float]
 )
-_ReadableItemT_co = TypeVar(
-    "_ReadableItemT_co", bound=NumericScalar, covariant=True
-)
 ScalarValue: TypeAlias = (
     bool | int | float | complex | numpy.number | CompilerScalarLike
 )
@@ -213,25 +216,7 @@ ThreadGroupQueryScalar: TypeAlias = (
 TraceInteger: TypeAlias = int | numpy.integer[Any]
 ValidItems: TypeAlias = IntegerValue
 
-class ReadableThreadDataLike(Protocol[_ReadableItemT_co]):
-    """Describe readable per-thread items with supported numeric types.
-
-    Operations that read a payload accept any object with these attributes.
-    ``ThreadData`` also supports item assignment.
-    """
-
-    @property
-    def items_per_thread(self) -> int: ...
-    @property
-    def dtype(self) -> object | None: ...
-    def __len__(self) -> int:
-        """Return the number of items owned by this thread."""
-
-    def __getitem__(self, index: int, /) -> _ReadableItemT_co:
-        """Return one numeric register value supported by the CUTLASS API."""
-
 __all__ = [
-    "ReadableThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]

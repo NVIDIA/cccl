@@ -88,12 +88,12 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
     [[maybe_unused]] const bool __rhs_ge_zero = is_unsigned_v<_Rhs> || __rhs >= _Rhs{0};
     if constexpr (__both_signed)
     {
-      constexpr auto __lhs_min = numeric_limits<_Lhs>::min();
+      constexpr auto __lhs_min = (numeric_limits<_Lhs>::min)();
       // special case for min / -1 -> potential overflow
       if (__lhs == __lhs_min && __rhs == _Rhs{-1})
       {
         constexpr auto __neg_lhs_min = ::cuda::uabs(__lhs_min);
-        constexpr auto __result_max  = numeric_limits<_ActualResult>::max();
+        constexpr auto __result_max  = (numeric_limits<_ActualResult>::max)();
         const bool __overflow        = ::cuda::std::cmp_greater(__neg_lhs_min, __result_max);
         return overflow_result<_ActualResult>{static_cast<_ActualResult>(__neg_lhs_min), __overflow};
       }
@@ -103,7 +103,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
     }
     else if (__lhs_ge_zero && __rhs_ge_zero) // lhs and rhs are both >= 0
     {
-      constexpr auto __result_max = numeric_limits<_ActualResult>::max();
+      constexpr auto __result_max = (numeric_limits<_ActualResult>::max)();
       using _UnsignedCommon       = make_unsigned_t<_Common>;
       const auto __lhs1           = static_cast<_UnsignedCommon>(__lhs);
       const auto __rhs1           = static_cast<_UnsignedCommon>(__rhs);
@@ -123,7 +123,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
       }
       else
       {
-        constexpr auto __result_min     = numeric_limits<_ActualResult>::min();
+        constexpr auto __result_min     = (numeric_limits<_ActualResult>::min)();
         constexpr auto __neg_result_min = ::cuda::uabs(__result_min);
         const auto __is_overflow        = ::cuda::std::cmp_greater(__div, __neg_result_min);
         return overflow_result<_ActualResult>{__result, __is_overflow};

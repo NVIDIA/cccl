@@ -16,7 +16,6 @@
 
 #include <cuda/functional>
 #include <cuda/iterator>
-#include <cuda/std/__floating_point/cuda_fp_types.h> // __half, __nv_bfloat16
 #include <cuda/std/bit>
 #include <cuda/std/optional>
 #include <cuda/type_traits>
@@ -28,6 +27,13 @@
 #include <nvbench_helper.cuh>
 
 #include "thrust/device_vector.h"
+
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _CCCL_HAS_NVFP16()
+#if _CCCL_HAS_NVBF16()
+#  include <cuda_bf16.h>
+#endif // _CCCL_HAS_NVBF16()
 
 namespace detail
 {

@@ -17,6 +17,7 @@
 #include <cub/block/block_radix_rank.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_namespace.cuh>

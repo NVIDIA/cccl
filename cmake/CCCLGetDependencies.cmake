@@ -1,20 +1,16 @@
 set(_cccl_cpm_file "${CMAKE_CURRENT_LIST_DIR}/CPM.cmake")
 set(_cccl_find_module_dir "${CMAKE_CURRENT_LIST_DIR}/find_modules")
 
-macro(cccl_get_boost)
+macro(cccl_get_boost_math)
   include("${_cccl_cpm_file}")
+  # Boost.Math is standalone; the boostorg/boost superproject is 176 clones.
   CPMAddPackage(
-    NAME Boost
-    GITHUB_REPOSITORY boostorg/boost
+    NAME boost_math
+    GITHUB_REPOSITORY boostorg/math
     GIT_TAG "boost-1.83.0"
     EXCLUDE_FROM_ALL TRUE
     SYSTEM TRUE
     GIT_SHALLOW TRUE
-    # Boost requests compatibility with obsolete CMake versions. Disable warning.
-    # nvbench_helper only links Boost.Math. The full superproject also configures
-    # Boost.Locale, whose source_group(TREE) rejects include/boost/locale.hpp on
-    # CMake 4.5 because that header is not under include/boost/locale.
-    OPTIONS "CMAKE_POLICY_VERSION_MINIMUM 3.5" "BOOST_INCLUDE_LIBRARIES math"
   )
 endmacro()
 

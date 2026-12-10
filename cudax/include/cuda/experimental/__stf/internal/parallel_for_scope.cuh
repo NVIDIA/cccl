@@ -921,7 +921,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     static const auto conf_finalize = [] {
       int minGridSize = 0, blockSize = 0;
@@ -1086,7 +1086,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     // Create a tuple with all instances (eg. tuple<slice<double>, slice<int>>)
     auto arg_instances = get_arg_instances(deps, t);

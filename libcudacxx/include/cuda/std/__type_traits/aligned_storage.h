@@ -25,11 +25,11 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_PREFERRED_ALIGNOF(_Tp) __alignof(_Tp)
-#else // ^^^ !_CCCL_COMPILER(NVRTC) ^^^ / vvv _CCCL_COMPILER(NVRTC) vvv
+#else // ^^^ !_CCCL_CUDA_COMPILER(NVRTC) ^^^ / vvv _CCCL_CUDA_COMPILER(NVRTC) vvv
 #  define _CCCL_PREFERRED_ALIGNOF(_Tp) alignof(_Tp)
-#endif // ^^^^ _CCCL_COMPILER(NVRTC) ^^^
+#endif // ^^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -87,7 +87,7 @@ _CCCL_API constexpr size_t __select_align_fn_2_(size_t __len, size_t __min, size
 
 _CCCL_API constexpr size_t __select_align_fn_(size_t __len, size_t __a1, size_t __a2)
 {
-  return __select_align_fn_2_(__len, __a2 < __a1 ? __a2 : __a1, __a1 < __a2 ? __a2 : __a1);
+  return ::cuda::std::__select_align_fn_2_(__len, __a2 < __a1 ? __a2 : __a1, __a1 < __a2 ? __a2 : __a1);
 }
 
 template <class... _Tys>
