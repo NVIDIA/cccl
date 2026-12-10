@@ -15,7 +15,12 @@ Param(
     [switch]$ENABLE_TILE = $false,
     [Parameter(Mandatory = $false)]
     [Alias("trace")]
-    [switch]$TRACE_COMPILES = $false
+    [switch]$TRACE_COMPILES = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("num-shards")]
+    [int]$NUM_SHARDS = 1,
+    [Parameter(Mandatory = $false)]
+    [int]$SHARD = 1
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,7 +31,7 @@ If($CURRENT_PATH -ne "ci") {
     pushd "$PSScriptRoot/.."
 }
 
-Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE, $TRACE_COMPILES)
+Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE, $TRACE_COMPILES, $NUM_SHARDS, $SHARD)
 
 $PRESET = "thrust"
 $LOCAL_CMAKE_OPTIONS = "-DCMAKE_CXX_STANDARD=$CXX_STANDARD -DCMAKE_CUDA_STANDARD=$CXX_STANDARD"

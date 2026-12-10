@@ -34,6 +34,8 @@ list(FILTER internal_headers EXCLUDE REGEX "__ptx/instructions/generated")
 # don't check nvtx3.h - it's not our header
 list(FILTER internal_headers EXCLUDE REGEX ".*/__nvtx/nvtx3.h")
 
+cccl_shard_list(internal_headers)
+
 function(libcudacxx_add_internal_header_test_target target_name)
   if (NOT ARGN)
     return()

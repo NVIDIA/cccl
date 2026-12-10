@@ -148,7 +148,7 @@ workflows:
     - {jobs: ['build_nolid', 'build_lid0'], cpu: 'arm64', project: 'cub', std: '20', cxx: 'gcc'}
     - {jobs: ['build_nolid', 'build_lid0'], cpu: 'arm64', project: 'cub', std: 'max', cxx: 'clang'}
     - {jobs: ['test_gpu'], project: 'thrust', cmake_options: '-DTHRUST_DISPATCH_TYPE=Force32bit', gpu: 'rtx4090'}
-    - {jobs: ['nvrtc'], project: 'libcudacxx', std: 'all', gpu: 't4', sm: 'gpu'}
+    - {jobs: ['nvrtc'], project: 'libcudacxx', std: 'all', gpu: 't4', sm: 'gpu', num_shards: 2}
     - {jobs: ['verify_codegen'], project: 'libcudacxx'}
     - {jobs: ['release_headers'], project: 'libcudacxx', std: 20, cxx: ['gcc', 'clang'], ctk: '13.X'}
     # libcu++ Codegen FileCheck: PRs use one GCC host compiler per CTK.
@@ -263,7 +263,7 @@ workflows:
     - {project: 'libcudacxx', jobs: ['build'], std: 'max', cxx: 'clang'}
     - {project: 'libcudacxx', jobs: ['build'], std: 'max', ctk: 'nvhpc', cxx: 'nvhpc'}
     - {project: 'libcudacxx', jobs: ['build'], std: 'max', cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda', sm: '70;80;90;100;120'}
-    - {project: 'libcudacxx', jobs: ['nvrtc'], std: 'max', gpu: 't4', sm: 'gpu'}
+    - {project: 'libcudacxx', jobs: ['nvrtc'], std: 'max', gpu: 't4', sm: 'gpu', num_shards: 2}
     - {project: 'libcudacxx', jobs: ['verify_codegen']}
     # CUB - Specialized, testing default SM
     - {project: 'cub', jobs: ['test_nolid', 'test_lid0'], std: 'max', cxx: ['gcc', 'msvc'], gpu: 'rtxa6000', sm: 'gpu'}
@@ -1096,6 +1096,11 @@ tags:
   # Additional CMake options to pass to the build.
   # If set, passed to script with `-cmake_options "<cmake_options>"`.
   cmake_options: { required: false }
+  # Number of shards: jobs that each do one part of the work of a job, at the same time.
+  # - Each job of the entry runs once for each shard, with `-num-shards <num_shards> -shard <1 to num_shards>`.
+  # - The test job of a shard uses the build job of the same shard.
+  # - The CMake code of the project must split its lists of tests. See cmake/CCCLShards.cmake.
+  num_shards: { required: false }
   # Environment variables to add
   environment: { required: false, default: [] }
   # Additional arguments appended to the generated command.

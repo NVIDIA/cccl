@@ -431,7 +431,7 @@ def get_all_matrix_job_tags_sorted():
     ]
 
     # Always last, derived:
-    sorted_noise_tags = ["origin"]
+    sorted_noise_tags = ["shard", "origin"]
 
     # In between?
     sorted_tags = set(sorted_important_tags + sorted_noise_tags)
@@ -523,11 +523,17 @@ def generate_dispatch_job_name(matrix_job, job_type):
         else ""
     )
 
+    shard_str = (
+        f" shard {matrix_job['shard']} of {matrix_job['num_shards']}"
+        if "shard" in matrix_job
+        else ""
+    )
+
     config_tag = f"CTK{ctk} {host_compiler['name']}{host_compiler['version']}{std_str}{py_str}{ctk_mode_str}"
 
     extra_info = (
-        f":{cuda_compile_arch}{cmake_options}{extra_args}"
-        if cuda_compile_arch or cmake_options or extra_args
+        f":{cuda_compile_arch}{cmake_options}{extra_args}{shard_str}"
+        if cuda_compile_arch or cmake_options or extra_args or shard_str
         else ""
     )
 
@@ -654,6 +660,9 @@ def generate_dispatch_job_command(matrix_job, job_type):
         command += f' -cuda "{device_compiler["exe"]}"'
     if cmake_options:
         command += f' -cmake-options "{cmake_options}"'
+    if "shard" in matrix_job:
+        command += f' -num-shards "{matrix_job["num_shards"]}"'
+        command += f' -shard "{matrix_job["shard"]}"'
     if py_version:
         command += f' -py-version "{py_version}"'
     if py_ctk_mode:
@@ -1286,6 +1295,10 @@ def set_derived_tags(matrix_job):
                 matrix_job["std"] = stds[0]
             else:
                 matrix_job["std"] = [min(stds), max(stds)]
+
+    # One job for each shard:
+    if "num_shards" in matrix_job:
+        matrix_job["shard"] = list(range(1, matrix_job["num_shards"] + 1))
 
     # Add all deps before applying project job maps:
     for job in matrix_job["jobs"]:

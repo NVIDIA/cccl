@@ -24,6 +24,7 @@ file(
   "${libcudacxx_SOURCE_DIR}/include/cuda/ptxs/*"
   "${libcudacxx_SOURCE_DIR}/include/cuda/std/*"
 )
+cccl_shard_list(public_headers_host_only)
 
 set(public_host_header_cxx_compile_options)
 set(public_host_header_cxx_compile_definitions)

@@ -18,6 +18,7 @@ if (NOT LIBCUDACXX_TEST_WITH_NVRTC AND NOT CCCL_ENABLE_TILE)
     CONFIGURE_DEPENDS
     *.cu
   )
+  cccl_shard_list(test_srcs)
 
   function(libcudacxx_add_test target_name_var source)
     string(REPLACE "/" "." target_name "${source}")
@@ -249,6 +250,16 @@ set(
   CACHE STRING
   "Semi-colon separated list of flags passed to the invocation of lit."
 )
+if (CCCL_NUM_SHARDS GREATER 1)
+  # lit takes one of every CCCL_NUM_SHARDS tests. The lexical order gives the
+  # build job and the test job of a shard the same list to split.
+  list(
+    APPEND libcudacxx_LIT_FLAGS
+    --num-shards=${CCCL_NUM_SHARDS}
+    --run-shard=${CCCL_SHARD}
+    --order=lexical
+  )
+endif()
 message(STATUS "libcudacxx_LIT_FLAGS: ${libcudacxx_LIT_FLAGS}")
 
 if (NOT LIBCUDACXX_TEST_WITH_NVRTC)

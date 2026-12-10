@@ -15,7 +15,12 @@ Param(
     [switch]$ENABLE_TILE = $false,
     [Parameter(Mandatory = $false)]
     [Alias("trace")]
-    [switch]$TRACE_COMPILES = $false
+    [switch]$TRACE_COMPILES = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("num-shards")]
+    [int]$NUM_SHARDS = 1,
+    [Parameter(Mandatory = $false)]
+    [int]$SHARD = 1
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,6 +69,9 @@ if ($TRACE_COMPILES) {
     # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
     $env:LIT_OPTS = "$env:LIT_OPTS -Dadditional_features=device-time-trace".Trim()
 }
+
+# CMake splits the lists of tests. Always set, so that a build tree does not keep the shard of an earlier run.
+$script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_NUM_SHARDS={0}" "-DCCCL_SHARD={1}"' -f $NUM_SHARDS, $SHARD
 
 if (-not $env:CCCL_BUILD_INFIX) {
     $env:CCCL_BUILD_INFIX = ""
