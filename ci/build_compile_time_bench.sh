@@ -187,6 +187,8 @@ done
 set -- "${common_args[@]}"
 # shellcheck source=ci/build_common.sh
 source "${ci_dir}/build_common.sh"
+# bench_cmake_args removes sccache, so nvcc must not get the --threads flag that build_common.sh adds.
+unset NVCC_APPEND_FLAGS
 
 current_build_root="${BUILD_ROOT}"
 current_build_dir="${BUILD_DIR}"
