@@ -92,48 +92,74 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCP_PP_CASE_LABEL_(_PREFIX, ...) \
   _CCCL_PP_EVAL(_CCCL_PP_CHECK, _CCCL_PP_CAT(_PREFIX##_SWITCH_, _CCCL_PP_FIRST(__VA_ARGS__)), _CCCL_SWITCH_DEFAULT, )
 
-#define _CCCL_PP_FOR_EACH(_Mp, ...)                  _CCCL_PP_FOR_EACH_N(_CCCL_PP_COUNT(__VA_ARGS__), _Mp, __VA_ARGS__)
-#define _CCCL_PP_FOR_EACH_N(_Np, _Mp, ...)           _CCCL_PP_CAT2(_CCCL_PP_FOR_EACH_, _Np)(_Mp, __VA_ARGS__)
-#define _CCCL_PP_FOR_EACH_1(_Mp, _1)                 _Mp(_1)
-#define _CCCL_PP_FOR_EACH_2(_Mp, _1, _2)             _Mp(_1) _Mp(_2)
-#define _CCCL_PP_FOR_EACH_3(_Mp, _1, _2, _3)         _Mp(_1) _Mp(_2) _Mp(_3)
-#define _CCCL_PP_FOR_EACH_4(_Mp, _1, _2, _3, _4)     _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4)
-#define _CCCL_PP_FOR_EACH_5(_Mp, _1, _2, _3, _4, _5) _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5)
+// _CCCL_PP_SELECT_8(MORE, ELEMENTS..., ENTRY_8, ENTRY_7, ..., ENTRY_1, )
+//
+// Expands to the value of ENTRY_<number of elements> for at most 8 elements and to MORE otherwise. Every entry must
+// expand to `), VALUE, (`: with more than 8 elements the selected argument is an element, which stays inside the
+// parentheses, while an entry leaves them. Short lists are by far the most common, so they take this short path and
+// only longer lists pay for a fallback.
+#define _CCCL_PP_SELECT_8(_MORE, _1, _2, _3, _4, _5, _6, _7, _8, _Np, ...) _CCCL_PP_SELECT_8_PICK((_Np), _MORE, )
+#define _CCCL_PP_SELECT_8_PICK(_ELEMENT, _VALUE, ...)                      _VALUE
+
+// _CCCL_PP_FOR_EACH(MACRO, ELEMENTS...)
+//
+// Expands to: MACRO(ELEMENT_1) MACRO(ELEMENT_2) ... MACRO(ELEMENT_N)
+// At most 8 elements select their expansion directly. More elements are expanded 8 at a time, up to 32 elements.
+//
+// The elements are expanded once before they are split: a macro unpacks a parenthesized list that it received as an
+// argument with `_CCCL_PP_EXPAND _LIST`.
+#define _CCCL_PP_FOR_EACH_1(_Mp, _1)                         _Mp(_1)
+#define _CCCL_PP_FOR_EACH_2(_Mp, _1, _2)                     _Mp(_1) _Mp(_2)
+#define _CCCL_PP_FOR_EACH_3(_Mp, _1, _2, _3)                 _Mp(_1) _Mp(_2) _Mp(_3)
+#define _CCCL_PP_FOR_EACH_4(_Mp, _1, _2, _3, _4)             _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4)
+#define _CCCL_PP_FOR_EACH_5(_Mp, _1, _2, _3, _4, _5)         _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5)
 #define _CCCL_PP_FOR_EACH_6(_Mp, _1, _2, _3, _4, _5, _6)     _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6)
 #define _CCCL_PP_FOR_EACH_7(_Mp, _1, _2, _3, _4, _5, _6, _7) _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7)
 #define _CCCL_PP_FOR_EACH_8(_Mp, _1, _2, _3, _4, _5, _6, _7, _8) \
   _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)
-#define _CCCL_PP_FOR_EACH_9(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9)
-#define _CCCL_PP_FOR_EACH_10(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10)
-#define _CCCL_PP_FOR_EACH_11(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11)
-#define _CCCL_PP_FOR_EACH_12(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12)
-#define _CCCL_PP_FOR_EACH_13(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13)
-#define _CCCL_PP_FOR_EACH_14(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14)
-#define _CCCL_PP_FOR_EACH_15(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15)                    \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15)
-#define _CCCL_PP_FOR_EACH_16(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16)               \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16)
-#define _CCCL_PP_FOR_EACH_17(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17)          \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17)
-#define _CCCL_PP_FOR_EACH_18(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18)     \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18)
-#define _CCCL_PP_FOR_EACH_19(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14)  \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18) _Mp(_19)
-#define _CCCL_PP_FOR_EACH_20(                                                                                          \
-  _Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20)                      \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18) _Mp(_19) _Mp(_20)
+
+#define _CCCL_PP_FOR_EACH_IS_1 ), _CCCL_PP_FOR_EACH_1, (
+#define _CCCL_PP_FOR_EACH_IS_2 ), _CCCL_PP_FOR_EACH_2, (
+#define _CCCL_PP_FOR_EACH_IS_3 ), _CCCL_PP_FOR_EACH_3, (
+#define _CCCL_PP_FOR_EACH_IS_4 ), _CCCL_PP_FOR_EACH_4, (
+#define _CCCL_PP_FOR_EACH_IS_5 ), _CCCL_PP_FOR_EACH_5, (
+#define _CCCL_PP_FOR_EACH_IS_6 ), _CCCL_PP_FOR_EACH_6, (
+#define _CCCL_PP_FOR_EACH_IS_7 ), _CCCL_PP_FOR_EACH_7, (
+#define _CCCL_PP_FOR_EACH_IS_8 ), _CCCL_PP_FOR_EACH_8, (
+
+#define _CCCL_PP_FOR_EACH(_Mp, ...) \
+  _CCCL_PP_SELECT_8(                \
+    _CCCL_PP_FOR_EACH_MORE,         \
+    __VA_ARGS__,                    \
+    _CCCL_PP_FOR_EACH_IS_8,         \
+    _CCCL_PP_FOR_EACH_IS_7,         \
+    _CCCL_PP_FOR_EACH_IS_6,         \
+    _CCCL_PP_FOR_EACH_IS_5,         \
+    _CCCL_PP_FOR_EACH_IS_4,         \
+    _CCCL_PP_FOR_EACH_IS_3,         \
+    _CCCL_PP_FOR_EACH_IS_2,         \
+    _CCCL_PP_FOR_EACH_IS_1, )(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_SELECT(_MORE, ...) \
+  _CCCL_PP_SELECT_8(                         \
+    _MORE,                                   \
+    __VA_ARGS__,                             \
+    _CCCL_PP_FOR_EACH_IS_8,                  \
+    _CCCL_PP_FOR_EACH_IS_7,                  \
+    _CCCL_PP_FOR_EACH_IS_6,                  \
+    _CCCL_PP_FOR_EACH_IS_5,                  \
+    _CCCL_PP_FOR_EACH_IS_4,                  \
+    _CCCL_PP_FOR_EACH_IS_3,                  \
+    _CCCL_PP_FOR_EACH_IS_2,                  \
+    _CCCL_PP_FOR_EACH_IS_1, )
+#define _CCCL_PP_FOR_EACH_MORE(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)        \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_MORE2, __VA_ARGS__)(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_MORE2(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)         \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_MORE3, __VA_ARGS__)(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_MORE3(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)         \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_TOO_MANY_ELEMENTS, __VA_ARGS__)(_Mp, __VA_ARGS__)
 
 #define _CCCL_PP_PROBE_EMPTY_PROBE__CCCL_PP_PROBE_EMPTY _CCCL_PP_PROBE(~)
 
@@ -146,8 +172,10 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 
 ///////////////////////////////////////////////////////////////////////////////
 
-// Count the number of arguments. There must be at least one argument and fewer
-// than 126 arguments.
+// _CCCL_PP_COUNT(ARGUMENTS...)
+//
+// Expands to the number of arguments. There must be at least one argument and fewer than 126 arguments.
+// At most 8 arguments select their count directly. More arguments are counted by _CCCL_PP_COUNT_WIDE.
 // clang-format off
 #define _CCCL_PP_COUNT_IMPL(                                                                      \
   _125, _124, _123, _122, _121, _120, _119, _118, _117, _116, _115, _114, _113, _112, _111, _110, \
@@ -159,8 +187,9 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
   _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14,                 \
   _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1, _0, ...) _0
 
-#define _CCCL_PP_COUNT(...)                                                         \
-  _CCCL_PP_EXPAND(_CCCL_PP_COUNT_IMPL( __VA_ARGS__,                                 \
+// Pasting an empty argument onto the arguments keeps them from being expanded once more than those of a short list.
+#define _CCCL_PP_COUNT_WIDE(_EMPTY, ...)                                              \
+  _CCCL_PP_COUNT_IMPL(_EMPTY##__VA_ARGS__,                                            \
     125, 124, 123, 122, 121, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111, 110, \
     109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94,       \
     93, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78,                 \
@@ -168,8 +197,29 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
     61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46,                 \
     45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30,                 \
     29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14,                 \
-    13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0))
+    13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
 // clang-format on
+
+#define _CCCL_PP_COUNT_IS_1 ), 1 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_2 ), 2 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_3 ), 3 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_4 ), 4 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_5 ), 5 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_6 ), 6 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_7 ), 7 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_8 ), 8 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT(...) \
+  _CCCL_PP_SELECT_8(        \
+    _CCCL_PP_COUNT_WIDE,    \
+    __VA_ARGS__,            \
+    _CCCL_PP_COUNT_IS_8,    \
+    _CCCL_PP_COUNT_IS_7,    \
+    _CCCL_PP_COUNT_IS_6,    \
+    _CCCL_PP_COUNT_IS_5,    \
+    _CCCL_PP_COUNT_IS_4,    \
+    _CCCL_PP_COUNT_IS_3,    \
+    _CCCL_PP_COUNT_IS_2,    \
+    _CCCL_PP_COUNT_IS_1, )(, __VA_ARGS__)
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -257,131 +307,92 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCL_PP_REPEAT_REVERSE31(_M) _M(30) _CCCL_PP_REPEAT_REVERSE30(_M)
 #define _CCCL_PP_REPEAT_REVERSE32(_M) _M(31) _CCCL_PP_REPEAT_REVERSE31(_M)
 
-#define _CCCL_PP_SPLICE_WITH_IMPL1(_SEP, _P1) _P1
-#define _CCCL_PP_SPLICE_WITH_IMPL2(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL1(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL3(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL2(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL4(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL3(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL5(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL4(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL6(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL5(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL7(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL6(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL8(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL7(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL9(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL8(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL10(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL9(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL11(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL10(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL12(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL11(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL13(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL12(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL14(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL13(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL15(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL14(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL16(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL15(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL17(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL16(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL18(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL17(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL19(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL18(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL20(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL19(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL21(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL20(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL22(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL21(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL23(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL22(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL24(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL23(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL25(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL24(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL26(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL25(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL27(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL26(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL28(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL27(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL29(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL28(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL30(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL29(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL31(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL30(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL32(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL31(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL33(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL32(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL34(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL33(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL35(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL34(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL36(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL35(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL37(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL36(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL38(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL37(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL39(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL38(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL40(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL39(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL41(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL40(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL42(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL41(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL43(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL42(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL44(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL43(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL45(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL44(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL46(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL45(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL47(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL46(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL48(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL47(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL49(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL48(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL50(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL49(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL51(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL50(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL52(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL51(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL53(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL52(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL54(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL53(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL55(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL54(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL56(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL55(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL57(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL56(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL58(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL57(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL59(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL58(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL60(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL59(_SEP, __VA_ARGS__))
-
-#define _CCCL_PP_SPLICE_WITH_IMPL_DISPATCH(_NUM) _CCCL_PP_SPLICE_WITH_IMPL##_NUM
-
-// Splices a pack of arguments into a single token, separated by _SEP
+// _CCCL_PP_SPLICE_WITH(SEPARATOR, ELEMENTS...)
+//
+// Splices the elements into a single token, separated by SEPARATOR
 // E.g., _CCCL_PP_SPLICE_WITH(_, A, B, C) will evaluate to A_B_C
+// At most 8 elements select their expansion directly, at most 64 elements can be spliced.
+#define _CCCL_PP_SPLICE_WITH_1(_SEP, _1)                     _1
+#define _CCCL_PP_SPLICE_WITH_2(_SEP, _1, _2)                 _1##_SEP##_2
+#define _CCCL_PP_SPLICE_WITH_3(_SEP, _1, _2, _3)             _1##_SEP##_2##_SEP##_3
+#define _CCCL_PP_SPLICE_WITH_4(_SEP, _1, _2, _3, _4)         _1##_SEP##_2##_SEP##_3##_SEP##_4
+#define _CCCL_PP_SPLICE_WITH_5(_SEP, _1, _2, _3, _4, _5)     _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5
+#define _CCCL_PP_SPLICE_WITH_6(_SEP, _1, _2, _3, _4, _5, _6) _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6
+#define _CCCL_PP_SPLICE_WITH_7(_SEP, _1, _2, _3, _4, _5, _6, _7) \
+  _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7
+#define _CCCL_PP_SPLICE_WITH_8(_SEP, _1, _2, _3, _4, _5, _6, _7, _8) \
+  _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8
+
+#define _CCCL_PP_SPLICE_WITH_IS_1 ), _CCCL_PP_SPLICE_WITH_1, (
+#define _CCCL_PP_SPLICE_WITH_IS_2 ), _CCCL_PP_SPLICE_WITH_2, (
+#define _CCCL_PP_SPLICE_WITH_IS_3 ), _CCCL_PP_SPLICE_WITH_3, (
+#define _CCCL_PP_SPLICE_WITH_IS_4 ), _CCCL_PP_SPLICE_WITH_4, (
+#define _CCCL_PP_SPLICE_WITH_IS_5 ), _CCCL_PP_SPLICE_WITH_5, (
+#define _CCCL_PP_SPLICE_WITH_IS_6 ), _CCCL_PP_SPLICE_WITH_6, (
+#define _CCCL_PP_SPLICE_WITH_IS_7 ), _CCCL_PP_SPLICE_WITH_7, (
+#define _CCCL_PP_SPLICE_WITH_IS_8 ), _CCCL_PP_SPLICE_WITH_8, (
+
+#define _CCCL_PP_SPLICE_WITH_SELECT(_MORE, ...) \
+  _CCCL_PP_SELECT_8(                            \
+    _MORE,                                      \
+    __VA_ARGS__,                                \
+    _CCCL_PP_SPLICE_WITH_IS_8,                  \
+    _CCCL_PP_SPLICE_WITH_IS_7,                  \
+    _CCCL_PP_SPLICE_WITH_IS_6,                  \
+    _CCCL_PP_SPLICE_WITH_IS_5,                  \
+    _CCCL_PP_SPLICE_WITH_IS_4,                  \
+    _CCCL_PP_SPLICE_WITH_IS_3,                  \
+    _CCCL_PP_SPLICE_WITH_IS_2,                  \
+    _CCCL_PP_SPLICE_WITH_IS_1, )
 #define _CCCL_PP_SPLICE_WITH(_SEP, ...) \
-  _CCCL_PP_EXPAND(_CCCL_PP_EVAL(_CCCL_PP_SPLICE_WITH_IMPL_DISPATCH, _CCCL_PP_COUNT(__VA_ARGS__))(_SEP, __VA_ARGS__))
+  _CCCL_PP_SELECT_8(                    \
+    _CCCL_PP_SPLICE_WITH_MORE,          \
+    __VA_ARGS__,                        \
+    _CCCL_PP_SPLICE_WITH_IS_8,          \
+    _CCCL_PP_SPLICE_WITH_IS_7,          \
+    _CCCL_PP_SPLICE_WITH_IS_6,          \
+    _CCCL_PP_SPLICE_WITH_IS_5,          \
+    _CCCL_PP_SPLICE_WITH_IS_4,          \
+    _CCCL_PP_SPLICE_WITH_IS_3,          \
+    _CCCL_PP_SPLICE_WITH_IS_2,          \
+    _CCCL_PP_SPLICE_WITH_IS_1, )(_SEP, __VA_ARGS__)
+// More than 8 elements: the first 8 are spliced into the first element of a list that is 7 elements shorter. `~`
+// stands for that element where the list is only counted. Lists of 9 to 15 elements are the common ones among the
+// long lists, so the first level spells out the table.
+#define _CCCL_PP_SPLICE_WITH_MORE(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SELECT_8(                                                         \
+    _CCCL_PP_SPLICE_WITH_MORE2,                                              \
+    ~,                                                                       \
+    __VA_ARGS__,                                                             \
+    _CCCL_PP_SPLICE_WITH_IS_8,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_7,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_6,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_5,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_4,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_3,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_2,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_1, )(                                            \
+    _SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE2(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE3, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE3(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE4, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE4(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE5, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE5(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE6, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE6(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE7, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE7(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE8, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE8(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...)         \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_TOO_MANY_ELEMENTS, ~, __VA_ARGS__) \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
 
 #endif // __CCCL_PREPROCESSOR_H
