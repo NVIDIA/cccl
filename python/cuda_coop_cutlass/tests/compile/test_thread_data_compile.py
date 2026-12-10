@@ -25,7 +25,7 @@ pytestmark = [pytest.mark.backend_cutlass, pytest.mark.compile]
 
 
 @pytest.mark.parametrize("operation", ["store", "sum"])
-def test_memory_backed_readable_payload_requires_explicit_load(operation):
+def test_memory_backed_payload_requires_explicit_load(operation):
     class Memory:
         items_per_thread = 2
         dtype = cutlass.Int32

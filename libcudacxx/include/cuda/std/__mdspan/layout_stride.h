@@ -144,7 +144,7 @@ private:
     if constexpr (is_integral_v<_OtherIndexType>)
     {
       using _CommonType = common_type_t<index_type, _OtherIndexType>;
-      return static_cast<_CommonType>(__stride) > static_cast<_CommonType>(numeric_limits<index_type>::max());
+      return static_cast<_CommonType>(__stride) > static_cast<_CommonType>((numeric_limits<index_type>::max)());
     }
     else
     {
@@ -270,7 +270,7 @@ public:
       {
         if (__strides()[__permute[__r]] > __strides()[__permute[__r + 1]])
         {
-          swap(__permute[__r], __permute[__r + 1]);
+          ::cuda::std::swap(__permute[__r], __permute[__r + 1]);
         }
         else
         {
@@ -279,7 +279,7 @@ public:
           if ((__strides()[__permute[__r]] == __strides()[__permute[__r + 1]])
               && (extents().extent(__permute[__r]) > index_type{1}))
           {
-            swap(__permute[__r], __permute[__r + 1]);
+            ::cuda::std::swap(__permute[__r], __permute[__r + 1]);
           }
         }
       }

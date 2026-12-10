@@ -131,7 +131,7 @@ public:
 private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void SyncImplementation() const
   {
-    __syncwarp(member_mask);
+    ::__syncwarp(member_mask);
   }
 
   friend BlockMergeSortStrategyT;

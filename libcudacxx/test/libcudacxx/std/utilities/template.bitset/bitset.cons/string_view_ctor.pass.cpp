@@ -22,9 +22,9 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <stdexcept> // for 'invalid_argument'
-#endif // !TEST_COMPILER_NVRTC
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if TEST_HAS_EXCEPTIONS()
 template <cuda::std::size_t N>

@@ -209,13 +209,13 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 // The host half of the runtime size control: a stream-ordered copy to the device globals
 #  include <cuda/__algorithm/copy.h>
 #  include <cuda/__memory/get_device_address.h>
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/span>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <nv/target>
 
@@ -346,13 +346,13 @@ inline constexpr bool __fp_custom_holds_float_v = __fp_custom_holds_v<_FpType, _
 //
 // NVRTC compiles device code only, so the host half of the state and of the accessors
 // does not exist there; the device half below is what a JIT-compiled kernel uses.
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename _FpType>
 int __fp_custom_host_mantissa_size = __fp_custom_native_sizes<_FpType>::__mant_size;
 
 template <typename _FpType>
 int __fp_custom_host_exponent_size = __fp_custom_native_sizes<_FpType>::__exp_size;
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 template <typename _FpType>
@@ -362,7 +362,7 @@ template <typename _FpType>
 _CCCL_DEVICE int __fp_custom_device_exponent_size = __fp_custom_native_sizes<_FpType>::__exp_size;
 #endif // _CCCL_CUDA_COMPILATION()
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 //! @brief Set the mantissa size used by host code (0-52)
 template <typename _FpType = double>
@@ -396,7 +396,7 @@ template <typename _FpType = double>
   return __fp_custom_host_exponent_size<_FpType>;
 }
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 
@@ -449,7 +449,7 @@ template <typename _FpType = double>
 
 #endif // _CCCL_CUDA_COMPILATION()
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // === device sizes, from host code ===
 // A size is per-device state, so where to write it is part of the call: the device comes
@@ -526,7 +526,7 @@ template <typename _FpType = double>
   return __size;
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 //! @brief Mantissa size in effect for a given _MantSize argument
 //!
