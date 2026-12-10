@@ -8,18 +8,21 @@
 #include <thrust/device_vector.h>
 #include <thrust/fill.h>
 
-#include <cuda/__cmath/uabs.h>
+#include <cuda/cmath>
 #include <cuda/devices>
-#include <cuda/std/__algorithm/max_element.h>
-#include <cuda/std/__algorithm/min_element.h>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
-#include <cuda/stream>
+
+#include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_numeric_helpers.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/extended_types.h>
 
@@ -268,8 +271,10 @@ CUB_TEST(
                                      - static_cast<cuda::std::int64_t>(expected_last_max_it - host_items.crbegin());
 
   using unwrapped_t = unwrap_value_t<output_t>;
-  c2h::device_vector<unwrapped_t> d_min_out(num_segments), d_max_out(num_segments);
-  c2h::device_vector<cuda::std::int64_t> d_min_index(num_segments), d_max_index(num_segments);
+  c2h::device_vector<unwrapped_t> d_min_out(num_segments);
+  c2h::device_vector<unwrapped_t> d_max_out(num_segments);
+  c2h::device_vector<cuda::std::int64_t> d_min_index(num_segments);
+  c2h::device_vector<cuda::std::int64_t> d_max_index(num_segments);
 
   SECTION("default")
   {

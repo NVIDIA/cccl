@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__algorithm/fill.h>
+#include <cuda/__container/resizable_buffer.h>
+#include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_resource>
@@ -11,6 +12,7 @@
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <algorithm>
 #include <array>
@@ -28,8 +30,11 @@
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/env.cuh>
 #include <c2h/device_and_stream.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 namespace
 {
@@ -265,7 +270,7 @@ CUB_TEST("c2h offset buffers retain capacity after shrinking their logical size"
   const auto total_elements = GENERATE(offset_t{0}, 8);
   const std::array<offset_t, N> expected{0, 2, 4, 6, 8};
   const auto num_elements      = static_cast<std::size_t>(total_elements);
-  const auto expected_size     = num_elements / 2 + 1;
+  const auto expected_size     = (num_elements / 2) + 1;
   const auto expected_capacity = num_elements + 2;
 
   REQUIRE(1 <= expected_size);

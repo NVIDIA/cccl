@@ -12,6 +12,9 @@
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
+// UNSUPPORTED: device-time-trace && msvc
+// error: static assertion failed: cicc spells __stringof<42>() differently with --fdevice-time-trace
+
 // <cuda/std/__utility/typeid.h>
 
 // template <auto _Vp>
@@ -33,7 +36,7 @@ namespace a_namespace
 TEST_FUNC int a_function_in_a_namespace(int);
 } // namespace a_namespace
 
-#if !defined(__CUDACC__)
+#ifndef __CUDACC__
 // An overloaded function must be disambiguated with a cast to select one
 // overload. This is only exercised by a plain host compiler: under nvcc,
 // cudafe++ rewrites the cast back to the (ambiguous) `&an_overloaded_function`,
@@ -77,7 +80,7 @@ static_assert(cuda::std::__stringof<a_namespace::a_function_in_a_namespace>()
               == "a_namespace::a_function_in_a_namespace");
 #  endif // !TEST_COMPILER(MSVC)
 
-#  if !defined(__CUDACC__)
+#  ifndef __CUDACC__
 // An overloaded function: a cast picks the overload, and every overload spells
 // out the same (the function's) name. See the note on an_overloaded_function.
 static_assert(cuda::std::__stringof<static_cast<int (*)(int)>(an_overloaded_function)>() == "an_overloaded_function");
@@ -89,7 +92,7 @@ static_assert(cuda::std::__stringof<static_cast<int (*)(double)>(an_overloaded_f
 
 int main(int, char**)
 {
-#if !defined(_CCCL_BROKEN_MSVC_FUNCSIG)
+#ifndef _CCCL_BROKEN_MSVC_FUNCSIG
   // Runtime checks on the host. The constexpr path is exercised by the
   // static_asserts above (in both the host and device compilation passes).
   NV_IF_TARGET(

@@ -1,17 +1,16 @@
 set(_cccl_cpm_file "${CMAKE_CURRENT_LIST_DIR}/CPM.cmake")
 set(_cccl_find_module_dir "${CMAKE_CURRENT_LIST_DIR}/find_modules")
 
-macro(cccl_get_boost)
+macro(cccl_get_boost_math)
   include("${_cccl_cpm_file}")
+  # Boost.Math is standalone; the boostorg/boost superproject is 176 clones.
   CPMAddPackage(
-    NAME Boost
-    GITHUB_REPOSITORY boostorg/boost
+    NAME boost_math
+    GITHUB_REPOSITORY boostorg/math
     GIT_TAG "boost-1.83.0"
     EXCLUDE_FROM_ALL TRUE
     SYSTEM TRUE
     GIT_SHALLOW TRUE
-    # Boost requests compatibility with obsolete CMake versions. Disable warning:
-    OPTIONS "CMAKE_POLICY_VERSION_MINIMUM 3.5"
   )
 endmacro()
 
@@ -78,7 +77,7 @@ endmacro()
 
 set(
   CCCL_NVBENCH_SHA
-  "16761f0bf755ba53889a4a964997bcd906b07582"
+  "2514944a603a71f37cde6aeee7384fda94959542"
   CACHE STRING
   "SHA/tag to use for CCCL's NVBench."
 )

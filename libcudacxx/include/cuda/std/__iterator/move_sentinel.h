@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -52,7 +52,7 @@ public:
   {}
 
   _CCCL_TEMPLATE(class _S2)
-  _CCCL_REQUIRES(assignable_from<const _S2&, _Sent>)
+  _CCCL_REQUIRES(assignable_from<_Sent&, const _S2&>)
   _CCCL_API constexpr move_sentinel& operator=(const move_sentinel<_S2>& __s)
   {
     __last_ = __s.base();

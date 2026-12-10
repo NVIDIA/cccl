@@ -17,7 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;
@@ -26,7 +28,8 @@ using namespace cuda::experimental::stf;
 _CCCL_DEVICE double atomicMax(double* address, double val)
 {
   unsigned long long int* address_as_ull = reinterpret_cast<unsigned long long int*>(address);
-  unsigned long long int old             = *address_as_ull, assumed;
+  unsigned long long int old             = *address_as_ull;
+  unsigned long long int assumed;
 
   do
   {
@@ -106,7 +109,8 @@ int main(int argc, char** argv)
       A(i, j) = (i == j) ? 10.0 : -1.0;
     };
 
-  cudaEvent_t start, stop;
+  cudaEvent_t start;
+  cudaEvent_t stop;
 
   cuda_safe_call(cudaEventCreate(&start));
   cuda_safe_call(cudaEventCreate(&stop));

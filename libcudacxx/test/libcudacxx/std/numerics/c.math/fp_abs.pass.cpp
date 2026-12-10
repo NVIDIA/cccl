@@ -22,6 +22,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <class T>
@@ -178,6 +179,9 @@ TEST_FUNC constexpr bool test(float val)
 #if _CCCL_HAS_NVFP8_E5M2()
   test_type<__nv_fp8_e5m2>(val);
 #endif // _CCCL_HAS_NVFP8_E5M2
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_type<__nv_fp8_ue5m3>(val);
+#endif // _CCCL_HAS_NVFP8_UE5M3
 #if _CCCL_HAS_NVFP8_E8M0()
   test_type<__nv_fp8_e8m0>(val);
 #endif // _CCCL_HAS_NVFP8_E8M0

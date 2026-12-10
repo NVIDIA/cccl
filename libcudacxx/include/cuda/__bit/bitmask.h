@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -40,8 +40,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 __bitmask_clipped_word(const int __start, const int __end, const int __offset) noexcept
 {
   // Share the clipped start between the position and width calculations.
-  const auto __clipped_start = ::max(__start, __offset);
-  return ::cuda::ptx::bmsk_clamp(__clipped_start - __offset, ::max(0, __end - __clipped_start));
+  const auto __clipped_start = (::max) (__start, __offset);
+  return ::cuda::ptx::bmsk_clamp(__clipped_start - __offset, (::max) (0, __end - __clipped_start));
 }
 
 [[nodiscard]] _CCCL_DEVICE_API inline __uint128_t __bitmask_128_clipped(const int __start, const int __width) noexcept

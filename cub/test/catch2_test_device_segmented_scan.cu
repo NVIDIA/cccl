@@ -5,14 +5,22 @@
 
 #include <cub/device/device_segmented_scan.cuh>
 
+#include <cuda/__cccl_config>
+#include <cuda/functional>
+#include <cuda/std/algorithm>
+#include <cuda/std/cmath>
+#include <cuda/std/functional>
+#include <cuda/std/iterator>
+#include <cuda/std/limits>
+
 #include <cstdint>
-#include <iostream>
-#include <utility>
+#include <tuple>
 
 #include "catch2_test_device_reduce.cuh" // for reference_extended_fp
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/extended_types.h>
 
@@ -94,7 +102,7 @@ bool check_segment(const c2h::host_vector<ValueT>& h_output,
         const float act_av = (act_v > float{0}) ? act_v : -act_v;
 
         const float eps = float{1} / float{128};
-        correct         = correct && (adiff < 3 * eps + 5 * eps * (::cuda::std::max(ref_av, act_av)));
+        correct         = correct && (adiff < (3 * eps) + (5 * eps * (::cuda::std::max(ref_av, act_av))));
       }
     }
     else

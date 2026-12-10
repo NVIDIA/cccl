@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,13 +30,13 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/allocator.h>
 #include <cuda/std/__fwd/iterator.h>
+#include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__memory/voidify.h>
-#include <cuda/std/__new/device_new.h> // IWYU pragma: keep
 #include <cuda/std/__new_>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/extent.h>
@@ -597,7 +597,7 @@ __uninitialized_allocator_copy_impl(_Alloc&, _In* __first1, _In* __last1, _Out* 
     }
     return __first2;
   }
-  else
+  else // NOLINT(readability-else-after-return)
   {
     return ::cuda::std::copy(__first1, __last1, __first2);
   }
@@ -609,7 +609,7 @@ __uninitialized_allocator_copy(_Alloc& __alloc, _Iter1 __first1, _Sent1 __last1,
 {
   auto __unwrapped_range = ::cuda::std::__unwrap_range(__first1, __last1);
   auto __result          = ::cuda::std::__uninitialized_allocator_copy_impl(
-    __alloc, __unwrapped_range.first, __unwrapped_range.second, ::cuda::std::__unwrap_iter(__first2));
+    __alloc, __unwrapped_range.in1, __unwrapped_range.in2, ::cuda::std::__unwrap_iter(__first2));
   return ::cuda::std::__rewrap_iter(__first2, __result);
 }
 
@@ -668,7 +668,7 @@ _Iter2 __uninitialized_allocator_move_if_noexcept(_Alloc&, _Iter1 __first1, _Ite
     }
     return __first2;
   }
-  else
+  else // NOLINT(readability-else-after-return)
   {
     return ::cuda::std::move(__first1, __last1, __first2);
   }

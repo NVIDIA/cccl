@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -52,7 +52,7 @@ template <class _Tp>
                     }))
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 //! @brief Returns the address of the passed \c __device_object for the passed \c __device.
 //!
 //! @param __device_object The object residing in device memory.
@@ -73,7 +73,7 @@ template <class _Tp>
     __device_object);
   return static_cast<_Tp*>(__device_ptr);
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_CUDA
 

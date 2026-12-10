@@ -17,7 +17,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,21 +25,51 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh> // for unit test!
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/graph/graph_task.cuh>
 #include <cuda/experimental/__stf/graph/interfaces/slice.cuh>
 #include <cuda/experimental/__stf/graph/interfaces/void_interface.cuh>
-#include <cuda/experimental/__stf/internal/acquire_release.cuh>
+#include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/acquire_release.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
 #include <cuda/experimental/__stf/internal/backend_allocator_setup.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh>
 #include <cuda/experimental/__stf/internal/cuda_kernel_scope.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
 #include <cuda/experimental/__stf/internal/host_launch_scope.cuh>
 #include <cuda/experimental/__stf/internal/launch.cuh>
 #include <cuda/experimental/__stf/internal/parallel_for_scope.cuh>
-#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cstdlib>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include <cuda.h>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/experimental/__stf/internal/data_interface.cuh>
+#  include <cuda/experimental/__stf/internal/slice.cuh>
+#  include <cuda/experimental/__stf/utility/memory.cuh>
+
+#  include <cmath>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -54,9 +84,9 @@ namespace cuda::experimental::stf
 class uncached_graph_allocator : public block_allocator_interface
 {
 public:
-  uncached_graph_allocator() = default;
+  _CCCL_HIDE_FROM_ABI uncached_graph_allocator() = default;
 
-  void*
+  _CCCL_HOST_API void*
   allocate(backend_ctx_untyped& ctx, const data_place& memory_node, ::std::ptrdiff_t& s, event_list& prereqs) override
   {
     // This is not implemented yet
@@ -76,8 +106,7 @@ public:
       // free leaks it and is reported, it cannot become a second exception.
       SCOPE(fail)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaFreeHost>(result);
         };
       };
@@ -92,8 +121,7 @@ public:
         cuda_try(cudaMalloc(&result, s));
         SCOPE(fail)
         {
-          ON_THROW(notify)
-          {
+          sump::notify->*[&] {
             cuda_try<cudaFree>(result);
           };
         };
@@ -110,7 +138,7 @@ public:
     return result;
   }
 
-  void deallocate(
+  _CCCL_HOST_API void deallocate(
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t /*sz*/) override
   {
     const cudaGraph_t graph                    = ctx.graph();
@@ -129,19 +157,25 @@ public:
     reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
   }
 
-  ::std::string to_string() const override
+  // Allocations are graph nodes: only work ordered after the node may use them.
+  _CCCL_HOST_API bool allocation_is_stream_ordered(backend_ctx_untyped&) const override
+  {
+    return false;
+  }
+
+  _CCCL_HOST_API ::std::string to_string() const override
   {
     return "uncached graph allocator";
   }
 
   // Nothing is done as all deallocation are done immediately
-  event_list deinit(backend_ctx_untyped& /* ctx */) override
+  _CCCL_HOST_API event_list deinit(backend_ctx_untyped& /* ctx */) override
   {
     return event_list();
   }
 
 private:
-  void* add_mem_alloc_node(
+  _CCCL_HOST_API void* add_mem_alloc_node(
     const data_place& memory_node,
     cudaGraphNode_t& out,
     cudaGraph_t graph,
@@ -179,7 +213,7 @@ private:
     params.poolProps.location.id = device_ordinal(memory_node);
     params.accessDescs           = desc.data();
     params.accessDescCount       = size_t(ndevices);
-    params.bytesize              = size_t(s);
+    params.bytesize              = s;
 
     out = cuda_try<cudaGraphAddMemAllocNode>(graph, input_nodes.data(), input_nodes.size(), &params);
 
@@ -208,12 +242,12 @@ private:
  */
 class graph_ctx : public backend_ctx<graph_ctx>
 {
-  using backend_impl = typename backend_ctx<graph_ctx>::impl;
+  using backend_impl = backend_ctx<graph_ctx>::impl;
 
   class impl : public backend_impl
   {
   public:
-    impl(async_resources_handle _async_resources = async_resources_handle(nullptr))
+    _CCCL_HOST_API impl(async_resources_handle _async_resources = async_resources_handle(nullptr))
         : backend_impl(mv(_async_resources))
         , _graph(shared_cuda_graph())
     {
@@ -221,7 +255,7 @@ class graph_ctx : public backend_ctx<graph_ctx>
     }
 
     // Note that graph contexts with an explicit graph passed by the user cannot use stages
-    impl(cudaGraph_t g, async_resources_handle _async_resources = async_resources_handle(nullptr))
+    _CCCL_HOST_API impl(cudaGraph_t g, async_resources_handle _async_resources = async_resources_handle(nullptr))
         : backend_impl(mv(_async_resources))
         , _graph(wrap_cuda_graph(g))
         , explicit_graph(true)
@@ -230,9 +264,9 @@ class graph_ctx : public backend_ctx<graph_ctx>
     }
 
     // Constructor with explicit graph, user stream, and async resources
-    impl(cudaGraph_t g,
-         cudaStream_t user_stream,
-         async_resources_handle _async_resources = async_resources_handle(nullptr))
+    _CCCL_HOST_API impl(cudaGraph_t g,
+                        cudaStream_t user_stream,
+                        async_resources_handle _async_resources = async_resources_handle(nullptr))
         : backend_impl(mv(_async_resources))
         , submitted_stream(user_stream)
         , _graph(wrap_cuda_graph(g))
@@ -242,43 +276,43 @@ class graph_ctx : public backend_ctx<graph_ctx>
       reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
     }
 
-    ~impl() override = default;
+    _CCCL_HIDE_FROM_ABI ~impl() override = default;
 
-    ::std::string to_string() const override
+    _CCCL_HOST_API ::std::string to_string() const override
     {
       return "graph backend context";
     }
 
     // Due to circular dependencies, we need to define it here, and not in backend_ctx_untyped
-    void update_uncached_allocator(block_allocator_untyped custom) override
+    _CCCL_HOST_API void update_uncached_allocator(block_allocator_untyped custom) override
     {
       reserved::backend_ctx_update_uncached_allocator(*this, mv(custom));
     }
 
-    cudaGraph_t graph() const override
+    _CCCL_HOST_API cudaGraph_t graph() const override
     {
       assert(_graph.get());
       return *_graph;
     }
 
-    bool is_graph_ctx() const override
+    _CCCL_HOST_API bool is_graph_ctx() const override
     {
       return true;
     }
 
-    executable_graph_cache_stat* graph_get_cache_stat() override
+    _CCCL_HOST_API executable_graph_cache_stat* graph_get_cache_stat() override
     {
       return &cache_stats;
     }
 
-    size_t stage() const override
+    _CCCL_HOST_API size_t stage() const override
     {
       return graph_stage;
     }
 
     // The completion of the CUDA graph implies the completion of all nodes in
     // the graph
-    bool track_dangling_events() const override
+    _CCCL_HOST_API bool track_dangling_events() const override
     {
       return false;
     }
@@ -302,6 +336,11 @@ class graph_ctx : public backend_ctx<graph_ctx>
     /* By default, the finalize operation is blocking, unless user provided
      * a stream when creating the context */
     bool blocking_finalize = true;
+
+    _CCCL_HOST_API bool finalize_is_blocking() const override
+    {
+      return blocking_finalize;
+    }
   };
 
 public:
@@ -317,11 +356,11 @@ public:
 
   /// @brief This type is copyable, assignable, and movable. However, copies have reference semantics.
   ///@{
-  graph_ctx(async_resources_handle handle = async_resources_handle(nullptr))
+  _CCCL_HOST_API graph_ctx(async_resources_handle handle = async_resources_handle(nullptr))
       : backend_ctx<graph_ctx>(::std::make_shared<impl>(mv(handle)))
   {}
 
-  graph_ctx(cudaStream_t user_stream, async_resources_handle handle = async_resources_handle(nullptr))
+  _CCCL_HOST_API graph_ctx(cudaStream_t user_stream, async_resources_handle handle = async_resources_handle(nullptr))
       : backend_ctx<graph_ctx>(::std::make_shared<impl>(mv(handle)))
   {
     auto& state = this->state();
@@ -333,11 +372,12 @@ public:
   }
 
   /// @brief Constructor taking a user-provided graph. User code is not supposed to destroy the graph later.
-  graph_ctx(cudaGraph_t g, async_resources_handle handle = async_resources_handle(nullptr))
+  _CCCL_HOST_API graph_ctx(cudaGraph_t g, async_resources_handle handle = async_resources_handle(nullptr))
       : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, mv(handle)))
   {}
 
   /// @brief Constructor with explicit graph, support stream, and async resources
+  _CCCL_HOST_API
   graph_ctx(cudaGraph_t g, cudaStream_t user_stream, async_resources_handle handle = async_resources_handle(nullptr))
       : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, user_stream, mv(handle)))
   {}
@@ -349,14 +389,14 @@ public:
    * @brief Creates a typed task on the specified execution place
    */
   template <typename... Deps>
-  auto task(exec_place e_place, task_dep<Deps>... deps)
+  _CCCL_HOST_API auto task(exec_place e_place, task_dep<Deps>... deps)
   {
     return graph_task<Deps...>(
       *this, get_graph(), this->state().graph_mutex, get_graph_stage(), mv(e_place), mv(deps)...);
   }
 
   // submit a new stage : this will submit a graph in a stream that we return
-  cudaStream_t fence()
+  _CCCL_HOST_API cudaStream_t fence()
   {
     change_stage();
     // Get the stream used to submit the graph of the stage we have
@@ -364,7 +404,7 @@ public:
     return this->state().submitted_stream;
   }
 
-  void finalize()
+  _CCCL_HOST_API void finalize()
   {
     _CCCL_ASSERT(get_phase() < backend_ctx_untyped::phase::finalized, "");
     auto& state = this->state();
@@ -382,9 +422,8 @@ public:
     // the likely case rather than the exotic one: cudaStreamSynchronize is where asynchronous
     // errors from earlier work surface. Leaving the context in `submitted` with its resources
     // already released makes it unusable AND unretryable -- a second finalize() re-enters
-    // release_ctx_resources and trips its "already released" assertion. The guard is armed
-    // after that release so that a failure there still leaves the context retryable, which it
-    // is today: release() only sets its released flag once it has finished.
+    // release_ctx_resources and trips its "already released" assertion. The release itself
+    // cannot fail here: release_ctx_resources is noexcept and aborts on a failure.
     //
     // The error still propagates; the caller simply gets a consistent context along with it.
     SCOPE(exit)
@@ -400,7 +439,7 @@ public:
     }
   }
 
-  void submit(cudaStream_t stream = nullptr)
+  _CCCL_HOST_API void submit(cudaStream_t stream = nullptr)
   {
     _CCCL_ASSERT(get_phase() < backend_ctx_untyped::phase::submitted, "");
     auto& state = this->state();
@@ -430,7 +469,7 @@ public:
   }
 
   // Start a new stage !
-  void change_stage()
+  _CCCL_HOST_API void change_stage()
   {
     auto& state = this->state();
 
@@ -449,29 +488,29 @@ public:
   }
 
   /// @brief Get the "support" graph associated with the context
-  ::std::shared_ptr<cudaGraph_t> get_shared_graph() const
+  _CCCL_HOST_API ::std::shared_ptr<cudaGraph_t> get_shared_graph() const
   {
     return state()._graph;
   }
 
-  cudaGraph_t& get_graph() const
+  _CCCL_HOST_API cudaGraph_t& get_graph() const
   {
     assert(state()._graph);
     return *(state()._graph);
   }
 
-  size_t get_graph_stage() const
+  _CCCL_HOST_API size_t get_graph_stage() const
   {
     return state().graph_stage;
   }
 
-  auto get_exec_graph() const
+  _CCCL_HOST_API auto get_exec_graph() const
   {
     return state().exec_graph;
   }
 
   /* Make sure all pending operations are finished, and release resources */
-  ::std::shared_ptr<cudaGraph_t> finalize_as_graph()
+  _CCCL_HOST_API ::std::shared_ptr<cudaGraph_t> finalize_as_graph()
   {
     // Write-back data and erase automatically created data instances
     get_state().erase_all_logical_data();
@@ -491,7 +530,7 @@ public:
   }
 
   // Execute the CUDA graph in the provided stream.
-  ::std::shared_ptr<cudaGraphExec_t> instantiate()
+  _CCCL_HOST_API ::std::shared_ptr<cudaGraphExec_t> instantiate()
   {
     const ::std::shared_ptr<cudaGraph_t> g = finalize_as_graph();
 
@@ -555,7 +594,7 @@ public:
     return state.exec_graph;
   }
 
-  void display_graph_info(cudaGraph_t g)
+  _CCCL_HOST_API void display_graph_info(cudaGraph_t g)
   {
     size_t numNodes;
     cuda_try(cudaGraphGetNodes(g, nullptr, &numNodes));
@@ -575,19 +614,20 @@ public:
   }
 
   // flags = cudaGraphDebugDotFlagsVerbose to display all available debug information
-  void print_to_dot(const ::std::string& filename, enum cudaGraphDebugDotFlags flags = cudaGraphDebugDotFlags(0))
+  _CCCL_HOST_API void print_to_dot(const ::std::string& filename,
+                                   enum cudaGraphDebugDotFlags flags = cudaGraphDebugDotFlags(0)) const
   {
     cuda_try(cudaGraphDebugDotPrint(get_graph(), filename.c_str(), flags));
   }
 
   template <typename T>
-  auto wait(cuda::experimental::stf::logical_data<T>& ldata)
+  _CCCL_HOST_API auto wait(cuda::experimental::stf::logical_data<T>& ldata)
   {
     if constexpr (::cuda::std::is_same_v<T, void_interface>)
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[]() {};
+      host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
@@ -610,17 +650,17 @@ public:
   }
 
 private:
-  impl& state()
+  _CCCL_HOST_API impl& state()
   {
     return dynamic_cast<impl&>(get_state());
   }
-  const impl& state() const
+  _CCCL_HOST_API const impl& state() const
   {
     return dynamic_cast<const impl&>(get_state());
   }
 
   /// @brief Inserts an empty node that depends on all pending operations
-  cudaStream_t fence_impl(backend_ctx_untyped& bctx)
+  _CCCL_HOST_API cudaStream_t fence_impl(backend_ctx_untyped& bctx)
   {
     auto& state = this->state();
 
@@ -638,7 +678,7 @@ private:
   }
 
   // Instantiate a CUDA graph
-  static ::std::shared_ptr<cudaGraphExec_t> graph_instantiate(cudaGraph_t g)
+  _CCCL_HOST_API static ::std::shared_ptr<cudaGraphExec_t> graph_instantiate(cudaGraph_t g)
   {
     // Custom deleter specifically for cudaGraphExec_t. The handle is
     // value-initialized and stays null if instantiation throws: do not
@@ -648,8 +688,7 @@ private:
     auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
       if (*pGraphExec)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphExecDestroy>(*pGraphExec);
         };
       }
@@ -664,7 +703,7 @@ private:
   }
 
   // Creates a new CUDA graph and wrap it into a shared_ptr
-  static ::std::shared_ptr<cudaGraph_t> shared_cuda_graph()
+  _CCCL_HOST_API static ::std::shared_ptr<cudaGraph_t> shared_cuda_graph()
   {
     // Same precautions as cudaGraphExecDeleter above, for the same reasons. A custom deleter
     // replaces the default `delete`, so it has to free the cell itself. And the handle is
@@ -676,8 +715,7 @@ private:
     auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
       if (*pGraph)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaGraphDestroy>(*pGraph);
         };
       }
@@ -692,7 +730,7 @@ private:
   }
 
   // Wrap an existing CUDA graph into a shared_ptr, the destruction of the graph is let to the application
-  static ::std::shared_ptr<cudaGraph_t> wrap_cuda_graph(cudaGraph_t g)
+  _CCCL_HOST_API static ::std::shared_ptr<cudaGraph_t> wrap_cuda_graph(cudaGraph_t g)
   {
     // No custom deleter: the graph's lifetime belongs to the application, so only the cell
     // holding the handle is freed. make_shared keeps that allocation exception-safe -- a raw
@@ -701,7 +739,7 @@ private:
     return ::std::make_shared<cudaGraph_t>(g);
   }
 
-  cudaStream_t submit_one_stage(cudaGraph_t g, size_t stage)
+  _CCCL_HOST_API cudaStream_t submit_one_stage(cudaGraph_t g, size_t stage)
   {
     auto& state = this->state();
     // TODO rework to make sure we don't push a specific stream later ?
@@ -726,6 +764,7 @@ private:
     // fprintf(stderr, "Instantiate stage %ld\n", stage);
     display_graph_info(g);
 
+// NOLINTNEXTLINE(readability-avoid-unconditional-preprocessor-if)
 #if 0
         ::std::string name = "stage" + ::std::to_string(stage) + ".dot";
         cudaGraphDebugDotPrint(g, name.c_str(), cudaGraphDebugDotFlagsVerbose);
@@ -771,12 +810,12 @@ private:
   }
 
 public:
-  friend cudaGraph_t ctx_to_graph(backend_ctx_untyped& ctx)
+  _CCCL_HOST_API friend cudaGraph_t ctx_to_graph(backend_ctx_untyped& ctx)
   {
     return ctx.graph();
   }
 
-  friend size_t ctx_to_graph_stage(backend_ctx_untyped& ctx)
+  _CCCL_HOST_API friend size_t ctx_to_graph_stage(backend_ctx_untyped& ctx)
   {
     return ctx.stage();
   }
@@ -810,7 +849,8 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
   // task lives in its own block, since a task holds its data locked until it ends.
   graph_ctx ctx;
 
-  double X[1024], Y[1024];
+  double X[1024];
+  double Y[1024];
   auto lX = ctx.logical_data(X);
   auto lY = ctx.logical_data(Y);
 
@@ -858,7 +898,7 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
 #  if !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 namespace reserved
 {
-inline void unit_test_graph_stage()
+_CCCL_HOST_API inline void unit_test_graph_stage()
 {
   graph_ctx ctx;
 
@@ -906,7 +946,7 @@ UNITTEST("graph with stage")
   unit_test_graph_stage();
 };
 
-inline void unit_test_graph_empty_stage()
+_CCCL_HOST_API inline void unit_test_graph_empty_stage()
 {
   graph_ctx ctx;
 
@@ -956,7 +996,7 @@ UNITTEST("graph with empty stage")
   unit_test_graph_empty_stage();
 };
 
-inline void unit_test_graph_stage_2()
+_CCCL_HOST_API inline void unit_test_graph_stage_2()
 {
   graph_ctx ctx;
 
@@ -1014,7 +1054,7 @@ UNITTEST("graph with stage 2")
   unit_test_graph_stage_2();
 };
 
-inline void unit_test_graph_stage_3()
+_CCCL_HOST_API inline void unit_test_graph_stage_3()
 {
   graph_ctx ctx;
 
@@ -1086,7 +1126,7 @@ UNITTEST("graph with stage 3")
   unit_test_graph_stage_3();
 };
 
-inline void unit_test_launch_graph()
+_CCCL_HOST_API inline void unit_test_launch_graph()
 {
   graph_ctx ctx;
   // finalize() submits pending work and synchronizes, so it belongs on the normal path only:
@@ -1116,7 +1156,7 @@ UNITTEST("basic launch test (graph_ctx)")
   unit_test_launch_graph();
 };
 
-inline void unit_test_launch_many_graph_ctx()
+_CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
 {
   // Stress the allocators and all resources !
   for (size_t i = 0; i < 256; i++)

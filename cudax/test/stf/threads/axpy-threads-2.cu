@@ -17,8 +17,10 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <mutex>
+#include <cmath>
+#include <cstddef>
 #include <thread>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -47,7 +49,7 @@ void cuda_sleep(double ms, cudaStream_t stream)
 
 __global__ void axpy(double a, slice<const double> x, slice<double> y)
 {
-  const int tid      = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (int i = tid; i < x.size(); i += nthreads)

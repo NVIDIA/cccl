@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -68,7 +68,7 @@ template <class _Tp>
     __power *= 10;
     __result[__i] = __power;
   }
-  __result[__count - 1] = ::cuda::std::numeric_limits<_Tp>::max();
+  __result[__count - 1] = (::cuda::std::numeric_limits<_Tp>::max)();
   return __result;
 }
 

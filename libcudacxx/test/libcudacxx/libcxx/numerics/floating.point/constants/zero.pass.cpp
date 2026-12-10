@@ -14,6 +14,7 @@
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
 
+#include "cuda_fp_types.h"
 #include "literal.h"
 #include "test_macros.h"
 
@@ -62,6 +63,7 @@ TEST_FUNC bool test()
 #endif // _CCCL_HAS_INT128()
   test_fp_zero<cuda::std::__fp_format::__fp8_nv_e4m3>(0x00u);
   test_fp_zero<cuda::std::__fp_format::__fp8_nv_e5m2>(0x00u);
+  test_fp_zero<cuda::std::__fp_format::__fp8_nv_ue5m3>(0x00u);
   test_fp_zero<cuda::std::__fp_format::__fp8_nv_e8m0>();
   test_fp_zero<cuda::std::__fp_format::__fp6_nv_e2m3>(0x00u);
   test_fp_zero<cuda::std::__fp_format::__fp6_nv_e3m2>(0x00u);
@@ -85,6 +87,9 @@ TEST_FUNC bool test()
 #if _CCCL_HAS_NVFP8_E5M2()
   test_fp_zero<__nv_fp8_e5m2>();
 #endif // _CCCL_HAS_NVFP8_E5M2()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_fp_zero<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E8M0()
   test_fp_zero<__nv_fp8_e8m0>();
 #endif // _CCCL_HAS_NVFP8_E8M0()

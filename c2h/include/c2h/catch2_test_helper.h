@@ -7,6 +7,7 @@
 
 #include <cuda/__memory_resource/legacy_pinned_memory_resource.h>
 #include <cuda/buffer>
+#include <cuda/std/__type_traits/type_list_operations.h>
 #include <cuda/std/bit>
 #include <cuda/std/cmath>
 #include <cuda/std/limits>
@@ -25,6 +26,7 @@
 
 #include <cuda_runtime_api.h>
 
+// IWYU pragma: begin_exports
 #include <c2h/catch2_main.h>
 #include <c2h/catch2_test_macros.h>
 #include <c2h/checked_allocator.cuh>
@@ -37,11 +39,16 @@
 #include <c2h/vector.h>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators_all.hpp>
+#include <catch2/catch_tostring.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_templated.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
+// IWYU pragma: end_exports
 
 #ifndef VAR_IDX
 #  define VAR_IDX 0
@@ -152,7 +159,7 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 {
   const auto bits = SafeBitCast<uint16_t>(val);
   // commented bit is always true, leaving for documentation:
-  return (((bits >= 0x7C01) && (bits <= 0x7FFF)) || ((bits >= 0xFC01) /*&& (bits <= 0xFFFFFFFF)*/));
+  return (((bits >= 0x7C01) && (bits <= 0x7FFF)) || (bits >= 0xFC01) /*&& (bits <= 0xFFFFFFFF)*/);
 }
 
 #endif // TEST_HALF_T()
@@ -168,7 +175,7 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 {
   const auto bits = SafeBitCast<uint16_t>(val);
   // commented bit is always true, leaving for documentation:
-  return (((bits >= 0x7F81) && (bits <= 0x7FFF)) || ((bits >= 0xFF81) /*&& (bits <= 0xFFFFFFFF)*/));
+  return (((bits >= 0x7F81) && (bits <= 0x7FFF)) || (bits >= 0xFF81) /*&& (bits <= 0xFFFFFFFF)*/);
 }
 
 #endif // TEST_BF_T()
@@ -405,7 +412,7 @@ auto compare_host_ranges(const LhsRange& actual, const RhsRange& expected) -> ve
   size_t next_last_mismatch = 0;
   for (size_t i = 0; i < actual.size(); ++i)
   {
-    if (actual[i] != expected[i])
+    if (!(actual[i] == expected[i]))
     {
       if (result.total_mismatches == 0)
       {
@@ -579,11 +586,11 @@ auto Equals(const cuda::buffer<T, Props...>& expected) -> c2h::detail::vector_ma
 #include <cuda/std/utility>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
-template <typename T1,
-          typename T2,
-          // provide this operator only when the pair's content is also streamable
-          ::cuda::std::void_t<decltype(::cuda::std::declval<::std::ostream>()
-                                       << ::cuda::std::declval<T1>() << ::cuda::std::declval<T2>())>* = nullptr>
+template <
+  typename T1,
+  typename T2,
+  enable_if_t<(::Catch::Detail::IsStreamInsertable_v<const T1&> && ::Catch::Detail::IsStreamInsertable_v<const T2&>),
+              int> = 0>
 ::std::ostream& operator<<(::std::ostream& os, const pair<T1, T2>& pair)
 {
   return os << "[" << pair.first << ", " << pair.second << "]";
@@ -634,8 +641,8 @@ struct Catch::StringMaker<cudaError>
   }
 };
 
-#include <c2h/custom_type.h>
-#include <c2h/generators.h>
+#include <c2h/custom_type.h> // IWYU pragma: export
+#include <c2h/generators.h> // IWYU pragma: export
 
 #define C2H_TEST_NAME_IMPL(NAME, PARAM) C2H_TEST_STR(NAME) "(" C2H_TEST_STR(PARAM) ")"
 

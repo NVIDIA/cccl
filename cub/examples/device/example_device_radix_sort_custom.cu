@@ -4,18 +4,19 @@
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/util_debug.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/tuple>
 
 #include <bitset>
+#include <climits>
+#include <cstddef>
 #include <cstdint>
-#include <functional>
+#include <cstring>
 #include <iostream>
-#include <limits>
-#include <type_traits>
+#include <string>
 
 #include "cub/block/radix_rank_sort_operations.cuh"
 
@@ -55,7 +56,7 @@ int main()
   std::cout << "The `custom_t{65535, -4.2f}` has the following binary representation:\n\n";
 
   auto print_segment = [](std::string msg, std::size_t segment_size, char filler = '-') {
-    const std::string spaces((segment_size - msg.size()) / 2 - 1, filler);
+    const std::string spaces(((segment_size - msg.size()) / 2) - 1, filler);
     std::cout << '<' << spaces << msg << spaces << '>';
   };
 

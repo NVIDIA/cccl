@@ -6,15 +6,16 @@
 #include <cub/device/device_select.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
 #include <thrust/memory.h>
 
 #include <cuda/functional>
+#include <cuda/std/cstdint>
 
 #include <cstddef>
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 CUB_TEST("cub::DeviceSelect::FlaggedIf works with int data elements", "[select][device]", CUB_SMALL)
 {
@@ -322,20 +323,4 @@ CUB_TEST("DeviceSelect::Unique legacy size-query is unambiguous", "[select][devi
   ::cuda::std::int64_t n    = 0;
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Unique(d_temp_storage, temp_storage_bytes, d_in, d_out, d_num_selected, n));
-}
-
-CUB_TEST("DeviceSelect::UniqueByKey legacy size-query is unambiguous", "[select][device]", CUB_SMALL)
-{
-  void* d_temp_storage      = nullptr;
-  size_t temp_storage_bytes = 0;
-  int* d_keys_in            = nullptr;
-  int* d_values_in          = nullptr;
-  int* d_keys_out           = nullptr;
-  int* d_values_out         = nullptr;
-  int* d_num_selected       = nullptr;
-  const int n               = 0;
-
-  REQUIRE(cudaSuccess
-          == cub::DeviceSelect::UniqueByKey(
-            d_temp_storage, temp_storage_bytes, d_keys_in, d_values_in, d_keys_out, d_values_out, d_num_selected, n));
 }

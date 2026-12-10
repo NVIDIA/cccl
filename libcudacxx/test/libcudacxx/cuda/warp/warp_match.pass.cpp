@@ -75,7 +75,7 @@ TEST_DEVICE_FUNC void test_array()
   }
 }
 
-#if defined(_CCCL_BUILTIN_CLEAR_PADDING)
+#ifdef _CCCL_BUILTIN_CLEAR_PADDING
 template <class T>
 TEST_DEVICE_FUNC void test_padded_array()
 {
@@ -101,7 +101,7 @@ TEST_DEVICE_FUNC void test_padded_array()
 }
 #endif // _CCCL_BUILTIN_CLEAR_PADDING
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   test_bool();
   test_array<unsigned char[3]>();
@@ -116,7 +116,7 @@ __global__ void test_kernel()
   test_types(char3{0, 0, 0}, char3{1, 1, 1});
   using array_t = cuda::std::array<char, 6>;
   test_types(array_t{0, 0, 0, 0, 0, 0}, array_t{1, 1, 1, 1, 1, 1});
-#if defined(_CCCL_BUILTIN_CLEAR_PADDING)
+#ifdef _CCCL_BUILTIN_CLEAR_PADDING
   test_padded_array<WithPadding>();
   test_padded_array<RelaxedWithPadding>();
 #endif
@@ -124,6 +124,8 @@ __global__ void test_kernel()
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 32>>>();))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 32;), (test();))
   return 0;
 }

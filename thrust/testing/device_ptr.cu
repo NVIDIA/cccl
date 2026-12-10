@@ -1,8 +1,20 @@
+#include <thrust/detail/config.h>
+
+#include <thrust/detail/type_traits/pointer_traits.h>
 #include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
+#include <thrust/iterator/iterator_traits.h>
+#include <thrust/memory.h>
 
+#include <cuda/std/__memory/allocator_traits.h>
+#include <cuda/std/__type_traits/is_comparable.h>
 #include <cuda/std/iterator>
+#include <cuda/std/memory>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 
 #include <unittest/unittest.h>
@@ -31,8 +43,8 @@ TEST_CASE("TestDevicePointerManipulation", "[device_ptr]")
 
   REQUIRE(end - begin == 5);
 
-  begin = begin + (int) 1;
-  begin = begin - (int) 1;
+  begin = begin + 1;
+  begin = begin - 1;
 
   REQUIRE(end - begin == 5);
 
@@ -250,6 +262,22 @@ void test_to_address()
   REQUIRE(last - first == 3);
 }
 DECLARE_VECTOR_UNITTEST(test_to_address);
+
+// The constructor of thrust pointers from a raw pointer is explicit, so pointer_traits::pointer_to has to call it
+TEST_CASE("TestPointerTraitsPointerTo", "[device_ptr]")
+{
+  int x = 42;
+
+  const thrust::device_ptr<int> p = cuda::std::pointer_traits<thrust::device_ptr<int>>::pointer_to(x);
+  REQUIRE(p.get() == &x);
+
+  const thrust::device_ptr<void> pv = cuda::std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
+  REQUIRE(pv.get() == static_cast<void*>(&x));
+
+  using tagged_ptr    = thrust::pointer<int, thrust::device_system_tag>;
+  const tagged_ptr tp = cuda::std::pointer_traits<tagged_ptr>::pointer_to(x);
+  REQUIRE(tp.get() == &x);
+}
 
 // Verify that cuda::std::pointer_traits<device_ptr<T>>::rebind produces the
 // correct pointer type, not a nested struct. This is required for

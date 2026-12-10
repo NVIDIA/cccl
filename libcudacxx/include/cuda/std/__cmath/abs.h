@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -67,7 +68,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
   // instructions. Clearing it in the high 32-bit half avoids that
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_100,
-    (return ::__hiloint2double(::__double2hiint(__x) & ::cuda::std::numeric_limits<int32_t>::max(),
+    (return ::__hiloint2double(::__double2hiint(__x) & (::cuda::std::numeric_limits<int32_t>::max)(),
                                ::__double2loint(__x));),
     (return ::cuda::std::__fp_from_storage<double>(
               ::cuda::std::__fp_get_storage(__x) & ::cuda::std::__fp_exp_mant_mask_of_v<double>);))
@@ -118,12 +119,14 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     }
 #  endif // _CCCL_HAS_LONG_DOUBLE()
 #endif // _CCCL_BUILTIN_FABSF
+    // The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+    // has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
     if constexpr (is_same_v<_Tp, __half>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return ::__habs(__x);
+        return __habs(__x);
       }
     }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -132,14 +135,14 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return ::__habs(__x);
+        return __habs(__x);
       }
     }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 #if _CCCL_HAS_FLOAT128()
     if constexpr (is_same_v<_Tp, __float128>)
     {
-#  if defined(_CCCL_BUILTIN_FABSF128)
+#  ifdef _CCCL_BUILTIN_FABSF128
       // nvcc doesn't support _CCCL_BUILTIN_FABSF128 in constexpr context
 #    if _CCCL_CUDA_COMPILER(NVCC)
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT

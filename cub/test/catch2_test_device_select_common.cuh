@@ -7,6 +7,8 @@
 
 #include <cuda/std/type_traits>
 
+#include <cstdint>
+
 #include <c2h/catch2_test_helper.h>
 
 template <typename T>
@@ -30,7 +32,7 @@ struct mod_n
   T mod;
   __host__ __device__ bool operator()(T x)
   {
-    return (x % mod == 0) ? true : false;
+    return static_cast<bool>(x % mod == 0);
   }
 };
 

@@ -7,14 +7,16 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_for.cuh>
+#include <cub/device/dispatch/tuning/tuning_for.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/policy.h>
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/execution.policy.h>
+#include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/std/execution>
 #include <cuda/std/mdspan>
@@ -22,12 +24,14 @@ struct stream_registry_factory_t;
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <cstdint>
 #include <sstream>
 
 #include <block_size_extracting_helpers.h>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 #include <catch2_test_launch_helper.h>
 
@@ -45,7 +49,7 @@ struct square_idx_op
 {
   int* d_ptr;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     d_ptr[i] *= d_ptr[i];
   }
@@ -55,7 +59,7 @@ struct odd_count_op
 {
   int* d_count;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     if (i % 2 == 1)
     {
@@ -72,7 +76,7 @@ struct store_coords_op
 
   __device__ void operator()(int index, int x, int y) const
   {
-    output[index] = x * 10 + y;
+    output[index] = (x * 10) + y;
   }
 };
 
@@ -1035,6 +1039,12 @@ CUB_TEST("Test ForPolicy properties", "[for][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1) == "ForPolicy { .threads_per_block = 128, .items_per_thread = 4 }");

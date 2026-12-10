@@ -17,6 +17,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 using namespace cuda::experimental::stf;
@@ -47,7 +52,8 @@ __device__ void calculating_pagerank(
     const int out_degree = loffsets[neighbor + 1] - loffsets[neighbor];
     rank_sum += lpage_rank[neighbor] / static_cast<float>(out_degree);
   }
-  lnew_page_rank[idx] = static_cast<float>(0.85) * rank_sum + static_cast<float>(1.0 - 0.85) * lpersonalization[idx];
+  lnew_page_rank[idx] =
+    (static_cast<float>(0.85) * rank_sum) + (static_cast<float>(1.0 - 0.85) * lpersonalization[idx]);
 }
 
 /**

@@ -18,6 +18,14 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+#include <cuda.h>
+
 using namespace cuda::experimental::stf;
 
 #if _CCCL_CTK_AT_LEAST(12, 4)
@@ -140,7 +148,7 @@ int main()
   ::std::vector<double> ref(n);
   for (size_t i = 0; i < n; i++)
   {
-    ref[i] = 0.25 * static_cast<double>(i % 1024) + 1.0;
+    ref[i] = (0.25 * static_cast<double>(i % 1024)) + 1.0;
   }
 
   const bool stackable_ok = conditional_body_memcpy_supported();

@@ -12,13 +12,17 @@
 #include <thrust/sequence.h>
 
 #include <cuda/functional>
+#include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/bloom_filter.cuh>
+#include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -36,7 +40,7 @@ namespace cuco = cuda::experimental::cuco;
 template <class Ref, class Key>
 _CCCL_KERNEL_ATTRIBUTES void scalar_add_kernel(Ref ref, Key const* keys, size_type n)
 {
-  auto const i = static_cast<size_type>(blockIdx.x) * blockDim.x + threadIdx.x;
+  auto const i = (static_cast<size_type>(blockIdx.x) * blockDim.x) + threadIdx.x;
   if (i < n)
   {
     ref.add(keys[i]);
@@ -46,7 +50,7 @@ _CCCL_KERNEL_ATTRIBUTES void scalar_add_kernel(Ref ref, Key const* keys, size_ty
 template <class Ref, class Key>
 _CCCL_KERNEL_ATTRIBUTES void scalar_contains_kernel(Ref ref, Key const* keys, size_type n, bool* out)
 {
-  auto const i = static_cast<size_type>(blockIdx.x) * blockDim.x + threadIdx.x;
+  auto const i = (static_cast<size_type>(blockIdx.x) * blockDim.x) + threadIdx.x;
   if (i < n)
   {
     out[i] = ref.contains(keys[i]);
@@ -58,7 +62,7 @@ _CCCL_KERNEL_ATTRIBUTES void cg_contains_consistency_kernel(Ref ref, Key const* 
 {
   auto const block = cg::this_thread_block();
   auto const tile  = cg::tiled_partition<CGSize>(block);
-  auto const idx   = static_cast<size_type>((blockIdx.x * blockDim.x + threadIdx.x) / CGSize);
+  auto const idx   = static_cast<size_type>(((blockIdx.x * blockDim.x) + threadIdx.x) / CGSize);
   if (idx >= n)
   {
     return;

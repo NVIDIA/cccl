@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,16 +20,22 @@
 #include <cub/agent/agent_batch_memcpy.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/lazy_trait.cuh>
 #include <cub/detail/logging.cuh>
+#include <cub/detail/max_sm_occupancy.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/tuning/tuning_batch_memcpy.cuh>
 #include <cub/thread/thread_search.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
+#include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
@@ -83,7 +89,7 @@ template <typename PolicySelector,
 #if _CCCL_HAS_CONCEPTS()
   requires batch_memcpy_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.threads_per_block))
+__launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().lookback.large_buffer.threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void MultiBlockBatchMemcpyKernel(
     const InputBufferIt input_buffer_it,
     const OutputBufferIt output_buffer_it,
@@ -92,8 +98,9 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.thr
     TileT buffer_offset_tile,
     const TileOffsetT last_tile_offset)
 {
-  static constexpr BatchedCopyLargeBufferPolicy policy = current_policy<PolicySelector>().lookback.large_buffer;
-  using BufferSizeT                                    = it_value_t<BufferSizeIteratorT>;
+  static constexpr BatchedCopyLargeBufferPolicy policy =
+    _CUB::detail::current_policy<PolicySelector>().lookback.large_buffer;
+  using BufferSizeT = it_value_t<BufferSizeIteratorT>;
   /// Internal load/store type. For byte-wise memcpy, a single-byte type
   using AliasT = typename ::cuda::std::conditional_t<MemcpyOpt == CopyAlg::Memcpy,
                                                      ::cuda::std::type_identity<char>,
@@ -106,7 +113,7 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.thr
   constexpr uint32_t ITEMS_PER_THREAD = static_cast<uint32_t>(policy.bytes_per_thread);
   constexpr BufferSizeT TILE_SIZE     = BufferSizeT{BLOCK_THREADS} * ITEMS_PER_THREAD;
   // BatchMemcpyKernel splits block-level buffers into tiles of block_level_tile_size bytes, this kernel copies them
-  static_assert(current_policy<PolicySelector>().lookback.small_buffer.block_level_tile_size
+  static_assert(_CUB::detail::current_policy<PolicySelector>().lookback.small_buffer.block_level_tile_size
                   == policy.threads_per_block * policy.bytes_per_thread,
                 "BatchedCopyPolicy: lookback.small_buffer.block_level_tile_size must equal "
                 "lookback.large_buffer.threads_per_block * lookback.large_buffer.bytes_per_thread");
@@ -133,7 +140,7 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.thr
     // Binary search the buffer that this tile belongs to
     if (threadIdx.x == 0)
     {
-      block_buffer_id = UpperBound(buffer_tile_offsets, num_blev_buffers, tile_id) - 1;
+      block_buffer_id = _CUB::UpperBound(buffer_tile_offsets, num_blev_buffers, tile_id) - 1;
     }
 
     // Make sure thread 0 has written the buffer this thread block is assigned to
@@ -159,9 +166,9 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.thr
       {
         if (thread_offset < buffer_sizes[buffer_id])
         {
-          const auto value =
-            read_item<MemcpyOpt == CopyAlg::Memcpy, AliasT, InputBufferT>(input_buffer_it[buffer_id], thread_offset);
-          write_item<MemcpyOpt == CopyAlg::Memcpy, AliasT, OutputBufferT>(
+          const auto value = _CUB::detail::batch_memcpy::read_item<MemcpyOpt == CopyAlg::Memcpy, AliasT, InputBufferT>(
+            input_buffer_it[buffer_id], thread_offset);
+          _CUB::detail::batch_memcpy::write_item<MemcpyOpt == CopyAlg::Memcpy, AliasT, OutputBufferT>(
             output_buffer_it[buffer_id], thread_offset, value);
         }
         thread_offset += BLOCK_THREADS;
@@ -169,11 +176,12 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.large_buffer.thr
     }
     else
     {
-      copy_items<MemcpyOpt == CopyAlg::Memcpy, BLOCK_THREADS, InputBufferT, OutputBufferT, BufferSizeT>(
-        input_buffer_it[buffer_id],
-        output_buffer_it[buffer_id],
-        (::cuda::std::min) (buffer_sizes[buffer_id] - tile_offset_within_buffer, TILE_SIZE),
-        tile_offset_within_buffer);
+      _CUB::detail::batch_memcpy::
+        copy_items<MemcpyOpt == CopyAlg::Memcpy, BLOCK_THREADS, InputBufferT, OutputBufferT, BufferSizeT>(
+          input_buffer_it[buffer_id],
+          output_buffer_it[buffer_id],
+          (::cuda::std::min) (buffer_sizes[buffer_id] - tile_offset_within_buffer, TILE_SIZE),
+          tile_offset_within_buffer);
     }
 
     tile_id += gridDim.x;
@@ -217,7 +225,7 @@ template <typename PolicySelector,
 #if _CCCL_HAS_CONCEPTS()
   requires batch_memcpy_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(int(current_policy<PolicySelector>().lookback.small_buffer.threads_per_block))
+__launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().lookback.small_buffer.threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void BatchMemcpyKernel(
     const InputBufferIt input_buffer_it,
     const OutputBufferIt output_buffer_it,
@@ -230,7 +238,8 @@ __launch_bounds__(int(current_policy<PolicySelector>().lookback.small_buffer.thr
     const BLevBufferOffsetTileState blev_buffer_scan_state,
     const BLevBlockOffsetTileState blev_block_scan_state)
 {
-  static constexpr BatchedCopySmallBufferPolicy policy = current_policy<PolicySelector>().lookback.small_buffer;
+  static constexpr BatchedCopySmallBufferPolicy policy =
+    _CUB::detail::current_policy<PolicySelector>().lookback.small_buffer;
 
   // TODO(bgruber): refactor this in C++20, when we can pass policy as NTTP
   using agent_policy_t = agent_batch_memcpy_policy<
@@ -315,13 +324,13 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   using BLevBlockOffsetTileState       = cub::ScanTileState<BlockOffsetT>;
 
   ::cuda::compute_capability cc{};
-  if (const auto error = CubDebug(ptx_compute_cap(cc)))
+  if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
   {
     return error;
   }
   const BatchedCopyPolicy active_policy = policy_selector(cc);
 
-  detail::log_dispatch("DeviceBatchMemcpy", cc, active_policy);
+  _CUB::detail::log_dispatch("DeviceBatchMemcpy", cc, active_policy);
 
   enum class allocation : uint32_t
   {
@@ -347,8 +356,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
                        * static_cast<uint32_t>(active_policy.lookback.small_buffer.buffers_per_thread);
 
   constexpr auto max_num_buffers_per_invocation = ::cuda::std::int64_t{512 * 1024 * 1024};
-  static_assert(max_num_buffers_per_invocation <= ::cuda::std::numeric_limits<per_invocation_buffer_offset_t>::max());
-  const auto max_num_buffers = ::cuda::std::min(max_num_buffers_per_invocation, num_buffers);
+  static_assert(max_num_buffers_per_invocation <= (::cuda::std::numeric_limits<per_invocation_buffer_offset_t>::max)());
+  const auto max_num_buffers = (::cuda::std::min) (max_num_buffers_per_invocation, num_buffers);
   const auto max_num_tiles   = static_cast<BlockOffsetT>(::cuda::ceil_div(max_num_buffers, tile_size));
 
   using BlevBufferSrcsOutT =
@@ -464,7 +473,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   int batch_memcpy_blev_occupancy;
   if (const auto error =
-        CubDebug(MaxSmOccupancy(batch_memcpy_blev_occupancy, multi_block_memcpy_kernel, blev_threads_per_block)))
+        CubDebug(_CUB::MaxSmOccupancy(batch_memcpy_blev_occupancy, multi_block_memcpy_kernel, blev_threads_per_block)))
   {
     return error;
   }
@@ -477,7 +486,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   {
     const auto current_buffer_offset = invocation_index * max_num_buffers_per_invocation;
     const auto num_current_buffers =
-      ::cuda::std::min(max_num_buffers_per_invocation, num_buffers - current_buffer_offset);
+      (::cuda::std::min) (max_num_buffers_per_invocation, num_buffers - current_buffer_offset);
     const auto num_current_tiles = static_cast<BlockOffsetT>(::cuda::ceil_div(num_current_buffers, tile_size));
     const auto init_grid_size    = static_cast<BlockOffsetT>(::cuda::ceil_div(num_current_tiles, init_kernel_threads));
     const auto batch_memcpy_grid_size = num_current_tiles;
@@ -502,7 +511,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -524,7 +533,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -541,7 +550,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }

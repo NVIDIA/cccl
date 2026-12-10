@@ -17,7 +17,12 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <string>
+#include <tuple>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -61,7 +66,8 @@ int main(int argc, char** argv)
 
   cuda_safe_call(cudaStreamSynchronize(ctx.fence()));
 
-  cudaEvent_t start, stop;
+  cudaEvent_t start;
+  cudaEvent_t stop;
   cuda_safe_call(cudaEventCreate(&start));
   cuda_safe_call(cudaEventCreate(&stop));
   cuda_safe_call(cudaEventRecord(start, ctx.fence()));

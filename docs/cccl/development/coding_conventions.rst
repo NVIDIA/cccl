@@ -28,6 +28,15 @@ General
    in at least one preceding release.
 #. Do not name entities after identifiers that compilers or system headers define as macros,
    such as ``__in``, ``__out``, ``__inout``, ``__input``, ``__output``, ``__acquire``, ``__release``, or ``__bound``.
+#. ``<windows.h>`` defines ``min`` and ``max`` as function-like macros, and no CCCL header undefines them globally:
+
+   * Parenthesize every call of a function named ``min`` or ``max`` together with its qualifier,
+     e.g. ``(::cuda::std::min)(a, b)`` or ``(::cuda::std::numeric_limits<T>::max)()``.
+     A function-like macro is not expanded if its name is not directly followed by ``(``.
+   * Headers that declare functions named ``min`` or ``max``, like ``<cuda/std/__limits/numeric_limits.h>``,
+     push and undefine both macros after including the prologue and restore them before including the epilogue.
+     Only ``<windows.h>`` defines these macros, so guard the pragmas with
+     ``#if _CCCL_OS(WINDOWS) && defined(min)``. Calls inside such a header need no parentheses.
 #. Remove any unused files, code, or entities like variables, functions, types, template parameters, etc.
 
 Header inclusion
@@ -113,6 +122,8 @@ Functions
    concept-constrained placeholder. If an unconstrained deduced return type is necessary, add a comment explaining why.
 #. Do not use extended lambda expressions (lambdas annotated with ``__host__``/``__device__`` etc.),
    except in examples and API example tests (``*_api.cu``), since they require that users add an extra flag (``--extended-lambda``).
+#. Do not use generic lambdas (lambdas with ``auto`` parameters) in device code, since NVRTC before 13.2 rejects them
+   unless users pass ``-default-device``. Spell out the parameter types or use a function object instead.
 
 Macros
 ~~~~~~
@@ -132,6 +143,9 @@ Macros
 #. Macros for function attributes, like ``_CCCL_HOST_DEVICE``, should be ordered before declaration
    specifiers like ``constexpr`` or ``static``
 #. Do not mark kernels with ``__global__`` but with ``_CCCL_KERNEL_ATTRIBUTES``
+#. Use ``#ifdef MACRO`` instead of ``#if defined(MACRO)`` when a preprocessor condition only checks whether a
+   single macro is defined, since it is cheaper for the preprocessor to evaluate.
+   Keep ``#elif defined(MACRO)``, since ``#elifdef`` requires C++23.
 
 Comments
 ~~~~~~~~
@@ -159,7 +173,7 @@ Using CUDA APIs
 Compiler Compatibility
 ~~~~~~~~~~~~~~~~~~~~~~
 
-#. Guard host-only code with ``#if !_CCCL_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
+#. Guard host-only code with ``#if !_CCCL_CUDA_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
 #. In headers, do not rely on class template argument deduction (CTAD) or deduction guides;
    spell out the template arguments. Older compilers have CTAD bugs. Examples and tests may use CTAD.
 
@@ -193,7 +207,7 @@ These rules also include cudax.
 
        #include <cuda/std/detail/__config>
 
-       #if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+       #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
        #  pragma GCC system_header
        #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
        #  pragma clang system_header
@@ -219,9 +233,6 @@ CUB and Thrust
 #. Non-public entities, except macros, should be put inside a ``detail`` namespace (preferred)
    or prefixed with ``__``.
    Non-public macros should be prefixed with ``_``.
-#. Any full qualification of a CUB or Thrust entity must use ``THRUST_NS_QUALIFIER::`` instead of ``::thrust::``,
-   and ``CUB_NS_QUALIFIER::`` instead of ``::cub::``.
-   This avoids lookup failures when a user defines a wrapped namespace.
 
 CUB
 ----
@@ -231,11 +242,16 @@ CUB
 #. Unit tests must use ``c2h::[host|device]_vector`` as containers over Thrust vectors,
    since they handle OOM conditions gracefully on some testing systems.
 #. Header files use ``.cuh`` as file extension
+#. Always fully qualify calls to free functions, even to functions in the same namespace. This avoids ADL.
+   Use ``_CUB::`` instead of ``::cub::`` for the top level CUB namespace.
+   This does not apply to examples, tests, benchmarks, and documentation.
 
 Thrust
 ------
 
 #. Header files use ``.h`` as file extension
+#. Any full qualification of a Thrust entity must use ``THRUST_NS_QUALIFIER::`` instead of ``::thrust::``.
+   This avoids lookup failures when a user defines a wrapped namespace.
 
 Licensing
 ---------

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -161,19 +161,14 @@ concept indirectly_swappable =
     ::cuda::std::ranges::iter_swap(__i2, __i1);
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv _CCCL_HAS_CONCEPTS() vvv
-template <class _I1, class _I2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_swappable_,
-  requires(const _I1 __i1, const _I2 __i2)(
-    requires(indirectly_readable<_I1>),
-    requires(indirectly_readable<_I2>),
-    (::cuda::std::ranges::iter_swap(__i1, __i1)),
-    (::cuda::std::ranges::iter_swap(__i2, __i2)),
-    (::cuda::std::ranges::iter_swap(__i1, __i2)),
-    (::cuda::std::ranges::iter_swap(__i2, __i1))));
-
 template <class _I1, class _I2 = _I1>
-_CCCL_CONCEPT indirectly_swappable = _CCCL_FRAGMENT(__indirectly_swappable_, _I1, _I2);
+_CCCL_CONCEPT indirectly_swappable = _CCCL_REQUIRES_EXPR((_I1, _I2), const _I1 __i1, const _I2 __i2)(
+  requires(indirectly_readable<_I1>),
+  requires(indirectly_readable<_I2>),
+  (::cuda::std::ranges::iter_swap(__i1, __i1)),
+  (::cuda::std::ranges::iter_swap(__i2, __i2)),
+  (::cuda::std::ranges::iter_swap(__i1, __i2)),
+  (::cuda::std::ranges::iter_swap(__i2, __i1)));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 template <class _I1, class _I2 = _I1, class = void>

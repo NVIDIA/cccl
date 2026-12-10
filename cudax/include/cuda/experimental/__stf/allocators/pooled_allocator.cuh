@@ -19,7 +19,7 @@
 #include <cuda/std/limits>
 #include <cuda/std/optional>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,12 +27,25 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
-#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
-#include <cuda/experimental/__stf/utility/pretty_print.cuh>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/cassert>
 
-#include <optional>
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/pretty_print.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cstdlib>
 #include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -249,7 +262,7 @@ struct pooled_allocator_config
   {
     return max_entries_per_place.has_value()
            ? max_entries_per_place.value()
-           : ::cuda::std::numeric_limits<size_t>::max();
+           : (::cuda::std::numeric_limits<size_t>::max)();
   }
 
   double get_max_ratio() const
@@ -463,6 +476,11 @@ public:
     return pool_set.deinit_pools(ctx);
   }
 
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return (root_allocator ? root_allocator : ctx.get_uncached_allocator()).allocation_is_stream_ordered(ctx);
+  }
+
   ::std::string to_string() const override
   {
     return "pooled";
@@ -515,6 +533,11 @@ public:
   event_list deinit(backend_ctx_untyped& ctx) override
   {
     return pool_set.deinit_pools(ctx);
+  }
+
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return ctx.get_uncached_allocator().allocation_is_stream_ordered(ctx);
   }
 
   ::std::string to_string() const override

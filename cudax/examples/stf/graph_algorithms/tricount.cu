@@ -17,6 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
 #include <vector>
 
 using namespace cuda::experimental::stf;
@@ -26,12 +28,12 @@ __device__ int binary_search(slice<const int> arr, int start, int end, int looku
 {
   while (start <= end)
   {
-    const int mid = start + (end - start) / 2;
+    const int mid = start + ((end - start) / 2);
     if (arr[mid] == lookup)
     {
       return mid;
     }
-    else if (arr[mid] < lookup)
+    if (arr[mid] < lookup)
     {
       start = mid + 1;
     }

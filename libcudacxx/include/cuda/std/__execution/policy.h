@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,7 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cuda/__memory_resource/any_resource.h>
 #  include <cuda/__memory_resource/get_memory_resource.h>
 #  include <cuda/__memory_resource/resource.h>
@@ -34,7 +34,7 @@
 #  include <cuda/std/__type_traits/remove_cvref.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/integer_sequence.h>
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 #include <cuda/std/__bit/has_single_bit.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__fwd/execution_policy.h>
@@ -72,7 +72,7 @@ struct __execution_policy_base : env<__unwrap_reference_t<_Envs>...>
   //! Forwards queries to the env
   using env<__unwrap_reference_t<_Envs>...>::query;
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
   //! @brief create a new policy with additional environments attached
   template <class _Env, size_t... _Indices>
   [[nodiscard]] _CCCL_HOST_API constexpr __execution_policy_base<_Policy, _Env, _Envs...>
@@ -162,7 +162,7 @@ struct __execution_policy_base : env<__unwrap_reference_t<_Envs>...>
       return __with(prop{__tag, ::cuda::std::forward<_Value>(__value)}, ::cuda::std::index_sequence_for<_Envs...>());
     }
   }
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 };
 
 using sequenced_policy = __execution_policy_base<static_cast<uint32_t>(__execution_policy::__sequenced)>;

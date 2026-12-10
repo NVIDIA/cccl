@@ -7,21 +7,39 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
+#include <cub/detail/key_value_pair.cuh>
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_segmented_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
+#include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_custom_streams.cuh"
 #include "catch2_test_launch_helper.h"
-#include <c2h/generators.h>
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Sum, device_segmented_reduce_sum);
@@ -39,8 +57,8 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::ArgMax, device_segmented_redu
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 
 #include "cub_test_macros.h"
 
@@ -1336,9 +1354,12 @@ void check_two_phase_overloads_with_legacy_stream(StreamT stream)
     c2h::device_vector<int> d_offsets = {0, 4, 7, 9};
     auto d_offsets_it                 = thrust::raw_pointer_cast(d_offsets.data());
     c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1, 2};
-    c2h::device_vector<int> d_reduce_out(3, thrust::no_init), d_sum_out(3, thrust::no_init),
-      d_min_out(3, thrust::no_init), d_max_out(3, thrust::no_init);
-    c2h::device_vector<cub::KeyValuePair<int, int>> d_argmin_out(3), d_argmax_out(3);
+    c2h::device_vector<int> d_reduce_out(3, thrust::no_init);
+    c2h::device_vector<int> d_sum_out(3, thrust::no_init);
+    c2h::device_vector<int> d_min_out(3, thrust::no_init);
+    c2h::device_vector<int> d_max_out(3, thrust::no_init);
+    c2h::device_vector<cub::KeyValuePair<int, int>> d_argmin_out(3);
+    c2h::device_vector<cub::KeyValuePair<int, int>> d_argmax_out(3);
 
     {
       const stream_scope scope{cudaStream_t{}};
@@ -1376,9 +1397,12 @@ void check_two_phase_overloads_with_legacy_stream(StreamT stream)
     const int num_segments = 2;
     const int segment_size = 3;
     c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0};
-    c2h::device_vector<int> d_reduce_out(2, thrust::no_init), d_sum_out(2, thrust::no_init),
-      d_min_out(2, thrust::no_init), d_max_out(2, thrust::no_init);
-    c2h::device_vector<cuda::std::pair<int, int>> d_argmin_out(2), d_argmax_out(2);
+    c2h::device_vector<int> d_reduce_out(2, thrust::no_init);
+    c2h::device_vector<int> d_sum_out(2, thrust::no_init);
+    c2h::device_vector<int> d_min_out(2, thrust::no_init);
+    c2h::device_vector<int> d_max_out(2, thrust::no_init);
+    c2h::device_vector<cuda::std::pair<int, int>> d_argmin_out(2);
+    c2h::device_vector<cuda::std::pair<int, int>> d_argmax_out(2);
 
     {
       const stream_scope scope{cudaStream_t{}};
@@ -1485,6 +1509,12 @@ CUB_TEST("Test SegmentedReducePolicy properties", "[segmented_reduce][device]", 
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_large)

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,6 +25,7 @@
 #include <cub/device/device_reduce.cuh>
 #include <cub/device/device_select.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__cmath/pow2.h>
@@ -38,11 +39,16 @@
 #include <cuda/__launch/launch.h>
 #include <cuda/__memory_resource/allocation_alignment.h>
 #include <cuda/__runtime/api_wrapper.h>
+#include <cuda/__stream/stream_ref.h>
 #include <cuda/__type_traits/is_bitwise_comparable.h>
-#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/__utility/no_init.h>
+#include <cuda/std/__atomic/scopes.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
@@ -52,12 +58,13 @@
 #include <cuda/experimental/__cuco/detail/open_addressing/functors.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/kernels.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/slot_storage_ref.cuh>
+#include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
 #include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 namespace cuda::experimental::cuco::__open_addressing
 {
@@ -89,13 +96,13 @@ template <class _Key,
 class __open_addressing_impl
 {
 public:
-  using __key_type            = _Key;
-  using __value_type          = _Value;
-  using __probing_scheme_type = _ProbingScheme;
-  using __hasher              = typename __probing_scheme_type::hasher;
-  using __size_type           = ::cuda::std::size_t;
-  using __key_equal           = _KeyEqual;
-  using __storage_ref_type    = __slot_storage_ref<__value_type, _BucketSize>;
+  using __key_type _CCCL_NODEBUG            = _Key;
+  using __value_type _CCCL_NODEBUG          = _Value;
+  using __probing_scheme_type _CCCL_NODEBUG = _ProbingScheme;
+  using __hasher _CCCL_NODEBUG              = typename __probing_scheme_type::hasher;
+  using __size_type _CCCL_NODEBUG           = ::cuda::std::size_t;
+  using __key_equal _CCCL_NODEBUG           = _KeyEqual;
+  using __storage_ref_type _CCCL_NODEBUG    = __slot_storage_ref<__value_type, _BucketSize>;
 
   static constexpr auto __has_payload  = !::cuda::std::is_same_v<_Key, _Value>;
   static constexpr auto __cg_size      = _ProbingScheme::cg_size;
@@ -247,7 +254,7 @@ public:
   {
     if (empty_key_sentinel() == erased_key_sentinel())
     {
-      _CCCL_THROW(::std::invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
+      _CCCL_THROW_STD(invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
     }
     clear_async(__stream);
   }
@@ -288,7 +295,7 @@ public:
       CUB_NS_QUALIFIER::DeviceTransform::Fill,
       "cuco: failed to clear slot storage",
       __slots.data(),
-      static_cast<detail::__index_type>(__n),
+      __n,
       __empty_slot_sentinel,
       __stream);
   }
@@ -313,7 +320,7 @@ public:
     _Predicate __pred,
     _Ref __container_ref)
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return 0;
@@ -324,8 +331,8 @@ public:
     const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
     const auto __config    = ::cuda::make_config(
       ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-    using __kernel_type =
-      void (*)(_InputIt, detail::__index_type, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
+    using __kernel_type _CCCL_NODEBUG =
+      void (*)(_InputIt, __size_type, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
     const __kernel_type __kernel = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
     ::cuda::launch(
       __stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __counter.data(), __container_ref);
@@ -355,7 +362,7 @@ public:
     _Predicate __pred,
     _Ref __container_ref)
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -372,27 +379,27 @@ public:
       const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
       const auto __config    = ::cuda::make_config(
         ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-      using __kernel_type          = void (*)(_InputIt, detail::__index_type, _StencilIt, _Predicate, _Ref);
-      const __kernel_type __kernel = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
+      using __kernel_type _CCCL_NODEBUG = void (*)(_InputIt, __size_type, _StencilIt, _Predicate, _Ref);
+      const __kernel_type __kernel      = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
       ::cuda::launch(__stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __container_ref);
     }
   }
 
-  //! @brief Asynchronously inserts each element and returns its mapped value and insertion status.
+  //! @brief Asynchronously inserts each element and returns its mapped value or key and insertion status.
   //!
   //! @throws cuda_error if the insert operation fails to launch
   //!
   //! @tparam _InputIt Device accessible random access input iterator
-  //! @tparam _FoundIt Device accessible output iterator assignable from the mapped type
+  //! @tparam _FoundIt Device accessible output iterator assignable from the mapped or key type
   //! @tparam _InsertedIt Device accessible output iterator assignable from bool
-  //! @tparam _Ref Device reference to the map
+  //! @tparam _Ref Device reference to the container
   //!
   //! @param[in] __stream CUDA stream used for insertion
   //! @param[in] __first Beginning of the input sequence
   //! @param[in] __last End of the input sequence
-  //! @param[out] __found_begin Beginning of the mapped-value output sequence
+  //! @param[out] __found_begin Beginning of the mapped-value or key output sequence
   //! @param[out] __inserted_begin Beginning of the insertion-status output sequence
-  //! @param[in,out] __container_ref Map in which to insert the input pairs
+  //! @param[in,out] __container_ref Container in which to insert the input elements
   template <class _InputIt, class _FoundIt, class _InsertedIt, class _Ref>
   _CCCL_HOST_API void insert_and_find_async(
     ::cuda::stream_ref __stream,
@@ -402,7 +409,7 @@ public:
     _InsertedIt __inserted_begin,
     _Ref __container_ref)
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -430,7 +437,7 @@ public:
   _CCCL_HOST_API void
   insert_or_assign_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _Ref __container_ref)
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -476,7 +483,7 @@ public:
     _OutputIt __output_begin,
     _Ref __container_ref) const
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -515,7 +522,7 @@ public:
     _OutputIt __output_begin,
     _Ref __container_ref) const
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -561,7 +568,7 @@ public:
     ::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _CallbackOp __callback_op, _Ref __container_ref)
     const
   {
-    const auto __num_keys = detail::__distance(__first, __last);
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
     if (__num_keys == 0)
     {
       return;
@@ -617,7 +624,7 @@ public:
       CUB_NS_QUALIFIER::DeviceTransform::Fill,
       "cuco: failed to initialize rehashed slot storage",
       __new_slots.data(),
-      static_cast<detail::__index_type>(__new_capacity),
+      __new_capacity,
       __empty_slot_sentinel,
       __stream);
 
@@ -626,13 +633,13 @@ public:
     if (!__new_slots.empty())
     {
       constexpr auto __block_size = detail::__default_block_size;
-      const auto __grid_size      = detail::__grid_size(static_cast<detail::__index_type>(__new_slots.size()));
+      const auto __grid_size      = detail::__grid_size(__new_slots.size());
       const auto __old_storage = __storage_ref_type{__new_slots.data(), static_cast<__size_type>(__new_slots.size())};
       const auto __new_ref     = __container.ref();
       const auto __is_filled = __slot_is_filled<__has_payload, __key_type>{empty_key_sentinel(), erased_key_sentinel()};
 
-      using __new_ref_type   = decltype(__container.ref());
-      using __predicate_type = __slot_is_filled<__has_payload, __key_type>;
+      using __new_ref_type _CCCL_NODEBUG   = decltype(__container.ref());
+      using __predicate_type _CCCL_NODEBUG = __slot_is_filled<__has_payload, __key_type>;
       const auto __config =
         ::cuda::make_config(::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<__block_size>());
       const auto& __kernel =
@@ -756,7 +763,7 @@ public:
 };
 } // namespace cuda::experimental::cuco::__open_addressing
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/std/__cccl/epilogue.h>
 

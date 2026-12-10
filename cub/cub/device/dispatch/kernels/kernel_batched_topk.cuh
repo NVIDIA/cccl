@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,9 +25,11 @@
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
-#include <cuda/__cmath/round_up.h> // IWYU pragma: keep
+#include <cuda/__cmath/ceil_div.h> // IWYU pragma: keep
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/tie_break.h>
 #include <cuda/std/__algorithm/min.h>
@@ -53,7 +55,7 @@ struct find_sort_policy_index
 {
 private:
   template <int Index>
-  [[nodiscard]] static constexpr int find_index()
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr int find_index()
   {
     if constexpr (Index >= sorted_output_policy_count)
     {
@@ -114,7 +116,7 @@ template <typename KeyT, typename ValueT, int Index = 0>
     constexpr bool fits_smem =
       sizeof(sort_temp_storage<KeyT, ValueT, candidate.threads_per_block, candidate.items_per_thread>)
       <= max_smem_per_block;
-    constexpr ::cuda::std::int64_t next = sort_covered_max<KeyT, ValueT, Index + 1>();
+    constexpr ::cuda::std::int64_t next = _CUB::detail::batched_topk::sort_covered_max<KeyT, ValueT, Index + 1>();
     return fits_smem && tile_size > next ? tile_size : next;
   }
 }
@@ -125,11 +127,11 @@ struct sixteen_byte_value
   ::cuda::std::int64_t second;
 };
 
-static_assert(sort_covered_max<::cuda::std::int32_t, ::cuda::std::int32_t>() >= 2048);
-static_assert(sort_covered_max<::cuda::std::int64_t, ::cuda::std::int32_t>() >= 2048);
-static_assert(sort_covered_max<::cuda::std::int64_t, ::cuda::std::int64_t>() >= 2048);
-static_assert(sort_covered_max<float, ::cuda::std::int32_t>() >= 2048);
-static_assert(sort_covered_max<::cuda::std::int64_t, sixteen_byte_value>() >= 2048);
+static_assert(_CUB::detail::batched_topk::sort_covered_max<::cuda::std::int32_t, ::cuda::std::int32_t>() >= 2048);
+static_assert(_CUB::detail::batched_topk::sort_covered_max<::cuda::std::int64_t, ::cuda::std::int32_t>() >= 2048);
+static_assert(_CUB::detail::batched_topk::sort_covered_max<::cuda::std::int64_t, ::cuda::std::int64_t>() >= 2048);
+static_assert(_CUB::detail::batched_topk::sort_covered_max<float, ::cuda::std::int32_t>() >= 2048);
+static_assert(_CUB::detail::batched_topk::sort_covered_max<::cuda::std::int64_t, sixteen_byte_value>() >= 2048);
 
 // Assert-free search shared by `find_smallest_covering_policy_device` and the backend coverage predicate. Returns the
 // index of the smallest worker policy whose tile size still covers the upper bound on segment size AND whose
@@ -149,7 +151,7 @@ private:
   static constexpr topk_policy active_policy             = PolicyGetter{}();
 
   template <int Index>
-  [[nodiscard]] static constexpr int find_index()
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr int find_index()
   {
     if constexpr (Index >= active_policy.baseline.worker_per_segment_policies.size())
     {
@@ -247,7 +249,7 @@ private:
   {
     _CCCL_HOST_DEVICE_API constexpr auto operator()() const
     {
-      return current_policy<PolicySelector>();
+      return _CUB::detail::current_policy<PolicySelector>();
     }
   };
   using impl_t =
@@ -294,7 +296,7 @@ _CCCL_EXEC_CHECK_DISABLE
 template <typename PolicySelector, typename SegmentSizeParameterT, typename... AgentParamsT>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL int topk_threads_per_block_helper() noexcept
 {
-  constexpr auto policy = current_policy<PolicySelector>();
+  constexpr auto policy = _CUB::detail::current_policy<PolicySelector>();
   if constexpr (policy.backend == topk_algorithm::baseline)
   {
     return find_smallest_covering_policy_device<PolicySelector, SegmentSizeParameterT, AgentParamsT...>::policy
@@ -315,7 +317,7 @@ _CCCL_EXEC_CHECK_DISABLE
 template <typename PolicySelector>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL int topk_min_blocks_per_sm_helper() noexcept
 {
-  constexpr auto policy = current_policy<PolicySelector>();
+  constexpr auto policy = _CUB::detail::current_policy<PolicySelector>();
   if constexpr (policy.backend == topk_algorithm::cluster)
   {
     return policy.cluster.min_blocks_per_sm;
@@ -334,7 +336,7 @@ _CCCL_EXEC_CHECK_DISABLE
 template <typename PolicySelector>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL int topk_max_blocks_per_cluster_helper() noexcept
 {
-  constexpr auto policy = current_policy<PolicySelector>();
+  constexpr auto policy = _CUB::detail::current_policy<PolicySelector>();
   if constexpr (policy.backend == topk_algorithm::cluster)
   {
     return policy.cluster.max_blocks_per_cluster;
@@ -350,13 +352,15 @@ template <typename PolicySelector>
 // substitution" error on the `__launch_bounds__` below (same pattern as `transform_kernel`).
 template <typename PolicySelector, typename SegmentSizeParameterT, typename... AgentParamsT>
 inline constexpr int topk_threads_per_block =
-  topk_threads_per_block_helper<PolicySelector, SegmentSizeParameterT, AgentParamsT...>();
+  _CUB::detail::batched_topk::topk_threads_per_block_helper<PolicySelector, SegmentSizeParameterT, AgentParamsT...>();
 
 template <typename PolicySelector>
-inline constexpr int topk_min_blocks_per_sm = topk_min_blocks_per_sm_helper<PolicySelector>();
+inline constexpr int topk_min_blocks_per_sm =
+  _CUB::detail::batched_topk::topk_min_blocks_per_sm_helper<PolicySelector>();
 
 template <typename PolicySelector>
-inline constexpr int topk_max_blocks_per_cluster = topk_max_blocks_per_cluster_helper<PolicySelector>();
+inline constexpr int topk_max_blocks_per_cluster =
+  _CUB::detail::batched_topk::topk_max_blocks_per_cluster_helper<PolicySelector>();
 
 // Hands the cluster agent its resolved sub-policy as a type (C++17 has no class-type NTTP).
 // TODO(bgruber): drop this in C++20 and pass `policy.cluster` by value.
@@ -365,7 +369,7 @@ struct cluster_policy_getter
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()() const
   {
-    return current_policy<PolicySelector>().cluster;
+    return _CUB::detail::current_policy<PolicySelector>().cluster;
   }
 };
 
@@ -413,7 +417,7 @@ device_batched_topk_kernel(
     base_args,
   [[maybe_unused]] cluster_kernel_args clus_args)
 {
-  constexpr auto policy = current_policy<PolicySelector>();
+  constexpr auto policy = _CUB::detail::current_policy<PolicySelector>();
 
   if constexpr (policy.backend == topk_algorithm::baseline)
   {
@@ -484,7 +488,9 @@ device_batched_topk_kernel(
        // `base_padding_bytes` for this.
        {
          ::cuda::std::uint32_t smem32 = __cvta_generic_to_shared(key_slots);
-         smem32 = ::cuda::round_up(smem32, static_cast<::cuda::std::uint32_t>(agent_t::slot_alignment));
+         constexpr auto alignment     = ::cuda::std::uint32_t{agent_t::slot_alignment};
+         // With CUDA 13.5, the power-of-two mask in cuda::round_up slowed indexed cluster top-k on SM100 and SM120.
+         smem32 = ::cuda::ceil_div(smem32, alignment) * alignment;
          asm("" : "+r"(smem32));
          key_slots = static_cast<char*>(__cvta_shared_to_generic(smem32));
        }
@@ -519,56 +525,31 @@ template <int ThreadsPerBlock,
           typename KeyT,
           typename ValueT,
           typename KeyOutputItItT,
-          typename ValueOutputItItT,
-          typename SegmentSizeParameterT,
-          typename KParameterT,
-          typename SelectDirectionParameterT,
-          typename NumSegmentsParameterT>
-_CCCL_LAUNCH_BOUNDS(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void device_batched_topk_sort_kernel(
-  const KeyT* d_key_scratch,
-  const ValueT* d_value_scratch,
-  KeyOutputItItT d_key_segments_out_it,
-  ValueOutputItItT d_value_segments_out_it,
-  SegmentSizeParameterT segment_sizes,
-  KParameterT k_param,
-  SelectDirectionParameterT select_directions,
-  NumSegmentsParameterT num_segments,
-  ::cuda::std::int64_t max_out)
+          typename ValueOutputItItT>
+struct sort_segment_op
 {
-  constexpr bool is_keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
-  using block_radix_sort_t    = BlockRadixSort<KeyT, ThreadsPerBlock, ItemsPerThread, ValueT>;
-  using block_load_keys_t     = BlockLoad<KeyT, ThreadsPerBlock, ItemsPerThread, BLOCK_LOAD_WARP_TRANSPOSE>;
-  using block_load_values_t   = BlockLoad<ValueT, ThreadsPerBlock, ItemsPerThread, BLOCK_LOAD_WARP_TRANSPOSE>;
-  using traits                = detail::radix::traits_t<KeyT>;
-  using bit_ordered_type      = typename traits::bit_ordered_type;
+  static constexpr bool is_keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
+  using block_radix_sort_t           = BlockRadixSort<KeyT, ThreadsPerBlock, ItemsPerThread, ValueT>;
+  using block_load_keys_t            = BlockLoad<KeyT, ThreadsPerBlock, ItemsPerThread, BLOCK_LOAD_WARP_TRANSPOSE>;
+  using block_load_values_t          = BlockLoad<ValueT, ThreadsPerBlock, ItemsPerThread, BLOCK_LOAD_WARP_TRANSPOSE>;
+  using traits                       = detail::radix::traits_t<KeyT>;
+  using bit_ordered_type             = typename traits::bit_ordered_type;
 
-  const int segment_id = static_cast<int>(blockIdx.x);
-  if (segment_id >= params::get_param(num_segments, 0))
+  sort_temp_storage<KeyT, ValueT, ThreadsPerBlock, ItemsPerThread>& temp_storage;
+  KeyT (&keys)[ItemsPerThread];
+  ValueT (&values)[ItemsPerThread];
+  const KeyT* d_keys;
+  const ValueT* d_value_scratch;
+  ::cuda::std::int64_t scratch_offset;
+  KeyOutputItItT& d_key_segments_out_it;
+  ValueOutputItItT& d_value_segments_out_it;
+  int segment_id;
+  int valid_items;
+
+  template <typename DirectionTag>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(DirectionTag) const
   {
-    return;
-  }
-
-  const auto segment_size = params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id);
-  const auto k_eff        = static_cast<decltype(segment_size)>(
-    (::cuda::std::min) (static_cast<::cuda::std::uint64_t>(
-                          params::__get_and_clamp_param_to_nonnegative(k_param, segment_id)),
-                        static_cast<::cuda::std::uint64_t>(segment_size)));
-  if (k_eff == 0)
-  {
-    return;
-  }
-
-  const int valid_items     = static_cast<int>(k_eff);
-  const auto scratch_offset = static_cast<::cuda::std::int64_t>(segment_id) * max_out;
-  const KeyT* const d_keys  = d_key_scratch + scratch_offset;
-
-  __shared__ sort_temp_storage<KeyT, ValueT, ThreadsPerBlock, ItemsPerThread> temp_storage;
-
-  KeyT keys[ItemsPerThread];
-  ValueT values[ItemsPerThread];
-
-  const bool is_successful_dispatch = params::dispatch_discrete(select_directions, segment_id, [&](auto direction_tag) {
-    constexpr bool descending         = decltype(direction_tag)::value == detail::topk::select::max;
+    constexpr bool descending         = DirectionTag::value == detail::topk::select::max;
     bit_ordered_type default_key_bits = descending ? traits::min_raw_binary_key(detail::identity_decomposer_t{})
                                                    : traits::max_raw_binary_key(detail::identity_decomposer_t{});
     KeyT default_key                  = reinterpret_cast<KeyT&>(default_key_bits);
@@ -576,7 +557,7 @@ _CCCL_LAUNCH_BOUNDS(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void device_batched
     // Unstable sorting permits this register-only striped load, avoiding a shared-memory transpose.
     if constexpr (is_keys_only)
     {
-      LoadDirectStriped<ThreadsPerBlock>(threadIdx.x, d_keys, keys, valid_items, default_key);
+      _CUB::LoadDirectStriped<ThreadsPerBlock>(threadIdx.x, d_keys, keys, valid_items, default_key);
     }
     else
     {
@@ -597,12 +578,74 @@ _CCCL_LAUNCH_BOUNDS(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void device_batched
       block_radix_sort_t(temp_storage.sort).SortBlockedToStriped(keys, values);
     }
 
-    StoreDirectStriped<ThreadsPerBlock>(threadIdx.x, d_key_segments_out_it[segment_id], keys, valid_items);
+    _CUB::StoreDirectStriped<ThreadsPerBlock>(threadIdx.x, d_key_segments_out_it[segment_id], keys, valid_items);
     if constexpr (!is_keys_only)
     {
-      StoreDirectStriped<ThreadsPerBlock>(threadIdx.x, d_value_segments_out_it[segment_id], values, valid_items);
+      _CUB::StoreDirectStriped<ThreadsPerBlock>(threadIdx.x, d_value_segments_out_it[segment_id], values, valid_items);
     }
-  });
+  }
+};
+
+template <int ThreadsPerBlock,
+          int ItemsPerThread,
+          typename KeyT,
+          typename ValueT,
+          typename KeyOutputItItT,
+          typename ValueOutputItItT,
+          typename SegmentSizeParameterT,
+          typename KParameterT,
+          typename SelectDirectionParameterT,
+          typename NumSegmentsParameterT>
+_CCCL_LAUNCH_BOUNDS(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void device_batched_topk_sort_kernel(
+  const KeyT* d_key_scratch,
+  const ValueT* d_value_scratch,
+  KeyOutputItItT d_key_segments_out_it,
+  ValueOutputItItT d_value_segments_out_it,
+  SegmentSizeParameterT segment_sizes,
+  KParameterT k_param,
+  SelectDirectionParameterT select_directions,
+  NumSegmentsParameterT num_segments,
+  ::cuda::std::int64_t max_out)
+{
+  const int segment_id = static_cast<int>(blockIdx.x);
+  if (segment_id >= _CUB::detail::params::get_param(num_segments, 0))
+  {
+    return;
+  }
+
+  const auto segment_size = _CUB::detail::params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id);
+  const auto k_eff        = static_cast<decltype(segment_size)>(
+    (::cuda::std::min) (static_cast<::cuda::std::uint64_t>(
+                          _CUB::detail::params::__get_and_clamp_param_to_nonnegative(k_param, segment_id)),
+                        static_cast<::cuda::std::uint64_t>(segment_size)));
+  if (k_eff == 0)
+  {
+    return;
+  }
+
+  const int valid_items     = static_cast<int>(k_eff);
+  const auto scratch_offset = static_cast<::cuda::std::int64_t>(segment_id) * max_out;
+  const KeyT* const d_keys  = d_key_scratch + scratch_offset;
+
+  __shared__ sort_temp_storage<KeyT, ValueT, ThreadsPerBlock, ItemsPerThread> temp_storage;
+
+  KeyT keys[ItemsPerThread];
+  ValueT values[ItemsPerThread];
+
+  const bool is_successful_dispatch = _CUB::detail::params::dispatch_discrete(
+    select_directions,
+    segment_id,
+    sort_segment_op<ThreadsPerBlock, ItemsPerThread, KeyT, ValueT, KeyOutputItItT, ValueOutputItItT>{
+      temp_storage,
+      keys,
+      values,
+      d_keys,
+      d_value_scratch,
+      scratch_offset,
+      d_key_segments_out_it,
+      d_value_segments_out_it,
+      segment_id,
+      valid_items});
   _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
 }
 } // namespace detail::batched_topk

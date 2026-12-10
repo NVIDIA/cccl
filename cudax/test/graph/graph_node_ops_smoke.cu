@@ -8,7 +8,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__cccl/cuda_toolkit.h>
+#include <cuda/std/cstdint>
+#include <cuda/std/span>
+#include <cuda/stream>
+
+#include <cstddef>
+#include <memory>
+#include <utility>
 
 #if _CCCL_CTK_AT_LEAST(12, 2)
 
@@ -219,7 +225,7 @@ C2H_TEST("graph host_launch with arguments", "[graph][host_launch]")
   int* pr  = result.get();
   cudax::host_launch(
     pb,
-    [](int* x, int* y, int* r) {
+    [](const int* x, const int* y, int* r) {
       *r = *x + *y;
     },
     pa,

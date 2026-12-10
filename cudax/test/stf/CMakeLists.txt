@@ -14,6 +14,7 @@ set(
   cpp/wait_token.cu
   cuda-samples/3_CUDA_Features/graphConditionalNodes/graphConditionalNodes.cu
   dot/basic.cu
+  dot/escaped_symbols.cu
   dot/graph_print_to_dot.cu
   dot/sections.cu
   dot/sections_2.cu
@@ -25,6 +26,7 @@ set(
   error_checks/dim4_get_index_bounds.cu
   error_checks/double_finalize.cu
   error_checks/erase_frozen.cu
+  error_checks/graph_task_overlapping_start.cu
   error_checks/misformed_tasks_dbl_end.cu
   error_checks/misformed_tasks_dbl_start.cu
   error_checks/non_managed_data.cu
@@ -74,6 +76,7 @@ set(
   local_stf/stream_ctx_lifetime_btb.cu
   local_stf/stackable_read_only.cu
   local_stf/stackable_threads.cu
+  local_stf/stackable_threads_task.cu
   local_stf/stackable_token.cu
   local_stf/stackable_while_token.cu
   local_stf/stackable_write_back.cu
@@ -140,6 +143,7 @@ set(
   # algorithm/nested.cu
   allocators/adapter.cu
   allocators/cap_tmp_buffers.cu
+  allocators/ctx_allocate.cu
   cpp/read_const.cu
   cpp/reuse_computation.cu
   cpp/reuse_computation_2.cu
@@ -166,6 +170,7 @@ set(
   # graph/graph_composition.cu
   graph/graph_multiple_launch_resources.cu
   graph/graph_tmp_data.cu
+  graph/host_unpin.cu
   graph/many.cu
   graph/multiple_graph_ctx.cu
   green_context/axpy_gc.cu
@@ -214,6 +219,7 @@ set(
   # threads/axpy-threads-pfor.cu   # Currently has a difficult-to-reproduce concurrency problem
   threads/axpy-threads-graph.cu
   threads/axpy-threads-graph-capture.cu
+  threads/graph_shared_data_threads.cu
 )
 
 # Examples using CUBLAS, CUSOLVER...

@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,14 +28,15 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/detail/segmented_params.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_batched_topk.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__argument/argument.h>
@@ -75,7 +76,7 @@ namespace detail::batched_topk
 // value-less static_discrete_param. Because the direction is fixed at compile time and carries no runtime value, it
 // can never disagree with its only supported option, so dispatch can never silently degrade to a no-op.
 template <detail::topk::select Dir, typename Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE auto wrap_select_direction(::cuda::args::constant<Dir, Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API auto wrap_select_direction(::cuda::args::constant<Dir, Tp>)
 {
   return params::static_discrete_param<detail::topk::select, Dir>{};
 }
@@ -87,7 +88,7 @@ template <detail::topk::select Dir, typename Tp>
 // reach the algorithm through the min/max device entry points (DeviceBatchedTopK::{Max,Min}{Keys,Pairs}), which
 // construct the matching `constant<Dir>` internally, so `dispatch` is only ever invoked with a direction we create.
 template <typename SelectDirectionT>
-[[nodiscard]] _CCCL_HOST_DEVICE auto wrap_select_direction(SelectDirectionT)
+[[nodiscard]] _CCCL_HOST_DEVICE_API auto wrap_select_direction(SelectDirectionT)
 {
   static_assert(::cuda::std::__always_false_v<SelectDirectionT>,
                 "DeviceBatchedTopK currently supports only compile-time selection directions: the min/max entry "
@@ -103,19 +104,27 @@ template <typename SelectDirectionT>
 // Helper: turn a segment ID into the number of large-segment-agent tiles needed
 // to cover that segment. Wrapped in a transform_iterator, this produces the
 // per-segment tile counts that we exclusive-scan to obtain per-segment tile
-// offsets.
+// offsets. The scan covers one index more than there are segments, so that it
+// also writes the total number of tiles. That index maps to a tile count of
+// zero without reading a segment size.
 // -----------------------------------------------------------------------------
-template <typename SegmentSizeParameterT, typename TotalNumItemsValueType>
+template <typename SegmentSizeParameterT, typename NumSegmentsValueT, typename TotalNumItemsValueType>
 struct segment_size_to_tile_count_op
 {
   SegmentSizeParameterT segment_sizes;
   int large_segment_agent_tile_size;
+  NumSegmentsValueT num_segments;
 
   template <typename SegmentIndexT>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr TotalNumItemsValueType operator()(SegmentIndexT segment_id) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr TotalNumItemsValueType operator()(SegmentIndexT segment_id) const
   {
-    return static_cast<TotalNumItemsValueType>(::cuda::ceil_div(
-      params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id), large_segment_agent_tile_size));
+    if (::cuda::std::cmp_greater_equal(+segment_id, +num_segments))
+    {
+      return TotalNumItemsValueType{0};
+    }
+    return static_cast<TotalNumItemsValueType>(
+      ::cuda::ceil_div(_CUB::detail::params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id),
+                       large_segment_agent_tile_size));
   }
 };
 
@@ -151,7 +160,7 @@ struct policy_selector_from_types
   // from the same cc.
 
   // note: the baseline policy passed to baseline_can_cover_v must be the same as returned from operator(cc) below
-  static constexpr baseline_topk_policy baseline_policy = make_baseline_policy();
+  static constexpr baseline_topk_policy baseline_policy = _CUB::detail::batched_topk::make_baseline_policy();
 
   struct policy_getter_17 // TODO(bgruber): remove in C++20 and pass policy by value
   {
@@ -186,7 +195,7 @@ struct policy_selector_from_types
     {
       // A deterministic result set / concrete tie-break preference, or a segment too large for the single-block
       // baseline, is served only by the cluster backend (SM 9.0+); otherwise the request cannot run here.
-      backend = cluster_capable(cc) ? topk_algorithm::cluster : topk_algorithm::unsupported;
+      backend = _CUB::detail::batched_topk::cluster_capable(cc) ? topk_algorithm::cluster : topk_algorithm::unsupported;
     }
     else
     {
@@ -194,7 +203,9 @@ struct policy_selector_from_types
       // selector constant (not read from the tunable cluster policy), so tuning the cluster policy never shifts the
       // backend choice. The threshold is applied on every cluster-capable architecture, not gated to a minimum CC.
       const bool beneficial = StaticMaxSegSize >= cluster_beneficial_min_segment_size;
-      backend               = (cluster_capable(cc) && beneficial) ? topk_algorithm::cluster : topk_algorithm::baseline;
+      backend               = (_CUB::detail::batched_topk::cluster_capable(cc) && beneficial)
+                              ? topk_algorithm::cluster
+                              : topk_algorithm::baseline;
     }
 
     // The SM 100 cluster tunings cover deterministic pairs requests with 4-byte keys, measured on B200 (under a
@@ -214,12 +225,12 @@ struct policy_selector_from_types
     const bool has_sm103_keys_tuning = !deterministic && ::cuda::std::is_same_v<ValueT, NullType> && sizeof(KeyT) == 4
                                     && cc == ::cuda::compute_capability{10, 3};
     const auto cluster =
-      has_sm100_pairs_tuning   ? make_sm100_pairs_cluster_policy(StaticMaxSegSize, MaxK)
-      : has_sm100_keys_tuning  ? make_sm100_keys_cluster_policy(StaticMaxSegSize, MaxK)
-      : has_sm103_pairs_tuning ? make_sm103_pairs_cluster_policy(StaticMaxSegSize, MaxK)
+      has_sm100_pairs_tuning   ? _CUB::detail::batched_topk::make_sm100_pairs_cluster_policy(StaticMaxSegSize, MaxK)
+      : has_sm100_keys_tuning  ? _CUB::detail::batched_topk::make_sm100_keys_cluster_policy(StaticMaxSegSize, MaxK)
+      : has_sm103_pairs_tuning ? _CUB::detail::batched_topk::make_sm103_pairs_cluster_policy(StaticMaxSegSize, MaxK)
       : has_sm103_keys_tuning
-        ? make_sm103_keys_cluster_policy(StaticMaxSegSize, MaxK)
-        : make_cluster_policy();
+        ? _CUB::detail::batched_topk::make_sm103_keys_cluster_policy(StaticMaxSegSize, MaxK)
+        : _CUB::detail::batched_topk::make_cluster_policy();
     return topk_policy{backend, baseline_policy, cluster};
   }
 };
@@ -357,7 +368,7 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
   int cluster_blocks     = 0;
   int dynamic_smem_bytes = 0;
 
-  if (batched_topk_cluster::is_single_cta_eligible(
+  if (_CUB::detail::batched_topk_cluster::is_single_cta_eligible(
         static_cast<::cuda::std::uint32_t>(max_segment_size),
         static_cast<::cuda::std::uint32_t>(max_block_resident_items),
         policy.single_block_max_seg_size))
@@ -373,8 +384,8 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
     // Hardware cluster ceiling (max blocks per cluster), queried at runtime (not hardcoded) so a future device with
     // larger non-portable clusters is not capped. Probed at zero dynamic SMEM for the arch/kernel ceiling alone; each
     // candidate is re-validated against its own SMEM below.
-    const auto hw_cluster_ceiling =
-      probe_max_cluster_blocks(kernel_ptr, stream, threads_per_block, /*dynamic_smem_bytes=*/0);
+    const auto hw_cluster_ceiling = _CUB::detail::batched_topk::probe_max_cluster_blocks(
+      kernel_ptr, stream, threads_per_block, /*dynamic_smem_bytes=*/0);
     if (!hw_cluster_ceiling)
     {
       return ::cuda::std::unexpected<cudaError_t /* nvcc 12.0 fails CTAD here */>(hw_cluster_ceiling.error());
@@ -383,12 +394,12 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
     {
       return ::cuda::std::unexpected<cudaError_t /* nvcc 12.0 fails CTAD here */>(cudaErrorInvalidValue);
     }
-    // `max_blocks_per_cluster == 0` -> the full hardware ceiling; a non-zero knob narrows it, clamped to that ceiling.
-    // A cap narrower than a segment needs pushes it into the oversize/streaming fallback below.
+    // The policy's own bound clamped to the hardware ceiling. A cap narrower than a segment needs pushes it into the
+    // oversize/streaming fallback below.
     const int eff_max_blocks_per_cluster =
-      (policy.max_blocks_per_cluster == 0)
-        ? *hw_cluster_ceiling
-        : (::cuda::std::min) (policy.max_blocks_per_cluster, *hw_cluster_ceiling);
+      (::cuda::std::min) (_CUB::detail::batched_topk_cluster::effective_max_cluster_blocks(
+                            policy.bits_per_pass, policy.max_blocks_per_cluster),
+                          *hw_cluster_ceiling);
 
     // Wave-aware selection: the free variable is the cluster block count (one cluster per segment), paired with the
     // smallest SMEM that keeps the segment fully resident (fewer blocks = more SMEM/fewer clusters-per-wave, more =
@@ -401,10 +412,11 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
 
       // Cluster blocks the max segment actually needs (shared with the device so the launch is never wider than
       // necessary). At `min_chunks_per_block == 1` this equals the segment's chunk count; a larger knob shrinks it.
-      const auto desired_cluster_blocks = ::cuda::narrow<int>(batched_topk_cluster::compute_num_logical_cluster_blocks(
-        static_cast<::cuda::std::uint32_t>(layout_t::num_chunks_from_num_items(max_segment_size)),
-        policy.min_chunks_per_block,
-        ::cuda::narrow<::cuda::std::uint32_t>(eff_max_blocks_per_cluster)));
+      const auto desired_cluster_blocks =
+        ::cuda::narrow<int>(_CUB::detail::batched_topk_cluster::compute_num_logical_cluster_blocks(
+          static_cast<::cuda::std::uint32_t>(layout_t::num_chunks_from_num_items(max_segment_size)),
+          policy.min_chunks_per_block,
+          ::cuda::narrow<::cuda::std::uint32_t>(eff_max_blocks_per_cluster)));
 
       // Scan `[min_candidate_blocks, max_candidate_blocks]` for the min-waves block count, tie-breaking largest.
       // `max_candidate_blocks == max(desired_cluster_blocks, min(min_candidate_blocks, eff_max_blocks_per_cluster))`:
@@ -427,8 +439,8 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
           continue;
         }
 
-        const auto clusters_per_wave =
-          probe_clusters_per_wave(kernel_ptr, stream, threads_per_block, candidate_blocks, resident_smem_bytes);
+        const auto clusters_per_wave = _CUB::detail::batched_topk::probe_clusters_per_wave(
+          kernel_ptr, stream, threads_per_block, candidate_blocks, resident_smem_bytes);
         if (!clusters_per_wave)
         {
           return ::cuda::std::unexpected<cudaError_t /* nvcc 12.0 fails CTAD here */>(clusters_per_wave.error());
@@ -463,8 +475,8 @@ _CCCL_HOST_API ::cuda::std::expected<cluster_launch_shape, cudaError_t> select_c
       // Oversize (`min_blocks_per_segment > eff_max_blocks_per_cluster`) or nothing launchable: full residency
       // is impossible, so maximize residency with the largest launchable cluster at the largest SMEM and stream the
       // overflow.
-      const auto hw_max_cluster_blocks =
-        probe_max_cluster_blocks(kernel_ptr, stream, threads_per_block, max_dynamic_smem_bytes);
+      const auto hw_max_cluster_blocks = _CUB::detail::batched_topk::probe_max_cluster_blocks(
+        kernel_ptr, stream, threads_per_block, max_dynamic_smem_bytes);
       if (!hw_max_cluster_blocks)
       {
         return ::cuda::std::unexpected<cudaError_t /* nvcc 12.0 fails CTAD here */>(hw_max_cluster_blocks.error());
@@ -579,7 +591,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
   using key_it_t = it_value_t<KeyInputItItT>;
   using key_t    = it_value_t<key_it_t>;
   using layout_t = batched_topk_cluster::smem_block_tile_layout<key_t, chunk_bytes, load_align_bytes>;
-  static_assert(is_valid_cluster_policy(policy));
+  static_assert(_CUB::detail::batched_topk::is_valid_cluster_policy(policy));
   static_assert(load_align_bytes % int{sizeof(key_t)} == 0);
 
   // Tightest upper bound the segment-size argument carries -- for a static-bounded per-segment sequence a loose type
@@ -588,7 +600,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
   using num_segments_val_t = typename ::cuda::args::__traits<NumSegmentsParameterT>::element_type;
   // `num_segments > 0` and `max_seg_size > 0` here: the generic `dispatch` returns for the empty-batch cases (no
   // segments, or a non-positive max segment size) before invoking this launch arm.
-  const auto num_seg_val = detail::params::get_param(num_segments, num_segments_val_t{0});
+  const auto num_seg_val = _CUB::detail::params::get_param(num_segments, num_segments_val_t{0});
 
   // Opt in to non-portable cluster blocks (>8 on Hopper).
   if (const auto error = CubDebug(::cudaFuncSetAttribute(
@@ -600,7 +612,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
   // Usable dynamic shared-memory budget (opt-in minus the kernel's static footprint); the policy slot cap may narrow
   // it further into `max_dynamic_smem_bytes` below.
   int hw_dynamic_smem_bytes = 0;
-  if (const auto error = max_dynamic_smem_size_for_fixed(hw_dynamic_smem_bytes, kernel_ptr))
+  if (const auto error = _CUB::detail::batched_topk::max_dynamic_smem_size_for_fixed(hw_dynamic_smem_bytes, kernel_ptr))
   {
     return error;
   }
@@ -626,7 +638,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
   }
 
   // Resolve the launch shape (cluster blocks + dynamic SMEM) for the max segment size.
-  const auto shape = select_cluster_launch_shape<layout_t>(
+  const auto shape = _CUB::detail::batched_topk::select_cluster_launch_shape<layout_t>(
     static_cast<::cuda::std::uint64_t>(max_seg_size),
     static_cast<::cuda::std::uint64_t>(num_seg_val),
     max_dynamic_smem_bytes,
@@ -649,7 +661,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
   // stay the x-extent) and the CTA rank from cluster_ctarank (linearized across the cluster's dims), so this needs no
   // agent change.
   _CCCL_ASSERT(::cuda::std::cmp_greater_equal(+num_seg_val, 0)
-                 && ::cuda::std::cmp_less_equal(+num_seg_val, ::cuda::std::numeric_limits<int>::max()),
+                 && ::cuda::std::cmp_less_equal(+num_seg_val, (::cuda::std::numeric_limits<int>::max)()),
                "num_segments must be non-negative and fit a signed 32-bit grid dimension");
   const dim3 grid_dim{static_cast<unsigned>(num_seg_val), static_cast<unsigned>(cluster_blocks), 1u};
   const dim3 cluster_dim{1u, static_cast<unsigned>(cluster_blocks), 1u};
@@ -677,7 +689,7 @@ _CCCL_HOST_API cudaError_t launch_cluster_arm(
     return error;
   }
 
-  return CubDebug(detail::DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 // Baseline host-launch arm of the dispatch. Launches the single kernel symbol
@@ -730,14 +742,14 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
     SelectDirectionParameterT,
     NumSegmentsParameterT,
     LargeSegmentTileOffsetT>;
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
   static_assert(
     baseline_can_cover,
     "cub::DeviceBatchedTopK: the forced baseline backend cannot cover the static maximum segment size within the "
     "shared-memory limit. Force the cluster backend, lower the segment-size bound, or define "
     "CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT to defer the diagnosis to runtime (cudaErrorNotSupported).");
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
        // && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
   if constexpr (!baseline_can_cover)
   {
@@ -782,19 +794,23 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
     //   any_small_segments && !only_small_segments (mixed): [0] tile offsets, [1] counters struct,
     //                                                       [2] large-segment ids.
     //   !any_small_segments (large-only): [0] tile offsets, [1] segment-size transform-scan temp storage.
+    // The tile offsets have `num_segments + 1` entries: one per segment that may be large plus the total number of
+    // tiles, which follows the offset of the last large segment.
     static constexpr int allocations_array_size     = only_small_segments ? 1 : (any_small_segments ? 3 : 2);
     size_t allocation_sizes[allocations_array_size] = {1}; // NOLINT(misc-const-correctness)
 
     using num_segments_val_t         = typename ::cuda::args::__traits<NumSegmentsParameterT>::element_type;
     using counters_t                 = batched_topk_counters<num_segments_val_t>;
     using segment_size_scan_offset_t = detail::choose_offset_t<num_segments_val_t>;
-    const auto num_segments_val      = params::get_param(num_segments, num_segments_val_t{0});
+    const auto num_segments_val      = _CUB::detail::params::get_param(num_segments, num_segments_val_t{0});
     using segment_size_scan_input_op_t =
-      segment_size_to_tile_count_op<SegmentSizeParameterT, large_segment_tile_offset_t>;
+      segment_size_to_tile_count_op<SegmentSizeParameterT, num_segments_val_t, large_segment_tile_offset_t>;
     static constexpr auto multi_worker_per_segment_tile_size =
       multi_worker_per_segment_policy.threads_per_block * multi_worker_per_segment_policy.items_per_thread;
-    const segment_size_scan_input_op_t segment_size_scan_input_op{segment_sizes, multi_worker_per_segment_tile_size};
-    // Transform iterator over [0, num_segments) producing the tile-count for each segment.
+    const segment_size_scan_input_op_t segment_size_scan_input_op{
+      segment_sizes, multi_worker_per_segment_tile_size, num_segments_val};
+    // Transform iterator over [0, num_segments] producing the tile-count for each segment, and zero for the index after
+    // the last segment.
     [[maybe_unused]] const auto segment_size_scan_input_it = ::cuda::transform_iterator(
       ::cuda::counting_iterator<num_segments_val_t>{num_segments_val_t{0}}, segment_size_scan_input_op);
 
@@ -805,7 +821,7 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
       // bounds num_segments_val to <= INT_MAX); (2) making the baseline tunable by populating its `epilogue` and
       // `multi_worker_per_segment_policy` sub-policies and adding matching knobs to the segmented_topk benchmarks,
       // which leave them zero-initialized today so baseline sweeps are not yet meaningful.
-      allocation_sizes[0] = num_segments_val * sizeof(large_segment_tile_offset_t);
+      allocation_sizes[0] = (static_cast<size_t>(num_segments_val) + 1) * sizeof(large_segment_tile_offset_t);
       if constexpr (any_small_segments)
       {
         allocation_sizes[1] = sizeof(counters_t);
@@ -815,17 +831,18 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
       {
         // Query the temporary storage requirement of the segment-size transform-scan.
         _CCCL_ASSERT(::cuda::std::cmp_greater_equal(+num_segments_val, 0)
-                       && ::cuda::std::cmp_less_equal(
-                         +num_segments_val, ::cuda::std::numeric_limits<segment_size_scan_offset_t>::max()),
-                     "num_segments must be non-negative and fit the segment-size scan offset type");
-        if (const auto error = CubDebug(detail::scan::dispatch(
+                       && ::cuda::std::cmp_less(+num_segments_val,
+                                                (::cuda::std::numeric_limits<segment_size_scan_offset_t>::max)()),
+                     "num_segments must be non-negative and num_segments + 1 must fit the segment-size scan offset "
+                     "type");
+        if (const auto error = CubDebug(_CUB::detail::scan::dispatch(
               nullptr,
               allocation_sizes[1],
               segment_size_scan_input_it,
               static_cast<large_segment_tile_offset_t*>(nullptr),
               ::cuda::std::plus<>{},
-              detail::InputValue<large_segment_tile_offset_t>(large_segment_tile_offset_t{0}),
-              static_cast<segment_size_scan_offset_t>(num_segments_val),
+              _CUB::detail::InputValue<large_segment_tile_offset_t>(large_segment_tile_offset_t{0}),
+              static_cast<segment_size_scan_offset_t>(num_segments_val) + segment_size_scan_offset_t{1},
               stream,
               {},
               {},
@@ -838,7 +855,7 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
 
     void* allocations[allocations_array_size] = {};
     if (const auto error =
-          CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+          CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
     {
       return error;
     }
@@ -862,7 +879,7 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
         }
       }
       _CCCL_ASSERT(::cuda::std::cmp_greater_equal(+num_segments_val, 0)
-                     && ::cuda::std::cmp_less_equal(+num_segments_val, ::cuda::std::numeric_limits<int>::max()),
+                     && ::cuda::std::cmp_less_equal(+num_segments_val, (::cuda::std::numeric_limits<int>::max)()),
                    "num_segments must be non-negative and fit a signed 32-bit grid dimension");
       const int grid_dim      = static_cast<int>(num_segments_val);
       constexpr int block_dim = worker_per_segment_policy.threads_per_block;
@@ -902,18 +919,20 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
     else
     {
       // No small segments: compute the per-segment tile offsets directly via a transform-scan over all segment sizes.
-      _CCCL_ASSERT(::cuda::std::cmp_greater_equal(+num_segments_val, 0)
-                     && ::cuda::std::cmp_less_equal(
-                       +num_segments_val, ::cuda::std::numeric_limits<segment_size_scan_offset_t>::max()),
-                   "num_segments must be non-negative and fit the segment-size scan offset type");
-      if (const auto error = CubDebug(detail::scan::dispatch(
+      // Scanning one index more than there are segments also writes the total number of tiles, like the agent's
+      // epilogue does for the queued segments.
+      _CCCL_ASSERT(
+        ::cuda::std::cmp_greater_equal(+num_segments_val, 0)
+          && ::cuda::std::cmp_less(+num_segments_val, (::cuda::std::numeric_limits<segment_size_scan_offset_t>::max)()),
+        "num_segments must be non-negative and num_segments + 1 must fit the segment-size scan offset type");
+      if (const auto error = CubDebug(_CUB::detail::scan::dispatch(
             allocations[1],
             allocation_sizes[1],
             segment_size_scan_input_it,
             static_cast<large_segment_tile_offset_t*>(allocations[0]),
             ::cuda::std::plus<>{},
-            detail::InputValue<large_segment_tile_offset_t>(large_segment_tile_offset_t{0}),
-            static_cast<segment_size_scan_offset_t>(num_segments_val),
+            _CUB::detail::InputValue<large_segment_tile_offset_t>(large_segment_tile_offset_t{0}),
+            static_cast<segment_size_scan_offset_t>(num_segments_val) + segment_size_scan_offset_t{1},
             stream,
             {},
             {},
@@ -923,11 +942,11 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
       }
     }
 
-    return CubDebug(detail::DebugSyncStream(stream));
+    return CubDebug(_CUB::detail::DebugSyncStream(stream));
   }
 }
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 // Returns true if at least one architecture this translation unit targets (the compile target list exposed as
 // `::cuda::__target_compute_capabilities()`) resolves to the `unsupported` backend for `PolicySelector` -- e.g. a
 // deterministic request while a pre-SM90 target is present in the list. Used to turn a would-be runtime
@@ -942,7 +961,7 @@ template <typename PolicySelector>
   }
   return any;
 }
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Internal entry point: the single dispatch that replaces the standalone baseline / cluster dispatches. It resolves the
 // runtime compute capability, then uses `dispatch_compute_cap` to pick, per architecture, the backend chosen by the
@@ -992,8 +1011,9 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   // Type derived from the parameter type rather than `decltype(select_directions)`: GCC 7 rejects the latter ("use of
   // 'select_directions' before deduction of 'auto'") when it feeds the `constexpr baseline_can_cover` initializer
   // below. Declaring `select_directions` with the alias keeps its (const-qualified) type single-sourced.
-  using SelectDirectionParameterT = const decltype(wrap_select_direction(::cuda::std::declval<SelectDirectionT>()));
-  SelectDirectionParameterT select_directions = wrap_select_direction(select_direction);
+  using SelectDirectionParameterT =
+    const decltype(_CUB::detail::batched_topk::wrap_select_direction(::cuda::std::declval<SelectDirectionT>()));
+  SelectDirectionParameterT select_directions = _CUB::detail::batched_topk::wrap_select_direction(select_direction);
 
   using key_t                   = it_value_t<it_value_t<KeyInputItItT>>;
   using value_t                 = it_value_t<it_value_t<ValueInputItItT>>;
@@ -1029,7 +1049,7 @@ _CCCL_HOST_API cudaError_t dispatch_select(
                 "Invalid policy selector for cub::DeviceBatchedTopK::dispatch");
 #endif // _CCCL_HAS_CONCEPTS()
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
   // Strict mode (default): fail at compile time if the request cannot be served on *any* architecture this translation
   // unit targets. Two causes reach here: a deterministic / large-segment request while a pre-SM90 target is present
@@ -1039,7 +1059,7 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   // `cudaErrorNotSupported` on unsupported devices); CUB's own tests and benchmarks do this so they can compile the
   // full configuration space across all target architectures and skip at runtime where unsupported.
   static_assert(
-    !any_target_cc_unsupported<policy_selector_t>(),
+    !_CUB::detail::batched_topk::any_target_cc_unsupported<policy_selector_t>(),
     "cub::DeviceBatchedTopK: the requested top-k configuration cannot be served on at least one architecture this "
     "translation unit targets. The deterministic / large-segment path requires the cluster backend (SM90+), which is "
     "unavailable either because a pre-SM90 architecture is targeted or because _CCCL_DISABLE_DYNAMIC_CLUSTER_LAUNCH is "
@@ -1047,7 +1067,7 @@ _CCCL_HOST_API cudaError_t dispatch_select(
     "_CCCL_DISABLE_DYNAMIC_CLUSTER_LAUNCH undefined, relax the request (non-deterministic and small enough for the "
     "baseline backend), or define CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT to defer the diagnosis to runtime "
     "(cudaErrorNotSupported).");
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
        // && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
 
   // The supported maximum segment size (2^21) is enforced at compile time at the public entry; a statically negative
@@ -1069,12 +1089,12 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   // unavailable request still fails with cudaErrorNotSupported rather than being masked into success.
   const auto empty_batch_no_launch = [&] {
     return d_temp_storage != nullptr
-        && (detail::params::get_param(num_segments, 0) == 0 || ::cuda::args::__highest_(segment_sizes) <= 0);
+        && (_CUB::detail::params::get_param(num_segments, 0) == 0 || ::cuda::args::__highest_(segment_sizes) <= 0);
   };
 
-  return detail::dispatch_compute_cap(policy_selector_t{}, cc, [&](auto policy_getter) -> cudaError_t {
+  return _CUB::detail::dispatch_compute_cap(policy_selector_t{}, cc, [&](auto policy_getter) -> cudaError_t {
     constexpr topk_policy active_policy = policy_getter();
-    detail::log_dispatch("DeviceBatchedTopK", cc, active_policy);
+    _CUB::detail::log_dispatch("DeviceBatchedTopK", cc, active_policy);
     if constexpr (active_policy.backend == topk_algorithm::baseline)
     {
       // Computed from the template parameters, not a captured function-scope constant: MSVC rejects the latter as
@@ -1086,16 +1106,19 @@ _CCCL_HOST_API cudaError_t dispatch_select(
         // A `tune`d selector forced the baseline backend for a deterministic / tie-break request it cannot serve (only
         // the SM 9.0+ cluster backend is deterministic). Mirror the arch-unsupported / oversize-baseline failure model:
         // a hard compile error by default, deferred to a runtime cudaErrorNotSupported only under the escape hatches.
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC) \
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC) \
   && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
+        // The condition must depend on `policy_getter`. `deterministic` is known as soon as `dispatch_select` is
+        // instantiated, so some compilers (e.g. nvcc 13.0) evaluate `static_assert(!deterministic)` right away,
+        // before the enclosing `if constexpr` can discard this branch.
         static_assert(
-          !deterministic,
+          active_policy.backend != topk_algorithm::baseline,
           "cub::DeviceBatchedTopK: a tuned policy selector forced the baseline backend for a deterministic "
           "/ tie-break request it cannot serve (only the SM 9.0+ cluster backend is deterministic). Drop "
           "the override, relax the determinism / tie-break requirement, or define "
           "CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT to defer the diagnosis to runtime "
           "(cudaErrorNotSupported).");
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
        // && !defined(CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT)
        // Report a positive temp-storage size so the two-phase protocol proceeds, then fail the launch explicitly.
         if (d_temp_storage == nullptr)
@@ -1111,23 +1134,20 @@ _CCCL_HOST_API cudaError_t dispatch_select(
         {
           return cudaSuccess;
         }
-        return launch_baseline_arm<policy_selector_t,
-                                   decltype(policy_getter),
-                                   LargeSegmentTileOffsetT,
-                                   Determinism,
-                                   TieBreak>(
-          d_temp_storage,
-          temp_storage_bytes,
-          d_key_segments_it,
-          d_key_segments_out_it,
-          d_value_segments_it,
-          d_value_segments_out_it,
-          segment_sizes,
-          k,
-          select_directions,
-          num_segments,
-          stream,
-          launcher_factory);
+        return _CUB::detail::batched_topk::
+          launch_baseline_arm<policy_selector_t, decltype(policy_getter), LargeSegmentTileOffsetT, Determinism, TieBreak>(
+            d_temp_storage,
+            temp_storage_bytes,
+            d_key_segments_it,
+            d_key_segments_out_it,
+            d_value_segments_it,
+            d_value_segments_out_it,
+            segment_sizes,
+            k,
+            select_directions,
+            num_segments,
+            stream,
+            launcher_factory);
       }
     }
     else if constexpr (active_policy.backend == topk_algorithm::cluster)
@@ -1147,11 +1167,12 @@ _CCCL_HOST_API cudaError_t dispatch_select(
       // `UserProvidedTuning`: false for the automatic selector, which returns `cluster` solely for a
       // `cluster_capable(cc)` and so needs no runtime re-check; a `tune`d override is a different type and keeps it.
       // Inlined as a type trait rather than a function-scope constexpr, which MSVC rejects inside this lambda.
-      return launch_cluster_arm<policy_selector_t,
-                                LargeSegmentTileOffsetT,
-                                Determinism,
-                                TieBreak,
-                                !::cuda::std::is_same_v<policy_selector_t, default_policy_selector_t>>(
+      return _CUB::detail::batched_topk::launch_cluster_arm<
+        policy_selector_t,
+        LargeSegmentTileOffsetT,
+        Determinism,
+        TieBreak,
+        !::cuda::std::is_same_v<policy_selector_t, default_policy_selector_t>>(
         policy_getter,
         d_temp_storage,
         temp_storage_bytes,
@@ -1229,16 +1250,18 @@ _CCCL_HOST_API cudaError_t dispatch(
   // parameters and their types take part in a kernel's identity. Types are derived through declval rather than from
   // the variables so they can feed the constant initializers below (GCC 7, see the select-direction note in
   // `dispatch_select`).
-  using SegmentSizeParameterT = decltype(detail::params::normalize_param(::cuda::std::declval<SegmentSizeArgT>()));
-  using KParameterT           = decltype(detail::params::normalize_param(::cuda::std::declval<KArgT>()));
-  using NumSegmentsParameterT = decltype(detail::params::normalize_param(::cuda::std::declval<NumSegmentsArgT>()));
+  using SegmentSizeParameterT =
+    decltype(_CUB::detail::params::normalize_param(::cuda::std::declval<SegmentSizeArgT>()));
+  using KParameterT = decltype(_CUB::detail::params::normalize_param(::cuda::std::declval<KArgT>()));
+  using NumSegmentsParameterT =
+    decltype(_CUB::detail::params::normalize_param(::cuda::std::declval<NumSegmentsArgT>()));
   using TotalNumItemsGuaranteeT =
-    decltype(detail::params::normalize_param(::cuda::std::declval<TotalNumItemsGuaranteeArgT>()));
-  const SegmentSizeParameterT segment_sizes = detail::params::normalize_param(segment_sizes_arg);
-  const KParameterT k                       = detail::params::normalize_param(k_arg);
-  const NumSegmentsParameterT num_segments  = detail::params::normalize_param(num_segments_arg);
+    decltype(_CUB::detail::params::normalize_param(::cuda::std::declval<TotalNumItemsGuaranteeArgT>()));
+  const SegmentSizeParameterT segment_sizes = _CUB::detail::params::normalize_param(segment_sizes_arg);
+  const KParameterT k                       = _CUB::detail::params::normalize_param(k_arg);
+  const NumSegmentsParameterT num_segments  = _CUB::detail::params::normalize_param(num_segments_arg);
   const TotalNumItemsGuaranteeT total_num_items_guarantee =
-    detail::params::normalize_param(total_num_items_guarantee_arg);
+    _CUB::detail::params::normalize_param(total_num_items_guarantee_arg);
 
   // Both selection arms and the sort grid resolve `num_segments` on the host.
   static_assert(::cuda::args::__traits<NumSegmentsParameterT>::is_single_value
@@ -1246,15 +1269,16 @@ _CCCL_HOST_API cudaError_t dispatch(
                 "cub::DeviceBatchedTopK requires a host-known uniform number of segments (constant, immediate, or a "
                 "plain integral value).");
 
-  constexpr ::cuda::std::int64_t static_max_out = max_output_bound(
+  constexpr ::cuda::std::int64_t static_max_out = _CUB::detail::batched_topk::max_output_bound(
     ::cuda::args::__traits<KParameterT>::highest, ::cuda::args::__traits<SegmentSizeParameterT>::highest);
 
   // Both the selection and sort grids use one x-dimension entry per segment.
-  using num_segments_value_t                    = typename ::cuda::args::__traits<NumSegmentsParameterT>::element_type;
-  const num_segments_value_t num_segments_value = detail::params::get_param(num_segments, num_segments_value_t{0});
+  using num_segments_value_t = typename ::cuda::args::__traits<NumSegmentsParameterT>::element_type;
+  const num_segments_value_t num_segments_value =
+    _CUB::detail::params::get_param(num_segments, num_segments_value_t{0});
   // Unary `+` integer-promotes the count to a standard integer type so the sign-safe `cmp_*` comparators accept it:
   // they are constrained to `__cccl_is_integer_v`, which excludes the character count types the public API permits.
-  if (::cuda::std::cmp_greater(+num_segments_value, ::cuda::std::numeric_limits<int>::max()))
+  if (::cuda::std::cmp_greater(+num_segments_value, (::cuda::std::numeric_limits<int>::max)()))
   {
     return cudaErrorInvalidValue;
   }
@@ -1270,7 +1294,7 @@ _CCCL_HOST_API cudaError_t dispatch(
   if constexpr (OutputOrdering == ::cuda::execution::output_ordering::__output_ordering_t::__unsorted
                 || static_max_out <= 1)
   {
-    return dispatch_select<Determinism, TieBreak>(
+    return _CUB::detail::batched_topk::dispatch_select<Determinism, TieBreak>(
       d_temp_storage,
       temp_storage_bytes,
       d_key_segments_it,
@@ -1293,7 +1317,7 @@ _CCCL_HOST_API cudaError_t dispatch(
     constexpr bool is_keys_only   = ::cuda::std::is_same_v<value_t, NullType>;
     constexpr bool sort_can_cover = sort_can_cover_v<key_t, value_t, static_max_out>;
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
     static_assert(
       sort_can_cover,
       "cub::DeviceBatchedTopK: sorted output cannot cover the statically-known maximum output size within the "
@@ -1312,8 +1336,8 @@ _CCCL_HOST_API cudaError_t dispatch(
     }
     else
     {
-      const ::cuda::std::int64_t max_out =
-        max_output_bound(::cuda::args::__highest_(k), ::cuda::args::__highest_(segment_sizes));
+      const ::cuda::std::int64_t max_out = _CUB::detail::batched_topk::max_output_bound(
+        ::cuda::args::__highest_(k), ::cuda::args::__highest_(segment_sizes));
 
       const bool has_sort_work = ::cuda::std::cmp_greater(+num_segments_value, 0) && max_out > 0;
 
@@ -1322,14 +1346,14 @@ _CCCL_HOST_API cudaError_t dispatch(
       {
         const size_t num_segments_size = static_cast<size_t>(num_segments_value);
         const size_t max_out_size      = static_cast<size_t>(max_out);
-        if (num_segments_size > ::cuda::std::numeric_limits<size_t>::max() / max_out_size)
+        if (num_segments_size > (::cuda::std::numeric_limits<size_t>::max)() / max_out_size)
         {
           return cudaErrorInvalidValue;
         }
 
         scratch_elements = num_segments_size * max_out_size;
-        if (scratch_elements > ::cuda::std::numeric_limits<size_t>::max() / sizeof(key_t)
-            || (!is_keys_only && scratch_elements > ::cuda::std::numeric_limits<size_t>::max() / sizeof(value_t)))
+        if (scratch_elements > (::cuda::std::numeric_limits<size_t>::max)() / sizeof(key_t)
+            || (!is_keys_only && scratch_elements > (::cuda::std::numeric_limits<size_t>::max)() / sizeof(value_t)))
         {
           return cudaErrorInvalidValue;
         }
@@ -1348,7 +1372,7 @@ _CCCL_HOST_API cudaError_t dispatch(
         ::cuda::make_strided_iterator(::cuda::make_counting_iterator(static_cast<value_t*>(nullptr)), max_out);
 
       size_t selection_storage_bytes = 0;
-      if (const auto error = dispatch_select<Determinism, TieBreak>(
+      if (const auto error = _CUB::detail::batched_topk::dispatch_select<Determinism, TieBreak>(
             nullptr,
             selection_storage_bytes,
             d_key_segments_it,
@@ -1384,7 +1408,7 @@ _CCCL_HOST_API cudaError_t dispatch(
       const auto scratch_value_segments_out_it =
         ::cuda::make_strided_iterator(::cuda::make_counting_iterator(value_scratch.get()), max_out);
 
-      if (const auto error = dispatch_select<Determinism, TieBreak>(
+      if (const auto error = _CUB::detail::batched_topk::dispatch_select<Determinism, TieBreak>(
             selection_storage.get(),
             selection_storage_bytes,
             d_key_segments_it,
@@ -1410,7 +1434,7 @@ _CCCL_HOST_API cudaError_t dispatch(
 
       constexpr sort_policy sort = find_smallest_sort_policy<key_t, value_t, static_max_out>::policy;
       _CCCL_ASSERT(::cuda::std::cmp_greater(+num_segments_value, 0)
-                     && ::cuda::std::cmp_less_equal(+num_segments_value, ::cuda::std::numeric_limits<int>::max()),
+                     && ::cuda::std::cmp_less_equal(+num_segments_value, (::cuda::std::numeric_limits<int>::max)()),
                    "num_segments must be positive and fit a signed 32-bit grid dimension");
       const int grid_dim = static_cast<int>(num_segments_value);
       if (const auto error = CubDebug(
@@ -1424,7 +1448,8 @@ _CCCL_HOST_API cudaError_t dispatch(
                       ValueOutputItItT,
                       SegmentSizeParameterT,
                       KParameterT,
-                      const decltype(wrap_select_direction(::cuda::std::declval<SelectDirectionT>())),
+                      const decltype(_CUB::detail::batched_topk::wrap_select_direction(
+                        ::cuda::std::declval<SelectDirectionT>())),
                       NumSegmentsParameterT>,
                     key_scratch.get(),
                     value_scratch.get(),
@@ -1432,14 +1457,14 @@ _CCCL_HOST_API cudaError_t dispatch(
                     d_value_segments_out_it,
                     segment_sizes,
                     k,
-                    wrap_select_direction(select_direction),
+                    _CUB::detail::batched_topk::wrap_select_direction(select_direction),
                     num_segments,
                     max_out)))
       {
         return error;
       }
 
-      return CubDebug(detail::DebugSyncStream(stream));
+      return CubDebug(_CUB::detail::DebugSyncStream(stream));
     }
   }
 }
