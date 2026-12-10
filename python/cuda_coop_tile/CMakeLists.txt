@@ -5,8 +5,8 @@
 cmake_minimum_required(VERSION 3.21...3.31 FATAL_ERROR)
 project(cuda_coop_tile_python LANGUAGES NONE)
 
-# Source archives carry native library sources and CCCL headers, but never the
-# separately supplied preview SDK. Creating an archive needs no native tools.
+# Source archives carry the provider sources, its bundled SDK and CCCL headers.
+# Creating an archive needs no native tools.
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_tile")
   set(_tile_source "${CMAKE_CURRENT_SOURCE_DIR}/_tile")
   set(CCCL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/_cccl")
@@ -32,7 +32,7 @@ if (SKBUILD_STATE MATCHES "^(sdist|wheel)$")
   )
   set(_git_excludes ${_archive_excludes})
   list(TRANSFORM _git_excludes PREPEND "--exclude=")
-  # Reject SDK artifacts on sight, even if the archive would filter them.
+  # Check SDK paths even when the archive would filter their names.
   list(REMOVE_ITEM _archive_excludes ${_cuda_coop_tile_sdk_files})
   set(_source_root "${CCCL_SOURCE_DIR}")
   if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/_tile")

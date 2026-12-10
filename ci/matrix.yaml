@@ -94,8 +94,7 @@ workflows:
     - {jobs: ['test_headers'],              project: 'python', py_version: '3.15',      ctk: '13.X', cxx: ['gcc13', 'msvc2022']}
 
   pull_request:
-    # Tile consumer checks use public CUDA 13.5; native provider builds require
-    # a separately supplied SDK and are not scheduled by this public matrix.
+    # Tile consumer checks use the public CUDA 13.5 toolkit.
     - {jobs: ['test_py_coop_tile_host'], project: 'cuda_coop_tile', ctk: '13.5', py_version: ['3.11', '3.15'], cxx: 'gcc13'}
     - {jobs: ['test_py_coop_tile_frontend'], project: 'cuda_coop_tile', ctk: '13.5', py_version: '3.12', cxx: 'gcc13'}
     # Old CTK: Oldest/newest supported host compilers:
@@ -899,7 +898,6 @@ jobs:
   test_py_coop_cutlass_smoke: { name: "Test cuda.coop.cutlass smoke", gpu: true, needs: 'build_py_coop_cutlass_wheel', invoke: { prefix: 'test', args: '-stage runtime -suite smoke'} }
   test_py_coop_cutlass_full:  { name: "Test cuda.coop.cutlass full",  gpu: true, needs: 'build_py_coop_cutlass_wheel', invoke: { prefix: 'test', args: '-stage runtime'} }
 
-  # Tile source checks do not require the separately supplied provider SDK.
   test_py_coop_tile_host: { name: "Test cuda.coop.tile (host)", gpu: false, invoke: { prefix: 'test', args: '-stage host'} }
   test_py_coop_tile_frontend: { name: "Compile Tile C++ declarations", gpu: false, invoke: { prefix: 'test', args: '-stage frontend'} }
 

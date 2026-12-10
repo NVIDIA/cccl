@@ -4,16 +4,16 @@
 
 set(_tilelib_dir "${CMAKE_CURRENT_SOURCE_DIR}/tilelib")
 set(_sdk_include "${CUDA_COOP_TILE_SDK_ROOT}/include")
-add_library(
-  cuda_coop_tile_bytecode
-  OBJECT
-  "${CUDA_COOP_TILE_SDK_ROOT}/src/TileIRBytecodeBuilder.c"
-)
+add_library(cuda_coop_tile_bytecode OBJECT "${_tile_bytecode_source}")
 set_target_properties(
   cuda_coop_tile_bytecode
   PROPERTIES
     C_STANDARD 11
     C_STANDARD_REQUIRED YES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED YES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES
     POSITION_INDEPENDENT_CODE YES
     C_VISIBILITY_PRESET hidden
 )
@@ -214,6 +214,18 @@ if (NOT Thrust_ENABLE_INSTALL_RULES)
     PATTERN "*.inl"
   )
 endif()
+if (SKBUILD_METADATA_DIR)
+  set(_tile_sdk_license_dir "${SKBUILD_METADATA_DIR}/licenses/tile-provider")
+else()
+  set(_tile_sdk_license_dir "${CMAKE_INSTALL_DATADIR}/licenses/cuda-coop-tile")
+endif()
+install(
+  FILES
+    "${CUDA_COOP_TILE_SDK_ROOT}/LICENSES/Apache-2.0.txt"
+    "${CUDA_COOP_TILE_SDK_ROOT}/LICENSES/NVIDIA.txt"
+  DESTINATION "${_tile_sdk_license_dir}"
+  ${_tile_sdk_optional_notices}
+)
 if (NOT SKBUILD)
   foreach (
     _license

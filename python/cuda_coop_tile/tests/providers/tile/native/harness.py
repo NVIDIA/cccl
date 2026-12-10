@@ -26,6 +26,14 @@ PROVIDER_SOURCE_SUFFIXES = frozenset(
 PACKAGE_CMAKE = SOURCE_ROOT / "CMakeLists.txt"
 
 
+def _sdk_include() -> Path:
+    configured = os.environ.get("CUDA_COOP_TILE_SDK_ROOT")
+    root = Path(configured) if configured else NATIVE_ROOT / "_vendor"
+    header = root / "include/tile_ir/linkage_provider/LinkageProviderAPI.h"
+    assert header.is_file(), f"missing Tile provider SDK header: {header}"
+    return root / "include"
+
+
 def _provider_source_paths():
     paths = tuple(
         sorted(

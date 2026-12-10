@@ -9,11 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from .test_implementation_runtime import (
-    NATIVE_ROOT,
-    _sdk_include,
-    _toolkit_nvrtc,
-)
+from .harness import NATIVE_ROOT, _sdk_include
+from .test_implementation_runtime import _toolkit_nvrtc
 
 
 def test_installed_provider_owns_headers_below_unrelated_checkout(tmp_path):

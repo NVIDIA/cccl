@@ -70,6 +70,16 @@ function(cuda_coop_tile_check_payload allowed_root)
     file(RELATIVE_PATH relative "${allowed_root}" "${path}")
     list(APPEND pending "${real_root}/${relative}")
   endforeach()
+  file(REAL_PATH "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." cpp_dir)
+  set(bundled_sdk "${cpp_dir}/tilelib/_vendor")
+  set(
+    bundled_sources
+    include/tile_ir/linkage_provider/LinkageProviderAPI.h
+    include/tile_ir/linkage_provider/TileIRBytecodeBuilder.h
+    include/linkage_providers/TileLinkageProvider.h
+    include/linkage_providers/ImplCatalogBuilder.h
+    src/TileIRBytecodeBuilder.cpp
+  )
   set(seen_link_dirs)
   while(pending)
     list(POP_BACK pending path)
@@ -81,12 +91,29 @@ function(cuda_coop_tile_check_payload allowed_root)
         "Cannot package input outside the source tree or with missing symlink target: ${path} -> ${target}"
       )
     endif()
+    get_filename_component(lexical_path "${path}" ABSOLUTE)
     get_filename_component(name "${path}" NAME)
     if (name MATCHES "^(${_sdk_pattern})$")
-      message(FATAL_ERROR "Cannot package preview SDK input: ${path}")
+      file(RELATIVE_PATH sdk_path "${bundled_sdk}" "${lexical_path}")
+      if (
+        NOT sdk_path IN_LIST bundled_sources
+        OR NOT target STREQUAL lexical_path
+        OR IS_DIRECTORY "${path}"
+      )
+        message(FATAL_ERROR "Cannot package preview SDK input: ${path}")
+      endif()
     endif()
-    get_filename_component(lexical_path "${path}" ABSOLUTE)
     if (IS_SYMLINK "${path}" OR NOT target STREQUAL lexical_path)
+      # Following a link into the SDK (or one of its parent directories)
+      # would package its sources under another name.
+      cmake_path(IS_PREFIX bundled_sdk "${target}" NORMALIZE in_sdk)
+      cmake_path(IS_PREFIX target "${bundled_sdk}" NORMALIZE encloses_sdk)
+      if (in_sdk OR encloses_sdk)
+        message(
+          FATAL_ERROR
+          "Cannot package preview SDK input through a symlink: ${path}"
+        )
+      endif()
       if (
         NOT SKBUILD_STATE STREQUAL "editable"
         AND EXISTS "${CCCL_SOURCE_DIR}/.git"

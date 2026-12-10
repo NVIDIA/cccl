@@ -10,21 +10,11 @@ from pathlib import Path
 import pytest
 
 from ....support.paths import PACKAGE_ROOT
-
-NATIVE_ROOT = PACKAGE_ROOT.parents[1] / "tile/cpp/tilelib"
+from .harness import NATIVE_ROOT, _sdk_include
 
 CPP_TEST = (
     PACKAGE_ROOT.parents[1] / "tile/cpp/test/support/implementation_runtime.cpp"
 )
-
-
-def _sdk_include() -> Path:
-    raw_root = os.environ.get("CUDA_COOP_TILE_SDK_ROOT")
-    if not raw_root:
-        pytest.skip("host conformance test requires CUDA_COOP_TILE_SDK_ROOT")
-    include = Path(raw_root) / "include"
-    assert (include / "tile_ir/linkage_provider/LinkageProviderAPI.h").is_file()
-    return include
 
 
 def _toolkit_nvrtc() -> tuple[Path, Path]:

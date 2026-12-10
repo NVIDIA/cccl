@@ -430,16 +430,24 @@ Changing a declaration or adding a primitive
    references and guides. Document only what is implemented in both Python
    and C++.
 
+.. _tile-development-build:
+
 Building and installing
 -----------------------
 
 The native CMake entry point is ``tile/``. It builds the provider and
 packages its declarations and implementation into
 ``cuda_coop_tile.tilelib``. :ref:`Configuration <tile-configuration-cmake>`
-describes the variables of the build. The SDK's headers and sources stay
-outside the source tree and the installed files, and the build compiles the
-SDK's support code into the provider. A missing build input fails
-configuration. The declaration build emits TileIR bytecode version 13.5.
+describes the variables of the build. The declaration build emits TileIR
+bytecode version 13.5.
+
+CCCL builds the provider with the CUDA 13.5 sources in
+``tile/cpp/tilelib/_vendor``. This is an unsupported prerelease. The
+linkage provider API, its binary interface (ABI), and the bytecode format
+can change until they stabilize. CCCL maintains its copy as the compiler
+changes. The compiler ABI header and bytecode builder
+retain their NVIDIA proprietary notices. The two C++ adapter headers use
+Apache-2.0. Both notices are in the bundled directory's ``LICENSES/``.
 
 The :doc:`C++ installation guide </tile/cpp/installation>` gives the
 standalone build and install commands. The :doc:`Python installation guide

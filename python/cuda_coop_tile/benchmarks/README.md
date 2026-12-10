@@ -6,10 +6,8 @@ its full load/compute/store sequence. Results are checked against an independent
 int64 reference, including an int32 range check, before timing.
 
 Use `cuda-coop-tile` with the matching `cuda-tile` and `cuda-tile-preview`
-1.8.0 packages and CUDA 13.5. Building the provider requires the separately
-supplied SDK described in the
+1.8.0 packages, CUDA 13.5, and PyTorch. For a source build, follow the
 [installation guide](../../../docs/tile/python/installation.rst).
-The benchmark also imports PyTorch.
 
 From the repository root:
 
