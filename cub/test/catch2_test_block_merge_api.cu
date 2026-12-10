@@ -29,11 +29,11 @@ _CCCL_KERNEL_ATTRIBUTES void merge_sorted_runs(const int* input, int* output)
   {
     keys[512] = 0; // Initialize the extra readable slot after the live keys.
   }
-  __syncthreads();
+  ::__syncthreads();
 
   int items[4];
   Merge(storage).Merge(keys, offsets, 16, items, cuda::std::less<>{});
-  __syncthreads(); // Before reusing shared storage.
+  ::__syncthreads(); // Before reusing shared storage.
 
   // Thread t owns merged ranks [t * 4, (t + 1) * 4).
   for (int i = 0; i < 4; ++i)

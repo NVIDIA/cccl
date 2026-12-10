@@ -101,7 +101,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
     {
       data.keys[i] = i < count ? input[block * count + i] : T{};
     }
-    __syncthreads();
+    ::__syncthreads();
     T items[Geometry::items];
     const T* merged = nullptr;
     auto merge      = private_storage ? merge_t{} : merge_t{temporary};
@@ -121,7 +121,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
       output[(block * reuse_count + repeat) * count + rank] =
         shared_output ? (rank < data.offsets[runs] ? merged[rank] : T{}) : items[i];
     }
-    __syncthreads();
+    ::__syncthreads();
   }
 }
 
@@ -524,7 +524,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
   {
     keys[640] = 0;
   }
-  __syncthreads();
+  ::__syncthreads();
   backend merge(storage, threadIdx.x);
   if (shared_output)
   {

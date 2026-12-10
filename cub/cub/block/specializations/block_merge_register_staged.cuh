@@ -187,7 +187,7 @@ public:
       {
         return;
       }
-      __syncthreads(); // Finish all reads before overwriting the shared input.
+      ::__syncthreads(); // Finish all reads before overwriting the shared input.
       if (paired)
       {
         MergePolicy::store(keys, pair_window, staged);
@@ -196,7 +196,7 @@ public:
       {
         MergePolicy::store(keys, thread_window, out);
       }
-      __syncthreads(); // Publish this round before the next one reads it.
+      ::__syncthreads(); // Publish this round before the next one reads it.
     }
   }
 
@@ -206,9 +206,9 @@ public:
   {
     key_t out[items_per_thread];
     merge(keys, offsets, runs, out, compare_op);
-    __syncthreads();
+    ::__syncthreads();
     MergePolicy::store(keys, layout_t::thread_window(linear_tid, offsets[runs]), out);
-    __syncthreads();
+    ::__syncthreads();
     return keys;
   }
 };

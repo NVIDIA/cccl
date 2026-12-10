@@ -146,7 +146,7 @@ public:
         merge_thread(input, output, offsets, runs, span, window, compare_op);
       }
       // All reads from input and writes to output finish before exchanging them.
-      __syncthreads();
+      ::__syncthreads();
       ::cuda::std::swap(input, output);
     }
     return input;
