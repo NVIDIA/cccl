@@ -36,18 +36,15 @@ constexpr int kBlockThreads = CUDA_COOP_TILE_BLOCK_THREADS;
 #endif
 constexpr int kItemsPerThread = CUDA_COOP_TILE_ITEMS_PER_THREAD;
 using KeyT = %KEY_T%;
-using BlockTopKT = cub::detail::block_topk<
-    KeyT,
-    kBlockThreads,
-    kItemsPerThread,
-    cub::NullType>;
+using TopKT = %TOPK_TYPE%;
+%COMPARE_OP%
 struct ScratchStorage {
-    typename BlockTopKT::TempStorage temp_storage;
+    typename TopKT::TempStorage temp_storage;
 };
 static_assert(sizeof(ScratchStorage) <= %ADVERTISED_SCRATCH_BYTES%,
-              "[LP-SCRATCH-001] advertised BlockTopK scratch is too small");
+              "[LP-SCRATCH-001] advertised TopK scratch is too small");
 static_assert(alignof(ScratchStorage) <= %ADVERTISED_SCRATCH_ALIGNMENT%,
-              "[LP-SCRATCH-001] advertised BlockTopK alignment is too small");
+              "[LP-SCRATCH-001] advertised TopK alignment is too small");
 } // namespace
 
 extern "C" __device__ void %ENTRY_NAME%(
@@ -82,7 +79,7 @@ extern "C" __device__ void %ENTRY_NAME%(
     for (int i = 0; i < kItemsPerThread; ++i) {
         output_rmem[i] = thread_keys[i];
     }
-    __syncthreads();
+    %FINAL_SYNC%
 }
 )CUDA";
 
@@ -100,18 +97,15 @@ constexpr int kBlockThreads = CUDA_COOP_TILE_BLOCK_THREADS;
 constexpr int kItemsPerThread = CUDA_COOP_TILE_ITEMS_PER_THREAD;
 using KeyT = %KEY_T%;
 using ValueT = %VALUE_T%;
-using BlockTopKT = cub::detail::block_topk<
-    KeyT,
-    kBlockThreads,
-    kItemsPerThread,
-    ValueT>;
+using TopKT = %TOPK_TYPE%;
+%COMPARE_OP%
 struct ScratchStorage {
-    typename BlockTopKT::TempStorage temp_storage;
+    typename TopKT::TempStorage temp_storage;
 };
 static_assert(sizeof(ScratchStorage) <= %ADVERTISED_SCRATCH_BYTES%,
-              "[LP-SCRATCH-001] advertised BlockTopK scratch is too small");
+              "[LP-SCRATCH-001] advertised TopK scratch is too small");
 static_assert(alignof(ScratchStorage) <= %ADVERTISED_SCRATCH_ALIGNMENT%,
-              "[LP-SCRATCH-001] advertised BlockTopK alignment is too small");
+              "[LP-SCRATCH-001] advertised TopK alignment is too small");
 } // namespace
 
 extern "C" __device__ void %ENTRY_NAME%(
@@ -151,7 +145,7 @@ extern "C" __device__ void %ENTRY_NAME%(
         output_keys_rmem[i] = thread_keys[i];
         output_vals_rmem[i] = thread_vals[i];
     }
-    __syncthreads();
+    %FINAL_SYNC%
 }
 )CUDA";
 } // namespace
@@ -207,18 +201,44 @@ bool emit_topk_source(
 
   const std::string num_valid_check =
     spec->full_tile ? "runtime_num_valid != %MAX_ITEMS%" : "runtime_num_valid < 0 || runtime_num_valid > %MAX_ITEMS%";
-  const std::string method = std::string(spec->descending ? "max" : "min") + (spec->pairs ? "_pairs" : "_keys");
-  std::string topk_call =
-    "        BlockTopKT(scratch.temp_storage).template " + method + "<" + (spec->full_tile ? "true" : "false") + ">(";
-  if (spec->pairs)
+  const bool warp_sort        = request.topology().use_warp_sort;
+  const std::string payload   = spec->pairs ? "ValueT" : "cub::NullType";
+  const std::string arguments = spec->pairs ? "thread_keys, thread_vals, " : "thread_keys, ";
+  std::string topk_type;
+  std::string topk_call;
+  std::string compare_op;
+  if (warp_sort)
   {
-    topk_call += "thread_keys, thread_vals, ";
+    topk_type = "cub::detail::WarpBitonicTopK<KeyT, kBlockThreads, kBlockThreads, " + payload + ">";
+    // Match block_topk's radix order including floating-point signed zeros.
+    // Compare only the selected bits, keeping each original key and payload.
+    compare_op = R"CUDA(
+struct CompareOp {
+    int begin_bit;
+    int width;
+    __device__ auto project(KeyT key) const {
+        using Radix = cub::BaseDigitExtractor<KeyT>;
+        using Bits = typename Radix::UnsignedBits;
+        const Bits bits = Radix::TraitsT::TwiddleIn(cuda::std::bit_cast<Bits>(key));
+        return cuda::bitfield_extract(Radix::ProcessFloatMinusZero(bits), begin_bit, width);
+    }
+    __device__ bool operator()(KeyT lhs, KeyT rhs) const {
+        return project(lhs) %ORDER% project(rhs);
+    }
+};
+)CUDA";
+    compare_op = replace_all(std::move(compare_op), "%ORDER%", spec->descending ? ">" : "<");
+    topk_call  = "        TopKT(scratch.temp_storage).TopK(" + arguments
+               + "CompareOp{runtime_begin_bit, runtime_end_bit - runtime_begin_bit}, selected_items"
+               + (spec->full_tile ? ");" : ", runtime_num_valid);");
   }
   else
   {
-    topk_call += "thread_keys, ";
+    topk_type                = "cub::detail::block_topk<KeyT, kBlockThreads, kItemsPerThread, " + payload + ">";
+    const std::string method = std::string(spec->descending ? "max" : "min") + (spec->pairs ? "_pairs" : "_keys");
+    topk_call = "        TopKT(scratch.temp_storage).template " + method + (spec->full_tile ? "<true>(" : "<false>(")
+              + arguments + "selected_items, runtime_num_valid, runtime_begin_bit, runtime_end_bit);";
   }
-  topk_call += "selected_items, runtime_num_valid, runtime_begin_bit, runtime_end_bit);\n";
 
   const std::vector<std::string> includes = {
     key_extra_include,
@@ -229,12 +249,15 @@ bool emit_topk_source(
   result                        = replace_all(std::move(result), "%INCLUDES%", build_include_block(includes));
   result                        = replace_all(std::move(result), "%KEY_T%", key_cpp_type);
   result                        = replace_all(std::move(result), "%VALUE_T%", value_cpp_type);
+  result                        = replace_all(std::move(result), "%TOPK_TYPE%", topk_type);
   result                        = replace_all(std::move(result), "%TOPK_CALL%", topk_call);
-  result                        = replace_all(std::move(result), "%NUM_VALID_CHECK%", num_valid_check);
-  result                        = replace_all(std::move(result), "%MAX_ITEMS%", std::to_string(max_items));
-  result                        = replace_all(std::move(result), "%KEY_BITS%", std::to_string(key_bits));
-  result                        = replace_all(std::move(result), "%ENTRY_NAME%", entry_name);
-  *source                       = std::move(result);
+  result                        = replace_all(std::move(result), "%COMPARE_OP%", compare_op);
+  result  = replace_all(std::move(result), "%FINAL_SYNC%", warp_sort ? "__syncwarp();" : "__syncthreads();");
+  result  = replace_all(std::move(result), "%NUM_VALID_CHECK%", num_valid_check);
+  result  = replace_all(std::move(result), "%MAX_ITEMS%", std::to_string(max_items));
+  result  = replace_all(std::move(result), "%KEY_BITS%", std::to_string(key_bits));
+  result  = replace_all(std::move(result), "%ENTRY_NAME%", entry_name);
+  *source = std::move(result);
   return true;
 }
 } // namespace cuda::coop::tile::detail::provider

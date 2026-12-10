@@ -2116,7 +2116,8 @@ MetadataResult materialize_call_request(
   const FamilyDescriptor& entry,
   const LogicalRequest& demand,
   int64_t auto_block_threads_override,
-  CallMetadata* out)
+  CallMetadata* out,
+  bool warp_sort_available = false)
 {
   if (!out)
   {
@@ -2135,9 +2136,11 @@ MetadataResult materialize_call_request(
     {
       threads = 32;
     }
-    // A logical 32-element merge sort has a warp-scoped realization even in
-    // kernels whose surrounding CTA contains more than one warp.
-    if (std::holds_alternative<MergeSortSpec>(demand.primitive()) && demand.extent() == 32)
+    // A 32-element comparison sort or warp bitonic TopK can use one
+    // participating warp even inside a larger physical CTA.
+    if (demand.extent() == 32
+        && (std::holds_alternative<MergeSortSpec>(demand.primitive())
+            || (warp_sort_available && std::holds_alternative<TopKSpec>(demand.primitive()))))
     {
       threads = 32;
     }
@@ -2154,7 +2157,7 @@ MetadataResult materialize_call_request(
       threads = 32;
     }
   }
-  const auto selected = select_implementation(demand, threads, &out->request);
+  const auto selected = select_implementation(demand, threads, &out->request, warp_sort_available);
   if (!selected.is_supported())
   {
     return selected;
@@ -2215,9 +2218,11 @@ MetadataResult materialize_call_request(
   const FamilyDescriptor& entry,
   const LogicalRequest& demand,
   int64_t candidate_threads,
-  CallMetadata* out)
+  CallMetadata* out,
+  bool warp_sort_available)
 {
-  return materialize_call_request(DiscoveryCallView{callsite, context}, entry, demand, candidate_threads, out);
+  return materialize_call_request(
+    DiscoveryCallView{callsite, context}, entry, demand, candidate_threads, out, warp_sort_available);
 }
 
 MetadataResult parse_call_metadata(
@@ -2259,8 +2264,12 @@ MetadataResult parse_call_metadata(
          : resolved;
 }
 
-MetadataResult
-parse_call_metadata(const TileIRResolvedCall& call, const FamilyDescriptor& entry, size_t call_index, CallMetadata* out)
+MetadataResult parse_call_metadata(
+  const TileIRResolvedCall& call,
+  const FamilyDescriptor& entry,
+  size_t call_index,
+  CallMetadata* out,
+  bool warp_sort_available)
 {
   static_cast<void>(call_index);
   if (!out)
@@ -2276,7 +2285,9 @@ parse_call_metadata(const TileIRResolvedCall& call, const FamilyDescriptor& entr
   }
   std::optional<LogicalRequest> demand;
   const auto bound = bind_call_request_impl(ResolvedCallView{call}, entry, target, &demand);
-  return bound.is_supported() ? materialize_call_request(ResolvedCallView{call}, entry, *demand, 0, out) : bound;
+  return bound.is_supported()
+         ? materialize_call_request(ResolvedCallView{call}, entry, *demand, 0, out, warp_sort_available)
+         : bound;
 }
 
 namespace

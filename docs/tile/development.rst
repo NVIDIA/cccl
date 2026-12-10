@@ -196,6 +196,16 @@ probes and artifact caches, and its consumers can only read its fields.
 Family code owns the supported dtypes, algorithms and topology restrictions.
 The generated declaration schema owns the ABI structure.
 
+For a 32-element TopK, the provider can use CUB's ``WarpBitonicTopK``.
+Its comparator extracts the requested radix bits after CUB's key
+transformation. For a one-warp comparison sort, ``WarpShuffleSort`` takes
+one, two or four blocked keys per worker. ``WarpBitonicSort`` takes one
+key-value pair per worker, where the blocked and striped layouts coincide.
+The provider checks each optional header in the selected CCCL headers.
+When a header is absent, the corresponding operation uses its previous
+block or warp implementation. The selected algorithm enters the artifact
+identity, and the resource query measures its temporary storage.
+
 Instantiation binds the compiler's resolved call again and checks the
 implementation identity, the target, the execution scope and the final
 worker constraints. If another compiler calls ``filter_and_rank``, that

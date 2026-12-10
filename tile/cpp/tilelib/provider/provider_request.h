@@ -21,6 +21,9 @@ namespace cuda::coop::tile::detail::provider
 
 // Select one candidate without modifying the demand. Per-thread extents derive
 // from workers; Exchange preserves its semantic permutation width.
-[[nodiscard]] MetadataResult
-select_implementation(const LogicalRequest& demand, int64_t execution_threads, std::optional<ImplementationSpec>* out);
+[[nodiscard]] MetadataResult select_implementation(
+  const LogicalRequest& demand,
+  int64_t execution_threads,
+  std::optional<ImplementationSpec>* out,
+  bool warp_sort_available = false);
 } // namespace cuda::coop::tile::detail::provider

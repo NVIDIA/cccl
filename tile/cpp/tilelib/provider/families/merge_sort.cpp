@@ -137,8 +137,8 @@ extern "C" __device__ void %ENTRY_NAME%(
 } // namespace
 
 // Select warp or block Merge Sort and emit the matching participation rules.
-// The 32-item fragment has one warp invocation per CTA, so WarpMergeSort uses
-// a single TempStorage even when the enclosing CTA contains several warps.
+// Warp candidates have one invocation per logical fragment. Use a single
+// TempStorage even when the enclosing CTA contains several warps.
 // Guarded variants replace invalid keys with the runtime default before the
 // sort; paired variants also initialize the corresponding values. The complete
 // output extent is preserved, including the padded tail.
@@ -155,9 +155,10 @@ bool emit_merge_sort_source(
     return fail("MergeSort emitter received a non-MergeSort PrimitiveSpec", error);
   }
 
-  const bool warp_scope              = uses_warp_execution_scope(request);
-  const std::string final_sync       = warp_scope ? "__syncwarp();" : "__syncthreads();";
-  const std::string participant_rank = warp_scope ? "merge_sort.get_linear_tid()" : "static_cast<int>(threadIdx.x)";
+  const bool warp_scope        = uses_warp_execution_scope(request);
+  const std::string final_sync = warp_scope ? "__syncwarp();" : "__syncthreads();";
+  const std::string participant_rank =
+    warp_scope ? "(static_cast<int>(threadIdx.x) % 32)" : "static_cast<int>(threadIdx.x)";
 
   std::string key_cpp_type;
   std::string key_extra_include;
@@ -201,8 +202,9 @@ bool emit_merge_sort_source(
     result = replace_all(
       std::move(result),
       "%MERGE_SORT_TYPE%",
-      warp_scope ? "cub::WarpMergeSort<ValueT, kItemsPerThread, kBlockThreads>"
-                 : "cub::BlockMergeSort<ValueT, kBlockThreads, kItemsPerThread>");
+      request.topology().use_warp_sort ? "cub::detail::WarpShuffleSort<ValueT, kItemsPerThread, kBlockThreads>"
+      : warp_scope                     ? "cub::WarpMergeSort<ValueT, kItemsPerThread, kBlockThreads>"
+                                       : "cub::BlockMergeSort<ValueT, kBlockThreads, kItemsPerThread>");
     result  = replace_all(std::move(result), "%COMPARE_EXPR%", spec->descending ? "lhs > rhs" : "lhs < rhs");
     result  = replace_all(std::move(result), "%SORT_CALL%", sort_call);
     result  = replace_all(std::move(result), "%OOB_PARAM%", oob_param);
@@ -257,8 +259,9 @@ bool emit_merge_sort_source(
   result                        = replace_all(
     std::move(result),
     "%MERGE_SORT_TYPE%",
-    warp_scope ? "cub::WarpMergeSort<KeyT, kItemsPerThread, kBlockThreads, ValueT>"
-               : "cub::BlockMergeSort<KeyT, kBlockThreads, kItemsPerThread, ValueT>");
+    request.topology().use_warp_sort ? "cub::detail::WarpBitonicSort<KeyT, kItemsPerThread, kBlockThreads, ValueT>"
+    : warp_scope                     ? "cub::WarpMergeSort<KeyT, kItemsPerThread, kBlockThreads, ValueT>"
+                                     : "cub::BlockMergeSort<KeyT, kBlockThreads, kItemsPerThread, ValueT>");
   result  = replace_all(std::move(result), "%OOB_FIXUP%", oob_fixup);
   result  = replace_all(std::move(result), "%OOB_PARAM%", oob_param);
   result  = replace_all(std::move(result), "%OOB_VALUE%", oob_value);

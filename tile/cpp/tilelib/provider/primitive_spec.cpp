@@ -34,6 +34,28 @@ overloaded(Ts...) -> overloaded<Ts...>;
 }
 } // namespace
 
+const char* optional_warp_sort_name(FamilyId family) noexcept
+{
+  switch (family)
+  {
+    case FamilyId::merge_sort_keys:
+      return "warp_shuffle_sort";
+    case FamilyId::merge_sort_pairs:
+      return "warp_bitonic_sort";
+    case FamilyId::topk_keys:
+    case FamilyId::topk_pairs:
+      return "warp_bitonic_topk";
+    default:
+      return nullptr;
+  }
+}
+
+std::string optional_warp_sort_header(FamilyId family)
+{
+  const auto* const name = optional_warp_sort_name(family);
+  return name ? std::string("cub/warp/") + name + ".cuh" : std::string{};
+}
+
 bool uses_warp_execution_scope(const ImplementationSpec& request) noexcept
 {
   if (const auto* const reduce = std::get_if<ReduceSpec>(&request.primitive()))
@@ -42,11 +64,13 @@ bool uses_warp_execution_scope(const ImplementationSpec& request) noexcept
   }
   // Adjacent Difference exchanges thread-boundary values within one warp.
   // Small Radix Rank uses warp-wide digit masks and no CTA storage or barriers.
-  // Merge Sort uses WarpMergeSort for its one-item-per-lane specialization.
-  return request.topology().block_threads == 32
-      && (std::holds_alternative<AdjacentDifferenceSpec>(request.primitive())
-          || (request.topology().items_per_thread <= 2 && std::holds_alternative<RadixRankSpec>(request.primitive()))
-          || (request.topology().items_per_thread == 1 && std::holds_alternative<MergeSortSpec>(request.primitive())));
+  // With older headers, the 32-item merge sort still uses WarpMergeSort.
+  return request.topology().use_warp_sort
+      || (request.topology().block_threads == 32
+          && (std::holds_alternative<AdjacentDifferenceSpec>(request.primitive())
+              || (request.topology().items_per_thread <= 2 && std::holds_alternative<RadixRankSpec>(request.primitive()))
+              || (request.topology().items_per_thread == 1
+                  && std::holds_alternative<MergeSortSpec>(request.primitive()))));
 }
 
 std::string TargetArchitecture::sm_name() const
@@ -137,7 +161,15 @@ const char* request_payload(FamilyId family)
 // These are the direct CCCL includes emitted for this implementation.
 std::vector<std::string> required_cccl_headers(const ImplementationSpec& request)
 {
-  const auto family   = family_id(request.primitive());
+  const auto family = family_id(request.primitive());
+  if (request.topology().use_warp_sort)
+  {
+    if (family == FamilyId::topk_keys || family == FamilyId::topk_pairs)
+    {
+      return {optional_warp_sort_header(family), "cub/block/radix_rank_sort_operations.cuh", "cuda/bit", "cuda/std/bit"};
+    }
+    return {optional_warp_sort_header(family)};
+  }
   const char* primary = family_descriptor(family).required_header;
   switch (family)
   {

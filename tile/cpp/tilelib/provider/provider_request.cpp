@@ -86,8 +86,11 @@ MetadataResult make_logical_request(
 // logical extents. Family source emission is a final consistency check on the
 // selected options. Publish the immutable result only after those checks pass;
 // NVRTC and resource queries belong to later phases.
-MetadataResult
-select_implementation(const LogicalRequest& demand, int64_t execution_threads, std::optional<ImplementationSpec>* out)
+MetadataResult select_implementation(
+  const LogicalRequest& demand,
+  int64_t execution_threads,
+  std::optional<ImplementationSpec>* out,
+  bool warp_sort_available)
 {
   if (!out)
   {
@@ -116,6 +119,16 @@ select_implementation(const LogicalRequest& demand, int64_t execution_threads, s
     return unsupported(family, "topology is outside the provider capability limits");
   }
   Topology topology{static_cast<int>(threads), static_cast<int>(items), 0};
+  // Bitonic sorts use striped arrays. With one item per lane the Tile
+  // fragment is both blocked and striped. ShuffleSort takes blocked arrays
+  // directly, including short power-of-two per-thread fragments.
+  if (warp_sort_available && threads == 32)
+  {
+    topology.use_warp_sort =
+      family == FamilyId::merge_sort_keys
+        ? (items == 1 || items == 2 || items == 4)
+        : items == 1 && optional_warp_sort_name(family);
+  }
   if (warp_reduce && reduce->dtype == "f64" && reduce->batches % 2 == 0 && reduction_extent >= 2
       && reduction_extent < 32 && (reduction_extent & (reduction_extent - 1)) == 0)
   {

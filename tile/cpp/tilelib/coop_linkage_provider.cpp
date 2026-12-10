@@ -266,6 +266,12 @@ const char* provider_family_name(FamilyId family)
   return family_name(family);
 }
 
+bool has_optional_warp_sort(FamilyId family, const std::vector<std::string>& paths)
+{
+  const auto header = cuda::coop::tile::detail::provider::optional_warp_sort_header(family);
+  return !header.empty() && include_paths_contain_cccl_file(paths, header);
+}
+
 // Check the selected implementation's CUB header before either probing or
 // using a cached bundle. The compiler can change roots between callbacks.
 std::string check_provider_headers(const std::vector<CallMetadata>& metas, const std::vector<std::string>& paths)
@@ -762,7 +768,8 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
       return lp::ProviderError("unsupported cuda.coop.tile compilation target",
                                "[LP-TARGET-001] loaded NVRTC does not support " + discovery_target.sm_name());
     }
-    const auto include_paths = resolve_provider_include_paths();
+    const auto include_paths       = resolve_provider_include_paths();
+    const bool warp_sort_available = has_optional_warp_sort(entry->family, include_paths);
     std::vector<CallMetadata> metas;
     if (request.compilationContext.num_warps_per_cta <= 0 && demand->automatic_topology())
     {
@@ -778,8 +785,8 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
           continue;
         }
         CallMetadata meta;
-        const MetadataResult result =
-          materialize_call_request(callsite, request.compilationContext, *entry, *demand, threads, &meta);
+        const MetadataResult result = materialize_call_request(
+          callsite, request.compilationContext, *entry, *demand, threads, &meta, warp_sort_available);
         if (result.is_supported())
         {
           meta.include_paths = include_paths;
@@ -807,7 +814,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
     {
       CallMetadata meta;
       const MetadataResult result =
-        materialize_call_request(callsite, request.compilationContext, *entry, *demand, 0, &meta);
+        materialize_call_request(callsite, request.compilationContext, *entry, *demand, 0, &meta, warp_sort_available);
       if (result.is_supported())
       {
         meta.include_paths = include_paths;
@@ -999,6 +1006,7 @@ lp::Result<lp::ImplCatalog> CoopProviderState::provideImpls(const lp::ProvideImp
 // Neither catalog admission nor instantiation depends on this callback running.
 lp::Result<void> CoopProviderState::filterAndRank(lp::FilterAndRankBatch& batch)
 {
+  const auto include_paths = resolve_provider_include_paths();
   for (size_t i = 0; i < batch.candidates.size; ++i)
   {
     const TileIRLPFilterCandidate& candidate = batch.candidates[i];
@@ -1043,7 +1051,8 @@ lp::Result<void> CoopProviderState::filterAndRank(lp::FilterAndRankBatch& batch)
     }
 
     CallMetadata meta;
-    const MetadataResult metadata_result = parse_call_metadata(candidate.resolved_call, *entry, i, &meta);
+    const MetadataResult metadata_result = parse_call_metadata(
+      candidate.resolved_call, *entry, i, &meta, has_optional_warp_sort(entry->family, include_paths));
     if (!metadata_result.is_supported())
     {
       trace_metadata_result("filter", decl_symbol, i, metadata_result);
@@ -1147,7 +1156,8 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     return lp::ForeignModuleBuilder(0).build();
   }
 
-  const size_t num_calls = calls.size;
+  const auto include_paths = resolve_provider_include_paths();
+  const size_t num_calls   = calls.size;
   std::vector<CallMetadata> call_metas(num_calls);
   std::vector<std::string> resolved_symbol_names;
   std::vector<std::string> unresolved_reasons(num_calls);
@@ -1221,7 +1231,8 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     }
 
     CallMetadata meta;
-    const MetadataResult metadata_result = parse_call_metadata(call, *entry, i, &meta);
+    const MetadataResult metadata_result =
+      parse_call_metadata(call, *entry, i, &meta, has_optional_warp_sort(entry->family, include_paths));
     if (!metadata_result.is_supported())
     {
       trace_metadata_result("instantiate", decl_symbol, i, metadata_result);
@@ -1367,7 +1378,6 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
     return lp::ProviderError("unsupported cuda.coop.tile compilation target",
                              "[LP-TARGET-001] loaded NVRTC does not support " + target_arch->sm_name());
   }
-  const auto include_paths = resolve_provider_include_paths();
   if (auto error = check_provider_headers(call_metas, include_paths); !error.empty())
   {
     return lp::ProviderError("cuda.coop.tile header configuration is incomplete", std::move(error));
@@ -1538,7 +1548,9 @@ lp::Result<lp::ForeignModule> CoopProviderState::instantiate(const lp::ResolvedC
                {discovery_arch, request.target().cache_epoch},
                &demand)
                .is_supported()
-            || !select_implementation(*demand, request.topology().block_threads, &discovery_meta.request).is_supported()
+            || !select_implementation(
+                  *demand, request.topology().block_threads, &discovery_meta.request, request.topology().use_warp_sort)
+                  .is_supported()
             || !estimate_primitive_resources(
               &runtime, discovery_meta, discovery_arch, build_resource_source_for_primitive, &estimate))
         {

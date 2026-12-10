@@ -172,7 +172,11 @@ resolve_request_target(TileIRStringView architecture, const FamilyDescriptor& en
 // declaration types/access, while discovery remains responsible for validating
 // the canonical constant-parameter schema.
 [[nodiscard]] MetadataResult parse_call_metadata(
-  const TileIRResolvedCall& call, const FamilyDescriptor& entry, size_t call_index, CallMetadata* out);
+  const TileIRResolvedCall& call,
+  const FamilyDescriptor& entry,
+  size_t call_index,
+  CallMetadata* out,
+  bool warp_sort_available = false);
 
 // Discovery binds and validates one logical call before enumerating candidates.
 [[nodiscard]] MetadataResult bind_call_request(
@@ -187,7 +191,8 @@ resolve_request_target(TileIRStringView architecture, const FamilyDescriptor& en
   const FamilyDescriptor&,
   const LogicalRequest&,
   int64_t candidate_threads,
-  CallMetadata*);
+  CallMetadata*,
+  bool warp_sort_available = false);
 
 [[nodiscard]] bool merge_sort_block_threads_are_supported(int64_t block_threads);
 } // namespace cuda::coop::tile::detail::provider

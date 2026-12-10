@@ -25,7 +25,7 @@ namespace coop = ::cuda::coop::tile;
 inline constexpr size_t tile_size = 256;
 inline constexpr size_t outputs   = 6;
 
-template <size_t BlockThreads, bool Partial>
+template <size_t BlockThreads, bool Partial, size_t N = tile_size>
 [[cutile::hint(0, num_worker_warps_per_cta = BlockThreads / 32)]]
 __tile_global__ void topk_kernel(
   const unsigned int* input_keys,
@@ -36,23 +36,23 @@ __tile_global__ void topk_kernel(
   int runtime_begin_bit,
   int runtime_end_bit)
 {
-  auto keys_span       = ct::tensor_span{input_keys, ct::shape<tile_size>{}};
-  auto values_span     = ct::tensor_span{input_values, ct::shape<tile_size>{}};
-  auto max_keys_span   = ct::tensor_span{output, ct::shape<tile_size>{}};
-  auto min_keys_span   = ct::tensor_span{output + tile_size, ct::shape<tile_size>{}};
-  auto max_pair_k_span = ct::tensor_span{output + 2 * tile_size, ct::shape<tile_size>{}};
-  auto max_pair_v_span = ct::tensor_span{output + 3 * tile_size, ct::shape<tile_size>{}};
-  auto min_pair_k_span = ct::tensor_span{output + 4 * tile_size, ct::shape<tile_size>{}};
-  auto min_pair_v_span = ct::tensor_span{output + 5 * tile_size, ct::shape<tile_size>{}};
+  auto keys_span       = ct::tensor_span{input_keys, ct::shape<N>{}};
+  auto values_span     = ct::tensor_span{input_values, ct::shape<N>{}};
+  auto max_keys_span   = ct::tensor_span{output, ct::shape<N>{}};
+  auto min_keys_span   = ct::tensor_span{output + N, ct::shape<N>{}};
+  auto max_pair_k_span = ct::tensor_span{output + 2 * N, ct::shape<N>{}};
+  auto max_pair_v_span = ct::tensor_span{output + 3 * N, ct::shape<N>{}};
+  auto min_pair_k_span = ct::tensor_span{output + 4 * N, ct::shape<N>{}};
+  auto min_pair_v_span = ct::tensor_span{output + 5 * N, ct::shape<N>{}};
 
-  auto keys_view       = ct::partition_view{keys_span, ct::shape<tile_size>{}};
-  auto values_view     = ct::partition_view{values_span, ct::shape<tile_size>{}};
-  auto max_keys_view   = ct::partition_view{max_keys_span, ct::shape<tile_size>{}};
-  auto min_keys_view   = ct::partition_view{min_keys_span, ct::shape<tile_size>{}};
-  auto max_pair_k_view = ct::partition_view{max_pair_k_span, ct::shape<tile_size>{}};
-  auto max_pair_v_view = ct::partition_view{max_pair_v_span, ct::shape<tile_size>{}};
-  auto min_pair_k_view = ct::partition_view{min_pair_k_span, ct::shape<tile_size>{}};
-  auto min_pair_v_view = ct::partition_view{min_pair_v_span, ct::shape<tile_size>{}};
+  auto keys_view       = ct::partition_view{keys_span, ct::shape<N>{}};
+  auto values_view     = ct::partition_view{values_span, ct::shape<N>{}};
+  auto max_keys_view   = ct::partition_view{max_keys_span, ct::shape<N>{}};
+  auto min_keys_view   = ct::partition_view{min_keys_span, ct::shape<N>{}};
+  auto max_pair_k_view = ct::partition_view{max_pair_k_span, ct::shape<N>{}};
+  auto max_pair_v_view = ct::partition_view{max_pair_v_span, ct::shape<N>{}};
+  auto min_pair_k_view = ct::partition_view{min_pair_k_span, ct::shape<N>{}};
+  auto min_pair_v_view = ct::partition_view{min_pair_v_span, ct::shape<N>{}};
 
   auto keys   = keys_view.load(0);
   auto values = values_view.load(0);
@@ -109,6 +109,7 @@ bool validate_result(
   int begin_bit,
   int end_bit)
 {
+  const auto n    = output.size() / outputs;
   runtime_k       = std::min(runtime_k, num_valid);
   const auto mask = (1u << (end_bit - begin_bit)) - 1u;
   auto projected  = [&](unsigned int key) {
@@ -125,7 +126,7 @@ bool validate_result(
     const bool descending = slot == 0 || slot == 2;
     auto first            = descending ? candidates.end() - runtime_k : candidates.begin();
     std::vector<unsigned int> expected(first, first + runtime_k);
-    std::vector<unsigned int> actual(output.begin() + slot * tile_size, output.begin() + slot * tile_size + runtime_k);
+    std::vector<unsigned int> actual(output.begin() + slot * n, output.begin() + slot * n + runtime_k);
     std::sort(expected.begin(), expected.end());
     std::sort(actual.begin(), actual.end());
     if (actual != expected)
@@ -137,8 +138,8 @@ bool validate_result(
     {
       for (int item = 0; item < runtime_k; ++item)
       {
-        const auto key   = output[slot * tile_size + item];
-        const auto value = output[(slot + 1) * tile_size + item];
+        const auto key   = output[slot * n + item];
+        const auto value = output[(slot + 1) * n + item];
         const auto found = std::find(keys.begin(), keys.begin() + num_valid, key);
         if (found == keys.begin() + num_valid || values[static_cast<size_t>(found - keys.begin())] != value)
         {
@@ -151,7 +152,7 @@ bool validate_result(
   return true;
 }
 
-template <size_t BlockThreads, bool Partial>
+template <size_t BlockThreads, bool Partial, size_t N = tile_size>
 bool run_case(
   const std::vector<unsigned int>& keys,
   const std::vector<unsigned int>& values,
@@ -163,19 +164,19 @@ bool run_case(
   int begin_bit,
   int end_bit)
 {
-  topk_kernel<BlockThreads, Partial>
+  topk_kernel<BlockThreads, Partial, N>
     <<<1, 1>>>(device_keys, device_values, device_output, runtime_k, num_valid, begin_bit, end_bit);
   if (!check_cuda(cudaGetLastError(), "topk_kernel launch") || !check_cuda(cudaDeviceSynchronize(), "topk_kernel"))
   {
     return false;
   }
-  std::vector<unsigned int> output(outputs * tile_size);
+  std::vector<unsigned int> output(outputs * N);
   if (!check_cuda(cudaMemcpy(output.data(), device_output, output.size() * sizeof(unsigned int), cudaMemcpyDeviceToHost),
                   "copy TopK result"))
   {
     return false;
   }
-  if (!validate_result(keys, values, output, runtime_k, Partial ? num_valid : tile_size, begin_bit, end_bit))
+  if (!validate_result(keys, values, output, runtime_k, Partial ? num_valid : N, begin_bit, end_bit))
   {
     std::cerr << "block_threads=" << BlockThreads << " partial=" << Partial << '\n';
     return false;
@@ -212,7 +213,9 @@ int main()
   }
 
   const bool passed =
-    run_case<128, false>(keys, values, device_keys, device_values, device_output, 11, partial_valid, 4, 20)
+    run_case<128, true, 32>(keys, values, device_keys, device_values, device_output, 7, 19, 4, 20)
+    && run_case<32, false, 32>(keys, values, device_keys, device_values, device_output, 11, 32, 4, 20)
+    && run_case<128, false>(keys, values, device_keys, device_values, device_output, 11, partial_valid, 4, 20)
     && run_case<128, true>(keys, values, device_keys, device_values, device_output, 11, partial_valid, 4, 20)
     && run_case<256, false>(keys, values, device_keys, device_values, device_output, 17, partial_valid, 4, 20)
     && run_case<256, true>(keys, values, device_keys, device_values, device_output, 17, partial_valid, 4, 20)

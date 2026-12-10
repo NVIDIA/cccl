@@ -242,7 +242,7 @@ Some choices are made when the kernel is compiled and others when it runs:
 The reductions take tiles with one axis or more. Every other primitive takes
 a one-dimensional tile whose length is a multiple of 32. Most of them also
 need a length that is a multiple of the kernel's thread count, so with CUDA
-13.5 a scan or a TopK of 32 or 64 values needs a worker hint. Each entry of
+13.5 a scan of 32 or 64 values needs a worker hint. Each entry of
 the API reference gives the lengths it takes.
 
 The last tile of an array can be partly filled. Load it with padding that
