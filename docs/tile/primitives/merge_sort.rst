@@ -182,9 +182,9 @@ apart from the values that came with keys.
 Shorter tiles
 -------------
 
-A tile of 32 keys sorts in any kernel. A sort of more than 32 keys takes the
-tile lengths that a scan takes: with CUDA 13.5 a tile of 64 keys needs
-:ref:`a worker hint on the kernel <tile-scan-shorter-tile>`. The lengths a
+A tile of 32 keys or pairs sorts in any kernel. With the CUB warp shuffle
+sort header, 64 or 128 keys also sort in any kernel. On CUDA 13.5, 64 pairs
+need :ref:`a worker hint <tile-scan-shorter-tile>`. The lengths a
 sort takes are under ``keys`` in the
 :ref:`Python reference <tile-python-merge-sort>` and the
 :ref:`C++ reference <tile-cpp-merge-sort>`.

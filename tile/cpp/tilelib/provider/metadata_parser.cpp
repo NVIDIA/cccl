@@ -2136,11 +2136,11 @@ MetadataResult materialize_call_request(
     {
       threads = 32;
     }
-    // A 32-element comparison sort or warp bitonic TopK can use one
-    // participating warp even inside a larger physical CTA.
-    if (demand.extent() == 32
-        && (std::holds_alternative<MergeSortSpec>(demand.primitive())
-            || (warp_sort_available && std::holds_alternative<TopKSpec>(demand.primitive()))))
+    // A warp-scoped sort can run inside a wider CTA. Preserve the pinned
+    // CTA candidate when its threads can divide the logical extent.
+    const bool needs_warp_sort = warp_sort_available && threads > 0 && demand.extent() % threads != 0
+                              && supports_warp_sort_extent(entry.family, demand.extent());
+    if (needs_warp_sort || (demand.extent() == 32 && std::holds_alternative<MergeSortSpec>(demand.primitive())))
     {
       threads = 32;
     }

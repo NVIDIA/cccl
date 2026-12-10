@@ -1107,10 +1107,11 @@ receives as an argument:
    zero.
 
    **keys** is a one-dimensional tile of ``N`` keys. A tile of 32 keys sorts
-   in any kernel. The extent of a longer tile is a multiple of the kernel's
-   thread count, as for :ref:`a scan <tile-cpp-scan>`. With CUDA 13.5 a tile
-   of 128 or 256 keys needs no worker hint, and a tile of 64 needs a hint of
-   2 or 1. The longest tile a sort takes depends on the size of its keys in
+   in any kernel. With the CUB warp shuffle sort header, tiles of 64 and 128
+   keys also accept any worker count. Other extents must be multiples of the
+   kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With older
+   headers, 64 keys require a worker hint of 2 or 1 on CUDA 13.5.
+   The longest tile a sort takes depends on the size of its keys in
    bytes. A tile whose keys take 65536 bytes compiles, which is 8192
    ``long long`` keys or 16384 ``int`` keys. A tile of twice that size does
    not compile, and the message is ``failed to compile Tile IR program``.
@@ -1183,6 +1184,9 @@ receives as an argument:
    arguments after it are those of ``merge_sort_keys``, in the same four
    forms, from ``merge_sort_pairs(keys, values)`` to
    ``merge_sort_pairs(keys, values, compare, valid_items, oob_default)``.
+
+   **keys** accepts any worker count for 32 pairs. Longer tiles must be
+   multiples of the kernel's thread count.
 
    **values** is a tile with the extent of ``keys``. Its element type can
    differ from that of ``keys``. A different extent fails a

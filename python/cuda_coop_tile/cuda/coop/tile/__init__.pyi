@@ -646,10 +646,11 @@ def merge_sort_keys(
     keys : Tile
         A one-dimensional tile of ``N`` keys, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. A tile of 32 keys sorts in
-        any kernel. The length of a longer tile is a multiple of the
-        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
-        CUDA 13.5 a tile of 128 or 256 keys needs no worker hint, and a tile
-        of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``. The
+        any kernel. With the CUB warp shuffle sort header, tiles of 64 and
+        128 keys also accept any worker count. Other extents must be
+        multiples of the kernel's thread count, as for
+        :func:`~cuda.coop.tile.scan`. With older headers, 64 keys require
+        ``num_worker_warps=2`` or ``num_worker_warps=1`` on CUDA 13.5. The
         longest tile a sort takes depends on the size of its keys in bytes.
         A tile whose keys take 65536 bytes compiles, which is 8192 ``int64``
         keys or 16384 ``int32`` keys. A tile of twice that size stops
@@ -751,7 +752,8 @@ def merge_sort_pairs(
     Parameters
     ----------
     keys : Tile
-        The tile of keys.
+        A tile of 32 keys accepts any worker count. Longer tiles must be
+        multiples of the kernel's thread count.
     values : Tile
         A tile with the shape of ``keys``, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. Its element type can differ
