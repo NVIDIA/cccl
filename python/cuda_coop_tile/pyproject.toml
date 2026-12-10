@@ -22,7 +22,6 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
   "Environment :: GPU :: NVIDIA CUDA",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: POSIX :: Linux",
   "Operating System :: Microsoft :: Windows",
 ]
@@ -95,8 +94,7 @@ reproducible = true
 cmake = true
 exclude = [
   ".venv", "build", ".cache", ".pytest_cache", "__pycache__", "*.pyc", ".mypy_cache", ".ruff_cache",
-  "CMakeFiles", "CMakeCache.txt", "LinkageProviderAPI.h", "cccl_tile_linkage_provider.h",
-  "TileIRBytecodeBuilder.*", "ImplCatalogBuilder.h", "TileLinkageProvider.h",
+  "CMakeFiles", "CMakeCache.txt", "cccl_tile_linkage_provider.h",
   "cuda-tile-translate*", "cutile*",
 ]
 

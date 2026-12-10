@@ -53,8 +53,8 @@ Requirements
 * For C++: the toolkit's ``nvcc``, and CMake 3.25.2 or later to build against
   the installed package.
 
-Both languages are built from the CCCL source tree, and the build needs the
-Tile/SIMT interoperation SDK, which is supplied separately. See the
+Building either frontend from source uses the bundled Tile/SIMT interoperation
+sources and requires the CUDA 13.5 ``cuda-tile-translate`` executable. See the
 :doc:`Python <python/installation>` and :doc:`C++ <cpp/installation>`
 installation pages.
 

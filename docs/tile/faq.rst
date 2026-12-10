@@ -209,9 +209,9 @@ Which CUDA Toolkit and packages do I need?
 
 CUDA Toolkit 13.5 for both languages. Python also needs ``cuda-tile`` 1.8.0
 and ``cuda-tile-preview`` 1.8.0, on Python 3.11 through 3.15. C++ needs the
-toolkit's ``nvcc`` and CMake 3.25.2 or later. Building ``cuda.coop.tile``
-from the CCCL source tree needs the Tile/SIMT interoperation SDK as well,
-which is supplied separately. The :doc:`Python </tile/python/installation>`
+toolkit's ``nvcc`` and CMake 3.25.2 or later. CCCL includes the Tile/SIMT
+interoperation sources. Source builds also need the CUDA 13.5
+``cuda-tile-translate`` executable. The :doc:`Python </tile/python/installation>`
 and :doc:`C++ </tile/cpp/installation>` installation pages have the steps.
 
 Why does ``import cuda.coop.tile`` succeed when my first kernel fails?

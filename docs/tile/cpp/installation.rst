@@ -20,12 +20,11 @@ Requirements
 * CMake 3.21 or later to build and install, and CMake 3.25.2 or later for a
   project that builds against the installation.
 * A C and a C++ compiler, and Ninja for the commands on this page.
-* The Tile/SIMT interoperation SDK, which is supplied separately.
 * ``cuda-tile-translate``, built from the public `CUDA Tile v13.5.0 release
   <https://github.com/NVIDIA/cuda-tile/releases/tag/v13.5.0>`_.
 
-Keep the SDK and ``cuda-tile-translate`` outside the CCCL checkout. A project
-that builds against the installation needs neither.
+CCCL includes the Tile/SIMT interoperation sources. The translator is
+required only when building the TileLib.
 
 Build and install
 -----------------
@@ -39,14 +38,12 @@ first. Then, from the root of the CCCL repository:
        -DCMAKE_BUILD_TYPE=Release \
        -DCMAKE_INSTALL_PREFIX=/path/to/tile-install \
        -DCUDAToolkit_ROOT=/usr/local/cuda-13.5 \
-       -DCUDA_COOP_TILE_SDK_ROOT=/path/to/tile-sdk \
        -DCUDA_COOP_TILE_INTERFACE_TRANSLATOR=/path/to/cuda-tile-translate
    cmake --build build/tile --target cuda_coop_tile_library
    cmake --install build/tile
 
-The SDK and the translator can also be named in the environment.
-:ref:`Configuration <tile-configuration-cmake>` lists every variable of the
-build and how a relative path is resolved.
+:ref:`Configuration <tile-configuration-cmake>` describes how to select a
+different SDK and how CMake resolves the translator path.
 
 Select the toolkit
 ------------------

@@ -19,11 +19,10 @@ Requirements
 * cuTile, as the packages ``cuda-tile`` 1.8.0 and ``cuda-tile-preview``
   1.8.0. ``pip`` installs both with the wheel. If you build them from
   source, use the 1.8.0 revision of both.
-* To build the wheel: CMake 3.21 or later, a C and a C++ compiler, the
-  Tile/SIMT interoperation SDK and ``cuda-tile-translate``. The SDK is
-  supplied separately and is part of neither the source tree nor the wheel.
-  The :ref:`C++ installation page <tile-cpp-requirements>` says where
-  ``cuda-tile-translate`` comes from. Keep both outside the CCCL checkout.
+* To build the wheel: CMake 3.21 or later, a C and a C++ compiler, and
+  ``cuda-tile-translate``. The source distribution includes the Tile/SIMT
+  interoperation sources. The :ref:`C++ installation page <tile-cpp-requirements>`
+  links to the release that supplies the translator.
 * To run the examples: PyTorch, built for the same CUDA environment. The
   examples use it for arrays on the GPU and for the stream of a launch.
   ``cuda.coop.tile`` itself does not need it.
@@ -37,14 +36,13 @@ first. Then, from the root of the CCCL repository:
 .. code-block:: bash
 
    python -m pip wheel --no-deps ./python/cuda_coop_tile -w dist \
-       -Ccmake.define.CUDA_COOP_TILE_SDK_ROOT=/path/to/tile-sdk \
        -Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=/path/to/cuda-tile-translate \
        -Ccmake.define.CUDAToolkit_ROOT=/usr/local/cuda-13.5
    python -m pip install dist/cuda_coop_tile-*.whl
    python -m pip check
 
-:ref:`Configuration <tile-configuration-cmake>` describes the three
-``cmake.define`` variables.
+:ref:`Configuration <tile-configuration-cmake>` describes these settings
+and the optional SDK override.
 
 Select the toolkit
 ------------------

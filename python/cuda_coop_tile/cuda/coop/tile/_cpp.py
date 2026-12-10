@@ -233,7 +233,7 @@ def _tile_library_path_diagnostics() -> str:
         "Install cuda-coop-tile with its native TileLib, or set "
         "CUDA_COOP_TILE_LIBRARY_PATH to an explicitly built "
         "cuda_coop_tile.tilelib. Native builds use CMake's tile/ project "
-        "with CUDA 13.5 and the separately supplied preview SDK."
+        "with CUDA 13.5 and the matching cuda-tile-translate executable."
     )
 
 

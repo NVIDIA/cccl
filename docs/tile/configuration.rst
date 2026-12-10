@@ -150,7 +150,9 @@ CMake variables
 A build of the TileLib reads these:
 
 ``CUDA_COOP_TILE_SDK_ROOT``
-   The directory of the Tile/SIMT interoperation SDK. Required.
+   An optional directory containing a compatible Tile/SIMT interoperation SDK.
+   By default CMake uses ``tile/cpp/tilelib/_vendor`` from the CCCL sources.
+   See :ref:`the developer guide <tile-development-build>` for prerelease status and licensing.
 
 ``CUDA_COOP_TILE_INTERFACE_TRANSLATOR``
    The ``cuda-tile-translate`` executable. Required.
@@ -180,9 +182,9 @@ A build of the TileLib reads these:
    ``OFF``. Install to a prefix whose ``include`` directory is separate from
    the toolkit's.
 
-The SDK and the translator must lie outside the CCCL checkout. Each can be
-given with ``-D`` or as an environment variable of the same name. CMake
-keeps a ``-D`` value in its cache as an absolute path until you change it or
+Keep the SDK override and the translator outside the CCCL source tree.
+Set either path with ``-D`` or an environment variable of the same name.
+CMake keeps a ``-D`` value in its cache as an absolute path until you change it or
 remove it with ``-U``, and reads the environment again at every configure. A
 relative path is looked up in the build directory first, then in the
 directory where ``cmake`` was run, so use absolute paths in the environment.

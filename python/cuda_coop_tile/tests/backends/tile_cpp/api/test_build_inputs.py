@@ -69,7 +69,7 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/resolved.txt"
     assert configure("first") == [first[0], second[1]]
 
 
-def test_cmake_lists_missing_sdk_inputs_in_cache(tmp_path):
+def test_cmake_requires_only_the_external_translator(tmp_path):
     env = os.environ.copy()
     for name in (
         "CUDA_COOP_TILE_SDK_ROOT",
@@ -84,7 +84,7 @@ def test_cmake_lists_missing_sdk_inputs_in_cache(tmp_path):
         check=False,
     )
     assert result.returncode != 0
-    assert "CUDA_COOP_TILE_SDK_ROOT must identify" in result.stderr
+    assert "CUDA_COOP_TILE_INTERFACE_TRANSLATOR" in result.stderr
     cache = (
         (tmp_path / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
     )

@@ -36,7 +36,29 @@ def _build_sdist(source, output):
 
 def test_sdist_contains_native_sources_and_licenses(tmp_path):
     archive_path = _build_sdist(PACKAGE_ROOT, tmp_path)
+    sdk = PurePosixPath("_tile/cpp/tilelib/_vendor")
+    sdk_files = {
+        "LICENSES/Apache-2.0.txt",
+        "LICENSES/NVIDIA.txt",
+        "include/linkage_providers/ImplCatalogBuilder.h",
+        "include/linkage_providers/TileLinkageProvider.h",
+        "include/tile_ir/linkage_provider/LinkageProviderAPI.h",
+        "include/tile_ir/linkage_provider/TileIRBytecodeBuilder.h",
+        "src/TileIRBytecodeBuilder.cpp",
+    }
     with tarfile.open(archive_path) as archive:
+        bundled = {}
+        for member in archive.getmembers():
+            path = PurePosixPath(*PurePosixPath(member.name).parts[1:])
+            if path.is_relative_to(sdk) and not member.isdir():
+                assert member.isfile()
+                bundled[str(path.relative_to(sdk))] = archive.extractfile(
+                    member
+                ).read()
+        assert bundled == {
+            name: (REPO_ROOT / "tile/cpp/tilelib/_vendor" / name).read_bytes()
+            for name in sdk_files
+        }
         paths = {
             PurePosixPath(*PurePosixPath(member.name).parts[1:])
             for member in archive.getmembers()
@@ -58,11 +80,16 @@ def test_sdist_contains_native_sources_and_licenses(tmp_path):
         )
     } <= paths
     for path in paths:
+        if path.is_relative_to(sdk):
+            continue
         assert path.name not in {
+            "ImplCatalogBuilder.h",
+            "TileLinkageProvider.h",
             "LinkageProviderAPI.h",
             "cccl_tile_linkage_provider.h",
             "TileIRBytecodeBuilder.h",
             "TileIRBytecodeBuilder.c",
+            "TileIRBytecodeBuilder.cpp",
             "cuda-tile-translate",
             "cuda-tile-translate.exe",
         }
@@ -144,6 +171,7 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
         checkout / "tile/cpp/CMakeLists.txt",
         checkout / "tile/cpp/cmake/install.cmake.in",
         checkout / "tile/cpp/tilelib/provider.cpp",
+        checkout / "tile/cpp/tilelib/_vendor/src/TileIRBytecodeBuilder.cpp",
         checkout / "tile/cpp/tilelib/interface/declarations.mlir",
     ]
     for source in native_inputs:
@@ -227,6 +255,7 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
         "LinkageProviderAPI.h",
         "cccl_tile_linkage_provider.h",
         "TileIRBytecodeBuilder.c",
+        "TileIRBytecodeBuilder.cpp",
         "ImplCatalogBuilder.h",
         "TileLinkageProvider.h",
         "cuda-tile-translate.exe",
@@ -246,6 +275,13 @@ def test_package_checks_git_and_archive_inputs(tmp_path, symlink_parent):
         pytest.skip(f"symlink creation unavailable: {exc}")
     check("outside the source tree")
     (include / "innocent.cuh").unlink()
+    serializer = (
+        checkout / "tile/cpp/tilelib/_vendor/src/TileIRBytecodeBuilder.cpp"
+    )
+    alias = include / "serializer.cuh"
+    alias.symlink_to(serializer)
+    check("preview SDK input")
+    alias.unlink()
     provider = checkout / "tile/cpp/tilelib/provider.cpp"
     provider.unlink()
     provider.symlink_to(external / "provider.cpp")

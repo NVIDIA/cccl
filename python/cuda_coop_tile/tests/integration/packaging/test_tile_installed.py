@@ -66,6 +66,11 @@ def test_installed_helpers_validate_payload_identity(tmp_path):
         "thrust/LICENSE",
     ):
         assert (licenses / name).read_bytes() == (REPO_ROOT / name).read_bytes()
+    for name in ("Apache-2.0.txt", "NVIDIA.txt"):
+        notice = REPO_ROOT / "tile/cpp/tilelib/_vendor/LICENSES" / name
+        assert (
+            licenses / "tile-provider" / name
+        ).read_bytes() == notice.read_bytes()
     script = """
 import json, sys
 from pathlib import Path
