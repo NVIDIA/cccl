@@ -22,8 +22,6 @@
 #endif // no system header
 
 #include <thrust/detail/raw_reference_cast.h>
-#include <thrust/device_reference.h>
-#include <thrust/reduce.h>
 
 #include <cuda/__barrier/barrier.h>
 #include <cuda/__barrier/barrier_block_scope.h>
