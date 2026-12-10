@@ -54,7 +54,7 @@ CUB_NAMESPACE_BEGIN
 //! - Power-of-two logical warps partition each hardware warp into independent groups.
 //!   For other sizes, only physical lanes ``[0, LogicalWarpThreads)`` participate in each hardware warp.
 //! - For floating-point types, ``cuda::minimum`` and ``cuda::maximum`` ignore NaN inputs. If all inputs are NaN, the
-//!   result is NaN.
+//!   result is NaN, except for partial reductions that include an identity value (see below).
 //!
 //! Performance Considerations
 //! ++++++++++++++++++++++++++
@@ -65,8 +65,9 @@ CUB_NAMESPACE_BEGIN
 //! Hardware Warp Redux Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //!
-//! For full 32-thread logical warps, ``WarpReduce`` uses PTX ``redux.sync`` instructions for the following operator and
-//! type combinations when the target architecture supports them:
+//! For non-segmented reductions in 32-thread logical warps, ``WarpReduce`` uses PTX ``redux.sync`` for the combinations
+//! below. With a run-time item count, this path requires an identity value for the operator and type. Lanes outside
+//! the valid range contribute the identity value.
 //!
 //! - On SM80 and later:
 //!
@@ -84,24 +85,24 @@ CUB_NAMESPACE_BEGIN
 //!     - ``__half``, ``__nv_bfloat16``, ``float``, ``double``, and ``__float128``: the values are mapped to integers
 //!       and reduced as above.
 //!
-//!   - ``cuda::std::bit_and``, ``cuda::std::bit_or``, and ``cuda::std::bit_xor``: N times ``redux.sync.<bit_op>``,
-//!     where N is ceil(sizeof(T) / sizeof(unsigned)))
+//!   - ``cuda::std::bit_and``, ``cuda::std::bit_or``, and ``cuda::std::bit_xor``: ``redux.sync.<bit_op>``,
+//!     one instruction per 32-bit word (one for smaller integers).
 //!
-//! - On SM100f and later in the same architecture family:
+//! - On SM100a with PTX ISA 8.6 or 8.7, or targets with the SM100f feature set with PTX ISA 8.8 or later:
 //!
 //!   - ``cuda::minimum`` and ``cuda::maximum`` for ``float``, ``__half``, and ``__nv_bfloat16``.
 //!
 //! Warp Shuffle
 //! ~~~~~~~~~~~~
 //!
-//! The implementation performs a reduction using ``ceil(log2(LogicalWarpThreads))`` warp shuffle steps.
-//! This path is used when hardware reduction or vote optimizations do not apply, and the number of items is known
-//! at compile time and is a power of two.
+//! A single-lane warp returns its per-lane aggregate. For larger logical warps, the shuffle path uses
+//! ``ceil(log2(LogicalWarpThreads))`` steps. A non-segmented reduction skips the lane bounds check when all lanes
+//! are valid, the logical warp size is a power of two, and the input type is trivially copyable.
 //!
 //! PTX Shuffle + Predicate Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //!
-//! For segmented reductions, run-time item counts, and non-power-of-two logical warps, ``WarpReduce`` uses the
+//! When a shuffle reduction must check lane bounds, ``WarpReduce`` uses the
 //! predicate output of ``shfl.sync.down.b32`` to guard ``cuda::std::plus`` for ``unsigned``, ``long long``,
 //! ``unsigned long long``, ``float``, and ``double``.
 //!
@@ -114,13 +115,16 @@ CUB_NAMESPACE_BEGIN
 //! ordered integers.
 //!
 //! Warp Vote Optimizations
-//! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//! ~~~~~~~~~~~~~~~~~~~~~~~
 //!
-//! For ``bool`` inputs, ``WarpReduce`` uses a single warp vote instruction on
-//! all architectures, including partially-full warp reductions:
+//! For non-segmented reductions of ``bool`` across two or more lanes, these operators use one warp vote,
+//! including when only a prefix of the lanes has valid input:
 //!
 //! - ``cuda::std::logical_or``: ``__any_sync``
 //! - ``cuda::std::logical_and``: ``__all_sync``
+//!
+//! For multi-lane segmented reductions, a ballot identifies segment boundaries. For the two operators above,
+//! a 32-thread logical warp uses a second ballot for the input values. Smaller multi-lane logical warps use shuffles.
 //!
 //! Simple Examples
 //! +++++++++++++++
@@ -199,7 +203,8 @@ class WarpReduce
   using tail_segmented__t _CCCL_NODEBUG      = ::cuda::std::false_type;
 
 public:
-  /// \smemstorage{WarpReduce}
+  /// Storage type accepted by the constructor. The implementation does not access this storage.
+  /// Consecutive WarpReduce calls can reuse it without a barrier.
   using TempStorage = Uninitialized<NullType>;
 
   //! @name Collective constructors
@@ -208,8 +213,6 @@ public:
   //! @rst
   //! Constructs the warp reduction object. The constructor accepts temporary storage for compatibility.
   //! @endrst
-  //!
-  //! @param[in] temp_storage Reference to memory allocation having layout type TempStorage
   _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduce(TempStorage& /*temp_storage*/) {}
 
   //! @}
@@ -222,8 +225,6 @@ public:
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -249,7 +250,7 @@ public:
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is ``{0, 1, 2, 3, ..., 127}``.
-  //! The corresponding output ``aggregate`` in threads 0, 32, 64, and 96 will ``496``, ``1520``, ``2544``, and
+  //! The corresponding output ``aggregate`` in threads 0, 32, 64, and 96 will be ``496``, ``1520``, ``2544``, and
   //! ``3568``, respectively (and is undefined in other threads).
   //! @endrst
   //!
@@ -293,19 +294,16 @@ public:
   //! Computes a partially-full warp-wide sum in the calling warp.
   //! The output is valid in warp *lane*\ :sub:`0`.
   //!
-  //! All threads across the calling warp must agree on the same value for ``valid_items``.
-  //! Otherwise the result is undefined.
+  //! Only the first ``valid_items`` lanes contribute input. All lanes in the logical warp must have the same value for
+  //! ``valid_items``. Otherwise the result is undefined.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! @smemwarpreuse
-  //!
   //! Snippet
   //! +++++++
   //!
-  //! The code snippet below illustrates a sum reduction within a single, partially-full
-  //! block of 32 threads (one warp).
+  //! The 32 threads in the block reduce the first ``valid_items`` inputs.
   //!
   //! .. code-block:: c++
   //!
@@ -320,15 +318,13 @@ public:
   //!        __shared__ typename WarpReduce::TempStorage temp_storage;
   //!
   //!        // Obtain one input item per thread if in range
-  //!        int thread_data;
-  //!        if (threadIdx.x < valid_items)
-  //!            thread_data = d_data[threadIdx.x];
+  //!        int thread_data = (threadIdx.x < valid_items) ? d_data[threadIdx.x] : 0;
   //!
   //!        // Return the warp-wide sums to each lane0
   //!        int aggregate = WarpReduce(temp_storage).Sum(thread_data, valid_items);
   //!    }
   //!
-  //! Suppose the input ``d_data`` is ``{0, 1, 2, 3, 4, ...`` and ``valid_items`` is ``4``.
+  //! Suppose the input ``d_data`` is ``{0, 1, 2, 3, 4, ...}`` and ``valid_items`` is ``4``.
   //! The corresponding output ``aggregate`` in *lane*\ :sub:`0` is ``6``
   //! (and is undefined in other threads).
   //! @endrst
@@ -356,13 +352,10 @@ public:
 
   //! @rst
   //! Computes a segmented sum in the calling warp where segments are defined by head-flags.
-  //! The sum of each segment is returned to the first lane in that segment
-  //! (which always includes *lane*\ :sub:`0`).
+  //! The first lane of each segment receives its result. Lane 0 starts the first segment.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -386,26 +379,25 @@ public:
   //!        int thread_data = ...
   //!        int head_flag = ...
   //!
-  //!        // Return the warp-wide sums to each lane0
+  //!        // Return each segment result to its first lane
   //!        int aggregate = WarpReduce(temp_storage).HeadSegmentedSum(
   //!            thread_data, head_flag);
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` and ``head_flag`` across the block of threads
-  //! is ``{0, 1, 2, 3, ..., 31`` and is ``{1, 0, 0, 0, 1, 0, 0, 0, ..., 1, 0, 0, 0``,
+  //! is ``{0, 1, 2, 3, ..., 31}`` and is ``{1, 0, 0, 0, 1, 0, 0, 0, ..., 1, 0, 0, 0}``,
   //! respectively. The corresponding output ``aggregate`` in threads 0, 4, 8, etc. will be
   //! ``6``, ``22``, ``38``, etc. (and is undefined in other threads).
   //! @endrst
   //!
-  //! @tparam ReductionOp
-  //!   **[inferred]** Binary reduction operator type having member
-  //!   `T operator()(const T &a, const T &b)`
+  //! @tparam FlagT
+  //!   Segment head flag type
   //!
   //! @param[in] input
   //!   Calling thread's input
   //!
   //! @param[in] head_flag
-  //!   Head flag denoting whether or not `input` is the start of a new segment
+  //!   A nonzero flag starts a segment at this lane.
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T HeadSegmentedSum(T input, FlagT head_flag)
   {
@@ -414,13 +406,10 @@ public:
 
   //! @rst
   //! Computes a segmented sum in the calling warp where segments are defined by tail-flags.
-  //! The sum of each segment is returned to the first lane in that segment
-  //! (which always includes *lane*\ :sub:`0`).
+  //! The first lane of each segment receives its result. The last logical lane ends the last segment.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -444,9 +433,10 @@ public:
   //!        int thread_data = ...
   //!        int tail_flag = ...
   //!
-  //!        // Return the warp-wide sums to each lane0
+  //!        // Return each segment result to its first lane
   //!        int aggregate = WarpReduce(temp_storage).TailSegmentedSum(
   //!            thread_data, tail_flag);
+  //!    }
   //!
   //! Suppose the set of input ``thread_data`` and ``tail_flag`` across the block of threads
   //! is ``{0, 1, 2, 3, ..., 31}`` and is ``{0, 0, 0, 1, 0, 0, 0, 1, ..., 0, 0, 0, 1}``,
@@ -454,15 +444,14 @@ public:
   //! ``6``, ``22``, ``38``, etc. (and is undefined in other threads).
   //! @endrst
   //!
-  //! @tparam ReductionOp
-  //!   **[inferred]** Binary reduction operator type having member
-  //!   `T operator()(const T &a, const T &b)`
+  //! @tparam FlagT
+  //!   Segment tail flag type
   //!
   //! @param[in] input
   //!   Calling thread's input
   //!
   //! @param[in] tail_flag
-  //!   Head flag denoting whether or not `input` is the start of a new segment
+  //!   A nonzero flag ends a segment at this lane.
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T TailSegmentedSum(T input, FlagT tail_flag)
   {
@@ -484,8 +473,6 @@ public:
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -512,6 +499,7 @@ public:
   //!        int warp_id = threadIdx.x / 32;
   //!        int aggregate = WarpReduce(temp_storage[warp_id]).Reduce(
   //!            thread_data, cuda::maximum<>{});
+  //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{0, 1, 2, 3, ..., 127}``. The corresponding output ``aggregate`` in threads 0, 32, 64, and
@@ -545,24 +533,21 @@ public:
   //! Computes a partially-full warp-wide reduction in the calling warp using the specified binary
   //! reduction functor. The output is valid in warp *lane*\ :sub:`0`.
   //!
-  //! All threads across the calling warp must agree on the same value for ``valid_items``.
-  //! Otherwise the result is undefined.
+  //! Only the first ``valid_items`` lanes contribute input. All lanes in the logical warp must agree on
+  //! ``valid_items``. Otherwise the result is undefined.
   //!
   //! Supports non-commutative reduction operators
   //!
-  //! For floating-point types, ``cuda::minimum`` and ``cuda::maximum`` ignore NaN inputs. If all inputs are NaN, the
-  //! result is NaN.
+  //! For floating-point types, ``cuda::minimum`` and ``cuda::maximum`` ignore NaN inputs. If all valid inputs are NaN,
+  //! the result is NaN. Unused lanes have unspecificed values.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! @smemwarpreuse
-  //!
   //! Snippet
   //! +++++++
   //!
-  //! The code snippet below illustrates a max reduction within a single, partially-full
-  //! block of 32 threads (one warp).
+  //! The 32 threads in the block find the maximum of the first ``valid_items`` inputs.
   //!
   //! .. code-block:: c++
   //!
@@ -577,13 +562,12 @@ public:
   //!        __shared__ typename WarpReduce::TempStorage temp_storage;
   //!
   //!        // Obtain one input item per thread if in range
-  //!        int thread_data;
-  //!        if (threadIdx.x < valid_items)
-  //!            thread_data = d_data[threadIdx.x];
+  //!        int thread_data = (threadIdx.x < valid_items) ? d_data[threadIdx.x] : 0;
   //!
   //!        // Return the warp-wide reductions to each lane0
   //!        int aggregate = WarpReduce(temp_storage).Reduce(
   //!            thread_data, cuda::maximum<>{}, valid_items);
+  //!    }
   //!
   //! Suppose the input ``d_data`` is ``{0, 1, 2, 3, 4, ... }`` and ``valid_items``
   //! is ``4``. The corresponding output ``aggregate`` in thread0 is ``3`` (and is
@@ -611,8 +595,7 @@ public:
 
   //! @rst
   //! Computes a segmented reduction in the calling warp where segments are defined by head-flags.
-  //! The reduction of each segment is returned to the first lane in that segment
-  //! (which always includes *lane*\ :sub:`0`).
+  //! The first lane of each segment receives its result. Lane 0 starts the first segment.
   //!
   //! Supports non-commutative reduction operators
   //!
@@ -621,8 +604,6 @@ public:
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -646,9 +627,10 @@ public:
   //!        int thread_data = ...
   //!        int head_flag = ...
   //!
-  //!        // Return the warp-wide reductions to each lane0
+  //!        // Return each segment result to its first lane
   //!        int aggregate = WarpReduce(temp_storage).HeadSegmentedReduce(
   //!            thread_data, head_flag, cuda::maximum<>{});
+  //!    }
   //!
   //! Suppose the set of input ``thread_data`` and ``head_flag`` across the block of threads
   //! is ``{0, 1, 2, 3, ..., 31}`` and is ``{1, 0, 0, 0, 1, 0, 0, 0, ..., 1, 0, 0, 0}``,
@@ -660,11 +642,14 @@ public:
   //!   **[inferred]** Binary reduction operator type having member
   //!   `T operator()(const T &a, const T &b)`
   //!
+  //! @tparam FlagT
+  //!   Segment head flag type
+  //!
   //! @param[in] input
   //!   Calling thread's input
   //!
   //! @param[in] head_flag
-  //!   Head flag denoting whether or not `input` is the start of a new segment
+  //!   A nonzero flag starts a segment at this lane.
   //!
   //! @param[in] reduction_op
   //!   Reduction operator
@@ -677,8 +662,7 @@ public:
 
   //! @rst
   //! Computes a segmented reduction in the calling warp where segments are defined by tail-flags.
-  //! The reduction of each segment is returned to the first lane in that segment
-  //! (which always includes *lane*\ :sub:`0`).
+  //! The first lane of each segment receives its result. The last logical lane ends the last segment.
   //!
   //! Supports non-commutative reduction operators
   //!
@@ -687,8 +671,6 @@ public:
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
-  //!
-  //! @smemwarpreuse
   //!
   //! Snippet
   //! +++++++
@@ -712,9 +694,10 @@ public:
   //!        int thread_data = ...
   //!        int tail_flag = ...
   //!
-  //!        // Return the warp-wide reductions to each lane0
+  //!        // Return each segment result to its first lane
   //!        int aggregate = WarpReduce(temp_storage).TailSegmentedReduce(
   //!            thread_data, tail_flag, cuda::maximum<>{});
+  //!    }
   //!
   //! Suppose the set of input ``thread_data`` and ``tail_flag`` across the block of threads
   //! is ``{0, 1, 2, 3, ..., 31}`` and is ``{0, 0, 0, 1, 0, 0, 0, 1, ..., 0, 0, 0, 1}``,
@@ -726,11 +709,14 @@ public:
   //!   **[inferred]** Binary reduction operator type having member
   //!   `T operator()(const T &a, const T &b)`
   //!
+  //! @tparam FlagT
+  //!   Segment tail flag type
+  //!
   //! @param[in] input
   //!   Calling thread's input
   //!
   //! @param[in] tail_flag
-  //!   Tail flag denoting whether or not \p input is the end of the current segment
+  //!   A nonzero flag ends a segment at this lane.
   //!
   //! @param[in] reduction_op
   //!   Reduction operator
