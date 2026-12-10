@@ -966,8 +966,8 @@ struct when : basic_sink<when<_Pred>>
 template <class _A, class _B = void, class _Stored = void>
 struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
 {
-  static constexpr bool __any = ::cuda::std::is_void_v<_B>; // one-type form: every failure is replaced
-  using _To _CCCL_NODEBUG     = ::cuda::std::conditional_t<__any, _A, _B>;
+  static constexpr bool __accepts_any = ::cuda::std::is_void_v<_B>; // one-type form: every failure is replaced
+  using _To _CCCL_NODEBUG             = ::cuda::std::conditional_t<__accepts_any, _A, _B>;
 
   // The target must be a std::exception: the rest of the algebra reports through what(), and so
   // does _CCCL_THROW in a build without exceptions.
@@ -975,6 +975,10 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
                 "translate: the target type must derive from std::exception");
 
   using __pure_claim_tag _CCCL_NODEBUG = void;
+
+  // What a throw names: `__thrown_t(__stored_)` is the stored `_To` itself, so the exception is
+  // copied from it and never moved from a temporary, whose move could throw.
+  using __thrown_t _CCCL_NODEBUG = ::cuda::std::conditional_t<::cuda::std::is_void_v<_Stored>, _To, const _To&>;
 
   bool __nested_ = false; // keep the failure as the cause of the `_To`
 
@@ -998,7 +1002,7 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
   // std-derived exceptions; a non-std exception is re-observed by the hook.
   _CCCL_HOST_API __claim __claims(const ::std::exception* __e) const noexcept
   {
-    if constexpr (__any)
+    if constexpr (__accepts_any)
     {
       return __claim::__yes;
     }
@@ -1016,7 +1020,7 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
   [[noreturn]] _CCCL_HOST_API nullval
   __claimed(const ::std::exception* __e, const ::cuda::std::source_location, _Fn&) const
   {
-    if constexpr (__any)
+    if constexpr (__accepts_any)
     {
       if (__e)
       {
@@ -1038,7 +1042,7 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
     [[maybe_unused]] const ::cuda::std::source_location __loc,
     [[maybe_unused]] _Fn& __fn) const
   {
-    if constexpr (__any)
+    if constexpr (__accepts_any)
     {
       __claimed(__e, __loc, __fn);
     }
@@ -1083,7 +1087,8 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
     return {{}, __nested_, _To(::cuda::std::forward<_Args>(__args)...)};
   }
 
-  // Throws `_To(args...)`, with the active exception nested beneath it when `__nested_`.
+  // Throws `_To(args...)` or the stored `_To`, with the active exception nested beneath it when
+  // `__nested_`.
   template <class... _Args>
   [[noreturn]] _CCCL_HOST_API void __throw(_Args&&... __args) const
   {
@@ -1092,10 +1097,10 @@ struct translate_t : basic_sink<translate_t<_A, _B, _Stored>>
     {
       if (__nested_)
       {
-        _CCCL_THROW_WITH_NESTED(_To, ::cuda::std::forward<_Args>(__args)...);
+        _CCCL_THROW_WITH_NESTED(__thrown_t, ::cuda::std::forward<_Args>(__args)...);
       }
     }
-    _CCCL_THROW(_To, ::cuda::std::forward<_Args>(__args)...);
+    _CCCL_THROW(__thrown_t, ::cuda::std::forward<_Args>(__args)...);
     _CCCL_UNREACHABLE(); // NVHPC's front end does not see the throw above as terminating
   }
 
@@ -6197,6 +6202,67 @@ struct __ut_high_error : ::std::runtime_error
   using ::std::runtime_error::runtime_error;
 };
 
+#  if _CCCL_HAS_EXCEPTIONS()
+// A target that cannot be copied.
+struct __ut_move_only_error : ::std::runtime_error
+{
+  _CCCL_HOST_API __ut_move_only_error()
+      : ::std::runtime_error("move-only")
+  {}
+  __ut_move_only_error(__ut_move_only_error&&) = default;
+};
+// A target that copies quietly and throws when moved while a failure is being handled.
+struct __ut_move_throws_error : ::std::runtime_error
+{
+  using ::std::runtime_error::runtime_error;
+  __ut_move_throws_error(const __ut_move_throws_error&) = default;
+  // NOLINTNEXTLINE(performance-noexcept-move-constructor)
+  _CCCL_HOST_API __ut_move_throws_error(__ut_move_throws_error&& __other)
+      : ::std::runtime_error(__other)
+  {
+    if (::std::current_exception())
+    {
+      throw 0;
+    }
+  }
+};
+
+// Runs `__body` under `__sink`; reports the what() of the `_Caught` thrown, then "+nested" when
+// the thrown object carries std::nested_exception at all, and "+cause" when a low error or an int
+// was nested. A function template rather than a generic lambda inside the test body, for the
+// reason given at __erasure_rejects.
+template <class _Caught = __ut_high_error, class _Sink, class _Body>
+_CCCL_HOST_API ::std::string __ut_nest_probe(const _Sink& __sink, _Body __body)
+{
+  ::std::string __seen;
+  try
+  {
+    __sink->*__body;
+  }
+  catch (const _Caught& __exception)
+  {
+    __seen = __exception.what();
+    if (dynamic_cast<const ::std::nested_exception*>(&__exception))
+    {
+      __seen += "+nested";
+    }
+    try
+    {
+      ::std::rethrow_if_nested(__exception);
+    }
+    catch (const __ut_low_error&)
+    {
+      __seen += "+cause";
+    }
+    catch (int)
+    {
+      __seen += "+cause"; // a non-standard cause
+    }
+  }
+  return __seen;
+}
+#  endif // _CCCL_HAS_EXCEPTIONS()
+
 UNITTEST("as_expected and defer")
 {
   using namespace cuda::experimental::stf;
@@ -6362,62 +6428,32 @@ UNITTEST("guard translate delay backoff remember")
     static_assert(__has_pure_claim<decltype(nest<__ut_high_error>("context"))>);
     static_assert(__has_pure_claim<decltype(translate<__ut_high_error>("context"))>);
 
-    // Runs `body` under `s`; reports the high what(), then "+cause" when a low cause was nested
-    // and "+nested" when the thrown object carries std::nested_exception at all.
-    const auto probe = [](auto s, auto body) {
-      ::std::string seen;
-      try
-      {
-        s->*body;
-      }
-      catch (const __ut_high_error& __exception)
-      {
-        seen = __exception.what();
-        if (dynamic_cast<const ::std::nested_exception*>(&__exception))
-        {
-          seen += "+nested";
-        }
-        try
-        {
-          ::std::rethrow_if_nested(__exception);
-        }
-        catch (const __ut_low_error&)
-        {
-          seen += "+cause";
-        }
-        catch (int)
-        {
-          seen += "+cause"; // the non-standard cause of the last probe below
-        }
-      }
-      return seen;
-    };
     const auto throw_low = [] {
       throw __ut_low_error("cause");
     };
     // The bare form builds the high error from the cause's message.
-    EXPECT(probe(nest<__ut_high_error>, throw_low) == "cause+nested+cause");
+    EXPECT(__ut_nest_probe(nest<__ut_high_error>, throw_low) == "cause+nested+cause");
     // The argument form builds it up front, from arguments or from a ready-made object.
-    EXPECT(probe(nest<__ut_high_error>("context"), throw_low) == "context+nested+cause");
-    EXPECT(probe(nest<__ut_high_error>(__ut_high_error{"ready"}), throw_low) == "ready+nested+cause");
+    EXPECT(__ut_nest_probe(nest<__ut_high_error>("context"), throw_low) == "context+nested+cause");
+    EXPECT(__ut_nest_probe(nest<__ut_high_error>(__ut_high_error{"ready"}), throw_low) == "ready+nested+cause");
     // translate has the same two forms and drops the cause.
-    EXPECT(probe(translate<__ut_high_error>, throw_low) == "cause");
-    EXPECT(probe(translate<__ut_high_error>("context"), throw_low) == "context");
+    EXPECT(__ut_nest_probe(translate<__ut_high_error>, throw_low) == "cause");
+    EXPECT(__ut_nest_probe(translate<__ut_high_error>("context"), throw_low) == "context");
     // A non-standard cause is nested too, under the fixed message.
-    EXPECT(probe(nest<__ut_high_error>,
-                 [] {
-                   throw 42;
-                 })
+    EXPECT(__ut_nest_probe(nest<__ut_high_error>,
+                           [] {
+                             throw 42;
+                           })
            == "non-standard exception+nested+cause");
     // The two-type forms nest and take arguments as well.
-    EXPECT(probe(nest<__ut_low_error, __ut_high_error>, throw_low) == "cause+nested+cause");
-    EXPECT(probe(nest<__ut_low_error, __ut_high_error>("context"), throw_low) == "context+nested+cause");
-    EXPECT(probe(translate<__ut_low_error, __ut_high_error>("context"), throw_low) == "context");
+    EXPECT(__ut_nest_probe(nest<__ut_low_error, __ut_high_error>, throw_low) == "cause+nested+cause");
+    EXPECT(__ut_nest_probe(nest<__ut_low_error, __ut_high_error>("context"), throw_low) == "context+nested+cause");
+    EXPECT(__ut_nest_probe(translate<__ut_low_error, __ut_high_error>("context"), throw_low) == "context");
     // A non-class From is matched by the typed catch alone; a std exception is never one.
-    EXPECT(probe(nest<int, __ut_high_error>("context"),
-                 [] {
-                   throw 42;
-                 })
+    EXPECT(__ut_nest_probe(nest<int, __ut_high_error>("context"),
+                           [] {
+                             throw 42;
+                           })
            == "context+nested+cause");
     EXPECT(((translate<int, __ut_high_error>("context") | subst(2))->*[]() -> int {
              throw ::std::runtime_error("neither");
@@ -6425,27 +6461,13 @@ UNITTEST("guard translate delay backoff remember")
            == 2);
 
     // A To that cannot be copied translates, and nests without its cause.
-    struct move_only : ::std::runtime_error
-    {
-      move_only()
-          : ::std::runtime_error("move-only")
-      {}
-      move_only(move_only&&) = default;
-    };
-    for (const auto& s : {translate<move_only>, nest<move_only>})
-    {
-      ::std::string seen;
-      try
-      {
-        s->*throw_low;
-      }
-      catch (const move_only& __exception)
-      {
-        seen = __exception.what();
-        seen += dynamic_cast<const ::std::nested_exception*>(&__exception) ? "+nested" : "";
-      }
-      EXPECT(seen == "move-only");
-    }
+    EXPECT(__ut_nest_probe<__ut_move_only_error>(translate<__ut_move_only_error>, throw_low) == "move-only");
+    EXPECT(__ut_nest_probe<__ut_move_only_error>(nest<__ut_move_only_error>, throw_low) == "move-only");
+    // The stored To is copied into the thrown object, never moved.
+    EXPECT(__ut_nest_probe<__ut_move_throws_error>(nest<__ut_move_throws_error>("context"), throw_low)
+           == "context+nested+cause");
+    EXPECT(__ut_nest_probe<__ut_move_throws_error>(translate<__ut_move_throws_error>("context"), throw_low)
+           == "context");
 
     // The nested object's dynamic type derives from the target: if_isa sees it, if_monomorphic does not.
     EXPECT(((nest<__ut_high_error> | if_isa<__ut_high_error>(subst(1)) | subst(2))->*[]() -> int {
