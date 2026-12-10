@@ -34,22 +34,26 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   bool const dependent_launch;
   cudaStream_t const stream;
   dim3 const cluster_dim;
+  int const shared_memory_carveout;
 
   /// @param dependent_launch Launches the kernel using programmatic dependent launch if available.
   /// @param cluster_dim Launches the kernel with the given thread-block cluster dimension. A zero `x` means no cluster.
+  /// @param shared_memory_carveout_ Preferred shared memory percentage (0-100), or -1 for the default behavior.
   THRUST_RUNTIME_FUNCTION triple_chevron(
     dim3 grid_,
     dim3 block_,
-    Size shared_mem_      = 0,
-    cudaStream_t stream_  = nullptr,
-    bool dependent_launch = false,
-    dim3 cluster_dim_     = dim3{0, 0, 0})
+    Size shared_mem_            = 0,
+    cudaStream_t stream_        = nullptr,
+    bool dependent_launch       = false,
+    dim3 cluster_dim_           = dim3{0, 0, 0},
+    int shared_memory_carveout_ = -1)
       : grid(grid_)
       , block(block_)
       , shared_mem(shared_mem_)
       , dependent_launch(dependent_launch)
       , stream(stream_)
       , cluster_dim(cluster_dim_)
+      , shared_memory_carveout(shared_memory_carveout_)
   {
     // A mix such as {1, 0, 0} is not launchable and surfaces a bug in the code that built `cluster_dim`.
     _CCCL_ASSERT((cluster_dim.x == 0u && cluster_dim.y == 0u && cluster_dim.z == 0u)
@@ -89,15 +93,29 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
     }
     const bool has_cluster = false;
 #  endif // _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()
+    if (shared_memory_carveout < -1 || shared_memory_carveout > 100)
+    {
+      return cudaErrorInvalidValue;
+    }
+
+    const bool has_carveout = shared_memory_carveout != -1;
+
+#  if !_CCCL_CTK_AT_LEAST(12, 5)
+    if (has_carveout)
+    {
+      return cudaErrorNotSupported;
+    }
+#  endif
+
 #  if _CCCL_HAS_PDL()
-    const bool needs_launch_ex = dependent_launch || has_cluster;
+    const bool needs_launch_ex = dependent_launch || has_cluster || has_carveout;
 #  else // _CCCL_HAS_PDL()
-    const bool needs_launch_ex = has_cluster;
+    const bool needs_launch_ex = has_cluster || has_carveout;
 #  endif // _CCCL_HAS_PDL()
     if (needs_launch_ex)
     {
-      // Up to two attributes: programmatic dependent launch and/or the cluster dimension.
-      cudaLaunchAttribute attribute[2];
+      // PDL, cluster dimension, and preferred shared memory carveout.
+      cudaLaunchAttribute attribute[3];
       int num_attrs = 0;
 #  if _CCCL_HAS_PDL()
       if (dependent_launch)
@@ -118,6 +136,15 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
       }
 #  endif // _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()
 
+#  if _CCCL_CTK_AT_LEAST(12, 5)
+      if (has_carveout)
+      {
+        attribute[num_attrs].id                    = cudaLaunchAttributePreferredSharedMemoryCarveout;
+        attribute[num_attrs].val.sharedMemCarveout = static_cast<unsigned int>(shared_memory_carveout);
+        ++num_attrs;
+      }
+#  endif
+
       cudaLaunchConfig_t config{};
       config.gridDim          = grid;
       config.blockDim         = block;
@@ -126,10 +153,14 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
       config.attrs            = attribute;
       config.numAttrs         = num_attrs;
 #  if _CCCL_COMPILER(MSVC) && _CCCL_CUDACC_BELOW(12, 3)
-      cudaLaunchKernelEx_MSVC_workaround(&config, k, args...);
+      const auto status = cudaLaunchKernelEx_MSVC_workaround(&config, k, args...);
 #  else
-      cudaLaunchKernelEx(&config, k, args...);
+      const auto status = cudaLaunchKernelEx(&config, k, args...);
 #  endif
+      if (has_carveout && status != cudaSuccess)
+      {
+        return status;
+      }
     }
     else
     {
@@ -181,9 +212,8 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   template <class K, class... Args>
   cudaError_t _CCCL_DEVICE_API doit_device(K k, Args const&... args) const
   {
-    // Device-side launch (cudaLaunchDevice) cannot honor a thread-block cluster; a requested one would otherwise be
-    // silently dropped.
-    if (cluster_dim.x != 0u)
+    // Device-side launch (cudaLaunchDevice) cannot honor thread-block clusters or shared memory carveout preferences.
+    if (cluster_dim.x != 0u || shared_memory_carveout != -1)
     {
       return cudaErrorNotSupported;
     }
