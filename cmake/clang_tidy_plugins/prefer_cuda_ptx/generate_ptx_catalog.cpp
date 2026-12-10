@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "ptx_asm.h"
 #include "ptx_catalog.h"
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Decl.h>
@@ -177,77 +178,28 @@ public:
       return;
     }
 
-    const auto assembly = llvm::cast<StringLiteral>(stmt->getAsmStringExpr())->getString();
-
-    auto key = special_catalog_key_(assembly);
-
-    if (!key)
-    {
-      key = find_wrapper_opcode_(assembly, name).str();
-    }
-
-    instruction_to_functions[*key].insert(name);
-  }
-
-private:
-  // Use this for both wrapper collection and bare-asm lookup.
-  [[nodiscard]] static std::optional<std::string> special_catalog_key_(StringRef assembly)
-  {
-    auto text = assembly.trim();
-
-    text.consume_back(";");
-    text = text.trim();
-
-    if (text.consume_front(".pragma"))
-    {
-      text = text.trim();
-      if (text.consume_front("\"") && text.consume_back("\"") && !text.contains('"'))
-      {
-        // Keep the pragma name so different pragmas have different keys.
-        return (".pragma \"" + text + "\"").str();
-      }
-    }
-
-    return std::nullopt;
-  }
-
-  // elect_sync gives us the family "elect". Its asm contains ".reg", "elect.sync", and "selp.b32".
-  // Only "elect.sync" matches the family. Keep the full opcode as the catalog key.
-  [[nodiscard]] static StringRef find_wrapper_opcode_(StringRef text, StringRef name)
-  {
+    // For elect_sync, keep elect.sync and skip the helper instruction selp.b32.
     const auto family = name.split('_').first;
-    StringRef match;
-
-    while (!(text = text.ltrim(" \t\r\n{}")).empty())
-    {
-      if (text.starts_with("//"))
+    std::string match;
+    tidy::cccl::for_each_ptx_instruction(*stmt, [&](StringRef opcode) {
+      if (!opcode.starts_with(".pragma ") && opcode.split('.').first != family)
       {
-        text = text.split('\n').second;
-        continue;
+        return;
       }
-
-      const auto [instruction, rest] = text.split(';');
-
-      text = rest;
-
-      if (const auto opcode = instruction.take_front(instruction.find_first_of(" \t\r\n"));
-          opcode.split('.').first == family)
+      if (!match.empty() && match != opcode)
       {
-        if (!match.empty() && match != opcode)
-        {
-          llvm::reportFatalUsageError(
-            "cuda::ptx::" + name + ": ambiguous PTX opcodes '" + match + "' and '" + opcode + "'");
-        }
-        match = opcode;
+        llvm::reportFatalUsageError(
+          "cuda::ptx::" + name + ": ambiguous PTX opcodes '" + match + "' and '" + opcode + "'");
       }
-    }
+      match = opcode.str();
+    });
 
     if (match.empty())
     {
       llvm::reportFatalUsageError("cuda::ptx::" + name + ": no PTX opcode matches family '" + family + "'");
     }
 
-    return match;
+    instruction_to_functions[match].insert(name);
   }
 };
 

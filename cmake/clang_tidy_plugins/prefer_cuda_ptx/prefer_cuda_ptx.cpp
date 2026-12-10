@@ -3,12 +3,13 @@
 
 #include <optional>
 
+#include "ptx_asm.h"
 #include "ptx_catalog.h"
 #include <clang-tidy/ClangTidyCheck.h>
 #include <clang-tidy/ClangTidyModule.h>
 #include <clang/ASTMatchers/ASTMatchers.h>
+#include <llvm/ADT/StringExtras.h>
 #include <llvm/ADT/StringRef.h>
-#include <llvm/Support/ErrorHandling.h>
 
 namespace clang::tidy::cccl
 {
@@ -18,7 +19,7 @@ using namespace ast_matchers; // NOLINT(google-build-using-namespace)
 
 class PreferCudaPtxCheck final : public ClangTidyCheck
 {
-  static constexpr StringRef ASM_BIND{"a"};
+  static constexpr StringRef ASM_BIND{""};
 
 public:
   using ClangTidyCheck::ClangTidyCheck;
@@ -37,9 +38,17 @@ public:
 
   void check(const MatchFinder::MatchResult& result) override
   {
-    const auto* const asm_stmt = result.Nodes.getNodeAs<GCCAsmStmt>(ASM_BIND);
+    const auto* const asm_stmt    = result.Nodes.getNodeAs<GCCAsmStmt>(ASM_BIND);
+    const auto* const string_expr = asm_stmt->getAsmStringExpr();
+    const auto& catalog           = PTX_TO_FUNC();
 
-    llvm::reportFatalUsageError("cccl-prefer-cuda-ptx: unhandled node kind, this is a bug in the check");
+    for_each_ptx_instruction(*asm_stmt, [&](StringRef instruction) {
+      if (const auto found = catalog.find(instruction); found != catalog.end())
+      {
+        diag(string_expr->getBeginLoc(), "Prefer cuda::ptx wrappers for '%0'. Note candidate(s): cuda::ptx::%1()")
+          << instruction << llvm::join(found->second, "(), cuda::ptx::") << string_expr->getSourceRange();
+      }
+    });
   }
 };
 
