@@ -16,6 +16,7 @@ import subprocess
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -203,6 +204,8 @@ def test_group_local_store_counts_and_offsets(algorithm, base_valid):
         (1, "direct", "load", np.int64),
         (4, "transpose", "store", np.uint64),
         (1, "direct", "load", np.float32),
+        (4, "direct", "store", np.float16),
+        (1, "transpose", "load", ml_dtypes.bfloat16),
         (4, "transpose", "store", np.float64),
     },
 )

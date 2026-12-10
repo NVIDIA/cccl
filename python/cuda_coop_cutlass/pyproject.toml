@@ -51,6 +51,7 @@ cu13 = [
 ]
 test = [
   "cuda-pathfinder>=1.3.4",
+  "ml_dtypes",
   "mypy",
   "numpy",
   "packaging",

@@ -26,7 +26,7 @@ from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
-from cutlass import Int32
+from cutlass import BFloat16, Float16, Int32
 from cutlass.base_dsl.compiler import LinkLibraries, PtxasOptions
 
 from cuda.coop.cutlass._compiler import (
@@ -275,6 +275,60 @@ def test_bundle_includes_only_requested_load_store_headers(
             "#include <cuda/std/cstdint>",
         )
     )
+
+
+@pytest.mark.parametrize(
+    "dtype, header",
+    ((Float16, "cuda_fp16.h"), (BFloat16, "cuda_bf16.h")),
+)
+def test_bundle_defines_16_bit_floats_before_cub_headers(dtype, header):
+    requests = [
+        _CubLoadStoreRequest(
+            _plan(this_block(), _load_store(kind, dtype=dtype)), dtype
+        )
+        for kind in ("load", "store")
+    ]
+    includes = [
+        line
+        for line in _rendering.render_bundle_source(requests).splitlines()
+        if line.startswith("#include")
+    ]
+    assert includes[0] == f"#include <{header}>"
+    assert len(includes) == len(set(includes)) == 4
+
+
+def test_bit_carried_wrapper_converts_values_only():
+    lines = [
+        "__half combine(__half lhs, const __half* items, int count) {",
+        "  return lhs;",
+        "}",
+    ]
+    wrapped = _rendering.bit_carried_wrapper(lines, "combine")
+    assert wrapped == [
+        "static __device__ __forceinline__ __half "
+        "combine_value(__half lhs, const __half* items, int count) {",
+        "  return lhs;",
+        "}",
+        "unsigned short combine(unsigned short lhs, const __half* items, "
+        "int count) {",
+        "  return __half_as_ushort(combine_value(__ushort_as_half(lhs), "
+        "items, count));",
+        "}",
+    ]
+    void_lines = ["void store(__nv_bfloat16 value, unsigned int rank) {", "}"]
+    assert _rendering.bit_carried_wrapper(void_lines, "store")[-3:] == [
+        "void store(unsigned short value, unsigned int rank) {",
+        "  store_value(__ushort_as_bfloat16(value), rank);",
+        "}",
+    ]
+    pointer_only = ["void load(const __half* items, __half* out) {", "}"]
+    assert _rendering.bit_carried_wrapper(pointer_only, "load") == pointer_only
+
+
+def test_bit_carried_wrapper_rejects_unparsed_signatures():
+    lines = ["template <int N> __half sum(__half value) {", "}"]
+    with pytest.raises(ValueError, match="cannot parse the signature of sum"):
+        _rendering.bit_carried_wrapper(lines, "sum")
 
 
 def test_storage_free_request_identity_ignores_storage_controls():

@@ -469,7 +469,7 @@ compiled.
 How do ``"min"`` and ``"max"`` treat NaN, and can a scan start from infinity?
 -----------------------------------------------------------------------------
 
-On ``Float32`` and ``Float64`` values, ``"min"`` and ``"max"`` follow
+On floating-point values, ``"min"`` and ``"max"`` follow
 ``fmin`` and ``fmax`` in reductions and in scans: a number wins over NaN.
 A reduction returns NaN only when every value that goes into it is NaN.
 ``numpy.minimum`` and ``numpy.maximum`` select the same two operators.

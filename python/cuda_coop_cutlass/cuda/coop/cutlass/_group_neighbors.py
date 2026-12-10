@@ -180,7 +180,7 @@ def adjacent_difference(
     values : ThreadData, CuTe register tensor or TensorSSA
         The block's items: a payload with the same element type and item
         count in every thread. Every item needs a value, including the
-        items at or past ``valid_items``. An item has one of the ten
+        items at or past ``valid_items``. An item has one of the twelve
         element types listed under :ref:`ThreadData <coop-thread-data>`.
         A register tensor or ``TensorSSA`` is read as a payload.
     direction : {"left", "right"}, optional
@@ -311,7 +311,7 @@ def discontinuity(
         count in every thread. Every item needs a value, and every item is
         compared. If the tile is padded, the tail flag of the last real
         item depends on the first padding value. An item has one of the
-        ten element types listed under :ref:`ThreadData <coop-thread-data>`.
+        twelve element types listed under :ref:`ThreadData <coop-thread-data>`.
         A register tensor or ``TensorSSA`` is read as a payload.
     mode : {"heads", "tails", "heads_and_tails"}, optional
         A Python string. ``"heads"``, the default, returns the head flags.
