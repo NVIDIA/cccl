@@ -1,5 +1,9 @@
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/sort.h>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -22,9 +26,9 @@ struct TestZipIteratorStableSort
     thrust::stable_sort(thrust::make_zip_iterator(d1.begin(), d2.begin()),
                         thrust::make_zip_iterator(d1.end(), d2.end()));
 
-    ASSERT_EQUAL_QUIET(h1, d1);
-    ASSERT_EQUAL_QUIET(h2, d2);
+    REQUIRE(h1 == d1);
+    REQUIRE(h2 == d2);
   }
 };
-VariableUnitTest<TestZipIteratorStableSort, unittest::type_list<unittest::int8_t, unittest::int16_t, unittest::int32_t>>
-  TestZipIteratorStableSortInstance;
+DECLARE_GENERIC_SIZED_UNITTEST_WITH_TYPES(TestZipIteratorStableSort,
+                                          unittest::type_list<unittest::int8_t, unittest::int16_t, unittest::int32_t>);

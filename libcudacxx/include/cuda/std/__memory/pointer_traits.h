@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,18 +21,45 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/conjunction.h>
-#include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h>
-#include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_class.h>
 #include <cuda/std/__type_traits/is_function.h>
 #include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/__type_traits/void_t.h>
-#include <cuda/std/__utility/declval.h>
 #include <cuda/std/cstddef>
+
+#if _CCCL_HOST_STD_LIB(LIBSTDCXX) && defined(_GLIBCXX_DEBUG)
+#  if _CCCL_HOST_STD_LIB(LIBSTDCXX, >=, 9)
+// <debug/formatter.h> uses std::__addressof and std::iterator_traits without including them
+#    include <bits/move.h>
+#    include <bits/stl_iterator_base_types.h>
+#    include <debug/formatter.h> // for ::__gnu_cxx::__normal_iterator and ::__gnu_debug::_Safe_iterator
+#  else // ^^^ _CCCL_HOST_STD_LIB(LIBSTDCXX, >=, 9) ^^^ / vvv _CCCL_HOST_STD_LIB(LIBSTDCXX, <, 9) vvv
+// <debug/formatter.h> only declares __normal_iterator since libstdc++ 9, and older versions do not change anymore
+namespace __gnu_cxx
+{
+_GLIBCXX_BEGIN_NAMESPACE_VERSION
+template <typename _Iterator, typename _Container>
+class __normal_iterator;
+_GLIBCXX_END_NAMESPACE_VERSION
+} // namespace __gnu_cxx
+
+namespace __gnu_debug
+{
+template <typename _Iterator, typename _Sequence>
+class _Safe_iterator;
+} // namespace __gnu_debug
+#  endif // ^^^ _CCCL_HOST_STD_LIB(LIBSTDCXX, <, 9) ^^^
+#endif // _CCCL_HOST_STD_LIB(LIBSTDCXX) && _GLIBCXX_DEBUG
+
+#if _CCCL_HOST_STD_LIB(STL)
+#  include <cuda/std/__type_traits/is_pointer.h>
+#  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/remove_pointer.h>
+#  include <cuda/std/__utility/declval.h>
+#endif // _CCCL_HOST_STD_LIB(STL)
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -50,19 +77,19 @@ struct __pointer_traits_element_type;
 template <class _Ptr>
 struct __pointer_traits_element_type<_Ptr, true>
 {
-  using type _CCCL_NODEBUG_ALIAS = typename _Ptr::element_type;
+  using type _CCCL_NODEBUG = typename _Ptr::element_type;
 };
 
 template <template <class, class...> class _Sp, class _Tp, class... _Args>
 struct __pointer_traits_element_type<_Sp<_Tp, _Args...>, true>
 {
-  using type _CCCL_NODEBUG_ALIAS = typename _Sp<_Tp, _Args...>::element_type;
+  using type _CCCL_NODEBUG = typename _Sp<_Tp, _Args...>::element_type;
 };
 
 template <template <class, class...> class _Sp, class _Tp, class... _Args>
 struct __pointer_traits_element_type<_Sp<_Tp, _Args...>, false>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Tp;
+  using type _CCCL_NODEBUG = _Tp;
 };
 
 template <class _Tp, class = void>
@@ -74,13 +101,13 @@ inline constexpr bool __has_difference_type<_Tp, void_t<typename _Tp::difference
 template <class _Ptr, bool = __has_difference_type<_Ptr>>
 struct __pointer_traits_difference_type
 {
-  using type _CCCL_NODEBUG_ALIAS = ptrdiff_t;
+  using type _CCCL_NODEBUG = ptrdiff_t;
 };
 
 template <class _Ptr>
 struct __pointer_traits_difference_type<_Ptr, true>
 {
-  using type _CCCL_NODEBUG_ALIAS = typename _Ptr::difference_type;
+  using type _CCCL_NODEBUG = typename _Ptr::difference_type;
 };
 
 template <class _Tp, class _Up, class = void>
@@ -92,19 +119,19 @@ inline constexpr bool __has_rebind<_Tp, _Up, void_t<typename _Tp::template rebin
 template <class _Tp, class _Up, bool = __has_rebind<_Tp, _Up>>
 struct __pointer_traits_rebind
 {
-  using type _CCCL_NODEBUG_ALIAS = typename _Tp::template rebind<_Up>;
+  using type _CCCL_NODEBUG = typename _Tp::template rebind<_Up>;
 };
 
 template <template <class, class...> class _Sp, class _Tp, class... _Args, class _Up>
 struct __pointer_traits_rebind<_Sp<_Tp, _Args...>, _Up, true>
 {
-  using type _CCCL_NODEBUG_ALIAS = typename _Sp<_Tp, _Args...>::template rebind<_Up>;
+  using type _CCCL_NODEBUG = typename _Sp<_Tp, _Args...>::template rebind<_Up>;
 };
 
 template <template <class, class...> class _Sp, class _Tp, class... _Args, class _Up>
 struct __pointer_traits_rebind<_Sp<_Tp, _Args...>, _Up, false>
 {
-  using type = _Sp<_Up, _Args...>;
+  using type _CCCL_NODEBUG = _Sp<_Up, _Args...>;
 };
 
 template <class _Ptr, class = void>
@@ -159,87 +186,82 @@ public:
   }
 };
 
-// to_address
-
-template <class _Pointer, class = void>
-struct __to_address_helper;
-
-template <class _Tp>
-_CCCL_API constexpr _Tp* __to_address(_Tp* __p) noexcept
+#if _CCCL_HOST_STD_LIB(LIBSTDCXX) && defined(_GLIBCXX_DEBUG)
+// The debug iterators of libstdc++ verify in operator-> that they are dereferenceable, which end iterators are not
+// The number of template parameters of _Safe_iterator depends on the version of libstdc++
+template <class _Tp, class _Container, class... _Args>
+struct _CCCL_TYPE_VISIBILITY_DEFAULT
+pointer_traits<::__gnu_debug::_Safe_iterator<::__gnu_cxx::__normal_iterator<_Tp*, _Container>, _Args...>>
 {
-  static_assert(!is_function_v<_Tp>, "_Tp is a function type");
-  return __p;
-}
+  using pointer         = ::__gnu_debug::_Safe_iterator<::__gnu_cxx::__normal_iterator<_Tp*, _Container>, _Args...>;
+  using element_type    = _Tp;
+  using difference_type = ptrdiff_t;
 
-template <class _Pointer, class = void>
-inline constexpr bool __has_toaddress = false;
-
-template <class _Pointer>
-inline constexpr bool __has_toaddress<
-  _Pointer,
-  decltype((void) ::cuda::std::pointer_traits<_Pointer>::to_address(::cuda::std::declval<const _Pointer&>()))> = true;
-
-template <class _Pointer, class = void>
-inline constexpr bool __has_const_operator_arrow = false;
-
-template <class _Pointer>
-inline constexpr bool
-  __has_const_operator_arrow<_Pointer, decltype((void) ::cuda::std::declval<const _Pointer&>().operator->())> = true;
-
-template <class _Pointer>
-inline constexpr bool __is_fancy_pointer = __has_const_operator_arrow<_Pointer> || __has_toaddress<_Pointer>;
-
-// enable_if is needed here to avoid instantiating checks for fancy pointers on raw pointers
-template <class _Pointer, class = enable_if_t<is_class_v<_Pointer>>, class = enable_if_t<__is_fancy_pointer<_Pointer>>>
-_CCCL_API constexpr decay_t<decltype(__to_address_helper<_Pointer>::__call(::cuda::std::declval<const _Pointer&>()))>
-__to_address(const _Pointer& __p) noexcept
-{
-  return __to_address_helper<_Pointer>::__call(__p);
-}
-
-template <class _Pointer, class>
-struct __to_address_helper
-{
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API constexpr static decltype(::cuda::std::__to_address(::cuda::std::declval<const _Pointer&>().operator->()))
-  __call(const _Pointer& __p) noexcept
+  [[nodiscard]] _CCCL_HOST_API static element_type* to_address(const pointer& __iter) noexcept
   {
-    return ::cuda::std::__to_address(__p.operator->());
+    return __iter.base().base();
   }
 };
+#endif // _CCCL_HOST_STD_LIB(LIBSTDCXX) && _GLIBCXX_DEBUG
 
-template <class _Pointer>
-struct __to_address_helper<
-  _Pointer,
-  decltype((void) ::cuda::std::pointer_traits<_Pointer>::to_address(::cuda::std::declval<const _Pointer&>()))>
-{
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API constexpr static decltype(::cuda::std::pointer_traits<_Pointer>::to_address(
-    ::cuda::std::declval<const _Pointer&>()))
-  __call(const _Pointer& __p) noexcept
-  {
-    return ::cuda::std::pointer_traits<_Pointer>::to_address(__p);
-  }
-};
-
-template <class _Tp>
-_CCCL_API constexpr auto to_address(_Tp* __p) noexcept
-{
-  return ::cuda::std::__to_address(__p);
-}
-
-template <class _Pointer>
-_CCCL_API constexpr auto to_address(const _Pointer& __p) noexcept -> decltype(::cuda::std::__to_address(__p))
-{
-  return ::cuda::std::__to_address(__p);
-}
-
-template <class _Iter, class = void>
-inline constexpr bool __can_to_address = false;
+#if _CCCL_HOST_STD_LIB(STL)
+// The checked iterators of the MSVC STL verify in operator-> that they are dereferenceable, which end iterators are not
+// Those that wrap a pointer return it unchecked from _Unwrapped()
+template <class _Iter>
+_CCCL_CONCEPT __is_msvc_contiguous_iterator = _CCCL_REQUIRES_EXPR((_Iter), const _Iter& __iter)(
+  typename(typename _Iter::_Prevent_inheriting_unwrap),
+  requires(is_same_v<typename _Iter::_Prevent_inheriting_unwrap, _Iter>),
+  requires(is_pointer_v<decltype(__iter._Unwrapped())>));
 
 template <class _Iter>
-inline constexpr bool
-  __can_to_address<_Iter, void_t<decltype(::cuda::std::to_address(::cuda::std::declval<_Iter&>()))>> = true;
+struct _CCCL_TYPE_VISIBILITY_DEFAULT pointer_traits<_Iter, enable_if_t<__is_msvc_contiguous_iterator<_Iter>>>
+{
+  using pointer         = _Iter;
+  using element_type    = remove_pointer_t<decltype(::cuda::std::declval<const _Iter&>()._Unwrapped())>;
+  using difference_type = typename _Iter::difference_type;
+
+  [[nodiscard]] _CCCL_HOST_API static constexpr element_type* to_address(const pointer& __iter) noexcept
+  {
+    return __iter._Unwrapped();
+  }
+};
+#endif // _CCCL_HOST_STD_LIB(STL)
+
+// to_address
+template <class _Pointer>
+_CCCL_CONCEPT __has_cuda_std_to_address = _CCCL_REQUIRES_EXPR((_Pointer), const _Pointer& __ptr)(
+  typename(typename ::cuda::std::pointer_traits<_Pointer>), (::cuda::std::pointer_traits<_Pointer>::to_address(__ptr)));
+
+template <class _Pointer>
+_CCCL_CONCEPT __has_const_operator_arrow = _CCCL_REQUIRES_EXPR((_Pointer), const _Pointer& __ptr)((__ptr.operator->()));
+
+template <class _Pointer>
+inline constexpr bool __is_fancy_pointer = __has_cuda_std_to_address<_Pointer> || __has_const_operator_arrow<_Pointer>;
+
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr auto to_address(_Tp* const __ptr) noexcept
+{
+  static_assert(!is_function_v<_Tp>, "_Tp is a function type");
+  return __ptr;
+}
+
+_CCCL_EXEC_CHECK_DISABLE
+template <class _Pointer, enable_if_t<__is_fancy_pointer<_Pointer>, int> = 0>
+[[nodiscard]] _CCCL_API constexpr auto to_address(const _Pointer& __ptr) noexcept
+{
+  if constexpr (__has_cuda_std_to_address<_Pointer>)
+  {
+    return ::cuda::std::pointer_traits<_Pointer>::to_address(__ptr);
+  }
+  else
+  {
+    return ::cuda::std::to_address(__ptr.operator->());
+  }
+}
+
+template <class _Pointer>
+_CCCL_CONCEPT __can_to_address =
+  _CCCL_REQUIRES_EXPR((_Pointer), const _Pointer& __ptr)((::cuda::std::to_address(__ptr)));
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

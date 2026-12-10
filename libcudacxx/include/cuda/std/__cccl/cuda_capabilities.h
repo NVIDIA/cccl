@@ -13,7 +13,7 @@
 
 #include <cuda/std/__cccl/system_header.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,11 +27,43 @@
 
 /// In device code, _CCCL_PTX_ARCH() expands to the PTX version for which we are compiling.
 /// In host code, _CCCL_PTX_ARCH()'s value is implementation defined.
-#if !defined(__CUDA_ARCH__)
+#if _CCCL_CUDA_COMPILER(NVHPC)
+// NV_TARGET_MINIMUM_SM_INTEGER is the oldest target PTX version, and is defined when compiling both host code and
+// device code.
+#  define _CCCL_PTX_ARCH() (NV_TARGET_MINIMUM_SM_INTEGER * 10)
+#elif !defined(__CUDA_ARCH__)
 #  define _CCCL_PTX_ARCH() 0
 #else
 #  define _CCCL_PTX_ARCH() __CUDA_ARCH__
 #endif
+
+// nvvm-latest is currently enabled to SM100 and later
+#define _CCCL_DISPATCH_NVVM_LATEST_TARGET(...) NV_DISPATCH_TARGET(NV_PROVIDES_SM_100, (__VA_ARGS__))
+
+// Dispatch to SM versions with slow FP64 (32:1 or 64:1 FP32/FP64 ratio)
+// This generally matches desktop GPUs. SM_103a is an exception because it represents datacenter GPUs with slow FP64.
+// The listed SM versions are conservative because, for example, sm_80 SASS runs on both sm_80 and sm_86 GPUs, and there
+// is not way to disambiguate them.
+#define _CCCL_DISPATCH_SLOW_FP64_TARGET(...) \
+  NV_DISPATCH_TARGET(                        \
+    NV_IS_EXACTLY_SM_75,                     \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_86,                     \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_87,                     \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_88,                     \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_89,                     \
+    (__VA_ARGS__),                           \
+    NV_HAS_FEATURE_SM_103a,                  \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_110,                    \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_120,                    \
+    (__VA_ARGS__),                           \
+    NV_IS_EXACTLY_SM_121,                    \
+    (__VA_ARGS__))
 
 #ifdef _CCCL_DOXYGEN_INVOKED // Only parse this during doxygen passes:
 //! When this macro is defined, Programmatic Dependent Launch (PDL) is disabled across CCCL
@@ -74,7 +106,7 @@
 #endif // ^^^ no RDC ^^^
 
 // Check whether extensible whole program is being compiled.
-#if defined(__CUDACC_EWP__)
+#ifdef __CUDACC_EWP__
 #  define _CCCL_HAS_EWP() 1
 #else // ^^^ has EWP ^^^ / vvv no EWP vvv
 #  define _CCCL_HAS_EWP() 0

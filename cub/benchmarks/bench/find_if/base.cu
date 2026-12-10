@@ -3,11 +3,20 @@
 
 #include <cub/device/device_find.cuh>
 
-#include <thrust/count.h>
-#include <thrust/detail/internal_functional.h>
+#include <thrust/device_vector.h>
 #include <thrust/find.h>
 
+#include <cuda/__functional/equal_to_value.h>
+#include <cuda/__runtime/api_wrapper.h>
+
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/device/dispatch/tuning/tuning_find.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_LOAD ld 0:2:1
 // %RANGE% TUNE_ITEMS_PER_THREAD ipt 7:24:1
@@ -25,10 +34,9 @@
 template <typename T>
 struct bench_policy_selector
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(::cuda::compute_capability) const
-    -> cub::detail::find::find_policy
+  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(::cuda::compute_capability) const -> cub::FindIfPolicy
   {
-    return cub::detail::find::find_policy{
+    return cub::FindIfPolicy{
       (1 << TUNE_THREADS_PER_BLOCK_POW2), cub::Nominal4BItemsToItems<T>(TUNE_ITEMS_PER_THREAD), 4, TUNE_LOAD_MODIFIER};
   }
 };
@@ -39,7 +47,7 @@ void find_if(nvbench::state& state, nvbench::type_list<T, OffsetT>)
 {
   T val = 1;
   // set up input
-  const auto elements       = static_cast<OffsetT>(state.get_int64("Elements"));
+  const auto elements       = static_cast<OffsetT>(state.get_int64("Elements{io}"));
   const auto common_prefix  = state.get_float64("MismatchAt");
   const auto mismatch_point = static_cast<OffsetT>(elements * common_prefix);
 
@@ -61,7 +69,7 @@ void find_if(nvbench::state& state, nvbench::type_list<T, OffsetT>)
       cuda::execution::tune(bench_policy_selector<T>{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceFind::FindIf,
       "FindIf failed",
       thrust::raw_pointer_cast(dinput.data()),
@@ -73,5 +81,7 @@ void find_if(nvbench::state& state, nvbench::type_list<T, OffsetT>)
 }
 
 NVBENCH_BENCH_TYPES(find_if, NVBENCH_TYPE_AXES(fundamental_types, offset_types))
+  .set_name("base")
+  .set_type_axes_names({"T{ct}", "OffsetT{ct}"})
   .add_int64_power_of_two_axis("Elements{io}", nvbench::range(16, 28, 4))
   .add_float64_axis("MismatchAt", std::vector{1.0, 0.5, 0.0});

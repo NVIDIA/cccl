@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,20 +20,20 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/__numeric/overflow_cast.h>
+#include <cuda/__numeric/overflow_cast.h> // IWYU pragma: keep
 #include <cuda/__numeric/overflow_result.h>
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__limits/numeric_limits.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_signed.h>
-#include <cuda/std/__type_traits/is_unsigned.h>
+#include <cuda/std/__type_traits/is_unsigned.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_void.h>
-#include <cuda/std/__type_traits/make_nbit_int.h>
-#include <cuda/std/__type_traits/make_signed.h>
+#include <cuda/std/__type_traits/make_nbit_int.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/make_signed.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/make_unsigned.h>
-#include <cuda/std/__utility/cmp.h>
+#include <cuda/std/__utility/cmp.h> // IWYU pragma: keep
 
 #include <nv/target>
 
@@ -91,7 +91,7 @@ template <typename _Tp>
 #if _CCCL_DEVICE_COMPILATION()
 
 template <class _Tp>
-[[nodiscard]] _CCCL_DEVICE_API overflow_result<_Tp> __sub_overflow_device(_Tp __lhs, _Tp __rhs) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API overflow_result<_Tp> __sub_overflow_device(_Tp __lhs, _Tp __rhs) noexcept
 {
   if constexpr (::cuda::std::is_unsigned_v<_Tp>)
   {
@@ -278,7 +278,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
   // We want to use __builtin_sub_overflow only in host code. When compiling CUDA source file, we cannot use it in
   // constant expressions, because it doesn't work before nvcc 13.1 and is buggy in 13.1. When compiling C++ source
   // file, we can use it all the time.
-#if defined(_CCCL_BUILTIN_SUB_OVERFLOW)
+#ifdef _CCCL_BUILTIN_SUB_OVERFLOW
 #  if _CCCL_CUDA_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
 #  endif // _CCCL_CUDA_COMPILATION()
@@ -305,7 +305,6 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
   using ::cuda::std::is_unsigned_v;
   using ::cuda::std::make_signed_t;
   using ::cuda::std::make_unsigned_t;
-  using ::cuda::std::numeric_limits;
   // shortcut for the case where inputs are representable with the result type
   if constexpr (__is_sub_representable_v<_ActualResult, _Lhs, _Rhs>)
   {
@@ -341,7 +340,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
       // Then, there are two cases depending on the sign of the rhs
       using _SignedCommonAll          = make_signed_t<common_type_t<_Common, _ActualResult>>;
       const auto __sub                = ::cuda::__sub_as_unsigned<_SignedCommonAll>(__lhs, __rhs);
-      constexpr auto __result_min     = numeric_limits<_ActualResult>::min();
+      constexpr auto __result_min     = (::cuda::std::numeric_limits<_ActualResult>::min)();
       const auto __is_out_of_range    = ::cuda::std::cmp_less(__sub, __result_min);
       const auto __sub_ret            = static_cast<_ActualResult>(__sub);
       const bool __rhs_less_than_zero = !is_unsigned_v<_Rhs> && __rhs < _Rhs{0};
@@ -349,7 +348,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
       {
         return overflow_result<_ActualResult>{__sub_ret, __is_out_of_range};
       }
-      else // rhs >= 0 -> lhs - rhs < result_min? -> lhs < result_min + rhs
+      // rhs >= 0 -> lhs - rhs < result_min? -> lhs < result_min + rhs
       {
         // Now, the problem is to compute 'result_min + rhs' correctly
         //      note: rhs >= 0, result_min < 0
@@ -357,8 +356,8 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
         //   because the sum is always representable
         // * if sizeof(_ActualResult) < sizeof(_Rhs) and _Rhs is unsigned, we can still use the signed common type
         //   if rhs <= result_max because the sum is always representable, e.g. INT_MIN + uint64_t{UINT_MAX} = INT_MAX
-        constexpr auto __signed_min = numeric_limits<_ActualResult>::min();
-        constexpr auto __result_max = numeric_limits<make_signed_t<_ActualResult>>::max();
+        constexpr auto __signed_min = (::cuda::std::numeric_limits<_ActualResult>::min)();
+        constexpr auto __result_max = (::cuda::std::numeric_limits<make_signed_t<_ActualResult>>::max)();
         if (sizeof(_ActualResult) >= sizeof(_Rhs)
             || is_signed_v<_Rhs> || ::cuda::std::cmp_less_equal(__rhs, __result_max))
         {
@@ -368,7 +367,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
           const bool __is_underflow = ::cuda::std::cmp_less(__lhs, __usum);
           return overflow_result<_ActualResult>{__sub_ret, __is_underflow};
         }
-        else // * otherwise, rhs > result_max and we need to use the unsigned common type
+        // * otherwise, rhs > result_max and we need to use the unsigned common type
         {
           using _SumType            = make_unsigned_t<common_type_t<_Rhs, _ActualResult>>;
           const auto __usum         = ::cuda::__add_as_unsigned<_SumType>(__signed_min, __rhs);
@@ -378,28 +377,16 @@ _CCCL_API constexpr overflow_result<_ActualResult> sub_overflow(const _Lhs __lhs
       }
     }
   }
-  else // lhs >= rhs -> positive result
+  else // lhs >= rhs -> nonnegative result
   {
-    // perform the subtraction as unsigned (positive result) and check if the result is out of range
-    // Then, there are two cases depending on the sign of the rhs
     using _UnsignedCommonAll     = make_unsigned_t<common_type_t<_Common, _ActualResult>>;
     const auto __sub             = ::cuda::__sub_as_unsigned<_UnsignedCommonAll>(__lhs, __rhs);
-    const auto __sub_ret         = static_cast<_ActualResult>(__sub);
-    constexpr auto __result_max  = numeric_limits<_ActualResult>::max();
+    constexpr auto __result_max  = (::cuda::std::numeric_limits<_ActualResult>::max)();
     const auto __is_out_of_range = ::cuda::std::cmp_greater(__sub, __result_max);
-    const bool __is_rhs_ge_zero  = is_unsigned_v<_Rhs> || __rhs >= 0;
-    if (__is_rhs_ge_zero || __is_out_of_range) // rhs >= 0 -> lhs - rhs < lhs -> no overflow
-    {
-      return overflow_result<_ActualResult>{__sub_ret, __is_out_of_range};
-    }
-    else // lhs >= 0 && rhs < 0 -> lhs - rhs > result_max? -> lhs > result_max + rhs
-    {
-      using _Up                     = make_unsigned_t<common_type_t<_Rhs, _ActualResult>>;
-      constexpr auto __unsigned_max = numeric_limits<_ActualResult>::max();
-      const auto __sum              = ::cuda::__add_as_unsigned<_Up>(__unsigned_max, __rhs);
-      const bool __is_overflow      = ::cuda::std::cmp_greater(__lhs, __sum);
-      return overflow_result<_ActualResult>{__sub_ret, __is_overflow};
-    }
+    // Subtracting a negative rhs increases an unsigned lhs unless the intermediate wraps.
+    const bool __wrapped =
+      is_unsigned_v<_Lhs> && ::cuda::std::cmp_less(__rhs, 0) && __sub < static_cast<_UnsignedCommonAll>(__lhs);
+    return overflow_result<_ActualResult>{static_cast<_ActualResult>(__sub), __is_out_of_range || __wrapped};
   }
 #endif // _CCCL_CUDA_COMPILATION() || !_CCCL_BUILTIN_SUB_OVERFLOW || (_CCCL_COMPILER(NVHPC) && _CCCL_HAS_INT128())
 }

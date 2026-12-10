@@ -2,11 +2,17 @@
 #include <thrust/device_vector.h>
 #include <thrust/fill.h>
 #include <thrust/gather.h>
+#include <thrust/iterator/counting_iterator.h>
 #include <thrust/reduce.h>
 #include <thrust/scan.h>
 
+#include <cuda/functional>
+#include <cuda/std/iterator>
+
+#include <cstddef>
 #include <iostream>
 #include <iterator>
+#include <string>
 
 // This example demonstrates how to expand an input sequence by
 // replicating each element a variable number of times. For example,
@@ -22,8 +28,8 @@ OutputIterator expand(InputIterator1 first1, InputIterator1 last1, InputIterator
 {
   using difference_type = typename cuda::std::iterator_traits<InputIterator1>::difference_type;
 
-  difference_type input_size  = cuda::std::distance(first1, last1);
-  difference_type output_size = thrust::reduce(first1, last1);
+  const difference_type input_size  = cuda::std::distance(first1, last1);
+  const difference_type output_size = thrust::reduce(first1, last1);
 
   // scan the counts to obtain output offsets for each input element
   thrust::device_vector<difference_type> output_offsets(input_size, 0);

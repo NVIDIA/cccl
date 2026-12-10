@@ -5,21 +5,18 @@
 
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <iomanip>
-#include <iostream>
-#include <optional>
-#include <vector>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/custom_type.h>
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0
 
@@ -49,7 +46,7 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
   auto d_in_it = thrust::raw_pointer_cast(in_items.data());
 
   // Prepare verification data
-  c2h::host_vector<input_t> host_items(in_items);
+  const c2h::host_vector<input_t> host_items(in_items);
   c2h::host_vector<output_t> expected_result(num_items, thrust::no_init);
 
   // Compute verification data

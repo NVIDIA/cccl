@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_H_
@@ -22,7 +22,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -34,7 +34,10 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2}], [%3];"
       :
-      : "r"(__as_ptr_smem(__dstMem)), "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(__tensorMap),
+        "r"(__tensorCoords[0]),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -53,7 +56,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -64,7 +67,7 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_shared (due to parameter type constraint)
   asm("cp.async.bulk.tensor.1d.global.shared::cta.tile.bulk_group [%0, {%1}], [%2];"
       :
-      : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+      : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -85,7 +88,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -97,11 +100,11 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3}], [%4];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -120,7 +123,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -131,7 +134,7 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_shared (due to parameter type constraint)
   asm("cp.async.bulk.tensor.2d.global.shared::cta.tile.bulk_group [%0, {%1, %2}], [%3];"
       :
-      : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+      : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -152,7 +155,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -164,12 +167,12 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4}], [%5];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -188,7 +191,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -203,7 +206,7 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
-        "r"(__as_ptr_smem(__srcMem))
+        "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -224,7 +227,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -237,13 +240,13 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4, %5}], "
       "[%6];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -262,7 +265,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -278,7 +281,7 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
-        "r"(__as_ptr_smem(__srcMem))
+        "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -299,7 +302,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -312,14 +315,14 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4, %5, "
       "%6}], [%7];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
         "r"(__tensorCoords[4]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -338,7 +341,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -355,7 +358,7 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
         "r"(__tensorCoords[4]),
-        "r"(__as_ptr_smem(__srcMem))
+        "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -376,7 +379,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -388,7 +391,10 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.1d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2}], [%3];"
       :
-      : "r"(__as_ptr_smem(__dstMem)), "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(__tensorMap),
+        "r"(__tensorCoords[0]),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -411,7 +417,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -428,7 +434,10 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.1d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::1 [%0], [%1, {%2}], "
         "[%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(__tensorMap),
+          "r"(__tensorCoords[0]),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
@@ -436,7 +445,10 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.1d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::2 [%0], [%1, {%2}], "
         "[%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(__tensorMap),
+          "r"(__tensorCoords[0]),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
@@ -458,7 +470,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -470,11 +482,11 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.2d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3}], [%4];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -497,7 +509,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -514,11 +526,11 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.2d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::1 [%0], [%1, {%2, "
         "%3}], [%4];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
@@ -526,11 +538,11 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.2d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::2 [%0], [%1, {%2, "
         "%3}], [%4];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
@@ -552,7 +564,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -564,12 +576,12 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.3d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4}], [%5];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -592,7 +604,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -609,12 +621,12 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.3d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::1 [%0], [%1, {%2, %3, "
         "%4}], [%5];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
@@ -622,12 +634,12 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.3d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::2 [%0], [%1, {%2, %3, "
         "%4}], [%5];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
@@ -649,7 +661,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -661,13 +673,13 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.tensor.4d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4, %5}], [%6];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -690,7 +702,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -707,13 +719,13 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.4d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::1 [%0], [%1, {%2, %3, "
         "%4, %5}], [%6];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
@@ -721,13 +733,13 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.4d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::2 [%0], [%1, {%2, %3, "
         "%4, %5}], [%6];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
@@ -749,7 +761,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -762,14 +774,14 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
   asm("cp.async.bulk.tensor.5d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3, %4, %5, %6}], "
       "[%7];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "r"(__tensorCoords[0]),
         "r"(__tensorCoords[1]),
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
         "r"(__tensorCoords[4]),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -792,7 +804,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -809,14 +821,14 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.5d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::1 [%0], [%1, {%2, %3, "
         "%4, %5, %6}], [%7];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
@@ -824,14 +836,14 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor(
     asm("cp.async.bulk.tensor.5d.shared::cta.global.tile.mbarrier::complete_tx::bytes.cta_group::2 [%0], [%1, {%2, %3, "
         "%4, %5, %6}], [%7];"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar))
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
@@ -859,7 +871,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -1001,7 +1013,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -1185,7 +1197,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -1231,7 +1243,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true,
           ::cuda::ptx::dot_cta_group _Cta_Group,
           ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -1432,7 +1444,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename _B16, ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -1478,7 +1490,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -1668,7 +1680,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -1864,7 +1876,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -1919,7 +1931,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_cta_group _Cta_Group,
           ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -2189,7 +2201,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -2243,7 +2255,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -2445,7 +2457,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -2653,7 +2665,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -2710,7 +2722,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_cta_group _Cta_Group,
           ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -3016,7 +3028,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -3073,7 +3085,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -3287,7 +3299,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -3507,7 +3519,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -3565,7 +3577,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_cta_group _Cta_Group,
           ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -3907,7 +3919,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -3967,7 +3979,7 @@ __device__ static inline void cp_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_async_bulk_tensor(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -4193,7 +4205,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -4425,7 +4437,7 @@ __device__ static inline void cp_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -4484,7 +4496,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_cta_group _Cta_Group,
           ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group,
@@ -4862,7 +4874,7 @@ template <typename _B16,
           ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   const void* __tensorMap,
@@ -4903,6 +4915,6 @@ _CCCL_DEVICE static inline void cp_async_bulk_tensor_override(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_H_

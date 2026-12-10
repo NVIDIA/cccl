@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,17 +20,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/copyable.h>
-#include <cuda/std/__concepts/derived_from.h>
 #include <cuda/std/__concepts/different_from.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/get.h>
 #include <cuda/std/__fwd/subrange.h>
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__ranges/dangling.h>
@@ -41,13 +41,12 @@
 #include <cuda/std/__tuple_dir/tuple_like.h>
 #include <cuda/std/__tuple_dir/tuple_size.h>
 #include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_nothrow_default_constructible.h>
+#include <cuda/std/__type_traits/is_nothrow_default_constructible.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_pointer.h>
-#include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
-#include <cuda/std/__type_traits/remove_const.h>
 #include <cuda/std/__type_traits/remove_pointer.h>
 #include <cuda/std/__utility/move.h>
 
@@ -90,83 +89,62 @@ concept __subrange_from_range_size =
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _From, class _To>
-_CCCL_CONCEPT_FRAGMENT(
-  __uses_nonqualification_pointer_conversion_,
-  requires()(requires(is_pointer_v<_From>),
-             requires(is_pointer_v<_To>),
-             requires(!convertible_to<remove_pointer_t<_From> (*)[], remove_pointer_t<_To> (*)[]>)));
+_CCCL_CONCEPT __uses_nonqualification_pointer_conversion = _CCCL_REQUIRES_EXPR((_From, _To))(
+  requires(is_pointer_v<_From>),
+  requires(is_pointer_v<_To>),
+  requires(!convertible_to<remove_pointer_t<_From> (*)[], remove_pointer_t<_To> (*)[]>));
 
 template <class _From, class _To>
-_CCCL_CONCEPT __uses_nonqualification_pointer_conversion =
-  _CCCL_FRAGMENT(__uses_nonqualification_pointer_conversion_, _From, _To);
-
-template <class _From, class _To>
-_CCCL_CONCEPT_FRAGMENT(__convertible_to_non_slicing_,
-                       requires()(requires(convertible_to<_From, _To>),
-                                  requires(!__uses_nonqualification_pointer_conversion<decay_t<_From>, decay_t<_To>>)));
-
-template <class _From, class _To>
-_CCCL_CONCEPT __convertible_to_non_slicing = _CCCL_FRAGMENT(__convertible_to_non_slicing_, _From, _To);
+_CCCL_CONCEPT __convertible_to_non_slicing = _CCCL_REQUIRES_EXPR(
+  (_From, _To))(requires(convertible_to<_From, _To>),
+                requires(!__uses_nonqualification_pointer_conversion<decay_t<_From>, decay_t<_To>>));
 
 template <class _Pair, class _Iter, class _Sent>
-_CCCL_CONCEPT_FRAGMENT(
-  __pair_like_convertible_from_,
-  requires()(requires(__pair_like<_Pair>),
-             requires(!range<_Pair>),
-             requires(constructible_from<_Pair, _Iter, _Sent>),
-             requires(__convertible_to_non_slicing<_Iter, tuple_element_t<0, _Pair>>),
-             requires(convertible_to<_Sent, tuple_element_t<1, _Pair>>)));
-
-template <class _Pair, class _Iter, class _Sent>
-_CCCL_CONCEPT __pair_like_convertible_from = _CCCL_FRAGMENT(__pair_like_convertible_from_, _Pair, _Iter, _Sent);
+_CCCL_CONCEPT __pair_like_convertible_from = _CCCL_REQUIRES_EXPR((_Pair, _Iter, _Sent))(
+  requires(__pair_like<_Pair>),
+  requires(!range<_Pair>),
+  requires(constructible_from<_Pair, _Iter, _Sent>),
+  requires(__convertible_to_non_slicing<_Iter, tuple_element_t<0, _Pair>>),
+  requires(convertible_to<_Sent, tuple_element_t<1, _Pair>>));
 
 // We have issues with MSVC and _StoreSize being unable to be properly determined in SFINAE, so we need to pull that out
 template <class _Iter, class _It, class _StoreSize>
-_CCCL_CONCEPT_FRAGMENT(__subrange_from_iter_sent_,
-                       requires()(requires(!_StoreSize::value), requires(__convertible_to_non_slicing<_It, _Iter>)));
+_CCCL_CONCEPT __subrange_from_iter_sent_impl = _CCCL_REQUIRES_EXPR(
+  (_Iter, _It, _StoreSize))(requires(!_StoreSize::value), requires(__convertible_to_non_slicing<_It, _Iter>));
 
 template <class _Iter, class _It, bool _StoreSize>
-_CCCL_CONCEPT __subrange_from_iter_sent =
-  _CCCL_FRAGMENT(__subrange_from_iter_sent_, _Iter, _It, integral_constant<bool, _StoreSize>);
+_CCCL_CONCEPT __subrange_from_iter_sent = __subrange_from_iter_sent_impl<_Iter, _It, bool_constant<_StoreSize>>;
 
 template <class _Iter, class _Kind, class _It>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_iter_sent_size_,
-  requires()(requires(_Kind::value == subrange_kind::sized), requires(__convertible_to_non_slicing<_It, _Iter>)));
+_CCCL_CONCEPT __subrange_from_iter_sent_size_impl = _CCCL_REQUIRES_EXPR((_Iter, _Kind, _It))(
+  requires(_Kind::value == subrange_kind::sized), requires(__convertible_to_non_slicing<_It, _Iter>));
 
 template <class _Iter, subrange_kind _Kind, class _It>
 _CCCL_CONCEPT __subrange_from_iter_sent_size =
-  _CCCL_FRAGMENT(__subrange_from_iter_sent_size_, _Iter, integral_constant<subrange_kind, _Kind>, _It);
+  __subrange_from_iter_sent_size_impl<_Iter, integral_constant<subrange_kind, _Kind>, _It>;
 
 template <class _Iter, class _Sent, class _Kind, class _Range, class _StoreSize>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_range_,
-  requires()(requires(_StoreSize::value),
-             requires(__different_from<_Range, subrange<_Iter, _Sent, _Kind::value>>),
-             requires(borrowed_range<_Range>),
-             requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
-             requires(convertible_to<sentinel_t<_Range>, _Sent>)));
+_CCCL_CONCEPT __subrange_from_range_impl = _CCCL_REQUIRES_EXPR((_Iter, _Sent, _Kind, _Range, _StoreSize))(
+  requires(_StoreSize::value),
+  requires(__different_from<_Range, subrange<_Iter, _Sent, _Kind::value>>),
+  requires(borrowed_range<_Range>),
+  requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
+  requires(convertible_to<sentinel_t<_Range>, _Sent>));
 
 template <class _Iter, class _Sent, subrange_kind _Kind, class _Range, bool _StoreSize>
-_CCCL_CONCEPT __subrange_from_range = _CCCL_FRAGMENT(
-  __subrange_from_range_,
-  _Iter,
-  _Sent,
-  integral_constant<subrange_kind, _Kind>,
-  _Range,
-  integral_constant<bool, _StoreSize>);
+_CCCL_CONCEPT __subrange_from_range =
+  __subrange_from_range_impl<_Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range, bool_constant<_StoreSize>>;
 
 template <class _Iter, class _Sent, class _Kind, class _Range>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_range_size_,
-  requires()(requires((_Kind::value == subrange_kind::sized)),
-             requires(borrowed_range<_Range>),
-             requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
-             requires(convertible_to<sentinel_t<_Range>, _Sent>)));
+_CCCL_CONCEPT __subrange_from_range_size_impl = _CCCL_REQUIRES_EXPR((_Iter, _Sent, _Kind, _Range))(
+  requires((_Kind::value == subrange_kind::sized)),
+  requires(borrowed_range<_Range>),
+  requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
+  requires(convertible_to<sentinel_t<_Range>, _Sent>));
 
 template <class _Iter, class _Sent, subrange_kind _Kind, class _Range>
 _CCCL_CONCEPT __subrange_from_range_size =
-  _CCCL_FRAGMENT(__subrange_from_range_size_, _Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range);
+  __subrange_from_range_size_impl<_Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range>;
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 #if _CCCL_HAS_CONCEPTS()
@@ -193,7 +171,7 @@ private:
     _CCCL_API constexpr _Empty(_Tp) noexcept
     {}
   };
-  using _Size                            = conditional_t<_StoreSize, make_unsigned_t<iter_difference_t<_Iter>>, _Empty>;
+  using _Size _CCCL_NODEBUG              = conditional_t<_StoreSize, make_unsigned_t<iter_difference_t<_Iter>>, _Empty>;
   _CCCL_NO_UNIQUE_ADDRESS _Iter __begin_ = _Iter();
   _CCCL_NO_UNIQUE_ADDRESS _Sent __end_   = _Sent();
   _CCCL_NO_UNIQUE_ADDRESS _Size __size_  = 0;
@@ -228,7 +206,7 @@ public:
     if constexpr (sized_sentinel_for<_Sent, _Iter>)
     {
       _CCCL_ASSERT((__end_ - __begin_) == static_cast<iter_difference_t<_Iter>>(__n),
-                   "::cuda::std::cuda::std::ranges::subrange was passed an invalid size hint");
+                   "::cuda::std::ranges::subrange was passed an invalid size hint");
     }
   }
 
@@ -403,7 +381,9 @@ template <size_t _Index,
           subrange_kind _Kind,
           enable_if_t<_Index<2, int>>
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
-_CCCL_API constexpr auto get(subrange<_Iter, _Sent, _Kind>&& __subrange)
+// The standard specifies begin() and end() calls on the named parameter.
+_CCCL_API constexpr auto
+get(subrange<_Iter, _Sent, _Kind>&& __subrange) // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
 {
   if constexpr (_Index == 0)
   {
@@ -439,22 +419,22 @@ tuple_size<::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>> : integral_constant<siz
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<0, ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Ip;
+  using type _CCCL_NODEBUG = _Ip;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<1, ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Sp;
+  using type _CCCL_NODEBUG = _Sp;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<0, const ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Ip;
+  using type _CCCL_NODEBUG = _Ip;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<1, const ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Sp;
+  using type _CCCL_NODEBUG = _Sp;
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
@@ -470,22 +450,22 @@ struct tuple_size<::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>> : ::cuda::std::i
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct tuple_element<0, ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Ip;
+  using type _CCCL_NODEBUG = _Ip;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct tuple_element<1, ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Sp;
+  using type _CCCL_NODEBUG = _Sp;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct tuple_element<0, const ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Ip;
+  using type _CCCL_NODEBUG = _Ip;
 };
 template <class _Ip, class _Sp, ::cuda::std::ranges::subrange_kind _Kp>
 struct tuple_element<1, const ::cuda::std::ranges::subrange<_Ip, _Sp, _Kp>>
 {
-  using type _CCCL_NODEBUG_ALIAS = _Sp;
+  using type _CCCL_NODEBUG = _Sp;
 };
 
 _CCCL_END_NAMESPACE_STD

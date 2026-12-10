@@ -1,10 +1,12 @@
 #include <thrust/execution_policy.h>
 #include <thrust/merge.h>
+#include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/buffer>
 #include <cuda/cccl_runtime_test_helper.cuh>
 #include <cuda/launch>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <unittest/unittest.h>
 
@@ -73,23 +75,21 @@ void TestMergeByKeyDevice(ExecutionPolicy exec)
   test_runtime::assert_equal(stream, result_val, {13, 42, 7, 42, 7, 42, 13});
 }
 
-void TestMergeByKeyDeviceSeq()
+TEST_CASE("TestMergeByKeyDeviceSeq", "[merge_by_key]")
 {
   TestMergeByKeyDevice(thrust::seq);
 }
-DECLARE_UNITTEST(TestMergeByKeyDeviceSeq);
 
-void TestMergeByKeyDeviceDevice()
+TEST_CASE("TestMergeByKeyDeviceDevice", "[merge_by_key]")
 {
   TestMergeByKeyDevice(thrust::device);
 }
-DECLARE_UNITTEST(TestMergeByKeyDeviceDevice);
 #endif
 
-void TestMergeByKeyCudaStreams()
+TEST_CASE("TestMergeByKeyCudaStreams", "[merge_by_key]")
 {
   const auto device = test_runtime::current_test_device();
-  cuda::stream stream{device};
+  const cuda::stream stream{device};
 
   auto a_key = cuda::make_device_buffer<int>(stream, device, {0, 2, 4});
   auto a_val = cuda::make_device_buffer<int>(stream, device, {13, 7, 42});
@@ -111,9 +111,8 @@ void TestMergeByKeyCudaStreams()
     result_val.begin());
   stream.sync();
 
-  ASSERT_EQUAL_QUIET(result_key.end(), end.first);
-  ASSERT_EQUAL_QUIET(result_val.end(), end.second);
+  REQUIRE(result_key.end() == end.first);
+  REQUIRE(result_val.end() == end.second);
   test_runtime::assert_equal(stream, result_key, {0, 0, 2, 3, 3, 4, 4});
   test_runtime::assert_equal(stream, result_val, {13, 42, 7, 42, 7, 42, 13});
 }
-DECLARE_UNITTEST(TestMergeByKeyCudaStreams);

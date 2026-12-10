@@ -7,13 +7,21 @@
 
 #include <thrust/device_vector.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/device/dispatch/tuning/tuning_find_bound_sorted_values.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceFind::LowerBoundSortedValues accepts env with stream", "[find][env][binary-search]", CUB_SMALL)
 {
@@ -22,8 +30,8 @@ CUB_TEST("cub::DeviceFind::LowerBoundSortedValues accepts env with stream", "[fi
   thrust::device_vector<int> d_values = {0, 3, 4, 7};
   thrust::device_vector<int> d_output(4);
 
-  cuda::stream stream{cuda::devices[0]};
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream stream{cuda::devices[0]};
+  const cuda::stream_ref stream_ref{stream};
 
   auto error = cub::DeviceFind::LowerBoundSortedValues(
     d_range.begin(),
@@ -38,7 +46,7 @@ CUB_TEST("cub::DeviceFind::LowerBoundSortedValues accepts env with stream", "[fi
     std::cerr << "cub::DeviceFind::LowerBoundSortedValues failed with status: " << error << '\n';
   }
 
-  thrust::device_vector<int> expected = {0, 2, 2, 4};
+  const thrust::device_vector<int> expected = {0, 2, 2, 4};
   // example-end lower-bound-sorted-values-env
   stream.sync();
 
@@ -53,8 +61,8 @@ CUB_TEST("cub::DeviceFind::UpperBoundSortedValues accepts env with stream", "[fi
   thrust::device_vector<int> d_values = {0, 3, 4, 7};
   thrust::device_vector<int> d_output(4);
 
-  cuda::stream stream{cuda::devices[0]};
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream stream{cuda::devices[0]};
+  const cuda::stream_ref stream_ref{stream};
 
   auto error = cub::DeviceFind::UpperBoundSortedValues(
     d_range.begin(),
@@ -69,7 +77,7 @@ CUB_TEST("cub::DeviceFind::UpperBoundSortedValues accepts env with stream", "[fi
     std::cerr << "cub::DeviceFind::UpperBoundSortedValues failed with status: " << error << '\n';
   }
 
-  thrust::device_vector<int> expected = {1, 2, 3, 4};
+  const thrust::device_vector<int> expected = {1, 2, 3, 4};
   // example-end upper-bound-sorted-values-env
   stream.sync();
 

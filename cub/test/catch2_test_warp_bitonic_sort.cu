@@ -4,17 +4,21 @@
 #include <cub/util_arch.cuh>
 #include <cub/warp/warp_bitonic_sort.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 
-#include <cuda/iterator>
-#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <cstdint>
 
+#include <cuda_runtime_api.h>
+
+#include "catch2_test_warp_bitonic_common.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
+#include <c2h/vector.h>
 
 using cub::detail::warp_threads;
 
@@ -32,30 +36,8 @@ constexpr int num_logical_warps()
   // architectural warp when the logical warp size divides it evenly.
   static_assert(logical_warps_per_warp * LogicalWarpThreads == warp_threads,
                 "the logical warp size must evenly divide the architectural warp size");
-  return (logical_warps_per_warp == 1) ? 2 : (2 * logical_warps_per_warp - 1);
+  return (logical_warps_per_warp == 1) ? 2 : ((2 * logical_warps_per_warp) - 1);
 }
-
-struct CustomLess
-{
-  template <typename T>
-  __device__ __host__ bool operator()(const T& lhs, const T& rhs) const
-  {
-    return lhs < rhs;
-  }
-
-  template <typename T>
-  static __device__ __host__ T get_oob_default()
-  {
-    if constexpr (cuda::std::is_same_v<T, float>)
-    {
-      return cuda::std::numeric_limits<T>::infinity();
-    }
-    else
-    {
-      return cuda::std::numeric_limits<T>::max();
-    }
-  };
-};
 
 /**
  * @brief Kernel to dispatch to the appropriate WarpBitonicSort member function, sorting keys-only.
@@ -67,7 +49,7 @@ __global__ void warp_bitonic_sort_kernel(KeyT* in, KeyT* out, int valid_items, A
   using storage_t           = typename warp_bitonic_sort_t::TempStorage;
 
   // Get linear thread and logical warp index
-  const auto tid    = static_cast<int>(threadIdx.x + blockDim.x * (threadIdx.y + blockDim.y * threadIdx.z));
+  const auto tid    = static_cast<int>(threadIdx.x + (blockDim.x * (threadIdx.y + (blockDim.y * threadIdx.z))));
   const int warp_id = tid / LogicalWarpThreads;
   const int lane    = tid % LogicalWarpThreads;
 
@@ -82,14 +64,14 @@ __global__ void warp_bitonic_sort_kernel(KeyT* in, KeyT* out, int valid_items, A
   __shared__ storage_t storage[TotalWarps];
 
   // Instantiate warp-scope algorithm
-  warp_bitonic_sort_t warp_sort{storage[warp_id]};
+  warp_bitonic_sort_t warp_sort{storage[warp_id]}; // NOLINT(misc-const-correctness)
 
   const int warp_offset = valid_items * warp_id;
 
   // Load data
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    const int idx = i * LogicalWarpThreads + lane;
+    const int idx = (i * LogicalWarpThreads) + lane;
     if (idx < valid_items)
     {
       thread_data[i] = in[warp_offset + idx];
@@ -102,7 +84,7 @@ __global__ void warp_bitonic_sort_kernel(KeyT* in, KeyT* out, int valid_items, A
   // Store data
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    const int idx = i * LogicalWarpThreads + lane;
+    const int idx = (i * LogicalWarpThreads) + lane;
     if (idx < valid_items)
     {
       out[warp_offset + idx] = thread_data[i];
@@ -122,7 +104,7 @@ __global__ void warp_bitonic_sort_kernel(
   using storage_t           = typename warp_bitonic_sort_t::TempStorage;
 
   // Get linear thread and logical warp index
-  const auto tid    = static_cast<int>(threadIdx.x + blockDim.x * (threadIdx.y + blockDim.y * threadIdx.z));
+  const auto tid    = static_cast<int>(threadIdx.x + (blockDim.x * (threadIdx.y + (blockDim.y * threadIdx.z))));
   const int warp_id = tid / LogicalWarpThreads;
   const int lane    = tid % LogicalWarpThreads;
 
@@ -138,14 +120,14 @@ __global__ void warp_bitonic_sort_kernel(
   __shared__ storage_t storage[TotalWarps];
 
   // Instantiate warp-scope algorithm
-  warp_bitonic_sort_t warp_sort{storage[warp_id]};
+  warp_bitonic_sort_t warp_sort{storage[warp_id]}; // NOLINT(misc-const-correctness)
 
   const int warp_offset = valid_items * warp_id;
 
   // Load data
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    const int idx = i * LogicalWarpThreads + lane;
+    const int idx = (i * LogicalWarpThreads) + lane;
     if (idx < valid_items)
     {
       keys[i]   = keys_in[warp_offset + idx];
@@ -159,7 +141,7 @@ __global__ void warp_bitonic_sort_kernel(
   // Store data
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    const int idx = i * LogicalWarpThreads + lane;
+    const int idx = (i * LogicalWarpThreads) + lane;
     if (idx < valid_items)
     {
       keys_out[warp_offset + idx]   = keys[i];
@@ -431,6 +413,10 @@ CUB_TEST("Warp sort keys-only on partial warp-tile works",
   c2h::device_vector<type> d_in(total_items);
   c2h::device_vector<type> d_out(total_items);
   c2h::gen(C2H_SEED(5), d_in);
+  if constexpr (cuda::std::is_same_v<action_t, sort_keys_partial_oob_t>)
+  {
+    clamp_keys_below(d_in, CustomLess::get_oob_default<type>());
+  }
 
   // Run test
   warp_bitonic_sort<params::items_per_thread, params::logical_warp_threads, params::total_warps>(
@@ -514,6 +500,10 @@ CUB_TEST("Warp sort on key-value pairs of a partial warp-tile works",
   c2h::device_vector<value_type> d_values_out(total_items);
   c2h::gen(C2H_SEED(5), d_keys_in);
   c2h::gen(C2H_SEED(1), d_values_in);
+  if constexpr (cuda::std::is_same_v<action_t, sort_pairs_partial_oob_t>)
+  {
+    clamp_keys_below(d_keys_in, CustomLess::get_oob_default<key_type>());
+  }
 
   // Run test
   warp_bitonic_sort<params::items_per_thread, params::logical_warp_threads, params::total_warps>(
@@ -567,6 +557,10 @@ CUB_TEST("Warp sort on custom key-value pairs works",
   c2h::device_vector<value_type> d_values_out(total_items);
   c2h::gen(C2H_SEED(5), d_keys_in);
   c2h::gen(C2H_SEED(1), d_values_in);
+  if constexpr (cuda::std::is_same_v<action_t, sort_pairs_partial_oob_t>)
+  {
+    clamp_keys_below(d_keys_in, CustomLess::get_oob_default<key_type>());
+  }
 
   // Run test
   warp_bitonic_sort<params::items_per_thread, params::logical_warp_threads, params::total_warps>(

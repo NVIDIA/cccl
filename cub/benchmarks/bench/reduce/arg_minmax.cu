@@ -4,7 +4,23 @@
 #include <cub/device/device_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/cstdint>
+
+#include <cstddef>
+
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_reduce.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS_PER_THREAD ipt 7:24:1
 // %RANGE% TUNE_THREADS_PER_BLOCK tpb 128:1024:32
@@ -55,7 +71,7 @@ void arg_minmax(nvbench::state& state, nvbench::type_list<T>)
       cuda::execution::tune(tuned_policy_selector{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceReduce::ArgMinLastMax,
       "ArgMinLastMax failed",
       d_in,

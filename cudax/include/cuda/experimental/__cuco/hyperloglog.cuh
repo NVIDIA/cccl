@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,19 +27,24 @@
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/__utility/in_range.h>
 #include <cuda/__utility/no_init.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__cccl/assert.h>
+#include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/stdexcept>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__utility/forward.h>
+#include <cuda/std/cstdint>
 #include <cuda/std/span>
 
+#include <cuda/experimental/__cuco/detail/hyperloglog/default_policy.cuh>
+#include <cuda/experimental/__cuco/detail/hyperloglog/hyperloglog_impl.cuh>
 #include <cuda/experimental/__cuco/hll_policies.cuh>
 #include <cuda/experimental/__cuco/hyperloglog_ref.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 namespace cuda::experimental::cuco
 {
@@ -185,8 +190,10 @@ public:
 
   //! @brief Asynchronously resets the estimator, i.e., clears the current count estimate.
   //!
+  //! @throw cuda::cuda_error If the kernel launch fails.
+  //!
   //! @param __stream CUDA stream this operation is executed in
-  _CCCL_HOST_API constexpr void clear_async(::cuda::stream_ref __stream) noexcept
+  _CCCL_HOST_API constexpr void clear_async(::cuda::stream_ref __stream)
   {
     __ref.clear_async(__stream);
   }
@@ -322,7 +329,7 @@ public:
   //! @brief Get device ref.
   //!
   //! @return Device ref object of the current `hyperloglog` host object
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ref_type<> ref() const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ref_type<> ref() const
   {
     return {sketch(), policy()};
   }
@@ -330,7 +337,7 @@ public:
   //! @brief Get hash function.
   //!
   //! @return The hash function
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto hash_function() const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto hash_function() const
   {
     return __ref.hash_function();
   }
@@ -407,7 +414,7 @@ private:
     const auto __in_range = ::cuda::in_range(__value, 4, 18);
     if (!__in_range)
     {
-      _CCCL_THROW(::std::invalid_argument, __message);
+      _CCCL_THROW_STD(invalid_argument, __message);
     }
     return __precision;
   }
@@ -430,7 +437,7 @@ private:
 };
 } // namespace cuda::experimental::cuco
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/std/__cccl/epilogue.h>
 

@@ -12,12 +12,11 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/span>
+#include <cuda/stream>
 
-#include <cuda/experimental/__multi_gpu/algorithm/sort/sort.h>
+#include <cuda/experimental/mgmn/sort>
 
 #include <algorithm>
-#include <exception>
-#include <future>
 #include <vector>
 
 #include <algorithm_common.h>
@@ -76,7 +75,7 @@ MULTI_GPU_TEST("sort single-comm, overloads default values", )
     auto device_vec = sort_test_util::make_device_inputs(comms, environments, host_inputs);
 
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::sort(cudax::distributed, comms[i], environments[i], device_vec[i].begin(), device_vec[i].size());
+      cudax::mgmn::sort(cudax::distributed, comms[i], environments[i], device_vec[i].begin(), device_vec[i].size());
     });
 
     check_sorted(device_vec);
@@ -87,7 +86,7 @@ MULTI_GPU_TEST("sort single-comm, overloads default values", )
     auto device_vec = sort_test_util::make_device_inputs(comms, environments, host_inputs);
 
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::sort(cudax::distributed, comms[i], environments[i], device_vec[i].begin(), device_vec[i].size(), cmp);
+      cudax::mgmn::sort(cudax::distributed, comms[i], environments[i], device_vec[i].begin(), device_vec[i].size(), cmp);
     });
 
     check_sorted(device_vec);

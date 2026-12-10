@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,15 +21,15 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__device/device_ref.h>
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__event/event.h>
 #  include <cuda/__utility/no_init.h>
 #  include <cuda/std/__chrono/duration.h>
+#  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__utility/to_underlying.h>
-#  include <cuda/std/cstddef>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -60,10 +60,10 @@ public:
       : event(no_init)
   {}
 
-  timed_event(timed_event&&) noexcept            = default;
-  timed_event(const timed_event&)                = delete;
-  timed_event& operator=(timed_event&&) noexcept = default;
-  timed_event& operator=(const timed_event&)     = delete;
+  _CCCL_HIDE_FROM_ABI timed_event(timed_event&&) noexcept            = default;
+  timed_event(const timed_event&)                                    = delete;
+  _CCCL_HIDE_FROM_ABI timed_event& operator=(timed_event&&) noexcept = default;
+  timed_event& operator=(const timed_event&)                         = delete;
 
   //! @brief Construct a `timed_event` object from a native `cudaEvent_t` handle.
   //!
@@ -112,6 +112,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___EVENT_TIMED_EVENT_H

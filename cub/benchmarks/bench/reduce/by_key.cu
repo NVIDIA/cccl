@@ -3,8 +3,28 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__memory_resource/any_resource.h>
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/__execution/env.h>
+#include <cuda/std/__functional/operations.h>
+
+#include <cstddef>
+#include <cstdint>
+
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
 // %RANGE% TUNE_THREADS tpb 128:1024:32
@@ -58,7 +78,7 @@ static void reduce_by_key(nvbench::state& state, nvbench::type_list<KeyT, ValueT
   caching_allocator_t alloc;
 
   // Run once to get the number of runs for reporting
-  _CCCL_TRY_CUDA_API(
+  _CCCL_TRY_RUNTIME_API(
     cub::DeviceReduce::ReduceByKey,
     "ReduceByKey failed",
     d_in_keys,
@@ -68,8 +88,8 @@ static void reduce_by_key(nvbench::state& state, nvbench::type_list<KeyT, ValueT
     d_num_runs_out,
     reduction_op_t{},
     static_cast<OffsetT>(elements),
-    alloc);
-  cudaDeviceSynchronize();
+    cuda::std::execution::env{cuda::stream_ref{state.get_cuda_stream().get_stream()}, cuda::mr::resource_ref<>{alloc}});
+  _CCCL_TRY_RUNTIME_API(cudaDeviceSynchronize, "Sync failed");
   const OffsetT num_runs = num_runs_out[0];
 
   state.add_element_count(elements);
@@ -88,7 +108,7 @@ static void reduce_by_key(nvbench::state& state, nvbench::type_list<KeyT, ValueT
       cuda::execution::tune(bench_reduce_by_key_policy_selector{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceReduce::ReduceByKey,
       "ReduceByKey failed",
       d_in_keys,

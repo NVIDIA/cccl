@@ -4,10 +4,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import sys
 from enum import IntEnum
 from typing import Any, Optional
 
-from typing_extensions import Buffer
+if sys.version_info >= (3, 12):
+    from collections.abc import Buffer
+else:
+    from typing_extensions import Buffer
 
 class OpKind(IntEnum):
     _value_: int
@@ -129,11 +133,13 @@ class Value:
 
 class Pointer:
     def __init__(self, arg): ...
+    def rebind(self, ptr: int | ctypes.c_void_p) -> None: ...
 
-def make_pointer_object(ptr: int | ctypes.c_void_p, owner: Any) -> Pointer: ...
+def make_pointer_object(ptr: int | ctypes.c_void_p) -> Pointer: ...
 
 class IteratorState(Buffer):
     def __init__(self, arg): ...
+    def __buffer__(self, flags: int, /) -> memoryview: ...
     @property
     def size(self) -> int: ...
 
@@ -167,8 +173,9 @@ class Iterator:
     @property
     def value_type(self) -> TypeInfo: ...
     def as_bytes(self) -> bytes: ...
-    def is_kind_pointer(self) -> bool: ...
-    def is_kind_iterator(self) -> bool: ...
+    @property
+    def is_ptr_kind(self) -> bool: ...
+    def bind_pointer_state(self, ptr: int | ctypes.c_void_p) -> None: ...
     @property
     def host_advance_fn(self): ...
     @host_advance_fn.setter
@@ -546,7 +553,7 @@ class DeviceHistogramBuildResult:
         h_num_output_levels: Value,
         h_lower_level: Value,
         h_upper_level: Value,
-        num_row_pixels: int,
+        num_row_items: int,
         num_rows: int,
         row_stride_samples: int,
         stream,

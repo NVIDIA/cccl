@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,9 +23,7 @@
 
 #include <cuda/__barrier/barrier_block_scope.h>
 #include <cuda/std/__atomic/scopes.h>
-#include <cuda/std/__barrier/barrier.h>
 #include <cuda/std/__barrier/empty_completion.h>
-#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>

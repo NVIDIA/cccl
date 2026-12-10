@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_
 #define _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_
@@ -18,14 +18,14 @@ __device__ static inline void tensormap_replace_global_address(
 */
 #if __cccl_ptx_isa >= 830
 template <typename _B64, ::cuda::std::enable_if_t<sizeof(_B64) == 8, bool> = true>
-_CCCL_DEVICE static inline void
-tensormap_replace_global_address(::cuda::ptx::space_global_t, void* __tm_addr, _B64 __new_val)
+_CCCL_DEVICE_API void tensormap_replace_global_address(::cuda::ptx::space_global_t, void* __tm_addr, _B64 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B64) == 8, "");
   asm("tensormap.replace.tile.global_address.global.b1024.b64 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
+        "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -42,14 +42,14 @@ __device__ static inline void tensormap_replace_global_address(
 */
 #if __cccl_ptx_isa >= 830
 template <typename _B64, ::cuda::std::enable_if_t<sizeof(_B64) == 8, bool> = true>
-_CCCL_DEVICE static inline void
-tensormap_replace_global_address(::cuda::ptx::space_shared_t, void* __tm_addr, _B64 __new_val)
+_CCCL_DEVICE_API void tensormap_replace_global_address(::cuda::ptx::space_shared_t, void* __tm_addr, _B64 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B64) == 8, "");
   asm("tensormap.replace.tile.global_address.shared::cta.b1024.b64 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
+        "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -66,13 +66,14 @@ __device__ static inline void tensormap_replace_rank(
 */
 #if __cccl_ptx_isa >= 830
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_rank(::cuda::ptx::space_global_t, void* __tm_addr, _B32 __new_val)
+_CCCL_DEVICE_API void tensormap_replace_rank(::cuda::ptx::space_global_t, void* __tm_addr, _B32 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.rank.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
+        "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -89,13 +90,14 @@ __device__ static inline void tensormap_replace_rank(
 */
 #if __cccl_ptx_isa >= 830
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_rank(::cuda::ptx::space_shared_t, void* __tm_addr, _B32 __new_val)
+_CCCL_DEVICE_API void tensormap_replace_rank(::cuda::ptx::space_shared_t, void* __tm_addr, _B32 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.rank.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
+        "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -113,14 +115,14 @@ __device__ static inline void tensormap_replace_box_dim(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_box_dim(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.box_dim.global.b1024.b32 [%0], %1, %2;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)),
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -140,14 +142,14 @@ __device__ static inline void tensormap_replace_box_dim(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_box_dim(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.box_dim.shared::cta.b1024.b32 [%0], %1, %2;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -167,14 +169,14 @@ __device__ static inline void tensormap_replace_global_dim(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_global_dim(
+_CCCL_DEVICE_API void tensormap_replace_global_dim(
   ::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.global_dim.global.b1024.b32 [%0], %1, %2;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)),
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -194,14 +196,14 @@ __device__ static inline void tensormap_replace_global_dim(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_global_dim(
+_CCCL_DEVICE_API void tensormap_replace_global_dim(
   ::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.global_dim.shared::cta.b1024.b32 [%0], %1, %2;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -221,14 +223,14 @@ __device__ static inline void tensormap_replace_global_stride(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B64, ::cuda::std::enable_if_t<sizeof(_B64) == 8, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_global_stride(
+_CCCL_DEVICE_API void tensormap_replace_global_stride(
   ::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B64 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B64) == 8, "");
   asm("tensormap.replace.tile.global_stride.global.b1024.b64 [%0], %1, %2;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)),
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
         "n"(__ord.value),
         "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
       : "memory");
@@ -248,14 +250,14 @@ __device__ static inline void tensormap_replace_global_stride(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B64, ::cuda::std::enable_if_t<sizeof(_B64) == 8, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_global_stride(
+_CCCL_DEVICE_API void tensormap_replace_global_stride(
   ::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B64 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B64) == 8, "");
   asm("tensormap.replace.tile.global_stride.shared::cta.b1024.b64 [%0], %1, %2;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
         "n"(__ord.value),
         "l"(/*as_b64*/ *reinterpret_cast<const ::cuda::std::int64_t*>(&__new_val))
       : "memory");
@@ -275,14 +277,14 @@ __device__ static inline void tensormap_replace_element_stride(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_element_stride(
+_CCCL_DEVICE_API void tensormap_replace_element_stride(
   ::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.element_stride.global.b1024.b32 [%0], %1, %2;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)),
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -302,14 +304,14 @@ __device__ static inline void tensormap_replace_element_stride(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_element_stride(
+_CCCL_DEVICE_API void tensormap_replace_element_stride(
   ::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.element_stride.shared::cta.b1024.b32 [%0], %1, %2;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -329,14 +331,14 @@ __device__ static inline void tensormap_replace_element_size(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_element_size(
+_CCCL_DEVICE_API void tensormap_replace_element_size(
   ::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.element_stride.global.b1024.b32 [%0], %1, %2;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)),
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -356,14 +358,14 @@ __device__ static inline void tensormap_replace_element_size(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tensormap_replace_element_size(
+_CCCL_DEVICE_API void tensormap_replace_element_size(
   ::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __ord, _B32 __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   static_assert(sizeof(_B32) == 4, "");
   asm("tensormap.replace.tile.element_stride.shared::cta.b1024.b32 [%0], %1, %2;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)),
         "n"(__ord.value),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__new_val))
       : "memory");
@@ -382,13 +384,13 @@ __device__ static inline void tensormap_replace_elemtype(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_elemtype(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   asm("tensormap.replace.tile.elemtype.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -405,13 +407,13 @@ __device__ static inline void tensormap_replace_elemtype(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_elemtype(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   asm("tensormap.replace.tile.elemtype.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -428,13 +430,13 @@ __device__ static inline void tensormap_replace_interleave_layout(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_interleave_layout(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   asm("tensormap.replace.tile.interleave_layout.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -451,13 +453,13 @@ __device__ static inline void tensormap_replace_interleave_layout(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_interleave_layout(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   asm("tensormap.replace.tile.interleave_layout.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -474,13 +476,13 @@ __device__ static inline void tensormap_replace_swizzle_mode(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_swizzle_mode(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   asm("tensormap.replace.tile.swizzle_mode.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -497,13 +499,13 @@ __device__ static inline void tensormap_replace_swizzle_mode(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_swizzle_mode(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   asm("tensormap.replace.tile.swizzle_mode.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -520,13 +522,13 @@ __device__ static inline void tensormap_replace_fill_mode(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_fill_mode(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   asm("tensormap.replace.tile.fill_mode.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -543,13 +545,13 @@ __device__ static inline void tensormap_replace_fill_mode(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_fill_mode(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   asm("tensormap.replace.tile.fill_mode.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -566,13 +568,13 @@ __device__ static inline void tensormap_replace_swizzle_atomicity(
 */
 #if __cccl_ptx_isa >= 860
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_swizzle_atomicity(::cuda::ptx::space_global_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_global (due to parameter type constraint)
   asm("tensormap.replace.tile.swizzle_atomicity.global.b1024.b32 [%0], %1;"
       :
-      : "l"(__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -589,17 +591,17 @@ __device__ static inline void tensormap_replace_swizzle_atomicity(
 */
 #if __cccl_ptx_isa >= 860
 template <int _N32>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 tensormap_replace_swizzle_atomicity(::cuda::ptx::space_shared_t, void* __tm_addr, ::cuda::ptx::n32_t<_N32> __new_val)
 {
   // __space == space_shared (due to parameter type constraint)
   asm("tensormap.replace.tile.swizzle_atomicity.shared::cta.b1024.b32 [%0], %1;"
       :
-      : "r"(__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
+      : "r"(::cuda::ptx::__as_ptr_smem(__tm_addr)), "n"(__new_val.value)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_

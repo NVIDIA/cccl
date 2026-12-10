@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,14 +21,34 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__atomic/api/owned.h>
+#include <cuda/std/__atomic/order.h>
+#include <cuda/std/__atomic/scopes.h>
+#include <cuda/std/__atomic/wait/notify_wait.h>
 #include <cuda/std/__barrier/empty_completion.h>
 #include <cuda/std/__barrier/poll_tester.h>
-#include <cuda/std/__chrono/duration.h>
+#include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__new_>
-#include <cuda/std/atomic>
+#include <cuda/std/__thread/poll.h>
+#include <cuda/std/__utility/move.h>
+#include <cuda/std/atomic> // IWYU pragma: keep
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -92,13 +112,13 @@ public:
       __completion();
       __arrived.store(__new_expected, memory_order_relaxed);
       __phase.store(!__old_phase, memory_order_release);
-      __atomic_notify_all(&__phase.__a, __scope_to_tag<_Sco>{});
+      ::cuda::std::__atomic_notify_all(::cuda::std::addressof(__phase.__a), __scope_to_tag<_Sco>{});
     }
     return __old_phase;
   }
   _CCCL_HOST_DEVICE_API void wait(arrival_token&& __old_phase) const
   {
-    __phase.wait(__old_phase, memory_order_acquire);
+    __phase.wait(::cuda::std::move(__old_phase), memory_order_acquire);
   }
   _CCCL_HOST_DEVICE_API void arrive_and_wait()
   {
@@ -221,6 +241,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

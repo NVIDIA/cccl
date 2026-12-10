@@ -17,7 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cstddef>
+#include <cstdio>
+#include <string>
 
 using namespace cuda::experimental::stf;
 
@@ -32,18 +34,18 @@ int main(int argc, char** argv)
 
   if (argc > 2)
   {
-    n = atol(argv[1]);
-    m = atol(argv[2]);
+    n = ::std::stol(argv[1]);
+    m = ::std::stol(argv[2]);
   }
 
   if (argc > 3)
   {
-    tol = atof(argv[3]);
+    tol = ::std::stod(argv[3]);
   }
 
   if (argc > 4)
   {
-    iter_max = atoi(argv[4]);
+    iter_max = ::std::stoi(argv[4]);
   }
 
   auto lA    = ctx.logical_data(shape_of<slice<double, 2>>(m, n));
@@ -55,7 +57,8 @@ int main(int argc, char** argv)
       Anew(i, j) = A(i, j);
     };
 
-  cudaEvent_t start, stop;
+  cudaEvent_t start;
+  cudaEvent_t stop;
 
   cuda_safe_call(cudaEventCreate(&start));
   cuda_safe_call(cudaEventCreate(&stop));
@@ -83,13 +86,15 @@ int main(int argc, char** argv)
 
   cuda_safe_call(cudaEventRecord(stop, ctx.fence()));
 
-  double final_residual = ctx.wait(lresidual);
+  const double final_residual = ctx.wait(lresidual);
 
   printf("Converged after %ld iterations, residual = %lf\n", iter, final_residual);
 
   ctx.finalize();
 
   float elapsedTime;
-  cudaEventElapsedTime(&elapsedTime, start, stop);
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stop));
+  cuda_safe_call(cudaEventElapsedTime(&elapsedTime, start, stop));
   printf("Elapsed time: %f ms\n", elapsedTime);
 }

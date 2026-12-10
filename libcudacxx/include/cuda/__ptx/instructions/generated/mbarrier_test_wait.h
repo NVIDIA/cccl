@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_
@@ -15,7 +15,7 @@ __device__ static inline bool mbarrier_test_wait(
 */
 #if __cccl_ptx_isa >= 700
 template <typename = void>
-_CCCL_DEVICE static inline bool mbarrier_test_wait(::cuda::std::uint64_t* __addr, const ::cuda::std::uint64_t& __state)
+_CCCL_DEVICE_API bool mbarrier_test_wait(::cuda::std::uint64_t* __addr, const ::cuda::std::uint64_t& __state)
 {
   ::cuda::std::uint32_t __waitComplete;
   asm("{\n\t"
@@ -24,7 +24,7 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(::cuda::std::uint64_t* __addr
       "selp.b32 %0, 1, 0, P_OUT; \n"
       "}"
       : "=r"(__waitComplete)
-      : "r"(__as_ptr_smem(__addr)), "l"(__state)
+      : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
       : "memory");
   return static_cast<bool>(__waitComplete);
 }
@@ -43,7 +43,7 @@ __device__ static inline bool mbarrier_test_wait(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline bool mbarrier_test_wait(
+_CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::ptx::sem_acquire_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::std::uint64_t* __addr,
@@ -60,7 +60,7 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(
         "selp.b32 %0, 1, 0, P_OUT; \n"
         "}"
         : "=r"(__waitComplete)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
@@ -71,7 +71,7 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(
         "selp.b32 %0, 1, 0, P_OUT; \n"
         "}"
         : "=r"(__waitComplete)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
   return static_cast<bool>(__waitComplete);
@@ -91,7 +91,7 @@ __device__ static inline bool mbarrier_test_wait(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline bool mbarrier_test_wait(
+_CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::std::uint64_t* __addr,
@@ -108,7 +108,7 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(
         "selp.b32 %0, 1, 0, P_OUT; \n"
         "}"
         : "=r"(__waitComplete)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
@@ -119,7 +119,7 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(
         "selp.b32 %0, 1, 0, P_OUT; \n"
         "}"
         : "=r"(__waitComplete)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
   return static_cast<bool>(__waitComplete);
@@ -143,7 +143,7 @@ __device__ static inline bool mbarrier_test_wait(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_sem _Sem, ::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline bool mbarrier_test_wait(
+_CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::ptx::mbarrier_phase_primary_t,
   ::cuda::ptx::sem_t<_Sem> __sem,
   ::cuda::ptx::scope_t<_Scope> __scope,
@@ -235,7 +235,7 @@ __device__ static inline bool mbarrier_test_wait(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_sem _Sem, ::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline bool mbarrier_test_wait(
+_CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::ptx::mbarrier_phase_primary_t,
   ::cuda::ptx::sem_t<_Sem> __sem,
   ::cuda::ptx::scope_t<_Scope> __scope,
@@ -324,6 +324,6 @@ _CCCL_DEVICE static inline bool mbarrier_test_wait(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_

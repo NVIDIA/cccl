@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_adjacent_difference.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,14 +20,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/type_traits.cuh>
 #include <cub/device/dispatch/dispatch_adjacent_difference.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__functional/call_or.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/cstdint>
@@ -96,9 +99,8 @@ CUB_NAMESPACE_BEGIN
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! All algorithms in DeviceAdjacentDifference that accept an environment can be tuned by passing a custom
-//! :ref:`policy selector <cub-policy-selectors>` that returns an :cpp:struct:`cub::AdjacentDifferencePolicy`, as shown
-//! in the example below:
+//! All algorithms in DeviceAdjacentDifference can be tuned by passing a custom :ref:`policy selector
+//! <cub-policy-selectors>` that returns an :cpp:struct:`cub::AdjacentDifferencePolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_env_api.cu
 //!      :language: c++
@@ -138,46 +140,23 @@ struct DeviceAdjacentDifference
   //! to compute the difference between adjacent elements.
   //!
   //!
-  //! .. code-block:: c++
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin adjacent-difference-includes
+  //!    :end-before: example-end adjacent-difference-includes
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_adjacent_difference.cuh>
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin custom-difference
+  //!    :end-before: example-end custom-difference
   //!
-  //!    struct CustomDifference
-  //!    {
-  //!      template <typename DataType>
-  //!      __host__ DataType operator()(DataType &lhs, DataType &rhs)
-  //!      {
-  //!        return lhs - rhs;
-  //!      }
-  //!    };
-  //!
-  //!    // Declare, allocate, and initialize device-accessible pointers
-  //!    int  num_items;      // e.g., 8
-  //!    int  *d_input;       // e.g., [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    int  *d_output;
-  //!    ...
-  //!
-  //!    // Determine temporary device storage requirements
-  //!    void     *d_temp_storage = nullptr;
-  //!    size_t   temp_storage_bytes = 0;
-  //!
-  //!    cub::DeviceAdjacentDifference::SubtractLeftCopy(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_input, d_output,
-  //!      num_items, CustomDifference());
-  //!
-  //!    // Allocate temporary storage
-  //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
-  //!
-  //!    // Run operation
-  //!    cub::DeviceAdjacentDifference::SubtractLeftCopy(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_input, d_output,
-  //!      num_items, CustomDifference());
-  //!
-  //!    // d_input  <-- [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    // d_output <-- [1, 1, -1, 1, -1, 1, -1, 1]
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin subtract-left-copy
+  //!    :end-before: example-end subtract-left-copy
   //!
   //! @endrst
   //!
@@ -234,9 +213,9 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceAdjacentDifference::SubtractLeftCopy");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Left>(
+        return _CUB::detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Left>(
           storage, bytes, d_input, d_output, num_items, difference_op, stream, tuning_env);
       });
   }
@@ -262,41 +241,23 @@ struct DeviceAdjacentDifference
   //! to compute the difference between adjacent elements.
   //!
   //!
-  //! .. code-block:: c++
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin adjacent-difference-includes
+  //!    :end-before: example-end adjacent-difference-includes
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_adjacent_difference.cuh>
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin custom-difference
+  //!    :end-before: example-end custom-difference
   //!
-  //!    struct CustomDifference
-  //!    {
-  //!      template <typename DataType>
-  //!      __host__ DataType operator()(DataType &lhs, DataType &rhs)
-  //!      {
-  //!        return lhs - rhs;
-  //!      }
-  //!    };
-  //!
-  //!    // Declare, allocate, and initialize device-accessible pointers
-  //!    int  num_items;     // e.g., 8
-  //!    int  *d_data;       // e.g., [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    ...
-  //!
-  //!    // Determine temporary device storage requirements
-  //!    void     *d_temp_storage = nullptr;
-  //!    size_t   temp_storage_bytes = 0;
-  //!    cub::DeviceAdjacentDifference::SubtractLeft(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_data, num_items, CustomDifference());
-  //!
-  //!    // Allocate temporary storage
-  //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
-  //!
-  //!    // Run operation
-  //!    cub::DeviceAdjacentDifference::SubtractLeft(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_data, num_items, CustomDifference());
-  //!
-  //!    // d_data <-- [1, 1, -1, 1, -1, 1, -1, 1]
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin subtract-left-in-place
+  //!    :end-before: example-end subtract-left-in-place
   //!
   //! @endrst
   //!
@@ -346,9 +307,9 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceAdjacentDifference::SubtractLeft");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Left>(
+        return _CUB::detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Left>(
           storage, bytes, d_input, d_input, num_items, difference_op, stream, tuning_env);
       });
   }
@@ -378,43 +339,23 @@ struct DeviceAdjacentDifference
   //! to compute the difference between adjacent elements.
   //!
   //!
-  //! .. code-block:: c++
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin adjacent-difference-includes
+  //!    :end-before: example-end adjacent-difference-includes
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_adjacent_difference.cuh>
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin custom-difference
+  //!    :end-before: example-end custom-difference
   //!
-  //!    struct CustomDifference
-  //!    {
-  //!      template <typename DataType>
-  //!      __host__ DataType operator()(DataType &lhs, DataType &rhs)
-  //!      {
-  //!        return lhs - rhs;
-  //!      }
-  //!    };
-  //!
-  //!    // Declare, allocate, and initialize device-accessible pointers
-  //!    int  num_items;     // e.g., 8
-  //!    int  *d_input;      // e.g., [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    int  *d_output;
-  //!    ..
-  //!
-  //!    // Determine temporary device storage requirements
-  //!    void *d_temp_storage = nullptr;
-  //!    size_t temp_storage_bytes = 0;
-  //!    cub::DeviceAdjacentDifference::SubtractRightCopy(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_input, d_output, num_items, CustomDifference());
-  //!
-  //!    // Allocate temporary storage
-  //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
-  //!
-  //!    // Run operation
-  //!    cub::DeviceAdjacentDifference::SubtractRightCopy(
-  //!      d_temp_storage, temp_storage_bytes,
-  //!      d_input, d_output, num_items, CustomDifference());
-  //!
-  //!    // d_input <-- [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    // d_data  <-- [-1, 1, -1, 1, -1, 1, -1, 2]
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin subtract-right-copy
+  //!    :end-before: example-end subtract-right-copy
   //!
   //! @endrst
   //!
@@ -472,9 +413,9 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceAdjacentDifference::SubtractRightCopy");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Right>(
+        return _CUB::detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Right>(
           storage, bytes, d_input, d_output, num_items, difference_op, stream, tuning_env);
       });
   }
@@ -500,30 +441,17 @@ struct DeviceAdjacentDifference
   //! to compute the difference between adjacent elements.
   //!
   //!
-  //! .. code-block:: c++
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin adjacent-difference-includes
+  //!    :end-before: example-end adjacent-difference-includes
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_adjacent_difference.cuh>
-  //!
-  //!    // Declare, allocate, and initialize device-accessible pointers
-  //!    int  num_items;    // e.g., 8
-  //!    int  *d_data;      // e.g., [1, 2, 1, 2, 1, 2, 1, 2]
-  //!    ...
-  //!
-  //!    // Determine temporary device storage requirements
-  //!    void *d_temp_storage = nullptr;
-  //!    size_t temp_storage_bytes = 0;
-  //!    cub::DeviceAdjacentDifference::SubtractRight(
-  //!      d_temp_storage, temp_storage_bytes, d_data, num_items);
-  //!
-  //!    // Allocate temporary storage
-  //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
-  //!
-  //!    // Run operation
-  //!    cub::DeviceAdjacentDifference::SubtractRight(
-  //!      d_temp_storage, temp_storage_bytes, d_data, num_items);
-  //!
-  //!    // d_data  <-- [-1, 1, -1, 1, -1, 1, -1, 2]
+  //! .. literalinclude:: ../../../cub/test/catch2_test_device_adjacent_difference_api.cu
+  //!    :language: c++
+  //!    :dedent:
+  //!    :start-after: example-begin subtract-right-in-place
+  //!    :end-before: example-end subtract-right-in-place
   //!
   //! @endrst
   //!
@@ -573,9 +501,9 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceAdjacentDifference::SubtractRight");
 
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Right>(
+        return _CUB::detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Right>(
           storage, bytes, d_input, d_input, num_items, difference_op, stream, tuning_env);
       });
   }
@@ -664,8 +592,8 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceAdjacentDifference::SubtractLeftCopy");
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Left>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Left>(
         storage, bytes, d_input, d_output, num_items, difference_op, stream, tuning_env);
     });
   }
@@ -741,8 +669,8 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceAdjacentDifference::SubtractLeft");
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Left>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Left>(
         storage, bytes, d_input, d_input, num_items, difference_op, stream, tuning_env);
     });
   }
@@ -833,8 +761,8 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceAdjacentDifference::SubtractRightCopy");
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Right>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::adjacent_difference::dispatch<MayAlias::No, ReadOption::Right>(
         storage, bytes, d_input, d_output, num_items, difference_op, stream, tuning_env);
     });
   }
@@ -910,8 +838,8 @@ struct DeviceAdjacentDifference
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceAdjacentDifference::SubtractRight");
 
-    return detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Right>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::adjacent_difference::dispatch<MayAlias::Yes, ReadOption::Right>(
         storage, bytes, d_input, d_input, num_items, difference_op, stream, tuning_env);
     });
   }

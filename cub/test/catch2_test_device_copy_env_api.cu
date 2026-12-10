@@ -5,11 +5,10 @@
 
 #include <cub/device/device_copy.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
 #include <cuda/std/mdspan>
 #include <cuda/stream>
@@ -17,6 +16,13 @@
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/device/dispatch/tuning/tuning_batch_memcpy.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceCopy::Batched accepts env with stream", "[copy][env]", CUB_SMALL)
 {
@@ -34,12 +40,12 @@ CUB_TEST("cub::DeviceCopy::Batched accepts env with stream", "[copy][env]", CUB_
   const int* src_base = thrust::raw_pointer_cast(d_src.data());
   int* dst_base       = thrust::raw_pointer_cast(d_dst.data());
 
-  thrust::device_vector<const int*> d_input_ptrs{src_base, src_base + range_size, src_base + 2 * range_size};
-  thrust::device_vector<int*> d_output_ptrs{dst_base, dst_base + range_size, dst_base + 2 * range_size};
+  thrust::device_vector<const int*> d_input_ptrs{src_base, src_base + range_size, src_base + (2 * range_size)};
+  thrust::device_vector<int*> d_output_ptrs{dst_base, dst_base + range_size, dst_base + (2 * range_size)};
   thrust::device_vector<int> d_sizes{range_size, range_size, range_size};
 
-  cuda::stream stream{cuda::devices[0]};
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream stream{cuda::devices[0]};
+  const cuda::stream_ref stream_ref{stream};
 
   auto error = cub::DeviceCopy::Batched(
     thrust::raw_pointer_cast(d_input_ptrs.data()),
@@ -143,11 +149,11 @@ CUB_TEST("cub::DeviceCopy::Copy mdspan accepts env with stream", "[copy][env]", 
   using extents_t = cuda::std::extents<int, N, M>;
   using mdspan_t  = cuda::std::mdspan<float, extents_t, cuda::std::layout_right>; // row-major
 
-  mdspan_t mdspan_in(thrust::raw_pointer_cast(d_input.data()), extents_t{});
-  mdspan_t mdspan_out(thrust::raw_pointer_cast(d_output.data()), extents_t{});
+  const mdspan_t mdspan_in(thrust::raw_pointer_cast(d_input.data()), extents_t{});
+  const mdspan_t mdspan_out(thrust::raw_pointer_cast(d_output.data()), extents_t{});
 
-  cuda::stream stream{cuda::devices[0]};
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream stream{cuda::devices[0]};
+  const cuda::stream_ref stream_ref{stream};
 
   auto error = cub::DeviceCopy::Copy(mdspan_in, mdspan_out, stream_ref);
   if (error != cudaSuccess)

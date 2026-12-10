@@ -63,6 +63,9 @@ class LibcxxTestFormat(object):
                 "FORCE_ALL_WARNINGS.", ParserKind.TAG, initial_value=False
             ),
             IntegratedTestKeywordParser(
+                "TREAT_WARNINGS_AS_ERRORS.", ParserKind.TAG, initial_value=False
+            ),
+            IntegratedTestKeywordParser(
                 "MODULES_DEFINES:", ParserKind.LIST, initial_value=[]
             ),
             IntegratedTestKeywordParser(
@@ -73,6 +76,9 @@ class LibcxxTestFormat(object):
             ),
             IntegratedTestKeywordParser(
                 "ADDITIONAL_COMPILE_OPTIONS_CUDA:", ParserKind.LIST, initial_value=[]
+            ),
+            IntegratedTestKeywordParser(
+                "ADDITIONAL_COMPILE_OPTIONS_PTXAS:", ParserKind.LIST, initial_value=[]
             ),
             IntegratedTestKeywordParser("CONSTEXPR_STEPS:", ParserKind.INTEGER),
         ]
@@ -168,11 +174,17 @@ class LibcxxTestFormat(object):
         if is_fail_test:
             test_cxx.useCCache(False)
             test_cxx.useWarnings(False)
+            test_cxx.treatWarningsAsErrors(False)
 
         force_all_warnings = self._get_parser("FORCE_ALL_WARNINGS.", parsers).getValue()
-
         if force_all_warnings:
             test_cxx.useWarnings(True)
+
+        treat_warnings_as_errors = self._get_parser(
+            "TREAT_WARNINGS_AS_ERRORS.", parsers
+        ).getValue()
+        if treat_warnings_as_errors:
+            test_cxx.treatWarningsAsErrors()
 
         extra_compile_definitions = self._get_parser(
             "ADDITIONAL_COMPILE_DEFINITIONS:", parsers
@@ -199,6 +211,13 @@ class LibcxxTestFormat(object):
             for flag in extra_compile_options_host:
                 if test_cxx.addCompileFlagIfSupported(flag.strip()):
                     test_cxx.warning_flags += [flag.strip()]
+
+        if test_cxx.source_lang == "cu" and test_cxx.type in ("nvcc", "clang"):
+            forward_to_ptxas = "-Xptxas" if test_cxx.type == "nvcc" else "-Xcuda-ptxas"
+            for flag in self._get_parser(
+                "ADDITIONAL_COMPILE_OPTIONS_PTXAS:", parsers
+            ).getValue():
+                test_cxx.compile_flags += [forward_to_ptxas, flag.strip()]
 
         extra_modules_defines = self._get_parser("MODULES_DEFINES:", parsers).getValue()
         if "-fmodules" in test.config.available_features:
@@ -233,7 +252,10 @@ class LibcxxTestFormat(object):
 
             if constexpr_steps_opt is not None:
                 if test_cxx.type == "nvcc":
-                    test_cxx.compile_flags += ["-Xcompiler", f'"{constexpr_steps_opt}"']
+                    # nvcc splits the value at commas unless it is quoted.
+                    if "," in constexpr_steps_opt:
+                        constexpr_steps_opt = f'"{constexpr_steps_opt}"'
+                    test_cxx.compile_flags += ["-Xcompiler", constexpr_steps_opt]
                 else:
                     test_cxx.compile_flags += [constexpr_steps_opt]
 

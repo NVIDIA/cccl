@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_TCGEN05_COMMIT_H_
 #define _CUDA_PTX_GENERATED_TCGEN05_COMMIT_H_
@@ -17,22 +17,21 @@ __device__ static inline void tcgen05_commit(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void
-tcgen05_commit(::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar)
+_CCCL_DEVICE_API void tcgen05_commit(::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar)
 {
   static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
   if constexpr (__cta_group == cta_group_1)
   {
     asm volatile("tcgen05.commit.cta_group::1.mbarrier::arrive::one.shared::cluster.b64 [%0];"
                  :
-                 : "r"(__as_ptr_dsmem(__smem_bar))
+                 : "r"(::cuda::ptx::__as_ptr_dsmem(__smem_bar))
                  : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
   {
     asm volatile("tcgen05.commit.cta_group::2.mbarrier::arrive::one.shared::cluster.b64 [%0];"
                  :
-                 : "r"(__as_ptr_dsmem(__smem_bar))
+                 : "r"(::cuda::ptx::__as_ptr_dsmem(__smem_bar))
                  : "memory");
   }
 }
@@ -50,7 +49,7 @@ __device__ static inline void tcgen05_commit_multicast(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void tcgen05_commit_multicast(
+_CCCL_DEVICE_API void tcgen05_commit_multicast(
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar, ::cuda::std::uint16_t __ctaMask)
 {
   static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
@@ -58,14 +57,14 @@ _CCCL_DEVICE static inline void tcgen05_commit_multicast(
   {
     asm volatile("tcgen05.commit.cta_group::1.mbarrier::arrive::one.shared::cluster.multicast::cluster.b64 [%0], %1;"
                  :
-                 : "r"(__as_ptr_dsmem(__smem_bar)), "h"(__ctaMask)
+                 : "r"(::cuda::ptx::__as_ptr_dsmem(__smem_bar)), "h"(__ctaMask)
                  : "memory");
   }
   else if constexpr (__cta_group == cta_group_2)
   {
     asm volatile("tcgen05.commit.cta_group::2.mbarrier::arrive::one.shared::cluster.multicast::cluster.b64 [%0], %1;"
                  :
-                 : "r"(__as_ptr_dsmem(__smem_bar)), "h"(__ctaMask)
+                 : "r"(::cuda::ptx::__as_ptr_dsmem(__smem_bar)), "h"(__ctaMask)
                  : "memory");
   }
 }
@@ -83,7 +82,7 @@ __device__ static inline void tcgen05_commit_multicast_32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void tcgen05_commit_multicast_32b(
+_CCCL_DEVICE_API void tcgen05_commit_multicast_32b(
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar, ::cuda::std::uint32_t __ctaMask)
 {
   static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
@@ -117,7 +116,7 @@ __device__ static inline void tcgen05_commit_sync_restrict_shared_read_mma_a(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void tcgen05_commit_sync_restrict_shared_read_mma_a(
+_CCCL_DEVICE_API void tcgen05_commit_sync_restrict_shared_read_mma_a(
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar)
 {
   static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
@@ -153,7 +152,7 @@ __device__ static inline void tcgen05_commit_sync_restrict_shared_read_mma_a_mul
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_cta_group _Cta_Group>
-_CCCL_DEVICE static inline void tcgen05_commit_sync_restrict_shared_read_mma_a_multicast_32b(
+_CCCL_DEVICE_API void tcgen05_commit_sync_restrict_shared_read_mma_a_multicast_32b(
   ::cuda::ptx::cta_group_t<_Cta_Group> __cta_group, ::cuda::std::uint64_t* __smem_bar, ::cuda::std::uint32_t __ctaMask)
 {
   static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
@@ -176,6 +175,6 @@ _CCCL_DEVICE static inline void tcgen05_commit_sync_restrict_shared_read_mma_a_m
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TCGEN05_COMMIT_H_

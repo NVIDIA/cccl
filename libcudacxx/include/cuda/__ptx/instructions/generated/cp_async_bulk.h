@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_
@@ -21,7 +21,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -33,7 +33,10 @@ _CCCL_DEVICE static inline void cp_async_bulk(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes [%0], [%1], %2, [%3];"
       :
-      : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -53,7 +56,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -65,7 +68,10 @@ _CCCL_DEVICE static inline void cp_async_bulk(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes [%0], [%1], %2, [%3];"
       :
-      : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
@@ -85,7 +91,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_shared_t,
   void* __dstMem,
@@ -97,10 +103,10 @@ _CCCL_DEVICE static inline void cp_async_bulk(
   // __space == space_shared (due to parameter type constraint)
   asm("cp.async.bulk.shared::cluster.shared::cta.mbarrier::complete_tx::bytes [%0], [%1], %2, [%3];"
       :
-      : "r"(__as_ptr_remote_dsmem(__dstMem)),
-        "r"(__as_ptr_smem(__srcMem)),
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dstMem)),
+        "r"(::cuda::ptx::__as_ptr_smem(__srcMem)),
         "r"(__size),
-        "r"(__as_ptr_remote_dsmem(__rdsmem_bar))
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__rdsmem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -123,7 +129,7 @@ __device__ static inline void cp_async_bulk_ignore_oob(
 */
 #if __cccl_ptx_isa >= 920
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_ignore_oob(
+_CCCL_DEVICE_API void cp_async_bulk_ignore_oob(
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -161,7 +167,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   void* __dstMem,
@@ -172,7 +178,7 @@ _CCCL_DEVICE static inline void cp_async_bulk(
   // __space == space_shared (due to parameter type constraint)
   asm("cp.async.bulk.global.shared::cta.bulk_group [%0], [%1], %2;"
       :
-      : "l"(__as_ptr_gmem(__dstMem)), "r"(__as_ptr_smem(__srcMem)), "r"(__size)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__dstMem)), "r"(::cuda::ptx::__as_ptr_smem(__srcMem)), "r"(__size)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -192,7 +198,7 @@ __device__ static inline void cp_async_bulk_cp_mask(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_cp_mask(
+_CCCL_DEVICE_API void cp_async_bulk_cp_mask(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   void* __dstMem,
@@ -202,10 +208,11 @@ _CCCL_DEVICE static inline void cp_async_bulk_cp_mask(
 {
   // __space == space_global (due to parameter type constraint)
   // __space == space_shared (due to parameter type constraint)
-  asm("cp.async.bulk.global.shared::cta.bulk_group.cp_mask [%0], [%1], %2, %3;"
-      :
-      : "l"(__as_ptr_gmem(__dstMem)), "r"(__as_ptr_smem(__srcMem)), "r"(__size), "h"(__byteMask)
-      : "memory");
+  asm(
+    "cp.async.bulk.global.shared::cta.bulk_group.cp_mask [%0], [%1], %2, %3;"
+    :
+    : "l"(::cuda::ptx::__as_ptr_gmem(__dstMem)), "r"(::cuda::ptx::__as_ptr_smem(__srcMem)), "r"(__size), "h"(__byteMask)
+    : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
 
@@ -229,7 +236,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_space _Space, ::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_t<_Space> __space,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::report_mechanism_t<_Report_Mechanism> __report_mechanism,
@@ -330,6 +337,6 @@ _CCCL_DEVICE static inline void cp_async_bulk(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_

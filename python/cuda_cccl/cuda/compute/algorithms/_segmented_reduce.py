@@ -31,7 +31,6 @@ class _SegmentedReduce(Serializable):
     __slots__ = [
         "_bound_build_result",
         "build_results",
-        "loaded_build_result",
         "d_in_cccl",
         "d_out_cccl",
         "start_offsets_in_cccl",
@@ -107,7 +106,7 @@ class _SegmentedReduce(Serializable):
         stream=None,
     ):
         # Select (and lazily load) the build result for the current device.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
 
@@ -151,7 +150,7 @@ class _SegmentedReduce(Serializable):
             temp_storage_bytes = temp_storage.nbytes
             d_temp_storage = get_data_pointer(temp_storage)
 
-        temp_storage_bytes = self.loaded_build_result.compute(
+        temp_storage_bytes = loaded_build_result.compute(
             d_temp_storage,
             temp_storage_bytes,
             self.d_in_cccl,
@@ -178,7 +177,7 @@ def make_segmented_reduce(
     h_init: np.ndarray | GpuStruct,
     compute_capability=None,
 ):
-    """Computes a device-wide segmented reduction using the specified binary ``op`` and initial value ``init``.
+    """Computes a device-wide segmented reduction using the specified binary ``op`` and initial value ``h_init``.
 
     Example:
         Below, ``make_segmented_reduce`` is used to create a segmented reduction object that can be reused.
@@ -196,7 +195,7 @@ def make_segmented_reduce(
         op: Binary operator to apply.
             The signature is ``(T, T) -> T``, where ``T`` is
             the data type of the initial value ``h_init``.
-        init: Numpy array storing initial value of the reduction
+        h_init: Numpy array storing the initial value of the reduction
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list

@@ -12,6 +12,8 @@
 #include <cuda/experimental/__stf/internal/stf_places_partition_into_stf.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 #if _CCCL_CTK_AT_LEAST(12, 4)
@@ -21,7 +23,7 @@ using namespace cuda::experimental::stf;
 void test_green_ctx_affinity()
 {
   async_resources_handle handle;
-  for (auto p : place_partition(exec_place::current_device(), handle, place_partition_scope::green_context))
+  for (const auto& p : place_partition(exec_place::current_device(), handle, place_partition_scope::green_context))
   {
     handle.push_affinity(::std::make_shared<exec_place>(p));
     _CCCL_ASSERT(handle.current_affinity().size() == 1, "invalid value");

@@ -3,21 +3,36 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
 #include <cub/device/device_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/execution.tune.h>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/algorithm>
+#include <cuda/std/cmath>
+#include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/numeric>
+#include <cuda/std/type_traits>
 
-#include <numeric>
+#include <cstddef>
+#include <cstdint>
 
-#include "catch2_test_device_reduce.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
-#include <c2h/generators.h>
 
 using float_type_list = c2h::type_list<float, double>;
 
@@ -30,6 +45,43 @@ struct custom_policy_selector
     return {p, p};
   }
 };
+
+// Compares the result of a deterministic (RFA) sum with an accurate host sum (Neumaier sum in double precision).
+// The tolerance is the RFA error bound, not a percentage of the result, because the result can be near zero.
+// See Theorem 6.11 (Eq. 6.25) of Demmel, Ahrens, Nguyen, "Efficient Reproducible Floating Point Summation and BLAS".
+template <typename T>
+void require_deterministic_sum(const c2h::host_vector<T>& h_input, const c2h::device_vector<T>& d_output, T init = T{})
+{
+  // Must match `cub::detail::rfa::ReproducibleFloatingAccumulator`
+  constexpr int bin_width = cuda::std::is_same_v<T, double> ? 40 : 13;
+  constexpr int fold      = 3;
+
+  double sum          = static_cast<double>(init);
+  double compensation = 0.0;
+  double max_abs      = cuda::std::abs(sum);
+  for (const T value : h_input)
+  {
+    const double x = static_cast<double>(value);
+    const double t = sum + x;
+    compensation += cuda::std::abs(sum) >= cuda::std::abs(x) ? (sum - t) + x : (x - t) + sum;
+    sum     = t;
+    max_abs = (cuda::std::max) (max_abs, cuda::std::abs(x));
+  }
+  const double expected = sum + compensation;
+
+  const double num_items  = static_cast<double>(h_input.size() + 1);
+  const double epsilon    = static_cast<double>(cuda::std::numeric_limits<T>::epsilon()) / 2;
+  const double conversion = 7 * epsilon / (1 - (6 * cuda::std::sqrt(epsilon)));
+  const double binning =
+    num_items
+    * (cuda::std::max) (cuda::std::ldexp(max_abs, bin_width * (1 - fold)),
+                        static_cast<double>(cuda::std::numeric_limits<T>::min()) / 4);
+  const double tolerance = ((1 + conversion) * binning) + ((conversion + epsilon) * cuda::std::abs(expected));
+
+  const double output = static_cast<double>(static_cast<T>(d_output[0]));
+  CAPTURE(expected, output, tolerance, h_input.size());
+  REQUIRE(cuda::std::abs(output - expected) <= tolerance);
+}
 
 CUB_TEST("Deterministic Device reduce works with float and double on gpu",
          "[reduce][deterministic]",
@@ -50,15 +102,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu",
     cub::DeviceReduce::Reduce(d_input_ptr, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
   REQUIRE(error == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-
-  c2h::host_vector<type> h_expected(1);
-  // Requires `std::accumulate` to produce deterministic result which is required for comparison
-  // with the device RFA result.
-  // NOTE: `std::reduce` is not equivalent
-  h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.02});
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output);
 }
 
 template <typename FType, typename Iter>
@@ -84,9 +129,9 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with la
          CUB_SMALL,
          large_offset_type_list)
 {
-  using type                    = typename c2h::get<0, TestType>;
-  const size_t random_num_items = static_cast<size_t>(cuda::std::numeric_limits<::cuda::std::int32_t>::max())
-                                + GENERATE_COPY(take(1, random(1, 1000)));
+  using type = typename c2h::get<0, TestType>;
+  const size_t random_num_items =
+    static_cast<size_t>(cuda::std::numeric_limits<cuda::std::int32_t>::max()) + GENERATE_COPY(take(1, random(1, 1000)));
 
   const size_t half_chunk_size = GENERATE_COPY(take(1, random(1, 128)));
 
@@ -105,9 +150,9 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with la
     d_chunk.begin(),
     d_chunk.begin() + half_chunk_size,
     d_chunk.begin() + half_chunk_size,
-    ::cuda::std::negate<type>{});
+    cuda::std::negate<type>{});
 
-  cyclic_chunk_accessor<type, decltype(d_chunk.data())> wrapper{d_chunk.data(), chunk_size};
+  const cyclic_chunk_accessor<type, decltype(d_chunk.data())> wrapper{d_chunk.data(), chunk_size};
   auto d_input = cuda::transform_iterator(cuda::counting_iterator<size_t>{}, wrapper);
   c2h::device_vector<type> d_output(1);
 
@@ -117,8 +162,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with la
 
   // expected sum must be zero, as there would be equal number of positive and negative values
   // in the input and they will cancel each other out
-  c2h::host_vector<type> h_expected(1, type{});
-  c2h::host_vector<type> h_output = d_output;
+  const c2h::host_vector<type> h_expected(1, type{});
+  const c2h::host_vector<type> h_output = d_output;
 
   // output should be exactly equal to expected i.e 0.0
   REQUIRE_APPROX_EQ_ABS(h_expected, h_output, type{1e-10});
@@ -165,12 +210,9 @@ CUB_TEST("Deterministic Device reduce works with float and double and is determi
     cub::DeviceReduce::Reduce(d_input.begin(), d_output_p2.begin(), num_items, cuda::std::plus<type>{}, type{}, env2);
   REQUIRE(error2 == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-  c2h::host_vector<type> h_expected(1);
-  h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-
-  // device RFA result should be approximately equal to host result
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output_p1, type{0.05});
+  // device RFA result should match the host result
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output_p1);
 
   // Both device RFA results should be strictly equal, as RFA is deterministic
   REQUIRE(d_output_p1 == d_output_p2);
@@ -197,33 +239,25 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
       cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
     REQUIRE(error == cudaSuccess);
 
-    c2h::host_vector<type> h_input = d_input;
-
-    c2h::host_vector<type> h_expected(1);
-    // Requires `std::accumulate` to produce deterministic result which is required for comparison
-    // with the device RFA result.
-    // NOTE: `std::reduce` is not equivalent
-    h_expected[0]                   = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-    c2h::host_vector<type> h_output = d_output;
-
-    REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
+    const c2h::host_vector<type> h_input = d_input;
+    require_deterministic_sum(h_input, d_output);
   }
 
   SECTION("constant iterator")
   {
-    cuda::constant_iterator<type> input(1.0f);
+    const cuda::constant_iterator<type> input(1.0f);
     c2h::device_vector<type> d_output(1);
 
     auto error = cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
     REQUIRE(error == cudaSuccess);
 
     c2h::host_vector<type> h_expected(1);
-    // Requires `std::accumulate` to produce deterministic result which is required for comparison
+    // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
     // with the device RFA result.
-    // NOTE: `std::reduce` is not equivalent
-    h_expected[0] = std::accumulate(input, input + num_items, type{}, cuda::std::plus<type>());
+    // NOTE: `cuda::std::reduce` is not equivalent
+    h_expected[0] = cuda::std::accumulate(input, input + num_items, type{}, cuda::std::plus<type>());
 
-    c2h::host_vector<type> h_output = d_output;
+    const c2h::host_vector<type> h_output = d_output;
     REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
   }
 }
@@ -259,8 +293,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
   auto h_input = cuda::transform_iterator(input, transform_t{});
 
   c2h::host_vector<type> h_expected(1);
-  // Requires `std::accumulate` to produce deterministic result which is required for comparison
-  h_expected[0] = std::accumulate(h_input, h_input + num_items, type{}, cuda::std::plus<type>());
+  // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
+  h_expected[0] = cuda::std::accumulate(h_input, h_input + num_items, type{}, cuda::std::plus<type>());
 
   // device RFA result should be approximately equal to host result
   REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
@@ -280,7 +314,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
 
   c2h::device_vector<type> d_output(1);
 
-  type init_value = GENERATE_COPY(
+  const type init_value = GENERATE_COPY(
     static_cast<type>(42), cuda::std::numeric_limits<type>::max(), cuda::std::numeric_limits<type>::min());
 
   const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
@@ -288,14 +322,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
     cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, init_value, env);
   REQUIRE(error == cudaSuccess);
 
-  c2h::host_vector<type> h_input = d_input;
-  c2h::host_vector<type> h_expected(1);
-  // Requires `std::accumulate` to produce deterministic result which is required for comparison
-  // with the device RFA result.
-  // NOTE: `std::reduce` is not equivalent
-  h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), init_value, cuda::std::plus<type>());
-
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output, init_value);
 }
 
 using test_types =
@@ -321,7 +349,8 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
   const auto env          = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
   constexpr int num_items = 1 << 10;
 
-  type min_value{}, max_value{};
+  type min_value{};
+  type max_value{};
 
   min_value = static_cast<type>(-50);
   max_value = static_cast<type>(50);
@@ -329,7 +358,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
   c2h::device_vector<type> d_input(num_items);
   c2h::gen(C2H_SEED(2), d_input, min_value, max_value);
 
-  if constexpr (::cuda::std::is_integral_v<type>)
+  if constexpr (cuda::std::is_integral_v<type>)
   {
     SECTION("plus")
     {
@@ -342,12 +371,12 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
       c2h::host_vector<type> h_input = d_input;
 
       c2h::host_vector<type> h_expected(1);
-      // Requires `std::accumulate` to produce deterministic result which is required for comparison
+      // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
       // with the device RFA result.
-      // NOTE: `std::reduce` is not equivalent
-      h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), init_value_t{}, cuda::std::plus<type>{});
+      // NOTE: `cuda::std::reduce` is not equivalent
+      h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), init_value_t{}, cuda::std::plus<type>{});
 
-      c2h::host_vector<type> h_output = d_output;
+      const c2h::host_vector<type> h_output = d_output;
       REQUIRE(h_expected == h_output);
     }
 
@@ -355,7 +384,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     {
       c2h::device_vector<type> d_output(1);
 
-      init_value_t init_value{};
+      const init_value_t init_value{};
 
       auto error = cub::DeviceReduce::Reduce(
         d_input.begin(), d_output.begin(), num_items, cuda::std::bit_xor<>{}, init_value, env);
@@ -363,9 +392,10 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
       c2h::host_vector<type> h_input = d_input;
       c2h::host_vector<type> h_expected(1);
-      h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::std::bit_xor<type>{});
+      h_expected[0] =
+        cuda::std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::std::bit_xor<type>{});
 
-      c2h::host_vector<type> h_output = d_output;
+      const c2h::host_vector<type> h_output = d_output;
       REQUIRE(h_expected == h_output);
     }
 
@@ -373,7 +403,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     {
       c2h::device_vector<type> d_output(1);
 
-      init_value_t init_value{};
+      const init_value_t init_value{};
 
       auto error = cub::DeviceReduce::Reduce(
         d_input.begin(), d_output.begin(), num_items, cuda::std::logical_or<>{}, init_value, env);
@@ -381,9 +411,10 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
       c2h::host_vector<type> h_input = d_input;
       c2h::host_vector<type> h_expected(1);
-      h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::std::logical_or<>{});
+      h_expected[0] =
+        cuda::std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::std::logical_or<>{});
 
-      c2h::host_vector<type> h_output = d_output;
+      const c2h::host_vector<type> h_output = d_output;
       REQUIRE(h_expected == h_output);
     }
   }
@@ -392,7 +423,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
   {
     c2h::device_vector<type> d_output(1);
 
-    init_value_t init_value{cuda::std::numeric_limits<init_value_t>::max()};
+    const init_value_t init_value{cuda::std::numeric_limits<init_value_t>::max()};
 
     auto error = cub::DeviceReduce::Reduce(
       d_input.begin(), d_output.begin(), num_items, cuda::minimum<init_value_t>{}, init_value, env);
@@ -400,9 +431,9 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
     c2h::host_vector<type> h_input = d_input;
     c2h::host_vector<type> h_expected(1);
-    h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::minimum<>{});
+    h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::minimum<>{});
 
-    c2h::host_vector<type> h_output = d_output;
+    const c2h::host_vector<type> h_output = d_output;
     REQUIRE(h_expected == h_output);
   }
 
@@ -410,7 +441,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
   {
     c2h::device_vector<type> d_output(1);
 
-    init_value_t init_value{cuda::std::numeric_limits<init_value_t>::min()};
+    const init_value_t init_value{cuda::std::numeric_limits<init_value_t>::min()};
 
     auto error = cub::DeviceReduce::Reduce(
       d_input.begin(), d_output.begin(), num_items, cuda::maximum<init_value_t>{}, init_value, env);
@@ -418,9 +449,9 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
     c2h::host_vector<type> h_input = d_input;
     c2h::host_vector<type> h_expected(1);
-    h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::maximum<>{});
+    h_expected[0] = cuda::std::accumulate(h_input.begin(), h_input.end(), type{init_value}, cuda::maximum<>{});
 
-    c2h::host_vector<type> h_output = d_output;
+    const c2h::host_vector<type> h_output = d_output;
     REQUIRE(h_expected == h_output);
   }
 }

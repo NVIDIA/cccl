@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,7 +26,7 @@
 #include <cuda/std/__cmath/fma.h>
 #include <cuda/std/__fwd/simd.h>
 #include <cuda/std/__simd/abi.h>
-#include <cuda/std/__simd/specializations/fixed_size_mask.h>
+#include <cuda/std/__simd/specializations/fixed_size_mask.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_storage.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__utility/integer_sequence.h>
@@ -60,10 +60,10 @@ struct __fixed_size_operations
   {
 #if _CCCL_STD_VER >= 2020
     _SimdStorage __result;
-    ((__result.__data[_Is] = __g(integral_constant<__simd_size_type, _Is>())), ...);
+    ((__result.__data[_Is] = static_cast<_Tp>(__g(integral_constant<__simd_size_type, _Is>()))), ...);
     return __result;
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-    return _SimdStorage{{__g(integral_constant<__simd_size_type, _Is>())...}};
+    return _SimdStorage{{static_cast<_Tp>(__g(integral_constant<__simd_size_type, _Is>()))...}};
 #endif // _CCCL_STD_VER < 2020
   }
 
@@ -212,7 +212,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::min(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::min) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }
@@ -224,7 +224,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::max(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::max) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }

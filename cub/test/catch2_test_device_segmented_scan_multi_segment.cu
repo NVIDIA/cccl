@@ -3,14 +3,28 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/input_value.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_segmented_scan.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
+#include <cub/thread/thread_load.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/generate.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/cmath>
+#include <cuda/devices>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits> // std::integral_constant
 
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <utility>
@@ -18,7 +32,9 @@
 
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -191,7 +207,7 @@ struct init_op
   template <typename Tp>
   __host__ __device__ value_t operator()(Tp a) const
   {
-    using Up = typename cuda::std::make_unsigned<Tp>::type;
+    using Up = cuda::std::make_unsigned_t<Tp>;
     const Up m{63};
     return static_cast<value_t>(static_cast<Up>(a) % m);
   }
@@ -203,10 +219,10 @@ struct numeric_op
   using value_t = ValueT;
   __host__ __device__ value_t operator()(value_t a, value_t b) const
   {
-    using Up = typename cuda::std::make_unsigned<value_t>::type;
+    using Up = cuda::std::make_unsigned_t<value_t>;
     const Up m{63};
-    Up r_a = static_cast<Up>(a) % m;
-    Up r_b = static_cast<Up>(b) % m;
+    const Up r_a = static_cast<Up>(a) % m;
+    const Up r_b = static_cast<Up>(b) % m;
     return (r_a + r_b) % m;
   }
 };
@@ -230,7 +246,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
          CUB_SMALL)
 {
   using op_t     = impl::bicyclic_monoid_op<unsigned int>;
-  using pair_t   = typename op_t::pair_t;
+  using pair_t   = op_t::pair_t;
   using offset_t = unsigned int;
 
   // WAR for MSVC which incorrectly deduces that these variables are declared, but unused
@@ -240,9 +256,9 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
 
   using policy_t = policy_selector_t<block_size, items_per_thread, max_segments_per_block>;
 
-  unsigned num_items = block_size * items_per_thread * 101 + 1;
-  c2h::device_vector<offset_t> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
-  size_t num_segments = offsets.size() - 1;
+  const unsigned num_items = (block_size * items_per_thread * 101) + 1;
+  const c2h::device_vector<offset_t> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
+  const size_t num_segments = offsets.size() - 1;
 
   c2h::device_vector<pair_t> input(num_items, thrust::default_init);
   thrust::tabulate(input.begin(), input.end(), impl::populate_bicyclic_monoid_input<unsigned int>{});
@@ -267,7 +283,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
   c2h::host_vector<pair_t> h_expected(input.size(), thrust::default_init);
   c2h::host_vector<offset_t> h_offsets(offsets);
 
-  op_t op{};
+  const op_t op{};
   pair_t h_init{0, 0};
 
   for (offset_t segment_id = 0; segment_id < num_segments; ++segment_id)
@@ -282,7 +298,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
 
   const int one_segment_per_worker = 1;
 
-  cub::NullType d_no_init{};
+  const cub::NullType d_no_init{};
 
   SECTION("worker-block, one segment per worker")
   {
@@ -296,7 +312,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
       d_no_init,
       one_segment_per_worker);
 
-    c2h::host_vector<pair_t> h_output(output);
+    const c2h::host_vector<pair_t> h_output(output);
 
     REQUIRE(h_expected == h_output);
   }
@@ -315,7 +331,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
       d_no_init,
       two_segments_per_worker);
 
-    c2h::host_vector<pair_t> h_output(output);
+    const c2h::host_vector<pair_t> h_output(output);
 
     REQUIRE(h_expected == h_output);
   }
@@ -343,7 +359,7 @@ CUB_TEST(
     h_offsets[i] = i * items_per_segment;
   }
 
-  c2h::device_vector<offset_t> offsets = h_offsets;
+  const c2h::device_vector<offset_t> offsets = h_offsets;
   c2h::device_vector<value_t> input(num_items);
   thrust::tabulate(input.begin(), input.end(), init_op<value_t>{});
   c2h::device_vector<value_t> output(input.size(), thrust::no_init);
@@ -374,8 +390,8 @@ CUB_TEST(
   c2h::host_vector<value_t> h_input(input);
   c2h::host_vector<value_t> h_expected(input.size(), thrust::default_init);
 
-  op_t op{};
-  value_t h_init{3};
+  const op_t op{};
+  const value_t h_init{3};
 
   for (unsigned segment_id = 0; segment_id < num_segments; ++segment_id)
   {
@@ -389,7 +405,7 @@ CUB_TEST(
 
   const int segments_per_worker = 2;
 
-  d_init_t d_init_v{h_init};
+  const d_init_t d_init_v{h_init};
 
   SECTION("worker block")
   {
@@ -403,7 +419,7 @@ CUB_TEST(
       d_init_v,
       segments_per_worker);
 
-    c2h::host_vector<value_t> h_output(output);
+    const c2h::host_vector<value_t> h_output(output);
     REQUIRE(h_expected == h_output);
   }
 }
@@ -425,8 +441,8 @@ CUB_TEST("Segmented inclusive scan works correctly for integer types",
   using policy_t = policy_selector_t<block_size, items_per_thread, max_segments_per_block>;
 
   const unsigned num_items = block_size * items_per_thread * 132;
-  c2h::device_vector<offset_t> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
-  size_t num_segments = offsets.size() - 1;
+  const c2h::device_vector<offset_t> offsets{0, num_items / 4, num_items / 2, num_items - (num_items / 4), num_items};
+  const size_t num_segments = offsets.size() - 1;
 
   c2h::device_vector<value_t> input(num_items, thrust::default_init);
   thrust::tabulate(input.begin(), input.end(), init_op<value_t>{});
@@ -451,8 +467,8 @@ CUB_TEST("Segmented inclusive scan works correctly for integer types",
   c2h::host_vector<value_t> h_expected(input.size(), thrust::default_init);
   c2h::host_vector<offset_t> h_offsets(offsets);
 
-  op_t op{};
-  value_t h_init{0};
+  const op_t op{};
+  const value_t h_init{0};
 
   for (unsigned segment_id = 0; segment_id < num_segments; ++segment_id)
   {
@@ -466,7 +482,7 @@ CUB_TEST("Segmented inclusive scan works correctly for integer types",
 
   const int segments_per_worker = 4;
 
-  cub::NullType d_no_init{};
+  const cub::NullType d_no_init{};
 
   SECTION("worker-block")
   {
@@ -480,7 +496,7 @@ CUB_TEST("Segmented inclusive scan works correctly for integer types",
       d_no_init,
       segments_per_worker);
 
-    c2h::host_vector<value_t> h_output(output);
+    const c2h::host_vector<value_t> h_output(output);
     REQUIRE(h_expected == h_output);
   }
 }
@@ -508,7 +524,7 @@ CUB_TEST("Segmented inclusive scan with init works for integer types",
 
   CAPTURE(num_segments, num_items, items_per_segment, cuda::std::is_signed_v<value_t>);
 
-  c2h::device_vector<offset_t> offsets = h_offsets;
+  const c2h::device_vector<offset_t> offsets = h_offsets;
   c2h::device_vector<value_t> input(num_items, thrust::default_init);
   thrust::tabulate(input.begin(), input.end(), init_op<value_t>{});
   c2h::device_vector<value_t> output(input.size(), thrust::default_init);
@@ -539,8 +555,8 @@ CUB_TEST("Segmented inclusive scan with init works for integer types",
   c2h::host_vector<value_t> h_input(input);
   c2h::host_vector<value_t> h_expected(input.size(), thrust::default_init);
 
-  op_t op{};
-  value_t h_init{3};
+  const op_t op{};
+  const value_t h_init{3};
 
   for (unsigned segment_id = 0; segment_id < num_segments; ++segment_id)
   {
@@ -552,7 +568,7 @@ CUB_TEST("Segmented inclusive scan with init works for integer types",
       h_init);
   }
 
-  d_init_t d_init_v{h_init};
+  const d_init_t d_init_v{h_init};
   const int segments_per_worker = 2;
 
   // pre-condition to ensure that incomplete tail tile case is tested
@@ -570,7 +586,7 @@ CUB_TEST("Segmented inclusive scan with init works for integer types",
       d_init_v,
       segments_per_worker);
 
-    c2h::host_vector<value_t> h_output(output);
+    const c2h::host_vector<value_t> h_output(output);
     REQUIRE(h_expected == h_output);
   }
 }
@@ -585,14 +601,14 @@ make_in_out_offsets(const std::vector<OffsetT>& sizes, OffsetT gap)
 {
   std::vector<OffsetT> offsets;
 
-  std::size_t segment_count = sizes.size();
+  const std::size_t segment_count = sizes.size();
 
   static constexpr OffsetT zero{0};
 
   offsets.resize(segment_count + 1);
   offsets[0] = zero;
 
-  cuda::std::plus<> plus_t{};
+  const cuda::std::plus<> plus_t{};
 
   compute_inclusive_scan_reference(sizes.begin(), sizes.end(), offsets.begin() + 1, plus_t, zero);
 
@@ -632,8 +648,8 @@ CUB_TEST("Segmented inclusive scan skips empty segments", "[multi_segment][segme
 
   const auto [in_offsets_v, out_offsets_v] = make_in_out_offsets(segment_sizes, gap);
 
-  c2h::device_vector<offset_t> offsets{in_offsets_v.begin(), in_offsets_v.end()};
-  c2h::device_vector<offset_t> out_offsets{out_offsets_v.begin(), out_offsets_v.end()};
+  const c2h::device_vector<offset_t> offsets{in_offsets_v.begin(), in_offsets_v.end()};
+  const c2h::device_vector<offset_t> out_offsets{out_offsets_v.begin(), out_offsets_v.end()};
 
   const auto num_segments = static_cast<cuda::std::size_t>(segment_sizes.size());
   const auto num_items    = static_cast<cuda::std::size_t>(in_offsets_v.back());
@@ -647,9 +663,9 @@ CUB_TEST("Segmented inclusive scan skips empty segments", "[multi_segment][segme
 
   constexpr int segments_per_worker = 2;
 
-  op_t op{};
-  value_t h_init_v{0};
-  cub::NullType d_no_init{};
+  const op_t op{};
+  const value_t h_init_v{0};
+  const cub::NullType d_no_init{};
 
   c2h::host_vector<value_t> h_input(input);
   c2h::host_vector<offset_t> h_offsets(offsets);
@@ -738,8 +754,8 @@ CUB_TEST("Segmented inclusive scan handles end_offset < begin_offset", "[multi_s
     REQUIRE(offset >= offset_t{0});
   }
 
-  c2h::device_vector<offset_t> offsets{in_offsets_v.begin(), in_offsets_v.end()};
-  c2h::device_vector<offset_t> out_offsets{out_offsets_v.begin(), out_offsets_v.end()};
+  const c2h::device_vector<offset_t> offsets{in_offsets_v.begin(), in_offsets_v.end()};
+  const c2h::device_vector<offset_t> out_offsets{out_offsets_v.begin(), out_offsets_v.end()};
 
   const auto num_segments = segment_sizes.size();
   const auto num_items    = static_cast<cuda::std::size_t>(in_offsets_v.back());
@@ -753,9 +769,9 @@ CUB_TEST("Segmented inclusive scan handles end_offset < begin_offset", "[multi_s
 
   constexpr int segments_per_worker = 2;
 
-  op_t op{};
-  value_t h_init_v{0};
-  cub::NullType d_no_init{};
+  const op_t op{};
+  const value_t h_init_v{0};
+  const cub::NullType d_no_init{};
 
   c2h::host_vector<value_t> h_input(input);
   c2h::host_vector<offset_t> h_offsets(offsets);
@@ -877,7 +893,7 @@ CUB_TEST("segmented inclusive scan works correctly with fancy iterators", "[mult
 
   CAPTURE(num_segments, num_items, items_per_segment, cuda::std::is_signed_v<value_t>);
 
-  c2h::device_vector<offset_t> offsets = h_offsets;
+  const c2h::device_vector<offset_t> offsets = h_offsets;
 
   const auto input_it = cuda::make_transform_iterator(cuda::counting_iterator<value_t>(0), init_op<value_t>{});
 
@@ -906,8 +922,8 @@ CUB_TEST("segmented inclusive scan works correctly with fancy iterators", "[mult
   c2h::host_vector<value_t> h_input(input_it, input_it + num_items);
   c2h::host_vector<value_t> h_expected(num_items, thrust::default_init);
 
-  op_t op{};
-  value_t h_init{3};
+  const op_t op{};
+  const value_t h_init{3};
 
   for (unsigned segment_id = 0; segment_id < num_segments; ++segment_id)
   {
@@ -926,7 +942,7 @@ CUB_TEST("segmented inclusive scan works correctly with fancy iterators", "[mult
     }
   }
 
-  d_init_t d_init_v{h_init};
+  const d_init_t d_init_v{h_init};
   const int segments_per_worker = 2;
 
   SECTION("worker block")
@@ -941,7 +957,7 @@ CUB_TEST("segmented inclusive scan works correctly with fancy iterators", "[mult
       d_init_v,
       segments_per_worker);
 
-    c2h::host_vector<value_t> h_output(output);
+    const c2h::host_vector<value_t> h_output(output);
     REQUIRE(h_expected == h_output);
   }
 }

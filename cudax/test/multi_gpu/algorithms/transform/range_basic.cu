@@ -18,8 +18,10 @@
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
+#include <cuda/stream>
 
-#include <cuda/experimental/__multi_gpu/algorithm/transform/transform.h>
+#include <cuda/experimental/mgmn/nccl_communicators>
+#include <cuda/experimental/mgmn/transform>
 
 #include <vector>
 
@@ -34,7 +36,7 @@ namespace
 // Run the whole world's transform through the range overload and check every rank against its own
 // reference. This boilerplate is identical for every test regardless of how the inputs are shaped.
 template <class T, class Op>
-void run_case(cuda::std::span<cudax::nccl_communicator_ref> comms,
+void run_case(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
               const std::vector<std::vector<T>>& inputs_by_rank,
               Op op)
 {
@@ -58,7 +60,7 @@ void run_case(cuda::std::span<cudax::nccl_communicator_ref> comms,
 
   const auto in_copy = in;
 
-  cudax::transform(
+  cudax::mgmn::transform(
     cudax::distributed,
     comms,
     streams,
@@ -110,7 +112,7 @@ MULTI_GPU_TEST("transform documentation example", c2h::type_list<int>)
     outputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, input_values.size(), cuda::no_init));
   }
 
-  cudax::transform(
+  cudax::mgmn::transform(
     cudax::distributed,
     comms,
     // Passing streams as the environment directly
@@ -182,7 +184,7 @@ MULTI_GPU_TEST("transform, uneven rank sizes", value_types, transform_test_util:
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
   for (int r = 0; r < comms.front().size(); ++r)
   {
-    const auto count = static_cast<cuda::std::size_t>(r) * 100 + 1;
+    const auto count = (static_cast<cuda::std::size_t>(r) * 100) + 1;
 
     inputs_by_rank[static_cast<cuda::std::size_t>(r)] = std::vector<T>(count, make_value<T>(r));
   }
@@ -256,7 +258,7 @@ MULTI_GPU_TEST("transform, env environments", value_types, transform_test_util::
     envs.emplace_back(::cuda::std::execution::env{::cuda::stream_ref{streams[i]}});
   }
 
-  cudax::transform(
+  cudax::mgmn::transform(
     cudax::distributed,
     comms,
     envs,
@@ -308,7 +310,7 @@ MULTI_GPU_TEST("transform, differing input and output types", )
     out.emplace_back(cuda::make_device_buffer<out_t>(streams[i], device, values.size(), cuda::no_init));
   }
 
-  cudax::transform(
+  cudax::mgmn::transform(
     cudax::distributed,
     comms,
     streams,
@@ -365,7 +367,7 @@ MULTI_GPU_TEST("transform, in place", value_types, transform_test_util::operator
       cuda::make_device_buffer<T>(streams[i], comms[i].logical_device().underlying_device(), values));
   }
 
-  cudax::transform(
+  cudax::mgmn::transform(
     cudax::distributed,
     comms,
     streams,

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,11 +22,14 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
+
+#include <nv/target>
 
 #if _CCCL_COMPILER(MSVC)
 #  include <intrin.h>
@@ -125,7 +128,7 @@ template <class _Tp>
   for (size_t __i = 0; __i < sizeof(_Tp); ++__i)
   {
     __result <<= __shift;
-    __result |= _Tp(__val & _Tp(numeric_limits<uint8_t>::max()));
+    __result |= _Tp(__val & _Tp((numeric_limits<uint8_t>::max)()));
     __val >>= __shift;
   }
   return __result;
@@ -133,7 +136,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint16_t __byteswap_impl(uint16_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP16)
+#ifdef _CCCL_BUILTIN_BSWAP16
   return _CCCL_BUILTIN_BSWAP16(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP16 ^^^ / vvv !_CCCL_BUILTIN_BSWAP16 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -151,7 +154,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint32_t __byteswap_impl(uint32_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP32)
+#ifdef _CCCL_BUILTIN_BSWAP32
   return _CCCL_BUILTIN_BSWAP32(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP32 ^^^ / vvv !_CCCL_BUILTIN_BSWAP32 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -169,7 +172,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint64_t __byteswap_impl(uint64_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP64)
+#ifdef _CCCL_BUILTIN_BSWAP64
   return _CCCL_BUILTIN_BSWAP64(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP64 ^^^ / vvv !_CCCL_BUILTIN_BSWAP64 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -188,7 +191,7 @@ template <class _Tp>
 #if _CCCL_HAS_INT128()
 [[nodiscard]] _CCCL_API constexpr __uint128_t __byteswap_impl(__uint128_t __val) noexcept
 {
-#  if defined(_CCCL_BUILTIN_BSWAP128)
+#  ifdef _CCCL_BUILTIN_BSWAP128
   // nvcc fails to use this builtin in constexpr context
 #    if _CCCL_CUDA_COMPILER(NVCC)
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -207,11 +210,15 @@ _CCCL_REQUIRES(is_integral_v<_Integer>)
 {
   if constexpr (sizeof(_Integer) > 1)
   {
-#if defined(_CCCL_BUILTIN_BSWAPG)
-    return static_cast<_Integer>(_CCCL_BUILTIN_BSWAPG(__val));
-#else // ^^^ _CCCL_BUILTIN_BSWAPG ^^^ / vvv !_CCCL_BUILTIN_BSWAPG vvv
+#ifdef _CCCL_BUILTIN_BSWAPG
+#  if _CCCL_CUDA_COMPILER(NVCC)
+    _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+#  endif // _CCCL_CUDA_COMPILER(NVCC)
+    {
+      NV_IF_TARGET(NV_IS_HOST, ({ return static_cast<_Integer>(_CCCL_BUILTIN_BSWAPG(__val)); }))
+    }
+#endif // _CCCL_BUILTIN_BSWAPG
     return static_cast<_Integer>(::cuda::std::__byteswap_impl(::cuda::std::__to_unsigned_like(__val)));
-#endif // !_CCCL_BUILTIN_BSWAPG
   }
   else
   {

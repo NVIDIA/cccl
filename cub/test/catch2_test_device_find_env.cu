@@ -7,22 +7,33 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_find.cuh>
+#include <cub/device/dispatch/tuning/tuning_find.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/execution>
+#include <cuda/std/type_traits>
 
+#include <cstddef>
+#include <cstdint>
 #include <sstream>
 
-#include "catch2_test_env_launch_helper.h"
+#include "block_size_extracting_helpers.h"
+#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_launch_helper.h"
+#include <c2h/catch2_test_helper.h>
 
-DECLARE_LAUNCH_WRAPPER(cub::DeviceFind::FindIf, device_find_if);
-DECLARE_LAUNCH_WRAPPER(cub::DeviceFind::LowerBound, device_lower_bound);
-DECLARE_LAUNCH_WRAPPER(cub::DeviceFind::UpperBound, device_upper_bound);
+DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceFind::FindIf, device_find_if);
+DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceFind::LowerBound, device_lower_bound);
+DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceFind::UpperBound, device_upper_bound);
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -49,6 +60,18 @@ struct find_tuning
   }
 };
 
+// A policy transformer that only overrides the block size and keeps all other values of the default policy.
+template <int ThreadsPerBlock>
+struct find_tuning_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::FindIfPolicy policy) const
+    -> cub::FindIfPolicy
+  {
+    policy.threads_per_block = ThreadsPerBlock;
+    return policy;
+  }
+};
+
 using block_size_extracting_predicate_t = block_size_extracting_op<::cuda::always_false>;
 
 using block_sizes =
@@ -61,7 +84,7 @@ CUB_TEST_CASE("Device FindIf works with default environment", "[find][device]", 
   constexpr int num_items = 8;
   auto d_in               = c2h::device_vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
   auto d_out              = c2h::device_vector<int>(1);
-  is_greater_than_t predicate{4};
+  const is_greater_than_t predicate{4};
 
   SECTION("Without provided memory")
   {
@@ -97,7 +120,7 @@ CUB_TEST_CASE("Device FindIf no match returns num_items with default environment
   constexpr int num_items = 5;
   auto d_in               = c2h::device_vector<int>{0, 1, 2, 3, 4};
   auto d_out              = c2h::device_vector<int>(1);
-  is_greater_than_t predicate{100};
+  const is_greater_than_t predicate{100};
 
   SECTION("Without provided memory")
   {
@@ -143,7 +166,7 @@ CUB_TEST_CASE("Device LowerBound works with default environment", "[find][device
     cuda::std::less{});
   REQUIRE(error == cudaSuccess);
 
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
   REQUIRE(d_output == expected);
 }
 
@@ -162,7 +185,7 @@ CUB_TEST_CASE("Device UpperBound works with default environment", "[find][device
     cuda::std::less{});
   REQUIRE(error == cudaSuccess);
 
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
   REQUIRE(d_output == expected);
 }
 
@@ -173,7 +196,7 @@ CUB_TEST("Device FindIf uses environment", "[find][device]", CUB_SMALL)
   constexpr int num_items = 8;
   auto d_in               = c2h::device_vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
   auto d_out              = c2h::device_vector<int>(1);
-  is_greater_than_t predicate{4};
+  const is_greater_than_t predicate{4};
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -214,47 +237,7 @@ CUB_TEST("Device FindIf works with user provided memory and environment", "[find
     REQUIRE(d_out[0] == 5);
   };
 
-  int current_device;
-  error = cudaGetDevice(&current_device);
-  REQUIRE(error == cudaSuccess);
-
-  SECTION("find_if works with cudaStream_t")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_find_if(stream.get());
-  }
-
-  SECTION("find_if works with cuda::stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_find_if(stream);
-  }
-
-  SECTION("find_if works with cuda::stream_ref")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    cuda::stream_ref stream_ref{stream};
-    test_find_if(stream_ref);
-  }
-
-  SECTION("find_if works with cuda::std::execution::env")
-  {
-    cuda::std::execution::env env{};
-    test_find_if(env);
-  }
-
-  SECTION("find_if works with cuda::execution::gpu")
-  {
-    const auto policy = cuda::execution::gpu;
-    test_find_if(policy);
-  }
-
-  SECTION("find_if works with cuda::execution::gpu with stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
-    test_find_if(policy);
-  }
+  test_with_custom_streams(test_find_if);
 }
 
 CUB_TEST("Device LowerBound uses environment", "[find][device]", CUB_SMALL)
@@ -287,16 +270,16 @@ CUB_TEST("Device LowerBound uses environment", "[find][device]", CUB_SMALL)
     cuda::std::less{},
     env);
 
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
   REQUIRE(d_output == expected);
 }
 
 CUB_TEST("Device LowerBound works with user provided memory and environment", "[find][device]", CUB_SMALL)
 {
-  auto d_range                     = c2h::device_vector<int>{0, 2, 4, 6, 8};
-  auto d_values                    = c2h::device_vector<int>{1, 3, 5, 7};
-  auto d_output                    = c2h::device_vector<int>(4);
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  auto d_range                           = c2h::device_vector<int>{0, 2, 4, 6, 8};
+  auto d_values                          = c2h::device_vector<int>{1, 3, 5, 7};
+  auto d_output                          = c2h::device_vector<int>(4);
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
 
   size_t expected_bytes_allocated{};
   auto error = cub::DeviceFind::LowerBound(
@@ -345,47 +328,7 @@ CUB_TEST("Device LowerBound works with user provided memory and environment", "[
     REQUIRE(d_output == expected);
   };
 
-  int current_device;
-  error = cudaGetDevice(&current_device);
-  REQUIRE(error == cudaSuccess);
-
-  SECTION("lower_bound works with cudaStream_t")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_lower_bound(stream.get());
-  }
-
-  SECTION("lower_bound works with cuda::stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_lower_bound(stream);
-  }
-
-  SECTION("lower_bound works with cuda::stream_ref")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    cuda::stream_ref stream_ref{stream};
-    test_lower_bound(stream_ref);
-  }
-
-  SECTION("lower_bound works with cuda::std::execution::env")
-  {
-    cuda::std::execution::env env{};
-    test_lower_bound(env);
-  }
-
-  SECTION("lower_bound works with cuda::execution::gpu")
-  {
-    const auto policy = cuda::execution::gpu;
-    test_lower_bound(policy);
-  }
-
-  SECTION("lower_bound works with cuda::execution::gpu with stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
-    test_lower_bound(policy);
-  }
+  test_with_custom_streams(test_lower_bound);
 }
 
 CUB_TEST("Device UpperBound uses environment", "[find][device]", CUB_SMALL)
@@ -418,16 +361,16 @@ CUB_TEST("Device UpperBound uses environment", "[find][device]", CUB_SMALL)
     cuda::std::less{},
     env);
 
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
   REQUIRE(d_output == expected);
 }
 
 CUB_TEST("Device UpperBound works with user provided memory and environment", "[find][device]", CUB_SMALL)
 {
-  auto d_range                     = c2h::device_vector<int>{0, 2, 4, 6, 8};
-  auto d_values                    = c2h::device_vector<int>{1, 3, 5, 7};
-  auto d_output                    = c2h::device_vector<int>(4);
-  c2h::device_vector<int> expected = {1, 2, 3, 4};
+  auto d_range                           = c2h::device_vector<int>{0, 2, 4, 6, 8};
+  auto d_values                          = c2h::device_vector<int>{1, 3, 5, 7};
+  auto d_output                          = c2h::device_vector<int>(4);
+  const c2h::device_vector<int> expected = {1, 2, 3, 4};
 
   size_t expected_bytes_allocated{};
   auto error = cub::DeviceFind::UpperBound(
@@ -476,47 +419,7 @@ CUB_TEST("Device UpperBound works with user provided memory and environment", "[
     REQUIRE(d_output == expected);
   };
 
-  int current_device;
-  error = cudaGetDevice(&current_device);
-  REQUIRE(error == cudaSuccess);
-
-  SECTION("upper_bound works with cudaStream_t")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_upper_bound(stream.get());
-  }
-
-  SECTION("upper_bound works with cuda::stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    test_upper_bound(stream);
-  }
-
-  SECTION("upper_bound works with cuda::stream_ref")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    cuda::stream_ref stream_ref{stream};
-    test_upper_bound(stream_ref);
-  }
-
-  SECTION("upper_bound works with cuda::std::execution::env")
-  {
-    cuda::std::execution::env env{};
-    test_upper_bound(env);
-  }
-
-  SECTION("upper_bound works with cuda::execution::gpu")
-  {
-    const auto policy = cuda::execution::gpu;
-    test_upper_bound(policy);
-  }
-
-  SECTION("upper_bound works with cuda::execution::gpu with stream")
-  {
-    cuda::stream stream{cuda::devices[current_device]};
-    const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
-    test_upper_bound(policy);
-  }
+  test_with_custom_streams(test_upper_bound);
 }
 
 #if TEST_LAUNCH != 1
@@ -529,9 +432,35 @@ CUB_TEST("Device FindIf can be tuned", "[find][device]", CUB_SMALL, block_sizes)
   auto d_out              = c2h::device_vector<int>(1, thrust::no_init);
   auto d_block_size       = c2h::device_vector<unsigned int>(1, 0);
 
-  block_size_extracting_predicate_t predicate{thrust::raw_pointer_cast(d_block_size.data())};
+  const block_size_extracting_predicate_t predicate{thrust::raw_pointer_cast(d_block_size.data())};
 
   auto env = cuda::execution::tune(find_tuning<static_cast<int>(target_block_size)>{});
+
+  device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, env);
+
+  REQUIRE(d_out[0] == num_items); // predicate never matches
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST("Device FindIf tuning can be modified", "[find][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 96; // must be different from any value we use in production
+
+  constexpr int num_items = 1024;
+  auto d_in               = c2h::device_vector<int>(num_items, 0);
+  auto d_out              = c2h::device_vector<int>(1, thrust::no_init);
+  auto d_block_size       = c2h::device_vector<unsigned int>(1, 0);
+
+  const block_size_extracting_predicate_t predicate{thrust::raw_pointer_cast(d_block_size.data())};
+
+  {
+    device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, stdexec::env{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  auto env = cuda::execution::tune(find_tuning_transformer<static_cast<int>(target_block_size)>{});
 
   device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, env);
 
@@ -564,6 +493,12 @@ CUB_TEST("Test FindIfPolicy properties", "[find][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

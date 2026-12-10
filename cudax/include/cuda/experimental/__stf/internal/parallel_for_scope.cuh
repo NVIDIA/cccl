@@ -16,7 +16,7 @@
 #include <cuda/std/utility>
 #include <cuda/std/variant>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,23 +25,43 @@
 #endif // no system header
 
 #include <cuda/std/__cccl/execution_space.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__host_stdlib/cstdio>
 #include <cuda/std/__tuple_dir/apply.h>
+#include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/void_t.h>
-#include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/forward.h>
+#include <cuda/std/cassert>
 
+#include <cuda/experimental/__places/data_place_interface.cuh>
+#include <cuda/experimental/__places/places.cuh>
 #include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh> // for null_partition
 #include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh>
+#include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/stream/internal/event_types.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/__stf/utility/occupancy.cuh>
-#include <cuda/experimental/__stf/utility/scope_guard.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -451,34 +471,6 @@ loop_redux_finalize(tuple_args targs, redux_vars<tuple_args, tuple_ops>* redux_b
 }
 
 /**
- * @brief Resource wrapper for managing parallel_for host callback arguments
- *
- * This manages the memory allocated for parallel_for host callback arguments using the
- * ctx_resource system instead of manual delete in each callback.
- */
-template <typename ArgsType>
-class parallel_for_args_resource : public ctx_resource
-{
-public:
-  explicit parallel_for_args_resource(ArgsType* args)
-      : args_(args)
-  {}
-
-  bool can_release_in_callback() const noexcept override
-  {
-    return true;
-  }
-
-  void release_in_callback() noexcept override
-  {
-    delete args_;
-  }
-
-private:
-  ArgsType* args_;
-};
-
-/**
  * @brief Supporting class for the parallel_for construct
  *
  * This is used to implement operators such as ->* on the object produced by `ctx.parallel_for`
@@ -608,7 +600,7 @@ public:
 
   /// @brief Constructor keeping the partitioner instance (required when
   /// ownership depends on the partitioner value; type-defined policies cost
-  /// nothing thanks to [[no_unique_address]])
+  /// nothing thanks to _CCCL_NO_UNIQUE_ADDRESS)
   parallel_for_scope(context& ctx, partitioner_t p, exec_place_t e_place, shape_t shape, deps_ops_t... deps)
       : deps(mv(deps)...)
       , ctx(ctx)
@@ -720,15 +712,22 @@ public:
     int device              = -1;
     cudaEvent_t start_event = nullptr, end_event = nullptr;
 
+    // The timing events are released on every path. A failing destroy leaks that event and is
+    // reported; the guard is noexcept, so it cannot become a second exception. One policy per
+    // release, so a failure on the first does not skip the second.
     SCOPE(exit)
     {
       if (start_event)
       {
-        cuda_safe_call(cudaEventDestroy(start_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(start_event);
+        };
       }
       if (end_event)
       {
-        cuda_safe_call(cudaEventDestroy(end_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(end_event);
+        };
       }
     };
 
@@ -739,21 +738,7 @@ public:
       {
         if (record_time)
         {
-          cuda_safe_call(cudaEventRecord(end_event, t.get_stream()));
-          cuda_safe_call(cudaEventSynchronize(end_event));
-
-          float milliseconds = 0;
-          cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-          if (dot.is_tracing())
-          {
-            dot.template add_vertex_timing<typename context::task_type>(t, milliseconds, device);
-          }
-
-          if (statistics.is_calibrating())
-          {
-            statistics.log_task_time(t, milliseconds);
-          }
+          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
@@ -844,8 +829,7 @@ public:
       {
         if constexpr (::cuda::std::is_same_v<partitioner_t, null_partition>)
         {
-          fprintf(stderr, "Fatal: Grid execution requires a partitioner.\n");
-          abort();
+          _CCCL_THROW(::std::logic_error, "grid execution requires a partitioner");
         }
         else
         {
@@ -937,7 +921,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     static const auto conf_finalize = [] {
       int minGridSize = 0, blockSize = 0;
@@ -1102,7 +1086,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     // Create a tuple with all instances (eg. tuple<slice<double>, slice<int>>)
     auto arg_instances = get_arg_instances(deps, t);
@@ -1163,22 +1147,31 @@ public:
     // Wrap this for_each_n call in a host callback launched in CUDA stream associated with that task
     // To do so, we pack all argument in a dynamically allocated tuple
     // that will be deleted by the resource system or immediately in callback
-    auto args = new args_t(mv(instances), n, mv(f), shape);
+    // `args_owner` holds the tuple until ownership is handed to whoever will free it: the
+    // ctx resource (graph) or the host callback (stream). Everything below launches with the
+    // non-owning `args` view, and each path calls release() only once the handoff succeeded,
+    // so any throw in between frees the tuple exactly once.
+    auto args_owner = ::std::make_unique<args_t>(mv(instances), n, mv(f), shape);
+    args_t* args    = args_owner.get();
 
     // For graph contexts, use deferred cleanup via ctx_resource (needed for graph replay)
     // For stream contexts, delete immediately in callback (better memory efficiency)
     if constexpr (::cuda::std::is_same_v<context, graph_ctx>)
     {
-      auto resource = ::std::make_shared<parallel_for_args_resource<args_t>>(args);
-      ctx.add_resource(mv(resource));
+      // The resource is non-owning until the release below, so a throw from add_resource()
+      // leaves args_owner as the owner and it frees correctly -- no graph node references the
+      // tuple yet on that path. After it returns the context is responsible, and `args` stays
+      // usable as the pointer the graph node references.
+      ctx.add_resource(::std::make_shared<callback_args_resource<args_t>>(args));
+      args_owner.release();
     }
 
     // The function which the host callback will execute
     auto host_func = [](void* untyped_args) {
       // The CUDA runtime calls this back, so an exception thrown by the user code must not leave
       // it.
-      on_throw(::std::abort) << [untyped_args] {
-        auto p = static_cast<decltype(args)>(untyped_args);
+      sump::abort->*[&] {
+        auto p = static_cast<args_t*>(untyped_args);
 
         auto& data               = ::std::get<0>(*p);
         const size_t n           = ::std::get<1>(*p);
@@ -1216,14 +1209,9 @@ public:
 
     if constexpr (::cuda::std::is_same_v<context, stream_ctx>)
     {
-      // Stream path: the callback owns `args` once the launch succeeds, so delete
-      // it if the enqueue throws. (Graph path hands ownership to a ctx resource
-      // above before the node is created, so it needs no guard here.)
-      SCOPE(fail)
-      {
-        delete args;
-      };
+      // The callback owns `args` once the launch succeeds; until then `args_owner` does.
       cuda_try<cudaLaunchHostFunc>(t.get_stream(), host_func, args);
+      args_owner.release();
     }
     else if constexpr (::cuda::std::is_same_v<context, graph_ctx>)
     {
@@ -1259,7 +1247,7 @@ private:
   {};
   using stored_partitioner_t =
     ::cuda::std::conditional_t<::cuda::std::is_same_v<partitioner_t, null_partition>, no_partitioner_t, partitioner_t>;
-  [[no_unique_address]] stored_partitioner_t p_{};
+  _CCCL_NO_UNIQUE_ADDRESS stored_partitioner_t p_{};
 };
 } // end namespace reserved
 

@@ -6,15 +6,30 @@ __global__ void load_relaxed_device_non_volatile(int* data, int* out)
   *out     = ref.load(cuda::std::memory_order_relaxed);
 }
 
+__global__ void load_relaxed_cluster_non_volatile(int* data, int* out)
+{
+  auto ref = cuda::atomic_ref<int, cuda::thread_scope_cluster>{*(data)};
+  *out     = ref.load(cuda::std::memory_order_relaxed);
+}
+
 /*
 
 ; SMXX-LABEL: .target sm_{{[0-9]+[af]?}}
 ; SMXX:      .visible .entry [[FUNCTION:_.*load_relaxed_device_non_volatile.*]](
 ; SMXX-DAG:  ld.param.{{b|u}}64 %rd[[#ATOM:]], {{.*}}[[FUNCTION]]_param_0{{.*}}
 ; SMXX-DAG:  ld.param.{{b|u}}64 %rd[[#EXPECTED:]], {{.*}}[[FUNCTION]]_param_1{{.*}}
+; GLOBAL-DAG: cvta.to.global.u64 %rd[[#GATOM:]], %rd[[#ATOM]];
 ; SMXX-DAG:  cvta.to.global.u64 %rd[[#GOUT:]], %rd[[#EXPECTED]];
-; SMXX-DAG:  {{/*[[:space:]] *}}ld.relaxed.gpu.b32 %r[[#DEST:]],[%rd[[#ATOM]]];{{[[:space:]]/*}}
+; GENERIC-DAG: {{/*[[:space:]] *}}ld.relaxed.gpu.b32 %r[[#DEST:]],{{ ?}}[%rd[[#ATOM]]];{{[[:space:]]/*}}
+; GLOBAL-DAG: ld.relaxed.gpu.global.b32 %r[[#DEST:]], [%rd[[#GATOM]]];
 ; SMXX-NEXT: st.global.{{b|u}}32 [%rd[[#GOUT]]], %r[[#DEST]];
 ; SMXX-NEXT: ret;
+
+; SMXX-LABEL: .visible .entry {{_.*load_relaxed_cluster_non_volatile.*}}(
+; SMXX-NOT: {{.*}}ld.relaxed.{{.*}}
+; GENERIC: {{.*}}ld.relaxed.[[CLUSTER_SCOPE]].b32 {{.*}}
+; GLOBAL: ld.relaxed.[[CLUSTER_SCOPE]].global.b32 {{.*}}
+; SMXX-NOT: {{.*}}ld.relaxed.{{.*}}
+; SMXX: ret;
 
 */

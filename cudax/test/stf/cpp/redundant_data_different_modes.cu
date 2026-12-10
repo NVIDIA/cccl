@@ -17,6 +17,8 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cassert>
+
 using namespace cuda::experimental::stf;
 
 // a = b + 1;
@@ -41,7 +43,7 @@ void run()
 
   // Read that value on the host
   ctx.host_launch(var_handle.read())->*[](auto da) {
-    [[maybe_unused]] int result = *da.data_handle();
+    [[maybe_unused]] const int result = *da.data_handle();
     assert(result == 43);
   };
 

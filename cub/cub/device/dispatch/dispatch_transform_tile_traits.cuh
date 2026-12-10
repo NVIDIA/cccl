@@ -24,11 +24,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
-
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,8 +34,13 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+
 #if _CCCL_CUB_HAS_TILE_TRANSFORM()
 
+#  include <cub/util_namespace.cuh>
+
+#  include <cuda/__functional/operator_properties.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__functional/operations.h>
 #  include <cuda/std/__type_traits/integral_constant.h>
@@ -85,14 +88,9 @@ namespace detail::transform::tile
 template <typename T>
 inline constexpr bool tile_supported_element_v = ::cuda::std::__is_extended_arithmetic_v<T> && sizeof(T) <= 8;
 
-template <typename T>
-inline constexpr bool tile_eligible_v<::cuda::std::plus<T>, T, 2> = tile_supported_element_v<T>;
-template <typename T>
-inline constexpr bool tile_eligible_v<::cuda::std::plus<>, T, 2> = tile_supported_element_v<T>;
-template <typename T>
-inline constexpr bool tile_eligible_v<::cuda::std::multiplies<T>, T, 2> = tile_supported_element_v<T>;
-template <typename T>
-inline constexpr bool tile_eligible_v<::cuda::std::multiplies<>, T, 2> = tile_supported_element_v<T>;
+template <typename Op, typename T>
+inline constexpr bool tile_eligible_v<Op, T, 2> =
+  (::cuda::__is_cuda_std_plus_v<Op, T> || ::cuda::__is_cuda_std_multiplies_v<Op, T>) && tile_supported_element_v<T>;
 
 template <typename T>
 struct tile_operator<::cuda::std::plus<T>>

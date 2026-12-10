@@ -3,6 +3,8 @@
 
 #if _CCCL_HAS_NVBF16()
 
+#  include <cuda_bf16.h>
+
 namespace simd = cuda::std::simd;
 
 // --- 8-byte tier: __nv_bfloat16, N=4 ---

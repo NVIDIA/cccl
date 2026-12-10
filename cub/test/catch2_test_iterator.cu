@@ -9,19 +9,19 @@
 _CCCL_SUPPRESS_DEPRECATED_PUSH
 _CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 
-#include <cub/iterator/arg_index_input_iterator.cuh>
-#include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/iterator/tex_obj_input_iterator.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/thread/thread_store.cuh>
+#include <cub/util_debug.cuh>
 #include <cub/util_type.cuh>
 
 #include <cuda/iterator>
-#include <cuda/std/__cccl/dialect.h>
+#include <cuda/std/type_traits>
 
 #include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_VEC_SIZE types 1:2:3:4
 
@@ -101,7 +101,7 @@ static_assert(cuda::std::is_void_v<cub::detail::it_value_t<cub::CacheModifiedOut
 //                       cub::LOAD_LDG,
 //                       cub::LOAD_VOLATILE>;
 //
-// C2H_TEST("Test cache modified iterator", "[iterator]", types, cache_modifiers)
+// CUB_TEST("Test cache modified iterator", "[iterator]", CUB_SMALL, types, cache_modifiers)
 // {
 //   using T                       = c2h::get<0, TestType>;
 //   constexpr auto cache_modifier = c2h::get<1, TestType>::value;
@@ -154,7 +154,7 @@ CUB_TEST("Test texture transform iterator", "[iterator]", CUB_SMALL, types)
   c2h::gen(C2H_SEED(1), d_data);
   c2h::host_vector<T> h_data(d_data.begin(), d_data.end());
 
-  transform_op_t<T> op;
+  const transform_op_t<T> op;
   const auto h_reference = c2h::host_vector<T>{
     op(h_data[0]),
     op(h_data[100]),
@@ -169,7 +169,7 @@ CUB_TEST("Test texture transform iterator", "[iterator]", CUB_SMALL, types)
   TextureIterator d_tex_itr;
   CubDebugExit(
     d_tex_itr.BindTexture(const_cast<const T*>(thrust::raw_pointer_cast(d_data.data())), sizeof(T) * TEST_VALUES));
-  cuda::transform_iterator<transform_op_t<T>, TextureIterator> xform_itr(d_tex_itr, op);
+  const cuda::transform_iterator<transform_op_t<T>, TextureIterator> xform_itr(d_tex_itr, op);
   test_iterator(xform_itr, h_reference);
   CubDebugExit(d_tex_itr.UnbindTexture());
 }

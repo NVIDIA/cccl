@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -51,8 +51,8 @@ template <class _Op>
   return false;
 }
 
-template <class _Op, class _Tp, class Enable = void>
-inline constexpr bool __is_associative_v = __is_associative_static_assert<_Op>();
+template <class _Op, class _Tp, class _Enable = void>
+inline constexpr bool __is_associative_v = ::cuda::__is_associative_static_assert<_Op>();
 
 // strictly speaking, plus (+) and multiply (*) are not associative because of overflow UB
 template <class _Tp>
@@ -202,7 +202,7 @@ template <class _Op>
   return false;
 }
 
-template <class _Op, class _Tp, class Enable = void>
+template <class _Op, class _Tp, class _Enable = void>
 inline constexpr bool __is_commutative_v = ::cuda::__is_commutative_static_assert<_Op>();
 
 template <class _Tp>
@@ -344,59 +344,140 @@ inline constexpr bool is_commutative_v = __is_commutative_v<_Op, ::cuda::std::re
  * Internal helpers
  **********************************************************************************************************************/
 
-template <typename>
+template <class, class = void>
 inline constexpr bool __is_cuda_std_plus_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_plus_v<::cuda::std::plus<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_plus_v<::cuda::std::plus<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_plus_v<::cuda::std::plus<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_plus_v<::cuda::std::plus<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_plus_v<::cuda::std::plus<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_multiplies_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_multiplies_v<::cuda::std::multiplies<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_multiplies_v<::cuda::std::multiplies<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_multiplies_v<::cuda::std::multiplies<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_multiplies_v<::cuda::std::multiplies<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_multiplies_v<::cuda::std::multiplies<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_bit_and_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_bit_and_v<::cuda::std::bit_and<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_and_v<::cuda::std::bit_and<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_and_v<::cuda::std::bit_and<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_and_v<::cuda::std::bit_and<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_bit_and_v<::cuda::std::bit_and<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_bit_or_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_bit_or_v<::cuda::std::bit_or<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_or_v<::cuda::std::bit_or<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_or_v<::cuda::std::bit_or<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_or_v<::cuda::std::bit_or<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_bit_or_v<::cuda::std::bit_or<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_bit_xor_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_bit_xor_v<::cuda::std::bit_xor<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_xor_v<::cuda::std::bit_xor<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_xor_v<::cuda::std::bit_xor<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_bit_xor_v<::cuda::std::bit_xor<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_bit_xor_v<::cuda::std::bit_xor<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_logical_and_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_logical_and_v<::cuda::std::logical_and<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_and_v<::cuda::std::logical_and<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_and_v<::cuda::std::logical_and<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_and_v<::cuda::std::logical_and<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_logical_and_v<::cuda::std::logical_and<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_std_logical_or_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_std_logical_or_v<::cuda::std::logical_or<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_minimum_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_minimum_v<::cuda::minimum<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_minimum_v<::cuda::minimum<_Tp>, void> = true;
 
-template <typename>
+template <class _Tp>
+inline constexpr bool __is_cuda_minimum_v<::cuda::minimum<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_minimum_v<::cuda::minimum<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_minimum_v<::cuda::minimum<>, void> = true;
+
+template <class, class = void>
 inline constexpr bool __is_cuda_maximum_v = false;
 
-template <typename... _Tp>
-inline constexpr bool __is_cuda_maximum_v<::cuda::maximum<_Tp...>> = true;
+template <class _Tp>
+inline constexpr bool __is_cuda_maximum_v<::cuda::maximum<_Tp>, void> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_maximum_v<::cuda::maximum<_Tp>, _Tp> = true;
+
+template <class _Tp>
+inline constexpr bool __is_cuda_maximum_v<::cuda::maximum<>, _Tp> = true;
+
+template <>
+inline constexpr bool __is_cuda_maximum_v<::cuda::maximum<>, void> = true;
 
 /***********************************************************************************************************************
  * Identity Element
@@ -500,7 +581,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
@@ -539,8 +620,8 @@ template <class _Op, class _Tp>
 inline constexpr bool has_identity_element_v<
   _Op,
   _Tp,
-  ::cuda::std::enable_if_t<!::cuda::std::is_same_v<decltype(identity_element<_Op, _Tp>()), __no_identity_element>>> =
-  true;
+  ::cuda::std::enable_if_t<
+    !::cuda::std::is_same_v<decltype(::cuda::identity_element<_Op, _Tp>()), __no_identity_element>>> = true;
 
 /***********************************************************************************************************************
  * Absorbing Element
@@ -618,7 +699,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
@@ -642,8 +723,8 @@ template <class _Op, class _Tp>
 inline constexpr bool has_absorbing_element_v<
   _Op,
   _Tp,
-  ::cuda::std::enable_if_t<!::cuda::std::is_same_v<decltype(absorbing_element<_Op, _Tp>()), __no_absorbing_element>>> =
-  true;
+  ::cuda::std::enable_if_t<
+    !::cuda::std::is_same_v<decltype(::cuda::absorbing_element<_Op, _Tp>()), __no_absorbing_element>>> = true;
 
 _CCCL_END_NAMESPACE_CUDA
 

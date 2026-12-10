@@ -35,17 +35,17 @@
 #include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
 #  include <cuda/std/list>
 #endif
 #include <cuda/std/initializer_list>
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
 #  include <utility>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 // cuda::std::array is explicitly allowed to be initialized with A a = { init-list };.
 // Disable the missing braces warning for this reason.
@@ -131,7 +131,7 @@ TEST_HOST_DEVICE_FUNC void test_const_array(const T (&array)[Sz])
 
 TEST_HOST_DEVICE_FUNC void test_ambiguous_std()
 {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // clang-format off
   NV_IF_TARGET(NV_IS_HOST, (
     {
@@ -171,7 +171,7 @@ TEST_HOST_DEVICE_FUNC void test_ambiguous_std()
   ))
 
   // clang-format on
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)
@@ -182,7 +182,7 @@ int main(int, char**)
   test_container(v, 1);
   test_const_container(v, 1);
 #endif // !_CCCL_TILE_COMPILATION)
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
   cuda::std::list<int> l;
   l.push_back(2);
 #endif
@@ -190,13 +190,13 @@ int main(int, char**)
   a[0]                                = 3;
   cuda::std::initializer_list<int> il = {4};
 
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
   test_container(l, 2);
 #endif
   test_container(a, 3);
   test_container(il, 4);
 
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
   test_const_container(l, 2);
 #endif
   test_const_container(a, 3);

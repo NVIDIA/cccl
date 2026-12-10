@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,28 +23,44 @@
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__container/buffer.h>
+#include <cuda/__device/attributes.h>
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__hierarchy/hierarchy_levels.h>
+#include <cuda/__hierarchy/level_dimensions.h>
+#include <cuda/__launch/configuration.h>
+#include <cuda/__launch/launch.h>
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/__memory_resource/legacy_pinned_memory_resource.h>
 #include <cuda/__runtime/api_wrapper.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/__utility/in_range.h>
+#include <cuda/__utility/no_init.h>
 #include <cuda/atomic>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__atomic/order.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__bit/integral.h>
+#include <cuda/std/__cmath/logarithms.h>
 #include <cuda/std/__cmath/rounding_functions.h>
+#include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/stdexcept>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__iterator/concepts.h>
+#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/cstdint>
 #include <cuda/std/span>
 
 #include <cuda/experimental/__cuco/detail/hyperloglog/finalizer.cuh>
 #include <cuda/experimental/__cuco/detail/hyperloglog/kernels.cuh>
+#include <cuda/experimental/__cuco/detail/utility/atomic.cuh>
 #include <cuda/experimental/__cuco/detail/utility/strong_type.cuh>
 
 #include <cooperative_groups.h>
+#include <cuda.h>
 
 #include <cooperative_groups/reduce.h>
 #include <cuda/std/__cccl/prologue.h>
@@ -68,13 +84,13 @@ CUDAX_CUCO_DEFINE_STRONG_TYPE(__precision_t, ::cuda::std::int32_t);
 template <class _Tp, ::cuda::thread_scope _Scope, class _Policy>
 class __hyperloglog_impl
 {
-  using __fp_type = double; ///< Floating point type used for reduction
+  using __fp_type _CCCL_NODEBUG = double; ///< Floating point type used for reduction
 
 public:
-  using __value_type    = _Tp; ///< Type of items to count
-  using __policy_type   = _Policy; ///< Policy type
-  using __hasher        = typename _Policy::hasher; ///< Hash function type
-  using __register_type = typename _Policy::register_type; ///< HLL register type
+  using __value_type _CCCL_NODEBUG    = _Tp; ///< Type of items to count
+  using __policy_type _CCCL_NODEBUG   = _Policy; ///< Policy type
+  using __hasher _CCCL_NODEBUG        = typename _Policy::hasher; ///< Hash function type
+  using __register_type _CCCL_NODEBUG = typename _Policy::register_type; ///< HLL register type
 
 private:
   _Policy __policy; ///< Policy used to hash items, slice the hash, and finalize the estimate
@@ -88,7 +104,7 @@ public:
   static constexpr auto __thread_scope = _Scope; ///< CUDA thread scope
 
   template <::cuda::thread_scope _NewScope>
-  using __rebind_scope = __hyperloglog_impl<_Tp, _NewScope, _Policy>; ///< Ref type with different thread scope
+  using __rebind_scope _CCCL_NODEBUG = __hyperloglog_impl<_Tp, _NewScope, _Policy>; ///< Ref type with new thread scope
 
   //! @brief Constructs a non-owning `__hyperloglog_impl` object.
   //!
@@ -112,17 +128,17 @@ public:
     constexpr ::cuda::std::size_t __minimum_sketch_bytes = sizeof(__register_type) * (1ull << 4);
     if (__sketch_span.size() < __minimum_sketch_bytes)
     {
-      _CCCL_THROW(::std::invalid_argument, "Minimum required sketch size is 0.0625KB or 64B");
+      _CCCL_THROW_STD(invalid_argument, "Minimum required sketch size is 0.0625KB or 64B");
     }
 
     if (!::cuda::is_aligned(__sketch_span.data(), __sketch_alignment()))
     {
-      _CCCL_THROW(::std::invalid_argument, "Sketch storage has insufficient alignment");
+      _CCCL_THROW_STD(invalid_argument, "Sketch storage has insufficient alignment");
     }
 
     if (!::cuda::in_range(__precision, 4, 18))
     {
-      _CCCL_THROW(::std::invalid_argument, "Minimum required sketch size is 0.0625KB or 64B");
+      _CCCL_THROW_STD(invalid_argument, "Minimum required sketch size is 0.0625KB or 64B");
     }
   }
 
@@ -157,8 +173,10 @@ public:
   //! @param __stream CUDA stream this operation is executed in
   _CCCL_HOST_API constexpr void __clear_async(::cuda::stream_ref __stream)
   {
-    constexpr auto __block_size = 1024;
-    ::cuda::experimental::cuco::__hyperloglog_ns::__clear<<<1, __block_size, 0, __stream.get()>>>(*this);
+    ::cuda::launch(__stream,
+                   ::cuda::make_config(::cuda::grid_dims<1>(), ::cuda::block_dims<1024>()),
+                   ::cuda::experimental::cuco::__hyperloglog_ns::__clear<__hyperloglog_impl>,
+                   *this);
   }
 
   //! @brief Adds an item to the estimator.
@@ -182,7 +200,7 @@ public:
   //! @param __last End of the sequence of items
   //! @param __stream CUDA stream this operation is executed in
   template <class _InputIt>
-  _CCCL_HOST_API constexpr void __add_async(_InputIt __first, _InputIt __last, ::cuda::stream_ref __stream)
+  _CCCL_HOST_API void __add_async(_InputIt __first, _InputIt __last, ::cuda::stream_ref __stream)
   {
     const auto __num_items = ::cuda::std::distance(__first, __last);
     if (__num_items == 0)
@@ -190,14 +208,29 @@ public:
       return;
     }
 
-    int __grid_size         = 0;
-    int __block_size        = 0;
-    const int __shmem_bytes = __sketch_bytes();
-    const void* __kernel    = nullptr;
+    // Shared-memory configuration and occupancy queries must use the stream's context.
+    const ::cuda::__ensure_current_context __ctx_guard{__stream};
 
-    // In case the input iterator represents a contiguous memory segment we can employ efficient
-    // vectorized loads
-    if constexpr (::cuda::std::contiguous_iterator<_InputIt>)
+    using __vector_kernel_type _CCCL_NODEBUG = void (*)(const __value_type*, ::cuda::std::int64_t, __hyperloglog_impl);
+    int __grid_size                          = 0;
+    int __block_size                         = 0;
+    const int __shmem_bytes                  = __sketch_bytes();
+    __vector_kernel_type __vector_kernel     = nullptr;
+
+    // Vectorized loads require contiguous input with no element conversion.
+    constexpr bool __can_vectorize = [] {
+      if constexpr (::cuda::std::contiguous_iterator<_InputIt>)
+      {
+        using __input_reference _CCCL_NODEBUG = ::cuda::std::iter_reference_t<_InputIt>;
+        return ::cuda::std::is_same_v<__input_reference, __value_type&>
+            || ::cuda::std::is_same_v<__input_reference, const __value_type&>;
+      }
+      else
+      {
+        return false;
+      }
+    }();
+    if constexpr (__can_vectorize)
     {
       const auto __ptr                  = ::cuda::std::to_address(__first);
       constexpr auto __max_vector_bytes = 32;
@@ -209,60 +242,52 @@ public:
       {
         using ::cuda::experimental::cuco::__hyperloglog_ns::__add_shmem_vectorized;
         case 2:
-          __kernel = reinterpret_cast<const void*>(__add_shmem_vectorized<2, __hyperloglog_impl>);
+          __vector_kernel = __add_shmem_vectorized<2, __hyperloglog_impl>;
           break;
         case 4:
-          __kernel = reinterpret_cast<const void*>(__add_shmem_vectorized<4, __hyperloglog_impl>);
+          __vector_kernel = __add_shmem_vectorized<4, __hyperloglog_impl>;
           break;
         case 8:
-          __kernel = reinterpret_cast<const void*>(__add_shmem_vectorized<8, __hyperloglog_impl>);
+          __vector_kernel = __add_shmem_vectorized<8, __hyperloglog_impl>;
           break;
         case 16:
-          __kernel = reinterpret_cast<const void*>(__add_shmem_vectorized<16, __hyperloglog_impl>);
+          __vector_kernel = __add_shmem_vectorized<16, __hyperloglog_impl>;
           break;
       };
     }
 
-    if (__kernel != nullptr && __try_reserve_shmem(__kernel, __shmem_bytes))
+    if (__vector_kernel != nullptr && __try_reserve_shmem(__vector_kernel, __shmem_bytes, __stream))
     {
-      if constexpr (::cuda::std::contiguous_iterator<_InputIt>)
+      if constexpr (__can_vectorize)
       {
         // We make use of the occupancy calculator to get the minimum number of blocks which still
         // saturates the GPU. This reduces the shmem initialization overhead and atomic contention
         // on the final register array during the merge phase.
-        _CCCL_TRY_CUDA_API(
+        _CCCL_TRY_RUNTIME_API(
           ::cudaOccupancyMaxPotentialBlockSize,
           "cudaOccupancyMaxPotentialBlockSize failed",
           &__grid_size,
           &__block_size,
-          __kernel,
+          __vector_kernel,
           __shmem_bytes);
 
-        const auto __ptr      = ::cuda::std::to_address(__first);
-        void* __kernel_args[] = {const_cast<void*>(reinterpret_cast<const void*>(&__ptr)),
-                                 const_cast<void*>(reinterpret_cast<const void*>(&__num_items)),
-                                 reinterpret_cast<void*>(this)};
-        _CCCL_TRY_CUDA_API(
-          ::cudaLaunchKernel,
-          "cudaLaunchKernel failed",
-          __kernel,
-          __grid_size,
-          __block_size,
-          __kernel_args,
-          __shmem_bytes,
-          __stream.get());
+        ::cuda::launch(
+          __stream,
+          ::cuda::make_config(::cuda::grid_dims(__grid_size),
+                              ::cuda::block_dims(__block_size),
+                              ::cuda::dynamic_shared_memory<::cuda::std::byte[]>(__shmem_bytes, ::cuda::non_portable)),
+          __vector_kernel,
+          ::cuda::std::to_address(__first),
+          __num_items,
+          *this);
       }
     }
     else
     {
-      __kernel = reinterpret_cast<const void*>(
-        ::cuda::experimental::cuco::__hyperloglog_ns::__add_shmem<_InputIt, __hyperloglog_impl>);
-      void* __kernel_args[] = {const_cast<void*>(reinterpret_cast<const void*>(&__first)),
-                               const_cast<void*>(reinterpret_cast<const void*>(&__num_items)),
-                               reinterpret_cast<void*>(this)};
-      if (__try_reserve_shmem(__kernel, __shmem_bytes))
+      auto __kernel = ::cuda::experimental::cuco::__hyperloglog_ns::__add_shmem<_InputIt, __hyperloglog_impl>;
+      if (__try_reserve_shmem(__kernel, __shmem_bytes, __stream))
       {
-        _CCCL_TRY_CUDA_API(
+        _CCCL_TRY_RUNTIME_API(
           ::cudaOccupancyMaxPotentialBlockSize,
           "cudaOccupancyMaxPotentialBlockSize failed",
           &__grid_size,
@@ -270,24 +295,23 @@ public:
           __kernel,
           __shmem_bytes);
 
-        _CCCL_TRY_CUDA_API(
-          ::cudaLaunchKernel,
-          "cudaLaunchKernel failed",
+        ::cuda::launch(
+          __stream,
+          ::cuda::make_config(::cuda::grid_dims(__grid_size),
+                              ::cuda::block_dims(__block_size),
+                              ::cuda::dynamic_shared_memory<::cuda::std::byte[]>(__shmem_bytes, ::cuda::non_portable)),
           __kernel,
-          __grid_size,
-          __block_size,
-          __kernel_args,
-          __shmem_bytes,
-          __stream.get());
+          __first,
+          __num_items,
+          *this);
       }
       else
       {
         // Computes sketch directly in global memory. (Fallback path in case there is not enough
         // shared memory available)
-        __kernel = reinterpret_cast<const void*>(
-          ::cuda::experimental::cuco::__hyperloglog_ns::__add_gmem<_InputIt, __hyperloglog_impl>);
+        __kernel = ::cuda::experimental::cuco::__hyperloglog_ns::__add_gmem<_InputIt, __hyperloglog_impl>;
 
-        _CCCL_TRY_CUDA_API(
+        _CCCL_TRY_RUNTIME_API(
           ::cudaOccupancyMaxPotentialBlockSize,
           "cudaOccupancyMaxPotentialBlockSize failed",
           &__grid_size,
@@ -295,15 +319,13 @@ public:
           __kernel,
           0);
 
-        _CCCL_TRY_CUDA_API(
-          ::cudaLaunchKernel,
-          "cudaLaunchKernel failed",
+        ::cuda::launch(
+          __stream,
+          ::cuda::make_config(::cuda::grid_dims(__grid_size), ::cuda::block_dims(__block_size)),
           __kernel,
-          __grid_size,
-          __block_size,
-          __kernel_args,
-          0,
-          __stream.get());
+          __first,
+          __num_items,
+          *this);
       }
     }
   }
@@ -341,7 +363,7 @@ public:
   {
     if (__other.__precision != __precision)
     {
-      _CCCL_THROW(::std::invalid_argument, "Cannot merge estimators with different sketch sizes");
+      _CCCL_THROW_STD(invalid_argument, "Cannot merge estimators with different sketch sizes");
     }
 
     for (int __i = __group.thread_rank(); __i < __sketch.size(); __i += __group.size())
@@ -365,11 +387,16 @@ public:
   {
     if (__other.__precision != __precision)
     {
-      _CCCL_THROW(::std::invalid_argument, "Cannot merge estimators with different sketch sizes");
+      _CCCL_THROW_STD(invalid_argument, "Cannot merge estimators with different sketch sizes");
     }
 
-    constexpr auto __block_size = 1024;
-    ::cuda::experimental::cuco::__hyperloglog_ns::__merge<<<1, __block_size, 0, __stream.get()>>>(__other, *this);
+    ::cuda::launch(
+      __stream,
+      ::cuda::make_config(::cuda::grid_dims<1>(), ::cuda::block_dims<1024>()),
+      ::cuda::experimental::cuco::__hyperloglog_ns::__merge<__hyperloglog_impl<_Tp, _OtherScope, _Policy>,
+                                                            __hyperloglog_impl>,
+      __other,
+      *this);
   }
 
   //! @brief Merges the result of `other` estimator reference into `*this` estimator.
@@ -485,7 +512,7 @@ public:
   //! @brief Gets the hash function.
   //!
   //! @return The hash function, as exposed by the policy via `hash_function()`.
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto __hash_function() const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto __hash_function() const
   {
     return __policy.hash_function();
   }
@@ -523,8 +550,8 @@ public:
   __sketch_bytes(::cuda::experimental::cuco::__sketch_size_kb_t __sketch_size_kb) noexcept
   {
     // minimum precision is 4 or 64 bytes
-    return ::cuda::std::max(static_cast<::cuda::std::size_t>(sizeof(__register_type) * (1ull << 4)),
-                            ::cuda::std::bit_floor(static_cast<::cuda::std::size_t>(__sketch_size_kb * 1024)));
+    return (::cuda::std::max) (static_cast<::cuda::std::size_t>(sizeof(__register_type) * (1ull << 4)),
+                               ::cuda::std::bit_floor(static_cast<::cuda::std::size_t>(__sketch_size_kb * 1024)));
   }
 
   //! @brief Gets the number of bytes required for the sketch storage.
@@ -542,7 +569,7 @@ public:
       static_cast<::cuda::std::int32_t>(::cuda::std::ceil(2.0 * ::cuda::std::log2(1.106 / __standard_deviation)));
 
     //  minimum precision is 4 or 64 bytes
-    const auto __precision_ = ::cuda::std::max(::cuda::std::int32_t{4}, __precision_from_sd);
+    const auto __precision_ = (::cuda::std::max) (::cuda::std::int32_t{4}, __precision_from_sd);
 
     // inverse of this function (omitting the minimum precision constraint) is
     // standard_deviation = 1.106 / exp((__precision_ * log(2.0)) / 2.0)
@@ -578,8 +605,7 @@ private:
   //! @param __value New value
   _CCCL_DEVICE_API constexpr void __update_max(int __i, __register_type __value) noexcept
   {
-    ::cuda::atomic_ref<__register_type, _Scope> __register_ref(__sketch[__i]);
-    __register_ref.fetch_max(__value, ::cuda::memory_order_relaxed);
+    (void) detail::__atomic_fetch_max<_Scope>(&__sketch[__i], __value);
   }
 
   //! @brief Try expanding the shmem partition for a given kernel beyond 48KB if necessary.
@@ -588,28 +614,24 @@ private:
   //!
   //! @param __kernel The kernel function
   //! @param __shmem_bytes Number of requested dynamic shared memory bytes
+  //! @param __stream CUDA stream this operation is executed in
   //!
   //! @returns True iff kernel configuration is successful
   template <typename _Kernel>
-  [[nodiscard]] _CCCL_HOST_API constexpr bool __try_reserve_shmem(_Kernel __kernel, int __shmem_bytes) const
+  [[nodiscard]] _CCCL_HOST_API constexpr bool
+  __try_reserve_shmem(_Kernel __kernel, int __shmem_bytes, ::cuda::stream_ref __stream) const
   {
-    int __device = -1;
-    _CCCL_TRY_CUDA_API(::cudaGetDevice, "cudaGetDevice failed", &__device);
-    int __max_shmem_bytes = 0;
-    _CCCL_TRY_CUDA_API(
-      ::cudaDeviceGetAttribute,
-      "cudaDeviceGetAttribute failed",
-      &__max_shmem_bytes,
-      ::cudaDevAttrMaxSharedMemoryPerBlockOptin,
-      __device);
+    const auto __max_shmem_bytes = ::cuda::device_attributes::max_shared_memory_per_block_optin(__stream.device());
 
     if (__shmem_bytes <= __max_shmem_bytes)
     {
-      _CCCL_TRY_CUDA_API(
-        ::cudaFuncSetAttribute,
-        "cudaFuncSetAttribute failed",
-        reinterpret_cast<const void*>(__kernel),
-        cudaFuncAttributeMaxDynamicSharedMemorySize,
+      // Match cuda::launch's function attributes before querying occupancy. Function attributes
+      // override kernel attributes, including values previously set for a smaller sketch.
+      _CCCL_TRY_DRIVER_API(
+        ::cuda::__driver::__functionSetAttributeNoThrow,
+        "cuFuncSetAttribute failed",
+        ::cuda::__get_cufunction_of(reinterpret_cast<const void*>(__kernel)),
+        ::CU_FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES,
         __shmem_bytes);
       return true;
     }

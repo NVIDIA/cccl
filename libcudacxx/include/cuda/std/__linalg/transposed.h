@@ -21,7 +21,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -48,11 +48,12 @@ _CCCL_TEMPLATE(class _Extents)
 _CCCL_REQUIRES((_Extents::rank() == 2))
 struct __transpose_extents_t_impl
 {
-  using __type = extents<typename _Extents::index_type, _Extents::static_extent(1), _Extents::static_extent(0)>;
+  using __type _CCCL_NODEBUG =
+    extents<typename _Extents::index_type, _Extents::static_extent(1), _Extents::static_extent(0)>;
 };
 
 template <class _Extents>
-using __transpose_extents_t = typename __transpose_extents_t_impl<_Extents>::__type;
+using __transpose_extents_t _CCCL_NODEBUG = typename __transpose_extents_t_impl<_Extents>::__type;
 
 _CCCL_TEMPLATE(class _Extents)
 _CCCL_REQUIRES((_Extents::rank() == 2))
@@ -98,7 +99,8 @@ public:
   struct mapping
   {
   private:
-    using __nested_mapping_type = typename _Layout::template mapping<__detail::__transpose_extents_t<_Extents>>;
+    using __nested_mapping_type _CCCL_NODEBUG =
+      typename _Layout::template mapping<__detail::__transpose_extents_t<_Extents>>;
 
     static constexpr bool __required_span_size_noexcept = noexcept(__nested_mapping_type{}.required_span_size());
 
@@ -117,7 +119,7 @@ public:
 
     _CCCL_API constexpr explicit mapping(const __nested_mapping_type& __map)
         : __nested_mapping_(__map)
-        , __extents_(__detail::__transpose_extents(__map.extents()))
+        , __extents_(::cuda::std::linalg::__detail::__transpose_extents(__map.extents()))
     {}
 
     [[nodiscard]] _CCCL_API constexpr const extents_type& extents() const noexcept
@@ -202,8 +204,8 @@ namespace __detail
 template <class _ElementType, class _Accessor>
 struct __transposed_element_accessor
 {
-  using __element_type  = _ElementType;
-  using __accessor_type = _Accessor;
+  using __element_type _CCCL_NODEBUG  = _ElementType;
+  using __accessor_type _CCCL_NODEBUG = _Accessor;
 
   _CCCL_API static constexpr __accessor_type __accessor(const _Accessor& __a)
   {
@@ -214,8 +216,8 @@ struct __transposed_element_accessor
 template <class _ElementType>
 struct __transposed_element_accessor<_ElementType, default_accessor<_ElementType>>
 {
-  using __element_type  = _ElementType;
-  using __accessor_type = default_accessor<__element_type>;
+  using __element_type _CCCL_NODEBUG  = _ElementType;
+  using __accessor_type _CCCL_NODEBUG = default_accessor<__element_type>;
 
   _CCCL_API static constexpr __accessor_type __accessor(const default_accessor<_ElementType>& __a)
   {
@@ -226,12 +228,12 @@ struct __transposed_element_accessor<_ElementType, default_accessor<_ElementType
 template <class _Layout>
 struct __transposed_layout
 {
-  using __layout_type = layout_transpose<_Layout>;
+  using __layout_type _CCCL_NODEBUG = layout_transpose<_Layout>;
 
-  template <class __OriginalMapping>
-  _CCCL_API static constexpr auto __mapping(const __OriginalMapping& __orig_map)
+  template <class _OriginalMapping>
+  _CCCL_API static constexpr auto __mapping(const _OriginalMapping& __orig_map)
   {
-    using __extents_type        = __transpose_extents_t<typename __OriginalMapping::__extents_type>;
+    using __extents_type        = __transpose_extents_t<typename _OriginalMapping::__extents_type>;
     using __return_mapping_type = typename __layout_type::template __mapping<__extents_type>;
     return __return_mapping_type{__orig_map};
   }
@@ -240,7 +242,7 @@ struct __transposed_layout
 template <>
 struct __transposed_layout<layout_left>
 {
-  using __layout_type = layout_right;
+  using __layout_type _CCCL_NODEBUG = layout_right;
 
   template <class _OriginalExtents>
   _CCCL_API static constexpr auto __mapping(const typename layout_left::template mapping<_OriginalExtents>& __orig_map)
@@ -248,14 +250,14 @@ struct __transposed_layout<layout_left>
     using __original_mapping_type = typename layout_left::template mapping<_OriginalExtents>;
     using __extents_type          = __transpose_extents_t<typename __original_mapping_type::extents_type>;
     using __return_mapping_type   = typename __layout_type::template mapping<__extents_type>;
-    return __return_mapping_type{__transpose_extents(__orig_map.extents())};
+    return __return_mapping_type{::cuda::std::linalg::__detail::__transpose_extents(__orig_map.extents())};
   }
 };
 
 template <>
 struct __transposed_layout<layout_right>
 {
-  using __layout_type = layout_left;
+  using __layout_type _CCCL_NODEBUG = layout_left;
 
   template <class _OriginalExtents>
   _CCCL_API static constexpr auto __mapping(const typename layout_right::template mapping<_OriginalExtents>& __orig_map)
@@ -263,14 +265,14 @@ struct __transposed_layout<layout_right>
     using __original_mapping_type = typename layout_right::template mapping<_OriginalExtents>;
     using __extents_type          = __transpose_extents_t<typename __original_mapping_type::extents_type>;
     using __return_mapping_type   = typename __layout_type::template mapping<__extents_type>;
-    return __return_mapping_type{__transpose_extents(__orig_map.extents())};
+    return __return_mapping_type{::cuda::std::linalg::__detail::__transpose_extents(__orig_map.extents())};
   }
 };
 
 template <>
 struct __transposed_layout<layout_stride>
 {
-  using __layout_type = layout_stride;
+  using __layout_type _CCCL_NODEBUG = layout_stride;
 
   template <class _OriginalExtents>
   _CCCL_API static constexpr auto __mapping(const typename layout_stride::template mapping<_OriginalExtents>& __orig_map)
@@ -280,7 +282,7 @@ struct __transposed_layout<layout_stride>
     using __extents_type          = __transpose_extents_t<__original_extents_type>;
     using __return_mapping_type   = typename __layout_type::template mapping<__extents_type>;
     return __return_mapping_type{
-      __transpose_extents(__orig_map.extents()),
+      ::cuda::std::linalg::__detail::__transpose_extents(__orig_map.extents()),
       array<typename __extents_type::index_type, _OriginalExtents::rank() /* __orig_map.rank() */>{
         __orig_map.stride(1), __orig_map.stride(0)}};
   }
@@ -291,7 +293,7 @@ struct __transposed_layout<layout_stride>
 template <class _NestedLayout>
 struct __transposed_layout<layout_transpose<_NestedLayout>>
 {
-  using __layout_type = _NestedLayout;
+  using __layout_type _CCCL_NODEBUG = _NestedLayout;
 };
 } // namespace __detail
 
@@ -301,8 +303,9 @@ template <class _ElementType, class _Extents, class _Layout, class _Accessor>
   using __element_type  = typename __detail::__transposed_element_accessor<_ElementType, _Accessor>::__element_type;
   using __layout_type   = typename __detail::__transposed_layout<_Layout>::__layout_type;
   using __accessor_type = typename __detail::__transposed_element_accessor<_ElementType, _Accessor>::__accessor_type;
-  auto __mapping        = __detail::__transposed_layout<_Layout>::__mapping(__a.mapping());
-  auto __accessor       = __detail::__transposed_element_accessor<_ElementType, _Accessor>::__accessor(__a.accessor());
+  auto __mapping        = ::cuda::std::linalg::__detail::__transposed_layout<_Layout>::__mapping(__a.mapping());
+  auto __accessor =
+    ::cuda::std::linalg::__detail::__transposed_element_accessor<_ElementType, _Accessor>::__accessor(__a.accessor());
   return mdspan<__element_type, typename decltype(__mapping)::extents_type, __layout_type, __accessor_type>{
     __a.data_handle(), __mapping, __accessor};
 }

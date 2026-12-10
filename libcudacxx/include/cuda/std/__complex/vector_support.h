@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,6 +29,62 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+#if _LIBCUDACXX_HAS_NVFP16()
+// This is a workaround against the user defining macros __CUDA_NO_HALF_CONVERSIONS__ __CUDA_NO_HALF_OPERATORS__
+namespace __cccl_internal
+{
+template <>
+struct __is_non_narrowing_convertible<__half, float>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<__half, double>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<float, __half>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<double, __half>
+{
+  static constexpr bool value = true;
+};
+
+#  if _LIBCUDACXX_HAS_NVBF16()
+template <>
+struct __is_non_narrowing_convertible<__nv_bfloat16, float>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<__nv_bfloat16, double>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<float, __nv_bfloat16>
+{
+  static constexpr bool value = true;
+};
+
+template <>
+struct __is_non_narrowing_convertible<double, __nv_bfloat16>
+{
+  static constexpr bool value = true;
+};
+#  endif // _LIBCUDACXX_HAS_NVBF16()
+} // namespace __cccl_internal
+#endif // _LIBCUDACXX_HAS_NVFP16()
+
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <class _Tp>
@@ -43,7 +99,27 @@ template <class _Tp>
 struct __type_to_vector;
 
 template <class _Tp>
-using __type_to_vector_t = typename __type_to_vector<_Tp>::__type;
+using __type_to_vector_t _CCCL_NODEBUG = typename __type_to_vector<_Tp>::__type;
+
+// libcu++ only forward declares __half, __half2, __nv_bfloat16 and __nv_bfloat162. Everything that needs one of those
+// types to be complete must therefore depend on a template parameter, so that it is only instantiated once the user
+// has included <cuda_fp16.h> or <cuda_bf16.h>. See <cuda/std/__floating_point/nvfp16.h>.
+// Tile compilation does not use the vector types.
+#if _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
+template <>
+struct __type_to_vector<__half>
+{
+  using __type _CCCL_NODEBUG = __half2;
+};
+
+#  if _LIBCUDACXX_HAS_NVBF16()
+template <>
+struct __type_to_vector<__nv_bfloat16>
+{
+  using __type _CCCL_NODEBUG = __nv_bfloat162;
+};
+#  endif // _LIBCUDACXX_HAS_NVBF16()
+#endif // _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
 
 template <class _Tp, class = void>
 inline constexpr bool __has_vector_type_v = false;

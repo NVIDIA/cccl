@@ -5,6 +5,16 @@
 #include <cub/device/device_scan.cuh>
 #include <cub/device/device_transform.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__functional/minimum.h>
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/__tuple_dir/tuple.h>
+#include <cuda/std/__utility/pair.h>
+#include <cuda/std/cstdint>
+
+#include <cstddef>
+
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
 
@@ -101,7 +111,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<T, OffsetT>
     thrust::device_vector<T> q_exponents = generate(elements);
     thrust::device_vector<T> p_exponents = generate(elements);
 
-    impl::repack_pair<T> repack_op{};
+    const impl::repack_pair<T> repack_op{};
 
     cub::DeviceTransform::Transform(
       cuda::std::tuple{q_exponents.begin(), p_exponents.begin()}, input.begin(), elements, repack_op);
@@ -126,7 +136,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<T, OffsetT>
       cuda::execution::tune(policy_selector<accum_t>{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceScan::InclusiveScan,
       "InclusiveScan failed",
       d_input,

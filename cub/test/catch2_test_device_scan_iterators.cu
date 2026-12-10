@@ -3,21 +3,32 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/future_value.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+#include <thrust/transform.h>
+
 #include <cuda/buffer>
-#include <cuda/devices>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/functional>
 #include <cuda/std/limits>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/extended_types.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveSum, device_exclusive_sum);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScan, device_exclusive_scan);
@@ -178,7 +189,7 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
       // device reference and cause a segfault if the detail::InputValue is convert-constructed
       // from the future value below.
       auto d_initial_value = cuda::make_device_buffer<init_value_t>(
-        cuda::stream_ref{cudaStream_t{}}, cuda::devices[0], /*__size=*/1, static_cast<init_value_t>(init_value));
+        cuda::stream_ref{cudaStream_t{}}, c2h::current_device(), /*__size=*/1, static_cast<init_value_t>(init_value));
 
       using device_buffer_t = decltype(d_initial_value);
       using future_t = cub::FutureValue<typename device_buffer_t::value_type, typename device_buffer_t::iterator>;
@@ -191,6 +202,51 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
       REQUIRE(expected_result == out_result);
     }
   }
+}
+
+// cuda::transform_output_iterator has a void value type
+struct times_two_op
+{
+  __host__ __device__ int operator()(int x) const
+  {
+    return x * 2;
+  }
+};
+
+CUB_TEST("Device scan works with transform_output_iterator", "[scan][device]", CUB_SMALL)
+{
+  constexpr int num_items = 20000;
+
+  auto in_it = cuda::constant_iterator(1);
+
+  c2h::device_vector<int> out_result(num_items, thrust::no_init);
+  auto out_it = cuda::make_transform_output_iterator(thrust::raw_pointer_cast(out_result.data()), times_two_op{});
+
+  c2h::host_vector<int> expected_result(num_items, thrust::no_init);
+
+  SECTION("inclusive sum")
+  {
+    compute_inclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), cuda::std::plus<>{}, 0);
+    device_inclusive_sum(in_it, out_it, num_items);
+  }
+
+  SECTION("exclusive sum")
+  {
+    compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), 0, cuda::std::plus<>{});
+    device_exclusive_sum(in_it, out_it, num_items);
+  }
+
+  SECTION("exclusive scan")
+  {
+    constexpr int init = 5;
+    compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), init, cuda::std::plus<>{});
+    device_exclusive_scan(in_it, out_it, cuda::std::plus<>{}, init, num_items);
+  }
+
+  // the output iterator doubles every result
+  std::transform(expected_result.begin(), expected_result.end(), expected_result.begin(), times_two_op{});
+
+  REQUIRE(expected_result == out_result);
 }
 
 class custom_input_t
@@ -290,7 +346,7 @@ struct index_to_custom_output_op
 {
   int* d_ok_count;
 
-  __host__ __device__ __forceinline__ custom_output_t operator()(int index)
+  __host__ __device__ __forceinline__ custom_output_t operator()(int index) const
   {
     return custom_output_t{d_ok_count, index};
   }
@@ -300,7 +356,7 @@ CUB_TEST("Device scan works complex accumulator types", "[scan][device]", CUB_SM
 {
   constexpr int num_items = 2 * 1024 * 1024;
 
-  custom_accumulator_t init{};
+  const custom_accumulator_t init{};
 
   c2h::device_vector<custom_input_t> d_input(static_cast<size_t>(num_items), custom_input_t{1});
   c2h::device_vector<custom_output_t> d_output{static_cast<size_t>(num_items), custom_output_t{nullptr, 0}};

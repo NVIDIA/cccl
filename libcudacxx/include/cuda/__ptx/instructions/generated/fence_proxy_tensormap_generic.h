@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
 #define _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
@@ -17,8 +17,7 @@ __device__ static inline void fence_proxy_tensormap_generic(
 */
 #if __cccl_ptx_isa >= 830
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void
-fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
@@ -54,7 +53,7 @@ __device__ static inline void fence_proxy_tensormap_generic(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, ::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence_proxy_tensormap_generic(
+_CCCL_DEVICE_API void fence_proxy_tensormap_generic(
   ::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Scope> __scope, const void* __addr, ::cuda::ptx::n32_t<_N32> __size)
 {
   // __sem == sem_acquire (due to parameter type constraint)
@@ -90,6 +89,6 @@ _CCCL_DEVICE static inline void fence_proxy_tensormap_generic(
 }
 #endif // __cccl_ptx_isa >= 830
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_

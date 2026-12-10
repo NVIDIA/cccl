@@ -13,9 +13,15 @@
  * @brief An example that implements a tiled matrix product over multiple devices using CUBLAS
  */
 
+#include <cassert>
 #include <cstdlib>
+#include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
 
 #include "cuda/experimental/stf.cuh"
+#include <cublas_v2.h>
 #include <nvtx3/nvToolsExt.h>
 
 #define TILED
@@ -454,6 +460,8 @@ void run(stackable_ctx& ctx, size_t N, size_t NB)
   ctx.finalize();
 
   float milliseconds;
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stopEvent));
   cuda_safe_call(cudaEventElapsedTime(&milliseconds, startEvent, stopEvent));
 
   const double gflops_pdgemm =

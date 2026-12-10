@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,18 +21,33 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/__memcpy_async/check_preconditions.h>
+#include <cuda/__barrier/async_contract_fulfillment.h>
 #include <cuda/__memcpy_async/completion_mechanism.h>
 #include <cuda/__memcpy_async/memcpy_async_barrier.h>
+#include <cuda/__memcpy_async/memcpy_completion.h>
 #include <cuda/__memory/aligned_size.h>
-#include <cuda/__ptx/instructions/get_sreg.h>
-#include <cuda/atomic>
-#include <cuda/barrier>
 #include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__bit/popcount.h>
+#include <cuda/std/__atomic/order.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__chrono/duration.h>
 #include <cuda/std/__chrono/time_point.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__memory/addressof.h>
+#include <cuda/std/__utility/exchange.h>
 #include <cuda/std/cstdint>
+
+#include <nv/target>
+
+// IWYU pragma: begin_keep
+#include <cuda/__memcpy_async/check_preconditions.h>
+#include <cuda/__ptx/instructions/get_sreg.h>
+#include <cuda/std/__bit/popcount.h>
+// IWYU pragma: end_keep
+
+// IWYU pragma: begin_exports
+#include <cuda/atomic>
+#include <cuda/barrier>
+// IWYU pragma: end_exports
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -90,10 +105,41 @@ template <thread_scope _Scope>
 class pipeline
 {
 public:
-  _CCCL_HIDE_FROM_ABI pipeline(pipeline&&) = default;
-  pipeline(const pipeline&)                = delete;
-  pipeline& operator=(pipeline&&)          = delete;
-  pipeline& operator=(const pipeline&)     = delete;
+  _CCCL_HOST_DEVICE_API inline pipeline(pipeline&& __other) noexcept
+      : __head(__other.__head)
+      , __tail(__other.__tail)
+      , __stages_count(__other.__stages_count)
+      , __consumed_phase_parity(__other.__consumed_phase_parity)
+      , __produced_phase_parity(__other.__produced_phase_parity)
+      , __active(__other.__active)
+      , __partitioned(__other.__partitioned)
+      , __shared_state(::cuda::std::exchange(__other.__shared_state, nullptr))
+  {
+    __other.__active = false; // moved-from pipeline must not quit
+  }
+  pipeline(const pipeline&) = delete;
+
+  _CCCL_HOST_DEVICE_API inline pipeline& operator=(pipeline&& __other) noexcept
+  {
+    if (this != ::cuda::std::addressof(__other))
+    {
+      if (__active)
+      {
+        (void) quit();
+      }
+      __head                  = __other.__head;
+      __tail                  = __other.__tail;
+      __stages_count          = __other.__stages_count;
+      __consumed_phase_parity = __other.__consumed_phase_parity;
+      __produced_phase_parity = __other.__produced_phase_parity;
+      __active                = __other.__active;
+      __partitioned           = __other.__partitioned;
+      __shared_state          = ::cuda::std::exchange(__other.__shared_state, nullptr);
+      __other.__active        = false; // moved-from pipeline must not quit
+    }
+    return *this;
+  }
+  pipeline& operator=(const pipeline&) = delete;
 
   _CCCL_HOST_DEVICE_API inline ~pipeline()
   {
@@ -194,13 +240,13 @@ public:
 private:
   uint8_t __head               : 8;
   uint8_t __tail               : 8;
-  const uint8_t __stages_count : 8;
+  uint8_t __stages_count       : 8;
   bool __consumed_phase_parity : 1;
   bool __produced_phase_parity : 1;
   bool __active                : 1;
   // TODO: Remove partitioned on next ABI break
-  const bool __partitioned : 1;
-  char* const __shared_state;
+  bool __partitioned : 1;
+  char* __shared_state;
 
   _CCCL_HOST_DEVICE_API inline pipeline(char* __shared_state, uint8_t __stages_count, bool __partitioned)
       : __head(0)
@@ -351,10 +397,10 @@ template <>
 class pipeline<thread_scope_thread>
 {
 public:
-  _CCCL_HIDE_FROM_ABI pipeline(pipeline&&) = default;
-  pipeline(const pipeline&)                = delete;
-  pipeline& operator=(pipeline&&)          = delete;
-  pipeline& operator=(const pipeline&)     = delete;
+  _CCCL_HIDE_FROM_ABI pipeline(pipeline&&)            = default;
+  pipeline(const pipeline&)                           = delete;
+  _CCCL_HIDE_FROM_ABI pipeline& operator=(pipeline&&) = default;
+  pipeline& operator=(const pipeline&)                = delete;
 
   _CCCL_HOST_DEVICE_API inline ~pipeline() {}
 
@@ -507,7 +553,7 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
   ::cuda::std::uint32_t __allowed_completions = ::cuda::std::uint32_t(__completion_mechanism::__async_group);
 
   // Alignment: Use the maximum of the alignment of _Tp and that of a possible cuda::aligned_size_t.
-  constexpr auto __align = ::cuda::std::max(alignof(_Tp), __get_size_align_v<_Size>);
+  constexpr auto __align = (::cuda::std::max) (alignof(_Tp), __get_size_align_v<_Size>);
   // Cast to char pointers. We don't need the type for alignment anymore and
   // erasing the types reduces the number of instantiations of down-stream
   // functions.

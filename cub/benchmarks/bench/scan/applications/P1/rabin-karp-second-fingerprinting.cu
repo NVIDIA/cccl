@@ -4,15 +4,29 @@
 #include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/__iterator/transform_iterator.h>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/cmath>
+#include <cuda/std/__iterator/incrementable_traits.h>
+#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/array>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
+#include <cstddef>
 #include <iostream>
 
 #include <look_back_helper.cuh>
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
 // %RANGE% TUNE_THREADS tpb 128:1024:32
@@ -83,21 +97,21 @@ inline ZpT __host__ __device__ Zp_add(ZpT v1, ZpT v2, cuda::fast_mod_div<WideT> 
 
 inline MatT __host__ __device__ Zp_matmul(MatT v1, MatT v2, cuda::fast_mod_div<WideT> m_p)
 {
-  ZpT _1_00_2_00 = Zp_mul(v1[0], v2[0], m_p);
-  ZpT _1_01_2_10 = Zp_mul(v1[1], v2[2], m_p);
-  ZpT _r_00      = Zp_add(_1_00_2_00, _1_01_2_10, m_p);
+  const ZpT _1_00_2_00 = Zp_mul(v1[0], v2[0], m_p);
+  const ZpT _1_01_2_10 = Zp_mul(v1[1], v2[2], m_p);
+  const ZpT _r_00      = Zp_add(_1_00_2_00, _1_01_2_10, m_p);
 
-  ZpT _1_00_2_01 = Zp_mul(v1[0], v2[1], m_p);
-  ZpT _1_01_2_11 = Zp_mul(v1[1], v2[3], m_p);
-  ZpT _r_01      = Zp_add(_1_00_2_01, _1_01_2_11, m_p);
+  const ZpT _1_00_2_01 = Zp_mul(v1[0], v2[1], m_p);
+  const ZpT _1_01_2_11 = Zp_mul(v1[1], v2[3], m_p);
+  const ZpT _r_01      = Zp_add(_1_00_2_01, _1_01_2_11, m_p);
 
-  ZpT _1_10_2_00 = Zp_mul(v1[2], v2[0], m_p);
-  ZpT _1_11_2_10 = Zp_mul(v1[3], v2[2], m_p);
-  ZpT _r_10      = Zp_add(_1_10_2_00, _1_11_2_10, m_p);
+  const ZpT _1_10_2_00 = Zp_mul(v1[2], v2[0], m_p);
+  const ZpT _1_11_2_10 = Zp_mul(v1[3], v2[2], m_p);
+  const ZpT _r_10      = Zp_add(_1_10_2_00, _1_11_2_10, m_p);
 
-  ZpT _1_10_2_01 = Zp_mul(v1[2], v2[1], m_p);
-  ZpT _1_11_2_11 = Zp_mul(v1[3], v2[3], m_p);
-  ZpT _r_11      = Zp_add(_1_10_2_01, _1_11_2_11, m_p);
+  const ZpT _1_10_2_01 = Zp_mul(v1[2], v2[1], m_p);
+  const ZpT _1_11_2_11 = Zp_mul(v1[3], v2[3], m_p);
+  const ZpT _r_11      = Zp_add(_1_10_2_01, _1_11_2_11, m_p);
 
   return {_r_00, _r_01, _r_10, _r_11};
 }
@@ -232,7 +246,7 @@ template <typename InputT, typename OutputT>
   using accum_t = OutputT;
   using input_t = InputT;
 
-  cudaStreamSynchronize(stream);
+  _CCCL_TRY_RUNTIME_API(cudaStreamSynchronize, "Sync failed", stream);
 
   thrust::host_vector<accum_t> h_out(output);
   thrust::host_vector<input_t> h_inp(input);
@@ -318,7 +332,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<BitsetT, Of
       cuda::execution::tune(policy_selector<accum_t>{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceScan::InclusiveScan,
       "InclusiveScan failed",
       inp_it,

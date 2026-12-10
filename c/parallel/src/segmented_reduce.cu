@@ -20,6 +20,7 @@
 #include <exception> // std::exception
 #include <format>
 #include <mutex>
+#include <sstream>
 #include <string> // std::string
 #include <string_view> // std::string_view
 #include <type_traits> // std::is_same_v
@@ -134,7 +135,7 @@ CUresult cccl_device_segmented_reduce_compile(
   const char* thrust_path,
   const char* libcudacxx_path,
   const char* ctk_path,
-  cccl_build_config* config)
+  const cccl_build_config* config)
 try
 {
   const char* name = "device_segmented_reduce";
@@ -371,7 +372,7 @@ CUresult cccl_device_segmented_reduce_build_ex(
   const char* thrust_path,
   const char* libcudacxx_path,
   const char* ctk_path,
-  cccl_build_config* config)
+  const cccl_build_config* config)
 {
   CUresult r = cccl_device_segmented_reduce_compile(
     build_ptr,

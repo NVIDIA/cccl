@@ -1,6 +1,15 @@
 #include <thrust/detail/allocator/allocator_system.h>
+#include <thrust/device_vector.h>
 #include <thrust/functional.h>
+#include <thrust/host_vector.h>
 #include <thrust/transform.h>
+#include <thrust/universal_vector.h>
+
+#include <cuda/std/__memory/allocator_traits.h>
+#include <cuda/std/functional>
+#include <cuda/std/memory>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -20,13 +29,13 @@ struct rebind_vector<thrust::host_vector<T, Allocator>, U>
 template <typename T, typename U, typename Allocator>
 struct rebind_vector<thrust::device_vector<T, Allocator>, U>
 {
-  using type = thrust::device_vector<U, typename Allocator::template rebind<U>::other>;
+  using type _CCCL_NODEBUG = thrust::device_vector<U, typename Allocator::template rebind<U>::other>;
 };
 
 template <typename T, typename U, typename Allocator>
 struct rebind_vector<thrust::universal_vector<T, Allocator>, U>
 {
-  using type = thrust::universal_vector<U, typename Allocator::template rebind<U>::other>;
+  using type _CCCL_NODEBUG = thrust::universal_vector<U, typename Allocator::template rebind<U>::other>;
 };
 
 #define BINARY_FUNCTIONAL_PLACEHOLDERS_TEST(name, reference_operator, functor)                        \
@@ -45,7 +54,7 @@ struct rebind_vector<thrust::universal_vector<T, Allocator>, U>
     bool_vector result(lhs.size());                                                                   \
     thrust::transform(lhs.begin(), lhs.end(), rhs.begin(), result.begin(), _1 reference_operator _2); \
                                                                                                       \
-    ASSERT_EQUAL(reference, result);                                                                  \
+    REQUIRE(reference == result);                                                                     \
   }                                                                                                   \
   DECLARE_VECTOR_UNITTEST(TestFunctionalPlaceholdersBinary##name);
 

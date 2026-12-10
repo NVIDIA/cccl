@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_COMPLETE_TX_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_COMPLETE_TX_H_
@@ -21,7 +21,7 @@ __device__ static inline void mbarrier_complete_tx(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void mbarrier_complete_tx(
+_CCCL_DEVICE_API void mbarrier_complete_tx(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::ptx::space_shared_t,
@@ -35,14 +35,14 @@ _CCCL_DEVICE static inline void mbarrier_complete_tx(
   {
     asm("mbarrier.complete_tx.relaxed.cta.shared::cta.b64 [%0], %1;"
         :
-        : "r"(__as_ptr_smem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__txCount)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
   {
     asm("mbarrier.complete_tx.relaxed.cluster.shared::cta.b64 [%0], %1;"
         :
-        : "r"(__as_ptr_smem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__txCount)
         : "memory");
   }
 }
@@ -63,7 +63,7 @@ __device__ static inline void mbarrier_complete_tx(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void mbarrier_complete_tx(
+_CCCL_DEVICE_API void mbarrier_complete_tx(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::ptx::space_cluster_t,
@@ -77,14 +77,14 @@ _CCCL_DEVICE static inline void mbarrier_complete_tx(
   {
     asm("mbarrier.complete_tx.relaxed.cta.shared::cluster.b64 [%0], %1;"
         :
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
   {
     asm("mbarrier.complete_tx.relaxed.cluster.shared::cluster.b64 [%0], %1;"
         :
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount)
         : "memory");
   }
 }
@@ -107,7 +107,7 @@ __device__ static inline void mbarrier_complete_tx_multicast_32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void mbarrier_complete_tx_multicast_32b(
+_CCCL_DEVICE_API void mbarrier_complete_tx_multicast_32b(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::ptx::space_cluster_t,
@@ -135,6 +135,6 @@ _CCCL_DEVICE static inline void mbarrier_complete_tx_multicast_32b(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_COMPLETE_TX_H_

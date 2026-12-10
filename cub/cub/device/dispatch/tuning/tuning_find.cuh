@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,12 +13,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
-#include <cuda/std/__host_stdlib/ostream>
-#include <cuda/std/concepts>
+#include <cuda/std/__host_stdlib/iosfwd>
+
+#if _CCCL_HAS_CONCEPTS()
+#  include <cub/util_device.cuh>
+#endif // _CCCL_HAS_CONCEPTS()
 
 CUB_NAMESPACE_BEGIN
 
@@ -44,7 +49,9 @@ struct FindIfPolicy
   }
 
 #if _CCCL_HOSTED()
-  friend ::std::ostream& operator<<(::std::ostream& os, const FindIfPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const FindIfPolicy& p)
   {
     return os
         << "FindIfPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
@@ -64,10 +71,30 @@ struct policy_selector
 {
   int input_type_size;
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> FindIfPolicy
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> FindIfPolicy
   {
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    {
+      // final values: threads = 1 << tpb, items already scaled by Nominal4BItemsToItems
+      if (input_type_size == 2)
+      {
+        // ld_1.ipt_64.tpb_8  0.961  1.040  1.112  1.246
+        return FindIfPolicy{256, 64, 4, LOAD_LDG};
+      }
+      if (input_type_size == 8)
+      {
+        // ld_2.ipt_33.tpb_7  0.962  1.022  1.166  1.331
+        return FindIfPolicy{128, 16, 4, LOAD_CA};
+      }
+      if (input_type_size == 16)
+      {
+        // ld_1.ipt_32.tpb_6  0.955  1.085  1.185  1.286
+        return FindIfPolicy{64, 8, 4, LOAD_LDG};
+      }
+      // 1-byte and 4-byte inputs: intentionally left untuned
+    }
     // FindIfPolicy (GTX670: 154.0 @ 48M 4B items) - single policy for all ccs
-    const auto scaled = scale_mem_bound(128, 16, input_type_size);
+    const auto scaled = _CUB::detail::scale_mem_bound(128, 16, input_type_size);
     return FindIfPolicy{scaled.threads_per_block, scaled.items_per_thread, 4, LOAD_LDG};
   }
 };

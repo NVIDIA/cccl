@@ -20,7 +20,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -33,7 +33,8 @@
 #include <cuda/std/__concepts/copyable.h>
 #include <cuda/std/__concepts/equality_comparable.h>
 #include <cuda/std/__concepts/same_as.h>
-#include <cuda/std/__fwd/mdspan.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/extents.h>
 #include <cuda/std/__tuple_dir/tuple_element.h>
 #include <cuda/std/__tuple_dir/tuple_like.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -46,7 +47,6 @@
 #include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/is_swappable.h>
 #include <cuda/std/__type_traits/is_unsigned.h>
-#include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/declval.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -60,6 +60,7 @@ namespace __mdspan_detail
 // [mdspan.layout.general]/2
 template <class _Layout, class _Mapping>
 inline constexpr bool __is_mapping_of =
+  // NOLINTNEXTLINE(readability-redundant-typename): Clang 22 misidentifies required dependent types.
   is_same_v<typename _Layout::template mapping<typename _Mapping::extents_type>, _Mapping>;
 
 // [mdspan.layout.reqmts]/1
@@ -99,12 +100,12 @@ template <class _Mapping>
 _CCCL_CONCEPT __layout_mapping_alike = _CCCL_REQUIRES_EXPR((_Mapping))(
   requires(__is_mapping_of<typename _Mapping::layout_type, _Mapping>),
   requires(__is_cuda_std_extents_v<typename _Mapping::extents_type>),
-  requires(same_as<bool, decltype(_Mapping::is_always_strided())>),
-  requires(same_as<bool, decltype(_Mapping::is_always_exhaustive())>),
-  requires(same_as<bool, decltype(_Mapping::is_always_unique())>),
-  (integral_constant<bool, _Mapping::is_always_strided()>::value),
-  (integral_constant<bool, _Mapping::is_always_exhaustive()>::value),
-  (integral_constant<bool, _Mapping::is_always_unique()>::value));
+  _Same_as(bool) _Mapping::is_always_strided(),
+  _Same_as(bool) _Mapping::is_always_exhaustive(),
+  _Same_as(bool) _Mapping::is_always_unique(),
+  (bool_constant<_Mapping::is_always_strided()>::value),
+  (bool_constant<_Mapping::is_always_exhaustive()>::value),
+  (bool_constant<_Mapping::is_always_unique()>::value));
 
 template <class _IndexType, class... _Indices>
 _CCCL_CONCEPT __all_convertible_to_index_type =

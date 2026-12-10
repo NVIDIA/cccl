@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,16 +21,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__atomic/functions/generic_rmw.h>
 #include <cuda/std/__atomic/order.h>
-#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__atomic/types/base.h>
+#include <cuda/std/__atomic/types/common.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_extended_floating_point.h>
-#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
-#include <cuda/std/cstring>
+#include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -38,7 +39,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // manipulated by PTX without any performance overhead
 template <typename _Tp>
-using __atomic_small_proxy_t = _If<is_signed_v<_Tp>, int32_t, uint32_t>;
+using __atomic_small_proxy_t _CCCL_NODEBUG = _If<is_signed_v<_Tp>, int32_t, uint32_t>;
 
 // Arithmetic conversions to/from proxy types
 template <class _Tp, enable_if_t<is_arithmetic_v<_Tp>, int> = 0>
@@ -58,7 +59,7 @@ template <class _Tp, enable_if_t<!is_arithmetic_v<_Tp>, int> = 0>
 _CCCL_HOST_DEVICE_API __atomic_small_proxy_t<_Tp> __atomic_small_to_32(_Tp __val)
 {
   __atomic_small_proxy_t<_Tp> __temp{};
-  ::cuda::std::memcpy(&__temp, &__val, sizeof(_Tp));
+  ::cuda::std::memcpy(::cuda::std::addressof(__temp), ::cuda::std::addressof(__val), sizeof(_Tp));
   return __temp;
 }
 
@@ -72,41 +73,17 @@ _CCCL_HOST_DEVICE_API _Tp __atomic_small_from_32(__atomic_small_proxy_t<_Tp> __v
 {
   // GCC starting with GCC8 warns about our extended floating point types having protected data members
   _Tp __temp{};
-  ::cuda::std::memcpy(&__temp, &__val, sizeof(_Tp));
+  ::cuda::std::memcpy(::cuda::std::addressof(__temp), ::cuda::std::addressof(__val), sizeof(_Tp));
   return __temp;
 }
 
 _CCCL_DIAG_POP
 
-template <class _Tp>
-_CCCL_HOST_DEVICE_API bool __atomic_small_extended_floating_point_less(_Tp __lhs, _Tp __rhs)
-{
-#if _CCCL_HAS_CTK() && _CCCL_CTK_BELOW(12, 2)
-  // Before CTK 12.2, __hlt is device-only and its bfloat16 overload is unavailable before SM80.
-#  if _CCCL_HAS_NVBF16()
-  if constexpr (is_same_v<_Tp, __nv_bfloat16>)
-  {
-    // Intentionally unqualified to avoid including <cuda_bf16.h>.
-    NV_IF_ELSE_TARGET(
-      NV_PROVIDES_SM_80, (return __hlt(__lhs, __rhs);), (return __bfloat162float(__lhs) < __bfloat162float(__rhs);))
-  }
-  else
-#  endif // _CCCL_HAS_NVBF16()
-  {
-    // Intentionally unqualified to avoid including <cuda_fp16.h>.
-    NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return __hlt(__lhs, __rhs);), (return __half2float(__lhs) < __half2float(__rhs);))
-  }
-#else // ^^^ CTK below 12.2 ^^^ / vvv CTK 12.2 or newer vvv
-  // Intentionally unqualified to avoid including <cuda_fp16.h> and <cuda_bf16.h>.
-  return __hlt(__lhs, __rhs);
-#endif // CTK 12.2 or newer
-}
-
 template <typename _Tp>
 struct __atomic_small_storage
 {
-  using __underlying_t                = _Tp;
-  using __proxy_t                     = __atomic_small_proxy_t<_Tp>;
+  using __underlying_t _CCCL_NODEBUG  = _Tp;
+  using __proxy_t _CCCL_NODEBUG       = __atomic_small_proxy_t<_Tp>;
   static constexpr __atomic_tag __tag = __atomic_tag::__atomic_small_tag;
 
   _CCCL_HOST_DEVICE_API constexpr explicit __atomic_small_storage() noexcept
@@ -114,7 +91,7 @@ struct __atomic_small_storage
   {}
 
   _CCCL_HOST_DEVICE_API constexpr explicit __atomic_small_storage(_Tp __value) noexcept
-      : __a_value{__atomic_small_to_32(__value)}
+      : __a_value{::cuda::std::__atomic_small_to_32(__value)}
   {}
 
   __atomic_storage<__proxy_t> __a_value;
@@ -123,13 +100,14 @@ struct __atomic_small_storage
 template <typename _Sto, typename _Up, __atomic_storage_is_small<_Sto> = 0>
 _CCCL_HOST_DEVICE_API void __atomic_init_dispatch(_Sto* __a, _Up __val)
 {
-  __atomic_init_dispatch(&__a->__a_value, __atomic_small_to_32(__val));
+  ::cuda::std::__atomic_init_dispatch(::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
 _CCCL_HOST_DEVICE_API void __atomic_store_dispatch(_Sto* __a, _Up __val, memory_order __order, _Sco = {})
 {
-  __atomic_store_dispatch(&__a->__a_value, __atomic_small_to_32(__val), __order, _Sco{});
+  ::cuda::std::__atomic_store_dispatch(
+    ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val), __order, _Sco{});
 }
 
 template <typename _Sto, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -137,7 +115,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_load_dispatch(const _Sto* __a, memory_order 
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(__atomic_load_dispatch(&__a->__a_value, __order, _Sco{}));
+  return ::cuda::std::__atomic_small_from_32<_Tp>(
+    ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), __order, _Sco{}));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -145,8 +124,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_exchange_dispatch(_Sto* __a, _Up __value, me
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_exchange_dispatch(&__a->__a_value, __atomic_small_to_32(__value), __order, _Sco{}));
+  return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_exchange_dispatch(
+    ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__value), __order, _Sco{}));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -154,16 +133,22 @@ _CCCL_HOST_DEVICE_API bool __atomic_compare_exchange_weak_dispatch(
   _Sto* __a, _Up* __expected, _Up __value, memory_order __success, memory_order __failure, _Sco = {})
 {
   using _Tp            = __atomic_underlying_t<_Sto>;
-  auto __temp_expected = __atomic_small_to_32(*__expected);
-  auto const __ret     = __atomic_compare_exchange_weak_dispatch(
-    &__a->__a_value, &__temp_expected, __atomic_small_to_32(__value), __success, __failure, _Sco{});
-  auto const __actual   = __atomic_small_from_32<_Tp>(__temp_expected);
+  auto __temp_expected = ::cuda::std::__atomic_small_to_32(*__expected);
+  auto const __ret     = ::cuda::std::__atomic_compare_exchange_weak_dispatch(
+    ::cuda::std::addressof(__a->__a_value),
+    ::cuda::std::addressof(__temp_expected),
+    ::cuda::std::__atomic_small_to_32(__value),
+    __success,
+    __failure,
+    _Sco{});
+  auto const __actual   = ::cuda::std::__atomic_small_from_32<_Tp>(__temp_expected);
   constexpr auto __mask = static_cast<decltype(__temp_expected)>((1u << (8 * sizeof(_Tp))) - 1);
   if (!__ret)
   {
-    if (0 == __atomic_memcmp(&__actual, __expected, sizeof(_Tp)))
+    if (0 == ::cuda::std::__atomic_memcmp(::cuda::std::addressof(__actual), __expected, sizeof(_Tp)))
     {
-      __atomic_fetch_and_dispatch(&__a->__a_value, __mask, memory_order_relaxed, _Sco{});
+      ::cuda::std::__atomic_fetch_and_dispatch(
+        ::cuda::std::addressof(__a->__a_value), __mask, memory_order_relaxed, _Sco{});
     }
     else
     {
@@ -181,13 +166,37 @@ _CCCL_HOST_DEVICE_API bool __atomic_compare_exchange_strong_dispatch(
   auto const __old = *__expected;
   while (true)
   {
-    if (__atomic_compare_exchange_weak_dispatch(__a, __expected, __value, __success, __failure, _Sco{}))
+    if (::cuda::std::__atomic_compare_exchange_weak_dispatch(__a, __expected, __value, __success, __failure, _Sco{}))
     {
       return true;
     }
-    if (0 != __atomic_memcmp(&__old, __expected, sizeof(_Tp)))
+    if (0 != ::cuda::std::__atomic_memcmp(::cuda::std::addressof(__old), __expected, sizeof(_Tp)))
     {
       return false;
+    }
+  }
+}
+
+template <class _Sto, class _Up, class _Sco, class _Op>
+_CCCL_HOST_DEVICE_API auto __atomic_small_fetch_update(_Sto* __a, _Up __val, memory_order __order, _Sco, _Op __op)
+  -> __atomic_underlying_t<_Sto>
+{
+  using _Tp = __atomic_underlying_t<_Sto>;
+  auto __expected =
+    ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
+  while (true)
+  {
+    const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
+    const auto __desired = ::cuda::std::__atomic_small_to_32(__op(__val, __old));
+    if (::cuda::std::__atomic_compare_exchange_weak_dispatch(
+          ::cuda::std::addressof(__a->__a_value),
+          ::cuda::std::addressof(__expected),
+          __desired,
+          __order,
+          __order,
+          _Sco{}))
+    {
+      return __old;
     }
   }
 }
@@ -197,8 +206,15 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_add_dispatch(_Sto* __a, _Up __delta, m
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_fetch_add_dispatch(&__a->__a_value, __atomic_small_to_32(__delta), __order, _Sco{}));
+  if constexpr (__atomic_is_small_floating_point_v<_Tp>)
+  {
+    return ::cuda::std::__atomic_small_fetch_update(__a, __delta, __order, _Sco{}, __cuda_atomic_op_fetch_add{});
+  }
+  else
+  {
+    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_add_dispatch(
+      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__delta), __order, _Sco{}));
+  }
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -206,8 +222,15 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_sub_dispatch(_Sto* __a, _Up __delta, m
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_fetch_sub_dispatch(&__a->__a_value, __atomic_small_to_32(__delta), __order, _Sco{}));
+  if constexpr (__atomic_is_small_floating_point_v<_Tp>)
+  {
+    return ::cuda::std::__atomic_small_fetch_update(__a, __delta, __order, _Sco{}, __cuda_atomic_op_fetch_sub{});
+  }
+  else
+  {
+    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_sub_dispatch(
+      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__delta), __order, _Sco{}));
+  }
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -215,8 +238,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_and_dispatch(_Sto* __a, _Up __pattern,
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_fetch_and_dispatch(&__a->__a_value, __atomic_small_to_32(__pattern), __order, _Sco{}));
+  return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_and_dispatch(
+    ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__pattern), __order, _Sco{}));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -224,8 +247,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_or_dispatch(_Sto* __a, _Up __pattern, 
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_fetch_or_dispatch(&__a->__a_value, __atomic_small_to_32(__pattern), __order, _Sco{}));
+  return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_or_dispatch(
+    ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__pattern), __order, _Sco{}));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -233,8 +256,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_xor_dispatch(_Sto* __a, _Up __pattern,
   -> __atomic_underlying_t<_Sto>
 {
   using _Tp = __atomic_underlying_t<_Sto>;
-  return __atomic_small_from_32<_Tp>(
-    __atomic_fetch_xor_dispatch(&__a->__a_value, __atomic_small_to_32(__pattern), __order, _Sco{}));
+  return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_xor_dispatch(
+    ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__pattern), __order, _Sco{}));
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -246,13 +269,19 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_max_dispatch(_Sto* __a, _Up __val, mem
   static_assert(is_integral_v<_Tp> || __is_supported_extended_floating_point);
   if constexpr (__is_supported_extended_floating_point)
   {
-    auto __expected = __atomic_load_dispatch(&__a->__a_value, memory_order_relaxed, _Sco{});
+    auto __expected =
+      ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
     while (true)
     {
-      const auto __old     = __atomic_small_from_32<_Tp>(__expected);
-      const auto __desired = __atomic_small_extended_floating_point_less(__old, _Tp(__val)) ? _Tp(__val) : __old;
-      if (__atomic_compare_exchange_strong_dispatch(
-            &__a->__a_value, &__expected, __atomic_small_to_32(__desired), __order, __order, _Sco{}))
+      const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
+      const auto __desired = ::cuda::std::__cuda_atomic_less(__old, _Tp(__val)) ? _Tp(__val) : __old;
+      if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
+            ::cuda::std::addressof(__a->__a_value),
+            ::cuda::std::addressof(__expected),
+            ::cuda::std::__atomic_small_to_32(__desired),
+            __order,
+            __order,
+            _Sco{}))
       {
         return __old;
       }
@@ -260,8 +289,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_max_dispatch(_Sto* __a, _Up __val, mem
   }
   else
   {
-    return __atomic_small_from_32<_Tp>(
-      __atomic_fetch_max_dispatch(&__a->__a_value, __atomic_small_to_32(__val), __order, _Sco{}));
+    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_max_dispatch(
+      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val), __order, _Sco{}));
   }
 }
 
@@ -274,13 +303,19 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_min_dispatch(_Sto* __a, _Up __val, mem
   static_assert(is_integral_v<_Tp> || __is_supported_extended_floating_point);
   if constexpr (__is_supported_extended_floating_point)
   {
-    auto __expected = __atomic_load_dispatch(&__a->__a_value, memory_order_relaxed, _Sco{});
+    auto __expected =
+      ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
     while (true)
     {
-      const auto __old     = __atomic_small_from_32<_Tp>(__expected);
-      const auto __desired = __atomic_small_extended_floating_point_less(_Tp(__val), __old) ? _Tp(__val) : __old;
-      if (__atomic_compare_exchange_strong_dispatch(
-            &__a->__a_value, &__expected, __atomic_small_to_32(__desired), __order, __order, _Sco{}))
+      const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
+      const auto __desired = ::cuda::std::__cuda_atomic_less(_Tp(__val), __old) ? _Tp(__val) : __old;
+      if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
+            ::cuda::std::addressof(__a->__a_value),
+            ::cuda::std::addressof(__expected),
+            ::cuda::std::__atomic_small_to_32(__desired),
+            __order,
+            __order,
+            _Sco{}))
       {
         return __old;
       }
@@ -288,8 +323,8 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_min_dispatch(_Sto* __a, _Up __val, mem
   }
   else
   {
-    return __atomic_small_from_32<_Tp>(
-      __atomic_fetch_min_dispatch(&__a->__a_value, __atomic_small_to_32(__val), __order, _Sco{}));
+    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_min_dispatch(
+      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val), __order, _Sco{}));
   }
 }
 

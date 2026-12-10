@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -41,7 +41,7 @@ struct __strong_type
   //! @brief Implicit conversion operator to the underlying value.
   //!
   //! @return The underlying value
-  _CCCL_HOST_DEVICE_API constexpr operator _Tp() const noexcept
+  _CCCL_HOST_DEVICE_API constexpr operator _Tp() const
   {
     return __value;
   }

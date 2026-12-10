@@ -26,12 +26,46 @@ struct Pred
   }
 };
 
+struct CopyOnlyPred
+{
+  int limit_;
+
+  TEST_FUNC constexpr explicit CopyOnlyPred(int limit)
+      : limit_(limit)
+  {}
+  constexpr CopyOnlyPred(const CopyOnlyPred&) = default;
+  CopyOnlyPred(CopyOnlyPred&&)                = delete;
+
+  TEST_FUNC constexpr bool operator()(int i) const
+  {
+    return i < limit_;
+  }
+};
+
+struct ThrowingMovePred
+{
+  int limit_;
+
+  TEST_FUNC constexpr explicit ThrowingMovePred(int limit)
+      : limit_(limit)
+  {}
+  constexpr ThrowingMovePred(const ThrowingMovePred&) = default;
+  TEST_FUNC constexpr ThrowingMovePred(ThrowingMovePred&& other) noexcept(false)
+      : limit_(other.limit_)
+  {}
+
+  TEST_FUNC constexpr bool operator()(int i) const
+  {
+    return i < limit_;
+  }
+};
+
 struct Foo
 {};
 
 struct MoveOnlyView : IntBufferViewBase
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   MoveOnlyView() = default;
 
   template <class T>
@@ -39,9 +73,9 @@ struct MoveOnlyView : IntBufferViewBase
       : IntBufferViewBase(cuda::std::forward<T>(input))
   {}
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-  // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+  // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
   using IntBufferViewBase::IntBufferViewBase;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   MoveOnlyView(const MoveOnlyView&)            = delete;
   MoveOnlyView& operator=(const MoveOnlyView&) = delete;
   MoveOnlyView(MoveOnlyView&&)                 = default;
@@ -151,6 +185,20 @@ TEST_FUNC constexpr bool test()
     static_assert(cuda::std::same_as<decltype(result), Result>);
     auto expected = {1};
     assert(equal(result, expected));
+  }
+
+  // A copy-only predicate, and a predicate whose move may throw, can form a partial `views::take_while`.
+  {
+    CopyOnlyPred copy_only{3};
+    static_assert(noexcept(cuda::std::views::take_while(copy_only)));
+    [[maybe_unused]] auto copy_only_partial = cuda::std::views::take_while(copy_only);
+
+    ThrowingMovePred throwing_move{3};
+    static_assert(noexcept(cuda::std::views::take_while(throwing_move)));
+    auto throwing_partial          = cuda::std::views::take_while(throwing_move);
+    decltype(auto) throwing_result = MoveOnlyView{buff} | throwing_partial;
+    auto expected                  = {1, 2};
+    assert(equal(throwing_result, expected));
   }
   return true;
 }

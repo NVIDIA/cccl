@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -43,15 +43,16 @@ template <class _Tp>
 {
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::cuda::std::addressof(__device_object);), ({
                       void* __device_ptr = nullptr; //
-                      _CCCL_TRY_CUDA_API(::cudaGetSymbolAddress,
-                                         "failed to call cudaGetSymbolAddress in cuda::get_device_address",
-                                         &__device_ptr,
-                                         __device_object);
+                      _CCCL_TRY_RUNTIME_API(
+                        ::cudaGetSymbolAddress,
+                        "failed to call cudaGetSymbolAddress in cuda::get_device_address",
+                        &__device_ptr,
+                        __device_object);
                       return static_cast<_Tp*>(__device_ptr);
                     }))
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 //! @brief Returns the address of the passed \c __device_object for the passed \c __device.
 //!
 //! @param __device_object The object residing in device memory.
@@ -63,15 +64,16 @@ template <class _Tp>
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API inline _Tp* get_device_address(_Tp& __device_object, device_ref __device)
 {
-  __ensure_current_context __ctx{__device};
+  const __ensure_current_context __ctx{__device};
   void* __device_ptr{};
-  _CCCL_TRY_CUDA_API(::cudaGetSymbolAddress,
-                     "failed to call cudaGetSymbolAddress in cuda::get_device_address",
-                     &__device_ptr,
-                     __device_object);
+  _CCCL_TRY_RUNTIME_API(
+    ::cudaGetSymbolAddress,
+    "failed to call cudaGetSymbolAddress in cuda::get_device_address",
+    &__device_ptr,
+    __device_object);
   return static_cast<_Tp*>(__device_ptr);
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_CUDA
 

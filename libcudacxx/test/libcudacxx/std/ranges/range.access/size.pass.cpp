@@ -27,7 +27,7 @@ static_assert(!cuda::std::is_invocable_v<RangeSizeT, Incomplete[]>);
 static_assert(!cuda::std::is_invocable_v<RangeSizeT, Incomplete (&)[]>);
 static_assert(!cuda::std::is_invocable_v<RangeSizeT, Incomplete (&&)[]>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 extern Incomplete array_of_incomplete[42];
 static_assert(cuda::std::ranges::size(array_of_incomplete) == 42);
 static_assert(cuda::std::ranges::size(cuda::std::move(array_of_incomplete)) == 42);
@@ -35,7 +35,7 @@ static_assert(cuda::std::ranges::size(cuda::std::move(array_of_incomplete)) == 4
 extern const Incomplete const_array_of_incomplete[42];
 static_assert(cuda::std::ranges::size(const_array_of_incomplete) == 42);
 static_assert(cuda::std::ranges::size(static_cast<const Incomplete (&&)[42]>(array_of_incomplete)) == 42);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct SizeMember
 {
@@ -314,7 +314,7 @@ inline constexpr bool disable_sized_range<const ImproperlyDisabledFunction> = tr
 
 static_assert(cuda::std::is_invocable_v<RangeSizeT, ImproperlyDisabledMember&>);
 static_assert(cuda::std::is_invocable_v<RangeSizeT, const ImproperlyDisabledMember&>);
-static_assert(!cuda::std::is_invocable_v<RangeSizeT, ImproperlyDisabledFunction&>);
+static_assert(cuda::std::is_invocable_v<RangeSizeT, ImproperlyDisabledFunction&>);
 static_assert(cuda::std::is_invocable_v<RangeSizeT, const ImproperlyDisabledFunction&>);
 
 // No begin end.
@@ -477,12 +477,37 @@ struct SizeBeginAndEndMembers
   }
 };
 
+// `begin` and `end` are lvalue-qualified. `ranges::size` on a prvalue uses them through its function parameter.
+struct LvalueOnlyBeginEnd
+{
+  int buff[4];
+  TEST_FUNC constexpr int* begin() &
+  {
+    return buff;
+  }
+  TEST_FUNC constexpr int* end() &
+  {
+    return buff + 4;
+  }
+};
+static_assert(!cuda::std::is_invocable_v<decltype(cuda::std::ranges::begin), LvalueOnlyBeginEnd>);
+static_assert(!cuda::std::is_invocable_v<decltype(cuda::std::ranges::begin), HasMinusBeginEnd>);
+static_assert(cuda::std::is_invocable_v<RangeSizeT, LvalueOnlyBeginEnd>);
+static_assert(cuda::std::is_invocable_v<RangeSizeT, HasMinusBeginEnd>);
+
 TEST_FUNC constexpr bool testRanges()
 {
   HasMinusBeginEnd a{};
   assert(cuda::std::ranges::size(a) == 2);
+  assert(cuda::std::ranges::size(HasMinusBeginEnd{}) == 2);
   // Ensure that this is converted to an *unsigned* type.
   static_assert(cuda::std::is_same_v<decltype(cuda::std::ranges::size(a)), size_t>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::ranges::size(HasMinusBeginEnd{})), size_t>);
+
+  LvalueOnlyBeginEnd f{};
+  assert(cuda::std::ranges::size(f) == 4);
+  assert(cuda::std::ranges::size(LvalueOnlyBeginEnd{}) == 4);
+  assert(cuda::std::ranges::size(static_cast<LvalueOnlyBeginEnd&&>(f)) == 4);
 
   IntPtrBeginAndEnd b{};
   assert(cuda::std::ranges::size(b) == 8);

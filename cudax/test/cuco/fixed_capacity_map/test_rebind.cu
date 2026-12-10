@@ -9,25 +9,31 @@
 //===----------------------------------------------------------------------===//
 
 // Temporary nvcc workaround __host__ __device__ dtor conflict in cuda::buffer
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif // defined(__CUDACC__)
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
+#include <cuda/hierarchy>
 #include <cuda/iterator>
+#include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -51,9 +57,10 @@ struct original_hash
       : seed{seed}
   {}
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t operator()(int key) const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint64_t operator()(int key) const noexcept
   {
-    return static_cast<::cuda::std::size_t>(key) * 33 + static_cast<::cuda::std::size_t>(seed);
+    // Index reduction uses the high hash bits, so spread them with a Fibonacci multiplier.
+    return (static_cast<::cuda::std::uint64_t>(key) * 0x9E3779B97F4A7C15ULL) + static_cast<::cuda::std::uint64_t>(seed);
   }
 };
 
@@ -67,7 +74,7 @@ struct offset_hash
       , seed{seed}
   {}
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t operator()(int key) const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint64_t operator()(int key) const noexcept
   {
     return original_hash{seed}(key - offset);
   }
@@ -119,7 +126,7 @@ template <class Ref>
 __global__ void contains_with_rebound_ref(Ref ref, int offset, int num_keys, int* found)
 {
   const auto tile = cg::tiled_partition<Ref::cg_size>(cg::this_thread_block());
-  const int index = (static_cast<int>(blockIdx.x) * blockDim.x + threadIdx.x) / Ref::cg_size;
+  const int index = ((static_cast<int>(blockIdx.x) * blockDim.x) + threadIdx.x) / Ref::cg_size;
   if (index < num_keys)
   {
     const auto rebound_ref = make_rebound_ref(ref, offset);
@@ -169,7 +176,7 @@ C2H_TEST("fixed_capacity_map_ref rebind APIs", "[ref][rebind]", key_types, cg_si
   constexpr int threads          = 128;
   constexpr int keys_per_block   = threads / cg_size;
 
-  ::cuda::stream stream{::cuda::device_ref{0}};
+  const ::cuda::stream stream{::cuda::device_ref{0}};
   const auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
 
   const probing_type probing_scheme = [&] {
@@ -234,9 +241,14 @@ C2H_TEST("fixed_capacity_map_ref rebind APIs", "[ref][rebind]", key_types, cg_si
   }
 
   auto found = ::cuda::make_buffer<int>(stream, mr, num_keys, 0);
-  contains_with_rebound_ref<<<(num_keys + keys_per_block - 1) / keys_per_block, threads, 0, stream.get()>>>(
-    ref, offset, num_keys, found.data());
-  REQUIRE(cudaGetLastError() == cudaSuccess);
+  cuda::launch(
+    stream,
+    cuda::make_config(cuda::grid_dims((num_keys + keys_per_block - 1) / keys_per_block), cuda::block_dims<threads>()),
+    contains_with_rebound_ref<typename map_type::ref_type>,
+    ref,
+    offset,
+    num_keys,
+    found.data());
   const auto policy =
     ::cuda::execution::gpu.with(::cuda::get_stream, stream)
       .with(::cuda::mr::get_memory_resource, ::cuda::device_default_memory_pool(::cuda::device_ref{0}));
@@ -251,16 +263,15 @@ C2H_TEST("fixed_capacity_map_ref rebind APIs preserve static capacity", "[ref][r
   using map_type          = cudax::cuco::
     fixed_capacity_map<int, int, capacity, ::cuda::thread_scope_device, ::cuda::std::equal_to<int>, probing_type>;
 
-  constexpr int num_keys = 32;
-  constexpr int offset   = 1000;
-  constexpr int threads  = 128;
+  constexpr int num_keys                 = 32;
+  constexpr int offset                   = 1000;
+  [[maybe_unused]] constexpr int threads = 128;
 
-  ::cuda::stream stream{::cuda::device_ref{0}};
+  const ::cuda::stream stream{::cuda::device_ref{0}};
   const auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
   map_type map{stream, mr, cudax::cuco::empty_key{-1}, cudax::cuco::empty_value{-1}};
 
-  const auto pairs =
-    ::cuda::transform_iterator(::cuda::counting_iterator<int>{0}, iota_pair<typename map_type::value_type>{});
+  const auto pairs = ::cuda::transform_iterator(::cuda::counting_iterator<int>{0}, iota_pair<map_type::value_type>{});
   map.insert(stream, pairs, pairs + num_keys);
 
   const auto ref         = map.ref();
@@ -272,8 +283,14 @@ C2H_TEST("fixed_capacity_map_ref rebind APIs preserve static capacity", "[ref][r
   REQUIRE(rebound_ref.storage_span().data() == ref.storage_span().data());
 
   auto found = ::cuda::make_buffer<int>(stream, mr, num_keys, 0);
-  contains_with_rebound_ref<<<1, threads, 0, stream.get()>>>(ref, offset, num_keys, found.data());
-  REQUIRE(cudaGetLastError() == cudaSuccess);
+  cuda::launch(
+    stream,
+    cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<threads>()),
+    contains_with_rebound_ref<map_type::ref_type>,
+    ref,
+    offset,
+    num_keys,
+    found.data());
   const auto policy =
     ::cuda::execution::gpu.with(::cuda::get_stream, stream)
       .with(::cuda::mr::get_memory_resource, ::cuda::device_default_memory_pool(::cuda::device_ref{0}));

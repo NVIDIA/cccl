@@ -1,1 +1,10 @@
+.github/workflows/release-create-new.yml
+.github/workflows/release-finalize.yml
+.github/workflows/release-update-rc.yml
 docs/index.rst
+LICENSE
+cub/LICENSE.TXT
+cudax/LICENSE.TXT
+libcudacxx/LICENSE.TXT
+libcudacxx/test/LICENSE.TXT
+thrust/LICENSE

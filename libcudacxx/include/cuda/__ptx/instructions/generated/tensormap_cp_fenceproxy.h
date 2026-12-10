@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_TENSORMAP_CP_FENCEPROXY_H_
 #define _CUDA_PTX_GENERATED_TENSORMAP_CP_FENCEPROXY_H_
@@ -21,7 +21,7 @@ __device__ static inline void tensormap_cp_fenceproxy(
 */
 #if __cccl_ptx_isa >= 830
 template <int _N32, ::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void tensormap_cp_fenceproxy(
+_CCCL_DEVICE_API void tensormap_cp_fenceproxy(
   ::cuda::ptx::sem_release_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   void* __dst,
@@ -35,7 +35,7 @@ _CCCL_DEVICE static inline void tensormap_cp_fenceproxy(
     asm volatile(
       "tensormap.cp_fenceproxy.global.shared::cta.tensormap::generic.release.cta.sync.aligned  [%0], [%1], %2;"
       :
-      : "l"(__as_ptr_gmem(__dst)), "r"(__as_ptr_smem(__src)), "n"(__size.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__dst)), "r"(::cuda::ptx::__as_ptr_smem(__src)), "n"(__size.value)
       : "memory");
   }
   else if constexpr (__scope == scope_cluster)
@@ -43,7 +43,7 @@ _CCCL_DEVICE static inline void tensormap_cp_fenceproxy(
     asm volatile(
       "tensormap.cp_fenceproxy.global.shared::cta.tensormap::generic.release.cluster.sync.aligned  [%0], [%1], %2;"
       :
-      : "l"(__as_ptr_gmem(__dst)), "r"(__as_ptr_smem(__src)), "n"(__size.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__dst)), "r"(::cuda::ptx::__as_ptr_smem(__src)), "n"(__size.value)
       : "memory");
   }
   else if constexpr (__scope == scope_gpu)
@@ -51,7 +51,7 @@ _CCCL_DEVICE static inline void tensormap_cp_fenceproxy(
     asm volatile(
       "tensormap.cp_fenceproxy.global.shared::cta.tensormap::generic.release.gpu.sync.aligned  [%0], [%1], %2;"
       :
-      : "l"(__as_ptr_gmem(__dst)), "r"(__as_ptr_smem(__src)), "n"(__size.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__dst)), "r"(::cuda::ptx::__as_ptr_smem(__src)), "n"(__size.value)
       : "memory");
   }
   else if constexpr (__scope == scope_sys)
@@ -59,12 +59,12 @@ _CCCL_DEVICE static inline void tensormap_cp_fenceproxy(
     asm volatile(
       "tensormap.cp_fenceproxy.global.shared::cta.tensormap::generic.release.sys.sync.aligned  [%0], [%1], %2;"
       :
-      : "l"(__as_ptr_gmem(__dst)), "r"(__as_ptr_smem(__src)), "n"(__size.value)
+      : "l"(::cuda::ptx::__as_ptr_gmem(__dst)), "r"(::cuda::ptx::__as_ptr_smem(__src)), "n"(__size.value)
       : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 830
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TENSORMAP_CP_FENCEPROXY_H_

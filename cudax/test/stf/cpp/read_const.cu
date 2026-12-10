@@ -16,6 +16,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <tuple>
+
 using namespace cuda::experimental::stf;
 
 struct foo
@@ -40,7 +44,7 @@ struct foo
     };
   }
 
-  void ensure(context& ctx, int val)
+  void ensure(context& ctx, int val) const
   {
     std::ignore = val;
     ctx.parallel_for(l.shape(), l.read())->*[=] _CCCL_DEVICE(size_t i, auto dl) {

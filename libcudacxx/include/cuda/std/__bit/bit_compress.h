@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,13 +25,15 @@
 #include <cuda/__ptx/instructions/bfind.h>
 #include <cuda/std/__bit/bit_reverse.h>
 #include <cuda/std/__bit/countl.h>
-#include <cuda/std/__bit/popcount.h>
+#include <cuda/std/__bit/popcount.h> // IWYU pragma: keep
 #include <cuda/std/__bit/shl.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/__type_traits/is_unsigned_integer.h>
 #include <cuda/std/__type_traits/num_bits.h>
 #include <cuda/std/cstdint>
+
+#include <nv/target>
 
 // clang-23 implements __builtin_elementwise_pext which is portable.
 // On x86_64, the __builtin_ia32_pext_Xi/_pext_uXX builtins can be used for targets that support BMI2.
@@ -92,7 +94,7 @@ template <class _Tp>
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API _Tp __bit_compress_impl_host(const _Tp __v, const _Tp __mask) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ELEMENTWISE_PEXT)
+#  ifdef _CCCL_BUILTIN_ELEMENTWISE_PEXT
   return _CCCL_BUILTIN_ELEMENTWISE_PEXT(__v, __mask);
 #  elif defined(_CCCL_BUILTIN_IA32_PEXT_SI) && defined(_CCCL_BUILTIN_IA32_PEXT_DI)
   if constexpr (sizeof(_Tp) <= sizeof(uint32_t))

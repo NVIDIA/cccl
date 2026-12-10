@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,8 +20,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__type_traits/remove_const.h>
-#include <cuda/std/__type_traits/remove_volatile.h>
+#include <cuda/std/__type_traits/remove_const.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/remove_volatile.h> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -36,15 +36,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <class _Tp>
 struct remove_cv
 {
-  using type _CCCL_NODEBUG_ALIAS = _CCCL_BUILTIN_REMOVE_CV(_Tp);
+  using type _CCCL_NODEBUG = _CCCL_BUILTIN_REMOVE_CV(_Tp);
 };
 
 #  if _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS()
 template <class _Tp>
-using remove_cv_t _CCCL_NODEBUG_ALIAS = typename remove_cv<_Tp>::type;
+using remove_cv_t _CCCL_NODEBUG = typename remove_cv<_Tp>::type;
 #  else // ^^^ _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() ^^^ / vvv !_CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() vvv
 template <class _Tp>
-using remove_cv_t _CCCL_NODEBUG_ALIAS = _CCCL_BUILTIN_REMOVE_CV(_Tp);
+using remove_cv_t _CCCL_NODEBUG = _CCCL_BUILTIN_REMOVE_CV(_Tp);
 #  endif // !_CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS()
 
 #else
@@ -52,11 +52,11 @@ using remove_cv_t _CCCL_NODEBUG_ALIAS = _CCCL_BUILTIN_REMOVE_CV(_Tp);
 template <class _Tp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT remove_cv
 {
-  using type = remove_volatile_t<remove_const_t<_Tp>>;
+  using type _CCCL_NODEBUG = remove_volatile_t<remove_const_t<_Tp>>;
 };
 
 template <class _Tp>
-using remove_cv_t _CCCL_NODEBUG_ALIAS = remove_volatile_t<remove_const_t<_Tp>>;
+using remove_cv_t _CCCL_NODEBUG = remove_volatile_t<remove_const_t<_Tp>>;
 
 #endif // defined(_CCCL_BUILTIN_REMOVE_CV) && !defined(_LIBCUDACXX_USE_REMOVE_CV_FALLBACK)
 

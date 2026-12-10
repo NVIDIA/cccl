@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__simd_> // IWYU pragma: keep
+#include <cuda/std/simd> // IWYU pragma: keep
 
 namespace simd = cuda::std::simd;
 
@@ -56,8 +56,8 @@ __device__ Vec_u16_x2 test_operator_unary_minus_u16_x2(Vec_u16_x2 in)
 ; SM1XX: {{.*VIADD.*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : {{.*test_operator_minus_u16_x2.*}}
-; SM90: {{.*VIADD.*}}
-; SM1XX: {{.*VIADD.*}}
+; SM90: {{.*VIADD\.16x2.*}}
+; SM1XX: {{.*VIADD\.16x2.*}}
 
 ; SMXX-LABEL: {{[[:space:]]*}}Function : {{.*test_operator_plus_u16_x2.*}}
 ; SM90: {{.*VIADD.*}}

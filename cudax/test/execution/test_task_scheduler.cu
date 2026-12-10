@@ -8,7 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/utility>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <thread>
 
 #include "common/checked_receiver.cuh" // IWYU pragma: keep
 #include "common/dummy_scheduler.cuh" // IWYU pragma: keep
@@ -22,7 +26,7 @@ namespace
 {
 C2H_TEST("simple task_scheduler test", "[scheduler][task_scheduler]")
 {
-  ex::task_scheduler sched{dummy_scheduler{}};
+  const ex::task_scheduler sched{dummy_scheduler{}};
   STATIC_CHECK(ex::scheduler<decltype(sched)>);
   auto sndr = sched.schedule();
   STATIC_CHECK(ex::sender<decltype(sndr)>);
@@ -34,7 +38,7 @@ C2H_TEST("simple task_scheduler test", "[scheduler][task_scheduler]")
 C2H_TEST("task_scheduler starts work on the correct execution context", "[scheduler][task_scheduler]")
 {
   ex::thread_context ctx;
-  ex::task_scheduler sched{ctx.get_scheduler()};
+  const ex::task_scheduler sched{ctx.get_scheduler()};
   auto sndr  = ex::starts_on(sched, ex::just() | ex::then([] {
                                      return ::std::this_thread::get_id();
                                     }));
@@ -43,7 +47,7 @@ C2H_TEST("task_scheduler starts work on the correct execution context", "[schedu
 }
 
 #if !_CCCL_HOST_COMPILATION()
-static __device__ bool g_called = false;
+static __device__ bool g_called = false; // NOLINT(readability-static-definition-in-anonymous-namespace)
 #else
 static bool g_called = false;
 #endif
@@ -74,7 +78,7 @@ struct test_domain
 
 C2H_TEST("bulk_unchunked dispatches correctly through task_scheduler", "[scheduler][task_scheduler]")
 {
-  ex::task_scheduler sched{dummy_scheduler<test_domain>{}};
+  const ex::task_scheduler sched{dummy_scheduler<test_domain>{}};
   auto sndr  = ex::on(sched, ex::just(-1) | ex::bulk_chunked(ex::par_unseq, 100, [](int, int, int&) {}));
   g_called   = false;
   auto [val] = ex::sync_wait(cuda::std::move(sndr)).value();
@@ -84,7 +88,7 @@ C2H_TEST("bulk_unchunked dispatches correctly through task_scheduler", "[schedul
 
 C2H_TEST("bulk dispatches correctly through task_scheduler", "[scheduler][task_scheduler]")
 {
-  ex::task_scheduler sched{dummy_scheduler<test_domain>{}};
+  const ex::task_scheduler sched{dummy_scheduler<test_domain>{}};
   auto sndr  = ex::on(sched, ex::just(-1) | ex::bulk(ex::par_unseq, 100, [](int, int&) {}));
   g_called   = false;
   auto [val] = ex::sync_wait(cuda::std::move(sndr)).value();

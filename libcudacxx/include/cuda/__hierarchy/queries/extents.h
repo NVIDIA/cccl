@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,6 +29,7 @@
 #  include <cuda/std/__algorithm/max.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__mdspan/extents.h>
+#  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/array>
 
@@ -45,10 +46,7 @@ __hierarchy_static_extents_mul_helper(::cuda::std::size_t __lhs, ::cuda::std::si
   {
     return ::cuda::std::dynamic_extent;
   }
-  else
-  {
-    return __lhs * __rhs;
-  }
+  return __lhs * __rhs;
 }
 
 template <class _ResultIndex, class _LhsExts, class _RhsExts, ::cuda::std::size_t... _Is>
@@ -75,7 +73,7 @@ __hierarchy_extents_mul(const ::cuda::std::extents<_Index, _LhsExts...>& __lhs,
   using _Lhs = ::cuda::std::extents<_Index, _LhsExts...>;
   using _Rhs = ::cuda::std::extents<_Index, _RhsExts...>;
 
-  constexpr auto __rank = ::cuda::std::max(_Lhs::rank(), _Rhs::rank());
+  constexpr auto __rank = (::cuda::std::max) (_Lhs::rank(), _Rhs::rank());
   using _Ret =
     decltype(::cuda::__hierarchy_static_extents_mul<_Index, _Lhs, _Rhs>(::cuda::std::make_index_sequence<__rank>{}));
 
@@ -99,20 +97,19 @@ template <class _Index, class _OrgIndex, ::cuda::std::size_t... _StaticExts>
 [[nodiscard]] _CCCL_API constexpr ::cuda::std::extents<_Index, _StaticExts...>
 __hierarchy_extents_cast(::cuda::std::extents<_OrgIndex, _StaticExts...> __org_exts) noexcept
 {
-  using _OrgExts = ::cuda::std::extents<_OrgIndex, _StaticExts...>;
-  ::cuda::std::array<_Index, _OrgExts::rank()> __ret{};
-  for (::cuda::std::size_t __i = 0; __i < _OrgExts::rank(); ++__i)
+  if constexpr (::cuda::std::is_same_v<_Index, _OrgIndex>)
   {
-    if (_OrgExts::static_extent(__i) == ::cuda::std::dynamic_extent)
+    return __org_exts;
+  }
+  else
+  {
+    ::cuda::std::array<_Index, sizeof...(_StaticExts)> __ret{};
+    for (::cuda::std::size_t __i = 0; __i < sizeof...(_StaticExts); ++__i)
     {
       __ret[__i] = static_cast<_Index>(__org_exts.extent(__i));
     }
-    else
-    {
-      __ret[__i] = static_cast<_Index>(_OrgExts::static_extent(__i));
-    }
+    return ::cuda::std::extents<_Index, _StaticExts...>{__ret};
   }
-  return ::cuda::std::extents<_Index, _StaticExts...>{__ret};
 }
 
 template <class _Tp, class _Unit, class _Level, class _Hierarchy>
@@ -128,7 +125,7 @@ template <class _Tp, class _Unit, class _Level, class _Hierarchy>
 
   // Remove dependency on runtime storage. This makes the queries work for hierarchy levels with all static extents
   // in constant evaluated context.
-  _CurrExts __curr_exts{};
+  _CurrExts __curr_exts{}; // NOLINT(misc-const-correctness)
   if constexpr (_CurrExts::rank_dynamic() > 0)
   {
     __curr_exts = ::cuda::__hierarchy_extents_cast<_Tp>(__hier.level(_NextLevel{}).extents());
@@ -211,7 +208,7 @@ struct __extents_query_native<block_level, cluster_level>
   template <class _Tp>
   [[nodiscard]] _CCCL_DEVICE_API static ::cuda::std::dims<3, _Tp> __call() noexcept
   {
-    ::dim3 __dims{1u, 1u, 1u};
+    ::dim3 __dims{1u, 1u, 1u}; // NOLINT(misc-const-correctness)
     NV_IF_TARGET(NV_PROVIDES_SM_90, (__dims = ::__clusterDim();))
     return ::cuda::std::dims<3, _Tp>{static_cast<_Tp>(__dims.x), static_cast<_Tp>(__dims.y), static_cast<_Tp>(__dims.z)};
   }
@@ -234,7 +231,7 @@ struct __extents_query_native<cluster_level, grid_level>
   template <class _Tp>
   [[nodiscard]] _CCCL_DEVICE_API static ::cuda::std::dims<3, _Tp> __call() noexcept
   {
-    ::dim3 __dims{gridDim};
+    ::dim3 __dims{gridDim}; // NOLINT(misc-const-correctness)
     NV_IF_TARGET(NV_PROVIDES_SM_90, (__dims = ::__clusterGridDimInClusters();))
     return ::cuda::std::dims<3, _Tp>{static_cast<_Tp>(__dims.x), static_cast<_Tp>(__dims.y), static_cast<_Tp>(__dims.z)};
   }
@@ -283,7 +280,7 @@ struct __extents_query<warp_level, _Level>
       static_assert(__static_thread_count >= 32, "_Hierarchy doesn't contain enough threads to fill a single warp");
 
       constexpr auto __static_warp_count = ::cuda::ceil_div(__static_thread_count, 32);
-      ::cuda::std::extents<_Tp, __static_warp_count> __curr_exts{};
+      const ::cuda::std::extents<_Tp, __static_warp_count> __curr_exts{};
       if constexpr (::cuda::std::is_same_v<_Level, block_level>)
       {
         return __curr_exts;

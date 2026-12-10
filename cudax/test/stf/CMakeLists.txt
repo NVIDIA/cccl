@@ -14,6 +14,7 @@ set(
   cpp/wait_token.cu
   cuda-samples/3_CUDA_Features/graphConditionalNodes/graphConditionalNodes.cu
   dot/basic.cu
+  dot/escaped_symbols.cu
   dot/graph_print_to_dot.cu
   dot/sections.cu
   dot/sections_2.cu
@@ -25,6 +26,7 @@ set(
   error_checks/dim4_get_index_bounds.cu
   error_checks/double_finalize.cu
   error_checks/erase_frozen.cu
+  error_checks/graph_task_overlapping_start.cu
   error_checks/misformed_tasks_dbl_end.cu
   error_checks/misformed_tasks_dbl_start.cu
   error_checks/non_managed_data.cu
@@ -51,6 +53,7 @@ set(
   graph/graph_child_move_ownership.cu
   graph/graph_ctx_low_level.cu
   graph/static_graph_ctx.cu
+  graph/throw_in_captured_body.cu
   hashtable/test.cu
   interface/cuda_kernel_chain-add_deps.cu
   interface/cuda_kernel_chain-add_deps_low_level.cu
@@ -73,7 +76,9 @@ set(
   local_stf/stream_ctx_lifetime_btb.cu
   local_stf/stackable_read_only.cu
   local_stf/stackable_threads.cu
+  local_stf/stackable_threads_task.cu
   local_stf/stackable_token.cu
+  local_stf/stackable_while_token.cu
   local_stf/stackable_write_back.cu
   local_stf/stackable_redundant_deps.cu
   local_stf/stackable_tmp.cu
@@ -82,6 +87,7 @@ set(
   places/affinity_gc.cu
   places/replicated_data_place.cu
   places/replicated_frozen_import.cu
+  places/cute_block_owners.cu
   places/cute_parallel_for.cu
   places/locality_domain_alloc.cu
   places/locality_domain_enumeration.cu
@@ -125,6 +131,7 @@ set(
   threads/axpy-threads-2.cu
   threads/threads-allocators.cu
   # threads/axpy-threads.cu
+  utility/exception_policy_c_headers.cu
   utility/timing_with_fences.cu
   utility/source_location_map.cu
 )
@@ -137,6 +144,7 @@ set(
   # algorithm/nested.cu
   allocators/adapter.cu
   allocators/cap_tmp_buffers.cu
+  allocators/ctx_allocate.cu
   cpp/read_const.cu
   cpp/reuse_computation.cu
   cpp/reuse_computation_2.cu
@@ -163,6 +171,7 @@ set(
   # graph/graph_composition.cu
   graph/graph_multiple_launch_resources.cu
   graph/graph_tmp_data.cu
+  graph/host_unpin.cu
   graph/many.cu
   graph/multiple_graph_ctx.cu
   green_context/axpy_gc.cu
@@ -212,6 +221,7 @@ set(
   threads/axpy-threads-graph.cu
   threads/axpy-threads-graph-capture.cu
   threads/threads-graph-launch.cu
+  threads/graph_shared_data_threads.cu
 )
 
 # Examples using CUBLAS, CUSOLVER...
@@ -248,7 +258,7 @@ set(
   cuda/experimental/__stf/utility/handle.cuh
   cuda/experimental/__stf/utility/hash.cuh
   cuda/experimental/__stf/utility/memory.cuh
-  cuda/experimental/__stf/utility/scope_guard.cuh
+  cuda/experimental/__stf/utility/exception_policy.cuh
   cuda/experimental/__stf/utility/source_location.cuh
   cuda/experimental/__stf/stackable/stackable_ctx.cuh
   cuda/experimental/__stf/utility/unittest.cuh

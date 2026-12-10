@@ -123,7 +123,7 @@ TEST_DEVICE_FUNC void test_warp()
   }
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 __global__ void test_kernel()
 {
   test_warp();
@@ -161,7 +161,7 @@ void test()
 
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

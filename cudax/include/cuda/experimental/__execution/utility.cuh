@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,17 +23,18 @@
 
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/__utility/immovable.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/__host_stdlib/new>
 #include <cuda/std/__memory/unique_ptr.h>
 #include <cuda/std/__tuple_dir/ignore.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/copy_cvref.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_callable.h>
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__utility/pod_tuple.h>
 #include <cuda/std/initializer_list>
@@ -42,6 +43,8 @@
 #include <cuda/experimental/__detail/utility.cuh>
 #include <cuda/experimental/__execution/meta.cuh>
 #include <cuda/experimental/__execution/type_traits.cuh>
+
+#include <nv/target>
 
 #include <cuda/experimental/__execution/prologue.cuh>
 
@@ -130,7 +133,7 @@ template <class _Ty>
 [[nodiscard]] _CCCL_HOST_API inline auto __get_pointer_attributes(const void* __pv) -> ::cudaPointerAttributes
 {
   ::cudaPointerAttributes __attrs;
-  _CCCL_TRY_CUDA_API(::cudaPointerGetAttributes, "cudaPointerGetAttributes failed", &__attrs, __pv);
+  _CCCL_TRY_RUNTIME_API(::cudaPointerGetAttributes, "cudaPointerGetAttributes failed", &__attrs, __pv);
   return __attrs;
 }
 
@@ -183,7 +186,7 @@ struct __managed_box : private __immovable
   _CCCL_HOST_API static auto operator new(size_t __size) -> void*
   {
     void* __ptr = nullptr;
-    _CCCL_TRY_CUDA_API(::cudaMallocManaged, "cudaMallocManaged failed", &__ptr, __size);
+    _CCCL_TRY_RUNTIME_API(::cudaMallocManaged, "cudaMallocManaged failed", &__ptr, __size);
     ::cuda::std::ignore = ::cudaDeviceSynchronize(); // Ensure the memory is allocated before returning it.
     return __ptr;
   }
@@ -223,7 +226,7 @@ private:
 
   //! @brief Alias for the type of the first function that is callable with a given set of arguments.
   template <class _Self, class... _Args>
-  using __1st_fn_t _CCCL_NODEBUG_ALIAS = decltype(__first_callable::__get_1st<_Args...>(declval<_Self>()));
+  using __1st_fn_t _CCCL_NODEBUG = decltype(__first_callable::__get_1st<_Args...>(declval<_Self>()));
 
 public:
   //! @brief Calls the first function that is callable with a given set of arguments.
@@ -286,21 +289,21 @@ template <bool>
 struct __call_result_or
 {
   template <class _Fn, class _Default, class... _Args>
-  using __call _CCCL_NODEBUG_ALIAS = __call_result_t<__call_or_t, _Fn, _Default, _Args...>;
+  using __call _CCCL_NODEBUG = __call_result_t<__call_or_t, _Fn, _Default, _Args...>;
 };
 
 template <>
 struct __call_result_or<true>
 {
   template <class _Fn, class _Default, class... _Args>
-  using __call _CCCL_NODEBUG_ALIAS = decltype(__call_or_t()(declval<_Fn>(), {}, declval<_Args>()...));
+  using __call _CCCL_NODEBUG = decltype(__call_or_t()(declval<_Fn>(), {}, declval<_Args>()...));
 };
 } // namespace __detail
 
 _CCCL_GLOBAL_CONSTANT __detail::__call_or_t __call_or{};
 
 template <class _Fn, class _Default, class... _Args>
-using __call_result_or_t _CCCL_NODEBUG_ALIAS =
+using __call_result_or_t _CCCL_NODEBUG =
   cuda::std::__type_call<__detail::__call_result_or<__same_as<_Default, __nil>>, _Fn, _Default, _Args...>;
 
 //! @brief A callable that always return a value of type _Ty, regardless of the arguments
@@ -406,18 +409,18 @@ constexpr auto __next(long) -> size_t
 #if _CCCL_COMPILER(CLANG, <, 12)
 
 template <class _Type>
-using __zip _CCCL_NODEBUG_ALIAS = _Type;
+using __zip _CCCL_NODEBUG = _Type;
 
 template <class _Id>
-using __unzip _CCCL_NODEBUG_ALIAS = _Id;
+using __unzip _CCCL_NODEBUG = _Id;
 
 #else // ^^^ _CCCL_COMPILER(CLANG, <, 12) ^^^ / vvv !_CCCL_COMPILER(CLANG, <, 12) vvv
 
 template <class _Type, size_t _Val = execution::__next<_Type>(0)>
-using __zip _CCCL_NODEBUG_ALIAS = __slot<_Val>;
+using __zip _CCCL_NODEBUG = __slot<_Val>;
 
 template <class _Id>
-using __unzip _CCCL_NODEBUG_ALIAS = decltype(__slot_allocated(_Id())());
+using __unzip _CCCL_NODEBUG = decltype(__slot_allocated(_Id())());
 
 #endif // ^^^ !_CCCL_COMPILER(CLANG, <, 12) ^^^
 

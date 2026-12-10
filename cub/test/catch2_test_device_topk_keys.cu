@@ -3,23 +3,33 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_topk.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/fill.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/output_ordering.h>
-#include <cuda/__execution/require.h>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.output_ordering.h>
+#include <cuda/execution.require.h>
 #include <cuda/iterator>
+#include <cuda/std/algorithm>
+#include <cuda/std/execution>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+
 #include "catch2_large_problem_helper.cuh"
-#include "catch2_radix_sort_helper.cuh"
 #include "catch2_test_device_topk_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include "cuda/__iterator/tabulate_output_iterator.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
 
 template <cub::detail::topk::select SelectDirection,
@@ -111,6 +121,30 @@ CUB_TEST("DeviceTopK::{Min,Max}Keys work as expected", "[keys][topk][device]", C
   REQUIRE(expected_keys == keys_out);
 }
 
+CUB_TEST("DeviceTopK::{Min,Max}Keys handle empty input and zero k", "[keys][topk][device]", CUB_SMALL, directions)
+{
+  using key_t              = int;
+  using num_items_t        = cuda::std::uint32_t;
+  constexpr auto direction = c2h::get<0, TestType>::value;
+  constexpr key_t sentinel = 42;
+
+  const num_items_t num_items = GENERATE(num_items_t{0}, num_items_t{8});
+  const num_items_t k         = GENERATE(num_items_t{0}, num_items_t{1}, num_items_t{16});
+  CAPTURE(num_items, k, direction);
+
+  c2h::device_vector<key_t> keys_in(8, key_t{1});
+  c2h::device_vector<key_t> keys_out(16, sentinel);
+
+  topk_keys<direction>(
+    thrust::raw_pointer_cast(keys_in.data()), thrust::raw_pointer_cast(keys_out.data()), num_items, k);
+
+  // k is capped to num_items, and nothing must be written beyond the selected keys
+  const auto num_selected = static_cast<int>((cuda::std::min) (num_items, k));
+  c2h::device_vector<key_t> expected(16, sentinel);
+  thrust::fill_n(expected.begin(), num_selected, key_t{1});
+  REQUIRE(keys_out == expected);
+}
+
 CUB_TEST("DeviceTopK::{Min,Max}Keys work with iterators", "[keys][topk][device]", CUB_SMALL, key_types)
 {
   using key_t              = c2h::get<0, TestType>;
@@ -189,9 +223,9 @@ try
   auto keys_expected_it = cuda::std::make_reverse_iterator(keys_in + num_items);
   REQUIRE(thrust::equal(keys_out.cbegin(), keys_out.cend(), keys_expected_it));
 }
-catch (std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }
 
 CUB_TEST("DeviceTopK::{Min,Max}Keys works with custom keys and decomposers",
@@ -306,7 +340,7 @@ try
   // Verify results
   check_result_helper.check_all_results_correct();
 }
-catch (std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }

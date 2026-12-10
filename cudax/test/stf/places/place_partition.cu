@@ -12,13 +12,16 @@
 #include <cuda/experimental/__stf/internal/stf_places_partition_into_stf.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+
 using namespace cuda::experimental::stf;
 
 void print_partition(async_resources_handle& handle, exec_place place, place_partition_scope scope)
 {
   fprintf(stderr, "-----------\n");
   fprintf(stderr, "PARTITION %s (scope: %s):\n", place.to_string().c_str(), place_partition_scope_to_string(scope));
-  for (auto sub_place : place_partition(place, handle, scope))
+  for (const auto& sub_place : place_partition(place, handle, scope))
   {
     fprintf(stderr, "[%s] subplace: %s\n", place.to_string().c_str(), sub_place.to_string().c_str());
   }

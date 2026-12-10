@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,26 +17,27 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/util_device.cuh>
+#include <cub/detail/bulk_copy.cuh>
+#include <cub/detail/uninitialized.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
-#include <cub/util_type.cuh>
 
 #include <cuda/__cmath/round_down.h>
-#include <cuda/__cmath/round_up.h>
 #include <cuda/__memory/address_space.h>
 #include <cuda/__memory/align_up.h>
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/__memory/is_valid_alignment.h>
 #include <cuda/__memory/ptr_rebind.h>
-#include <cuda/__ptx/instructions/cp_async_bulk.h>
-#include <cuda/__ptx/instructions/elect_sync.h>
-#include <cuda/__ptx/instructions/mbarrier_arrive.h>
-#include <cuda/__ptx/instructions/mbarrier_init.h>
-#include <cuda/__ptx/instructions/mbarrier_inval.h>
-#include <cuda/__ptx/instructions/mbarrier_wait.h>
+#include <cuda/__ptx/instructions/cp_async_bulk.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/elect_sync.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/mbarrier_arrive.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/mbarrier_init.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/mbarrier_inval.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/mbarrier_wait.h> // IWYU pragma: keep
 #include <cuda/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__iterator/data.h>
 #include <cuda/std/__iterator/size.h>
 #include <cuda/std/cstdint>
@@ -104,7 +105,7 @@ private:
   /// Shared storage reference
   _TempStorage& temp_storage;
 
-  const int linear_tid{cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ)};
+  const int linear_tid{_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ)};
 
   // Thread selection for uniform operations
   const bool elected{__elect_thread()};
@@ -243,8 +244,8 @@ private:
     token_impl& operator=(const token_impl&) = delete;
     // NOLINTEND(modernize-use-equals-delete)
 
-    token_impl(token_impl&&)            = default;
-    token_impl& operator=(token_impl&&) = default;
+    _CCCL_HIDE_FROM_ABI token_impl(token_impl&&)            = default;
+    _CCCL_HIDE_FROM_ABI token_impl& operator=(token_impl&&) = default;
   };
 
 public:
@@ -335,10 +336,10 @@ public:
                  "Begin of global memory range needs to be aligned according to GmemAlign.");
     _CCCL_ASSERT(::cuda::is_aligned(src_ptr + num_bytes, GmemAlign),
                  "End of global memory range needs to be aligned according to GmemAlign.");
-    _CCCL_ASSERT(::cuda::is_aligned(dst_ptr, cub::detail::LoadToSharedBufferAlignBytes<T>()),
+    _CCCL_ASSERT(::cuda::is_aligned(dst_ptr, _CUB::detail::LoadToSharedBufferAlignBytes<T>()),
                  "Shared memory needs to be 16 byte aligned.");
     _CCCL_ASSERT((static_cast<int>(::cuda::std::size(smem_dst))
-                  >= cub::detail::LoadToSharedBufferSizeBytes<T, GmemAlign>(::cuda::std::size(gmem_src))),
+                  >= _CUB::detail::LoadToSharedBufferSizeBytes<T, GmemAlign>(::cuda::std::size(gmem_src))),
                  "Shared memory destination buffer must have enough space");
 #ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
     _CCCL_ASSERT(state == State::ready_to_copy || state == State::ready_to_copy_or_commit,
@@ -356,7 +357,7 @@ public:
       const int align_diff         = static_cast<int>(src_ptr_aligned - src_ptr);
       const int head_padding_bytes = (detail::bulk_copy_min_align - align_diff) % detail::bulk_copy_min_align;
       const auto actual_dst_ptr    = dst_ptr + head_padding_bytes;
-      const int head_peeling_bytes = ::cuda::std::min(align_diff, num_bytes);
+      const int head_peeling_bytes = (::cuda::std::min) (align_diff, num_bytes);
       const int num_bytes_bulk     = ::cuda::round_down(num_bytes - head_peeling_bytes, detail::bulk_copy_min_align);
       __copy_aligned(actual_dst_ptr + head_peeling_bytes, src_ptr_aligned, num_bytes_bulk);
 
@@ -413,7 +414,8 @@ public:
 
   //! @brief Wait for previously committed copies to arrive. Prepare for next
   //! calls to @c CopyAsync() .
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Wait(CommitToken&&)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  Wait(CommitToken&&) // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
   {
 #ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
     _CCCL_ASSERT(state == State::committed, "Commit() must be called before Wait()");
@@ -421,7 +423,8 @@ public:
 #endif // CCCL_ENABLE_DEVICE_ASSERTIONS
 
     while (!__try_wait())
-      ;
+    {
+    }
     phase_parity ^= 1u;
   }
 

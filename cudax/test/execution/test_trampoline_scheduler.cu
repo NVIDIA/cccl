@@ -10,12 +10,15 @@
 
 #include <cuda/experimental/execution.cuh>
 
+#include <memory>
+#include <utility>
+
 #include "./common/retry.cuh"
 #include "testing.cuh"
 
-namespace ex = ::cuda::experimental::execution;
-
 #if !_CCCL_DEVICE_COMPILATION()
+
+namespace ex = ::cuda::experimental::execution;
 
 namespace
 {

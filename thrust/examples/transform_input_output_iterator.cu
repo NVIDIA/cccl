@@ -4,45 +4,49 @@
 #include <thrust/host_vector.h>
 #include <thrust/iterator/transform_input_output_iterator.h>
 #include <thrust/sequence.h>
+#include <thrust/transform.h>
 
+#include <cuda/std/functional>
+
+#include <cstddef>
 #include <iostream>
 
 // Base 2 fixed point
 class ScaledInteger
 {
-  int value_;
-  int scale_;
+  int val;
+  int exponent;
 
 public:
   __host__ __device__ ScaledInteger(int value, int scale)
-      : value_{value}
-      , scale_{scale}
+      : val{value}
+      , exponent{scale}
   {}
 
   __host__ __device__ int value() const
   {
-    return value_;
+    return val;
   }
 
   __host__ __device__ ScaledInteger rescale(int scale) const
   {
-    int shift  = scale - scale_;
-    int result = shift < 0 ? value_ << (-shift) : value_ >> shift;
+    const int shift  = scale - exponent;
+    const int result = shift < 0 ? val << (-shift) : val >> shift;
     return ScaledInteger{result, scale};
   }
 
   __host__ __device__ friend ScaledInteger operator+(ScaledInteger a, ScaledInteger b)
   {
     // Rescale inputs to the lesser of the two scales
-    if (b.scale_ < a.scale_)
+    if (b.exponent < a.exponent)
     {
-      a = a.rescale(b.scale_);
+      a = a.rescale(b.exponent);
     }
-    else if (a.scale_ < b.scale_)
+    else if (a.exponent < b.exponent)
     {
-      b = b.rescale(a.scale_);
+      b = b.rescale(a.exponent);
     }
-    return ScaledInteger{a.value_ + b.value_, a.scale_};
+    return ScaledInteger{a.val + b.val, a.exponent};
   }
 };
 
@@ -94,7 +98,7 @@ int main()
 
   thrust::host_vector<int> A_h(A);
   thrust::host_vector<int> B_h(B);
-  thrust::host_vector<int> C_h(C);
+  const thrust::host_vector<int> C_h(C);
 
   std::cout << std::hex;
 

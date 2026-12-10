@@ -13,6 +13,8 @@ print_help() {
     echo "Options:"
     echo "  -c, --cuda               Specify the CUDA version. E.g., 12.2"
     echo "  --cuda-ext               Use a docker image with extended CTK libraries."
+    echo "                           Without --cuda and --host, selects the newest CUDA and gcc."
+    echo "  --tidy-ext               Use a docker image with Clang/LLVM development libraries."
     echo "  -H, --host               Specify the host compiler. E.g., gcc12"
     echo "  -d, --docker             Launch the development environment in Docker directly without using VSCode."
     echo "  --gpus gpu-request       GPU devices to add to the container ('all' to pass all GPUs)."
@@ -69,7 +71,7 @@ parse_options() {
     set -- "${@:1:$#-1}";
 
     local OPTIONS=c:e:H:dhv:
-    local LONG_OPTIONS=cuda:,cuda-ext,env:,host:,gpus:,volume:,ulimit:,docker,help
+    local LONG_OPTIONS=cuda:,cuda-ext,tidy-ext,env:,host:,gpus:,volume:,ulimit:,docker,help
     # shellcheck disable=SC2155
     local PARSED_OPTIONS="$(getopt -n "$0" -o "${OPTIONS}" --long "${LONG_OPTIONS}" -- "$@")"
 
@@ -97,6 +99,10 @@ parse_options() {
                 ;;
             --cuda-ext)
                 cuda_ext=true
+                shift
+                ;;
+            --tidy-ext)
+                tidy_ext=true
                 shift
                 ;;
             -e|--env)
@@ -347,6 +353,10 @@ main() {
     # If no CTK/Host compiler are provided, just use the default environment
     if [[ -z ${cuda_version:-} ]] && [[ -z ${host_compiler:-} ]]; then
         path=".devcontainer"
+        # --cuda-ext alone selects the newest CUDA and gcc with an extended devcontainer
+        if ${cuda_ext:-false}; then
+          path="$(printf '%s\n' .devcontainer/cuda*ext-gcc* | sort -V | tail -n1)"
+        fi
     else
         if [[ -z ${cuda_version:-} ]]; then
           echo "Must also provide a CUDA version when specifying the host compiler" >&2
@@ -358,10 +368,14 @@ main() {
           exit 2
         fi
 
+        local suffix=""
         if ${cuda_ext:-false}; then
-          cuda_suffix="ext"
+          suffix+="ext"
         fi
-        path=".devcontainer/cuda${cuda_version}${cuda_suffix:-}-${host_compiler}"
+        if ${tidy_ext:-false}; then
+          suffix+="tidy"
+        fi
+        path=".devcontainer/cuda${cuda_version}${suffix:-}-${host_compiler}"
         if [[ ! -f "${path}/devcontainer.json" ]]; then
             echo "Unknown CUDA [${cuda_version}] compiler [${host_compiler}] combination"
             echo "Requested devcontainer ${path}/devcontainer.json does not exist"

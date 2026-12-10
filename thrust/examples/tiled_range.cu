@@ -6,7 +6,10 @@
 #include <thrust/iterator/permutation_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 
+#include <cuda/std/iterator>
+
 #include <iostream>
+#include <iterator>
 
 // this example illustrates how to tile a range multiple times
 // examples:
@@ -56,10 +59,10 @@ public:
 
   iterator end() const
   {
-    return begin() + tiles * (last - first);
+    return begin() + (tiles * (last - first));
   }
 
-protected:
+private:
   Iterator first;
   Iterator last;
   difference_type tiles;
@@ -77,13 +80,13 @@ int main()
   using Iterator = thrust::device_vector<int>::iterator;
 
   // create tiled_range with two tiles
-  tiled_range<Iterator> two(data.begin(), data.end(), 2);
+  const tiled_range<Iterator> two(data.begin(), data.end(), 2);
   std::cout << "two tiles:   ";
   thrust::copy(two.begin(), two.end(), std::ostream_iterator<int>(std::cout, " "));
   std::cout << '\n';
 
   // create tiled_range with three tiles
-  tiled_range<Iterator> three(data.begin(), data.end(), 3);
+  const tiled_range<Iterator> three(data.begin(), data.end(), 3);
   std::cout << "three tiles: ";
   thrust::copy(three.begin(), three.end(), std::ostream_iterator<int>(std::cout, " "));
   std::cout << '\n';

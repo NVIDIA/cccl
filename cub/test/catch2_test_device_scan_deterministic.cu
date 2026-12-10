@@ -5,13 +5,15 @@
 
 #include <cub/device/device_scan.cuh>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <thrust/device_vector.h>
+
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 #include <cuda/std/functional>
 
 #include "catch2_test_device_scan.cuh"
 #include "cub_test_macros.h"
-#include <c2h/generators.h>
+#include <c2h/catch2_test_helper.h>
 
 using float_type_list = c2h::type_list<float, double>;
 
@@ -111,7 +113,7 @@ CUB_TEST("DeviceScan::ExclusiveScan with run_to_run determinism matches host ref
   const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
   const auto op  = cuda::std::plus<type>{};
 
-  c2h::host_vector<type> h_input(d_input);
+  const c2h::host_vector<type> h_input(d_input);
   c2h::host_vector<type> h_reference(num_items);
   compute_exclusive_scan_reference(h_input.cbegin(), h_input.cend(), h_reference.begin(), type{}, op);
 

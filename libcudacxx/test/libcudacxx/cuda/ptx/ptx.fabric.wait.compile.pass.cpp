@@ -9,10 +9,12 @@
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: libcpp-has-no-threads
 
-// <cuda/ptx>
+// PTX 9.5 warns about fabric.wait.sync_restrict::reads and ptxas has no warning switch specific to it.
+// ADDITIONAL_COMPILE_OPTIONS_PTXAS: --disable-warnings
 
-#include <cuda/ptx>
-#include <cuda/std/utility>
+// <cuda/ptxs/fabric_wait.h>
+
+#include <cuda/ptxs/fabric_wait.h>
 
 #include "generated/fabric_wait.h"
 

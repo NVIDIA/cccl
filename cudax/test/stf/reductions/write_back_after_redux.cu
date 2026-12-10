@@ -17,7 +17,7 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <iostream>
+#include <memory>
 
 using namespace cuda::experimental::stf;
 
@@ -62,6 +62,6 @@ int main()
 
   ctx.finalize();
 
-  int expected = 42 + (N * (N - 1)) / 2 * (ndevs + 1);
+  const int expected = 42 + ((N * (N - 1)) / 2 * (ndevs + 1));
   EXPECT(var == expected);
 }

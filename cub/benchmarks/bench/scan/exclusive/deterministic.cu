@@ -3,9 +3,16 @@
 
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
+
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/require.h>
-#include <cuda/std/__functional/invoke.h>
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/__functional/operations.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <new>
 
 #include <nvbench_helper.cuh>
 
@@ -32,7 +39,7 @@ try
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
     auto env = cub_bench_env(alloc, launch, cuda::execution::require(cuda::execution::determinism::run_to_run));
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceScan::ExclusiveScan,
       "ExclusiveScan failed",
       d_input,

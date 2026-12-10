@@ -13,17 +13,16 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/ranges>
+#include <cuda/stream>
 
-#include <cuda/experimental/__multi_gpu/algorithm/scan/scan.h>
+#include <cuda/experimental/mgmn/scan>
 
 #include <numeric>
 #include <vector>
 
-#include <algorithm_common.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 
@@ -90,7 +89,7 @@ MULTI_GPU_TEST("inclusive_scan, range overloads default values", )
 
   SECTION("Default init, op, ident (all)")
   {
-    cudax::inclusive_scan(
+    cudax::mgmn::inclusive_scan(
       cudax::distributed,
       comms,
       envs,
@@ -102,7 +101,7 @@ MULTI_GPU_TEST("inclusive_scan, range overloads default values", )
 
   SECTION("Default op, ident")
   {
-    cudax::inclusive_scan(
+    cudax::mgmn::inclusive_scan(
       cudax::distributed,
       comms,
       envs,
@@ -115,7 +114,7 @@ MULTI_GPU_TEST("inclusive_scan, range overloads default values", )
 
   SECTION("Default ident")
   {
-    cudax::inclusive_scan(
+    cudax::mgmn::inclusive_scan(
       cudax::distributed,
       comms,
       envs,
@@ -129,7 +128,7 @@ MULTI_GPU_TEST("inclusive_scan, range overloads default values", )
 
   SECTION("Default none")
   {
-    cudax::inclusive_scan(
+    cudax::mgmn::inclusive_scan(
       cudax::distributed,
       comms,
       envs,
