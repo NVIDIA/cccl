@@ -12,6 +12,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
@@ -21,7 +22,7 @@
 #include <cuda/experimental/coop/algorithm>
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {
@@ -40,7 +41,7 @@ __device__ void update_invoke_count()
 template <class Group>
 __device__ void check_and_reset_invoke_count(const Group& group)
 {
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
   __threadfence();
 
   REQUIRE(cuda::atomic_ref<cuda::std::size_t, cuda::thread_scope_device>{invoke_count} == 1);
@@ -51,7 +52,7 @@ __device__ void check_and_reset_invoke_count(const Group& group)
     cuda::atomic_ref<cuda::std::size_t, cuda::thread_scope_device>{invoke_count} = 0;
   }
   __threadfence();
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
 }
 
 template <class Group>
@@ -63,6 +64,7 @@ __device__ void test_invoke_one(const Group& group)
       update_invoke_count();
     };
 
+    // NOLINTNEXTLINE(cccl-simplify-type-traits)
     static_assert(cuda::std::is_same_v<void, decltype(cudax::coop::invoke_one(group, callable))>);
 
     cudax::coop::invoke_one(group, callable);

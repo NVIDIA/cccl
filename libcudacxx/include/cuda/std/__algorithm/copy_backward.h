@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -54,7 +54,7 @@ _CCCL_API inline _CCCL_CONSTEXPR_CXX20 _Up* __copy_backward(_Tp* __first, _Tp* _
   const ptrdiff_t __n = __last - __first;
   if (__n > 0)
   {
-    if (__dispatch_memmove(__result - __n, __first, __n))
+    if (::cuda::std::__dispatch_memmove(__result - __n, __first, __n))
     {
       return __result - __n;
     }

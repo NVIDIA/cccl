@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/span>
@@ -16,22 +17,28 @@
 
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <testing.cuh>
 
 #include "test_common.cuh"
 
-using key_types     = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+// %PARAM% TEST_KEY_TYPE key 0:1:2:3
+
+using all_key_types = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+using key_types     = c2h::type_list<c2h::get<TEST_KEY_TYPE, all_key_types>>;
 using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
 using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
 using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>;
 
 template <class Key>
-struct duplicate_key
+struct is_below
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE_API Key operator()(int i) const noexcept
+  int bound;
+
+  [[nodiscard]] _CCCL_DEVICE_API bool operator()(Key key) const noexcept
   {
-    return static_cast<Key>(i % 17);
+    return static_cast<int>(key) < bound;
   }
 };
 
@@ -87,6 +94,8 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   set.contains(context.stream, first, first + num_queries, found.begin());
   REQUIRE(context.matches(found.data(), num_queries, 17));
 
+  // The keys past `num_keys` must not survive the clear.
+  set.insert_async(context.stream, first, first + num_queries);
   set.clear(context.stream);
   set.insert_async(context.stream, first, first + num_keys);
   set.contains(context.stream, first, first + num_queries, found.begin());
@@ -102,63 +111,7 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   REQUIRE(context.matches(found.data(), capacity + 1, capacity));
 }
 
-struct insert_key
-{
-  int value;
-
-  [[nodiscard]] _CCCL_HOST_DEVICE_API explicit operator int() const noexcept
-  {
-    return value;
-  }
-};
-
-// No conversion to the stored key type: lookup must use the supplied hash and equality.
-struct query_key
-{
-  int value;
-};
-
-struct heterogeneous_hash
-{
-  cuda::std::uint32_t seed = 0;
-
-  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(int value) const noexcept
-  {
-    return static_cast<cuda::std::uint32_t>(value / 2) ^ seed;
-  }
-
-  template <class Key>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(Key key) const noexcept
-  {
-    return operator()(key.value);
-  }
-};
-
-struct heterogeneous_equal
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API bool operator()(int lhs, int rhs) const noexcept
-  {
-    return lhs / 2 == rhs / 2;
-  }
-
-  template <class Key>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API bool operator()(Key lhs, int rhs) const noexcept
-  {
-    return operator()(lhs.value, rhs);
-  }
-};
-
-template <class Key>
-struct make_heterogeneous_key
-{
-  int offset;
-
-  [[nodiscard]] _CCCL_HOST_DEVICE_API Key operator()(int i) const noexcept
-  {
-    return Key{2 * i + offset};
-  }
-};
-
+#if TEST_KEY_TYPE == 0
 C2H_TEST(
   "fixed_capacity_set heterogeneous keys and custom equivalence", "[container][heterogeneous]", cg_sizes, probing_kinds)
 {
@@ -186,6 +139,7 @@ C2H_TEST(
   set.contains_async(context.stream, queries, queries + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
+#endif // TEST_KEY_TYPE == 0
 
 C2H_TEST("fixed_capacity_set operations on another stream", "[container][stream]", key_types)
 {
@@ -209,6 +163,7 @@ C2H_TEST("fixed_capacity_set operations on another stream", "[container][stream]
   REQUIRE(context.all_equal(found.data(), num_keys, 1));
 }
 
+#if TEST_KEY_TYPE == 0
 struct hashed_key
 {
   cuda::std::uint32_t hash;
@@ -262,7 +217,7 @@ C2H_TEST("fixed_capacity_set custom key atomic storage regression", "[container]
 
 C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_sizes)
 {
-  // The upstream 1.2B-key regression needs over 20 GiB. Opt in with '[.large]'.
+  // The upstream 1.2B-key regression needs about 30 GiB. Opt in with '[.large]'.
   using key_type        = cuda::std::int64_t;
   constexpr int cg_size = c2h::get<0, TestType>::value;
   using set_type =
@@ -281,4 +236,10 @@ C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_
   REQUIRE(set.insert(context.stream, first, first + num_keys) == num_keys);
   set.contains(context.stream, first, first + num_keys, found.begin());
   REQUIRE(cuda::std::all_of(context.policy(), found.begin(), found.end(), cuda::std::identity{}));
+  auto retrieved           = cuda::make_buffer<key_type>(context.stream, context.mr, num_keys, cuda::no_init);
+  const auto retrieved_end = set.retrieve_all(context.stream, retrieved.data());
+  REQUIRE(static_cast<cuda::std::size_t>(retrieved_end - retrieved.data()) == num_keys);
+  REQUIRE(cuda::std::all_of(
+    context.policy(), retrieved.data(), retrieved_end, is_below<key_type>{static_cast<int>(num_keys)}));
 }
+#endif // TEST_KEY_TYPE == 0

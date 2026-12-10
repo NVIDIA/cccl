@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -243,7 +243,7 @@ inline constexpr bool __nothrow_invocable_r_imp = false;
 template <class _Ret, class _Fp, class... _Args>
 inline constexpr bool __nothrow_invocable_r_imp<true, false, _Ret, _Fp, _Args...> =
   noexcept(::cuda::std::__cccl_test_noexcept_conversion<_Ret>(
-    ::cuda::std::__invoke(declval<_Fp>(), ::cuda::std::declval<_Args>()...)));
+    ::cuda::std::__invoke(::cuda::std::declval<_Fp>(), ::cuda::std::declval<_Args>()...)));
 
 template <class _Ret, class _Fp, class... _Args>
 inline constexpr bool __nothrow_invocable_r_imp<true, true, _Ret, _Fp, _Args...> =

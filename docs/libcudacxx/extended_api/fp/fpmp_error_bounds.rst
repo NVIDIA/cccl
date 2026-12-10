@@ -8,7 +8,7 @@ Error Bounds for the Basic Operations
    JMP17 Thm 2.2 (DWPlusFP, 2u^2), Thm 3.1 (AccurateDWPlusDW, 3u^2/(1-4u)), Table 1; MR22
    Prop. 2.2, Thms 2.7-2.9 and Table 1 (DWTimesDW1 tightened to 5u^2 under ties-to-even).
    The operation sequences in fpmp_impl_muladd.h were compared line by line with Algorithms
-   4, 5, 6 and 10 of JMP17. "Derived" and "measured" entries are this document's own.
+   4, 5, 6 and 7 of JMP17. "Derived" and "measured" entries are this document's own.
 
 This page states what the ``fpmp2`` arithmetic guarantees, operation by operation. Each
 bound is given in units of ``u²``, where ``u`` is the unit roundoff of the limb format,
@@ -53,13 +53,16 @@ Conventions
 - The bounds are *first order*: terms in ``u³`` and beyond are dropped where the source
   does so, and shown where the source keeps them.
 - Host and device run the same operation sequences, and differ only in the seed that starts
-  the ``div`` and ``sqrt`` iterations: for ``fp32mp2`` the device uses the approximate
-  reciprocal and reciprocal-square-root instructions and the host an exact division; for
-  ``fp64mp2`` both reciprocals are correctly rounded, while the device's reciprocal square root
-  is close to correctly rounded and the host's ``1/sqrt(x)`` carries two roundings. One Newton
-  step leaves about ``(3/2)·ε²`` of a seed error ``ε``, which at double-word precision is
-  visible: a 1u seed leaves 1.5u², a 1.5u seed 3.4u², a 2u seed 6.5u². Where the sides differ,
-  the tables quote the device.
+  the ``div``, ``sqrt`` and ``rsqrt`` iterations: the device uses the approximate reciprocal
+  and reciprocal-square-root instructions (good to ``2^-22`` for ``fp32mp2`` and to ``2^-20``
+  for ``fp64mp2``, which takes one or two more single-limb steps to make up for it) and the host
+  an exact division. One Newton step leaves about ``(3/2)·ε²`` of a seed error ``ε``, which at
+  double-word precision is visible: a 1u seed leaves 1.5u², a 1.5u seed 3.4u², a 2u seed 6.5u².
+  ``sqrt`` and ``rsqrt`` therefore correct their seed in single limbs before the low limb is
+  formed, and ``div`` corrects its quotient with a residual, so that the seed's accuracy does
+  not enter. The ``fp64mp2`` division seed falls back to the correctly rounded reciprocal where
+  the divisor or its reciprocal is not a normal number. Where the sides differ, the tables quote
+  the larger figure.
 
 The bounds
 ----------
@@ -84,7 +87,7 @@ host against binary128 — whichever of the two is larger.
      - ``fp32mp2``
      - ``fp64mp2``
 
-   * - ``x += c`` (scalar accumulate)
+   * - ``x += c``, ``x + c``, ``x - c`` (scalar ``c`` held exactly by one limb)
      - all
      - relative ≤ ``2u²`` (asymptotically optimal)
      - proven [JMP17]_ Thm 2.2, [MR22]_
@@ -113,20 +116,36 @@ host against binary128 — whichever of the two is larger.
      - relative ≤ ``6u²``
      - derived
      - all operands
-     - 3.5
-     - 3.6
+     - 5.0 [#host]_
+     - 3.9 [#host]_
 
    * - ``x * y``
-     - ``mid``, ``high``
-     - relative ≤ ``5u²`` (tight; ``5.5u²`` under a tie rule other than ties-to-even)
-     - proven [MR22]_ Thm 2.7 (``7u²`` in [JMP17]_ Thm 5.1)
+     - ``mid``
+     - relative ≤ ``6u²`` to first order
+     - derived; measures as Algorithm 10 of [JMP17]_, for which [MR22]_ Thm 2.7 proves ``5u²``
      - all operands
-     - 4.8
-     - 4.1
+     - 5.0 [#host]_
+     - 5.0 [#host]_
+
+   * - ``x * y``
+     - ``high``
+     - relative ≤ ``5u²`` to first order
+     - derived
+     - all operands
+     - 4.0 [#host]_
+     - 4.0 [#host]_
+
+   * - ``x * c`` (scalar ``c`` held exactly by one limb)
+     - all
+     - relative ≤ ``2u²`` to first order
+     - derived
+     - all operands
+     - 1.98 [#host]_
+     - 1.99 [#host]_
 
    * - ``fma(x, y, z)``
      - ``low``, ``mid``
-     - absolute ≤ ``15u²·(|x·y| + |z|)``; relative ≤ ``15u²`` when ``x·y`` and ``z`` have the same sign
+     - absolute ≤ ``9u²·(|x·y| + |z|)`` to first order; relative ≤ ``9u²`` when ``x·y`` and ``z`` have the same sign
      - derived
      - the absolute form always; the relative form only without cancellation
      - 5.0 [#same]_
@@ -157,26 +176,57 @@ host against binary128 — whichever of the two is larger.
      - 6.6
 
    * - ``sqrt(x)``
-     - ``mid``
+     - ``low``, ``mid``
      - —
      - measured
      - ``x > 0``
-     - 9.5
-     - 2.9 [#seed]_
+     - 2.8
+     - 2.6 [#seed]_
 
+   * - ``sqrt(x)``
+     - ``high``
+     - —
+     - measured
+     - ``x > 0``
+     - 1.3
+     - 1.9 [#high]_
+
+.. [#host] Measured on the host against an exact reference, the error accumulated from
+   error-free transforms, over ``5·10⁷`` normalized operand pairs from random and structured
+   regimes plus a hill-climbing search for the worst case.
 .. [#same] Largest relative error over operands that do not cancel. Under cancellation the
    relative error of these operations is unbounded (next section); their absolute error stays
    within the stated absolute bound — the largest observed is in the
    :ref:`regime table <libcudacxx-extended-api-fp-fpmp-error-bounds-regimes>` below.
-.. [#seed] Measured on the device against binary128 over 2\ :sup:`22` operands spanning 80
-   binades, with the host run on the same operands for comparison (5.8): the host's
-   two-rounding ``1/sqrt(x)`` seed costs it the difference, as the seed floor in *Conventions*
-   predicts. The specification's own ``fp64mp2`` table reports a smaller maximum for ``sqrt``
-   over its working range.
+.. [#seed] Measured against MPFR over 2\ :sup:`22` operands in each of three ranges, the widest
+   spanning 200 binades: 2.6 on the device and 2.5 on the host. Both types take their Newton
+   step on the exact residual and refine the reciprocal root once more before forming the low
+   limb, so the seed's accuracy does not show. ``rsqrt`` of the ``low`` and ``mid`` types stays
+   within 5.9 (``fp32mp2``) and 4.9 (``fp64mp2``) on the device, and within 4.7 and 4.6 on the
+   host. The specification's own tables predate these kernels.
+.. [#high] ``sqrt`` and ``rsqrt`` of a ``high`` type add the second-order term of their Newton
+   step, which removes the seed floor described in *Conventions*. Unlike the short kernels they
+   also take operands below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), subnormal ones
+   included, which all but the ``fp64mp2`` ``rsqrt`` scale into the kernel's range behind a
+   branch; that one takes them as they are. The figures hold there
+   too, except that the ``fp32mp2`` ``sqrt`` reaches 1.5 for an operand whose low limb is exactly
+   half an ulp of its high limb, which is common once the low limb is subnormal. The ``fp32mp2``
+   ``sqrt`` rounds its remainder and its
+   correction once each, which keeps it within three operations of the short kernel: 1.26 on
+   the host and on the device, whose results differ in the last bit for 7% of the operands,
+   against a reference with a 64-bit significand over 2\ :sup:`21` to 2\ :sup:`23` operands in
+   each of six ranges. The ``fp64mp2`` ``sqrt``
+   carries both rounding errors: measured against MPFR over 2\ :sup:`18` operands per range,
+   the figure is the device's, which takes its reciprocal square root as the seed without
+   refining it; the host stays within 0.5. ``rsqrt(x)`` at ``high`` stays within 2.9 on the host
+   and 4.2 on the device for ``fp32mp2``, against 4.7 and 5.9 for its short kernel. For ``fp64mp2``
+   it stays within 2.8 and 2.5, against 4.6 and 4.9, over 2\ :sup:`22` operands in each of three
+   ranges against MPFR.
 
-``low`` and ``mid`` addition, and ``low`` and ``mid`` ``fma``, compute the *same
-value*; ``mid`` additionally normalizes it, which is exact, so they share a bound and differ
-only in the state of the result. The division and square-root sequences (Nagai et al. 2008
+``low`` and ``mid`` addition, ``low`` and ``mid`` ``fma``, and multiplication by a one-limb
+scalar at every level compute the *same value*; the normalizing levels additionally normalize it, which is exact, so they share a bound
+and differ only in the state of the result. Division by a one-limb scalar gives the value of
+``x / y`` with ``y = (c, 0)``, one operation cheaper. The division and square-root sequences (Nagai et al. 2008
 and Karp-Markstein 1997 iterations) have no published analysis; double-word divisions with
 proven bounds exist ([JMP17]_ Algorithm 18, ``9.8u²`` at 31 operations) but are not the ones
 implemented.
@@ -350,7 +400,30 @@ The ``low`` level, and composing operations
 Every bound assumes normalized operands. A ``low`` result is not normalized — its limbs may
 overlap — and feeding it to a further operation weakens that operation's bound by roughly
 the overlap: an input with ``|lo| ≤ k·u·|hi|`` instead of ``u·|hi|`` scales the ``u²``
-constants of the next operation by about ``k``. Over a long ``low`` chain the overlap grows
+constants of the next operation by about ``k``. The ``fp32mp2_low`` functions ``expm1``,
+``log``, ``log2``, ``log10``, ``log1p``, ``sinh``, ``tanh``, ``asinh``, ``acosh`` and ``atanh``
+renormalize an argument with ``|lo| > 2^-20·|hi|`` themselves, because their kernels take the
+size of the argument, and with it the domain test, from the high limb, which a cancellation can
+leave at zero: ``(2^24, 0.25) - 2^24`` is ``(0, 0.25)``. ``exp``, ``exp2``, ``exp10`` and ``cosh``
+need no such step: they take the size of the argument and the multiple of their reduction from
+the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``, ``sincos``,
+``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument with a zero
+high limb for its low limb, as ``atan2`` does for its operands at every level. The
+``fp64mp2_low`` functions with a double-double kernel that reads the high limb, ``expm1``,
+``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``,
+``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
+overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
+limbs of their argument, except for those named next. ``rhypot``,
+``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb``, and the
+``fp64mp2`` ``cbrt``, ``rcbrt`` and ``hypot`` read a ``low`` operand whose low limb is the larger
+one in magnitude with its limbs exchanged. That covers a zero high limb, a high limb far below
+the low one, and an infinity in the low limb alone.
+``sqrt``, ``rsqrt``, and the ``fp32mp2`` ``cbrt``, ``rcbrt``, ``hypot``, ``pow`` and ``fmod``
+take the special cases and the size of their argument from the high limb alone: renormalize
+such an argument before the call. Below the
+threshold the domain of a function is decided on the high limb, except for ``acosh``, which
+decides ``x < 1`` on both limbs.
+Over a long ``low`` chain the overlap grows
 with the chain, which is why ``renormalize()`` exists and why converting a ``low`` value to
 ``mid`` or ``high`` restores the invariant (:ref:`changing the accuracy level
 <libcudacxx-extended-api-fp-fpmp-level-change>`). The

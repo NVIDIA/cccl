@@ -41,6 +41,7 @@ jobs:
       merge_base_sha: ${{ steps.export-pr-info.outputs.merge_base_sha }}
       pr_number: ${{ steps.export-pr-info.outputs.pr_number }}
       workflow: ${{ steps.build-workflow.outputs.workflow }}
+      override: ${{ steps.build-workflow.outputs.override }}
       matrix_enabled: ${{ steps.export-flags.outputs.matrix_enabled }}
       bench_enabled: ${{ steps.build-bench-matrix.outputs.bench_enabled }}
       bench_matrix: ${{ steps.build-bench-matrix.outputs.bench_matrix }}
@@ -266,38 +267,6 @@ jobs:
     with:
       job-array: ${{ toJSON(fromJSON(needs.build-workflow.outputs.workflow)['windows_standalone']['jobs'][matrix.name]) }}
 
-  verify-workflow:
-    name: Verify and summarize workflow results
-    outputs:
-      pr_comment: ${{ steps.check-workflow.outputs.pr_comment }}
-    if: >-
-      ${{
-        always() &&
-        !cancelled() &&
-        needs.build-workflow.outputs.matrix_enabled == 'true'
-      }}
-    needs:
-      - build-workflow
-      - dispatch-groups-linux-two-stage
-      - dispatch-groups-windows-two-stage
-      - dispatch-groups-linux-standalone
-      - dispatch-groups-windows-standalone
-    permissions:
-      actions: read
-      contents: read
-    runs-on: linux-amd64-cpu4
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Check workflow success
-        id: check-workflow
-        uses: ./.github/actions/workflow-results
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-
   verify-devcontainers:
     name: Verify Dev Containers
     needs: build-workflow
@@ -355,7 +324,7 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         continue-on-error: true
         with:
-          name: wheel-cccl-linux-amd64-py3.14
+          name: wheel-cccl-linux-amd64-py3.15
           path: artifact
 
       - name: Check if wheel exists
@@ -373,7 +342,7 @@ jobs:
         if: steps.check-wheel.outputs.skip != 'true'
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
-          python-version: '3.14'
+          python-version: '3.15'
 
       - name: Install wheel
         if: steps.check-wheel.outputs.skip != 'true'
@@ -686,7 +655,10 @@ jobs:
     if: ${{ always() }}
     needs:
       - build-workflow
-      - verify-workflow
+      - dispatch-groups-linux-two-stage
+      - dispatch-groups-windows-two-stage
+      - dispatch-groups-linux-standalone
+      - dispatch-groups-windows-standalone
       - verify-devcontainers
       - abi-diff
       - docs-build
@@ -707,18 +679,24 @@ jobs:
             result=$3
 
             echo "Checking if $name job result ('$result') is '$expected'..."
-            if [[ "$result" != "$expected" ]]; then
+            if [[ ! "$result" =~ ^($expected)$ ]]; then
               echo "$name job failed"
 
               status="failed"
             fi
           }
 
-          check_result "verify-workflow"      "success" "${{needs.verify-workflow.result}}"
+          check_result "build-workflow"       "success" "${{needs.build-workflow.result}}"
           check_result "verify-devcontainers" "success" "${{needs.verify-devcontainers.result}}"
           check_result "abi-diff"             "success" "${{needs.abi-diff.result}}"
           check_result "docs-build"           "success" "${{needs.docs-build.result}}"
           check_result "test-cpu-import"      "success" "${{needs.test-cpu-import.result}}"
+
+          # A dispatch group with no jobs is skipped.
+          check_result "dispatch-groups-linux-two-stage"    "success|skipped" "${{needs.dispatch-groups-linux-two-stage.result}}"
+          check_result "dispatch-groups-windows-two-stage"  "success|skipped" "${{needs.dispatch-groups-windows-two-stage.result}}"
+          check_result "dispatch-groups-linux-standalone"   "success|skipped" "${{needs.dispatch-groups-linux-standalone.result}}"
+          check_result "dispatch-groups-windows-standalone" "success|skipped" "${{needs.dispatch-groups-windows-standalone.result}}"
 
           expected_bench_result="skipped"
           if [[ "${{ needs.build-workflow.outputs.bench_enabled }}" == "true" ]] \
@@ -735,6 +713,16 @@ jobs:
             check_result "dispatch-sass-diff" "skipped" "${{needs.dispatch-sass-diff.result}}"
             check_result "sass-results"       "skipped" "${{needs.sass-results.result}}"
             check_result "sass-approval"      "skipped" "${{needs.sass-approval.result}}"
+          fi
+
+          if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]]; then
+            echo "::error::The job matrix did not run. Remove [skip-matrix] or [bench-only] from the commit message before merging."
+            status="failed"
+          fi
+
+          if [[ "${{ needs.build-workflow.outputs.override }}" == "true" ]]; then
+            echo "::error::ci/matrix.yaml has an override matrix. Reset workflows.override to empty before merging."
+            status="failed"
           fi
 
           bench_enabled="${{ needs.build-workflow.outputs.bench_enabled }}"
@@ -834,13 +822,26 @@ jobs:
       }}
     needs:
       - build-workflow
-      - verify-workflow
+      - ci
       - analyze-failures
     permissions:
+      actions: read
       pull-requests: write
     runs-on: ubuntu-slim
     continue-on-error: true # Reporting failures must not fail otherwise successful CI.
     steps:
+      - name: Get the run time
+        id: time
+        continue-on-error: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          result-encoding: string
+          script: |
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: context.runId });
+            const minutes = Math.round((Date.now() - Date.parse(run.run_started_at)) / 60000);
+            const h = Math.floor(minutes / 60), m = minutes % 60;
+            return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+
       # This is the sole owner of the PR comment. Publish even without analysis
       # so successful partial reruns clear the previous failure report.
       - name: Update CI Workflow Results
@@ -850,7 +851,11 @@ jobs:
           header: ci-results
           number: ${{ needs.build-workflow.outputs.pr_number }}
           message: |
-            ${{ needs.verify-workflow.outputs.pr_comment || format('## [CI Workflow Results](https://github.com/{0}/actions/runs/{1}/attempts/{2})', github.repository, github.run_id, github.run_attempt) }}
+            ## ${{ needs.ci.result == 'success' && '🥳' || '😬' }} CI Workflow Results
+
+            ### ${{ needs.ci.result == 'success' && '🟩 Passed' || '🟥 Failed' }}${{ steps.time.outputs.result && format(' in {0}', steps.time.outputs.result) || '' }}
+
+            See results [here](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
 
             ${{ needs.analyze-failures.result != 'skipped' && (needs.analyze-failures.outputs.github_comment || '**AI failure analysis unavailable.** See the workflow run for details.') || '' }}
           hide_and_recreate: true

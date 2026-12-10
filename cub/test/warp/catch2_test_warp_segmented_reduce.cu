@@ -1,15 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/util_macro.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
+#include <thrust/memory.h>
+
+#include <cuda/functional>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
+#include <c2h/vector_generators.h>
 
 template <int LogicalWarpThreads, int TotalWarps, typename T, typename ActionT>
 __global__ void warp_reduce_kernel(T* in, T* out, ActionT action)
@@ -62,7 +70,7 @@ struct warp_seg_sum_head_t
   {
     const bool has_agg = ((linear_tid % LogicalWarpThreads == 0) || d_flags[linear_tid]);
     auto result        = warp_reduce.HeadSegmentedSum(thread_data, d_flags[linear_tid]);
-    return (has_agg) ? result : thread_data;
+    return has_agg ? result : thread_data;
   }
 };
 
@@ -96,7 +104,7 @@ struct warp_seg_reduce_head_t
   {
     const bool has_agg = ((linear_tid % LogicalWarpThreads == 0) || d_flags[linear_tid]);
     auto result        = warp_reduce.HeadSegmentedReduce(thread_data, d_flags[linear_tid], reduction_op);
-    return (has_agg) ? result : thread_data;
+    return has_agg ? result : thread_data;
   }
 };
 
@@ -227,7 +235,10 @@ using full_type_list =
                  uchar3,
                  short2>;
 
-using builtin_type_list = c2h::type_list<std::uint8_t, std::uint16_t, std::int32_t, std::int64_t>;
+using builtin_type_list _CCCL_NODEBUG =
+  c2h::type_list<uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t, float, double>;
+
+using min_max_ops _CCCL_NODEBUG = c2h::type_list<cuda::minimum<>, cuda::maximum<>>;
 
 // Logical warp sizes to test
 using logical_warp_threads = c2h::enum_type_list<int, 32, 16, 9, 7, 1>;
@@ -308,11 +319,12 @@ CUB_TEST("Warp segmented reduction works",
          CUB_SMALL,
          builtin_type_list,
          logical_warp_threads,
-         segmented_modes)
+         segmented_modes,
+         min_max_ops)
 {
-  using params   = params_t<TestType>;
-  using type     = typename params::type;
-  using red_op_t = cuda::minimum<>;
+  using params                 = params_t<TestType>;
+  using type                   = typename params::type;
+  using red_op_t _CCCL_NODEBUG = c2h::get<3, TestType>;
 
   constexpr auto segmented_mod = c2h::get<2, TestType>::value;
   static_assert(segmented_mod == reduce_mode::tail_flags || segmented_mod == reduce_mode::head_flags,
@@ -352,4 +364,79 @@ CUB_TEST("Warp segmented reduction works",
 
   // Verify results
   verify_results(h_out, d_out);
+}
+
+using logical_ops = c2h::
+  type_list<cuda::std::logical_and<bool>, cuda::std::logical_and<>, cuda::std::logical_or<bool>, cuda::std::logical_or<>>;
+
+CUB_TEST("Warp segmented logical reduction works",
+         "[reduce][warp]",
+         CUB_SMALL,
+         logical_ops,
+         logical_warp_threads,
+         segmented_modes)
+{
+  using params   = params_t<TestType>;
+  using red_op_t = typename params::type;
+
+  constexpr auto mode = c2h::get<2, TestType>::value;
+  constexpr int width = params::logical_warp_threads;
+
+  using action_t = cuda::std::conditional_t<(mode == reduce_mode::tail_flags),
+                                            warp_seg_reduce_tail_t<bool, red_op_t>,
+                                            warp_seg_reduce_head_t<bool, red_op_t>>;
+
+  c2h::host_vector<bool> h_in(params::tile_size);
+  c2h::host_vector<uint8_t> h_flags(params::tile_size);
+
+  c2h::device_vector<bool> d_in(params::tile_size);
+  c2h::device_vector<uint8_t> d_flags(params::tile_size);
+  c2h::device_vector<bool> d_out(params::tile_size);
+
+  for (int flag_pattern = 0; flag_pattern < 6; ++flag_pattern)
+  {
+    for (int value_pattern = 0; value_pattern < 3; ++value_pattern)
+    {
+      for (int i = 0; i < params::tile_size; ++i)
+      {
+        const int lane = i % width;
+        const int warp = i / width;
+
+        switch (flag_pattern)
+        {
+          case 0:
+            h_flags[i] = 0;
+            break;
+          case 1:
+            h_flags[i] = 1;
+            break;
+          case 2:
+            h_flags[i] = lane == 0 ? 2 : 0;
+            break;
+          case 3:
+            h_flags[i] = lane == width - 1 ? 2 : 0;
+            break;
+          case 4:
+            h_flags[i] = lane % 3 == 1 ? 1 : 0;
+            break;
+          default:
+            h_flags[i] = (lane + warp) % 5 == 2 ? 2 : 0;
+            break;
+        }
+
+        h_in[i] = value_pattern == 0 ? false : value_pattern == 1 ? true : ((lane + warp) % 4 == 1);
+      }
+
+      d_in    = h_in;
+      d_flags = h_flags;
+
+      warp_reduce<width, params::total_warps>(
+        d_in, d_out, action_t{thrust::raw_pointer_cast(d_flags.data()), red_op_t{}});
+
+      c2h::host_vector<bool> expected = h_in;
+      compute_host_reference(mode, h_in, h_flags, params::total_warps, width, width, red_op_t{}, expected.begin());
+
+      verify_results(expected, d_out);
+    }
+  }
 }

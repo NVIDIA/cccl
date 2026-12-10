@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -285,6 +285,14 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES take_view(_Range&&, range_difference_t<_Range>)
 template <class _Tp>
 inline constexpr bool enable_borrowed_range<take_view<_Tp>> = enable_borrowed_range<_Tp>;
 
+// A runtime count cannot change the size of an empty range.
+template <class _View>
+inline constexpr size_t __static_size_v<take_view<_View>> = (__static_size_v<_View> == 0) ? 0 : dynamic_extent;
+
+template <class _View>
+inline constexpr size_t __static_size_v<const take_view<_View>> =
+  (range<const take_view<_View>> && __static_size_v<const _View> == 0) ? 0 : dynamic_extent;
+
 _CCCL_END_NAMESPACE_CUDA_STD_RANGES
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_VIEWS
@@ -399,14 +407,15 @@ struct __fn
     class _Range, class _Np, class _RawRange = remove_cvref_t<_Range>, class _Dist = range_difference_t<_Range>)
   _CCCL_REQUIRES(convertible_to<_Np, range_difference_t<_Range>> _CCCL_AND
                    __is_repeat_specialization<_RawRange> _CCCL_AND sized_range<_RawRange>)
-  [[nodiscard]] _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Np&& __n) noexcept(noexcept(
-    views::repeat(::cuda::std::forward_like<_Range>(*__range.__value_),
-                  ::cuda::std::min<_Dist>(::cuda::std::ranges::distance(__range), ::cuda::std::forward<_Np>(__n)))))
-    -> decltype(views::repeat(
+  [[nodiscard]] _CCCL_API constexpr auto
+  _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Np&& __n) noexcept(noexcept(::cuda::std::ranges::views::repeat(
+    ::cuda::std::forward_like<_Range>(*__range.__value_),
+    ::cuda::std::min<_Dist>(::cuda::std::ranges::distance(__range), ::cuda::std::forward<_Np>(__n)))))
+    -> decltype(::cuda::std::ranges::views::repeat(
       ::cuda::std::forward_like<_Range>(*__range.__value_),
       ::cuda::std::min<_Dist>(::cuda::std::ranges::distance(__range), ::cuda::std::forward<_Np>(__n))))
   {
-    return views::repeat(
+    return ::cuda::std::ranges::views::repeat(
       ::cuda::std::forward_like<_Range>(*__range.__value_),
       ::cuda::std::min<_Dist>(::cuda::std::ranges::distance(__range), ::cuda::std::forward<_Np>(__n)));
   }
@@ -416,12 +425,13 @@ struct __fn
     class _Range, class _Np, class _RawRange = remove_cvref_t<_Range>, class _Dist = range_difference_t<_Range>)
   _CCCL_REQUIRES(convertible_to<_Np, range_difference_t<_Range>> _CCCL_AND
                    __is_repeat_specialization<_RawRange> _CCCL_AND(!sized_range<_RawRange>))
-  [[nodiscard]] _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Np&& __n) noexcept(noexcept(
-    views::repeat(::cuda::std::forward_like<_Range>(*__range.__value_),
-                  static_cast<_Dist>(::cuda::std::forward<_Np>(__n))))) -> repeat_view<range_value_t<_RawRange>, _Dist>
+  [[nodiscard]] _CCCL_API constexpr auto
+  _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Np&& __n) noexcept(noexcept(::cuda::std::ranges::views::repeat(
+    ::cuda::std::forward_like<_Range>(*__range.__value_), static_cast<_Dist>(::cuda::std::forward<_Np>(__n)))))
+    -> repeat_view<range_value_t<_RawRange>, _Dist>
   {
-    return views::repeat(::cuda::std::forward_like<_Range>(*__range.__value_),
-                         static_cast<_Dist>(::cuda::std::forward<_Np>(__n)));
+    return ::cuda::std::ranges::views::repeat(
+      ::cuda::std::forward_like<_Range>(*__range.__value_), static_cast<_Dist>(::cuda::std::forward<_Np>(__n)));
   }
 
   // [range.take.overview]: the `iota_view` case.

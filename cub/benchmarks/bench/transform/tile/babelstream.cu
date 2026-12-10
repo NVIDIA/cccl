@@ -6,6 +6,18 @@
 // CCCL_ENABLE_EXPERIMENTAL_TILE_TRANSFORM_DISPATCH the dispatch hook routes them to the tile kernel; otherwise this
 // is the standard CUB transform path. This file disappears once tile dispatch is fully transparent.
 
+#include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+#include <cub/util_namespace.cuh>
+
+#include <thrust/device_vector.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/std/__tuple_dir/tuple.h>
+
+#include <new>
+
+#include <nvbench_helper.cuh>
+
 #include "../common.h"
 
 #if _CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()
@@ -103,7 +115,7 @@ inline constexpr auto startA      = 11;
 inline constexpr auto startB      = 2;
 inline constexpr auto startC      = 1;
 inline constexpr auto startScalar = -2;
-static_assert(startA == (startA + startB + startScalar * startC), "nstream must have a consistent workload");
+static_assert(startA == (startA + startB + (startScalar * startC)), "nstream must have a consistent workload");
 
 template <typename T>
 static void mul(nvbench::state& state, nvbench::type_list<T>)

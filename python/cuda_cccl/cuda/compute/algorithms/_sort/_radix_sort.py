@@ -29,7 +29,6 @@ class _RadixSort(Serializable):
         "d_out_values_cccl",
         "decomposer_op",
         "build_results",
-        "loaded_build_result",
     ]
 
     __serialization_schema__ = (
@@ -107,7 +106,7 @@ class _RadixSort(Serializable):
         stream=None,
     ):
         # Select (and lazily load) the build result for the current device.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
 
@@ -142,7 +141,7 @@ class _RadixSort(Serializable):
 
         selector = -1
 
-        temp_storage_bytes, selector = self.loaded_build_result.compute(
+        temp_storage_bytes, selector = loaded_build_result.compute(
             d_temp_storage,
             temp_storage_bytes,
             self.d_in_keys_cccl,
@@ -192,9 +191,9 @@ def make_radix_sort(
     Args:
         d_in_keys: Device array or DoubleBuffer containing the input keys to be sorted
         d_out_keys: Device array to store the sorted keys
-        d_in_values: Optional Device array or DoubleBuffer containing the input keys to be sorted
+        d_in_values: Optional Device array or DoubleBuffer containing the values to sort along with the keys
         d_out_values: Device array to store the sorted values
-        op: Callable representing the comparison operator
+        order: Sort order for the keys, either ``SortOrder.ASCENDING`` or ``SortOrder.DESCENDING``
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list

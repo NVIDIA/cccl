@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,6 +14,8 @@
 #endif // no system header
 
 #include <cub/detail/null_type.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -35,7 +37,7 @@ class WarpExchangeShfl
                 "LogicalWarpThreads");
 
   template <int NumEntries, int IDX>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   transpose_foreach(InputT (&vals)[ItemsPerThread], const bool xor_bit_set, const unsigned mask)
   {
     // The implementation here is a recursive divide-and-conquer approach
@@ -178,10 +180,10 @@ class WarpExchangeShfl
     // NOTE: Do *NOT* try to refactor this code to use a reference, since nvcc
     //       tends to choke on it and then drop everything into local memory.
     const InputT send_val = (xor_bit_set ? vals[IDX] : vals[IDX + NumEntries]);
-    const InputT recv_val = __shfl_xor_sync(mask, send_val, NumEntries, LogicalWarpThreads);
+    const InputT recv_val = ::__shfl_xor_sync(mask, send_val, NumEntries, LogicalWarpThreads);
     (xor_bit_set ? vals[IDX] : vals[IDX + NumEntries]) = recv_val;
 
-    constexpr int next_idx = IDX + 1 + ((IDX + 1) % NumEntries == 0) * NumEntries;
+    constexpr int next_idx = IDX + 1 + (((IDX + 1) % NumEntries == 0) * NumEntries);
     if constexpr (next_idx < ItemsPerThread)
     {
       transpose_foreach<NumEntries, next_idx>(vals, xor_bit_set, mask);
@@ -189,7 +191,7 @@ class WarpExchangeShfl
   }
 
   template <int NumEntries>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   transpose(InputT (&vals)[ItemsPerThread], const unsigned int lane_id, const unsigned int mask)
   {
     if constexpr (NumEntries != 0)
@@ -202,7 +204,7 @@ class WarpExchangeShfl
   }
 
   template <size_t... Is>
-  _CCCL_DEVICE void copy_into(
+  _CCCL_DEVICE_API void copy_into(
     InputT (&vals)[ItemsPerThread], const InputT (&input_items)[ItemsPerThread], ::cuda::std::index_sequence<Is...>)
   {
     // A #pragma unroll'ed for-loop is not sufficient, it produces worse SASS
@@ -210,25 +212,25 @@ class WarpExchangeShfl
   }
 
   template <typename OutputT, size_t... Is>
-  _CCCL_DEVICE void copy_out(
+  _CCCL_DEVICE_API void copy_out(
     OutputT (&output_items)[ItemsPerThread], const InputT (&vals)[ItemsPerThread], ::cuda::std::index_sequence<Is...>)
   {
     // A #pragma unroll'ed for-loop is not sufficient, it produces worse SASS
     ((output_items[Is] = vals[Is]), ...);
   }
 
-  const unsigned int lane_id     = CUB_NS_QUALIFIER::detail::logical_lane_id<LogicalWarpThreads>();
-  const unsigned int member_mask = CUB_NS_QUALIFIER::detail::warp_mask<LogicalWarpThreads>();
+  const unsigned int lane_id     = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
+  const unsigned int member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
 
 public:
   using TempStorage = NullType;
 
   WarpExchangeShfl() = delete;
 
-  explicit _CCCL_DEVICE _CCCL_FORCEINLINE WarpExchangeShfl(TempStorage&) {}
+  explicit _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpExchangeShfl(TempStorage&) {}
 
   template <typename OutputT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   BlockedToStriped(const InputT (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
     InputT vals[ItemsPerThread];
@@ -240,7 +242,7 @@ public:
   }
 
   template <typename OutputT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   StripedToBlocked(const InputT (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
     BlockedToStriped(input_items, output_items);
@@ -255,7 +257,7 @@ public:
   };
 
   template <typename OffsetT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterToStriped(InputT (&)[ItemsPerThread], OffsetT (&)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterToStriped(InputT (&)[ItemsPerThread], OffsetT (&)[ItemsPerThread])
   {
     static_assert(dependent_false<OffsetT>::value,
                   "Shuffle specialization of warp exchange does not support\n"
@@ -264,7 +266,7 @@ public:
   }
 
   template <typename OutputT, typename OffsetT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ScatterToStriped(const InputT (&)[ItemsPerThread], OutputT (&)[ItemsPerThread], OffsetT (&)[ItemsPerThread])
   {
     static_assert(dependent_false<OffsetT>::value,

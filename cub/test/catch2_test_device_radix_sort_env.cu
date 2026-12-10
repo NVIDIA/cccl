@@ -7,19 +7,30 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/double_buffer.cuh>
+#include <cub/detail/logging.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_radix_sort.cuh>
+#include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/devices>
 #include <cuda/execution>
 #include <cuda/std/cstdint>
+#include <cuda/std/tuple>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <ostream>
 #include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceRadixSort::SortPairs, device_radix_sort_pairs);
@@ -671,7 +682,7 @@ CUB_TEST("Device radix sort keys uses environment", "[radix_sort][device]", CUB_
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
     0,
-    static_cast<int>(static_cast<int>(sizeof(int) * 8)),
+    static_cast<int>(sizeof(int) * 8),
     env);
 
   const c2h::device_vector<int> expected_keys{0, 3, 5, 6, 7, 8, 9};
@@ -703,7 +714,7 @@ CUB_TEST("Device radix sort keys descending uses environment", "[radix_sort][dev
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
     0,
-    static_cast<int>(static_cast<int>(sizeof(int) * 8)),
+    static_cast<int>(sizeof(int) * 8),
     env);
 
   const c2h::device_vector<int> expected_keys{9, 8, 7, 6, 5, 3, 0};
@@ -1433,7 +1444,7 @@ CUB_TEST_CASE("Device radix sort keys uses custom stream", "[radix_sort][device]
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
     0,
-    static_cast<int>(static_cast<int>(sizeof(int) * 8)),
+    static_cast<int>(sizeof(int) * 8),
     env);
 
   custom_stream.sync();
@@ -1462,7 +1473,7 @@ CUB_TEST_CASE("Device radix sort keys descending uses custom stream", "[radix_so
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
     0,
-    static_cast<int>(static_cast<int>(sizeof(int) * 8)),
+    static_cast<int>(sizeof(int) * 8),
     env);
 
   custom_stream.sync();
@@ -3446,6 +3457,12 @@ CUB_TEST("Test RadixSortPolicy properties", "[radix_sort][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_histogram)

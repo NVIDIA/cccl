@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,7 +24,6 @@
 
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
@@ -37,14 +36,14 @@ CUB_NAMESPACE_BEGIN
  * Deprecated [Since 3.0]
  */
 template <typename AIteratorT, typename BIteratorT, typename OffsetT, typename CoordinateT>
-CCCL_DEPRECATED _CCCL_HOST_DEVICE _CCCL_FORCEINLINE void MergePathSearch(
+CCCL_DEPRECATED _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void MergePathSearch(
   OffsetT diagonal, AIteratorT a, BIteratorT b, OffsetT a_len, OffsetT b_len, CoordinateT& path_coordinate)
 {
   /// The value type of the input iterator
   using T = cub::detail::it_value_t<AIteratorT>;
 
-  OffsetT split_min = ::cuda::std::max(diagonal - b_len, 0);
-  OffsetT split_max = ::cuda::std::min(diagonal, a_len);
+  OffsetT split_min = (::cuda::std::max) (diagonal - b_len, 0);
+  OffsetT split_max = (::cuda::std::min) (diagonal, a_len);
 
   while (split_min < split_max)
   {
@@ -61,7 +60,7 @@ CCCL_DEPRECATED _CCCL_HOST_DEVICE _CCCL_FORCEINLINE void MergePathSearch(
     }
   }
 
-  path_coordinate.x = ::cuda::std::min(split_min, a_len);
+  path_coordinate.x = (::cuda::std::min) (split_min, a_len);
   path_coordinate.y = diagonal - split_min;
 }
 
@@ -80,7 +79,7 @@ CCCL_DEPRECATED _CCCL_HOST_DEVICE _CCCL_FORCEINLINE void MergePathSearch(
  */
 // TODO(bgruber): deprecate once ::cuda::std::lower_bound is made public
 template <typename InputIteratorT, typename OffsetT, typename T>
-_CCCL_DEVICE _CCCL_FORCEINLINE OffsetT LowerBound(InputIteratorT input, OffsetT num_items, T val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT LowerBound(InputIteratorT input, OffsetT num_items, T val)
 {
   OffsetT retval = 0;
   while (num_items > 0)
@@ -115,7 +114,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE OffsetT LowerBound(InputIteratorT input, OffsetT 
  */
 // TODO(bgruber): deprecate once ::cuda::std::upper_bound is made public
 template <typename InputIteratorT, typename OffsetT, typename T>
-_CCCL_DEVICE _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, OffsetT num_items, T val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, OffsetT num_items, T val)
 {
   OffsetT retval = 0;
   while (num_items > 0)
@@ -126,16 +125,17 @@ _CCCL_DEVICE _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, OffsetT 
 #if _CCCL_HAS_NVFP16()
     if constexpr (::cuda::std::is_same_v<T, __half>)
     {
-      lt = __hlt(val, input[retval + half]);
+      lt = __hlt(val, input[retval + half]); // NOLINT(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
       if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
     {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                        (lt = __hlt(val, input[retval + half]);),
-                        (lt = __bfloat162float(val) < __bfloat162float(input[retval + half]);));
+      NV_IF_ELSE_TARGET(
+        NV_PROVIDES_SM_80,
+        (lt = __hlt(val, input[retval + half]);),
+        (lt = __bfloat162float(val) < __bfloat162float(input[retval + half]);)); // NOLINT(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVBF16()

@@ -17,7 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;
@@ -56,7 +57,8 @@ int main(int argc, char** argv)
       Anew(i, j) = A(i, j);
     };
 
-  cudaEvent_t start, stop;
+  cudaEvent_t start;
+  cudaEvent_t stop;
 
   cuda_safe_call(cudaEventCreate(&start));
   cuda_safe_call(cudaEventCreate(&stop));

@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,6 +21,8 @@
 
 #include <cub/detail/type_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_batched_wspro.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -115,7 +117,7 @@ private:
   static constexpr auto max_out_per_thread = ::cuda::ceil_div(Batches, LogicalWarpThreads);
 
   template <class InputT, class OutputT, class ReductionOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void check_constraints()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void check_constraints()
   {
     static_assert(detail::is_fixed_size_random_access_range_v<InputT>,
                   "InputT must support the subscript operator[] and have a compile-time size");

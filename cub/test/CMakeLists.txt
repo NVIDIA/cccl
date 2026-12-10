@@ -266,6 +266,18 @@ function(
       target_compile_options(${test_target} PRIVATE -ftemplate-depth=1000) # for handling large type lists
     endif()
 
+    # MSVC 19.52's host inliner can use 20 GiB expanding nested policy dispatch across the CI architectures.
+    if (
+      test_name STREQUAL "device.segmented_sort_custom_policy_hub"
+      AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
+      AND MSVC_VERSION EQUAL 1952
+    )
+      target_compile_options(
+        ${test_target}
+        PRIVATE $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=/Ob0>
+      )
+    endif()
+
     if (
       CCCL_ENABLE_EXPERIMENTAL_TILE_TRANSFORM_DISPATCH
       AND "${test_src}" MATCHES "test_device_transform_tile\\.cu$"
@@ -574,6 +586,26 @@ foreach (test_src IN LISTS test_srcs)
     endforeach() # Variant
   endif() # Has variants
 endforeach() # Source file
+
+# Reuse the strict public-API request as a positive compile-only regression: SM90+ must discard the
+# forced-baseline diagnostic. An object target avoids running an SM90-only fatbinary on older GPUs.
+# Clang-CUDA leaves __CUDA_ARCH_LIST__ undefined, so __target_compute_capabilities() falls back to all CCs.
+if (NOT "${CMAKE_CUDA_COMPILER_ID}" STREQUAL "Clang")
+  set(strict_topk_target cub.test.device.batched_topk_supported_arch)
+  add_library(
+    ${strict_topk_target}
+    OBJECT
+    test_device_batched_topk_unsupported_arch_fail.cu
+  )
+  cccl_configure_target(${strict_topk_target})
+  cub_configure_cuda_target(${strict_topk_target} RDC OFF)
+  cccl_ensure_metatargets(${strict_topk_target})
+  target_link_libraries(${strict_topk_target} PRIVATE cub.compiler_interface)
+  set_target_properties(
+    ${strict_topk_target}
+    PROPERTIES CUDA_ARCHITECTURES "90-virtual"
+  )
+endif()
 
 add_subdirectory(cmake)
 add_subdirectory(cubin-check)

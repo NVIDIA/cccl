@@ -16,9 +16,15 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <sstream>
+#include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -191,7 +197,8 @@ void run(const char* inputfile)
         in_body = true;
 
         // Look for parameters
-        size_t begin_params, end_params;
+        size_t begin_params;
+        size_t end_params;
         begin_params       = line.find('(');
         end_params         = line.find(')');
         std::string params = line.substr(begin_params + 1, end_params - begin_params - 1);

@@ -14,17 +14,18 @@
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/stream>
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <class Group>
 __device__ void test_group_membership(const Group& group, cuda::std::uint32_t count, cuda::std::uint32_t rank)
 {
   static_assert(cudax::coop::group<Group>);
-  static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_type>);
+  static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
 
   REQUIRE(cuda::gpu_thread.count(group) == count);
   REQUIRE(cuda::gpu_thread.rank(group) == rank);
@@ -44,20 +45,31 @@ struct TestKernel1
     test_group_membership(group1, 16, rank % 16);
     REQUIRE(group1.count(parent_group) == 2);
     REQUIRE(group1.rank(parent_group) == rank / 16);
+    group1.sync();
+    group1.sync(cudax::coop::aligned);
 
     const cudax::coop::virtual_group group2{cuda::gpu_thread, group1, cudax::coop::group_as{cuda::std::array{8, 8}}};
     test_group_membership(group2, 8, rank % 8);
     REQUIRE(group2.count(group1) == 2);
     REQUIRE(group2.rank(group1) == (rank % 16) / 8);
+    group2.sync();
+    group2.sync(cudax::coop::aligned);
 
     const cudax::coop::virtual_group group3{cuda::gpu_thread, group2, cudax::coop::group_by{4}};
     test_group_membership(group3, 4, rank % 4);
     REQUIRE(group3.count(group2) == 2);
     REQUIRE(group3.rank(group2) == (rank % 8) / 4);
-
-    group1.sync();
-    group2.sync_aligned();
     group3.sync();
+    group3.sync(cudax::coop::aligned);
+
+    constexpr unsigned unit_counts[]{16, 8, 4, 4};
+    const cudax::coop::virtual_group group4{
+      cuda::gpu_thread, parent_group, cudax::coop::group_as{unit_counts} | cudax::coop::group_by{4}};
+    test_group_membership(group4, 4, rank % 4);
+    REQUIRE(group4.count(parent_group) == 8);
+    REQUIRE(group4.rank(parent_group) == rank / 4);
+    group4.sync();
+    group4.sync(cudax::coop::aligned);
   }
 };
 
@@ -91,7 +103,7 @@ struct TestKernel2
 
     group1.sync();
     group2.sync();
-    group3.sync_aligned();
+    group3.sync(cudax::coop::aligned);
     group4.sync();
   }
 };
@@ -118,8 +130,8 @@ struct TestKernel3
 
     group1.sync();
     group2.sync();
-    group1.sync_aligned();
-    group2.sync_aligned();
+    group1.sync(cudax::coop::aligned);
+    group2.sync(cudax::coop::aligned);
   }
 };
 

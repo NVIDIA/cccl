@@ -16,7 +16,7 @@
 
 #include "test_macros.h"
 
-#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC) || _CCCL_CUDA_COMPILER(CLANG)
+#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_CUDA_COMPILER(CLANG)
 // These compilers have trouble making substitution failures during
 // alias template instantiation non-fatal.
 #  define SKIP_SFINAE_TESTS
@@ -78,7 +78,7 @@ TEST_FUNC constexpr bool test_call_indirect(long)
 }
 
 static_assert(test_call_indirect<Incomplete, Empty>(0));
-#if !defined(SKIP_SFINAE_TESTS)
+#ifndef SKIP_SFINAE_TESTS
 static_assert(!test_call_indirect<Incomplete>(0));
 static_assert(!test_call_indirect<Incomplete, Empty, int>(0));
 #endif

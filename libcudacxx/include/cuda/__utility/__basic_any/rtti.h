@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -207,7 +207,7 @@ template <class _SrcInterface, class _DstInterface>
   {
     return nullptr;
   }
-  else if constexpr (::cuda::std::is_same_v<_SrcInterface const, _DstInterface const>)
+  if constexpr (::cuda::std::is_same_v<_SrcInterface const, _DstInterface const>)
   {
     return __src_vptr;
   }
@@ -235,7 +235,7 @@ template <class _SrcInterface, class _DstInterface>
   }
   else
   {
-    auto __dst_vptr = __try_vptr_cast<_SrcInterface, _DstInterface>(__src_vptr);
+    auto __dst_vptr = ::cuda::__try_vptr_cast<_SrcInterface, _DstInterface>(__src_vptr);
     if (!__dst_vptr && __src_vptr)
     {
       _CCCL_THROW(::std::bad_any_cast);

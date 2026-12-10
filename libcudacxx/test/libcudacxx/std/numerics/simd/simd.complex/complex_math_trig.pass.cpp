@@ -11,7 +11,7 @@
 // UNSUPPORTED: force-tile
 // error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.complex.math] trigonometric and hyperbolic functions:
 // sin, asin, cos, acos, tan, atan, sinh, asinh, cosh, acosh, tanh, atanh
@@ -20,9 +20,9 @@
 // UNSUPPORTED: msvc && nvcc-12.0
 
 #include <cuda/numeric>
-#include <cuda/std/__simd_>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
@@ -156,10 +156,10 @@ TEST_HOST_DEVICE_FUNC bool test_runtime()
   test_type<__half, 4>();
 #endif // _LIBCUDACXX_HAS_NVFP16()
 // precision issues with __nv_bfloat16
-#if _LIBCUDACXX_HAS_NVBF16() && !TEST_CUDA_COMPILER(NVCC, <, 13) && !TEST_COMPILER(NVRTC, <, 13)
+#if _LIBCUDACXX_HAS_NVBF16() && !TEST_CUDA_COMPILER(NVCC, <, 13) && !TEST_CUDA_COMPILER(NVRTC, <, 13)
   test_type<__nv_bfloat16, 1>();
   test_type<__nv_bfloat16, 4>();
-#endif // _LIBCUDACXX_HAS_NVBF16()&& !TEST_CUDA_COMPILER(NVCC, <, 13) && !TEST_COMPILER(NVRTC, <, 13)
+#endif // _LIBCUDACXX_HAS_NVBF16()&& !TEST_CUDA_COMPILER(NVCC, <, 13) && !TEST_CUDA_COMPILER(NVRTC, <, 13)
   return true;
 }
 

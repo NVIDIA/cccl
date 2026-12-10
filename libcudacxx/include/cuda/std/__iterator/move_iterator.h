@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -89,12 +89,8 @@ struct __move_iter_category_base<_Iter, enable_if_t<__has_iter_category<iterator
 };
 
 template <class _Iter, class _Sent>
-_CCCL_CONCEPT_FRAGMENT(
-  __move_iter_comparable_,
-  requires()(requires(convertible_to<decltype(declval<const _Iter&>() == declval<_Sent>()), bool>)));
-
-template <class _Iter, class _Sent>
-_CCCL_CONCEPT __move_iter_comparable = _CCCL_FRAGMENT(__move_iter_comparable_, _Iter, _Sent);
+_CCCL_CONCEPT __move_iter_comparable = _CCCL_REQUIRES_EXPR((_Iter, _Sent))(
+  _Satisfies(convertible_to, bool)::cuda::std::declval<const _Iter&>() == ::cuda::std::declval<_Sent>());
 
 template <class _Iter>
 inline constexpr bool __noexcept_move_iter_iter_move =
@@ -106,7 +102,6 @@ _LIBCUDACXX_BEGIN_HIDDEN_FRIEND_NAMESPACE
 template <class _Iter>
 class _CCCL_TYPE_VISIBILITY_DEFAULT move_iterator : public __move_iter_category_base<_Iter>
 {
-private:
   template <class _It2>
   friend class move_iterator;
 
@@ -408,6 +403,10 @@ public:
 };
 _CCCL_CTAD_SUPPORTED_FOR_TYPE(move_iterator);
 _LIBCUDACXX_END_HIDDEN_FRIEND_NAMESPACE(move_iterator)
+
+template <class _Iter1, class _Iter2>
+inline constexpr bool disable_sized_sentinel_for<move_iterator<_Iter1>, move_iterator<_Iter2>> =
+  !sized_sentinel_for<_Iter1, _Iter2>;
 
 // Some compilers have issues determining __is_fancy_pointer
 #if _CCCL_COMPILER(GCC) || _CCCL_COMPILER(MSVC)

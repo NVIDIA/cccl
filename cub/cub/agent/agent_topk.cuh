@@ -5,9 +5,9 @@
 //! cub::AgentTopK implements a stateful abstraction of CUDA thread blocks for participating in device-wide topK.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,6 +22,7 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/topk_helpers.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -231,7 +232,7 @@ struct AgentTopK
   //! @param identify_candidates_op
   //!   Filter operator
   //!
-  _CCCL_DEVICE _CCCL_FORCEINLINE AgentTopK(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE AgentTopK(
     TempStorage& temp_storage,
     const KeyInputIteratorT d_keys_in,
     KeyOutputIteratorT d_keys_out,
@@ -260,7 +261,7 @@ struct AgentTopK
 
   // Process a range of input data in tiles, calling f(key, index) for each element
   template <typename InputItT, typename FuncT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void process_range(InputItT in, const OffsetT num_items, FuncT f)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void process_range(InputItT in, const OffsetT num_items, FuncT f)
   {
     key_in_t thread_data[items_per_thread];
 
@@ -272,7 +273,7 @@ struct AgentTopK
     const OffsetT last_block_id          = (total_num_blocks - 1) % gridDim.x;
 
     OffsetT tile_base = static_cast<OffsetT>(blockIdx.x * tile_items); // NOLINT(bugprone-misplaced-widening-cast)
-    OffsetT offset    = threadIdx.x * items_per_thread + tile_base;
+    OffsetT offset    = (threadIdx.x * items_per_thread) + tile_base;
 
     for (int i_block = static_cast<int>(blockIdx.x); i_block < total_num_blocks - 1;
          i_block += static_cast<int>(gridDim.x))
@@ -314,7 +315,7 @@ struct AgentTopK
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void init_histograms(OffsetT* histogram)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void init_histograms(OffsetT* histogram)
   {
     // Initialize histogram bin counts to zeros
     int histo_offset = 0;
@@ -332,7 +333,7 @@ struct AgentTopK
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void merge_histograms(OffsetT* global_histogram)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_histograms(OffsetT* global_histogram)
   {
     int histo_offset = 0;
 
@@ -342,19 +343,20 @@ struct AgentTopK
     {
       if (temp_storage.histogram[histo_offset + threadIdx.x] != 0)
       {
-        atomicAdd(global_histogram + (histo_offset + threadIdx.x), temp_storage.histogram[histo_offset + threadIdx.x]);
+        ::atomicAdd(global_histogram + (histo_offset + threadIdx.x),
+                    temp_storage.histogram[histo_offset + threadIdx.x]);
       }
     }
 
     // Finish up with guarded merging if necessary
     if ((num_buckets % threads_per_block != 0) && (histo_offset + threadIdx.x < num_buckets))
     {
-      atomicAdd(global_histogram + (histo_offset + threadIdx.x), temp_storage.histogram[histo_offset + threadIdx.x]);
+      ::atomicAdd(global_histogram + (histo_offset + threadIdx.x), temp_storage.histogram[histo_offset + threadIdx.x]);
     }
   }
 
   // Fused filtering of the current pass and building histogram for the next pass
-  _CCCL_DEVICE _CCCL_FORCEINLINE void filter_and_histogram(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void filter_and_histogram(
     key_in_t* in_buf,
     OffsetT* in_idx_buf,
     key_in_t* out_buf,
@@ -382,7 +384,7 @@ struct AgentTopK
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate || pre_res == candidate_class::selected)
       {
-        const OutOffsetT pos = atomicAdd(p_out_cnt, OutOffsetT{1});
+        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -399,7 +401,7 @@ struct AgentTopK
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate)
       {
-        const OffsetT pos = atomicAdd(p_filter_cnt, OffsetT{1});
+        const OffsetT pos = ::atomicAdd(p_filter_cnt, OffsetT{1});
         out_buf[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -408,11 +410,11 @@ struct AgentTopK
         }
 
         const int bucket = extract_bin_op(key);
-        atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+        ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
       }
       else if (pre_res == candidate_class::selected)
       {
-        const OutOffsetT pos = atomicAdd(p_out_cnt, OutOffsetT{1});
+        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -433,7 +435,7 @@ struct AgentTopK
       if (pre_res == candidate_class::candidate)
       {
         const int bucket = extract_bin_op(key);
-        atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+        ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
       }
     };
 
@@ -485,7 +487,7 @@ struct AgentTopK
   }
 
   // Replace histogram with its own prefix sum
-  _CCCL_DEVICE _CCCL_FORCEINLINE void compute_bin_offsets(volatile OffsetT* histogram)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void compute_bin_offsets(volatile OffsetT* histogram)
   {
     OffsetT thread_data[bins_per_thread]{};
 
@@ -500,7 +502,7 @@ struct AgentTopK
   }
 
   // Identify the bucket that the k-th value falls into
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   choose_bucket(Counter<key_in_t, OffsetT, OutOffsetT>* counter, const OutOffsetT k, const int pass)
   {
     // Initialize histogram bin counts to zeros
@@ -522,7 +524,7 @@ struct AgentTopK
         counter->len              = cur - prev;
         const unsigned int bucket = static_cast<unsigned int>(bin_idx);
         // Update the "splitter" key by adding the radix digit of the k-th item bin of this pass
-        set_kth_key_bits<key_in_t, bits_per_pass>(counter->kth_key_bits, pass, bucket);
+        _CUB::detail::topk::set_kth_key_bits<key_in_t, bits_per_pass>(counter->kth_key_bits, pass, bucket);
       }
     };
 
@@ -543,7 +545,7 @@ struct AgentTopK
   // the histogram for the next pass. The caller-supplied counter_update_fn runs on thread 0 of the
   // last block to update pass-specific counter state.
   template <typename CounterUpdateFn>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void finalize_pass(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void finalize_pass(
     Counter<key_in_t, OffsetT, OutOffsetT>* counter,
     OffsetT* histogram,
     OutOffsetT current_k,
@@ -552,7 +554,7 @@ struct AgentTopK
     CounterUpdateFn counter_update_fn)
   {
     // Make this block's histogram contributions visible device-wide before publishing retirement
-    __threadfence();
+    ::__threadfence();
 
     // Wait for all threads in this block to finish merge_histograms() before thread 0 signals completion
     __syncthreads();
@@ -561,12 +563,12 @@ struct AgentTopK
     bool is_last_block = false;
     if (threadIdx.x == 0)
     {
-      const unsigned int finished = atomicInc(&counter->finished_block_cnt, gridDim.x - 1);
+      const unsigned int finished = ::atomicInc(&counter->finished_block_cnt, gridDim.x - 1);
       is_last_block               = (finished == (gridDim.x - 1));
     }
 
     // syncthreads ensures that the BlockLoad for loading the global histogram can reuse the temporary storage
-    if (__syncthreads_or(is_last_block))
+    if (::__syncthreads_or(is_last_block))
     {
       if (threadIdx.x == 0)
       {
@@ -589,7 +591,7 @@ struct AgentTopK
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void invoke_last_filter(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void invoke_last_filter(
     key_in_t* in_buf, OffsetT* in_idx_buf, Counter<key_in_t, OffsetT, OutOffsetT>* counter, OutOffsetT k, int pass)
   {
     const bool load_from_original_input = (pass <= 1) || counter->previous_len > buffer_length;
@@ -611,7 +613,7 @@ struct AgentTopK
       const candidate_class res = identify_candidates_op(key);
       if (res == candidate_class::selected)
       {
-        const OutOffsetT pos = atomicAdd(p_out_cnt, OffsetT{1});
+        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OffsetT{1});
         d_keys_out[pos]      = key;
         if constexpr (!keys_only)
         {
@@ -622,7 +624,7 @@ struct AgentTopK
       }
       else if (res == candidate_class::candidate)
       {
-        const OutOffsetT back_pos = atomicAdd(p_out_back_cnt, OffsetT{1});
+        const OutOffsetT back_pos = ::atomicAdd(p_out_back_cnt, OffsetT{1});
 
         if (back_pos < num_of_kth_needed)
         {
@@ -647,7 +649,7 @@ struct AgentTopK
     }
   }
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE void invoke_filter_and_histogram(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void invoke_filter_and_histogram(
     key_in_t* in_buf,
     OffsetT* in_idx_buf,
     key_in_t* out_buf,
@@ -711,7 +713,7 @@ struct AgentTopK
 
   // Histogram-only pass: computes the histogram over the full input without filtering.
   // Used for the first radix pass before any candidates have been identified.
-  _CCCL_DEVICE _CCCL_FORCEINLINE void invoke_histogram_only(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void invoke_histogram_only(
     Counter<key_in_t, OffsetT, OutOffsetT>* counter, OffsetT* histogram, int pass, bool is_last_pass)
   {
     // Initialize shared memory histogram
@@ -721,7 +723,7 @@ struct AgentTopK
     // Compute per-thread block histograms over the full input
     auto f = [this](key_in_t key, OffsetT /*index*/) {
       const int bucket = extract_bin_op(key);
-      atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
+      ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
     };
     process_range(d_keys_in, num_items, f);
 

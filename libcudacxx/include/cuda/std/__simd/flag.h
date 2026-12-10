@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -103,7 +103,7 @@ template <typename... _Flags>
 inline constexpr bool __has_overaligned_flag_v = (false || ... || (__overaligned_value_v<_Flags> != 0));
 
 template <typename... _Flags>
-inline constexpr size_t __overaligned_alignment_v = ::cuda::std::max({size_t{0}, __overaligned_value_v<_Flags>...});
+inline constexpr size_t __overaligned_alignment_v = (::cuda::std::max) ({size_t{0}, __overaligned_value_v<_Flags>...});
 
 _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 

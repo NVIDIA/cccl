@@ -16,6 +16,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 class ciphertext;
@@ -31,7 +36,7 @@ public:
       : values(v)
       , ctx(ctx)
   {
-    l = ctx.logical_data(&values[0], values.size());
+    l = ctx.logical_data(values.data(), values.size());
   }
 
   void set_symbol(std::string s)

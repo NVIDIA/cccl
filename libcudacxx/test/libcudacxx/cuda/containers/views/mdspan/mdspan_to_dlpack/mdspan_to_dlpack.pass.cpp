@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/utility>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 void check_datatype(const DLDataType& dt, uint8_t code, uint8_t bits, uint16_t lanes)

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -60,10 +61,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
       {
         return (__x < 0) ? __x_dbl : -__x_dbl;
       }
-      else
-      {
-        return (__x < 0) ? -__x_dbl : __x_dbl;
-      }
+      return (__x < 0) ? -__x_dbl : __x_dbl;
     }
   }
   else // ^^^ integral ^^^ / vvv floating_point vvv
@@ -77,7 +75,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_HAS_FLOAT128()
       if constexpr (is_same_v<_Tp, __float128>)
       {
-#  if defined(_CCCL_BUILTIN_COPYSIGNF128)
+#  ifdef _CCCL_BUILTIN_COPYSIGNF128
         // nvcc doesn't support _CCCL_BUILTIN_COPYSIGNF128 in constexpr context
 #    if _CCCL_CUDA_COMPILER(NVCC)
         _CCCL_IF_NOT_CONSTEVAL_DEFAULT

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,15 +25,14 @@
 #include <cuda/hierarchy>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__utility/move.h>
+#include <cuda/std/cstdint>
 
 #include <cuda/experimental/coop/__group/concepts.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
-#include <cuda/experimental/coop/__group/synchronizer/arrival_token.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !defined(_CCCL_DOXYGEN_INVOKED)
+#ifndef _CCCL_DOXYGEN_INVOKED
 
 namespace cuda::experimental::coop
 {
@@ -42,9 +41,14 @@ class lane_synchronizer
 public:
   struct __synchronizer_instance
   {
-    using arrival_token _CCCL_NODEBUG = __dummy_arrival_token<__synchronizer_instance>;
+    using arrival_token _CCCL_NODEBUG = void;
 
     ::cuda::device::lane_mask __lane_mask_;
+
+    [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+    {
+      return false;
+    }
 
     template <class _Hierarchy>
     _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
@@ -56,36 +60,6 @@ public:
     _CCCL_DEVICE_API void do_sync_aligned(const _Hierarchy&) const
     {
       ::__syncwarp(__lane_mask_.value());
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy&) const
-    {
-      return arrival_token{};
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy&) const
-    {
-      return arrival_token{};
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API void do_wait(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
-    {
-      // Construct a temporary object, so we set __tok to moved-from state.
-      _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__valid(),
-                   "invalid arrival token passed to do_wait function");
-      do_sync(__hier);
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API void do_wait_aligned(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
-    {
-      // Construct a temporary object, so we set __tok to moved-from state.
-      _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__valid(),
-                   "invalid arrival token passed to do_wait_aligned function");
-      do_sync_aligned(__hier);
     }
 
     template <class _MappingResult, class _Hierarchy>
@@ -103,7 +77,8 @@ public:
     static_assert(__group_mapping_result<_MappingResult>);
     if (__mapping_result.is_valid())
     {
-      _CCCL_ASSERT(::cuda::std::popcount(__mapping_result.lane_mask().value()) == __mapping_result.unit_count(),
+      _CCCL_ASSERT(static_cast<::cuda::std::uint32_t>(::cuda::std::popcount(__mapping_result.lane_mask().value()))
+                     == __mapping_result.unit_count(),
                    "lane_synchronizer can only synchronize units within the same warp");
     }
     return {__mapping_result.is_valid() ? __mapping_result.lane_mask() : ::cuda::device::lane_mask::none()};

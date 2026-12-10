@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__cccl_config>
 #include <cuda/atomic>
 #include <cuda/buffer>
 #include <cuda/devices>
@@ -10,7 +9,9 @@
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
@@ -22,6 +23,8 @@
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map_ref.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -31,11 +34,14 @@ namespace cudax = cuda::experimental;
 template <int N>
 using int_c = ::cuda::std::integral_constant<int, N>;
 
+// %PARAM% TEST_MAPPED_TYPE mapped 0:1
+// %PARAM% TEST_PROBING probing 0:1
+
 using key_types     = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using mapped_types  = key_types;
+using mapped_types  = c2h::type_list<c2h::get<TEST_MAPPED_TYPE, key_types>>;
 using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
 using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
-using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
+using probing_kinds = c2h::type_list<int_c<TEST_PROBING>>; // 0 = linear probing, 1 = double hashing
 
 template <class Pair>
 struct make_pair
@@ -81,7 +87,7 @@ template <class Ref, class Iterator>
 _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(block_size) void device_insert_or_assign(Ref ref, Iterator first, int n)
 {
   const auto group = cooperative_groups::tiled_partition<Ref::cg_size>(cooperative_groups::this_thread_block());
-  const auto i     = (cuda::std::int64_t{blockIdx.x} * blockDim.x + threadIdx.x) / Ref::cg_size;
+  const auto i     = ((cuda::std::int64_t{blockIdx.x} * blockDim.x) + threadIdx.x) / Ref::cg_size;
   if (i < n)
   {
     // Exercise the cooperative overload even for cg_size == 1.
@@ -155,7 +161,7 @@ C2H_TEST(
   {
     const auto run = [&](int offset) {
       const auto config = ::cuda::make_config(
-        ::cuda::grid_dims(static_cast<unsigned>((num_keys * cg_size + block_size - 1) / block_size)),
+        ::cuda::grid_dims(static_cast<unsigned>(((num_keys * cg_size) + block_size - 1) / block_size)),
         ::cuda::block_dims<block_size>());
       ::cuda::launch(
         stream,
@@ -198,6 +204,7 @@ C2H_TEST(
   }
 }
 
+#if TEST_MAPPED_TYPE == 0 && TEST_PROBING == 0
 struct constant_hash
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(int) const noexcept
@@ -343,3 +350,4 @@ C2H_TEST("fixed_capacity_map insert_or_assign contended erased slots", "[contain
     cuda::counting_iterator<int>{17},
     matches_payload<int>{results.data(), 7, 400, true}));
 }
+#endif // TEST_MAPPED_TYPE == 0 && TEST_PROBING == 0

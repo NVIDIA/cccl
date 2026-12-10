@@ -7,26 +7,30 @@
 #  define CCCL_IGNORE_DEPRECATED_API
 #endif
 
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/device/device_histogram.cuh>
 
 #include <thrust/gather.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/bit>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/type_traits>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <limits>
 #include <tuple>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
 #include <c2h/vector.h>
 
@@ -401,7 +405,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
       const auto* sample_ptr = unwrap(thrust::raw_pointer_cast(d_samples.data()));
       if constexpr (ActiveChannels == 1 && Channels == 1)
       {
-        if (true)
+        if (true) // NOLINT(readability-simplify-boolean-expr)
         {
           // call new API entry-point
           histogram_even(
@@ -430,7 +434,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
       }
       else
       {
-        if (true)
+        if (true) // NOLINT(readability-simplify-boolean-expr)
         {
           // new API entry-point
           multi_histogram_even<Channels, ActiveChannels>(
@@ -491,7 +495,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
       std::copy(h_levels.begin(), h_levels.end(), d_levels.begin());
       if constexpr (ActiveChannels == 1 && Channels == 1)
       {
-        if (true)
+        if (true) // NOLINT(readability-simplify-boolean-expr)
         {
           // call new API entry-point
           histogram_range(
@@ -518,7 +522,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
       }
       else
       {
-        if (true)
+        if (true) // NOLINT(readability-simplify-boolean-expr)
         {
           // call new API entry-point
           auto d_histogram_ptrs = to_array_of_ptrs(d_histogram);
@@ -1132,7 +1136,7 @@ CUB_TEST("DeviceHistogram::Histogram* bin indices survive the output decode", "[
     constexpr int fp16_num_levels = fp16_num_bins + 1;
     const auto exact_fp16         = [](int i) {
       // In [2048, 4096), the spacing between adjacent half values becomes 2.
-      const int k = i < 2048 ? i : 2048 + (i - 2048) * 2;
+      const int k = i < 2048 ? i : 2048 + ((i - 2048) * 2);
       return half_t{static_cast<float>(k) / 1024.0f};
     };
 
@@ -1204,7 +1208,7 @@ CUB_TEST("DeviceHistogram::HistogramRange byte samples with wide bins",
     h_levels[channel].resize(num_bins + 1);
     for (int i = 0; i <= num_bins; ++i)
     {
-      h_levels[channel][i] = lower + (upper - lower) * (static_cast<float>(i) / static_cast<float>(num_bins));
+      h_levels[channel][i] = lower + ((upper - lower) * (static_cast<float>(i) / static_cast<float>(num_bins)));
     }
     d_levels[channel] = h_levels[channel];
     d_histogram[channel].resize(num_bins);

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,6 +22,7 @@
 
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/make_heap.h>
 #include <cuda/std/__algorithm/make_projected.h>
@@ -32,7 +33,6 @@
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -47,7 +47,7 @@ template <class _AlgPolicy,
           class _Sentinel2,
           class _Proj1,
           class _Proj2>
-_CCCL_API constexpr pair<_InputIterator, _RandomAccessIterator> __partial_sort_copy(
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<_InputIterator, _RandomAccessIterator> __partial_sort_copy(
   _InputIterator __first,
   _Sentinel1 __last,
   _RandomAccessIterator __result_first,
@@ -79,8 +79,7 @@ _CCCL_API constexpr pair<_InputIterator, _RandomAccessIterator> __partial_sort_c
     ::cuda::std::__sort_heap<_AlgPolicy>(__result_first, __r, __projected_comp);
   }
 
-  return pair<_InputIterator, _RandomAccessIterator>(
-    _IterOps<_AlgPolicy>::next(::cuda::std::move(__first), ::cuda::std::move(__last)), ::cuda::std::move(__r));
+  return {_IterOps<_AlgPolicy>::next(::cuda::std::move(__first), ::cuda::std::move(__last)), ::cuda::std::move(__r)};
 }
 
 template <class _InputIterator, class _RandomAccessIterator, class _Compare>
@@ -102,7 +101,7 @@ _CCCL_API constexpr _RandomAccessIterator partial_sort_copy(
     static_cast<__comp_ref_type<_Compare>>(__comp),
     identity(),
     identity());
-  return __result.second;
+  return __result.out;
 }
 
 template <class _InputIterator, class _RandomAccessIterator>

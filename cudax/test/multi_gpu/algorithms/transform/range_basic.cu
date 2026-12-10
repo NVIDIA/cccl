@@ -18,7 +18,9 @@
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
+#include <cuda/stream>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/transform>
 
 #include <vector>
@@ -182,7 +184,7 @@ MULTI_GPU_TEST("transform, uneven rank sizes", value_types, transform_test_util:
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
   for (int r = 0; r < comms.front().size(); ++r)
   {
-    const auto count = static_cast<cuda::std::size_t>(r) * 100 + 1;
+    const auto count = (static_cast<cuda::std::size_t>(r) * 100) + 1;
 
     inputs_by_rank[static_cast<cuda::std::size_t>(r)] = std::vector<T>(count, make_value<T>(r));
   }

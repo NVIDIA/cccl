@@ -9,14 +9,13 @@
 //===----------------------------------------------------------------------===//
 
 // Temporary nvcc workaround __host__ __device__ dtor conflict in cuda::buffer
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif // defined(__CUDACC__)
 
 #include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 
-#include <cuda/__cccl_config>
 #include <cuda/algorithm>
 #include <cuda/atomic>
 #include <cuda/buffer>
@@ -26,14 +25,16 @@
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -43,11 +44,14 @@ namespace cudax = cuda::experimental;
 template <int N>
 using int_c = ::cuda::std::integral_constant<int, N>;
 
-using key_types     = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using mapped_types  = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
-using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
-using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
+// %PARAM% TEST_MAPPED_TYPE mapped 0:1
+
+using key_types        = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using all_mapped_types = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using mapped_types     = c2h::type_list<c2h::get<TEST_MAPPED_TYPE, all_mapped_types>>;
+using cg_sizes         = c2h::type_list<int_c<1>, int_c<2>>;
+using bucket_sizes     = c2h::type_list<int_c<1>, int_c<2>>;
+using probing_kinds    = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
 
 // Payloads are offset from their key so a bug that passes the key instead of the whole slot is caught.
 constexpr int payload_offset = 7;
@@ -119,10 +123,11 @@ struct is_zero
 
 // Exercises the device-side `for_each` on the map ref: one cooperative group per query key.
 template <class Ref, class KeyIt, class Value>
-__global__ void for_each_ref_kernel(Ref ref, KeyIt keys, int num_keys, int* visits)
+__global__ void
+for_each_ref_kernel(Ref ref, KeyIt keys, int num_keys, int* visits) // NOLINT(readability-non-const-parameter)
 {
   const auto block     = ::cooperative_groups::this_thread_block();
-  const auto thread_id = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const auto thread_id = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
 
   if constexpr (Ref::cg_size == 1)
   {
@@ -268,6 +273,7 @@ C2H_TEST("fixed_capacity_map for_each", "[container]", key_types, mapped_types, 
     ::thrust::cuda::par.on(stream.get()), cleared_visits.data(), cleared_visits.data() + num_keys, is_zero{}));
 }
 
+#if TEST_MAPPED_TYPE == 0
 struct collision_hash
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr cuda::std::size_t operator()(int) const noexcept
@@ -326,3 +332,4 @@ C2H_TEST("fixed_capacity_map for_each stops after a unique match", "[container]"
   REQUIRE(num_comparisons > 0);
   REQUIRE(num_comparisons <= cg_size * bucket_size);
 }
+#endif // TEST_MAPPED_TYPE == 0

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -271,9 +271,10 @@ struct __fn
 {
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__integer_like<_Tp>)
-  [[nodiscard]] _CCCL_API constexpr auto operator()(_Tp __size) const noexcept(noexcept(iota(_Tp{}, __size)))
+  [[nodiscard]] _CCCL_API constexpr auto operator()(_Tp __size) const
+    noexcept(noexcept(::cuda::std::ranges::views::iota(_Tp{}, __size)))
   {
-    return iota(_Tp{}, __size);
+    return ::cuda::std::ranges::views::iota(_Tp{}, __size);
   }
 };
 _CCCL_END_NAMESPACE_CPO

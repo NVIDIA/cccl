@@ -11,13 +11,15 @@
 #include <cuda/experimental/__stf/stream/interfaces/hashtable_linearprobing.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cstdint>
+
 using namespace cuda::experimental::stf;
 
 // Iterate over every item in the hashtableA, and add them to B
 
 __global__ void gpu_merge_hashtable(hashtable A, const hashtable B)
 {
-  unsigned int threadid = blockIdx.x * blockDim.x + threadIdx.x;
+  unsigned int threadid = (blockIdx.x * blockDim.x) + threadIdx.x;
   while (threadid < reserved::kHashTableCapacity)
   {
     if (B.addr[threadid].key != reserved::kEmpty)

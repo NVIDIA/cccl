@@ -24,7 +24,7 @@
 
 #include <c2h/device_and_stream.h>
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 
 static_assert(cuda::std::is_default_constructible_v<cuda::shared_memory_barrier<>>);
 static_assert(!cuda::std::is_constructible_v<cuda::shared_memory_barrier<>, cuda::std::ptrdiff_t>);
@@ -591,11 +591,11 @@ __global__ void test_shared_memory_barrier_kernel()
                 test_shared_memory_barrier_sm90_extensions<Scope>();))
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 
 C2H_TEST("shared_memory_barrier", "[barrier]")
 {
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
   // Do not reference a kernel until the driver is known to provide the fabric status decoder device symbols.
   if (cuda::__driver::__version_below(13, 4))
   {
@@ -621,7 +621,5 @@ C2H_TEST("shared_memory_barrier", "[barrier]")
     cuda::launch(stream, config, test_shared_memory_barrier_kernel<cuda::thread_scope_cluster>);
     stream.sync();
   }
-#else // ^^^ CUDA 13.4+ ^^^ / vvv older toolkits vvv
-  return;
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 }

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -241,7 +241,7 @@ struct __mb_optional_base : __mb_optional_move_assign<_Tp>
 };
 
 // Specialization without a boolean
-template <class _Tp, bool = __can_use_no_unique_address<_Tp>()>
+template <class _Tp, bool = ::cuda::std::ranges::__can_use_no_unique_address<_Tp>()>
 struct __mb_holder
 {
   _Tp __val_;
@@ -317,7 +317,7 @@ struct __mb_copy_assign<_Tp, false> : __mb_holder_base<_Tp>
   _CCCL_API inline _CCCL_CONSTEXPR_CXX20 __mb_copy_assign& operator=(const __mb_copy_assign& __other) noexcept
   {
     static_assert(is_nothrow_copy_constructible_v<_Tp>);
-    static_assert(!__can_use_no_unique_address<_Tp>());
+    static_assert(!::cuda::std::ranges::__can_use_no_unique_address<_Tp>());
     if (this != ::cuda::std::addressof(__other))
     {
       ::cuda::std::__destroy_at(::cuda::std::addressof(this->__holder_.__val_));
@@ -388,7 +388,8 @@ struct __mb_base : __mb_move_assign<_Tp>
 };
 
 template <class _Tp>
-using __movable_box_base _CCCL_NODEBUG = _If<__doesnt_need_empty_state<_Tp>(), __mb_base<_Tp>, __mb_optional_base<_Tp>>;
+using __movable_box_base _CCCL_NODEBUG =
+  _If<::cuda::std::ranges::__doesnt_need_empty_state<_Tp>(), __mb_base<_Tp>, __mb_optional_base<_Tp>>;
 
 // Primary template - uses ::cuda::std::optional and introduces an empty state in case assignment fails.
 template <class _Tp, bool = __movable_box_object<_Tp>>

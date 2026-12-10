@@ -17,15 +17,18 @@
 #define CUB_STDERR
 
 #include <cub/device/device_select.cuh>
+#include <cub/util_debug.cuh>
 
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/std/algorithm>
 #include <cuda/std/cstddef>
 #include <cuda/std/limits>
 #include <cuda/stream>
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 
@@ -158,7 +161,7 @@ int main(int argc, char** argv)
   unsigned int pivot_index;
   const unsigned int max_int = (unsigned int) -1;
   RandomBits(pivot_index);
-  pivot_index = (unsigned int) ((float(pivot_index) * (float(num_items - 1) / float(max_int))));
+  pivot_index = (unsigned int) (float(pivot_index) * (float(num_items - 1) / float(max_int)));
   printf("Pivot idx: %d\n", pivot_index);
   fflush(stdout);
 
@@ -209,14 +212,8 @@ int main(int argc, char** argv)
   AssertEquals(0, compare);
 
   // Cleanup
-  if (h_in)
-  {
-    delete[] h_in;
-  }
-  if (h_reference)
-  {
-    delete[] h_reference;
-  }
+  delete[] h_in;
+  delete[] h_reference;
 
   printf("\n\n");
 

@@ -20,7 +20,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,27 +28,36 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/arithmetic.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/span.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__mdspan/concepts.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/fold.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/num_bits.h>
 #include <cuda/std/__utility/cmp.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
-#include <cuda/std/concepts>
-#include <cuda/std/cstddef>
-#include <cuda/std/limits>
 #include <cuda/std/span>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#ifdef empty_bases
+#  pragma push_macro("empty_bases")
+#  undef empty_bases
+#  define _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(empty_bases)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -322,8 +331,8 @@ _CCCL_DIAG_POP // MSVC(4702) Unreachable code
 
   template <class _To, class _From>
   inline constexpr bool __potentially_narrowing =
-    static_cast<make_unsigned_t<_To>>((numeric_limits<_To>::max)())
-    < static_cast<make_unsigned_t<_From>>((numeric_limits<_From>::max)());
+    static_cast<make_unsigned_t<_To>>((::cuda::std::numeric_limits<_To>::max)())
+    < static_cast<make_unsigned_t<_From>>((::cuda::std::numeric_limits<_From>::max)());
 
 // Function to check whether a value is representable as another type
 // value must be a positive integer otherwise returns false
@@ -354,7 +363,7 @@ _CCCL_TEMPLATE(class _To, class... _From)
 _CCCL_REQUIRES(__cccl_is_integer_v<_To>)
 [[nodiscard]] _CCCL_API constexpr bool __are_representable_as(_From... __values)
 {
-  return (__mdspan_detail::__is_representable_as<_To>(__values) && ... && true);
+  return (::cuda::std::__mdspan_detail::__is_representable_as<_To>(__values) && ... && true);
 }
 
 _CCCL_TEMPLATE(class _To, class _From, size_t _Size)
@@ -363,7 +372,7 @@ _CCCL_REQUIRES(__cccl_is_integer_v<_To>)
 {
   for (size_t __i = 0; __i != _Size; __i++)
   {
-    if (!__mdspan_detail::__is_representable_as<_To>(__values[__i]))
+    if (!::cuda::std::__mdspan_detail::__is_representable_as<_To>(__values[__i]))
     {
       return false;
     }
@@ -456,7 +465,7 @@ public:
   {
     // Not catching this could lead to out of bounds errors later
     // e.g. mdspan m(ptr, dextents<char, 1>(200u)); leads to an extent of -56 on m
-    _CCCL_ASSERT(__mdspan_detail::__are_representable_as<index_type>(__dynvals...),
+    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__dynvals...),
                  "extents ctor: arguments must be representable as index_type and nonnegative");
   }
 
@@ -486,7 +495,7 @@ public:
     // Not catching this could lead to out of bounds errors later
     // e.g. array a{200u}; mdspan<int, dextents<char,1>> m(ptr, extents(span<unsigned,1>(a))); leads to an extent of -56
     // on m
-    _CCCL_ASSERT(__mdspan_detail::__are_representable_as<index_type>(__exts),
+    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__exts),
                  "extents ctor: arguments must be representable as index_type and nonnegative");
   }
 
@@ -499,7 +508,7 @@ public:
     // Not catching this could lead to out of bounds errors later
     // e.g. array a{200u}; mdspan<int, dextents<char,1>> m(ptr, extents(span<unsigned,1>(a))); leads to an extent of -56
     // on m
-    _CCCL_ASSERT(__mdspan_detail::__are_representable_as<index_type>(__exts),
+    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__exts),
                  "extents ctor: arguments must be representable as index_type and nonnegative");
   }
 
@@ -657,7 +666,7 @@ template <class _Extents>
     __index_type __prod = __ext.extent(0);
     for (__rank_type __r = 1; __r < _Extents::rank(); __r++)
     {
-      if (__mul_overflow(__prod, __ext.extent(__r), &__prod))
+      if (::cuda::std::__mdspan_detail::__mul_overflow(__prod, __ext.extent(__r), ::cuda::std::addressof(__prod)))
       {
         return false;
       }
@@ -702,18 +711,23 @@ template <size_t... _Idxs, class _Extents, class... _From>
 [[nodiscard]] _CCCL_API constexpr bool
 __is_multidimensional_index_in_impl(index_sequence<_Idxs...>, const _Extents& __ext, _From... __values)
 {
-  return (__mdspan_detail::__is_index_in_extent(__ext.extent(_Idxs), __values) && ...);
+  return (::cuda::std::__mdspan_detail::__is_index_in_extent(__ext.extent(_Idxs), __values) && ...);
 }
 
 template <class _Extents, class... _From>
 [[nodiscard]] _CCCL_API constexpr bool __is_multidimensional_index_in(const _Extents& __ext, _From... __values)
 {
-  return __mdspan_detail::__is_multidimensional_index_in_impl(
+  return ::cuda::std::__mdspan_detail::__is_multidimensional_index_in_impl(
     make_index_sequence<_Extents::rank()>(), __ext, __values...);
 }
 } // namespace __mdspan_detail
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#  pragma pop_macro("empty_bases")
+#  undef _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #include <cuda/std/__cccl/epilogue.h>
 

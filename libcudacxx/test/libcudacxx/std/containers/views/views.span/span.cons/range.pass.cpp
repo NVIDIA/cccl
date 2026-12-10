@@ -25,12 +25,12 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
-#  if defined(__cpp_lib_span)
+#if !TEST_CUDA_COMPILER(NVRTC)
+#  ifdef __cpp_lib_span
 #    include <span>
 #  endif //__cpp_lib_span
 #  include <vector>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct A
 {};
@@ -123,7 +123,7 @@ TEST_FUNC constexpr void test()
   }
 }
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <typename T>
 void test_std()
 {
@@ -135,7 +135,7 @@ void test_std()
     assert(s1.data() == val.data() && s1.size() == 1);
     assert(s2.data() == cVal.data() && s2.size() == 1);
   }
-#  if defined(__cpp_lib_span)
+#  ifdef __cpp_lib_span
   { // from std::span
     // we are requiring `cuda::std::enable_borrowed_range` but only get `std::enable_borrowed_range`
     // cuda::std::span<T> s1{std::span{val}};
@@ -145,7 +145,7 @@ void test_std()
   }
 #  endif // __cpp_lib_span
 }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
@@ -163,9 +163,9 @@ int main(int, char**)
   static_assert(test());
   checkCV();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test_std<int>(); test_std<A>();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,8 +13,13 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/max_sm_occupancy.cuh>
+#include <cub/detail/policy_wrapper.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sm_version.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 
@@ -48,7 +53,7 @@ struct TripleChevronFactory
     if (dependent_launch)
     {
       [[maybe_unused]] int sm_version = 0; // NOLINT(misc-const-correctness)
-      _CCCL_ASSERT(SmVersion(sm_version) == cudaSuccess, "Failed to query SM compute capability");
+      _CCCL_ASSERT(_CUB::SmVersion(sm_version) == cudaSuccess, "Failed to query SM compute capability");
       if (sm_version >= 900)
       {
         [[maybe_unused]] ::cuda::compute_capability cc; // NOLINT(misc-const-correctness)
@@ -75,13 +80,13 @@ struct TripleChevronFactory
   template <class T = void>
   CUB_RUNTIME_FUNCTION ::cudaError_t PtxVersion(int& version)
   {
-    return cub::PtxVersion<T>(version);
+    return _CUB::PtxVersion<T>(version);
   }
 
   template <class T = void>
   CUB_RUNTIME_FUNCTION ::cudaError_t PtxComputeCap(::cuda::compute_capability& cc) const
   {
-    return ptx_compute_cap<T>(cc);
+    return _CUB::detail::ptx_compute_cap<T>(cc);
   }
 
   _CCCL_HIDE_FROM_ABI CUB_RUNTIME_FUNCTION ::cudaError_t MultiProcessorCount(int& sm_count) const
@@ -129,18 +134,16 @@ struct TripleChevronFactory
     return ::cudaMemcpyAsync(dst, src, num_bytes, kind, stream);
   }
 
-  // TODO(bgruber): this is very similar to thrust::cuda_cub::core::get_max_shared_memory_per_block. We should unify
-  // this.
   _CCCL_HIDE_FROM_ABI CUB_RUNTIME_FUNCTION cudaError_t MaxSharedMemory(int& max_shared_memory) const
   {
     int device = 0;
-    auto error = CubDebug(cudaGetDevice(&device));
+    auto error = CubDebug(::cudaGetDevice(&device));
     if (error != cudaSuccess)
     {
       return error;
     }
 
-    return cudaDeviceGetAttribute(&max_shared_memory, cudaDevAttrMaxSharedMemoryPerBlock, device);
+    return ::cudaDeviceGetAttribute(&max_shared_memory, cudaDevAttrMaxSharedMemoryPerBlock, device);
   }
 
   template <typename Kernel>
@@ -148,7 +151,7 @@ struct TripleChevronFactory
   max_dynamic_smem_size_for(int& max_dynamic_smem_size, [[maybe_unused]] Kernel kernel_ptr)
   {
     NV_IF_ELSE_TARGET(NV_IS_HOST, //
-                      ({ return MaxPotentialDynamicSmemBytes(max_dynamic_smem_size, kernel_ptr); }),
+                      ({ return _CUB::MaxPotentialDynamicSmemBytes(max_dynamic_smem_size, kernel_ptr); }),
                       ({
                         ::cudaFuncAttributes func_attrs{};
                         if (const auto error = CubDebug(::cudaFuncGetAttributes(&func_attrs, kernel_ptr)))
@@ -184,8 +187,8 @@ struct KernelConfig
   CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t
   Init(KernelPtrT kernel_ptr, AgentPolicyT agent_policy = {}, LauncherFactory launcher_factory = {})
   {
-    threads_per_block = cub::detail::MakePolicyWrapper(agent_policy).ThreadsPerBlock();
-    items_per_thread  = cub::detail::MakePolicyWrapper(agent_policy).ItemsPerThread();
+    threads_per_block = _CUB::detail::MakePolicyWrapper(agent_policy).ThreadsPerBlock();
+    items_per_thread  = _CUB::detail::MakePolicyWrapper(agent_policy).ItemsPerThread();
     tile_size         = threads_per_block * items_per_thread;
     return launcher_factory.MaxSmOccupancy(sm_occupancy, kernel_ptr, threads_per_block);
   }

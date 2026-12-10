@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -37,6 +37,7 @@
 #  include <cuda/std/__type_traits/conditional.h>
 #  include <cuda/std/__type_traits/fold.h>
 #  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/is_void.h>
 #  include <cuda/std/__type_traits/type_list.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 
@@ -93,7 +94,7 @@ struct __make_hierarchy
   [[nodiscard]] _CCCL_API constexpr auto operator()(const _Levels2&... __ls) const noexcept
   {
     using _UnitOrDefault = ::cuda::std::conditional_t<
-      ::cuda::std::is_same_v<void, _LUnit>,
+      ::cuda::std::is_void_v<_LUnit>,
       __default_unit_below<::cuda::std::__type_index_c<sizeof...(_Levels2) - 1, __level_type_of<_Levels2>...>>,
       _LUnit>;
     if constexpr (__can_stack<_UnitOrDefault, _Levels2...>)
@@ -103,7 +104,7 @@ struct __make_hierarchy
     else if constexpr (!_Reversed)
     {
       return __apply_reverse(::cuda::std::tie(__ls...),
-                             __reverse_indices(::cuda::std::index_sequence_for<_Levels2...>()));
+                             ::cuda::__detail::__reverse_indices(::cuda::std::index_sequence_for<_Levels2...>()));
     }
     else
     {
@@ -133,7 +134,8 @@ __get_levels_range_end(const _LDims& __lvl, [[maybe_unused]] const _Levels&... _
   }
   else
   {
-    return ::cuda::std::tuple_cat(::cuda::std::tie(__lvl), __get_levels_range_end<_LUnit>(__levels...));
+    return ::cuda::std::tuple_cat(
+      ::cuda::std::tie(__lvl), ::cuda::__detail::__get_levels_range_end<_LUnit>(__levels...));
   }
 }
 
@@ -144,11 +146,11 @@ __get_levels_range_start(const _LTopDims& __ltop, const _Levels&... __levels) no
 {
   if constexpr (::cuda::std::is_same_v<_LTop, __level_type_of<_LTopDims>>)
   {
-    return __get_levels_range_end<_LUnit>(__ltop, __levels...);
+    return ::cuda::__detail::__get_levels_range_end<_LUnit>(__ltop, __levels...);
   }
   else
   {
-    return __get_levels_range_start<_LTop, _LUnit>(__levels...);
+    return ::cuda::__detail::__get_levels_range_start<_LTop, _LUnit>(__levels...);
   }
 }
 
@@ -157,7 +159,7 @@ __get_levels_range_start(const _LTopDims& __ltop, const _Levels&... __levels) no
 template <class _LTop, class _LUnit, class... _Levels>
 [[nodiscard]] _CCCL_API constexpr auto __get_levels_range(const _Levels&... __levels) noexcept
 {
-  return __get_levels_range_start<_LTop, _LUnit>(__levels...);
+  return ::cuda::__detail::__get_levels_range_start<_LTop, _LUnit>(__levels...);
 }
 } // namespace __detail
 
@@ -268,7 +270,7 @@ public:
   {}
 
   _CCCL_TEMPLATE(class _BottomUnit2 = _BottomUnit)
-  _CCCL_REQUIRES((!::cuda::std::is_same_v<void, _BottomUnit2>) )
+  _CCCL_REQUIRES((!::cuda::std::is_void_v<_BottomUnit2>) )
   _CCCL_API constexpr hierarchy(const _BottomUnit2&, const _LevelDescs&... __lds) noexcept
       : __descs_(__lds...)
   {}
@@ -278,7 +280,7 @@ public:
   {}
 
   _CCCL_TEMPLATE(class _BottomUnit2 = _BottomUnit)
-  _CCCL_REQUIRES((!::cuda::std::is_same_v<void, _BottomUnit2>) )
+  _CCCL_REQUIRES((!::cuda::std::is_void_v<_BottomUnit2>) )
   _CCCL_API constexpr hierarchy(const _BottomUnit2&, const ::cuda::std::tuple<_LevelDescs...>& __lds) noexcept
       : __descs_(__lds)
   {}
@@ -430,10 +432,11 @@ public:
   }
 #  endif // _CCCL_DOXYGEN_INVOKED
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
   template <class _NewLevel, class _Unit, class... _LevelDescs2>
-  friend constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs2...>& hierarchy, _NewLevel __lnew);
-#  endif // !_CCCL_COMPILER(NVRTC)
+  friend
+    _CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs2...>& hierarchy, _NewLevel __lnew);
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 };
 
 _CCCL_TEMPLATE(class... _LevelDescs)
@@ -462,7 +465,7 @@ _CCCL_REQUIRES(
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES hierarchy(const _BottomUnit&, const ::cuda::std::tuple<_LevelDescs...>&)
   -> hierarchy<_BottomUnit, _LevelDescs...>;
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 
 // TODO consider having LUnit optional argument for template argument deduction
 /**
@@ -488,9 +491,9 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES hierarchy(const _BottomUnit&, const ::cuda::std
  * @par
  */
 template <class _LUnit = void, class _L1, class... _LevelDescs>
-constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
+_CCCL_API constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
 {
-  return __detail::__make_hierarchy<_LUnit>()(__detail::__as_level(__l1), __detail::__as_level(__ls)...);
+  return __detail::__make_hierarchy<_LUnit>()(::cuda::__detail::__as_level(__l1), ::cuda::__detail::__as_level(__ls)...);
 }
 
 /**
@@ -518,9 +521,9 @@ constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
  * @par
  */
 template <class _NewLevel, class _Unit, class... _LevelDescs>
-constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs...>& __hierarchy, _NewLevel __lnew)
+_CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs...>& __hierarchy, _NewLevel __lnew)
 {
-  auto __new_level     = __detail::__as_level(__lnew);
+  auto __new_level     = ::cuda::__detail::__as_level(__lnew);
   using __added_level  = decltype(__new_level);
   using __top_level    = __level_type_of<::cuda::std::__type_index_c<0, _LevelDescs...>>;
   using __bottom_level = __level_type_of<::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, _LevelDescs...>>;
@@ -539,7 +542,7 @@ constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs...>& __hie
       ::cuda::std::tuple_cat(__hierarchy.__descs_, ::cuda::std::make_tuple(__new_level)));
   }
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_CUDA
 

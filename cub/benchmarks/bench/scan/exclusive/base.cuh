@@ -3,16 +3,25 @@
 
 #pragma once
 
+#include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/std/__functional/invoke.h>
+
+#include <cstddef>
+#include <limits>
+#include <new>
 
 #include <nvbench_helper.cuh>
 
 #include "../policy_selector.h"
 
 template <typename T, typename OffsetT>
-void basic(nvbench::state& state, nvbench::type_list<T, OffsetT>)
+_CCCL_HOST_API void basic(nvbench::state& state, nvbench::type_list<T, OffsetT>)
 try
 {
   using init_value_t             = T;

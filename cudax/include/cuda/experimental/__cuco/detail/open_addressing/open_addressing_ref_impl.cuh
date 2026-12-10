@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,7 +22,6 @@
 #endif // no system header
 
 #include <thrust/detail/raw_reference_cast.h>
-#include <thrust/device_reference.h>
 
 #include <cuda/__barrier/barrier.h>
 #include <cuda/__barrier/barrier_block_scope.h>
@@ -31,9 +30,9 @@
 #include <cuda/__type_traits/is_bitwise_comparable.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/aligned_storage.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -46,8 +45,8 @@
 
 #include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/equal_wrapper.cuh>
+#include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
 #include <cuda/experimental/__cuco/detail/utility/atomic.cuh>
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/detail/utility/traits.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 
@@ -121,16 +120,16 @@ class __open_addressing_ref_impl
                 "ProbingScheme must inherit from ::cuda::experimental::cuco::detail::__probing_scheme_base");
 
 public:
-  using __key_type            = _Key; ///< Key type
-  using __probing_scheme_type = _ProbingScheme; ///< Type of probing scheme
-  using __hasher              = typename __probing_scheme_type::hasher; ///< Hash function type
-  using __storage_ref_type    = _StorageRef; ///< Type of storage ref
-  using __bucket_type         = typename __storage_ref_type::__bucket_type; ///< Bucket type
-  using __value_type          = typename __storage_ref_type::__value_type; ///< Storage element type
-  using __size_type           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
-  using __key_equal           = _KeyEqual; ///< Type of key equality binary callable
-  using __iterator            = typename __storage_ref_type::__iterator; ///< Slot iterator type
-  using __const_iterator      = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
+  using __key_type _CCCL_NODEBUG            = _Key; ///< Key type
+  using __probing_scheme_type _CCCL_NODEBUG = _ProbingScheme; ///< Type of probing scheme
+  using __hasher _CCCL_NODEBUG              = typename __probing_scheme_type::hasher; ///< Hash function type
+  using __storage_ref_type _CCCL_NODEBUG    = _StorageRef; ///< Type of storage ref
+  using __bucket_type _CCCL_NODEBUG         = typename __storage_ref_type::__bucket_type; ///< Bucket type
+  using __value_type _CCCL_NODEBUG          = typename __storage_ref_type::__value_type; ///< Storage element type
+  using __size_type _CCCL_NODEBUG           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
+  using __key_equal _CCCL_NODEBUG           = _KeyEqual; ///< Type of key equality binary callable
+  using __iterator _CCCL_NODEBUG            = typename __storage_ref_type::__iterator; ///< Slot iterator type
+  using __const_iterator _CCCL_NODEBUG = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
 
   static constexpr auto __cg_size      = __probing_scheme_type::cg_size; ///< Cooperative group size
   static constexpr auto __bucket_size  = __storage_ref_type::__bucket_size; ///< Bucket size
@@ -329,7 +328,7 @@ public:
     const auto __num_slots = capacity();
 
     // Use raw aligned storage because Clang rejects a directly declared __shared__ barrier
-    using __barrier_type = ::cuda::barrier<::cuda::thread_scope_block>;
+    using __barrier_type _CCCL_NODEBUG = ::cuda::barrier<::cuda::thread_scope_block>;
     __shared__ ::cuda::std::aligned_storage_t<sizeof(__barrier_type), alignof(__barrier_type)> __barrier_storage;
     auto* const __barrier = reinterpret_cast<__barrier_type*>(&__barrier_storage);
 

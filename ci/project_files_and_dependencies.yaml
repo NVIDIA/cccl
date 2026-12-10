@@ -54,7 +54,6 @@ projects:
     lite_dependencies: [c2h]
     full_dependencies: [libcudacxx_public]
     include_regexes: ["libcudacxx/"]
-    exclude_regexes: ["^libcudacxx/LICENSE\\.TXT$"]
     exclude_project_files: [libcudacxx_public]
 
   cub_public:
@@ -69,7 +68,6 @@ projects:
     lite_dependencies: [c2h, nvbench_helper]
     full_dependencies: [cub_public]
     include_regexes: ["cub/"]
-    exclude_regexes: ["^cub/LICENSE\\.TXT$"]
     exclude_project_files: [cub_public]
 
   thrust_public:
@@ -84,7 +82,6 @@ projects:
     lite_dependencies: [nvbench_helper]
     full_dependencies: [thrust_public]
     include_regexes: ["thrust/"]
-    exclude_regexes: ["^thrust/LICENSE$"]
     exclude_project_files: [thrust_public]
 
   cudax_public:
@@ -99,7 +96,6 @@ projects:
     lite_dependencies: [c2h, nvbench_helper]
     full_dependencies: [cudax_public]
     include_regexes: ["cudax/"]
-    exclude_regexes: ["^cudax/LICENSE\\.TXT$"]
     exclude_project_files: [cudax_public]
 
   cccl_c_parallel_public:
@@ -132,11 +128,8 @@ projects:
   python_v2:
     name: "Python (cuda.compute on v2/HostJIT)"
     matrix_project: "python_v2"
-    # cccl_c_parallel_v2 already pulls in libcudacxx/cub/thrust, so listing
-    # it here transitively triggers python_v2 on any of those upstream
-    # changes too. Direct includes catch Python-only edits.
-    lite_dependencies: [cccl_c_parallel_v2]
-    full_dependencies: []
+    lite_dependencies: []
+    full_dependencies: [cccl_c_parallel_v2]
     include_regexes:
       - "python/cuda_cccl/"
       - "pyproject\\.toml"
@@ -168,36 +161,29 @@ projects:
   python:
     name: "Python"
     matrix_project: "python"
-    lite_dependencies: [cccl_c_parallel_public, cccl_c_stf]
-    full_dependencies: []
+    lite_dependencies: []
+    full_dependencies: [cccl_c_parallel_public, cccl_c_stf]
     include_regexes:
     - "python/cuda_cccl/"
     - "python/cuda_stf/"
     - "pyproject.toml"
     exclude_regexes: []
 
-  cuda_coop_python:
-    name: "cuda.coop Python"
-    matrix_project: "cuda_coop_python"
-    # The wheel carries these three public header trees at one CCCL revision.
-    # Header changes therefore exercise the focused installed-wheel lane.
-    lite_dependencies:
-      - libcudacxx_public
-      - cub_public
-      - thrust_public
+  cuda_coop_cutlass:
+    name: "cuda.coop.cutlass"
+    matrix_project: "cuda_coop_cutlass"
+    lite_dependencies: [libcudacxx_public, cub_public, thrust_public]
     full_dependencies: []
     include_regexes:
-    - "python/cuda_coop/"
-    - "ci/build_cuda_coop_python\\.sh"
-    - "ci/test_cuda_coop_python\\.sh"
-    - "ci/validate_cuda_coop_wheel\\.py"
-    - "ci/windows/build_cuda_coop_python\\.ps1"
-    - "^LICENSE$"
-    - "^cub/LICENSE\\.TXT$"
-    - "^libcudacxx/LICENSE\\.TXT$"
-    - "^thrust/LICENSE$"
-    - "^pyproject\\.toml$"
-    exclude_regexes: []
+      - '^\.github/workflows/release-(wheels|cuda-coop-cutlass)\.yml$'
+      - 'python/cuda_coop_cutlass/'
+      - '^docs/python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$'
+      - 'ci/(build|test)_cuda_coop_cutlass\.sh$'
+      - 'ci/windows/build_cuda_coop_cutlass\.ps1$'
+      - 'ci/cuda_coop_cutlass_requirements\.txt$'
+      - 'ci/validate_cuda_coop_cutlass_artifacts\.py$'
+      - 'ci/verify_cuda_coop_cutlass_index\.py$'
+      - 'ci/test/test_cuda_coop_cutlass_ci\.py$'
 
   packaging:
     name: "CCCL Packaging"
@@ -213,6 +199,7 @@ projects:
       - cudax_internal
       - cudax_public
     full_dependencies: []
+    exclude_project_files: [cuda_coop_cutlass]
     include_regexes:
       - "examples/"
       - "test/cmake/"
@@ -274,8 +261,6 @@ projects:
 
 # Files matching any of these regexes will be ignored globally.
 ignore_regexes:
-  - '^cudax/LICENSE\.TXT$'
-  - '^libcudacxx/test/LICENSE\.TXT$'
   - '.+\.md$'
   - '^\.agent/'
   - '^\.claude/'
@@ -313,7 +298,8 @@ ignore_regexes:
   - '\.github/workflows/git-bisect\.yml'
   - '^\.github/workflows/new-version-tagging\.yml$'
   - '\.github/workflows/project_automation.*\.yml'
-  - '\.github/workflows/release.*\.yml'
+  # The CUTLASS compile job tests the wheel uploader and its release builder.
+  - '\.github/workflows/release(?!-(wheels|cuda-coop-cutlass)\.yml$).*\.yml'
   - '^\.github/workflows/secret-scan-pulse\.yml$'
   - '\.github/workflows/triage_rotation\.yml'
   - '^\.github/workflows/update-branch-version\.yml$'
@@ -333,4 +319,11 @@ ignore_regexes:
   - 'ci/pytorch/'
   - 'ci/rapids/'
   - '^ci/util/pre-commit/'
-  - 'docs/'
+  - 'ci/vllm/'
+  - 'docs/(?!python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$)'
+  - '^LICENSE$'
+  - '^cub/LICENSE\.TXT$'
+  - '^cudax/LICENSE\.TXT$'
+  - '^libcudacxx/LICENSE\.TXT$'
+  - '^libcudacxx/test/LICENSE\.TXT$'
+  - '^thrust/LICENSE$'

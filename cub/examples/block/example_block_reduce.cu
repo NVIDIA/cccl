@@ -19,7 +19,8 @@
 #include <cub/util_debug.cuh>
 
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
+#include <ctime>
 
 #include "../../test/test_util.h"
 
@@ -201,14 +202,8 @@ void Test()
   printf("\tAverage million items / sec: %.4f\n", avg_items_per_sec);
 
   // Cleanup
-  if (h_in)
-  {
-    delete[] h_in;
-  }
-  if (h_gpu)
-  {
-    delete[] h_gpu;
-  }
+  delete[] h_in;
+  delete[] h_gpu;
   if (d_in)
   {
     CubDebugExit(cudaFree(d_in));

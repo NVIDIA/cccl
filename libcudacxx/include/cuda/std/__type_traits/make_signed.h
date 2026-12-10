@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,11 +36,11 @@
 #endif // _CCCL_COMPILER(CLANG, <, 20) || (_CCCL_COMPILER(CLANG) && _CCCL_CUDA_COMPILER(NVCC))
 
 // nvrtc doesn't handle enums properly, see nvbug 5554624
-#if _CCCL_COMPILER(NVRTC, <, 13, 3)
+#if _CCCL_CUDA_COMPILER(NVRTC, <, 13, 3)
 #  undef _CCCL_BUILTIN_MAKE_SIGNED
-#endif // _CCCL_COMPILER(NVRTC, <, 13, 3)
+#endif // _CCCL_CUDA_COMPILER(NVRTC, <, 13, 3)
 
-#if !defined(_CCCL_BUILTIN_MAKE_SIGNED)
+#ifndef _CCCL_BUILTIN_MAKE_SIGNED
 #  include <cuda/std/__type_traits/type_list.h>
 #endif // !_CCCL_BUILTIN_MAKE_SIGNED
 
@@ -48,7 +48,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if defined(_CCCL_BUILTIN_MAKE_SIGNED)
+#ifdef _CCCL_BUILTIN_MAKE_SIGNED
 
 template <class _Tp>
 using make_signed_t _CCCL_NODEBUG = _CCCL_BUILTIN_MAKE_SIGNED(_Tp);
