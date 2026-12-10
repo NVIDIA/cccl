@@ -410,15 +410,11 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       const ::cuda::__ensure_current_context __ctx{__stream};
       auto&& __resource = ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
       _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
-      // SplitMix64 finalizer with its fixed increment; mix rank and seed separately.
-      const auto __mix = [](_IndexT __value) noexcept -> _IndexT {
-        __value += 0x9e3779b97f4a7c15ULL;
-        __value = (__value ^ (__value >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        __value = (__value ^ (__value >> 27)) * 0x94d049bb133111ebULL;
-        return __value ^ (__value >> 31);
-      };
-      const _IndexT __rank_seed = __mix(__seed ^ __mix(static_cast<_IndexT>(__comm.rank())));
-      ::thrust::ranlux48 __local_rng{__rank_seed};
+      ::cuda::std::philox4x64 __rank_rng{__seed};
+
+      __rank_rng.discard(static_cast<_IndexT>(__comm.rank()));
+
+      ::thrust::ranlux48 __local_rng{__rank_rng()};
 
       ::thrust::shuffle_copy(
         ::thrust::cuda::par_nosync(__alloc).on(__stream.get()),
