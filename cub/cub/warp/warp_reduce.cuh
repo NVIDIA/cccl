@@ -526,7 +526,7 @@ public:
   //! Supports non-commutative reduction operators
   //!
   //! For floating-point types, ``cuda::minimum`` and ``cuda::maximum`` ignore NaN inputs. If all valid inputs are NaN,
-  //! the result is NaN. Unused lanes have unspecificed values.
+  //! the result is NaN. Unused lanes have unspecified values.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
