@@ -1587,9 +1587,12 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_mul_limb(
 // x * m for a scalar m whose products with the limbs of x are exact, as they are for a
 // multiplier of 0, +-1 or any other power of two: the two products and nothing else, 2
 // operations at every level where the product above takes 3 at low and 6 otherwise. Nothing
-// is rounded, so the limbs keep the relation they have. A normalized pair stays normalized
-// and gets the bits of the product above at every level; a pair with overlapping limbs is
-// not renormalized, as it is by that product at mid and high.
+// is rounded and nothing is renormalized. For those multipliers the limbs keep the relation
+// they have: a normalized pair stays normalized and gets the bits of the product above at
+// every level, and a pair with overlapping limbs is left as it is, where that product
+// renormalizes it at mid and high. A multiplier that is not a power of two can have exact
+// products too, as 1.5 has with limbs that are short enough, and can then leave the limbs of
+// a normalized pair overlapping by less than a bit.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_scale_exact(
   const _FpType __x_hi, const _FpType __x_lo, const _FpType __m, _FpType* __res_hi, _FpType* __res_lo) noexcept

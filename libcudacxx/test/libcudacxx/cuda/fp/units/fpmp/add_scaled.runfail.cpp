@@ -14,11 +14,8 @@
 // error: calling a __host__ __device__ function in tile is not allowed
 // UNSUPPORTED: no_execute
 // the assertion fails when the test runs
-
-// The lit tests are compiled with the CCCL assertions on.
-#ifndef CCCL_ENABLE_ASSERTIONS
-#  error "Should be compiled with CCCL_ENABLE_ASSERTIONS"
-#endif // !CCCL_ENABLE_ASSERTIONS
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_ENABLE_ASSERTIONS
+// the precondition check is an assertion, whether the suite is built with them or not
 
 #include <cuda/fpmp>
 

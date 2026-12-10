@@ -1743,7 +1743,9 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
 //! formed. The result is that of adding @c __x and the pair <tt>(m * y.hi(), m * y.lo())</tt> at that level, bit
 //! for bit: with a multiplier of 1 it is <tt>x + y</tt>, with -1 it is <tt>x - y</tt>, and with 0 it is @c __x for
 //! a finite @c __y, renormalized unless the level is low. A multiplier known only at run time can stand for a
-//! branch.
+//! branch. A multiplier that is not a power of two can meet the precondition as well, but the scaled pair of a
+//! normalized @c __y can then have limbs that overlap by less than a bit, a state the error bounds of the addition,
+//! which are stated for normalized operands, do not cover.
 //!
 //! @tparam _Acc The accuracy level of the addition, whatever the level of the operands
 //! @param __x The pair added to
@@ -1751,7 +1753,8 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
 //! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
 //! @return <tt>x + m * y</tt>, a pair of the type of @c __x
 //! @pre <tt>m * y.hi()</tt> and <tt>m * y.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
-//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands; the check is the rounding error of each product
+//! and misses one that underflows to zero.
 _CCCL_TEMPLATE(fpmp2_accuracy _Acc, typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
 _CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
@@ -1776,7 +1779,8 @@ add_scaled(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& 
 //! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
 //! @return <tt>x + m * y</tt>, a pair of the type of @c __x
 //! @pre <tt>m * y.hi()</tt> and <tt>m * y.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
-//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands; the check is the rounding error of each product
+//! and misses one that underflows to zero.
 _CCCL_TEMPLATE(typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
 _CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
@@ -1843,17 +1847,22 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
 //! @brief Multiplies a pair by a scalar whose products with its limbs are exact, <tt>m * x</tt>, in two operations.
 //!
 //! The pair <tt>(m * x.hi(), m * x.lo())</tt>, where <tt>x * m</tt> takes three operations at low accuracy and six
-//! otherwise. The result is exact, so there is no accuracy level to name and the limbs keep the relation they have:
-//! a normalized pair stays normalized and gets the bits of <tt>x * m</tt> at every level, and a pair with overlapping
-//! limbs is not renormalized, as <tt>x * m</tt> renormalizes it unless the level is low. With a multiplier of 0 the
-//! result is zero for a finite @c __x, and with -1 it is <tt>-x</tt>: a multiplier known only at run time can stand
-//! for a branch. It is the companion of @c add_scaled, for a term that is not added at once.
+//! otherwise. The result is exact, so there is no accuracy level to name, and nothing is renormalized. With a
+//! multiplier of 0, +-1 or another power of two the limbs keep the relation they have: a normalized pair stays
+//! normalized and gets the bits of <tt>x * m</tt> at every level, and a pair with overlapping limbs is left as it is,
+//! where <tt>x * m</tt> renormalizes it unless the level is low. A multiplier that is not a power of two can meet the
+//! precondition as well and scales the value as exactly, but can leave the limbs of a normalized pair overlapping by
+//! less than a bit: in @c float, <tt>(1, 1.5 * 2^-25)</tt> times 1.5 is <tt>(1.5, 1.125 * 2^-24)</tt>. Call
+//! @c renormalize on such a result, or use <tt>x * m</tt>, where a normalized pair is needed. With a multiplier of 0
+//! the result is zero for a finite @c __x, and with -1 it is <tt>-x</tt>: a multiplier known only at run time can
+//! stand for a branch. It is the companion of @c add_scaled, for a term that is not added at once.
 //!
 //! @param __x The pair multiplied
 //! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type
 //! @return <tt>m * x</tt>, a pair of the type of @c __x
 //! @pre <tt>m * x.hi()</tt> and <tt>m * x.lo()</tt> are exact, as they are for a multiplier of 0, +-1 or any other
-//! power of two. Checked by @c _CCCL_ASSERT, for finite operands.
+//! power of two. Checked by @c _CCCL_ASSERT, for finite operands; the check is the rounding error of each product
+//! and misses one that underflows to zero.
 _CCCL_TEMPLATE(typename _FpType, fpmp2_accuracy _TypeAcc, typename _Mp)
 _CCCL_REQUIRES(__fpmp2_is_limb_v<_Mp, _FpType>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
@@ -1994,24 +2003,32 @@ _CCCL_REQUIRES(
  *   two_sum_scaled(a, b, m)   fl(a + m * b)    exact              6
  *   fast_two_fma(x, y, s)     fl(x * y + s)    rounded once       3
  *
- * two_sum and two_prod hold for any operands. The other three save
- * operations by assuming something of theirs, stated with each below, and
- * return a wrong lo() where the assumption does not hold. The assumptions
- * are checked by _CCCL_ASSERT, that is, only in a build that enables the
- * CCCL assertions (CCCL_ENABLE_ASSERTIONS, or a debug build), and for
- * finite operands only. Any other build carries no test.
+ * two_sum and two_prod assume nothing of their operands. The other three
+ * save operations by assuming something of theirs, stated with each below,
+ * and return a wrong lo() where the assumption does not hold. The
+ * assumptions are checked by _CCCL_ASSERT, that is, only in a build that
+ * enables the CCCL assertions (CCCL_ENABLE_ASSERTIONS, or a debug build),
+ * and for finite operands only. Any other build carries no test.
  *
- * In all five, a hi() that overflows comes with a lo() that is not finite
- * either, and a product whose error underflows loses the bits below the
- * smallest subnormal number.
+ * The range of the limb sets three limits. A hi() that overflows comes
+ * with a lo() that is not finite either. At the very top of the range an
+ * intermediate of two_sum or two_sum_scaled can overflow where hi() does
+ * not, which leaves a lo() that is not finite beside a finite hi(): only
+ * where a in two_sum, or m * b in two_sum_scaled, is the largest finite
+ * number in magnitude. And a product whose error underflows loses the bits
+ * below the smallest subnormal number; the check of an exact product is
+ * that error, so it misses one that underflows to zero.
  *
  * The functions take no fpmp2 argument, so the accuracy tag of the result
  * cannot be deduced. As for icdf it is a defaulted template parameter:
  * two_sum(a, b) returns an fp32mp2 or an fp64mp2, and
  * two_sum<fpmp2_accuracy::low>(a, b) the low type. The pair is normalized
- * in every case, so it is a valid operand at any level. Taking built-in
- * arguments only, the functions are not found by ADL either, and are
- * written qualified, as the other functions specific to this header are.
+ * in every case, |lo()| being at most half a unit in the last place of
+ * hi(), so it is a valid operand at any level. The lo() of fast_two_fma,
+ * being rounded, can be exactly that half where hi() + lo() does not round
+ * back to hi(). Taking built-in arguments only, the functions are not found
+ * by ADL either, and are written qualified, as the other functions specific
+ * to this header are.
  *
  * They are not constexpr: on the device the limb operations are compiler
  * intrinsics, which is what keeps them from being contracted or
@@ -2020,7 +2037,9 @@ _CCCL_REQUIRES(
 
 //! @brief Adds two limbs and returns the rounded sum together with its rounding error.
 //!
-//! The 2Sum of Knuth, 6 operations. It holds for any operands.
+//! The 2Sum of Knuth, 6 operations. It assumes nothing of its operands. Only at the very top of the range, where
+//! @c __a is the largest finite number in magnitude, can an intermediate overflow although the sum does not, which
+//! leaves a @c lo() that is not finite beside a finite @c hi().
 //!
 //! @tparam _TypeAcc The accuracy level of the pair returned
 //! @param __a The first limb, a @c float or a @c double
@@ -2084,7 +2103,8 @@ two_prod(const _FpType __a, const _FpType __b) noexcept
 //!
 //! A @c two_sum of @c __a and <tt>m * b</tt> in which the product is never formed: the multiplier goes into the two
 //! fmas the transformation is written with, and costs no operation. With a multiplier of 1 the result is that of
-//! @c two_sum, and with one of 0 it is <tt>(a, 0)</tt>, for a finite @c __b.
+//! @c two_sum, and with one of 0 it is <tt>(a, 0)</tt>, for a finite @c __b. As in @c two_sum, an intermediate can
+//! overflow although the sum does not, here only where <tt>m * b</tt> is the largest finite number in magnitude.
 //!
 //! @tparam _TypeAcc The accuracy level of the pair returned
 //! @param __a The limb added to, a @c float or a @c double
@@ -2110,7 +2130,8 @@ two_sum_scaled(const _FpType __a, const _FpType __b, const _FpType __m) noexcept
 //! A @c fast_two_sum of @c __s and the unrounded product, 3 operations where a @c two_prod and a @c fast_two_sum
 //! take 5: the step of a sum of products. The error of an fma can need two limbs, so @c lo() is that error rounded to
 //! one: <tt>hi() + lo()</tt> is within <tt>u * |lo()|</tt> of <tt>x * y + s</tt>, @c u being the unit roundoff of
-//! the limb, and equal to it where the error fits.
+//! the limb, and equal to it where the error fits. Rounded, @c lo() can reach exactly half a unit in the last place
+//! of @c hi(), which a normalized pair allows; <tt>hi() + lo()</tt> in one limb is then not always @c hi().
 //!
 //! @tparam _TypeAcc The accuracy level of the pair returned
 //! @param __x The first factor, a @c float or a @c double

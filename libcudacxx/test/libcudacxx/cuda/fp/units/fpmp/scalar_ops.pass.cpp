@@ -18,8 +18,10 @@
 //  those of x + y for m == 1, of x - y for m == -1, and x for m == 0.
 //
 //  scale_exact(x, m), m * x for such a multiplier, is the pair (m * x.hi, m * x.lo)
-//  at every level: the bits of x * m for a normalized x, and the limbs as they are,
-//  not renormalized, for an x whose limbs overlap.
+//  at every level. For a multiplier of 0, +-1 or another power of two that is the
+//  bits of x * m for a normalized x, and the limbs as they are, not renormalized, for
+//  an x whose limbs overlap. A multiplier of another kind whose products are exact
+//  scales the value exactly too, but can leave the limbs of a normalized x overlapping.
 //
 //===----------------------------------------------------------------------===//
 
@@ -697,6 +699,20 @@ TEST_HOST_DEVICE_FUNC void test_scale_exact()
     // A multiplier that is no power of two, on a pair of 12 bits, short enough for an exact product.
     const T few = gen.sign() * cuda::std::ldexp(static_cast<T>(1 + static_cast<int>(gen.uniform() * 4095.0)), -6);
     assert(same(cuda::scale_exact(P(few), T(3)), P(T(3) * few)));
+  }
+
+  // A multiplier whose products are exact but that is no power of two. The limbs are scaled
+  // exactly, as for any multiplier that passes the check, but they do not stay normalized:
+  // 1.5 * (1, 0.75 h) is (1.5, 1.125 h), h being half a unit in the last place of 1 and of 1.5.
+  // Renormalized, the result is the product by a one-limb scalar, renormalized.
+  {
+    const T tail = T(1.5) * cuda::std::ldexp(T(1), -cuda::std::numeric_limits<T>::digits - 1);
+    const P x(T(1), tail);
+    assert(x.hi() + x.lo() == x.hi());
+    const P r = cuda::scale_exact(x, T(1.5));
+    assert(r.hi() == T(1.5) && r.lo() == T(1.5) * tail);
+    assert(r.hi() + r.lo() != r.hi());
+    assert(same(cuda::renormalize(r), cuda::renormalize(x * T(1.5))));
   }
 
   // A zero multiplier zeroes a finite pair only, and an operand that is not finite is not

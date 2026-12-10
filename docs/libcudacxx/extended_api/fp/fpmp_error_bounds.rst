@@ -229,8 +229,11 @@ and differ only in the state of the result. Division by a one-limb scalar gives 
 ``x / y`` with ``y = (c, 0)``, one operation cheaper. ``add_scaled(x, y, m)`` returns, at each
 level, the bits of ``x + y'`` for the pair ``y' = (m·y_hi, m·y_lo)``, which is ``m·y`` exactly
 under its assumption that both products are exact; the bounds of ``x + y`` at that level are
-therefore its bounds, with ``m·y`` in the place of ``y``. ``scale_exact(x, m)`` returns that
-scaled pair itself, ``(m·x_hi, m·x_lo)``, and has no error under the same assumption. The division and square-root sequences (Nagai et al. 2008
+therefore its bounds, with ``m·y`` in the place of ``y``, as long as ``y'`` is normalized as ``y``
+is. A multiplier of 0, ±1 or another power of two keeps it so; any other multiplier with exact
+products can leave its limbs overlapping by less than a bit, which the bounds do not cover.
+``scale_exact(x, m)`` returns that scaled pair itself, ``(m·x_hi, m·x_lo)``, and has no error
+under the same assumption; it is normalized on the same condition. The division and square-root sequences (Nagai et al. 2008
 and Karp-Markstein 1997 iterations) have no published analysis; double-word divisions with
 proven bounds exist ([JMP17]_ Algorithm 18, ``9.8u²`` at 31 operations) but are not the ones
 implemented.
@@ -279,8 +282,11 @@ exact result of the operation on the limbs. What they have instead is a conditio
      - ``fl(x * y + s) - s`` exact
      - derived
 
-As everywhere on this page, no limb overflows; and the error of a product does not underflow,
-which takes a product of at least ``2^-103`` for ``float`` and ``2^-970`` for ``double``.
+As everywhere on this page, no limb and no intermediate overflows; and the error of a product
+does not underflow, which takes a product of at least ``2^-103`` for ``float`` and ``2^-970`` for
+``double``. In ``two_sum`` and ``two_sum_scaled`` an intermediate overflows where the result does
+not only at the very top of the range: the first intermediate is within half an ulp of ``a``,
+respectively of ``m * b``, so it takes that operand to be the largest finite number in magnitude.
 
 ``two_sum_scaled`` is the 2Sum of ``a`` and the number ``c = m * b``, in which each of the two
 operations that read ``c`` is an ``fma``: ``fl(a + c)`` is ``fma(b, m, a)``, and

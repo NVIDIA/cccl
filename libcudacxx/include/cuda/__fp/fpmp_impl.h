@@ -1195,6 +1195,9 @@ __fpmp_fast_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_l
 
 // Add 2 floats, returning the answer exactly in 'hi' and 'lo' parts.
 // This makes no assumptions on the magnitudes of |x| and |y|.
+// At the very top of the range an intermediate can overflow where the sum does not: 'a_prime',
+// which is within half an ulp of 'x', and only for an 'x' that is the largest finite number
+// in magnitude. 'lo' is then not finite beside a finite 'hi'.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) noexcept
@@ -1212,6 +1215,9 @@ __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) no
 // with the multiplier folded into its two fmas, so that 'm' * 'y' is never formed.
 // Assumes 'm' * 'y' is exact, as it is for a multiplier of 0, +-1 or any other power of two.
 // With 'm' == 1 the result is that of the function above, and with 'm' == 0 it is ('x', 0).
+// As there, an intermediate can overflow where the sum does not: here 'b_prime', which is
+// within half an ulp of 'm' * 'y', and only where that product is the largest finite number
+// in magnitude.
 template <typename _FpType>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum_scaled(const _FpType __x, const _FpType __y, const _FpType __m, _FpType* const __res_lo) noexcept

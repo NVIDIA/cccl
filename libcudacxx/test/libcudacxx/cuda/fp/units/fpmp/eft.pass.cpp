@@ -10,14 +10,16 @@
 //  lo(). For both limb types: hi() is the operation rounded once, the pair is
 //  normalized, and hi() + lo() is the exact result, checked on an expansion built
 //  from plain arithmetic (for fast_two_fma, whose lo() is rounded, within u * |lo()|
-//  and exact where the error fits one limb). fast_two_sum equals two_sum wherever its
-//  precondition holds, subnormal operands included, two_sum_scaled equals two_sum of a
-//  and the exact m * b, and the low addition built from it has the bits of operator+
-//  of the low type and of cuda::add_scaled.
+//  and exact where the error fits one limb; that lo() can reach half a unit in the
+//  last place of hi(), the bound of a normalized pair, where hi() + lo() is a tie).
+//  fast_two_sum equals two_sum wherever its precondition holds, subnormal operands
+//  included, two_sum_scaled equals two_sum of a and the exact m * b, and the low
+//  addition built from it has the bits of operator+ of the low type and of
+//  cuda::add_scaled.
 //
-//  The lit tests are compiled with the CCCL assertions on, so every call below also
-//  passes the precondition check of its function; the eft_*.runfail.cpp tests cover
-//  the calls that must not.
+//  Where the suite is built with the CCCL assertions, which is the default, every call
+//  below also passes the precondition check of its function; the eft_*.runfail.cpp
+//  tests cover the calls that must not.
 //
 //===----------------------------------------------------------------------===//
 
@@ -115,11 +117,27 @@ TEST_HOST_DEVICE_FUNC bool same(const P& a, const Q& b)
   return a.hi() == b.hi() && a.lo() == b.lo();
 }
 
-// hi + lo rounds to hi: the limbs do not overlap.
+// hi + lo rounds to hi: the limbs do not overlap. This holds for a pair whose lo is the exact
+// error of hi, and is stricter than the invariant |lo| <= ulp(hi) / 2 by the ties.
 template <typename P>
 TEST_HOST_DEVICE_FUNC bool normalized(const P& a)
 {
   return a.hi() + a.lo() == a.hi();
+}
+
+// |lo| is at most half a unit in the last place of hi, the bound itself included: the invariant
+// of a normalized pair. A lo that was rounded can sit on the bound, where hi + lo is a tie
+// that rounds to the neighbor of an odd hi.
+template <typename P>
+TEST_HOST_DEVICE_FUNC bool within_half_ulp(const P& a)
+{
+  using T = decltype(a.hi());
+  if (a.hi() == T(0))
+  {
+    return a.lo() == T(0);
+  }
+  T half = cuda::std::ldexp(T(1), cuda::std::ilogb(a.hi()) - cuda::std::numeric_limits<T>::digits);
+  return cuda::std::fabs(a.lo()) <= half;
 }
 
 // Deterministic generator of limbs.
@@ -307,8 +325,11 @@ TEST_HOST_DEVICE_FUNC void test_fast_two_sum()
     }
   }
 
+#if !TEST_HAS_CUDA_FAST_MATH
   // Subnormal numbers have the exponent of the smallest normal one, so two of them come in
   // either order, and so do a subnormal number and one of the first normal binade.
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ), where the sums below
+  // would only be checked as far as the compiler folds them, so they are left to the IEEE build.
   T tiny = cuda::std::numeric_limits<T>::denorm_min();
   T low  = cuda::std::numeric_limits<T>::min();
   check_fast_two_sum(tiny, T(3) * tiny);
@@ -319,6 +340,7 @@ TEST_HOST_DEVICE_FUNC void test_fast_two_sum()
   T below = T(2) * low - tiny;
   check_fast_two_sum(T(2) * tiny, below);
   assert(same(cuda::fast_two_sum(T(2) * tiny, below), cuda::fpmp2<T>(T(2) * low, tiny)));
+#endif // !TEST_HAS_CUDA_FAST_MATH
 }
 
 template <typename T>
@@ -456,7 +478,7 @@ TEST_HOST_DEVICE_FUNC void check_fast_two_fma(T x, T y, T s, bool exact)
 {
   auto r = cuda::fast_two_fma(x, y, s);
   assert(r.hi() == cuda::std::fma(x, y, s));
-  assert(normalized(r));
+  assert(within_half_ulp(r));
   T e;
   T p = ref_two_prod(x, y, e);
   expansion<T> error;
@@ -514,6 +536,18 @@ TEST_HOST_DEVICE_FUNC void test_fast_two_fma()
         assert(same(cuda::fast_two_fma(T(0), y, s), cuda::fpmp2<T>(s, T(0))));
       }
     }
+  }
+
+  // An error that rounds onto half a unit in the last place of hi. The sum is a little above
+  // 1 + 2^-24 and rounds to 1 + 2^-23; its error, just short of -2^-24, takes more than one
+  // limb and rounds to -2^-24. A normalized pair allows that lo, and hi + lo is then a tie
+  // that rounds to 1, not to hi.
+  if constexpr (cuda::std::is_same_v<T, float>)
+  {
+    auto r = cuda::fast_two_fma(0x1.001p0f, 0x1.ffe002p-25f, 1.0f);
+    assert(r.hi() == 0x1.000002p0f && r.lo() == -0x1.0p-24f);
+    assert(!normalized(r) && within_half_ulp(r));
+    check_fast_two_fma(0x1.001p0f, 0x1.ffe002p-25f, 1.0f, false);
   }
 }
 

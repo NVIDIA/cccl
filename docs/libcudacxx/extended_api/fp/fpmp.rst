@@ -403,7 +403,10 @@ The multiplier is a scalar that one limb holds exactly by its type: the limb typ
 to an ``fp64mp2``, or an integer no wider than the limb's significand. A zero multiplier leaves
 out a finite term only, since ``0 * inf`` is NaN. The exactness of the products is an assumption,
 checked as those of the :ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>` are:
-in a build with the CCCL assertions on, and not otherwise.
+in a build with the CCCL assertions on, and not otherwise. A multiplier that is not a power of two
+can meet it as well, 1.5 for limbs with a bit to spare; the scaled pair of a normalized ``y`` can
+then have limbs that overlap by less than a bit, a state the
+:ref:`error bounds <libcudacxx-extended-api-fp-fpmp-error-bounds>` of the addition do not cover.
 
 .. _libcudacxx-extended-api-fp-fpmp-scale-exact:
 
@@ -420,10 +423,16 @@ again without a branch:
 
     term = cuda::scale_exact(term, m);
 
-The result is exact, so there is no level to name, and the limbs keep the relation they have. A
-normalized pair stays normalized and gets the bits of ``x * m`` at every level. A pair whose limbs
-overlap is left as it is, where ``x * m`` renormalizes it unless the level is ``low``. The
-multiplier and the assumption on the products are those of ``add_scaled``, and so is the check.
+The result is exact, so there is no level to name, and nothing is renormalized. For 0, ±1 and the
+other powers of two the limbs keep the relation they have: a normalized pair stays normalized and
+gets the bits of ``x * m`` at every level, and a pair whose limbs overlap is left as it is, where
+``x * m`` renormalizes it unless the level is ``low``. A multiplier that is not a power of two can
+meet the assumption as well, and scales the value as exactly, but can leave the limbs of a
+normalized pair overlapping by less than a bit: in ``float``, ``(1, 1.5·2^-25)`` times 1.5 is
+``(1.5, 1.125·2^-24)``, where ``x * m`` returns the normalized ``(1.5 + 2^-23, -1.75·2^-25)``.
+Call ``renormalize`` on such a result, or use ``x * m``, before an operation that expects a
+normalized pair. The multiplier and the assumption on the products are those of ``add_scaled``,
+and so is the check.
 
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
 ``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
@@ -618,9 +627,9 @@ operation rounded once, and ``lo()`` is the rounding error of that operation.
      - ``fl(x * y + s) - s`` exact: the sum within a factor of two of ``s``
 
 ``fl`` is the rounding of the limb format, and *exact* means that ``hi() + lo()`` is the
-mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` hold for any operands. The
-other three save operations by assuming something of theirs, and return a wrong ``lo()`` where
-the assumption does not hold.
+mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` assume nothing of their
+operands. The other three save operations by assuming something of theirs, and return a wrong
+``lo()`` where the assumption does not hold.
 
 ``fast_two_sum`` takes half the operations of ``two_sum`` when the operand with the larger
 exponent is known and comes first. ``|a| >= |b|`` is enough but more than is needed: equal
@@ -646,7 +655,9 @@ a ``fast_two_sum`` takes five. It is the step of a sum of products. Its assumpti
 of two of ``s``; a product of at most half the magnitude of ``s`` ensures that. The error of an
 ``fma`` can need two limbs, so ``lo()`` is that error rounded to one: ``hi() + lo()`` is within
 ``u·|lo()|`` of ``x * y + s``, which is ``u²`` of the result, and equal to it where the error
-fits. In an accumulation the assumption is met by starting the accumulator on a seed that
+fits. Rounded, ``lo()`` can reach exactly half a unit in the last place of ``hi()``, which a
+normalized pair allows; ``hi() + lo()`` in one limb is then not always ``hi()``.
+In an accumulation the assumption is met by starting the accumulator on a seed that
 keeps every partial sum in one binade, and taking the seed off at the end:
 
 .. code-block:: cuda
@@ -682,9 +693,16 @@ A build without them has no test at all and such a call returns its wrong ``lo()
 smallest normal one; ``two_sum_scaled`` on ``m * b`` being exact, whatever ``m`` is;
 ``fast_two_fma`` on ``hi() - s`` being exact. Operands that are not finite are never reported:
 the result is not finite either, and neither is the ``lo()`` of a ``hi()`` that overflows.
-Below the range of the limb, a product whose error has bits under the smallest subnormal
-number loses them, which for ``two_prod`` means products under about ``2^-103`` for ``float``
-and ``2^-970`` for ``double``.
+
+The range of the limb sets two more limits. At its very top, an intermediate of ``two_sum`` or
+``two_sum_scaled`` can overflow although the sum does not, and ``lo()`` is then not finite
+beside a finite ``hi()``. That takes ``a`` in ``two_sum``, or ``m * b`` in ``two_sum_scaled``, to
+be the largest finite number in magnitude, as in ``two_sum(-FLT_MAX, 0x1.8p104f)``; the pair
+addition, built on the same transformation, has the same limit. Below the range, a product
+whose error has bits under the smallest subnormal number loses them, which for ``two_prod``
+means products under about ``2^-103`` for ``float`` and ``2^-970`` for ``double``. The check of
+an exact product is that error, so it misses one that underflows to zero:
+``two_sum_scaled(a, 0x1p-149f, 0.5f)`` passes although the product rounds to zero.
 
 .. _libcudacxx-extended-api-fp-fpmp-math-accuracy:
 
