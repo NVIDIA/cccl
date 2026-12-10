@@ -20,6 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/constant.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/type_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
@@ -32,6 +33,8 @@
 #include <cuda/__functional/minimum.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__utility/move.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -189,38 +192,21 @@ class WarpReduce
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= detail::warp_threads,
                 "LogicalWarpThreads must be in the range [1, 32]");
 
-public:
-#ifndef _CCCL_DOXYGEN_INVOKED // Do not document
-
-  /// Internal specialization.
-  /// Use SHFL-based reduction for every supported logical warp size.
-  using InternalWarpReduce = detail::WarpReduceShfl<T, LogicalWarpThreads>;
-
-#endif // _CCCL_DOXYGEN_INVOKED
-
-private:
-  /// Shared memory storage layout type for WarpReduce
-  using _TempStorage _CCCL_NODEBUG = typename InternalWarpReduce::TempStorage;
-
-  /// Shared storage reference
-  _TempStorage& temp_storage;
+  using warp_reduce_t _CCCL_NODEBUG = detail::WarpReduceShfl<T, LogicalWarpThreads>;
 
 public:
   /// \smemstorage{WarpReduce}
-  using TempStorage = Uninitialized<_TempStorage>;
+  using TempStorage = Uninitialized<NullType>;
 
   //! @name Collective constructors
   //! @{
 
   //! @rst
-  //! Collective constructor using the specified memory allocation as temporary storage.
-  //! Logical warp and lane identifiers are constructed from ``threadIdx.x``.
+  //! Constructs the warp reduction object. The constructor accepts temporary storage for compatibility.
   //! @endrst
   //!
   //! @param[in] temp_storage Reference to memory allocation having layout type TempStorage
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduce(TempStorage& temp_storage)
-      : temp_storage{temp_storage.Alias()}
-  {}
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduce(TempStorage& /*temp_storage*/) {}
 
   //! @}
   //! @name Summation reductions
@@ -265,44 +251,38 @@ public:
   //!
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input)
   {
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, ::cuda::std::plus<>{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::std::plus<>{}, ::cuda::std::true_type{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::std::plus<>{});
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(
-      thread_reduction, LogicalWarpThreads, ::cuda::std::plus<>{});
+    return Reduce(input, ::cuda::std::plus<>{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input)
   {
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, ::cuda::maximum<>{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::maximum<>{}, ::cuda::std::true_type{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::maximum<>{});
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(
-      thread_reduction, LogicalWarpThreads, ::cuda::maximum<>{});
+    return Reduce(input, ::cuda::maximum<>{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input)
   {
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, ::cuda::minimum<>{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::minimum<>{}, ::cuda::std::true_type{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::minimum<>{});
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(
-      thread_reduction, LogicalWarpThreads, ::cuda::minimum<>{});
+    return Reduce(input, ::cuda::minimum<>{});
   }
 
   //! @rst
@@ -357,20 +337,17 @@ public:
   //!   (may be less than ``LogicalWarpThreads``)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input, int valid_items)
   {
-    // Determine if we don't need bounds checking
-    return InternalWarpReduce{temp_storage}.template Reduce<false>(input, valid_items, ::cuda::std::plus<>{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::std::plus<>{}, ::cuda::std::false_type{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input, int valid_items)
   {
-    // Determine if we don't need bounds checking
-    return InternalWarpReduce{temp_storage}.template Reduce<false>(input, valid_items, ::cuda::maximum<>{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::maximum<>{}, ::cuda::std::false_type{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input, int valid_items)
   {
-    // Determine if we don't need bounds checking
-    return InternalWarpReduce{temp_storage}.template Reduce<false>(input, valid_items, ::cuda::minimum<>{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::minimum<>{}, ::cuda::std::false_type{});
   }
 
   //! @rst
@@ -428,7 +405,7 @@ public:
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T HeadSegmentedSum(T input, FlagT head_flag)
   {
-    return HeadSegmentedReduce(input, head_flag, ::cuda::std::plus<>{});
+    return warp_reduce_t{}.SegmentedReduce(input, head_flag, ::cuda::std::plus<>{}, ::cuda::std::true_type{});
   }
 
   //! @rst
@@ -485,7 +462,7 @@ public:
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T TailSegmentedSum(T input, FlagT tail_flag)
   {
-    return TailSegmentedReduce(input, tail_flag, ::cuda::std::plus<>{});
+    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, ::cuda::std::plus<>{}, ::cuda::std::false_type{});
   }
 
   //! @}
@@ -550,7 +527,7 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
   {
-    return InternalWarpReduce{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, reduction_op);
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, reduction_op, ::cuda::std::true_type{});
   }
 
   _CCCL_TEMPLATE(typename InputType, typename ReductionOp)
@@ -558,7 +535,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(const InputType& input, ReductionOp reduction_op)
   {
     auto thread_reduction = _CUB::ThreadReduce(input, reduction_op);
-    return WarpReduce<T, LogicalWarpThreads>::Reduce(thread_reduction, reduction_op);
+    return warp_reduce_t{}.Reduce(thread_reduction, LogicalWarpThreads, reduction_op, ::cuda::std::true_type{});
   }
   //! @rst
   //! Computes a partially-full warp-wide reduction in the calling warp using the specified binary
@@ -625,7 +602,7 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op, int valid_items)
   {
-    return InternalWarpReduce{temp_storage}.template Reduce<false>(input, valid_items, reduction_op);
+    return warp_reduce_t{}.Reduce(input, valid_items, reduction_op, ::cuda::std::false_type{});
   }
 
   //! @rst
@@ -691,7 +668,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   HeadSegmentedReduce(T input, FlagT head_flag, ReductionOp reduction_op)
   {
-    return InternalWarpReduce{temp_storage}.template SegmentedReduce<true>(input, head_flag, reduction_op);
+    return warp_reduce_t{}.SegmentedReduce(input, head_flag, reduction_op, ::cuda::std::true_type{});
   }
 
   //! @rst
@@ -757,142 +734,10 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   TailSegmentedReduce(T input, FlagT tail_flag, ReductionOp reduction_op)
   {
-    return InternalWarpReduce{temp_storage}.template SegmentedReduce<false>(input, tail_flag, reduction_op);
+    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, reduction_op, ::cuda::std::false_type{});
   }
 
   //! @}
 };
-
-#ifndef _CCCL_DOXYGEN_INVOKED // Do not document
-template <typename T>
-class WarpReduce<T, 1>
-{
-  using _TempStorage _CCCL_NODEBUG = cub::NullType;
-
-public:
-  struct InternalWarpReduce
-  {
-    using TempStorage = Uninitialized<_TempStorage>;
-
-    _CCCL_DEVICE_API _CCCL_FORCEINLINE InternalWarpReduce(TempStorage& /*temp_storage */) {}
-
-    template <bool AllLanesValid, typename ReductionOp>
-    [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-    Reduce(T input, int /* valid_items */, ReductionOp /* reduction_op */)
-    {
-      return input;
-    }
-
-    template <bool HeadSegmented, typename FlagT, typename ReductionOp>
-    [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-    SegmentedReduce(T input, FlagT /* flag */, ReductionOp /* reduction_op */)
-    {
-      return input;
-    }
-  };
-
-  using TempStorage = typename InternalWarpReduce::TempStorage;
-
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduce(TempStorage& /*temp_storage */) {}
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input)
-  {
-    return input;
-  }
-
-  _CCCL_TEMPLATE(typename InputType)
-  _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(const InputType& input)
-  {
-    return _CUB::ThreadReduce(input, ::cuda::std::plus<>{});
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input, int /* valid_items */)
-  {
-    return input;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input)
-  {
-    return input;
-  }
-
-  _CCCL_TEMPLATE(typename InputType)
-  _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(const InputType& input)
-  {
-    return _CUB::ThreadReduce(input, ::cuda::maximum<>{});
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input, int /* valid_items */)
-  {
-    return input;
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input)
-  {
-    return input;
-  }
-
-  _CCCL_TEMPLATE(typename InputType)
-  _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(const InputType& input)
-  {
-    return _CUB::ThreadReduce(input, ::cuda::minimum<>{});
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input, int /* valid_items */)
-  {
-    return input;
-  }
-
-  template <typename FlagT>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T HeadSegmentedSum(T input, FlagT /* head_flag */)
-  {
-    return input;
-  }
-
-  template <typename FlagT>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T TailSegmentedSum(T input, FlagT /* tail_flag */)
-  {
-    return input;
-  }
-
-  template <typename ReductionOp>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp /* reduction_op */)
-  {
-    return input;
-  }
-
-  _CCCL_TEMPLATE(typename InputType, typename ReductionOp)
-  _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(const InputType& input, ReductionOp reduction_op)
-  {
-    return _CUB::ThreadReduce(input, reduction_op);
-  }
-
-  template <typename ReductionOp>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-  Reduce(T input, ReductionOp /* reduction_op */, int /* valid_items */)
-  {
-    return input;
-  }
-
-  template <typename ReductionOp, typename FlagT>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-  HeadSegmentedReduce(T input, FlagT /* head_flag */, ReductionOp /* reduction_op */)
-  {
-    return input;
-  }
-
-  template <typename ReductionOp, typename FlagT>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-  TailSegmentedReduce(T input, FlagT /* tail_flag */, ReductionOp /* reduction_op */)
-  {
-    return input;
-  }
-};
-
-#endif // _CCCL_DOXYGEN_INVOKED
 
 CUB_NAMESPACE_END
