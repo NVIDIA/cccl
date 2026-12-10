@@ -321,8 +321,7 @@ struct AgentRadixSortUpsweep
     __syncthreads();
 
     // Bucket tile of keys
-    // `int` instead of `auto`: NVRTC < 13.2 rejects generic lambdas in device code without -default-device
-    ::cuda::static_for<KEYS_PER_THREAD>([&](const int ic) {
+    cuda::static_for<KEYS_PER_THREAD>([&](int ic) {
       Bucket(keys[ic]);
     });
   }

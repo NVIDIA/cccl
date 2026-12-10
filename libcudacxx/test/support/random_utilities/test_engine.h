@@ -10,7 +10,9 @@
 
 #include <cuda/std/random>
 #if _CCCL_HOSTED()
+#  include <ios>
 #  include <sstream>
+#  include <string>
 #endif // _CCCL_HOSTED()
 
 #include "test_macros.h"
@@ -151,18 +153,45 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_min_max()
 
 #if _CCCL_HOSTED()
 template <typename Engine>
+void test_failed_extraction(const std::string& state)
+{
+  const Engine original{89};
+  auto restored = original;
+  std::istringstream input{state};
+  input.flags(std::ios_base::hex);
+  const auto flags = input.flags();
+
+  input >> restored;
+  assert(input.fail());
+  assert(input.flags() == flags);
+  assert(restored == original);
+}
+
+template <typename Engine>
 void test_save_restore()
 {
-  Engine e0;
-  e0.discard(10000);
-  std::stringstream ss;
-  ss << e0;
+  Engine original{42};
+  original.discard(10001);
+  std::stringstream stream;
+  stream << original;
+  assert(!stream.fail());
 
-  e0.discard(10000);
-  Engine e1;
-  ss >> e1;
-  e1.discard(10000);
-  assert(e0() == e1());
+  Engine restored{89};
+  stream >> restored;
+  assert(!stream.fail());
+  assert(restored == original);
+  original.discard(10000);
+  restored.discard(10000);
+  assert(original() == restored());
+
+  // A missing or malformed final word exercises partial reads for multiword engines.
+  const auto state = stream.str();
+  const auto last  = state.find_last_not_of(' ');
+  assert(last != std::string::npos);
+  const auto separator = state.rfind(' ', last);
+  const auto prefix    = separator == std::string::npos ? std::string{} : state.substr(0, separator + 1);
+  test_failed_extraction<Engine>(prefix);
+  test_failed_extraction<Engine>(prefix + "x");
 }
 #endif // _CCCL_HOSTED()
 

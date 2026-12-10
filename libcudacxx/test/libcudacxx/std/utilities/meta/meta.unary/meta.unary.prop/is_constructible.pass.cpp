@@ -134,11 +134,11 @@ template <class T, class A0>
 TEST_FUNC void test_is_not_constructible()
 {
   static_assert((!cuda::std::is_constructible<T, A0>::value));
-#if !TEST_COMPILER(MSVC) && !TEST_COMPILER(CLANG) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#if !TEST_COMPILER(MSVC) && !TEST_COMPILER(CLANG) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
   // The fallback SFINAE version doesn't work reliable with Clang/MSVC/NVRTC/NVHPC, and we don't
   // use it, so waive it.
   static_assert((!cuda::std::__cccl_is_constructible<T, A0>::type::value));
-#endif // !TEST_COMPILER(MSVC) && !TEST_COMPILER(CLANG) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#endif // !TEST_COMPILER(MSVC) && !TEST_COMPILER(CLANG) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
   static_assert((!cuda::std::is_constructible_v<T, A0>) );
 }
 
@@ -271,9 +271,9 @@ int main(int, char**)
   // test_is_constructible<const int&, ExplicitTo<int&&>>();
 
   // TODO add nvbug tracking
-#if !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
   static_assert(cuda::std::is_constructible<int&&, ExplicitTo<int&&>>::value);
-#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
 
 #if TEST_CUDA_COMPILER(CLANG)
   static_assert(clang_disallows_valid_static_cast_bug == false);
@@ -291,7 +291,7 @@ int main(int, char**)
   //       different answers in host and device code, which is just wonderful.
 #elif TEST_COMPILER(CLANG) && TEST_CUDA_COMPILER(NVCC)
   // FIXME NVCC fails the assertion below when used with clang.
-#elif TEST_COMPILER(NVRTC) || TEST_COMPILER(NVHPC)
+#elif TEST_CUDA_COMPILER(NVRTC) || TEST_COMPILER(NVHPC)
   // FIXME NVRTC also doesn't like these tests.
   // FIXME neither does NVCC+nvhpc.
 #elif !TEST_COMPILER(GCC)

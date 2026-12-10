@@ -35,41 +35,32 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 _CCCL_BEGIN_NAMESPACE_CPO(__empty)
 
 #if _CCCL_HAS_CONCEPTS()
-template <class _Tp>
-concept __member_empty = __workaround_52970<_Tp> && requires(_Tp&& __t) { bool(__t.empty()); };
+template <class _Rp>
+concept __member_empty = __workaround_52970<_Rp> && requires(_Rp&& __t) { bool(__t.empty()); };
 
-template <class _Tp>
-concept __can_invoke_size = !__member_empty<_Tp> && requires(_Tp&& __t) { ::cuda::std::ranges::size(__t); };
+template <class _Rp>
+concept __can_invoke_size = !__member_empty<_Rp> && requires(_Rp&& __t) { ::cuda::std::ranges::size(__t); };
 
-template <class _Tp>
-concept __can_compare_begin_end = !__member_empty<_Tp> && !__can_invoke_size<_Tp> && requires(_Tp&& __t) {
+template <class _Rp>
+concept __can_compare_begin_end = !__member_empty<_Rp> && !__can_invoke_size<_Rp> && requires(_Rp&& __t) {
   bool(::cuda::std::ranges::begin(__t) == ::cuda::std::ranges::end(__t));
   { ::cuda::std::ranges::begin(__t) } -> forward_iterator;
 };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__member_empty_, requires(_Tp&& __t)(requires(__workaround_52970<_Tp>), (bool(__t.empty()))));
+template <class _Rp>
+_CCCL_CONCEPT __member_empty =
+  _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(requires(__workaround_52970<_Rp>), (bool(__t.empty())));
 
-template <class _Tp>
-_CCCL_CONCEPT __member_empty = _CCCL_FRAGMENT(__member_empty_, _Tp);
+template <class _Rp>
+_CCCL_CONCEPT __can_invoke_size =
+  _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(requires(!__member_empty<_Rp>), ((void) ::cuda::std::ranges::size(__t)));
 
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__can_invoke_size_,
-                       requires(_Tp&& __t)(requires(!__member_empty<_Tp>), ((void) ::cuda::std::ranges::size(__t))));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_invoke_size = _CCCL_FRAGMENT(__can_invoke_size_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __can_compare_begin_end_,
-  requires(_Tp&& __t)(requires(!__member_empty<_Tp>),
-                      requires(!__can_invoke_size<_Tp>),
-                      (bool(::cuda::std::ranges::begin(__t) == ::cuda::std::ranges::end(__t))),
-                      _Satisfies(forward_iterator)::cuda::std::ranges::begin(__t)));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_compare_begin_end = _CCCL_FRAGMENT(__can_compare_begin_end_, _Tp);
+template <class _Rp>
+_CCCL_CONCEPT __can_compare_begin_end = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
+  requires(!__member_empty<_Rp>),
+  requires(!__can_invoke_size<_Rp>),
+  (bool(::cuda::std::ranges::begin(__t) == ::cuda::std::ranges::end(__t))),
+  _Satisfies(forward_iterator)::cuda::std::ranges::begin(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

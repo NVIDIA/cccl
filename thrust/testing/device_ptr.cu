@@ -263,6 +263,22 @@ void test_to_address()
 }
 DECLARE_VECTOR_UNITTEST(test_to_address);
 
+// The constructor of thrust pointers from a raw pointer is explicit, so pointer_traits::pointer_to has to call it
+TEST_CASE("TestPointerTraitsPointerTo", "[device_ptr]")
+{
+  int x = 42;
+
+  const thrust::device_ptr<int> p = cuda::std::pointer_traits<thrust::device_ptr<int>>::pointer_to(x);
+  REQUIRE(p.get() == &x);
+
+  const thrust::device_ptr<void> pv = cuda::std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
+  REQUIRE(pv.get() == static_cast<void*>(&x));
+
+  using tagged_ptr    = thrust::pointer<int, thrust::device_system_tag>;
+  const tagged_ptr tp = cuda::std::pointer_traits<tagged_ptr>::pointer_to(x);
+  REQUIRE(tp.get() == &x);
+}
+
 // Verify that cuda::std::pointer_traits<device_ptr<T>>::rebind produces the
 // correct pointer type, not a nested struct. This is required for
 // cuda::std::allocator_traits to correctly compute void_pointer when an

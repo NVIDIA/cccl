@@ -20,11 +20,11 @@
 #include "helper.h"
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <array>
 #  include <tuple>
 #  include <utility>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <class Tuple>
 TEST_FUNC constexpr void test()
@@ -244,13 +244,13 @@ TEST_FUNC constexpr bool test()
   test<cuda::std::tuple<int, int>>();
   test<cuda::std::complex<int>>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, ({
                  test<std::array<int, 2>>();
                  test<std::pair<int, int>>();
                  test<std::tuple<int, int>>();
                }))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

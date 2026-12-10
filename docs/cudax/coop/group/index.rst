@@ -101,7 +101,7 @@ The requirements on groups are formally specified by the ``cuda::experimental::c
 
     // Synchronization.
     { t.sync() } -> cuda::std::same_as<void>;                   // (5)
-    { t.sync_aligned() } -> cuda::std::same_as<void>;           // (6)
+    { t.sync(aligned) } -> cuda::std::same_as<void>;            // (6)
 
     // Properties.
     { T::is_always_contiguous() } -> cuda::std::same_as<bool>;  // (7), must be constexpr
@@ -116,7 +116,7 @@ Where:
 #. The hierarchy type within which the group is operating.
 #. Returns a reference to the hierarchy stored by the group.
 #. Synchronizes all units that are part of the group.
-#. Same as ``sync()``, but all of the units are contextually aligned (execute the same statement).
+#. Synchronizes the group. By passing ``cuda::experimental::coop::aligned``, the caller guarantees that all participating threads execute the same synchronization statement.
 #. A property known at compile time that specifies whether each group occupies a contiguous range of physical units, numbered in ascending physical order from zero.
 
 .. _cudax-coop-group-group-queries:

@@ -159,10 +159,21 @@ _CCCL_HOST_DEVICE_API typename detail::raw_reference<T>::type raw_reference_cast
   return ::cuda::std::forward<T>(t);
 }
 
+template <typename... Ts>
+_CCCL_HOST_DEVICE_API auto raw_reference_cast(detail::tuple_of_iterator_references<Ts...> t) ->
+  typename detail::raw_reference<detail::tuple_of_iterator_references<Ts...>>::type;
+
 namespace detail
 {
 template <typename ResultTuple>
-struct raw_reference_caster;
+struct raw_reference_caster
+{
+  template <typename... Refs>
+  _CCCL_HOST_DEVICE_API ResultTuple operator()(Refs&&... refs) const
+  {
+    return ResultTuple{raw_reference_cast(::cuda::std::forward<Refs>(refs))...};
+  }
+};
 } // namespace detail
 
 template <typename... Ts>
@@ -180,20 +191,5 @@ _CCCL_HOST_DEVICE_API auto raw_reference_cast(detail::tuple_of_iterator_referenc
     return t;
   }
 }
-
-namespace detail
-{
-// Calls raw_reference_cast on each element of a tuple of references. A function object rather than a generic lambda,
-// which NVRTC < 13.2 rejects in device code without -default-device.
-template <typename ResultTuple>
-struct raw_reference_caster
-{
-  template <typename... Refs>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API ResultTuple operator()(Refs&&... refs) const
-  {
-    return ResultTuple{raw_reference_cast(::cuda::std::forward<Refs>(refs))...};
-  }
-};
-} // namespace detail
 
 THRUST_NAMESPACE_END

@@ -110,6 +110,23 @@ def device_array(values):
         check_cuda(driver.cuMemFree(allocation))
 
 
+def rebuilt(source):
+    """Copy payload items into a new payload with ``ThreadData.from_fn``.
+
+    This is how a caller passes items held in its own container. The copy
+    keeps the extent, the dtype, which may be None, and the alignment. The
+    original payload stays available for preservation checks.
+    """
+
+    import cuda.coop.cutlass as coop
+
+    result = coop.ThreadData.from_fn(
+        source.items_per_thread, lambda index: source[index], dtype=source.dtype
+    )
+    result.alignment = source.alignment
+    return result
+
+
 def values_for(dtype, size, *, shift=0):
     """Make a repeating value pattern with the unsigned type's high bit.
 

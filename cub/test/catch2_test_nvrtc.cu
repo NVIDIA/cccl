@@ -74,6 +74,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/thread/thread_scan.cuh>
     #include <cub/thread/thread_sort.cuh>
     #include <cub/thread/thread_store.cuh>
+    #include <cub/warp/warp_bitonic_topk.cuh>
     #include <cub/warp/warp_reduce.cuh>
     #include <cub/warp/warp_scan.cuh>
     #include <cub/warp/warp_exchange.cuh>
@@ -81,6 +82,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/warp/warp_store.cuh>
     #include <cub/warp/warp_merge_sort.cuh>
     #include <cub/warp/warp_bitonic_sort.cuh>
+    #include <cub/warp/warp_reduce_batched.cuh>
     #include <cub/warp/warp_shuffle_sort.cuh>
     #include <cub/util_arch.cuh>
     #include <cub/util_cpp_dialect.cuh>
@@ -126,6 +128,14 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       using warp_scan_t = cub::WarpScan<int>;
       using warp_scan_storage_t = warp_scan_t::TempStorage;
 
+      constexpr int non_pow2_warp_threads = 9;
+      using warp_scan_non_pow2_t = cub::WarpScan<int, non_pow2_warp_threads>;
+      using warp_scan_non_pow2_storage_t = warp_scan_non_pow2_t::TempStorage;
+
+      constexpr int num_batches = 4;
+      using warp_reduce_batched_t = cub::WarpReduceBatched<int, num_batches>;
+      using warp_reduce_batched_storage_t = warp_reduce_batched_t::TempStorage;
+
       using warp_store_t = cub::WarpStore<int, items_per_thread>;
       using warp_store_storage_t = warp_store_t::TempStorage;
 
@@ -137,6 +147,8 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       __shared__ warp_reduce_storage_t warp_reduce_storage;
       __shared__ warp_merge_sort_storage_t warp_merge_sort_storage;
       __shared__ warp_scan_storage_t warp_scan_storage;
+      __shared__ warp_scan_non_pow2_storage_t warp_scan_non_pow2_storage;
+      __shared__ warp_reduce_batched_storage_t warp_reduce_batched_storage;
       __shared__ warp_store_storage_t warp_store_storage;
       __shared__ warp_bitonic_sort_storage_t warp_bitonic_sort_storage;
 
@@ -162,6 +174,59 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
           if (items[i] != (i * 32 + threadIdx.x))
           {
             atomicAdd(errors, 1);
+          }
+        }
+
+        // Test warp bitonic top-k: every overload selects the 64 smallest of the reversed keys (striped arrangement)
+        // in ascending order. The overloads that take valid_items only see the first 100 keys, 127 down to 28.
+        // Two items per thread are retained, so both the one-item and the multi-item sorting network are compiled.
+        constexpr int max_k = 64;
+        constexpr int topk_valid_items = 100;
+        constexpr int topk_oob_default = 0x7fffffff;
+        using warp_bitonic_topk_t = cub::detail::WarpBitonicTopK<int, max_k>;
+        using warp_bitonic_topk_pairs_t = cub::detail::WarpBitonicTopK<int, max_k, 32, int>;
+        __shared__ warp_bitonic_topk_t::TempStorage warp_bitonic_topk_storage;
+        __shared__ warp_bitonic_topk_pairs_t::TempStorage warp_bitonic_topk_pairs_storage;
+        const warp_bitonic_topk_t topk(warp_bitonic_topk_storage);
+        const warp_bitonic_topk_pairs_t topk_pairs(warp_bitonic_topk_pairs_storage);
+        for (int overload = 0; overload < 6; overload++)
+        {
+          int topk_keys[items_per_thread];
+          int topk_values[items_per_thread];
+          for (int i = 0; i < items_per_thread; i++)
+          {
+            topk_keys[i] = (32 * items_per_thread - 1) - (i * 32 + threadIdx.x);
+            topk_values[i] = -topk_keys[i];
+          }
+          switch (overload)
+          {
+            case 0:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k);
+              break;
+            case 1:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k, topk_valid_items);
+              break;
+            case 2:
+              topk.TopK(topk_keys, ::cuda::std::less<>{}, max_k, topk_valid_items, topk_oob_default);
+              break;
+            case 3:
+              topk_pairs.TopK(topk_keys, topk_values, ::cuda::std::less<>{}, max_k);
+              break;
+            case 4:
+              topk_pairs.TopK(topk_keys, topk_values, ::cuda::std::less<>{}, max_k, topk_valid_items);
+              break;
+            default:
+              topk_pairs.TopK(
+                topk_keys, topk_values, ::cuda::std::less<>{}, max_k, topk_valid_items, topk_oob_default);
+          }
+          const int smallest_key = overload % 3 == 0 ? 0 : 32 * items_per_thread - topk_valid_items;
+          for (int i = 0; i < max_k / 32; i++)
+          {
+            const int expected_key = smallest_key + i * 32 + threadIdx.x;
+            if (topk_keys[i] != expected_key || (overload >= 3 && topk_values[i] != -expected_key))
+            {
+              atomicAdd(errors, 1);
+            }
           }
         }
 
@@ -194,6 +259,33 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
         if (prefix_sum != (threadIdx.x * (threadIdx.x + 1) / 2))
         {
           atomicAdd(errors, 1);
+        }
+
+        // Test partial warp scan of a non-power-of-two logical warp, which only spans the leading lanes
+        if (threadIdx.x < non_pow2_warp_threads)
+        {
+          constexpr int scan_valid_items = 5;
+          int partial_prefix_sum = -1;
+          warp_scan_non_pow2_t(warp_scan_non_pow2_storage).InclusiveScanPartial(
+            items[0], partial_prefix_sum, [](int a, int b) { return a + b; }, scan_valid_items);
+          const int expected_prefix_sum =
+            threadIdx.x < scan_valid_items ? static_cast<int>(threadIdx.x * (threadIdx.x + 1) / 2) : -1;
+          if (partial_prefix_sum != expected_prefix_sum)
+          {
+            atomicAdd(errors, 1);
+          }
+        }
+
+        // Test batched warp reduce
+        const int batch_inputs[num_batches] = {1, 2, 3, 4};
+        int batch_sums[1]{};
+        warp_reduce_batched_t(warp_reduce_batched_storage).SumToStriped(batch_inputs, batch_sums);
+        if (threadIdx.x < num_batches)
+        {
+          if (batch_sums[0] != 32 * static_cast<int>(threadIdx.x + 1))
+          {
+            atomicAdd(errors, 1);
+          }
         }
 
         // Test warp merge sort

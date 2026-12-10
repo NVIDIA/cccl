@@ -28,6 +28,10 @@
 
 #include <unittest/unittest.h>
 
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
+#  include <cuda_fp16.h>
+#endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
+
 TEST_CASE("TestIsContiguousIterator", "[type_traits]")
 {
   using HostVector   = thrust::host_vector<int>;

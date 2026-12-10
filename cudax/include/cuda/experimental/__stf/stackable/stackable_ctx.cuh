@@ -504,7 +504,8 @@ private:
         return;
       }
 
-      const size_t new_size = ::cuda::std::max(target_size, data_nodes.size() * factor_numerator / factor_denominator);
+      const size_t new_size =
+        (::cuda::std::max) (target_size, data_nodes.size() * factor_numerator / factor_denominator);
       data_nodes.resize(new_size);
     }
 

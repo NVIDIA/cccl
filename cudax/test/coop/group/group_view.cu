@@ -20,15 +20,6 @@
 
 #include "group_testing.cuh"
 
-template <class View>
-__device__ void test_view_synchronization(const View& view)
-{
-  view.sync();
-  view.wait(view.arrive());
-  view.sync_aligned();
-  view.wait_aligned(view.arrive_aligned());
-}
-
 template <class View, class Group, class Level>
 __device__ void check_group_view(const View& view, const Group&, Level level)
 {
@@ -51,7 +42,7 @@ __device__ void check_group_view(const View& view, const Group&, Level level)
   REQUIRE(view.template rank_as<unsigned>(level) == 0);
   static_assert(View::is_always_contiguous() == Group::is_always_contiguous());
 
-  test_view_synchronization(view);
+  test_group_synchronization<Group::provides_arrive_wait()>(view);
 }
 
 template <class Config, class Level>
@@ -108,13 +99,13 @@ __device__ void test_group_view(Config config, Level level)
     REQUIRE(cuda::warp.count(g2_view) == n);
     REQUIRE(g2_view.count(g) == cuda::warp.count(level) / n);
     static_assert(g2_view.is_always_contiguous());
-    test_view_synchronization(g2_view);
+    test_group_synchronization<true>(g2_view);
 
     const cudax::coop::group_view g2_view_threads{cuda::gpu_thread, g2_view};
     REQUIRE(cuda::gpu_thread.count(g2_view_threads) == n * cuda::gpu_thread.count(cuda::warp));
     REQUIRE(g2_view_threads.count(g) == cuda::warp.count(level) / n);
     static_assert(g2_view_threads.is_always_contiguous());
-    test_view_synchronization(g2_view_threads);
+    test_group_synchronization<true>(g2_view_threads);
   }
 }
 
