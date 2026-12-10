@@ -34,8 +34,6 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/promote.h>
 
-#include <nv/target>
-
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
@@ -65,15 +63,38 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
 
 #if _CCCL_HAS_FLOAT128()
+// Splits a finite, nonzero magnitude of a __float128 into a significand with the implicit bit set and its biased
+// exponent. A subnormal is normalized, which gives it an exponent below 1
+[[nodiscard]] _CCCL_API inline __fp_storage_of_t<__float128>
+__fmod_fp128_unpack(__fp_storage_of_t<__float128> __abs, int& __exp) noexcept
+{
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<__float128>;
+  constexpr int __mant_nbits      = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
+  constexpr __storage_t __one     = __storage_t{1} << __mant_nbits;
+
+  __exp                = static_cast<int>(__abs >> __mant_nbits);
+  __storage_t __signif = __abs & (__one - 1);
+  if (__exp == 0)
+  {
+    __exp = 1;
+    for (; __signif < __one; __signif <<= 1)
+    {
+      --__exp;
+    }
+    return __signif;
+  }
+  return __signif | __one;
+}
+
 // Portable fmod of __float128, used when neither a host builtin nor a device intrinsic is available. The result is
 // always exact, so it is computed on the significands with integer long division.
 [[nodiscard]] _CCCL_API inline __float128 __fmod_fp128_impl(__float128 __x, __float128 __y) noexcept
 {
-  using __storage_t            = __fp_storage_of_t<__float128>;
-  constexpr int __mant_nbits   = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
-  constexpr __storage_t __one  = __storage_t{1} << __mant_nbits;
-  constexpr __storage_t __inf  = __fp_exp_mask_of_v<__float128>;
-  constexpr __storage_t __sign = __fp_sign_mask_of_v<__float128>;
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<__float128>;
+  constexpr int __mant_nbits      = __fp_mant_nbits_v<__fp_format_of_v<__float128>>;
+  constexpr __storage_t __one     = __storage_t{1} << __mant_nbits;
+  constexpr __storage_t __inf     = __fp_exp_mask_of_v<__float128>;
+  constexpr __storage_t __sign    = __fp_sign_mask_of_v<__float128>;
 
   const __storage_t __x_bits = ::cuda::std::__fp_get_storage(__x);
   const __storage_t __x_abs  = __x_bits & ~__sign;
@@ -93,25 +114,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
     return __x;
   }
 
-  // Splits a finite, nonzero magnitude into a significand with the leading bit at __one and its biased exponent
-  const auto __unpack = [](__storage_t __abs, int& __exp) {
-    __exp                = static_cast<int>(__abs >> __mant_nbits);
-    __storage_t __signif = __abs & (__one - 1);
-    if (__exp == 0)
-    {
-      __exp = 1;
-      for (; __signif < __one; __signif <<= 1)
-      {
-        --__exp;
-      }
-      return __signif;
-    }
-    return __signif | __one;
-  };
   int __x_exp{};
   int __y_exp{};
-  __storage_t __rem         = __unpack(__x_abs, __x_exp);
-  const __storage_t __y_sig = __unpack(__y_abs, __y_exp);
+  __storage_t __rem         = ::cuda::std::__fmod_fp128_unpack(__x_abs, __x_exp);
+  const __storage_t __y_sig = ::cuda::std::__fmod_fp128_unpack(__y_abs, __y_exp);
 
   // Long division in base 2: bring down one bit of x at a time and subtract y whenever it fits
   for (; __x_exp > __y_exp; --__x_exp)
@@ -214,7 +220,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __float128>)
 #  ifdef _CCCL_BUILTIN_FMODF128
   return _CCCL_BUILTIN_FMODF128(__x, __y);
 #  else // ^^^ _CCCL_BUILTIN_FMODF128 ^^^ / vvv !_CCCL_BUILTIN_FMODF128 vvv
-  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_fmod(__x, __y);))
+  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_fmod(__x, __y);)
   return ::cuda::std::__fmod_fp128_impl(__x, __y);
 #  endif // ^^^ !_CCCL_BUILTIN_FMODF128 ^^^
 }
