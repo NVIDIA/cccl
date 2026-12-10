@@ -12,12 +12,12 @@
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
-#include <thrust/tabulate.h>
 
 #include <cuda/devices>
 #include <cuda/iterator>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/utility>
 
 #include <algorithm>
 #include <cstdint>
@@ -114,21 +114,16 @@ struct index_to_input_key_op
   }
 };
 
-void fill_large_inputs(c2h::device_vector<char>& keys1_d, c2h::device_vector<char>& keys2_d)
+// Iterators to the items of the two inputs
+auto large_input_iterators(std::int64_t size1, std::int64_t size2)
 {
-  const auto size1        = static_cast<std::int64_t>(keys1_d.size());
-  const auto size2        = static_cast<std::int64_t>(keys2_d.size());
   const auto smaller_size = std::min(size1, size2);
   const auto stride       = (size1 + size2) / smaller_size;
   const index_to_sorted_key_op sorted_key{size1 + size2};
-  thrust::tabulate(c2h::device_policy,
-                   keys1_d.begin(),
-                   keys1_d.end(),
-                   index_to_input_key_op{sorted_key, smaller_size, stride, size1 <= size2});
-  thrust::tabulate(c2h::device_policy,
-                   keys2_d.begin(),
-                   keys2_d.end(),
-                   index_to_input_key_op{sorted_key, smaller_size, stride, size1 > size2});
+  const index_to_input_key_op input1_key{sorted_key, smaller_size, stride, size1 <= size2};
+  const index_to_input_key_op input2_key{sorted_key, smaller_size, stride, size1 > size2};
+  return cuda::std::pair{detail::make_counting_transform_iterator(std::int64_t{0}, input1_key),
+                         detail::make_counting_transform_iterator(std::int64_t{0}, input2_key)};
 }
 
 CUB_TEST("DeviceMerge::MergeKeys works for large number of items",
@@ -149,13 +144,12 @@ try
     GENERATE_COPY(values({num_items_int_max + offset_t{1000000}, num_items_int_max, offset_t{3}}));
   CAPTURE(num_items_lhs, num_items_rhs);
 
-  c2h::device_vector<key_t> keys1_d(num_items_lhs, thrust::no_init);
-  c2h::device_vector<key_t> keys2_d(num_items_rhs, thrust::no_init);
-  fill_large_inputs(keys1_d, keys2_d);
+  const auto [keys1_it, keys2_it] = large_input_iterators(num_items_lhs, num_items_rhs);
+  const c2h::device_vector<key_t> keys1_d(keys1_it, keys1_it + num_items_lhs);
+  const c2h::device_vector<key_t> keys2_d(keys2_it, keys2_it + num_items_rhs);
 
   const offset_t num_items = num_items_lhs + num_items_rhs;
-  const auto expected_keys =
-    cuda::make_transform_iterator(cuda::counting_iterator(offset_t{0}), index_to_sorted_key_op{num_items});
+  const auto expected_keys = detail::make_counting_transform_iterator(offset_t{0}, index_to_sorted_key_op{num_items});
   detail::large_problem_test_helper keys_check(static_cast<std::size_t>(num_items));
   merge_keys(thrust::raw_pointer_cast(keys1_d.data()),
              num_items_lhs,
@@ -365,16 +359,16 @@ try
   const auto size = std::int64_t{1} << GENERATE(30, 31, 32, 33);
   CAPTURE(size);
 
-  c2h::device_vector<key_t> keys1_d(size, thrust::no_init);
-  c2h::device_vector<key_t> keys2_d(size, thrust::no_init);
-  fill_large_inputs(keys1_d, keys2_d);
+  const auto [keys1_it, keys2_it] = large_input_iterators(size, size);
+  const c2h::device_vector<key_t> keys1_d(keys1_it, keys1_it + size);
+  const c2h::device_vector<key_t> keys2_d(keys2_it, keys2_it + size);
 
   // merge is unstable, so each value is equal to its key
   c2h::device_vector<value_t> values1_d = keys1_d;
   c2h::device_vector<value_t> values2_d = keys2_d;
 
   const auto expected_keys =
-    cuda::make_transform_iterator(cuda::counting_iterator(std::int64_t{0}), index_to_sorted_key_op{2 * size});
+    detail::make_counting_transform_iterator(std::int64_t{0}, index_to_sorted_key_op{2 * size});
   detail::large_problem_test_helper keys_check(static_cast<std::size_t>(2 * size));
   detail::large_problem_test_helper values_check(static_cast<std::size_t>(2 * size));
   merge_pairs(

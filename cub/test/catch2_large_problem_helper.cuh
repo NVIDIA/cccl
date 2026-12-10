@@ -24,6 +24,13 @@
 
 namespace detail
 {
+// Returns an iterator whose item `i` is `fn(start + i)`
+template <typename Index, typename Fn>
+[[nodiscard]] auto make_counting_transform_iterator(Index start, Fn fn)
+{
+  return cuda::make_transform_iterator(cuda::make_counting_iterator(start), fn);
+}
+
 // Helper that concatenates two iterators into a single iterator
 template <typename FirstSegmentItT, typename SecondSegmentItT>
 struct concat_iterators_op

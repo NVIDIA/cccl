@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "catch2_large_problem_helper.cuh"
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
@@ -424,10 +425,10 @@ void test_large(Variant variant, std::int64_t num_items, bool is_upper)
 {
   CAPTURE(num_items);
 
-  c2h::device_vector<char> values_d(num_items, thrust::no_init);
-  c2h::device_vector<char> target_values_d(num_items / 100, thrust::no_init);
-  thrust::tabulate(c2h::device_policy, values_d.begin(), values_d.end(), index_to_sorted_value_op{num_items});
-  thrust::tabulate(c2h::device_policy, target_values_d.begin(), target_values_d.end(), index_to_searched_value_op{});
+  const auto values_it = detail::make_counting_transform_iterator(std::int64_t{0}, index_to_sorted_value_op{num_items});
+  const auto target_values_it = detail::make_counting_transform_iterator(std::int64_t{0}, index_to_searched_value_op{});
+  const c2h::device_vector<char> values_d(values_it, values_it + num_items);
+  const c2h::device_vector<char> target_values_d(target_values_it, target_values_it + (num_items / 100));
 
   c2h::device_vector<std::ptrdiff_t> offsets_d(target_values_d.size(), thrust::no_init);
   variant(thrust::raw_pointer_cast(values_d.data()),
@@ -437,8 +438,8 @@ void test_large(Variant variant, std::int64_t num_items, bool is_upper)
           thrust::raw_pointer_cast(offsets_d.data()),
           cuda::std::less<char>{});
 
-  const auto expected_offsets = cuda::make_transform_iterator(
-    cuda::counting_iterator(std::int64_t{0}), index_to_expected_bound_op{num_items, is_upper});
+  const auto expected_offsets =
+    detail::make_counting_transform_iterator(std::int64_t{0}, index_to_expected_bound_op{num_items, is_upper});
   CHECK(thrust::equal(c2h::device_policy, offsets_d.begin(), offsets_d.end(), expected_offsets));
 }
 
