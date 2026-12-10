@@ -39,7 +39,7 @@ struct __return_constant
 };
 
 template <class _Tp>
-__return_constant(_Tp) -> __return_constant<_Tp>;
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES __return_constant(_Tp) -> __return_constant<_Tp>;
 
 _CCCL_END_NAMESPACE_CUDA
 
