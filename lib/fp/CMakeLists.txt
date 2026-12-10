@@ -10,11 +10,12 @@
 #   cmake -S lib/fp -B <build> [-DCCCL_FP_ENABLE_DEVICE=ON]
 #
 # Targets:
-#   cccl.fpmp.host     host archive                           libfpmp_host.a
-#   cccl.fpmp.static   device archive, relocatable code for   libfpmp_static.a
-#                      CMAKE_CUDA_ARCHITECTURES
-#   cccl.fpmp.lto      device archive, LTO-IR for             libfpmp_lto_cc<arch>.a
-#                      CCCL_FP_LTO_ARCH
+#   cccl.fpmp.host         host archive                           libfpmp_host.a
+#   cccl.fpmp.host.shared  host shared library (Linux)            libfpmp_host.so
+#   cccl.fpmp.static       device archive, relocatable code for   libfpmp_static.a
+#                          CMAKE_CUDA_ARCHITECTURES
+#   cccl.fpmp.lto          device archive, LTO-IR for             libfpmp_lto_cc<arch>.a
+#                          CCCL_FP_LTO_ARCH
 #
 # cccl_fp_add_custom_objects() compiles the source of a library with options
 # supplied by the caller, for builds that none of the targets above covers.
@@ -28,7 +29,11 @@ cmake_minimum_required(VERSION 3.21)
 
 project(CCCL_FP LANGUAGES CXX)
 
-option(CCCL_FP_ENABLE_HOST "Build the host archives of the fp libraries." ON)
+option(
+  CCCL_FP_ENABLE_HOST
+  "Build the host archives and shared libraries of the fp libraries."
+  ON
+)
 option(
   CCCL_FP_ENABLE_DEVICE
   "Build the device archives of the fp libraries (requires a CUDA compiler)."
@@ -50,8 +55,8 @@ set(
 #
 # The components that have a library. The library of the component <c>, whose
 # header is <cuda/<c>>, is lib<c>: src/<c>_lib.cpp compiled with
-# _CCCL_<C>_BUILD_LIB. Its targets are cccl.<c>.host, cccl.<c>.static and
-# cccl.<c>.lto.
+# _CCCL_<C>_BUILD_LIB. Its targets are cccl.<c>.host, cccl.<c>.host.shared,
+# cccl.<c>.static and cccl.<c>.lto.
 function(cccl_fp_get_components out_var)
   set(${out_var} fpmp PARENT_SCOPE)
 endfunction()
@@ -209,17 +214,62 @@ endfunction()
 cccl_fp_get_components(_cccl_fp_components)
 
 if (CCCL_FP_ENABLE_HOST)
+  # <cuda/fpmp> computes the fp64mp2 math functions in binary128 through
+  # libquadmath on the hosts that have it, which it tells by this header. There
+  # a program that links a host archive links libquadmath as well, and the
+  # shared library names it.
+  include(CheckIncludeFileCXX)
+  check_include_file_cxx(quadmath.h CCCL_FP_HAS_QUADMATH_H)
+
   foreach (component IN LISTS _cccl_fp_components)
+    # One compilation serves the archive and the shared library.
     cccl_fp_get_sources(${component} _cccl_fp_sources)
-    add_library(cccl.${component}.host STATIC ${_cccl_fp_sources})
-    _cccl_fp_configure_target(cccl.${component}.host ${component})
+    add_library(cccl.${component}.host.objects OBJECT ${_cccl_fp_sources})
+    _cccl_fp_configure_target(cccl.${component}.host.objects ${component})
+    set_target_properties(
+      cccl.${component}.host.objects
+      PROPERTIES POSITION_INDEPENDENT_CODE ON
+    )
+
+    add_library(
+      cccl.${component}.host
+      STATIC
+      $<TARGET_OBJECTS:cccl.${component}.host.objects>
+    )
     set_target_properties(
       cccl.${component}.host
       PROPERTIES
         OUTPUT_NAME ${component}_host
-        POSITION_INDEPENDENT_CODE ON
+        LINKER_LANGUAGE CXX
         ARCHIVE_OUTPUT_DIRECTORY "${CCCL_FP_BINARY_DIR}/lib"
     )
+
+    # Linux only. On Windows the entry points would need an export attribute,
+    # and the import library would take the file name of the archive.
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      add_library(
+        cccl.${component}.host.shared
+        SHARED
+        $<TARGET_OBJECTS:cccl.${component}.host.objects>
+      )
+      set_target_properties(
+        cccl.${component}.host.shared
+        PROPERTIES
+          OUTPUT_NAME ${component}_host
+          LINKER_LANGUAGE CXX
+          LIBRARY_OUTPUT_DIRECTORY "${CCCL_FP_BINARY_DIR}/lib"
+      )
+      # The library records what it uses and nothing else: not the C++ runtime
+      # that the compiler driver adds to the link.
+      target_link_options(
+        cccl.${component}.host.shared
+        PRIVATE LINKER:--as-needed
+      )
+      target_link_libraries(cccl.${component}.host.shared PRIVATE m)
+      if (CCCL_FP_HAS_QUADMATH_H)
+        target_link_libraries(cccl.${component}.host.shared PRIVATE quadmath)
+      endif()
+    endif()
   endforeach()
 endif()
 

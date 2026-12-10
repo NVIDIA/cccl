@@ -9,7 +9,7 @@ points.
 
 ```
 lib/fp/
-├── CMakeLists.txt         host archive, cccl_fp_add_custom_objects()
+├── CMakeLists.txt         host libraries, cccl_fp_add_custom_objects()
 ├── device/CMakeLists.txt  device archives (the source compiled as CUDA)
 ├── codegen/
 │   ├── gen_lib_src.py     writes src/*.cpp
@@ -42,11 +42,17 @@ cmake --build build
 | Target | Output in `build/lib` | Contents |
 |---|---|---|
 | `cccl.fpmp.host` | `libfpmp_host.a` | host code |
+| `cccl.fpmp.host.shared` | `libfpmp_host.so` | the same host code as a shared library (Linux only) |
 | `cccl.fpmp.static` | `libfpmp_static.a` | relocatable device code for `CMAKE_CUDA_ARCHITECTURES` |
 | `cccl.fpmp.lto` | `libfpmp_lto_cc<arch>.a` | LTO-IR for `CCCL_FP_LTO_ARCH` (default `80`), which the device linker carries forward to newer architectures |
 
 `CCCL_FP_ENABLE_HOST` (default `ON`) and `CCCL_FP_ENABLE_DEVICE` (default `OFF`)
 select what is built. The device archives carry the host code as well.
+
+The host libraries need the math library, and on x86 hosts that have
+libquadmath also that one: there the fp64mp2 math functions compute in binary128
+through it. `libfpmp_host.so` names both, so a program links it alone. A program
+that links `libfpmp_host.a` adds them: `-lfpmp_host -lquadmath -lm`.
 
 Every build of the library is compiled with `-ffp-contract=off`: its error-free
 transformations give wrong results if the compiler fuses a multiply and an add.
