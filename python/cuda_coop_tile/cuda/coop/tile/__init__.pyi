@@ -646,9 +646,9 @@ def merge_sort_keys(
     keys : Tile
         A one-dimensional tile of ``N`` keys, in any of the twelve numeric
         element types of :mod:`cuda.coop.tile`. A tile of 32 keys sorts in
-        any kernel. With the CUB warp shuffle sort header, tiles of 64 and
-        128 keys also accept any worker count. Other extents must be
-        multiples of the kernel's thread count, as for
+        any kernel. When CUB provides ``WarpShuffleSort``, one warp can sort
+        32, 64 or 128 keys regardless of the kernel's thread count. Other
+        extents must be multiples of the kernel's thread count, as for
         :func:`~cuda.coop.tile.scan`. With older headers, 64 keys require
         ``num_worker_warps=2`` or ``num_worker_warps=1`` on CUDA 13.5. The
         longest tile a sort takes depends on the size of its keys in bytes.
@@ -713,9 +713,9 @@ def merge_sort_keys(
     See Also
     --------
     :cpp:class:`cub::BlockMergeSort`
-        The CUB class behind the call.
+        Sorts keys when the compiler selects a block implementation.
     :cpp:class:`cub::WarpMergeSort`
-        The CUB class behind the call for a tile of 32 keys.
+        Sorts 32 keys when the ``WarpShuffleSort`` header is unavailable.
 
     Examples
     --------
@@ -783,9 +783,8 @@ def merge_sort_pairs(
 
     Notes
     -----
-    :func:`~cuda.coop.tile.merge_sort_keys` has the rules for each
-    parameter, including the tile lengths a sort takes and the
-    ``oob_default`` to pass.
+    :func:`~cuda.coop.tile.merge_sort_keys` has the rules for
+    ``descending``, ``valid_items`` and ``oob_default``.
 
     Keys that are equal come with their values in an order that is not
     specified. An ``oob_default`` equal to a key the sort reads is one more
@@ -800,9 +799,10 @@ def merge_sort_pairs(
     See Also
     --------
     :cpp:class:`cub::BlockMergeSort`
-        The CUB class behind the call.
+        Sorts tiles of more than 32 key-value pairs.
     :cpp:class:`cub::WarpMergeSort`
-        The CUB class behind the call for a tile of 32 keys.
+        Sorts 32 pairs when the ``WarpBitonicSort`` header is unavailable.
+        With that header, ``WarpBitonicSort`` sorts the pairs in one warp.
 
     Examples
     --------
@@ -2186,11 +2186,12 @@ def topk_max_keys(
     ----------
     keys : Tile
         A one-dimensional tile of ``N`` keys, in any of the twelve numeric
-        element types of :mod:`cuda.coop.tile`. A tile of 32 keys accepts any
-        worker count with the CUB warp bitonic TopK header. With older CUB
-        headers, use ``num_worker_warps=1``. For longer tiles, ``N`` is a
-        multiple of the kernel's thread count, as for
-        :func:`~cuda.coop.tile.scan`.
+        element types of :mod:`cuda.coop.tile`. With CUB's ``WarpBitonicTopK``
+        header, a tile of 32 keys accepts any worker count. Longer tiles
+        and 32 keys with older headers use CUB's ``block_topk``, which
+        requires ``N`` to be a multiple of the kernel's thread count, as
+        for :func:`~cuda.coop.tile.scan`. For 32 keys with older headers,
+        use ``num_worker_warps=1``.
         With CUDA 13.5 a tile of 256 keys needs no worker hint and a tile
         of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``.
         The longest tile a TopK takes depends on its key type. A tile whose
