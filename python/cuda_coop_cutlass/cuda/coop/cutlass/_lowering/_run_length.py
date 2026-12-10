@@ -36,9 +36,9 @@ from cuda.coop.cutlass._planning.group.run_length import (
 from cutlass import cute
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Int64, Uint32, Uint64
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _storage, _types
+from .._compiler._types import provider_ffi
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 from ._load_store import _try_raw_memory_pointer
@@ -583,7 +583,7 @@ def provider_run_length_decode(
         if not bulk:
             arguments.append(tensor.iterator.llvm_ptr)
             parameter_types.append(llvm.PointerType.get(0))
-        result = ffi(
+        result = provider_ffi(
             name=request.symbol_name,
             params_types=parameter_types,
             return_type=Uint32 if bulk else None,

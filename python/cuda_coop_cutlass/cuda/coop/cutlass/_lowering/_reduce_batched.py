@@ -32,9 +32,9 @@ from cuda.coop.cutlass._planning.warp.reduce_batched import (
     WarpReduceBatchedSemantics,
 )
 from cutlass._mlir.dialects import llvm
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
+from .._compiler._types import provider_ffi
 from .._operators import (
     OPERATOR_CPP,
     operator_expression,
@@ -316,7 +316,7 @@ def provider_reduce_batched(*, group, launch, value, op, output_layout):
         result = _make_rmem_tensor(
             request.outputs_per_thread, dtype, value.alignment
         )
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=[dtype] * len(items) + [llvm.PointerType.get(0)],
             return_type=None,

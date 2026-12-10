@@ -49,6 +49,8 @@ from cuda.coop.cutlass._planning.group.radix_sort import (
 )
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import (
+    BFloat16,
+    Float16,
     Float32,
     Float64,
     Int32,
@@ -56,16 +58,16 @@ from cutlass.base_dsl.typing import (
     Uint32,
     Uint64,
 )
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _storage, _types
+from .._compiler._types import provider_ffi
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 from .._validation import _validate_output_region
 
 _SCOPE = "cuda.coop.cutlass"
 _INTEGER_KEYS = frozenset({Int32, Int64, Uint32, Uint64})
-_SORT_KEYS = _INTEGER_KEYS | {Float32, Float64}
+_SORT_KEYS = _INTEGER_KEYS | {Float16, BFloat16, Float32, Float64}
 _resolve_type = _types.make_provider_type_resolver(
     scope=_SCOPE, root_scope=_SCOPE, namespace="thread_group"
 )
@@ -631,7 +633,7 @@ def _materialize(
         ]
         arguments.extend(tensor.iterator.llvm_ptr for tensor in output_tensors)
         parameter_types.extend([llvm.PointerType.get(0)] * len(output_tensors))
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=parameter_types,
             return_type=None,

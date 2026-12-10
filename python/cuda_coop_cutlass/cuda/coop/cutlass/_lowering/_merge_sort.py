@@ -40,10 +40,13 @@ from cuda.coop.cutlass._planning import (
 )
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Int64, Uint32
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _storage, _types
-from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
+from .._compiler._types import (
+    ALL_PROVIDER_TYPES,
+    TYPE_SPECIFICATIONS,
+    provider_ffi,
+)
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 
@@ -586,7 +589,7 @@ def provider_merge_sort(
             parameter_types.extend((Uint32, Int32, Int32))
         arguments.extend(tensor.iterator.llvm_ptr for tensor in tensors)
         parameter_types.extend([llvm.PointerType.get(0)] * len(tensors))
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=parameter_types,
             return_type=None,

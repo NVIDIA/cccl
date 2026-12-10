@@ -243,7 +243,7 @@ def load(
         :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>`.
         The pointer must be aligned to the element size in bytes. Use a
         plain layout and an unswizzled pointer for linear memory access.
-        Its element type is one of the ten listed under
+        Its element type is one of the twelve listed under
         :ref:`ThreadData <coop-thread-data>`. A register tensor, a tensor
         with a runtime shape or stride, a tensor in any other layout and
         any other element type are rejected when the kernel is compiled.
@@ -318,8 +318,8 @@ def load(
     oob_default : number or CuTe scalar, optional
         The value for items at or past the count. It needs ``valid_items``.
         A Python or NumPy number is fixed when the kernel is compiled. It
-        must be finite and fit the element type. A float needs ``Float32``
-        or ``Float64`` memory. An integer for such memory must also lie
+        must be finite and fit the element type. A float needs
+        floating-point memory. An integer for such memory must also lie
         between ``-2**63`` and ``2**64 - 1``, so write a default outside
         that range as a float. A CuTe scalar is computed while the kernel
         runs and has exactly the payload's element type. Anything else is

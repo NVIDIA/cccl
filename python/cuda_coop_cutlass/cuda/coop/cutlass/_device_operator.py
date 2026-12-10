@@ -98,16 +98,22 @@ class DeviceOperator:
     def cpp_definition(self) -> str:
         """The C++ code that declares the device function and calls it."""
 
+        from ._compiler._rendering import BIT_CARRIERS
         from ._compiler._types import TYPE_SPECIFICATIONS
 
         scalar = TYPE_SPECIFICATIONS[self.dtype].cpp_type
+        abi = scalar
+        call = f"{self.symbol}(lhs, rhs)"
+        if scalar in BIT_CARRIERS:
+            to_bits, from_bits = BIT_CARRIERS[scalar]
+            abi = "unsigned short"
+            call = f"{from_bits}({self.symbol}({to_bits}(lhs), {to_bits}(rhs)))"
         return (
-            f'extern "C" __device__ {scalar} {self.symbol}'
-            f"({scalar}, {scalar});\n"
+            f'extern "C" __device__ {abi} {self.symbol}({abi}, {abi});\n'
             f"struct {self.cpp_type} {{\n"
             f"  __device__ __forceinline__ {scalar} operator()"
             f"(const {scalar}& lhs, const {scalar}& rhs) const {{\n"
-            f"    return {self.symbol}(lhs, rhs);\n"
+            f"    return {call};\n"
             "  }\n"
             "};"
         )
@@ -200,6 +206,54 @@ def _validate_ir_signature(module: Any, ir: Any, dtype: type) -> None:
         )
 
 
+def _bit_carried_operator(func: Any, value_type: type, cute: Any) -> Any:
+    """Wrap a Float16 or BFloat16 operator in a Uint16 bit-pattern ABI.
+
+    The generated functor converts both ways, as for the CUB wrappers. The
+    wrapper also enforces ``func``'s result type, which the exported
+    signature no longer shows.
+    """
+
+    import inspect
+
+    from ._compiler._types import abi_type, canonical_dsl_type, from_abi, to_abi
+
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        parameters = {}
+    annotation = getattr(inspect.unwrap(func), "__annotations__", {}).get(
+        "return"
+    )
+    if isinstance(annotation, str):
+        # A postponed annotation such as "cutlass.Float16" or "dtype".
+        annotation = inspect.unwrap(func).__globals__.get(
+            annotation, annotation
+        )
+    if (
+        isinstance(annotation, str)
+        and annotation.rsplit(".", 1)[-1] == value_type.__name__
+    ):
+        annotation = value_type
+    if len(parameters) != 2 or annotation is not value_type:
+        raise TypeError(
+            "compile_operator requires two scalar arguments and a scalar "
+            f"return annotation of {value_type.__name__}"
+        )
+
+    def operator(a, b):
+        result = func(from_abi(a, value_type), from_abi(b, value_type))
+        if canonical_dsl_type(result) is not value_type:
+            raise TypeError(
+                "compile_operator return value must match the declared "
+                f"{value_type.__name__} dtype"
+            )
+        return to_abi(result, value_type)
+
+    operator.__annotations__ = {"return": abi_type(value_type)}
+    return cute.jit(operator)
+
+
 def compile_operator(
     func: Any, dtype: Any, *, arch: str | None = None
 ) -> DeviceOperator:
@@ -220,7 +274,9 @@ def compile_operator(
         type are rejected. A result is rejected when its width differs from
         the annotation's, or when one is an integer type and the other a
         floating type, as with a ``Float32`` result under
-        ``-> cutlass.Int32``.
+        ``-> cutlass.Int32``. A ``Float16`` or ``BFloat16`` result must have
+        exactly that type. CuTe promotes ``a + b + 1`` on these types to
+        ``Float32``, so write the constant as ``cutlass.Float16(1)``.
 
         The function must be associative: ``f(f(a, b), c)`` equals
         ``f(a, f(b, c))``. It need not be commutative. It must compute its
@@ -236,7 +292,7 @@ def compile_operator(
         compiled after it.
     dtype : type
         The element type of both arguments and of the result, one of the
-        ten listed under :ref:`ThreadData <coop-thread-data>`. Give a
+        twelve listed under :ref:`ThreadData <coop-thread-data>`. Give a
         CUTLASS type such as ``cutlass.Int32``, the matching NumPy type
         or ``np.dtype`` instance, or Python ``int`` or ``float``, which mean
         ``Int32`` and ``Float32``.
@@ -307,7 +363,11 @@ def compile_operator(
     """
 
     from ._compiler import _state, _target
-    from ._compiler._types import TYPE_SPECIFICATIONS, canonical_dsl_type
+    from ._compiler._types import (
+        TYPE_SPECIFICATIONS,
+        abi_type,
+        canonical_dsl_type,
+    )
     from ._validation import _is_dtype_selector
 
     if _state._active_trace_module_op() is not None:
@@ -356,19 +416,22 @@ def compile_operator(
         ),
     )
     sm_arch = "sm_" + target.removeprefix("compute_")
+    exported, abi = func, abi_type(value_type)
+    if abi is not value_type:
+        exported = _bit_carried_operator(func, value_type, cute)
     artifact = cute.compile_to(
         compiler.ArtifactType.PreCompiledMlir,
-        func,
-        value_type,
-        value_type,
+        exported,
+        abi,
+        abi,
         export_name="operator",
         target_kind=compiler.TargetKind.Device,
         options=f"--gpu-arch {sm_arch}",
     )
-    _validate_signature(artifact, compiler, value_type)
+    _validate_signature(artifact, compiler, abi)
     with ir.Context():
         module = ir.Module.parse(artifact.get_bitcode())
-        _validate_ir_signature(module, ir, value_type)
+        _validate_ir_signature(module, ir, abi)
         source = module.operation.get_asm(
             print_generic_op_form=True, enable_debug_info=False
         )

@@ -19,6 +19,8 @@ from typing import Any
 import numpy as np
 
 from cutlass.base_dsl.typing import (
+    BFloat16,
+    Float16,
     Float32,
     Float64,
     Int8,
@@ -164,15 +166,14 @@ TYPE_SPECIFICATIONS: dict[type, TypeSpecification] = {
     Uint32: TypeSpecification("unsigned int", "u32", 32, "0u"),
     Int64: TypeSpecification("long long", "i64", 64, "0ll"),
     Uint64: TypeSpecification("unsigned long long", "u64", 64, "0ull"),
+    Float16: TypeSpecification("__half", "f16", 16, "__half{}"),
+    BFloat16: TypeSpecification("__nv_bfloat16", "bf16", 16, "__nv_bfloat16{}"),
     Float32: TypeSpecification("float", "f32", 32, "0.0f"),
     Float64: TypeSpecification("double", "f64", 64, "0.0"),
 }
 ALL_PROVIDER_TYPES = frozenset(TYPE_SPECIFICATIONS)
-INTEGER_VALUE_TYPES = frozenset(
-    value_type
-    for value_type in TYPE_SPECIFICATIONS
-    if value_type not in {Float32, Float64}
-)
+FLOAT_VALUE_TYPES = frozenset({Float16, BFloat16, Float32, Float64})
+INTEGER_VALUE_TYPES = ALL_PROVIDER_TYPES - FLOAT_VALUE_TYPES
 ORDINARY_PROVIDER_TYPES = {
     int: Int32,
     float: Float32,
@@ -184,9 +185,17 @@ ORDINARY_PROVIDER_TYPES = {
     np.uint32: Uint32,
     np.int64: Int64,
     np.uint64: Uint64,
+    np.float16: Float16,
     np.float32: Float32,
     np.float64: Float64,
 }
+try:
+    # NumPy has no bfloat16; the optional ml_dtypes package provides one.
+    import ml_dtypes
+except ImportError:
+    pass
+else:
+    ORDINARY_PROVIDER_TYPES[ml_dtypes.bfloat16] = BFloat16
 _NUMPY_PROVIDER_TYPES = {
     np.dtype(dtype): value_type
     for dtype, value_type in ORDINARY_PROVIDER_TYPES.items()
@@ -199,7 +208,87 @@ PROVIDER_TYPE_NAMES = {
 _INTEGER_TYPE_TOKENS = frozenset(
     TYPE_SPECIFICATIONS[value_type].token for value_type in INTEGER_VALUE_TYPES
 )
-_FLOAT_TYPE_TOKENS = frozenset({"f32", "f64"})
+_FLOAT_TYPE_TOKENS = frozenset(
+    TYPE_SPECIFICATIONS[value_type].token for value_type in FLOAT_VALUE_TYPES
+)
+_FLOAT_IR_TYPES = {
+    TYPE_SPECIFICATIONS[value_type].token: value_type
+    for value_type in FLOAT_VALUE_TYPES
+}
+# C++ passes __half and __nv_bfloat16 by value as two-byte aggregates, while
+# CuTe passes Float16 and BFloat16 as scalars. The two calling conventions
+# differ, so both sides of every extern call carry these types as Uint16 bit
+# patterns. _rendering.py emits the matching C++ side.
+BIT_CARRIED_TYPES = frozenset({Float16, BFloat16})
+
+
+def abi_type(value_type: Any) -> Any:
+    """Return the type an extern call uses for a provider parameter type."""
+
+    return Uint16 if value_type in BIT_CARRIED_TYPES else value_type
+
+
+def to_abi(value: Any, value_type: Any) -> Any:
+    """Reinterpret a bit-carried value as its Uint16 pattern."""
+
+    if value_type not in BIT_CARRIED_TYPES:
+        return value
+    from cutlass._mlir.dialects import arith
+
+    bits = arith.bitcast(Uint16.mlir_type, value_type(value).ir_value())
+    return Uint16(bits)
+
+
+def from_abi(value: Any, value_type: Any) -> Any:
+    """Reinterpret a Uint16 pattern as the bit-carried type."""
+
+    if value_type not in BIT_CARRIED_TYPES:
+        return value
+    from cutlass._mlir.dialects import arith
+
+    return value_type(
+        arith.bitcast(value_type.mlir_type, Uint16(value).ir_value())
+    )
+
+
+def provider_ffi(
+    *, name: str, params_types: list[Any], return_type: Any = None
+) -> Callable[..., Any]:
+    """Declare an extern wrapper call that bit-carries 16-bit floats.
+
+    Parameter and return types that are not in ``BIT_CARRIED_TYPES``,
+    including pointer IR types, pass through unchanged.
+    """
+
+    from cutlass.cute.ffi import ffi
+
+    call = ffi(
+        name=name,
+        params_types=[abi_type(t) for t in params_types],
+        return_type=abi_type(return_type),
+    )
+
+    def invoke(*arguments: Any) -> Any:
+        result = call(
+            *(
+                to_abi(argument, value_type)
+                for argument, value_type in zip(
+                    arguments, params_types, strict=True
+                )
+            )
+        )
+        return from_abi(result, return_type)
+
+    return invoke
+
+
+# NumPy has no bfloat16; its largest finite value is (2 - 2**-7) * 2**127.
+FLOAT_LIMITS = {
+    Float16: float(np.finfo(np.float16).max),
+    BFloat16: (2 - 2**-7) * 2.0**127,
+    Float32: float(np.finfo(np.float32).max),
+    Float64: float(np.finfo(np.float64).max),
+}
 _NOT_PLAIN_SCALAR = object()
 
 
@@ -251,15 +340,16 @@ def coerce_plain_scalar(
         or ``_NOT_PLAIN_SCALAR`` when the input needs separate dtype checks.
     """
 
-    if isinstance(value, (np.integer, np.floating)):
+    if isinstance(value, (np.integer, np.floating)) or (
+        isinstance(value, np.generic) and value.dtype in _NUMPY_PROVIDER_TYPES
+    ):
         if canonical_dsl_type(value) is not value_type:
             return _NOT_PLAIN_SCALAR
         value = value.item()
     token = TYPE_SPECIFICATIONS[value_type].token
     if type(value) is int:
         if token in _FLOAT_TYPE_TOKENS:
-            numpy_type = np.float32 if token == "f32" else np.float64
-            limit = float(np.finfo(numpy_type).max)
+            limit = FLOAT_LIMITS[value_type]
             if not -limit <= value <= limit:
                 raise ValueError(
                     f"{scope}.{name}={value} is not representable in "
@@ -288,8 +378,7 @@ def coerce_plain_scalar(
             )
         if not allow_nonfinite and not math.isfinite(value):
             raise ValueError(f"{scope}.{name} must be finite")
-        numpy_type = np.float32 if token == "f32" else np.float64
-        limit = float(np.finfo(numpy_type).max)
+        limit = FLOAT_LIMITS[value_type]
         if math.isfinite(value) and abs(value) > limit:
             raise ValueError(
                 f"{scope}.{name}={value} is not representable in "
@@ -509,11 +598,7 @@ def canonical_dsl_type(
     is_float = bool(getattr(value, "is_float", False))
 
     if is_float:
-        if ty_str == "f32":
-            return Float32
-        if ty_str == "f64":
-            return Float64
-        return value_type
+        return _FLOAT_IR_TYPES.get(ty_str, value_type)
 
     if ty_str in {"i8", "i16", "i32", "i64"} and signed is None:
         raise TypeError(
@@ -584,6 +669,9 @@ def make_provider_type_resolver(
 
 __all__ = [
     "ALL_PROVIDER_TYPES",
+    "BIT_CARRIED_TYPES",
+    "FLOAT_LIMITS",
+    "FLOAT_VALUE_TYPES",
     "INTEGER_VALUE_TYPES",
     "ORDINARY_PROVIDER_TYPES",
     "PROVIDER_TYPE_NAMES",
@@ -600,13 +688,17 @@ __all__ = [
     "Uint8",
     "Uint32",
     "Uint64",
+    "abi_type",
     "as_provider_scalar",
     "as_valid_items_arg",
     "canonical_dsl_type",
     "coerce_plain_scalar",
+    "from_abi",
     "make_provider_type_resolver",
+    "provider_ffi",
     "resolve_provider_type",
     "resolve_thread_data_value_type",
     "supported_names",
     "thread_data_output_dtype",
+    "to_abi",
 ]

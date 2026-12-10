@@ -8,6 +8,7 @@ import re
 import subprocess
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -27,7 +28,8 @@ _SEED = -7
 def _callback(offset=1, dtype=cutlass.Int32):
     @cute.jit
     def callback(a, b) -> dtype:
-        return a + b + offset
+        # A Python offset would promote a 16-bit float sum to Float32.
+        return a + b + dtype(offset)
 
     return callback
 
@@ -178,7 +180,7 @@ def test_compile_operator_example():
     np.testing.assert_array_equal(scanned, expected)
 
 
-@pytest.mark.parametrize("dtype", (np.int32, np.float32))
+@pytest.mark.parametrize("dtype", (np.int32, np.float16, np.float32))
 @pytest.mark.parametrize("warp", (False, True), ids=("block", "logical-warp"))
 @pytest.mark.parametrize("operation", ("reduce", "inclusive", "exclusive"))
 def test_scalar_callback_values(dtype, warp, operation):
@@ -201,6 +203,8 @@ def test_scalar_callback_values(dtype, warp, operation):
         np.uint32,
         np.int64,
         np.uint64,
+        np.float16,
+        ml_dtypes.bfloat16,
         np.float64,
     ),
 )
