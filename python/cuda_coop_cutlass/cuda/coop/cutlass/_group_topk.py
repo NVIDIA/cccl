@@ -19,7 +19,7 @@
      - Ascending for min, descending for max
 
 Each group selects independently. The winners occupy the first positions
-of its result. The inputs keep their values. The figure shows a block.
+of its result. The inputs keep their values. The first figure shows a block.
 
 .. figure:: visualizations/topk.svg
    :alt: Eight threads hold two keys each, with a tile position from 0 to
@@ -93,6 +93,17 @@ in ascending order:
     :start-after: # cutlass-topk-sorted-example-begin
     :end-before: # cutlass-topk-sorted-example-end
     :dedent: 4
+
+.. figure:: visualizations/warp-topk.svg
+   :alt: In group 0 the three winners are 7:A, 6:F and 3:E. In group 1
+         they are 5:C, 4:H and 1:G. The third pair in each group
+         returns to its first lane.
+   :width: 100%
+
+   Each group of two lanes selects its three largest pairs. Read one
+   item across the lanes in a group before moving to the next item.
+   The letter stays with its key. A question mark marks an unspecified
+   output slot.
 
 This kernel selects the largest 16 of 64 key/value pairs for each group
 of 16 lanes. Each lane reads four striped items and writes one winner.
