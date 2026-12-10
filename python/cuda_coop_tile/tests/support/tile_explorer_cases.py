@@ -3634,8 +3634,8 @@ def _radix_detail(function, begin, end, descending) -> str:
         if end is None:
             which = f"bit {first} of each key and every bit above it"
             zero = (
-                f" The bits above bit {RADIX_DRAWN_BITS - 1} are zero in "
-                "these keys."
+                f" The comparison bits above bit {RADIX_DRAWN_BITS - 1} "
+                "are the same for every key shown."
             )
         else:
             which = f"{bits} of each key"

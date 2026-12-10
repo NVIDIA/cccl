@@ -145,8 +145,9 @@ int main()
     // The 16 results come in no particular order, each with its own id.
     for (int i = 0; i < 16; ++i)
     {
-      valid = valid && ordered[i] == 240 + i && scores[best_ids[i]] == best_scores[i];
-      valid = valid && sorted(smallest, 16)[i] == i;
+      const int id = best_ids[i];
+      valid        = valid && ordered[i] == 240 + i && id >= 0 && id < tile_items && scores[id] == best_scores[i];
+      valid        = valid && sorted(smallest, 16)[i] == i;
       // The sorted selection is in order, largest first.
       valid = valid && ranked[i] == 255 - i;
     }
