@@ -63,6 +63,30 @@ class __interwarp_synchronizer_instance
 
   _CCCL_HIDE_FROM_ABI __interwarp_synchronizer_instance() = default;
 
+  [[nodiscard]] _CCCL_DEVICE_API __interwarp_barrier_id __barrier_id() const
+  {
+    if constexpr (_BarrierId != __dynamic_interwarp_barrier_id)
+    {
+      return _BarrierId;
+    }
+    else
+    {
+      return __barrier_id_;
+    }
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint32_t __thread_count() const
+  {
+    if constexpr (_ThreadCount != ::cuda::std::dynamic_extent)
+    {
+      return ::cuda::std::uint32_t{_ThreadCount};
+    }
+    else
+    {
+      return __thread_count_;
+    }
+  }
+
 public:
   using arrival_token _CCCL_NODEBUG             = __dummy_arrival_token<__interwarp_synchronizer_instance>;
   using __packed_barrier_ids_type _CCCL_NODEBUG = _PackedBarrierIds;
@@ -97,15 +121,7 @@ public:
   template <class _Hierarchy>
   _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
   {
-    const auto __barrier_id = _BarrierId == __dynamic_interwarp_barrier_id ? __barrier_id_ : _BarrierId;
-
-    ::cuda::std::uint32_t __thread_count = __thread_count_;
-    if constexpr (_ThreadCount != ::cuda::std::dynamic_extent)
-    {
-      __thread_count = ::cuda::std::uint32_t{_ThreadCount};
-    }
-
-    ::__barrier_sync_count(__barrier_id, __thread_count);
+    ::__barrier_sync_count(__barrier_id(), __thread_count());
   }
 
   template <class _Hierarchy>
@@ -114,6 +130,20 @@ public:
     // The .aligned version of the barrier instruction requires whole CTA to execute the same instruction, which is not
     // usable with groups. That means that we need to always use the unaligned version.
     do_sync(__hier);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only(const _Hierarchy&) const
+  {
+    asm volatile("barrier.arrive %0, %1;" : : "r"(__barrier_id()), "r"(__thread_count()) : "memory");
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only_aligned(const _Hierarchy& __hier) const
+  {
+    // The .aligned version of the barrier instruction requires whole CTA to execute the same instruction, which is not
+    // usable with groups. That means that we need to always use the unaligned version.
+    do_arrive_only(__hier);
   }
 
   template <class _Hierarchy>

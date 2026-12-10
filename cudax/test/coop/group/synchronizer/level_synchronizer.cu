@@ -46,9 +46,9 @@ __device__ void test_level_synchronizer(const Level&, Config config)
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
 
-    static_assert(
-      SynchronizerInstance::provides_arrive_wait()
-      == (cuda::std::is_same_v<Level, cuda::cluster_level> || cuda::std::is_same_v<Level, cuda::grid_level>) );
+    static_assert(SynchronizerInstance::provides_arrive_wait()
+                  == (cuda::std::is_same_v<Level, cuda::block_level> || cuda::std::is_same_v<Level, cuda::cluster_level>
+                      || cuda::std::is_same_v<Level, cuda::grid_level>) );
     using ArrivalToken = typename SynchronizerInstance::arrival_token;
     static_assert(cuda::std::is_void_v<ArrivalToken> == !SynchronizerInstance::provides_arrive_wait());
 
@@ -64,6 +64,8 @@ __device__ void test_level_synchronizer(const Level&, Config config)
 
     if constexpr (SynchronizerInstance::provides_arrive_wait())
     {
+      static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only(hierarchy))>);
+      static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only_aligned(hierarchy))>);
       static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
       static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
       static_assert(cuda::std::is_destructible_v<ArrivalToken>);

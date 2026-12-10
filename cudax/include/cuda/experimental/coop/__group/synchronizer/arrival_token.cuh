@@ -31,7 +31,7 @@
 namespace cuda::experimental::coop
 {
 template <class _Tp, class _SynchronizerInstanceTag>
-class __int_arrival_token
+class [[nodiscard]] __int_arrival_token
 {
   _Tp __value_;
 
@@ -57,7 +57,7 @@ public:
 };
 
 template <class _SynchronizerInstanceTag>
-class __dummy_arrival_token
+class [[nodiscard]] __dummy_arrival_token
 {
 #  ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
   static constexpr ::cuda::std::uint32_t __valid_value   = 0xdead'beef;

@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__cmath/round_up.h>
 #include <cuda/hierarchy>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/move.h>
@@ -75,16 +76,12 @@ struct level_synchronizer::__synchronizer_instance
     return false;
   }
 
-  template <bool _Aligned>
-  _CCCL_DEVICE_API static void __sync_impl()
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_sync(const _Hierarchy&)
   {
     if constexpr (::cuda::std::is_same_v<_Level, warp_level>)
     {
       ::__syncwarp();
-    }
-    else if constexpr (::cuda::std::is_same_v<_Level, block_level>)
-    {
-      ::cuda::experimental::coop::__block_sync<_Aligned>();
     }
     else
     {
@@ -93,26 +90,95 @@ struct level_synchronizer::__synchronizer_instance
   }
 
   template <class _Hierarchy>
-  _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
+  _CCCL_DEVICE_API static void do_sync_aligned(const _Hierarchy& __hier)
   {
-    __sync_impl<false>();
-  }
-
-  template <class _Hierarchy>
-  _CCCL_DEVICE_API void do_sync_aligned(const _Hierarchy&) const
-  {
-    __sync_impl<true>();
+    do_sync(__hier);
   }
 
   template <class _MappingResult, class _Hierarchy>
-  _CCCL_DEVICE_API void deinit(const _MappingResult&, const _Hierarchy&)
+  _CCCL_DEVICE_API static void deinit(const _MappingResult&, const _Hierarchy&)
+  {}
+};
+
+template <>
+struct level_synchronizer::__synchronizer_instance<block_level>
+{
+  using arrival_token _CCCL_NODEBUG = __dummy_arrival_token<__synchronizer_instance>;
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return true;
+  }
+
+  // Named barrier arrivals and untagged waits must use the same count in whole warps.
+  template <class _Hierarchy>
+  [[nodiscard]] _CCCL_DEVICE_API static ::cuda::std::uint32_t __block_sync_count(const _Hierarchy& __hier)
+  {
+    return ::cuda::round_up(gpu_thread.count(block, __hier), 32u);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_sync(const _Hierarchy& __hier)
+  {
+    ::__barrier_sync(0);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_sync_aligned(const _Hierarchy&)
+  {
+    ::cuda::experimental::coop::__block_sync<true>();
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static arrival_token do_arrive(const _Hierarchy&)
+  {
+    return arrival_token{};
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static arrival_token do_arrive_aligned(const _Hierarchy& __hier)
+  {
+    return arrival_token{};
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_arrive_only(const _Hierarchy& __hier)
+  {
+    asm volatile("barrier.arrive 0, %0;" : : "r"(__block_sync_count(__hier)) : "memory");
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_arrive_only_aligned(const _Hierarchy& __hier)
+  {
+    do_arrive_only(__hier);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_wait(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok)
+  {
+    _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(), "invalid arrival token passed to wait");
+
+    ::__barrier_sync_count(0, __block_sync_count(__hier));
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API static void do_wait_aligned(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok)
+  {
+    _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(), "invalid arrival token passed to wait");
+
+    ::__syncthreads();
+  }
+
+  template <class _MappingResult, class _Hierarchy>
+  _CCCL_DEVICE_API static void deinit(const _MappingResult&, const _Hierarchy&)
   {}
 };
 
 template <>
 struct level_synchronizer::__synchronizer_instance<cluster_level>
 {
-  using arrival_token _CCCL_NODEBUG = __dummy_arrival_token<__synchronizer_instance>;
+  using __block_sync_inst _CCCL_NODEBUG = __synchronizer_instance<block_level>;
+  using arrival_token _CCCL_NODEBUG     = __dummy_arrival_token<__synchronizer_instance>;
 
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {
@@ -132,48 +198,59 @@ struct level_synchronizer::__synchronizer_instance<cluster_level>
   }
 
   template <class _Hierarchy>
-  _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy&) const
+  _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy& __hier) const
   {
-    NV_IF_TARGET(NV_PROVIDES_SM_90, ({ ::__cluster_barrier_arrive(); }))
+    NV_IF_ELSE_TARGET(
+      NV_PROVIDES_SM_90, ({ do_arrive_only(__hier); }), ({ (void) __block_sync_inst::do_arrive(__hier); }))
     return arrival_token{};
   }
 
   template <class _Hierarchy>
-  _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy&) const
+  _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy& __hier) const
   {
-    NV_IF_TARGET(NV_PROVIDES_SM_90, ({ asm volatile("barrier.cluster.arrive.aligned;" ::: "memory"); }))
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, ({ do_arrive_only_aligned(__hier); }), ({
+                        (void) __block_sync_inst::do_arrive_aligned(__hier);
+                      }))
     return arrival_token{};
   }
 
-  template <bool _Aligned>
-  _CCCL_DEVICE_API void __wait_impl([[maybe_unused]] arrival_token __tok) const
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only(const _Hierarchy& __hier) const
   {
-    _CCCL_ASSERT(__tok.__is_valid(), "invalid arrival token passed to wait");
+    NV_IF_ELSE_TARGET(
+      NV_PROVIDES_SM_90, ({ ::__cluster_barrier_arrive(); }), ({ __block_sync_inst::do_arrive_only(__hier); }))
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only_aligned(const _Hierarchy& __hier) const
+  {
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                      ({
+                        asm volatile("barrier.cluster.arrive.aligned;" ::: "memory");
+                      }),
+                      ({ __block_sync_inst::do_arrive_only_aligned(__hier); }))
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_wait(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
+  {
+    _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(), "invalid arrival token passed to wait");
+
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, ({ ::__cluster_barrier_wait(); }), ({
+                        __block_sync_inst::do_wait(__hier, __block_sync_inst::arrival_token{});
+                      }))
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_wait_aligned(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
+  {
+    _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(), "invalid arrival token passed to wait");
 
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
                       ({
-                        if constexpr (_Aligned)
-                        {
-                          asm volatile("barrier.cluster.wait.aligned;" ::: "memory");
-                        }
-                        else
-                        {
-                          ::__cluster_barrier_wait();
-                        }
+                        asm volatile("barrier.cluster.wait.aligned;" ::: "memory");
                       }),
-                      ({ ::cuda::experimental::coop::__block_sync<_Aligned>(); }))
-  }
-
-  template <class _Hierarchy>
-  _CCCL_DEVICE_API void do_wait(const _Hierarchy&, arrival_token&& __tok) const
-  {
-    __wait_impl<false>(::cuda::std::move(__tok));
-  }
-
-  template <class _Hierarchy>
-  _CCCL_DEVICE_API void do_wait_aligned(const _Hierarchy&, arrival_token&& __tok) const
-  {
-    __wait_impl<true>(::cuda::std::move(__tok));
+                      ({ __block_sync_inst::do_wait_aligned(__hier, __block_sync_inst::arrival_token{}); }))
   }
 
   template <class _MappingResult, class _Hierarchy>
@@ -331,6 +408,18 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
   _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy& __hier) const
   {
     return __arrive_impl<true>(__hier);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only(const _Hierarchy& __hier) const
+  {
+    (void) __arrive_impl<false>(__hier);
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only_aligned(const _Hierarchy& __hier) const
+  {
+    (void) __arrive_impl<true>(__hier);
   }
 
   template <bool _Aligned, class _Hierarchy>
