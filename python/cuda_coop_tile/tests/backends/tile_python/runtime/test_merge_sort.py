@@ -85,12 +85,14 @@ def test_cuda_coop_tile_executes_warp_sort_in_four_warp_cta(monkeypatch):
     assert torch.equal(keys_out.view_as(expected), expected)
 
 
-def test_cuda_coop_tile_executes_merge_sort_keys_full_and_partial(monkeypatch):
+@pytest.mark.parametrize("num_items,warps", [(128, None), (64, 1), (128, 1)])
+def test_cuda_coop_tile_executes_merge_sort_keys_full_and_partial(
+    monkeypatch, num_items, warps
+):
     _configure_e2e_environment(monkeypatch)
     torch, _, _ = _import_e2e_modules()
 
-    num_items = 128
-    valid_items = 96
+    valid_items = 3 * num_items // 4
     batch_size = 2
     oob_default = -10_000.0
     full_keys_2d = torch.arange(
@@ -121,7 +123,7 @@ def test_cuda_coop_tile_executes_merge_sort_keys_full_and_partial(monkeypatch):
     full_keys_out = torch.zeros_like(full_keys_in)
     partial_keys_out = torch.zeros_like(partial_keys_in)
 
-    @ct.kernel
+    @ct.kernel(num_worker_warps=warps)
     def kernel(
         full_keys_arr: ct.Array,
         partial_keys_arr: ct.Array,
@@ -180,17 +182,21 @@ def test_cuda_coop_tile_executes_merge_sort_keys_full_and_partial(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "key_dtype,value_dtype",
-    [("float32", "int32"), ("float16", "float16"), ("bfloat16", "bfloat16")],
+    "key_dtype,value_dtype,num_items",
+    [
+        ("float32", "int32", 32),
+        ("float32", "int32", 256),
+        ("float16", "float16", 256),
+        ("bfloat16", "bfloat16", 256),
+    ],
 )
 def test_cuda_coop_tile_executes_merge_sort_pairs_full_and_partial(
-    monkeypatch, key_dtype, value_dtype
+    monkeypatch, key_dtype, value_dtype, num_items
 ):
     _configure_e2e_environment(monkeypatch)
     torch, _, _ = _import_e2e_modules()
 
-    num_items = 256
-    valid_items = 193
+    valid_items = 3 * num_items // 4 + 1
     key_dtype = getattr(torch, key_dtype)
     value_dtype = getattr(torch, value_dtype)
     batch_size = 2

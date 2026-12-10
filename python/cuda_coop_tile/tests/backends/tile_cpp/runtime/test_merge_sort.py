@@ -29,4 +29,9 @@ def test_cpp_merge_sort_pairs_partial_tiles_and_warp_forms(tmp_path):
                 rf"semantic_key=coop::cuda_coop_tile_{family}\|[^\n]*partial_tile={partial}",
                 result.compile_trace,
             )
+    for algorithm in ("warp_shuffle_sort", "warp_bitonic_sort"):
+        assert re.search(
+            rf"resource_estimate [^\n]*;algorithm={algorithm} ",
+            result.compile_trace,
+        )
     assert "threads=32 ipt=1" in result.compile_trace

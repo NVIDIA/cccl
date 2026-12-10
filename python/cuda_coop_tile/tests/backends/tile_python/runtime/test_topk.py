@@ -56,7 +56,7 @@ def _expected_integer_radix_order(
 
 @pytest.mark.parametrize(
     ("num_items", "simt_num_warps"),
-    [(128, 4)],
+    [(32, 4), (128, 4)],
 )
 def test_cuda_coop_tile_executes_topk_score_windows(
     monkeypatch,
@@ -268,7 +268,7 @@ def test_cuda_coop_tile_executes_multi_item_runtime_topk_controls(
     ]
 
 
-@pytest.mark.parametrize("num_items", [128, 512])
+@pytest.mark.parametrize("num_items", [32, 128, 512])
 def test_cuda_coop_tile_topk_empty_and_clamped_windows(monkeypatch, num_items):
     _configure_e2e_environment(monkeypatch)
     torch, _, _ = _import_e2e_modules()
@@ -368,6 +368,73 @@ def test_cuda_coop_tile_topk_empty_and_clamped_windows(monkeypatch, num_items):
             ) == _sorted_pairs(expected_keys, expected_values)
         assert torch.equal(keys, original_keys)
         assert torch.equal(values, original_values)
+
+
+def test_warp_topk_float_radix_windows(monkeypatch):
+    _configure_e2e_environment(monkeypatch)
+    torch, _, _ = _import_e2e_modules()
+
+    # Preserve each original bit pattern and payload through radix selection.
+    # Include both signs of NaNs, infinity, zero and nonzero finite numbers.
+    words = [
+        0xFF800002,
+        0x7FC12345,
+        0x80000000,
+        0,
+        0xFF800000,
+        0x7F800000,
+        0x3F800000,
+        0xBF800000,
+    ] * 4
+    keys = torch.tensor(words, dtype=torch.uint32, device="cuda").view(
+        torch.float32
+    )
+    values = torch.arange(32, dtype=torch.int32, device="cuda")
+    result = torch.empty_like(keys)
+    sources = torch.empty_like(values)
+    controls = torch.empty(2, dtype=torch.int32, device="cuda")
+
+    @ct.kernel(num_worker_warps=4)
+    def kernel(
+        keys_arr: ct.Array,
+        values_arr: ct.Array,
+        controls_arr: ct.Array,
+        result_arr: ct.Array,
+        sources_arr: ct.Array,
+    ):
+        keys_tile = ct.load(keys_arr, (0,), shape=(32,))
+        ids = ct.load(values_arr, (0,), shape=(32,))
+        begin = ct.load(controls_arr, (0,), shape=())
+        end = ct.load(controls_arr, (1,), shape=())
+        selected, payloads = coop.topk_max_pairs(
+            keys_tile, ids, k=24, valid_items=29, begin_bit=begin, end_bit=end
+        )
+        ct.store(result_arr, (0,), selected)
+        ct.store(sources_arr, (0,), payloads)
+
+    for begin, end in [(0, 32), (4, 8), (31, 32)]:
+        controls.copy_(torch.tensor([begin, end], device="cuda"))
+        ct.launch(
+            torch.cuda.current_stream(),
+            (1,),
+            kernel,
+            (keys, values, controls, result, sources),
+        )
+        ids = sources[:24].tolist()
+        assert len(set(ids)) == 24 and all(0 <= i < 29 for i in ids)
+        actual_words = result.view(torch.uint32)[:24].tolist()
+        assert actual_words == [words[i] for i in ids]
+
+        def digit(word):
+            if word == 0x80000000:
+                word = 0
+            ordered = word ^ (0xFFFFFFFF if word >> 31 else 0x80000000)
+            return (ordered >> begin) & ((1 << (end - begin)) - 1)
+
+        assert (
+            sorted(map(digit, actual_words), reverse=True)
+            == sorted(map(digit, words[:29]), reverse=True)[:24]
+        )
 
 
 def test_cuda_coop_tile_executes_mma_row_topk_pipeline(monkeypatch):

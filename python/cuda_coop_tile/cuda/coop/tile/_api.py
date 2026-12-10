@@ -1014,13 +1014,15 @@ def topk_max_keys(
     ----------
     keys : Tile
         A one-dimensional tile of ``N`` keys, in any of the twelve numeric
-        element types of :mod:`cuda.coop.tile`. ``N`` is a multiple of the
-        kernel's thread count, as for :func:`~cuda.coop.tile.scan`. With
-        CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64
-        needs ``num_worker_warps=2`` or ``num_worker_warps=1``, and a tile
-        of 32 needs ``num_worker_warps=1``. The longest tile a TopK takes
-        depends on the size of its keys in bytes. A tile whose keys
-        take 65536 bytes compiles, which is 8192 ``int64`` keys or 16384
+        element types of :mod:`cuda.coop.tile`. A tile of 32 keys accepts any
+        worker count with the CUB warp bitonic TopK header. With older CUB
+        headers, use ``num_worker_warps=1``. For longer tiles, ``N`` is a
+        multiple of the kernel's thread count, as for
+        :func:`~cuda.coop.tile.scan`.
+        With CUDA 13.5 a tile of 256 keys needs no worker hint and a tile
+        of 64 needs ``num_worker_warps=2`` or ``num_worker_warps=1``.
+        The longest tile a TopK takes depends on its key type. A tile whose
+        keys take 65536 bytes compiles, which is 8192 ``int64`` keys or 16384
         ``int32`` keys. A tile of twice that size stops ``ct.launch`` with a
         ``CompilerExecutionError`` that says
         ``failed to compile Tile IR program``.

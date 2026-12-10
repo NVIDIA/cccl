@@ -1173,7 +1173,7 @@ receives as an argument:
          The CUB class behind the call.
 
       :cpp:class:`cub::WarpMergeSort`
-         The CUB class behind the call for a tile of 32 keys.
+         Used for 32 keys with CUB headers that predate warp shuffle sort.
 
 .. cpp:function:: template <typename KeyT, typename ValueT, size_t KeyN, size_t ValueN> merge_sort_pair_result<KeyT, ValueT, KeyN> merge_sort_pairs(ct::tile<KeyT, ct::shape<KeyN>> keys, ct::tile<ValueT, ct::shape<ValueN>> values, merge_sort_policy<> policy = {}) noexcept
 
@@ -1537,11 +1537,12 @@ receives as an argument:
    ``topk_max_keys(keys, 8, {})`` has a ``valid_items`` of 0 and selects
    nothing.
 
-   **keys** is a one-dimensional tile of ``N`` keys. ``N`` is a multiple of
-   the kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With
-   CUDA 13.5 a tile of 256 keys needs no worker hint, a tile of 64 needs a
-   hint of 2 or 1, and a tile of 32 needs a hint of 1. The longest tile a
-   TopK takes depends on the size of its keys in bytes. A tile whose
+   **keys** is a one-dimensional tile of ``N`` keys. A tile of 32 keys accepts
+   any worker count with the CUB warp bitonic TopK header. With older CUB
+   headers, use a hint of 1. For longer tiles, ``N`` is a multiple of the
+   kernel's thread count, as for :ref:`a scan <tile-cpp-scan>`. With CUDA 13.5
+   a tile of 256 keys needs no worker hint and a tile of 64 needs a hint of
+   2 or 1. The longest tile a TopK takes depends on its key type. A tile whose
    keys take 65536 bytes compiles, which is 8192 ``long long`` keys or 16384
    ``int`` keys. A tile of twice that size does not compile, and the message
    is ``failed to compile Tile IR program``.
