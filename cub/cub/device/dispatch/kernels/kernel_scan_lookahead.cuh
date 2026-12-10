@@ -40,7 +40,6 @@
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__ptx/instructions/clusterlaunchcontrol.h> // IWYU pragma: keep
-#include <cuda/atomic>
 #include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
@@ -359,8 +358,8 @@ struct lookahead_scan_closure
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint64_t claim_batch_tile() const
   {
     // Assign a unique global tile; the batch gate separately protects access to its reusable state buffer.
-    return ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{params.batchState->next_tile_idx}
-      .fetch_add(1, ::cuda::std::memory_order_relaxed);
+    return _CUB::detail::warpspeed::atomic_fetch_add_relaxed(
+      &params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
   }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
@@ -373,11 +372,10 @@ struct lookahead_scan_closure
       return;
     }
     // Load, reduce, and lookahead wait until this ring slot belongs to the required batch.
-    const auto required_batch = global_tile_idx / policy.tiles_per_batch;
-    auto& buffer              = params.batchState->buffers[required_batch % policy.num_buffers];
-    auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{buffer.batch_idx};
+    const auto required_batch         = global_tile_idx / policy.tiles_per_batch;
+    auto& buffer                      = params.batchState->buffers[required_batch % policy.num_buffers];
     constexpr int batch_wait_delay_ns = 64; // TODO: make this tuning parameter
-    while (batch_idx.load(::cuda::std::memory_order_acquire) != required_batch)
+    while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.batch_idx) != required_batch)
     {
       __cub_detail::always_delay<batch_wait_delay_ns>();
     }
@@ -385,9 +383,7 @@ struct lookahead_scan_closure
     // Slice is intentional, see SquadDesc::operator==().
     if (squad == squadLookahead && required_batch != 0) // NOLINT(cppcoreguidelines-slicing)
     {
-      auto incoming_prefix_ready =
-        ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{buffer.incoming_prefix_ready};
-      while (incoming_prefix_ready.load(::cuda::std::memory_order_acquire) == 0)
+      while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.incoming_prefix_ready) == 0)
       {
         __cub_detail::always_delay<batch_wait_delay_ns>();
       }
@@ -559,8 +555,7 @@ struct lookahead_scan_closure
       // Wait for the next slot's reuse cleanup before writing its prefix, then publish readiness with release.
       const auto next_batch = global_tile_idx / policy.tiles_per_batch + 1;
       auto& next_buffer     = params.batchState->buffers[next_batch % policy.num_buffers];
-      auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{next_buffer.batch_idx};
-      while (batch_idx.load(::cuda::std::memory_order_acquire) != next_batch)
+      while (_CUB::detail::warpspeed::atomic_load_acquire(&next_buffer.batch_idx) != next_batch)
       {
         __cub_detail::always_delay<64>();
       }
@@ -573,8 +568,7 @@ struct lookahead_scan_closure
       {
         next_buffer.incoming_prefix = scan_op(regAggrExclusiveCta, aggregate.value);
       }
-      ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{next_buffer.incoming_prefix_ready}.store(
-        1, ::cuda::std::memory_order_release);
+      _CUB::detail::warpspeed::atomic_store_release(&next_buffer.incoming_prefix_ready, ::cuda::std::uint32_t{1});
     }
   }
 
@@ -729,14 +723,13 @@ struct lookahead_scan_closure
     pending_lookaheads         = 0;
     const auto slot            = batch % policy.num_buffers;
     auto& buffer               = params.batchState->buffers[slot];
-    auto completed =
-      ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{buffer.lookaheads_completed};
     // The update that accounts for all batch tiles elects the final reader group to recycle this slot.
     // Scan and store may still be running, but no longer need these global tile states.
     bool is_last_reader = false;
     if (squad.isLeaderThread())
     {
-      is_last_reader = completed.fetch_add(completed_tiles, ::cuda::std::memory_order_acq_rel) + completed_tiles
+      is_last_reader = _CUB::detail::warpspeed::atomic_fetch_add_acq_rel(&buffer.lookaheads_completed, completed_tiles)
+                       + completed_tiles
                     == static_cast<::cuda::std::uint32_t>(batch_tiles);
     }
     // All lanes in the final reader squad continue to clear the buffer; all other squads return.
@@ -755,11 +748,9 @@ struct lookahead_scan_closure
     __syncwarp();
     if (squad.isLeaderThread())
     {
-      completed.store(0, ::cuda::std::memory_order_relaxed);
-      ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{buffer.incoming_prefix_ready}.store(
-        0, ::cuda::std::memory_order_relaxed);
-      ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{buffer.batch_idx}.store(
-        next_batch_idx, ::cuda::std::memory_order_release);
+      _CUB::detail::warpspeed::atomic_store_relaxed(&buffer.lookaheads_completed, ::cuda::std::uint32_t{0});
+      _CUB::detail::warpspeed::atomic_store_relaxed(&buffer.incoming_prefix_ready, ::cuda::std::uint32_t{0});
+      _CUB::detail::warpspeed::atomic_store_release(&buffer.batch_idx, next_batch_idx);
     }
   }
 
@@ -1430,8 +1421,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
     if (specialRegisters.threadIdxX == 0)
     {
       s_first_tile =
-        ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{params.batchState->next_tile_idx}
-          .fetch_add(1, ::cuda::std::memory_order_relaxed);
+        _CUB::detail::warpspeed::atomic_fetch_add_relaxed(&params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
     }
     __syncthreads();
     local_params.firstTile = s_first_tile;
