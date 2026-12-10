@@ -42,6 +42,20 @@ private:
   storage_t& temp_storage;
   const unsigned linear_tid;
 
+  // Only the first merge round writes into raw scratch; all subsequent destinations already contain live keys.
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
+  store_key(key_t* destination, const key_t& value, const bool initialize_output)
+  {
+    if (initialize_output)
+    {
+      ::new (static_cast<void*>(destination)) key_t(value);
+    }
+    else
+    {
+      *destination = value;
+    }
+  }
+
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_pair(
     const key_t* input,
@@ -51,6 +65,7 @@ private:
     const int span,
     const int round,
     const int log_runs,
+    const bool initialize_output,
     CompareOp compare_op)
   {
     const int log_threads = layout_t::pair_thread_log(log_runs, round);
@@ -74,13 +89,13 @@ private:
     {
       if (item < count)
       {
-        ::new (static_cast<void*>(output + pair.begin + window.begin + item)) key_t(cursor.next());
+        store_key(output + pair.begin + window.begin + item, cursor.next(), initialize_output);
       }
     }
     // An oversized pair can exceed the small unrolled prefix.
     for (int item = capacity; item < count; ++item)
     {
-      ::new (static_cast<void*>(output + pair.begin + window.begin + item)) key_t(cursor.next());
+      store_key(output + pair.begin + window.begin + item, cursor.next(), initialize_output);
     }
   }
 
@@ -92,6 +107,7 @@ private:
     const int runs,
     const int span,
     const window_t window,
+    const bool initialize_output,
     CompareOp compare_op)
   {
     int position = window.begin;
@@ -107,7 +123,7 @@ private:
       {
         if (item < count)
         {
-          ::new (static_cast<void*>(output + position + item)) key_t(cursor.next());
+          store_key(output + position + item, cursor.next(), initialize_output);
         }
       }
       position += count;
@@ -132,7 +148,7 @@ public:
     key_t* input        = keys;
     key_t* output       = temp_storage.keys;
 
-    if (linear_tid == 0)
+    if (effective > 1 && linear_tid == 0)
     {
       ::new (static_cast<void*>(output + total)) key_t{};
     }
@@ -140,11 +156,11 @@ public:
     {
       if (paired)
       {
-        merge_pair(input, output, offsets, runs, span, round, log_runs, compare_op);
+        merge_pair(input, output, offsets, runs, span, round, log_runs, round == 0, compare_op);
       }
       else
       {
-        merge_thread(input, output, offsets, runs, span, window, compare_op);
+        merge_thread(input, output, offsets, runs, span, window, round == 0, compare_op);
       }
       // All reads from input and writes to output finish before exchanging them.
       ::__syncthreads();
