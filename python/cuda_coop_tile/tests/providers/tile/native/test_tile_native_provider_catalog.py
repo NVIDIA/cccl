@@ -12,6 +12,7 @@ import pytest
 
 from .canonical_cases import CANONICAL_FAMILY_CASES
 from .harness import (
+    CCCL_ROOT,
     DEFAULT_LATE_CALLBACK_SUFFIX,
     TILEIR_LP_CANDIDATE_PROVIDER,
     TILEIR_LP_ERROR,
@@ -36,6 +37,7 @@ from .harness import (
     _string_view,
     _string_view_value,
 )
+from .radix import _radix_rank_callsite, _radix_rank_impl_symbol
 from .reduce_scan import (
     _batched_reduce_callsite,
     _resolved_scan_call,
@@ -99,6 +101,42 @@ def test_native_provider_empty_instantiate_is_successful_noop(monkeypatch):
                 assert module.contents.num_call_symbols == 0
             finally:
                 instance.vtable.free_module(module)
+    finally:
+        instance.vtable.destroy(instance.handle)
+
+
+def test_radix_rank_discovery_keeps_supported_width(monkeypatch, tmp_path):
+    # Model a CUB implementation that rejects this CTA specialization.
+    # The warp-scoped implementation of the same call remains usable.
+    root = tmp_path / "cccl"
+    shutil.copytree(CCCL_ROOT / "cub/cub", root / "cub/cub")
+    for component in ("libcudacxx", "thrust"):
+        (root / component).symlink_to(
+            CCCL_ROOT / component, target_is_directory=True
+        )
+    header = root / "cub/cub/block/block_radix_rank.cuh"
+    declaration = "class BlockRadixRank\n{"
+    source = header.read_text()
+    assert source.count(declaration) == 1
+    header.write_text(
+        source.replace(
+            declaration, declaration + "\n  static_assert(BlockDimX != 64);"
+        )
+    )
+
+    lib, _ = _load_provider_or_skip(monkeypatch)
+    monkeypatch.setenv("CUDA_COOP_CCCL_ROOT", str(root))
+    instance = _create_provider(lib)
+    try:
+        callsite, keepalive = _radix_rank_callsite(
+            num_items=64, block_threads=0
+        )
+        request, callsites = _provide_request(callsite)
+        request.compilation_context.num_warps_per_cta = -1
+        catalog = _provide_impls(instance, request)
+        assert _radix_rank_impl_symbol("u32", 32, 2).encode() in catalog
+        assert _radix_rank_impl_symbol("u32", 64, 1).encode() not in catalog
+        assert keepalive and callsites
     finally:
         instance.vtable.destroy(instance.handle)
 
