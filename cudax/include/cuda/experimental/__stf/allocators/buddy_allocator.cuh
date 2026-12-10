@@ -30,6 +30,7 @@
 #include <cuda/std/__host_stdlib/algorithm>
 #include <cuda/std/__host_stdlib/cstdio>
 #include <cuda/std/cassert>
+#include <cuda/std/optional>
 
 #include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/internal/async_prereq.cuh>
@@ -252,20 +253,18 @@ private:
   // Per data place buffer and its corresponding metadata
   struct per_place
   {
-    _CCCL_HOST_API per_place(void* base_, size_t size, event_list prereqs)
-        : base(base_)
-        , buffer_size(size)
-        , metadata(buffer_size, ::cuda::experimental::stf::mv(prereqs))
-    {}
+    _CCCL_HIDE_FROM_ABI per_place()        = default;
+    per_place(const per_place&)            = delete;
+    per_place& operator=(const per_place&) = delete;
 
-    per_place& operator=(const per_place&)                = delete;
-    _CCCL_HIDE_FROM_ABI per_place& operator=(per_place&&) = default;
-    per_place(const per_place&)                           = delete;
-    _CCCL_HIDE_FROM_ABI per_place(per_place&&)            = default;
-
+    // Serializes the lazy creation of this place's backing buffer and all
+    // operations on its buddy metadata. Taken without `mtx` held, so the root
+    // allocation of one place does not stall allocations on other places.
+    ::std::mutex place_mtx;
     void* base         = nullptr;
     size_t buffer_size = 0;
-    reserved::buddy_allocator_metadata metadata;
+    // Engaged under `place_mtx` once the backing buffer exists
+    ::cuda::std::optional<reserved::buddy_allocator_metadata> metadata;
   };
 
 public:
@@ -274,30 +273,26 @@ public:
   {
     // A single allocator instance is shared by all logical data in a context.
     // Task acquire() only holds per-logical-data mutexes, so submitters with
-    // distinct logical data reach this allocator concurrently. The lazy per-
-    // place buffer creation (find/emplace) and the buddy free lists are plain
-    // containers that would otherwise be corrupted by concurrent access (double
-    // 128 MiB root allocations, unordered_map rehash during traversal, the same
-    // block handed to two tasks). Serialize the whole operation.
-    const ::std::lock_guard<::std::mutex> guard(mtx);
-    auto it = map.find(memory_node);
-    if (it == map.end())
+    // distinct logical data reach this allocator concurrently. `mtx` covers the
+    // map lookup and insertion only; an unordered_map never invalidates
+    // references on insertion, so the entry stays valid once `mtx` is released.
+    per_place& m = [&]() -> per_place& {
+      const ::std::lock_guard<::std::mutex> guard(mtx);
+      return map.try_emplace(memory_node).first->second;
+    }();
+
+    const ::std::lock_guard<::std::mutex> guard(m.place_mtx);
+    if (!m.metadata)
     {
       // There is currently no buffer associated to this place, create one lazily
-      // 1. create memory on that place
       ::std::ptrdiff_t sz = 128 * 1024 * 1024; // TODO
       auto& a             = root_allocator ? root_allocator : ctx.get_uncached_allocator();
-      void* base          = a.allocate(ctx, memory_node, sz, prereqs);
-
-      // 2. creates meta data for that buffer, and 3. associate it to the data place
-      it = map.emplace(memory_node, per_place(base, sz, prereqs)).first;
+      m.base              = a.allocate(ctx, memory_node, sz, prereqs);
+      m.buffer_size       = static_cast<size_t>(sz);
+      m.metadata.emplace(m.buffer_size, prereqs);
     }
 
-    // There should be exactly one entry in the map
-    assert(map.count(memory_node) == 1);
-    auto& m = it->second;
-
-    const ::std::ptrdiff_t offset = m.metadata.allocate(s, prereqs);
+    const ::std::ptrdiff_t offset = m.metadata->allocate(s, prereqs);
     assert(offset != -1);
     return static_cast<char*>(m.base) + offset;
   }
@@ -306,23 +301,25 @@ public:
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
     (void) ctx;
-    const ::std::lock_guard<::std::mutex> guard(mtx);
-    // There should be exactly one entry in the map
-    assert(map.count(memory_node) == 1);
-    auto& m = map.find(memory_node)->second;
+    per_place& m = [&]() -> per_place& {
+      const ::std::lock_guard<::std::mutex> guard(mtx);
+      // There should be exactly one entry in the map
+      assert(map.count(memory_node) == 1);
+      return map.find(memory_node)->second;
+    }();
 
+    const ::std::lock_guard<::std::mutex> guard(m.place_mtx);
     const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m.base);
 
-    m.metadata.deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
+    m.metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
   }
 
   _CCCL_HOST_API event_list deinit(backend_ctx_untyped& ctx) override
   {
-    // deinit runs at context finalize, when submitters are expected to be
-    // quiesced. Swap the map out under the lock so a stray in-flight
-    // allocation fails loudly instead of touching a place being torn down,
-    // and so the buffer deallocations run outside the lock -- same janitor
-    // idiom as block_data_pool_set::deinit_pools.
+    // deinit runs at context finalize, and requires that no allocation or
+    // deallocation is in flight: the places are destroyed when it returns.
+    // Swap the map out under the lock so the buffer deallocations run outside
+    // it -- same janitor idiom as block_data_pool_set::deinit_pools.
     decltype(map) janitor;
     {
       const ::std::lock_guard<::std::mutex> guard(mtx);
@@ -332,10 +329,15 @@ public:
     // For every place in the map
     for (auto& [memory_node, pp] : janitor)
     {
+      if (!pp.metadata)
+      {
+        continue; // the root allocation of this place failed, there is no buffer
+      }
+
       event_list local_prereqs;
 
       // Deinitialize the metadata of the buddy allocator for this place
-      pp.metadata.deinit(local_prereqs);
+      pp.metadata->deinit(local_prereqs);
 
       // Deallocate the underlying buffer for this buddy allocator
       auto& a = root_allocator ? root_allocator : ctx.get_uncached_allocator();
@@ -361,8 +363,9 @@ private:
 
   block_allocator_untyped root_allocator;
 
-  // Protects `map` (lazy per-place buffer creation) and the per-place buddy
-  // free lists against concurrent task submission from multiple host threads.
+  // Protects the lookups and insertions in `map` against concurrent task
+  // submission from multiple host threads. The buffer and the buddy free lists
+  // of a place are protected by its own `per_place::place_mtx`.
   ::std::mutex mtx;
 };
 

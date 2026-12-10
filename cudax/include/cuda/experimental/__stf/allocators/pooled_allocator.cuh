@@ -42,6 +42,7 @@
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdlib>
+#include <list>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -291,36 +292,50 @@ public:
   {
     // One pool set is shared by all logical data in a context. Task acquire()
     // only holds per-logical-data mutexes, so submitters with distinct logical
-    // data reach this set concurrently. get_pool()'s lazy multimap emplace and
-    // block_data_pool::get_entry()'s check-then-set of the per-entry `used`
-    // flag are otherwise unsynchronized (concurrent rehash -> UB; two threads
-    // handed the same block -> silent data corruption). Serialize both.
-    const ::std::lock_guard<::std::mutex> guard(mtx);
-    // Get the pool or create it lazily
-    block_data_pool* pool = get_pool(ctx, root_allocator, prereqs, memory_node, block_size);
-    if (!pool)
+    // data reach this set concurrently. `mtx` covers the map lookup and
+    // insertion only; an unordered_map never invalidates references on
+    // insertion, so the bucket stays valid once `mtx` is released.
+    const size_t padded_sz = next_power_of_two(block_size);
+    per_key_pools& pk      = [&]() -> per_key_pools& {
+      const ::std::lock_guard<::std::mutex> guard(mtx);
+      return map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+    }();
+
+    const ::std::lock_guard<::std::mutex> guard(pk.key_mtx);
+    /* Try to find an existing allocation that has at least an available slot */
+    for (auto& pool : pk.pools)
     {
-      return nullptr;
+      if (pool.available_cnt > 0)
+      {
+        return pool.get_entry(prereqs);
+      }
     }
-    // Select an entry from it
-    return pool->get_entry(prereqs);
+
+    /* There is no pool with an available slot so we need a new one */
+    return pk.pools
+      .emplace_back(
+        ctx, root_allocator, prereqs, memory_node, padded_sz, config.get_max_entries_per_place(), config.get_max_ratio())
+      .get_entry(prereqs);
   }
 
   void release_pool_entry(const data_place& memory_node, size_t block_size, const event_list& prereqs, void* ptr)
   {
-    const ::std::lock_guard<::std::mutex> guard(mtx);
-    const size_t padded_sz = next_power_of_two(block_size);
-    const auto key         = ::std::make_pair(to_index(memory_node), padded_sz);
+    per_key_pools* const pk = [&]() -> per_key_pools* {
+      const ::std::lock_guard<::std::mutex> guard(mtx);
+      const auto it = map.find(::std::make_pair(to_index(memory_node), next_power_of_two(block_size)));
+      return it == map.end() ? nullptr : &it->second;
+    }();
 
-    auto range = map.equal_range(key);
-
-    /* Try to find an existing allocation that has at least an available slot */
-    for (auto it = range.first; it != range.second; ++it)
+    if (pk)
     {
-      if (it->second.is_inside(ptr))
+      const ::std::lock_guard<::std::mutex> guard(pk->key_mtx);
+      for (auto& pool : pk->pools)
       {
-        it->second.release_entry(prereqs, ptr);
-        return;
+        if (pool.is_inside(ptr))
+        {
+          pool.release_entry(prereqs, ptr);
+          return;
+        }
       }
     }
 
@@ -332,12 +347,10 @@ public:
 
   event_list deinit_pools(backend_ctx_untyped& ctx)
   {
-    // Runs at context finalize (submitters expected quiesced). Swap the map
-    // out under the lock so any stray in-flight op sees an empty set and fails
-    // loudly (release_pool_entry aborts on an unknown pointer) instead of
-    // touching a pool that is being unpopulated, and so unpopulate's
-    // deallocations run outside the lock -- same janitor idiom as
-    // cached_block_allocator::deinit.
+    // Runs at context finalize, and requires that no allocation or release is
+    // in flight: the pools are destroyed when it returns. Swap the map out
+    // under the lock so unpopulate's deallocations run outside it -- same
+    // janitor idiom as cached_block_allocator::deinit.
     decltype(map) janitor;
     {
       const ::std::lock_guard<::std::mutex> guard(mtx);
@@ -346,19 +359,19 @@ public:
     event_list res;
     for (auto& entry : janitor)
     {
-      event_list per_place_res;
-
-      block_data_pool& p = entry.second;
-      // fprintf(stderr, "UNPOPULATE pool %p for size %zu on node %zu\n", &entry.second, entry.first.first,
-      //         entry.first.second);
-      for (auto& m : p.entries)
+      for (block_data_pool& p : entry.second.pools)
       {
-        per_place_res.merge(mv(m.prereqs));
+        event_list per_place_res;
+
+        for (auto& m : p.entries)
+        {
+          per_place_res.merge(mv(m.prereqs));
+        }
+
+        p.unpopulate(ctx, per_place_res);
+
+        res.merge(per_place_res);
       }
-
-      p.unpopulate(ctx, per_place_res);
-
-      res.merge(per_place_res);
     }
 
     return res;
@@ -400,51 +413,30 @@ private:
     return powerOfTwo;
   }
 
-  block_data_pool* get_pool(
-    backend_ctx_untyped& ctx,
-    block_allocator_untyped& root_allocator,
-    event_list& prereqs,
-    const data_place& memory_node,
-    size_t sz)
+  // All the pools of one (place, padded block size), with the mutex that
+  // serializes the operations on them
+  struct per_key_pools
   {
-    const size_t padded_sz = next_power_of_two(sz);
-    const auto key         = ::std::make_pair(to_index(memory_node), padded_sz);
+    per_key_pools()                                = default;
+    per_key_pools(const per_key_pools&)            = delete;
+    per_key_pools& operator=(const per_key_pools&) = delete;
 
-    /* Try to find an existing allocation that has at least an available slot */
-    auto range = map.equal_range(key);
-    for (auto it : each(range.first, range.second))
-    {
-      if (it->second.available_cnt > 0)
-      {
-        return &it->second;
-      }
-    }
+    // Protects `pools` and the state of each pool. Taken without `mtx` held,
+    // so creating a pool (a large backing allocation) only stalls allocations
+    // of the same place and size.
+    ::std::mutex key_mtx;
+    ::std::list<block_data_pool> pools;
+  };
 
-    /* There is no entry with an available slot so we need a new one */
-    // Default number of entries per block of data
-    return &map
-              .emplace(key,
-                       block_data_pool(
-                         ctx,
-                         root_allocator,
-                         prereqs,
-                         memory_node,
-                         padded_sz,
-                         config.get_max_entries_per_place(),
-                         config.get_max_ratio()))
-              ->second;
-  }
-
-  // For each memory node, a map of size_t to block_data_pool
-  ::std::unordered_multimap<::std::pair<size_t, size_t>,
-                            block_data_pool,
-                            ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>
+  // For each (memory node, padded block size), the pools of blocks of that size
+  ::std::unordered_map<::std::pair<size_t, size_t>,
+                       per_key_pools,
+                       ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>
     map;
 
-  // Protects `map` (lazy pool creation) and, transitively, each pool's entry
-  // `used`/`available_cnt`/`prereqs` state against concurrent task submission
-  // from multiple host threads. The pool objects are only reachable through
-  // this set, so one mutex here covers block_data_pool too.
+  // Protects the lookups and insertions in `map` against concurrent task
+  // submission from multiple host threads. The pools of a bucket are protected
+  // by its own `per_key_pools::key_mtx`.
   ::std::mutex mtx;
 
 private:
