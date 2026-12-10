@@ -270,8 +270,11 @@ int main(int argc, char** argv)
   // Load the input file and execute
   if (execute)
   {
-    fprintf(
-      stderr, "Executing %s with %i threads\r\n", executionConfig.builds[0].c_str(), executionConfig.rc.threadCount);
+    fprintf(stderr,
+            "Executing %s with %i threads in %i blocks\r\n",
+            executionConfig.builds[0].c_str(),
+            executionConfig.rc.threadCount,
+            executionConfig.rc.clusterSize);
     load_and_run_gpu_code(executionConfig.builds[0], executionConfig.rc);
     fprintf(stderr, "Execution Passed\r\n");
     return 0;
@@ -308,6 +311,7 @@ int main(int argc, char** argv)
     std::ofstream ostr(outputTemplate + ".build.yml");
     ostr << "cuda_thread_count: " << runConfig.threadCount << '\n';
     ostr << "cuda_block_shmem_size: " << runConfig.shmemSize << '\n';
+    ostr << "cuda_cluster_size: " << runConfig.clusterSize << '\n';
 
     // Do a build for each arch and add it to the build list
     ostr << "builds:\n";
