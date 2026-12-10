@@ -50,6 +50,15 @@ const char* optional_warp_sort_name(FamilyId family) noexcept
   }
 }
 
+bool supports_warp_sort_extent(FamilyId family, int64_t extent) noexcept
+{
+  // Bitonic sorts take striped fragments. At one item per lane the Tile
+  // fragment is both blocked and striped. ShuffleSort also takes short
+  // multi-item blocked fragments directly.
+  return (extent == 32 && optional_warp_sort_name(family))
+      || (family == FamilyId::merge_sort_keys && (extent == 64 || extent == 128));
+}
+
 std::string optional_warp_sort_header(FamilyId family)
 {
   const auto* const name = optional_warp_sort_name(family);

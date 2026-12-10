@@ -279,6 +279,7 @@ private:
   Topology topology_;
 };
 
+[[nodiscard]] bool supports_warp_sort_extent(FamilyId family, int64_t extent) noexcept;
 [[nodiscard]] const char* optional_warp_sort_name(FamilyId family) noexcept;
 [[nodiscard]] std::string optional_warp_sort_header(FamilyId family);
 [[nodiscard]] bool uses_warp_execution_scope(const ImplementationSpec& request) noexcept;

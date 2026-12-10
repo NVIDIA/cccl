@@ -119,16 +119,7 @@ MetadataResult select_implementation(
     return unsupported(family, "topology is outside the provider capability limits");
   }
   Topology topology{static_cast<int>(threads), static_cast<int>(items), 0};
-  // Bitonic sorts use striped arrays. With one item per lane the Tile
-  // fragment is both blocked and striped. ShuffleSort takes blocked arrays
-  // directly, including short power-of-two per-thread fragments.
-  if (warp_sort_available && threads == 32)
-  {
-    topology.use_warp_sort =
-      family == FamilyId::merge_sort_keys
-        ? (items == 1 || items == 2 || items == 4)
-        : items == 1 && optional_warp_sort_name(family);
-  }
+  topology.use_warp_sort = warp_sort_available && threads == 32 && supports_warp_sort_extent(family, demand.extent());
   if (warp_reduce && reduce->dtype == "f64" && reduce->batches % 2 == 0 && reduction_extent >= 2
       && reduction_extent < 32 && (reduction_extent & (reduction_extent - 1)) == 0)
   {

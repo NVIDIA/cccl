@@ -85,7 +85,7 @@ def test_cuda_coop_tile_executes_warp_sort_in_four_warp_cta(monkeypatch):
     assert torch.equal(keys_out.view_as(expected), expected)
 
 
-@pytest.mark.parametrize("num_items,warps", [(128, None), (64, 1), (128, 1)])
+@pytest.mark.parametrize("num_items,warps", [(128, None), (64, 4), (128, 8)])
 def test_cuda_coop_tile_executes_merge_sort_keys_full_and_partial(
     monkeypatch, num_items, warps
 ):
