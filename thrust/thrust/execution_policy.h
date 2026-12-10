@@ -28,6 +28,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/execution_policy.h>
 #  include <thrust/system/cuda/execution_policy.h>
+#  include <thrust/system/hpx/execution_policy.h>
 #  include <thrust/system/omp/execution_policy.h>
 #  include <thrust/system/tbb/execution_policy.h>
 #endif

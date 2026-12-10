@@ -54,6 +54,9 @@
 #  include <thrust/system/cuda/detail/assign_value.h>
 #  include <thrust/system/cuda/detail/get_value.h>
 #  include <thrust/system/cuda/detail/iter_swap.h>
+#  include <thrust/system/hpx/detail/assign_value.h>
+#  include <thrust/system/hpx/detail/get_value.h>
+#  include <thrust/system/hpx/detail/iter_swap.h>
 #  include <thrust/system/omp/detail/assign_value.h>
 #  include <thrust/system/omp/detail/get_value.h>
 #  include <thrust/system/omp/detail/iter_swap.h>

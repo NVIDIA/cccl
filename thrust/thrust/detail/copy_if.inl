@@ -31,6 +31,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/copy_if.h>
 #  include <thrust/system/cuda/detail/copy_if.h>
+#  include <thrust/system/hpx/detail/copy_if.h>
 #  include <thrust/system/omp/detail/copy_if.h>
 #  include <thrust/system/tbb/detail/copy_if.h>
 #endif
