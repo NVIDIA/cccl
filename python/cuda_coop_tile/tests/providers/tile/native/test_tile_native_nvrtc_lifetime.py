@@ -10,8 +10,7 @@ from pathlib import Path
 import pytest
 
 from ....support.paths import PACKAGE_ROOT
-
-NATIVE_ROOT = PACKAGE_ROOT.parents[1] / "tile/cpp/tilelib"
+from .harness import NATIVE_ROOT, _sdk_include
 
 
 def _include_root(variable, candidates, header):
@@ -29,11 +28,7 @@ def test_nvrtc_program_cleanup_on_returns_and_allocation_errors(tmp_path):
     if compiler is None:
         pytest.skip("C++ compiler is unavailable")
 
-    sdk_include = _include_root(
-        "CUDA_COOP_TILE_SDK_ROOT",
-        ("include",),
-        "tile_ir/linkage_provider/LinkageProviderAPI.h",
-    )
+    sdk_include = _sdk_include()
     nvrtc_include = _include_root(
         "CUDA_COOP_TILE_CUDA_ROOT",
         ("bin/nvrtc/include", "include"),

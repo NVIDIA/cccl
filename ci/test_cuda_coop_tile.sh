@@ -47,6 +47,7 @@ if [[ "$stage" == host ]]; then
     tests/backends/tile_cpp/compile \
     tests/backends/tile_python/lowering/test_lowerings.py \
     tests/providers/tile/source \
+    tests/providers/tile/native/test_logical_request.py \
     tests/integration/packaging/test_tile_header_discovery.py \
     tests/integration/packaging/test_tile_sdist.py \
     tests/integration/docs/test_tile_sphinx.py \
@@ -55,7 +56,6 @@ if [[ "$stage" == host ]]; then
     tests/integration/docs/test_tile_cpp_reference.py
 else
   # This compiles public C++ declarations to TileIR without loading a provider.
-  # Linking and execution require the separately supplied provider SDK.
   nvcc="${CUDA_COOP_TILE_CPP_TEST_NVCC:-${CUDACXX:-nvcc}}"
   nvcc_version="$("$nvcc" --version)"
   [[ "$nvcc_version" == *"release 13.5,"* ]] || {

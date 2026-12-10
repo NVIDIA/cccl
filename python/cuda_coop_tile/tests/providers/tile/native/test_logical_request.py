@@ -5,22 +5,18 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
 from ....support.paths import PACKAGE_ROOT
+from .harness import _sdk_include
 
 
 def test_logical_request_binds_and_owns_validated_abi_values(tmp_path):
     compiler = shutil.which(os.environ.get("CXX", "c++"))
     if compiler is None:
         pytest.skip("host ABI test requires a C++17 compiler")
-    configured = os.environ.get("CUDA_COOP_TILE_SDK_ROOT")
-    if not configured:
-        pytest.skip("host ABI test requires CUDA_COOP_TILE_SDK_ROOT")
-    include = Path(configured) / "include"
-    assert (include / "tile_ir/linkage_provider/LinkageProviderAPI.h").is_file()
+    include = _sdk_include()
     native = PACKAGE_ROOT.parents[1] / "tile/cpp/tilelib"
     sources = [
         native / "provider" / name

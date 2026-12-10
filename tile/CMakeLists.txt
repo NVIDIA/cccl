@@ -38,20 +38,24 @@ option(CUDA_COOP_TILE_BUILD_TESTS "Build Tile C++ runtime tests" OFF)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cpp/cmake/resolve-build-input.cmake")
 _cuda_coop_tile_resolve_build_input(
-  CUDA_COOP_TILE_SDK_ROOT PATH "Separately supplied Tile linkage-provider SDK"
+  CUDA_COOP_TILE_SDK_ROOT PATH "Override the bundled Tile linkage-provider SDK"
 )
 _cuda_coop_tile_resolve_build_input(
   CUDA_COOP_TILE_INTERFACE_TRANSLATOR FILEPATH "CUDA Tile 13.5 declaration translator"
 )
 
-foreach (_input CUDA_COOP_TILE_SDK_ROOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
-  if (NOT ${_input})
-    message(
-      FATAL_ERROR
-      "${_input} must identify the separately supplied CUDA 13.5 provider build input"
-    )
-  endif()
-endforeach()
+if (NOT CUDA_COOP_TILE_SDK_ROOT)
+  set(CUDA_COOP_TILE_SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/cpp/tilelib/_vendor")
+else()
+  # Older external SDKs may not have separate license files.
+  set(_tile_sdk_optional_notices OPTIONAL)
+endif()
+if (NOT CUDA_COOP_TILE_INTERFACE_TRANSLATOR)
+  message(
+    FATAL_ERROR
+    "CUDA_COOP_TILE_INTERFACE_TRANSLATOR must identify the separately supplied CUDA 13.5 provider build input"
+  )
+endif()
 
 find_package(CUDAToolkit 13.5 REQUIRED)
 if (NOT CUDAToolkit_VERSION VERSION_LESS 13.6)
@@ -74,7 +78,6 @@ foreach (
   include/tile_ir/linkage_provider/TileIRBytecodeBuilder.h
   include/linkage_providers/TileLinkageProvider.h
   include/linkage_providers/ImplCatalogBuilder.h
-  src/TileIRBytecodeBuilder.c
 )
   if (
     NOT EXISTS "${CUDA_COOP_TILE_SDK_ROOT}/${_file}"
@@ -83,6 +86,26 @@ foreach (
     message(FATAL_ERROR "The supplied Tile provider SDK is missing ${_file}")
   endif()
 endforeach()
+set(
+  _tile_bytecode_source
+  "${CUDA_COOP_TILE_SDK_ROOT}/src/TileIRBytecodeBuilder.cpp"
+)
+if (NOT EXISTS "${_tile_bytecode_source}")
+  # The original external SDK supplies the builder in C.
+  set(
+    _tile_bytecode_source
+    "${CUDA_COOP_TILE_SDK_ROOT}/src/TileIRBytecodeBuilder.c"
+  )
+endif()
+if (
+  NOT EXISTS "${_tile_bytecode_source}"
+  OR IS_DIRECTORY "${_tile_bytecode_source}"
+)
+  message(
+    FATAL_ERROR
+    "The Tile provider SDK needs src/TileIRBytecodeBuilder.cpp or .c"
+  )
+endif()
 if (
   NOT EXISTS "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
   OR IS_DIRECTORY "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
