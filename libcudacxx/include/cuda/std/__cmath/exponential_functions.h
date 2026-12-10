@@ -418,7 +418,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_LDEXPF128
   return _CCCL_BUILTIN_LDEXPF128(__x, __e);
 #  else // ^^^ _CCCL_BUILTIN_LDEXPF128 ^^^ / vvv !_CCCL_BUILTIN_LDEXPF128 vvv
-  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_ldexp(__x, __e);))
+  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_ldexp(__x, __e);)
   return ::cuda::std::__ldexp_fp128_impl(__x, __e);
 #  endif // ^^^ !_CCCL_BUILTIN_LDEXPF128 ^^^
 }
