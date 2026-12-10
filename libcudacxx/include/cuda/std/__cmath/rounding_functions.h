@@ -899,24 +899,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
     // moving towards zero decrements the magnitude
     --__bits;
   }
-  const __float128 __result = ::cuda::std::__fp_from_storage<__float128>(__bits);
-
-  // The device has no floating point exceptions. On the host, raise the ones the math library raises: FE_OVERFLOW and
-  // FE_INEXACT when a finite x steps to infinity, FE_UNDERFLOW and FE_INEXACT when the result is subnormal or zero
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 const __storage_t __abs_bits = __bits & ~__sign;
-                 if (__abs_bits == __exp)
-                 {
-                   volatile __float128 __overflow = __x;
-                   __overflow                     = __overflow + __overflow;
-                 }
-                 else if ((__abs_bits & __exp) == 0)
-                 {
-                   volatile __float128 __underflow = numeric_limits<__float128>::denorm_min();
-                   __underflow                     = __underflow * __underflow;
-                 }
-               }))
-  return __result;
+  return ::cuda::std::__fp_from_storage<__float128>(__bits);
 }
 
 // A template, so that only __float128 arguments match it exactly. A plain overload would also be reachable through

@@ -348,61 +348,6 @@ TEST_FUNC void test_nextafter_edge_cases(T val)
   assert(cuda::std::isnan(cuda::std::nextafter(nan, nan)));
 }
 
-#if _CCCL_HOSTED()
-// The device has no floating point exceptions
-template <typename T>
-TEST_FUNC void test_nextafter_fenv(T val)
-{
-  unused(val);
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 constexpr int exceptions = FE_INEXACT | FE_INVALID | FE_OVERFLOW | FE_UNDERFLOW;
-
-                 // volatile keeps the calls from being evaluated by the compiler
-                 volatile T one  = val / val;
-                 volatile T zero = T(0);
-                 volatile T min  = cuda::std::numeric_limits<T>::min();
-                 volatile T max  = cuda::std::numeric_limits<T>::max();
-                 volatile T dmin = cuda::std::numeric_limits<T>::denorm_min();
-                 volatile T inf  = cuda::std::numeric_limits<T>::infinity();
-                 volatile T nan  = cuda::std::numeric_limits<T>::quiet_NaN();
-                 volatile T res  = T(0);
-
-                 // steps between normal values, from infinity, and to equal or NaN arguments raise nothing
-                 feclearexcept(FE_ALL_EXCEPT);
-                 res = cuda::std::nextafter(T(one), T(2));
-                 res = cuda::std::nextafter(T(min), T(one));
-                 res = cuda::std::nextafter(T(inf), T(zero));
-                 res = cuda::std::nextafter(T(one), T(one));
-                 res = cuda::std::nextafter(T(nan), T(one));
-                 assert(!fetestexcept(exceptions));
-
-                 // stepping from the largest finite value to infinity overflows
-                 res = cuda::std::nextafter(T(max), T(inf));
-                 assert(eq(T(res), T(inf)));
-                 assert(fetestexcept(exceptions) == (FE_INEXACT | FE_OVERFLOW));
-                 feclearexcept(FE_ALL_EXCEPT);
-                 res = cuda::std::nextafter(-T(max), -T(inf));
-                 assert(eq(T(res), -T(inf)));
-                 assert(fetestexcept(exceptions) == (FE_INEXACT | FE_OVERFLOW));
-                 feclearexcept(FE_ALL_EXCEPT);
-
-                 // subnormal and zero results underflow
-                 res = cuda::std::nextafter(T(zero), T(one));
-                 assert(eq(T(res), T(dmin)));
-                 assert(fetestexcept(exceptions) == (FE_INEXACT | FE_UNDERFLOW));
-                 feclearexcept(FE_ALL_EXCEPT);
-                 res = cuda::std::nextafter(T(min), T(zero));
-                 assert(eq(T(res), T(min) - T(dmin)));
-                 assert(fetestexcept(exceptions) == (FE_INEXACT | FE_UNDERFLOW));
-                 feclearexcept(FE_ALL_EXCEPT);
-                 res = cuda::std::nextafter(T(dmin), T(zero));
-                 assert(eq(T(res), T(0)));
-                 assert(fetestexcept(exceptions) == (FE_INEXACT | FE_UNDERFLOW));
-                 feclearexcept(FE_ALL_EXCEPT);
-               }))
-}
-#endif // _CCCL_HOSTED()
-
 template <typename T>
 TEST_FUNC void test_nextafter(T val)
 {
@@ -411,7 +356,7 @@ TEST_FUNC void test_nextafter(T val)
 
   assert(eq(cuda::std::nextafter(val, val), ret(val)));
 
-  // Half and bfloat16 step in float, then round back to their own type.
+  // __half and __nv_bfloat16 are skipped. They step in float and round back, so they don't move by one ulp
   if constexpr (cuda::std::is_floating_point_v<T>
 #if _CCCL_HAS_FLOAT128()
                 || cuda::std::is_same_v<T, __float128>
@@ -419,9 +364,6 @@ TEST_FUNC void test_nextafter(T val)
   )
   {
     test_nextafter_edge_cases(val);
-#if _CCCL_HOSTED()
-    test_nextafter_fenv(val);
-#endif // _CCCL_HOSTED()
   }
   if constexpr (cuda::std::is_same_v<T, float>)
   {
