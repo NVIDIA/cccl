@@ -393,13 +393,13 @@ def main() -> None:
             source = make_ptr(
                 cutlass.Int32,
                 int(src),
-                cute.AddressSpace.gmem,
+                cutlass.AddressSpace.gmem,
                 assumed_align=16,
             )
             destination = make_ptr(
                 cutlass.Int32,
                 int(dst),
-                cute.AddressSpace.gmem,
+                cutlass.AddressSpace.gmem,
                 assumed_align=16,
             )
             # docs: start cute-cub-main

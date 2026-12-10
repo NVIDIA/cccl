@@ -427,14 +427,14 @@ TEST_FUNC constexpr bool is_invocable(F, Args&&...)
 }
 
 // execution space annotations on lambda require --extended-lambda flag with nvrtc
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 static_assert(is_invocable([] {}));
 static_assert(is_invocable([](int) {}, 0));
 static_assert(is_invocable([](int) {}, 0L));
 static_assert(!is_invocable([](int) {}, nullptr));
 int i = 0;
 static_assert(is_invocable([](int&) {}, i));
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

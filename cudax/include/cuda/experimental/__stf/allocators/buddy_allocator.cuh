@@ -131,7 +131,7 @@ public:
       block_prereqs.merge(it->prereqs);
 
       buddy_list.erase(it);
-      index = ::cuda::std::min(index, ::std::ptrdiff_t(buddy_index));
+      index = (::cuda::std::min) (index, ::std::ptrdiff_t(buddy_index));
       level++;
     }
 

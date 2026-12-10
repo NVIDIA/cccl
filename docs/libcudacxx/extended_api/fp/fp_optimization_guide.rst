@@ -200,6 +200,8 @@ GPU - but neither has the cost model of the type it replaces: a pair operation i
 operations on the limbs, and how long a run depends on the operation and on the accuracy level. The
 table gives the length, in instructions on the floating-point pipe of the component type, from the
 SASS counts in the :doc:`specification <fpmp_spec>` - one representative count per operation. The
+``sqrt`` rows are the exception: they count the current kernels, which are shorter than the ones
+the specification measured and differ at ``high``. The
 algorithms are the same for both widths, so the counts are too; what differs is the pipe they
 occupy, FP32 for ``fp32mp2`` and FP64 for ``fp64mp2``, and that is the whole of the hardware
 question.
@@ -239,8 +241,8 @@ question.
      - 28
 
    * - ``fma``
+     - 13
      - 16
-     - 19
      - 37
 
    * - ``/`` on ``fp32mp2``
@@ -253,10 +255,15 @@ question.
      - 18, plus 25 integer
      - 28, plus 49 integer
 
-   * - ``sqrt``, one implementation for all levels
-     - —
-     - 18 (``fp32mp2``), 23 plus 25 integer (``fp64mp2``)
-     - —
+   * - ``sqrt`` on ``fp32mp2``
+     - 15
+     - 15
+     - 18
+
+   * - ``sqrt`` on ``fp64mp2``
+     - 16, plus 4 integer
+     - 16, plus 4 integer
+     - 25, plus 29 integer
 
    * - ``double`` → ``fp32mp2``
      - —
@@ -380,11 +387,15 @@ fp32mp2
   - **Prefer the one-limb accumulate.** ``acc += f`` with a ``float`` operand takes a dedicated
     path, 10 instructions against 11 at ``mid`` and 10 against 20 at ``high``, and builds no
     temporary pair.
-  - **Prefer** ``mad`` **to a multiply and an add, and use** ``fma`` **for its rounding, not by
-    habit.** ``mad(a, b, c)`` is a ``low`` multiply followed by an addition at the type's level, 16
-    instructions at ``mid`` against 19 for the two operations written out. ``fma`` is 19 at ``mid``
-    and 37 at ``high``, more than the separate operations at ``high``, so it belongs where the fused
-    rounding of the main term matters.
+  - **Prefer** ``fma`` **or** ``mad`` **to a multiply and an add.** At ``low`` and ``mid`` the two
+    are the same kernel, which adds the exact product of the high limbs to ``z`` without error and
+    rounds the remaining terms once each: 13 instructions at ``low`` and 16 at ``mid``, against 19
+    at ``mid`` for the two operations written out, and it is more accurate than they are. At
+    ``high`` they differ: ``mad`` is a product followed by a ``high`` addition, 28 instructions,
+    and ``fma`` keeps the cross terms exact, at 37, more than the separate operations. No level
+    of either keeps a relative bound when ``x·y`` nearly cancels ``z``: the error is then bounded
+    by a few ``u²`` of ``|x·y| + |z|`` (:ref:`error bounds
+    <libcudacxx-extended-api-fp-fpmp-error-bounds>`).
   - **Hoist divisions.** Division is the most expensive basic operation and the least accurate. A
     loop-invariant divisor is a reciprocal computed once and multiplied, at the price of one extra
     rounding, and where a square root feeds a division, ``rsqrt`` and a multiply replace the pair.
@@ -446,9 +457,11 @@ fp64mp2
   ``ops_count``, the second limb is idle for most of the data, the computation is not using what it
   pays for, and ``double`` would give the same answer faster.
 
-- **Math functions are where the time goes.** The arithmetic, ``sqrt``, ``rsqrt``, ``fma`` and
-  ``mad`` have dedicated double-double implementations; the transcendentals currently not. As
-  :ref:`Math function accuracy <libcudacxx-extended-api-fp-fpmp-math-accuracy>` describes, they
+- **Math functions are where the time goes.** The arithmetic, ``sqrt``, ``rsqrt``, ``fma``,
+  ``mad``, ``fdim``, ``hypot``, ``rhypot`` and the norms have dedicated double-double
+  implementations, and so do the exponentials, logarithms and trigonometric functions that
+  :ref:`Math function accuracy <libcudacxx-extended-api-fp-fpmp-math-accuracy>` lists as
+  double-double. The other transcendentals
   evaluate in a binary128 backend where one is active and in ``double`` where not, and the two cases
   call for opposite handling.
 

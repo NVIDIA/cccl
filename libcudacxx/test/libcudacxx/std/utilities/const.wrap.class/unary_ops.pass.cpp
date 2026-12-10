@@ -176,7 +176,7 @@ inline constexpr bool HasNoexceptDeref = false;
 template <class T>
 inline constexpr bool HasNoexceptDeref<T, true> = noexcept(*cuda::std::declval<T&>());
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 static_assert(HasPlus<cuda::std::constant_wrapper<WithOps{42}>>);
 static_assert(HasMinus<cuda::std::constant_wrapper<WithOps{42}>>);
@@ -192,7 +192,7 @@ static_assert(HasNoexceptNot<cuda::std::constant_wrapper<WithOps{42}>>);
 static_assert(HasNoexceptBitAnd<cuda::std::constant_wrapper<WithOps{42}>>);
 static_assert(HasNoexceptDeref<cuda::std::constant_wrapper<WithOps{42}>>);
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 static_assert(HasNoexceptPlus<cuda::std::constant_wrapper<42>>);
 static_assert(HasNoexceptMinus<cuda::std::constant_wrapper<42>>);
@@ -202,7 +202,7 @@ static_assert(HasNoexceptBitAnd<cuda::std::constant_wrapper<42>>);
 static_assert(!HasDeref<cuda::std::constant_wrapper<42>>);
 static_assert(!HasNoexceptDeref<cuda::std::constant_wrapper<42>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 static_assert(!HasPlus<cuda::std::constant_wrapper<NoOps{}>>);
 static_assert(!HasMinus<cuda::std::constant_wrapper<NoOps{}>>);
@@ -227,7 +227,7 @@ static_assert(!HasNoexceptNot<cuda::std::constant_wrapper<OpsReturnNonStructural
 static_assert(!HasNoexceptBitAnd<cuda::std::constant_wrapper<OpsReturnNonStructural{42}>>);
 static_assert(!HasNoexceptDeref<cuda::std::constant_wrapper<OpsReturnNonStructural{42}>>);
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
@@ -256,7 +256,7 @@ TEST_FUNC constexpr bool test()
     static_assert(result5 == &cw42.value);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // WithOps
@@ -305,7 +305,7 @@ TEST_FUNC constexpr bool test()
     assert(result6.get() == 0);
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

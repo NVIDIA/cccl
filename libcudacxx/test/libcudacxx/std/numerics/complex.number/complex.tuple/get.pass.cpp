@@ -22,6 +22,7 @@
 #include <cuda/std/complex>
 #include <cuda/std/utility>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <typename T>

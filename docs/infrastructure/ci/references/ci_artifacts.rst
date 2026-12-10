@@ -92,8 +92,9 @@ Result record
 
 Apart from build artifacts, every job records its own outcome. At exit it calls
 ``ci/upload_job_result_artifacts.sh "$JOB_ID" $exit_code``, which uploads a ``zz_jobs-<job_id>``
-artifact containing a ``success`` file only when the exit code was zero. The ``ci:`` gate reads
-these records to compute the single pass/fail for the run — see :ref:`infra-ci-overview`.
+artifact containing a ``success`` file only when the exit code was zero. In nightly and weekly
+runs, the results job reads these records to compute the single pass/fail for the run. Pull
+request runs use the GitHub job results — see :ref:`infra-ci-overview`.
 
 The same artifact carries the job's build diagnostics when they exist. The sccache statistics
 (``<job_id>/sccache_stats.json``) sit next to the ``success`` file, because the run summary reads

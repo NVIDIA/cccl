@@ -354,7 +354,7 @@ _CCCL_HOST_API inline void __verify_device_supports_export_handle_type(
     const ::cuda::__relaxed_capture_scope __relaxed{};
     if (::cuda::memory_pool_attributes::release_threshold(__pool) == 0)
     {
-      ::cuda::memory_pool_attributes::release_threshold.set(__pool, ::cuda::std::numeric_limits<size_t>::max());
+      ::cuda::memory_pool_attributes::release_threshold.set(__pool, (::cuda::std::numeric_limits<size_t>::max)());
     }
   }
   return __pool;
@@ -401,7 +401,7 @@ __mempool_set_access(::CUmemoryPool __pool, ::cuda::std::span<const device_ref> 
 struct memory_pool_properties
 {
   size_t initial_pool_size                             = 0;
-  size_t release_threshold                             = ::cuda::std::numeric_limits<size_t>::max();
+  size_t release_threshold                             = (::cuda::std::numeric_limits<size_t>::max)();
   ::cudaMemAllocationHandleType allocation_handle_type = ::cudaMemAllocationHandleType::cudaMemHandleTypeNone;
   size_t max_pool_size                                 = 0;
 };

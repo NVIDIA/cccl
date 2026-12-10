@@ -32,7 +32,7 @@ constexpr bool canDecrement<Iter, cuda::std::void_t<decltype(--cuda::std::declva
 
 struct NonBidi : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr NonBidi(int (&b)[N])
       : IntBufferView(b)

@@ -431,11 +431,11 @@ public:
   }
 #  endif // _CCCL_DOXYGEN_INVOKED
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
   template <class _NewLevel, class _Unit, class... _LevelDescs2>
   friend
     _CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs2...>& hierarchy, _NewLevel __lnew);
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 };
 
 _CCCL_TEMPLATE(class... _LevelDescs)
@@ -464,7 +464,7 @@ _CCCL_REQUIRES(
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES hierarchy(const _BottomUnit&, const ::cuda::std::tuple<_LevelDescs...>&)
   -> hierarchy<_BottomUnit, _LevelDescs...>;
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 
 // TODO consider having LUnit optional argument for template argument deduction
 /**
@@ -541,7 +541,7 @@ _CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs.
       ::cuda::std::tuple_cat(__hierarchy.__descs_, ::cuda::std::make_tuple(__new_level)));
   }
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_CUDA
 
