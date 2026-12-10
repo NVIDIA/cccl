@@ -38,15 +38,18 @@ constexpr int kBins = %BINS%;
 static_assert(kBins % kBlockThreads == 0,
               "histogram bins must be divisible by block threads");
 constexpr int kBinsPerThread = kBins / kBlockThreads;
+// CUB indexes the counter array with the sample byte. Count its full
+// domain, then return only the bins requested by the caller.
+constexpr int kSampleBins = 256;
 
 using SampleT = unsigned char;
 using CounterT = int;
 using BlockHistogramT =
-    cub::BlockHistogram<SampleT, kBlockThreads, kItemsPerThread, kBins,
+    cub::BlockHistogram<SampleT, kBlockThreads, kItemsPerThread, kSampleBins,
                         cub::BLOCK_HISTO_ATOMIC>;
 struct ScratchStorage {
     typename BlockHistogramT::TempStorage temp_storage;
-    CounterT smem_hist[kBins];
+    CounterT smem_hist[kSampleBins];
 };
 static_assert(sizeof(ScratchStorage) <= %ADVERTISED_SCRATCH_BYTES%,
               "[LP-SCRATCH-001] advertised BlockHistogram scratch is too small");

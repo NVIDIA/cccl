@@ -309,15 +309,18 @@ def histogram(samples: Sequence[int], *, bins: int = 256) -> list[int]:
     result has ``bins`` positions whatever the length of the tile, and a bin
     that no sample names holds zero. Every position of the tile is a sample,
     the zeros of a padded load included. A sample of ``bins`` or more has no
-    bin and makes the primitive's behavior undefined, so the model refuses it.
+    corresponding count in the result.
     """
     if bins not in HISTOGRAM_BINS:
         raise ValueError(f"a histogram takes {HISTOGRAM_BINS} bins, not {bins}")
     counts = [0] * bins
     for sample in samples:
-        if not 0 <= sample < bins:
-            raise ValueError(f"sample {sample} is outside {bins} bins")
-        counts[sample] += 1
+        if not 0 <= sample < 256:
+            raise ValueError(
+                f"sample {sample} is outside the unsigned byte range"
+            )
+        if sample < bins:
+            counts[sample] += 1
     return counts
 
 

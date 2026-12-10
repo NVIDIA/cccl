@@ -37,6 +37,7 @@ def test_cuda_coop_tile_histogram_parametric_matrix(
         device="cuda",
         dtype=torch.uint8,
     )
+    input_2d[:, -1] = 255
     input_data = input_2d.flatten()
     output_data = torch.zeros(
         batch_size * bins, device="cuda", dtype=torch.int32
@@ -62,9 +63,9 @@ def test_cuda_coop_tile_histogram_parametric_matrix(
 
     expected = torch.stack(
         [
-            torch.bincount(input_2d[batch].to(torch.int64), minlength=bins).to(
-                torch.int32
-            )
+            torch.bincount(input_2d[batch].to(torch.int64), minlength=256)[
+                :bins
+            ].to(torch.int32)
             for batch in range(batch_size)
         ],
         dim=0,
@@ -86,6 +87,7 @@ def test_cuda_coop_tile_histogram_256(monkeypatch):
         dtype=torch.uint8,
     ).repeat(batch_size, 1)
     input_2d %= 17
+    input_2d[:, -1] = 255
     input_data = input_2d.flatten()
     output_data = torch.zeros(
         batch_size * bins, device="cuda", dtype=torch.int32

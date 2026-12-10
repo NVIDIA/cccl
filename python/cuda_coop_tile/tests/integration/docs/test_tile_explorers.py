@@ -1191,10 +1191,10 @@ def test_reference_histogram_matches_hand_computed_values() -> None:
         3,
         *[0] * 26,
     ]
-    # A sample without a bin makes the call undefined, so the model refuses.
-    for sample, bins in ((32, 32), (64, 64), (128, 128), (255, 32), (-1, 32)):
-        with pytest.raises(ValueError, match="outside"):
-            histogram([0, sample], bins=bins)
+    for sample, bins in ((32, 32), (64, 64), (128, 128), (255, 32)):
+        assert histogram([0, sample], bins=bins) == [1, *[0] * (bins - 1)]
+    with pytest.raises(ValueError, match="outside"):
+        histogram([-1], bins=32)
     for bins in (0, 16, 96, 512):
         with pytest.raises(ValueError, match="bins"):
             histogram([0], bins=bins)
@@ -1335,8 +1335,7 @@ def test_histogram_explorer_draws_what_the_model_counts() -> None:
             no_bin = pattern == "largest" and bins < 256
             for words, shown in (
                 ("needs a worker hint", bins < 128),
-                (f"must be less than {bins}.", no_bin),
-                ("undefined", no_bin),
+                (f"Only samples below {bins}", no_bin),
                 ("With 256 bins", pattern == "largest" and bins == 256),
                 ("every position of the tile", pattern == "padding"),
             ):
