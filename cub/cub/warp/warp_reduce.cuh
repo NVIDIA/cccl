@@ -192,7 +192,11 @@ class WarpReduce
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= detail::warp_threads,
                 "LogicalWarpThreads must be in the range [1, 32]");
 
-  using warp_reduce_t _CCCL_NODEBUG = detail::WarpReduceShfl<T, LogicalWarpThreads>;
+  using warp_reduce_t _CCCL_NODEBUG          = detail::WarpReduceShfl<T, LogicalWarpThreads>;
+  using all_lanes_valid__t _CCCL_NODEBUG     = ::cuda::std::true_type;
+  using partial_lanes_valid__t _CCCL_NODEBUG = ::cuda::std::false_type;
+  using head_segmented__t _CCCL_NODEBUG      = ::cuda::std::true_type;
+  using tail_segmented__t _CCCL_NODEBUG      = ::cuda::std::false_type;
 
 public:
   /// \smemstorage{WarpReduce}
@@ -251,7 +255,7 @@ public:
   //!
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input)
   {
-    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::std::plus<>{}, ::cuda::std::true_type{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::std::plus<>{}, all_lanes_valid__t{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
@@ -263,7 +267,7 @@ public:
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input)
   {
-    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::maximum<>{}, ::cuda::std::true_type{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::maximum<>{}, all_lanes_valid__t{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
@@ -275,7 +279,7 @@ public:
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input)
   {
-    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::minimum<>{}, ::cuda::std::true_type{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, ::cuda::minimum<>{}, all_lanes_valid__t{});
   }
 
   _CCCL_TEMPLATE(typename InputType)
@@ -337,17 +341,17 @@ public:
   //!   (may be less than ``LogicalWarpThreads``)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input, int valid_items)
   {
-    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::std::plus<>{}, ::cuda::std::false_type{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::std::plus<>{}, partial_lanes_valid__t{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(T input, int valid_items)
   {
-    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::maximum<>{}, ::cuda::std::false_type{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::maximum<>{}, partial_lanes_valid__t{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(T input, int valid_items)
   {
-    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::minimum<>{}, ::cuda::std::false_type{});
+    return warp_reduce_t{}.Reduce(input, valid_items, ::cuda::minimum<>{}, partial_lanes_valid__t{});
   }
 
   //! @rst
@@ -405,7 +409,7 @@ public:
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T HeadSegmentedSum(T input, FlagT head_flag)
   {
-    return warp_reduce_t{}.SegmentedReduce(input, head_flag, ::cuda::std::plus<>{}, ::cuda::std::true_type{});
+    return warp_reduce_t{}.SegmentedReduce(input, head_flag, ::cuda::std::plus<>{}, head_segmented__t{});
   }
 
   //! @rst
@@ -462,7 +466,7 @@ public:
   template <typename FlagT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T TailSegmentedSum(T input, FlagT tail_flag)
   {
-    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, ::cuda::std::plus<>{}, ::cuda::std::false_type{});
+    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, ::cuda::std::plus<>{}, tail_segmented__t{});
   }
 
   //! @}
@@ -527,7 +531,7 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
   {
-    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, reduction_op, ::cuda::std::true_type{});
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, reduction_op, all_lanes_valid__t{});
   }
 
   _CCCL_TEMPLATE(typename InputType, typename ReductionOp)
@@ -535,7 +539,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(const InputType& input, ReductionOp reduction_op)
   {
     auto thread_reduction = _CUB::ThreadReduce(input, reduction_op);
-    return warp_reduce_t{}.Reduce(thread_reduction, LogicalWarpThreads, reduction_op, ::cuda::std::true_type{});
+    return warp_reduce_t{}.Reduce(thread_reduction, LogicalWarpThreads, reduction_op, all_lanes_valid__t{});
   }
   //! @rst
   //! Computes a partially-full warp-wide reduction in the calling warp using the specified binary
@@ -602,7 +606,7 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op, int valid_items)
   {
-    return warp_reduce_t{}.Reduce(input, valid_items, reduction_op, ::cuda::std::false_type{});
+    return warp_reduce_t{}.Reduce(input, valid_items, reduction_op, partial_lanes_valid__t{});
   }
 
   //! @rst
@@ -668,7 +672,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   HeadSegmentedReduce(T input, FlagT head_flag, ReductionOp reduction_op)
   {
-    return warp_reduce_t{}.SegmentedReduce(input, head_flag, reduction_op, ::cuda::std::true_type{});
+    return warp_reduce_t{}.SegmentedReduce(input, head_flag, reduction_op, head_segmented__t{});
   }
 
   //! @rst
@@ -734,7 +738,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   TailSegmentedReduce(T input, FlagT tail_flag, ReductionOp reduction_op)
   {
-    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, reduction_op, ::cuda::std::false_type{});
+    return warp_reduce_t{}.SegmentedReduce(input, tail_flag, reduction_op, tail_segmented__t{});
   }
 
   //! @}
