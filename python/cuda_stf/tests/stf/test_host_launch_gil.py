@@ -38,7 +38,7 @@ _NUM_CALLBACKS = 5
 _TIMEOUT_S = 120
 
 
-def _host_launch_worker(context_type):
+def _host_launch_worker(context_type, follow_up):
     """Child-process body: many live contexts, each with queued callbacks."""
     import faulthandler  # noqa: PLC0415
 
@@ -57,6 +57,9 @@ def _host_launch_worker(context_type):
             # The callback of this host_launch is likely still waiting for the
             # GIL when the next call enters CUDA.
             ctx.host_launch(lX.read(), fn=record, args=[i, results])
+            if follow_up == "task":
+                with ctx.task(lX.read()):
+                    pass
         live.append((ctx, lX, results))
 
     for ctx, lX, results in live:
@@ -64,11 +67,12 @@ def _host_launch_worker(context_type):
         assert results == {i: 32.0 for i in range(_NUM_CALLBACKS)}
 
 
+@pytest.mark.parametrize("follow_up", ["host_launch", "task"])
 @pytest.mark.parametrize("context_type", ["context", "stackable_context"])
-def test_host_launch_does_not_deadlock_on_the_gil(context_type):
-    """A host_launch that follows another must not hold the GIL inside CUDA."""
+def test_host_launch_does_not_deadlock_on_the_gil(context_type, follow_up):
+    """Calls that follow a host_launch must not hold the GIL inside CUDA."""
     proc = mp.get_context("spawn").Process(
-        target=_host_launch_worker, args=(context_type,)
+        target=_host_launch_worker, args=(context_type, follow_up)
     )
     proc.start()
     proc.join(timeout=_TIMEOUT_S)
@@ -76,7 +80,7 @@ def test_host_launch_does_not_deadlock_on_the_gil(context_type):
         proc.kill()
         proc.join()
         pytest.fail(
-            f"{context_type}: host_launch did not return within "
+            f"{context_type}: a call after host_launch did not return within "
             f"{_TIMEOUT_S} s (deadlock between the GIL and a CUDA call that "
             "waits for the host_launch callback)"
         )
