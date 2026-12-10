@@ -52,6 +52,7 @@
 #endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+_CCCL_BEGIN_NAMESPACE_ABI_VER4_BUMP
 
 //! @class philox_engine
 //! @brief A philox_engine random number engine produces unsigned integer
@@ -599,6 +600,7 @@ using philox4x32 = philox_engine<uint_fast32_t, 32, 4, 10, 0xCD9E8D57, 0x9E3779B
 using philox4x64 =
   philox_engine<uint_fast64_t, 64, 4, 10, 0xCA5A826395121157, 0x9E3779B97F4A7C15, 0xD2E7470EE14C6C93, 0xBB67AE8584CAA73B>;
 
+_CCCL_END_NAMESPACE_ABI_VER4_BUMP
 _CCCL_END_NAMESPACE_CUDA_STD
 
 #ifdef _LIBCUDACXX_POP_MACRO_max
