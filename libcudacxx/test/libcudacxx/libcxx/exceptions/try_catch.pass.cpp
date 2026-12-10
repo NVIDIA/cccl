@@ -40,11 +40,11 @@ struct HostException
 {
   int value;
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   HostException()
       : value(exception_value())
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 };
 
 TEST_FUNC void test()

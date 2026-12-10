@@ -50,9 +50,9 @@ An item marked "none" has no batch, and its value is undefined.
 
 # Implementation notes.
 #
-# Adapt readable or register payloads for batched warp reduction. Input
+# Adapt ThreadData or register payloads for batched warp reduction. Input
 # slot i in every lane belongs to batch i. Check the group, normalize the
-# built-in operator and output layout, and copy the input. Then require the
+# built-in operator and output layout, and adapt the input. Then require the
 # enclosing block to hold only complete 32-thread warps and pass the call to
 # the CUB lowering. Batch totals are spread across lanes, and some lanes may
 # get none.
@@ -66,28 +66,24 @@ from typing import Literal, TypeVar
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     ReduceOperator,
     WarpGroup,
 )
 
 from ._compiler._launch import current_kernel_launch_facts
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
+from ._typing import _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
 
 def reduce_batched(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    value: ThreadData[_ItemT] | _RegisterPayload,
     /,
     *,
     binary_op: ReduceOperator
@@ -180,9 +176,7 @@ def reduce_batched(
     from ._operators import normalize_operator
 
     op = normalize_operator(binary_op, primitive="reduce_batched")
-    value = _snapshot_readable_payload(
-        value, name="value", primitive="reduce_batched"
-    )
+    value = _as_payload(value, primitive="reduce_batched", name="value")
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
         group, feature="reduce_batched", exact_block_dim=launch.exact_block_dim

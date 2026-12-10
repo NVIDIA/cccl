@@ -31,15 +31,15 @@ struct BufferView : cuda::std::ranges::view_base
 };
 using IntBufferView = BufferView<int>;
 
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
 #  define DELEGATE_INTBUFFERVIEW(Derived, Base) \
     template <cuda::std::size_t N>              \
     TEST_FUNC constexpr Derived(int (&b)[N])    \
         : Base(b)                               \
     {}
-#else // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+#else // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
 #  define DELEGATE_INTBUFFERVIEW(Derived, Base) using Base::Base;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <bool Simple>
 struct Common : IntBufferView

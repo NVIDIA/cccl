@@ -96,7 +96,7 @@ __internal_fpmp2_pow_log(float __x_hi, float __x_lo, float* __l0, float* __l1, f
     __k_adj = -24;
   }
   // x_hi = z_hi 2^__ke, and r = r0 + rho_hi + rho_lo = z/c - 1, exactly
-  __fpmp2_log_table_entry __t;
+  __fpmp2_log_table_entry<float> __t;
   float __z_hi, __r0, __rho_hi, __rho_lo;
   const int __ke = ::cuda::__internal_fpmp2_log_bucket(__x_hi, &__z_hi, &__t);
   ::cuda::__internal_fpmp2_log_residual(__z_hi, __x_lo, __ke, __t, &__r0, &__rho_hi, &__rho_lo);
@@ -180,10 +180,10 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_pow_exp(
   // k = round(p0 / (ln2/128)); phi = f - k ln2/128 as a pair, with ln2/128 = c0 + c1 + c2.
   // k c0 and p0 - k c0 are exact.
   float __kf;
-  const int __k   = ::cuda::__internal_fpmp2_round_product(__p0, __fpmp2_inv_ln2_128, &__kf);
-  const float __d = ::cuda::__fpmp_fma_rn(-__kf, __fpmp2_ln2_128_0, __p0);
+  const int __k   = ::cuda::__internal_fpmp2_round_product(__p0, __fpmp2_explog_consts<float>::__inv_ln2_128, &__kf);
+  const float __d = ::cuda::__fpmp_fma_rn(-__kf, __fpmp2_explog_consts<float>::__ln2_128_0, __p0);
   float __kc1_lo;
-  const float __kc1_hi = ::cuda::__fpmp_two_mult_fma(__kf, __fpmp2_ln2_128_1, &__kc1_lo);
+  const float __kc1_hi = ::cuda::__fpmp_two_mult_fma(__kf, __fpmp2_explog_consts<float>::__ln2_128_1, &__kc1_lo);
   float __v1, __v2, __v3, __v4;
   const float __u  = ::cuda::__fpmp_two_sum(__d, -__kc1_hi, &__v1);
   float __w        = ::cuda::__fpmp_two_sum(__p1, __q0, &__v2);
@@ -192,7 +192,7 @@ _CCCL_FPMP_CORE_API void __internal_fpmp2_pow_exp(
   const float __pl = ::cuda::__fpmp_add_rn(
     ::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__v1, __v2), ::cuda::__fpmp_add_rn(__v3, __v4)),
     ::cuda::__fpmp_sub_rn(::cuda::__fpmp_add_rn(::cuda::__fpmp_add_rn(__q1, __r1), __s),
-                          ::cuda::__fpmp_fma_rn(__kf, __fpmp2_ln2_128_2, __kc1_lo)));
+                          ::cuda::__fpmp_fma_rn(__kf, __fpmp2_explog_consts<float>::__ln2_128_2, __kc1_lo)));
   float __phi_lo;
   const float __phi_hi = ::cuda::__fpmp_fast_two_sum(__ph, __pl, &__phi_lo);
 

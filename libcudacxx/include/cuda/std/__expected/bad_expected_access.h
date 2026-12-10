@@ -27,7 +27,11 @@
 
 #if _CCCL_HAS_EXCEPTIONS()
 #  if __cpp_lib_expected >= 202202L
-#    include <expected>
+#    if _CCCL_HOST_STD_LIB(LIBCXX) && __has_include(<__expected/bad_expected_access.h>)
+#      include <__expected/bad_expected_access.h> // for ::std::bad_expected_access
+#    else // ^^^ _CCCL_HOST_STD_LIB(LIBCXX) ^^^ / vvv other host standard library vvv
+#      include <expected>
+#    endif // ^^^ other host standard library ^^^
 #  else // ^^^ __cpp_lib_expected >= 202202L ^^^ / vvv __cpp_lib_expected < 202202L vvv
 #    include <cuda/std/__host_stdlib/exception>
 #  endif // ^^^ __cpp_lib_expected < 202202L ^^^

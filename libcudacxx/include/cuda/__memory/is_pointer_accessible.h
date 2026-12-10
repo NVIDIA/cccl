@@ -37,7 +37,7 @@ _CCCL_DIAG_SUPPRESS_CLANG("-Wmissing-braces")
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  define _CCCL_THROW_OR_RETURN(_STATUS, _MSG)                                               \
     if ((_STATUS) != ::cudaSuccess)                                                          \
@@ -250,7 +250,7 @@ _CCCL_HOST_API inline bool __is_device_accessible_nothrow(const void*, device_re
 
 #  undef _CCCL_THROW_OR_RETURN
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_CUDA
 

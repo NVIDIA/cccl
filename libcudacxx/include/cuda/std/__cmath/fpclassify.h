@@ -99,7 +99,7 @@ template <class _Tp>
   // comparison based classification keeps this path constexpr for types whose storage would need bit_cast
   if constexpr (is_floating_point_v<_Tp> || __is_ext_compiler_fp_v<_Tp>)
   {
-    if (__x > -numeric_limits<_Tp>::min() && __x < numeric_limits<_Tp>::min())
+    if (__x > -(numeric_limits<_Tp>::min)() && __x < (numeric_limits<_Tp>::min)())
     {
       return (__x == _Tp{}) ? FP_ZERO : FP_SUBNORMAL;
     }

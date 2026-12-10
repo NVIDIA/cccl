@@ -24,9 +24,9 @@
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__complex/complex.h>
-#include <cuda/std/__complex/nvbf16.h>
-#include <cuda/std/__complex/nvfp16.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/mask.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
@@ -55,8 +55,9 @@ template <class _Tp>
 
 // sqrt
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> sqrt(const complex<_Tp>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> sqrt(const complex<_Tp>& __x) noexcept
 {
   using __uint_t = __fp_storage_of_t<_Tp>;
 
@@ -199,20 +200,13 @@ template <class _Tp>
 }
 
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> sqrt(const complex<__half>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> sqrt(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::sqrt(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::sqrt(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> sqrt(const complex<__nv_bfloat16>& __x) noexcept
-{
-  return complex<__nv_bfloat16>{::cuda::std::sqrt(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

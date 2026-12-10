@@ -609,7 +609,7 @@ __uninitialized_allocator_copy(_Alloc& __alloc, _Iter1 __first1, _Sent1 __last1,
 {
   auto __unwrapped_range = ::cuda::std::__unwrap_range(__first1, __last1);
   auto __result          = ::cuda::std::__uninitialized_allocator_copy_impl(
-    __alloc, __unwrapped_range.first, __unwrapped_range.second, ::cuda::std::__unwrap_iter(__first2));
+    __alloc, __unwrapped_range.in1, __unwrapped_range.in2, ::cuda::std::__unwrap_iter(__first2));
   return ::cuda::std::__rewrap_iter(__first2, __result);
 }
 

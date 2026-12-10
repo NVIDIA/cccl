@@ -132,7 +132,7 @@ Examples
       case group_C:
         print_info(work_group, "group_C");
         work_group.sync();
-        work_group.sync_aligned();
+        work_group.sync(cudax::coop::aligned);
         break;
     }
   }

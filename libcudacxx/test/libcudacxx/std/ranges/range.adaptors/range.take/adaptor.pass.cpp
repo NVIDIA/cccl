@@ -169,9 +169,9 @@ TEST_FUNC constexpr bool test()
       static_assert(!CanBePiped<int (&&)[10], decltype(cuda::std::views::take(3))>);
       static_assert(!CanBePiped<NotAView, decltype(cuda::std::views::take(3))>);
 
-#if !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC) // ICE
+#if !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC) // ICE
       static_assert(!CanBePiped<SomeView&, decltype(cuda::std::views::take(/*n=*/NotAView{}))>);
-#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
     }
   }
 
