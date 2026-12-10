@@ -93,6 +93,32 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   const auto __local_ranks = ::cuda::std::ranges::size(__comms);
   const _IndexT __ranks    = static_cast<_IndexT>(::cuda::std::ranges::begin(__comms)->size());
 
+  if (__ranks == 1)
+  {
+    for (auto&& [__env, __input, __sz, __output] : ::cuda::std::ranges::views::zip(__envs, __inputs, __sizes, __outputs))
+    {
+      if constexpr (::cuda::std::is_signed_v<::cuda::std::remove_cvref_t<decltype(__sz)>>)
+      {
+        _CCCL_VERIFY(__sz >= 0, "Shuffle sizes must be nonnegative");
+      }
+
+      const auto __local_n = static_cast<_IndexT>(__sz);
+
+      if (__local_n > 0)
+      {
+        const auto __stream = ::cuda::get_stream(__env);
+        const ::cuda::__ensure_current_context __ctx{__stream};
+        auto&& __resource = __resource_from_env(__env, __stream.__logical_device());
+        _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
+        ::thrust::ranlux48 __local_rng{__seed};
+
+        ::thrust::shuffle_copy(
+          ::thrust::cuda::par_nosync(__alloc).on(__stream.get()), __input, __input + __local_n, __output, __local_rng);
+      }
+    }
+    return;
+  }
+
   struct _RankState
   {
     _BufferFor<_Resource, _IndexT> __sizes_buf;
