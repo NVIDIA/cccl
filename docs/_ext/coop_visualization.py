@@ -21,6 +21,7 @@ _EXPLORERS = {
     "merge-sort": "coop-merge-sort.js",
     "radix": "coop-radix.js",
     "topk": "coop-topk.js",
+    "warp-topk": "coop-warp-topk.js",
     "adjacent-difference": "coop-neighbors.js",
     "discontinuity": "coop-neighbors.js",
     "histogram": "coop-histogram.js",
@@ -151,8 +152,8 @@ def setup(app):
     app.connect("autodoc-process-docstring", add_api_visualization_link)
     app.connect("html-page-context", add_visualization_assets)
     return {
-        "version": "10",
-        "env_version": 9,
+        "version": "11",
+        "env_version": 10,
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }
