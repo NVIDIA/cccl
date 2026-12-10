@@ -14,10 +14,6 @@ sampling of all permutations or repeatable ordering for a fixed seed.
 Construction uses atomic reservations whose ordering can vary between executions.
 Its output is not specified to match ``thrust::shuffle``.
 
-For a nonempty permutation of ``N`` elements across all ranks, the implementation
-uses ``2 * N`` fine hash buckets, capped at the largest 32-bit unsigned value.
-The coarse bins used for planning communication are unchanged.
-
 Calling convention
 ------------------
 
@@ -45,15 +41,15 @@ calls concurrently when owning several ranks; serial calls can deadlock.
 and other output ranges. ``shuffle`` stages inputs before writing results, so
 in-place operation is safe. Local input sizes may differ or be zero. Values must
 be trivially copyable; payload values need not be sortable or hashable. Random
-keys are derived from global occurrence indices rather than payload values, so
-equal payloads do not share a routing key merely because they compare equal.
+destinations are derived from global occurrence indices rather than payload values,
+so equal payloads do not share a routing key merely because they compare equal.
 
 The environment provides the stream and optional memory resource. The operation
 performs intermediate host metadata synchronizations and leaves final writes
 ordered on the supplied streams. Synchronize those streams before host access.
 
-The communicator must provide grouped all-gather, sum all-reduce, fixed all-to-all
-and variable all-to-all. MGMN's NCCL fixed all-to-all requires NCCL 2.28 or newer.
+The communicator must provide grouped all-gather, fixed all-to-all and variable
+all-to-all. MGMN's NCCL fixed all-to-all requires NCCL 2.28 or newer.
 No communicator initialization or destruction happens inside the algorithm.
 
 Permutation generation
@@ -76,9 +72,10 @@ Concurrent single-communicator calls must use separate generator objects.
 Implementation
 --------------
 
-The implementation adapts the HashGraph algorithm for dense static hash table
-construction to generate permutations.
-The adapted kernels retain the original HashGraph Apache-2.0 notice.
-The eight-byte XXH32 specialization retains its original NVIDIA and xxHash BSD
-notices. New MGMN coordination and API files use CCCL's
-Apache-2.0 WITH LLVM-exception license.
+All ranks construct an identical global ``cuda::random_bijection`` over ``[0, N)``
+from the shared seed to assign each global occurrence index to a destination rank
+preserving exact per-rank counts. Each rank histograms and packs its raw payload
+values by destination rank, exchanges them in a single ``all_to_all_v`` without
+destination metadata on the wire, and applies a rank-local ``thrust::shuffle_copy``
+seeded per rank via ``cuda::std::philox4x64``. Single-rank calls dispatch directly
+to ``thrust::shuffle`` or ``thrust::shuffle_copy``.

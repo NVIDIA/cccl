@@ -90,7 +90,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
                 "Shuffle sizes must be integers");
 
   const auto __local_ranks = ::cuda::std::ranges::size(__comms);
-  const _IndexT __ranks    = static_cast<_IndexT>(::cuda::std::ranges::begin(__comms)->size());
+  const _IndexT __ranks    = static_cast<_IndexT>((*::cuda::std::ranges::begin(__comms)).size());
 
   if (__ranks == 1)
   {
@@ -111,8 +111,23 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
         _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
         ::cuda::std::philox4x64 __local_rng{__seed};
 
-        ::thrust::shuffle_copy(
-          ::thrust::cuda::par_nosync(__alloc).on(__stream.get()), __input, __input + __local_n, __output, __local_rng);
+        const auto __policy = ::thrust::cuda::par_nosync(__alloc).on(__stream.get());
+
+        if constexpr (::cuda::std::is_same_v<_InputIt, ::cuda::std::remove_cvref_t<decltype(__output)>>)
+        {
+          if (__input == __output)
+          {
+            ::thrust::shuffle(__policy, __output, __output + __local_n, __local_rng);
+          }
+          else
+          {
+            ::thrust::shuffle_copy(__policy, __input, __input + __local_n, __output, __local_rng);
+          }
+        }
+        else
+        {
+          ::thrust::shuffle_copy(__policy, __input, __input + __local_n, __output, __local_rng);
+        }
       }
     }
     return;
@@ -175,7 +190,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   }
 
   {
-    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
@@ -276,7 +291,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   // 3. Exchange send_counts via Alltoall so each rank knows recv_counts.
   {
-    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
@@ -381,7 +396,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   // 6. Single Alltoallv of raw values (no destination metadata on the wire).
   {
-    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
+    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
