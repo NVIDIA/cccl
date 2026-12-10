@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -23,6 +23,7 @@
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_sort.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_sort_lrb.cuh>
@@ -30,11 +31,13 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/cstdint>

@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 2244" role="img" aria-labelledby="cutlass-phases-classes-mobile-title cutlass-phases-classes-mobile-desc">
   <title id="cutlass-phases-classes-mobile-title">Compiler phases: Python classes (mobile)</title>
-  <desc id="cutlass-phases-classes-mobile-desc">Vertical layout of Python classes, data records, and functions across all seven CUTLASS compilation phases.</desc>
+  <desc id="cutlass-phases-classes-mobile-desc">Vertical layout of Python classes, data records, and functions across all seven CUTLASS compilation phases. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
   <rect width="360" height="2244" rx="12" fill="#f7f9fc"/>
   <g font-family="sans-serif">
     <g data-node="1. Trace the kernel">
@@ -121,10 +121,10 @@
       <text x="31.0" y="1532.5" font-size="11.5px" font-weight="normal" fill="#33475b">Replace provider func.func / func.call</text>
       <text x="31.0" y="1548.0" font-size="11.5px" font-weight="normal" fill="#33475b">with convergent llvm.call.</text>
       <rect x="22.0" y="1570.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
-      <text x="31.0" y="1585.5" font-size="10.5px" font-weight="bold" fill="#526577">Link attribute attachment</text>
-      <text x="31.0" y="1600.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">append_link_library_attr()</text>
-      <text x="31.0" y="1616.0" font-size="11.5px" font-weight="normal" fill="#33475b">Attach bundle and DeviceOperator LTO-IR</text>
-      <text x="31.0" y="1631.5" font-size="11.5px" font-weight="normal" fill="#33475b">paths to gpu.module.</text>
+      <text x="31.0" y="1585.5" font-size="10.5px" font-weight="bold" fill="#526577">Provider link inputs</text>
+      <text x="31.0" y="1600.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_attach_link_inputs()</text>
+      <text x="31.0" y="1616.0" font-size="11.5px" font-weight="normal" fill="#33475b">Record bundle and DeviceOperator LTO-IR</text>
+      <text x="31.0" y="1631.5" font-size="11.5px" font-weight="normal" fill="#33475b">paths before CuTe hashes the module.</text>
     </g>
     <line x1="180.0" y1="1657.5" x2="180.0" y2="1672.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="175.5,1672.0 184.5,1672.0 180.0,1679.0" fill="#44556b"/>
@@ -139,7 +139,7 @@
       <text x="31.0" y="1769.5" font-size="11.5px" font-weight="normal" fill="#33475b">Hash finalized module after hook and run</text>
       <text x="31.0" y="1785.0" font-size="11.5px" font-weight="normal" fill="#33475b">CuTe MLIR lowering.</text>
       <rect x="22.0" y="1807.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
-      <text x="31.0" y="1822.5" font-size="10.5px" font-weight="bold" fill="#526577">Link option merge</text>
+      <text x="31.0" y="1822.5" font-size="10.5px" font-weight="bold" fill="#526577">Linux link option merge</text>
       <text x="31.0" y="1837.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">_merge_gpu_link_libraries()</text>
       <text x="31.0" y="1853.0" font-size="11.5px" font-weight="normal" fill="#33475b">Copy gpu.module link-libraries paths into</text>
       <text x="31.0" y="1868.5" font-size="11.5px" font-weight="normal" fill="#33475b">LinkLibraries option.</text>
@@ -151,8 +151,8 @@
       <rect x="22.0" y="1974.0" width="318.0" height="76.5" rx="5" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
       <text x="31.0" y="1989.5" font-size="10.5px" font-weight="bold" fill="#526577">Whole-program device link</text>
       <text x="31.0" y="2004.5" font-family="monospace" font-size="11.5px" font-weight="bold" fill="#172b3a">nvJitLink</text>
-      <text x="31.0" y="2020.0" font-size="11.5px" font-weight="normal" fill="#33475b">Link kernel + provider LTO-IR into cubin</text>
-      <text x="31.0" y="2035.5" font-size="11.5px" font-weight="normal" fill="#33475b">and inline CUB wrappers.</text>
+      <text x="31.0" y="2020.0" font-size="11.5px" font-weight="normal" fill="#33475b">On Windows, lower_and_link() runs the link</text>
+      <text x="31.0" y="2035.5" font-size="11.5px" font-weight="normal" fill="#33475b">and embeds the cubin in cuda.binary.</text>
     </g>
     <line x1="180.0" y1="2061.5" x2="180.0" y2="2076.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="175.5,2076.0 184.5,2076.0 180.0,2083.0" fill="#44556b"/>

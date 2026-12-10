@@ -76,37 +76,25 @@ concept __difference =
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__member_size_,
-                       requires(_Tp&& __t)(requires(__size_enabled<_Tp>),
-                                           requires(__workaround_52970<_Tp>),
-                                           requires(__integer_like<decltype(_LIBCUDACXX_AUTO_CAST(__t.size()))>)));
+_CCCL_CONCEPT __member_size = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__size_enabled<_Tp>),
+  requires(__workaround_52970<_Tp>),
+  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(__t.size()));
 
 template <class _Tp>
-_CCCL_CONCEPT __member_size = _CCCL_FRAGMENT(__member_size_, _Tp);
+_CCCL_CONCEPT __unqualified_size = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__size_enabled<_Tp>),
+  requires(!__member_size<_Tp>),
+  requires(__class_or_enum<remove_cvref_t<_Tp>>),
+  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(size(__t)));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __unqualified_size_,
-  requires(_Tp&& __t)(requires(__size_enabled<_Tp>),
-                      requires(!__member_size<_Tp>),
-                      requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      requires(__integer_like<decltype(_LIBCUDACXX_AUTO_CAST(size(__t)))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_size = _CCCL_FRAGMENT(__unqualified_size_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __difference_,
-  requires(_Tp&& __t)(
-    requires(!__member_size<_Tp>),
-    requires(!__unqualified_size<_Tp>),
-    requires(__class_or_enum<remove_cvref_t<_Tp>>),
-    requires(forward_iterator<decltype(::cuda::std::ranges::begin(__t))>),
-    requires(sized_sentinel_for<decltype(::cuda::std::ranges::end(__t)), decltype(::cuda::std::ranges::begin(__t))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __difference = _CCCL_FRAGMENT(__difference_, _Tp);
+_CCCL_CONCEPT __difference = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_size<_Tp>),
+  requires(!__unqualified_size<_Tp>),
+  requires(__class_or_enum<remove_cvref_t<_Tp>>),
+  _Satisfies(forward_iterator)::cuda::std::ranges::begin(__t),
+  _Satisfies(sized_sentinel_for, iterator_t<_Tp>)::cuda::std::ranges::end(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn
@@ -172,11 +160,8 @@ template <class _Tp>
 concept __can_ssize = requires(_Tp&& __t) { ::cuda::std::ranges::size(__t); };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __can_ssize_, requires(_Tp&& __t)(requires(!is_unbounded_array_v<_Tp>), ((void) ::cuda::std::ranges::size(__t))));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_ssize = _CCCL_FRAGMENT(__can_ssize_, _Tp);
+_CCCL_CONCEPT __can_ssize =
+  _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(requires(!is_unbounded_array_v<_Tp>), ((void) ::cuda::std::ranges::size(__t)));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

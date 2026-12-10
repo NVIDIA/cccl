@@ -23,7 +23,9 @@
 
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/rounding_functions.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -98,19 +100,17 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half fmod(__half __x, __half __y) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp fmod(_Tp __x, _Tp __y) noexcept
 {
-  return ::__float2half(::cuda::std::fmod(::__half2float(__x), ::__half2float(__y)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(
+    ::cuda::std::fmod(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 fmod(__nv_bfloat16 __x, __nv_bfloat16 __y) noexcept
-{
-  return ::__float2bfloat16(::cuda::std::fmod(::__bfloat162float(__x), ::__bfloat162float(__y)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
 [[nodiscard]] _CCCL_API inline __promote_t<_A1, _A2> fmod(_A1 __x, _A2 __y) noexcept
@@ -183,26 +183,17 @@ template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmeti
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half modf(__half __x, __half* __y) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp modf(_Tp __x, _Tp* __y) noexcept
 {
-  const __half __integral_part = ::cuda::std::trunc(__x);
-  *__y                         = __integral_part;
-  return ::__heq(__integral_part, __x)
-         ? ::cuda::std::copysign(::__float2half(0.0f), __x)
-         : ::__hsub(__x, __integral_part);
+  const _Tp __integral_part = ::cuda::std::trunc(__x);
+  *__y                      = __integral_part;
+  return __heq(__integral_part, __x)
+         ? ::cuda::std::copysign(::cuda::std::__nvfp16_from_float<_Tp>(0.0f), __x)
+         : __hsub(__x, __integral_part);
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 modf(__nv_bfloat16 __x, __nv_bfloat16* __y) noexcept
-{
-  const __nv_bfloat16 __integral_part = ::cuda::std::trunc(__x);
-  *__y                                = __integral_part;
-  return ::__heq(__integral_part, __x)
-         ? ::cuda::std::copysign(::__float2bfloat16(0.0f), __x)
-         : ::__hsub(__x, __integral_part);
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if _CCCL_HAS_FLOAT128()
 [[nodiscard]] _CCCL_API inline __float128 modf(__float128 __x, __float128* __y) noexcept

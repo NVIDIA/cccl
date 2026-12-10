@@ -99,5 +99,9 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
 int main(int, char**)
 {
   test();
+  // The final word is the index into the four-word output buffer.
+  NV_IF_TARGET(NV_IS_HOST,
+               (test_failed_extraction<cuda::std::philox4x32>("1 0 0 0 0 0 0 0 0 0 4");
+                test_failed_extraction<cuda::std::philox4x64>("1 0 0 0 0 0 0 0 0 0 4");))
   return 0;
 }

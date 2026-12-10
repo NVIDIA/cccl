@@ -69,7 +69,25 @@ static void load_and_run_gpu_code(const std::string inputFile, const RunConfig& 
   CUDA_SAFE_CALL(cuCtxSetCurrent(context));
   CUDA_SAFE_CALL(cuModuleLoadDataEx(&module, code.data(), 0, 0, 0));
   CUDA_SAFE_CALL(cuModuleGetFunction(&kernel, module, "main_kernel"));
-  CUDA_SAFE_CALL(cuLaunchKernel(kernel, 1, 1, 1, rc.threadCount, 1, 1, rc.shmemSize, nullptr, nullptr, 0));
+
+  // Like the launch of the nvcc tests, a test that sets cuda_cluster_size runs as one cluster of that many blocks
+  CUlaunchAttribute cluster{};
+  cluster.id                 = CU_LAUNCH_ATTRIBUTE_CLUSTER_DIMENSION;
+  cluster.value.clusterDim.x = static_cast<unsigned int>(rc.clusterSize);
+  cluster.value.clusterDim.y = 1;
+  cluster.value.clusterDim.z = 1;
+
+  CUlaunchConfig config{};
+  config.gridDimX       = static_cast<unsigned int>(rc.clusterSize);
+  config.gridDimY       = 1;
+  config.gridDimZ       = 1;
+  config.blockDimX      = static_cast<unsigned int>(rc.threadCount);
+  config.blockDimY      = 1;
+  config.blockDimZ      = 1;
+  config.sharedMemBytes = static_cast<unsigned int>(rc.shmemSize);
+  config.attrs          = &cluster;
+  config.numAttrs       = rc.clusterSize > 1 ? 1 : 0;
+  CUDA_SAFE_CALL(cuLaunchKernelEx(&config, kernel, nullptr, nullptr));
 
   CUDA_API_CALL(cudaGetLastError());
   CUDA_API_CALL(cudaDeviceSynchronize());

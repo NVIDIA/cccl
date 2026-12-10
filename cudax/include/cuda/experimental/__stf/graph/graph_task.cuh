@@ -50,6 +50,7 @@
 #include <cuda/experimental/__stf/utility/handle.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <algorithm>
 #include <functional>
 #include <mutex>
 #include <tuple>
@@ -92,6 +93,107 @@ inline void abandon_capture(cudaStream_t stream, bool owns_graph, cudaGraph_t le
     }
   };
 }
+
+//! \brief The lock a started graph task holds on the graph mutex of its context.
+//!
+//! This is a `unique_lock` which, when assertions are enabled, also records in a thread-local
+//! list the mutexes its thread holds this way, so that graph_task<>::start() can detect a thread
+//! that is about to lock a mutex it already holds. The record follows the lock on every path
+//! that releases the mutex (end of the task, destruction or move-assignment of a started task);
+//! without assertions the class is a plain `unique_lock`: same layout, no extra code.
+class graph_task_lock
+{
+public:
+  graph_task_lock() = default;
+
+  // The mutex stays held by the same thread: the record does not change
+  graph_task_lock(graph_task_lock&&) = default;
+
+  graph_task_lock& operator=(graph_task_lock&& other) noexcept
+  {
+    forget();
+    lock_ = mv(other.lock_);
+    return *this;
+  }
+
+  ~graph_task_lock()
+  {
+    forget();
+  }
+
+  //! Keep a mutex that the calling thread has just locked
+  graph_task_lock& operator=(::std::unique_lock<::std::mutex>&& lock) noexcept
+  {
+    forget();
+    lock_ = ::std::move(lock);
+    record();
+    return *this;
+  }
+
+  //! Give the mutex back to the caller, still locked
+  [[nodiscard]] ::std::unique_lock<::std::mutex> release() noexcept
+  {
+    forget();
+    return mv(lock_);
+  }
+
+  [[nodiscard]] bool owns_lock() const noexcept
+  {
+    return lock_.owns_lock();
+  }
+
+  //! True if the calling thread holds `m` through a started graph task (always false without
+  //! assertions, where nothing is recorded).
+  [[nodiscard]] static bool held_by_this_thread([[maybe_unused]] const ::std::mutex& m) noexcept
+  {
+#ifdef CCCL_ENABLE_HOST_ASSERTIONS
+    const auto& held = held_mutexes();
+    return ::std::find(held.begin(), held.end(), &m) != held.end();
+#else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
+    return false;
+#endif // !CCCL_ENABLE_HOST_ASSERTIONS
+  }
+
+private:
+#ifdef CCCL_ENABLE_HOST_ASSERTIONS
+  // The owner of a mutex is looked up by a thread that does not hold it, so it cannot be a
+  // plain field next to the mutex. A thread-local list makes the lookup race-free by
+  // construction: a thread only ever reads what it wrote itself.
+  static ::std::vector<const ::std::mutex*>& held_mutexes() noexcept
+  {
+    static thread_local ::std::vector<const ::std::mutex*> held;
+    return held;
+  }
+
+  void record()
+  {
+    if (lock_.owns_lock())
+    {
+      held_mutexes().push_back(lock_.mutex());
+    }
+  }
+
+  void forget() noexcept
+  {
+    if (lock_.owns_lock())
+    {
+      auto& held    = held_mutexes();
+      const auto it = ::std::find(held.begin(), held.end(), lock_.mutex());
+      _CCCL_ASSERT(it != held.end(),
+                   "a graph task was ended or destroyed on another thread than the one that started it");
+      if (it != held.end())
+      {
+        held.erase(it);
+      }
+    }
+  }
+#else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
+  void record() noexcept {}
+  void forget() noexcept {}
+#endif // !CCCL_ENABLE_HOST_ASSERTIONS
+
+  ::std::unique_lock<::std::mutex> lock_;
+};
 } // namespace reserved
 
 /** @brief This describes an untyped task within a CUDA graph.
@@ -130,6 +232,11 @@ public:
 
   graph_task& start()
   {
+    // Checked before locking: relocking a std::mutex on the thread that holds it is undefined
+    // behavior, and in practice it hangs. (Starting the same task twice is reported by acquire().)
+    _CCCL_ASSERT(graph_lock_.owns_lock() || !reserved::graph_task_lock::held_by_this_thread(graph_mutex.get()),
+                 "a second graph task of this context was started on the same thread before the first one was ended");
+
     auto lock = lock_ctx_graph();
 
     event_list ready_prereqs = acquire(ctx);
@@ -157,11 +264,9 @@ public:
       const cudaStream_t stream = get_exec_place().getStream(ctx.async_resources().get_place_resources(), true).stream;
 #if _CCCL_CTK_AT_LEAST(12, 3)
       // New path: capture directly into ctx_graph via cudaStreamBeginCaptureToGraph.
-      // ctx_graph is mutated for the full capture interval, so graph_mutex must
-      // stay held across the start()/end_uncleared() boundary; transfer ownership
-      // into the task-owned capture_lock_ member here.
+      // ctx_graph is mutated for the full capture interval, which is one more reason
+      // why graph_mutex stays held until end_uncleared() (see graph_lock_).
       begin_capture_into_ctx_graph(stream, ctx_graph, ready_dependencies);
-      capture_lock_ = mv(lock);
 #else // _CCCL_CTK_AT_LEAST(12, 3)
       // Legacy path (CTK 12.0-12.2): capture into a fresh per-task graph and
       // embed it as a child-graph node in ctx_graph from end_uncleared(). The
@@ -188,6 +293,13 @@ public:
       set_ready_prereqs(mv(ready_prereqs));
     };
 
+    // acquire() has locked the logical data of this task, and they stay locked until the task
+    // is released. Keep graph_mutex as well until end_uncleared(): if it were released here
+    // and taken again while the task builds its nodes, this thread would wait for graph_mutex
+    // while holding its data, and another thread inside start() would wait for the same data
+    // while holding graph_mutex.
+    graph_lock_ = mv(lock);
+
     return *this;
   }
 
@@ -203,15 +315,11 @@ public:
   graph_task<>& end_uncleared() noexcept
   {
     sump::abort->*[&] {
-#if _CCCL_CTK_AT_LEAST(12, 3)
-      // On the capture path, graph_mutex was acquired in start() and lives in
-      // capture_lock_. Move it into a local unique_lock so RAII releases it at
-      // the end of this function. On the non-capture path, acquire a fresh lock
-      // here just like the legacy code did.
-      ::std::unique_lock<::std::mutex> lock = is_capture_enabled() ? mv(capture_lock_) : lock_ctx_graph();
-#else // _CCCL_CTK_AT_LEAST(12, 3)
-      ::std::scoped_lock<::std::mutex> lock(graph_mutex);
-#endif // _CCCL_CTK_AT_LEAST(12, 3)
+      // graph_mutex was acquired in start() and lives in graph_lock_. Move it into a local
+      // unique_lock so RAII releases it at the end of this function. A task that was not
+      // started holds nothing, and takes the mutex here.
+      ::std::unique_lock<::std::mutex> lock =
+        graph_lock_.owns_lock() ? graph_lock_.release() : ::std::unique_lock<::std::mutex>(graph_mutex.get());
 
       if (is_capture_enabled())
       {
@@ -537,9 +645,17 @@ public:
     return ctx_graph;
   }
 
+  //! \brief Lock the graph of the context for the code that adds nodes to it.
+  //!
+  //! Between start() and end_uncleared() the task already holds the mutex (see graph_lock_),
+  //! and the returned lock owns nothing.
   [[nodiscard]] ::std::unique_lock<::std::mutex> lock_ctx_graph()
   {
-    return ::std::unique_lock<::std::mutex>(graph_mutex);
+    if (graph_lock_.owns_lock())
+    {
+      return {};
+    }
+    return ::std::unique_lock<::std::mutex>(graph_mutex.get());
   }
 
   /**
@@ -667,16 +783,24 @@ private:
   // If we are building our graph by hand
   ::std::vector<cudaGraphNode_t> done_nodes;
 
-#if _CCCL_CTK_AT_LEAST(12, 3)
-  // On the CTK 12.3+ capture path, ctx_graph is mutated for the full capture
-  // interval (BeginCaptureToGraph .. user work .. GetCaptureInfo .. EndCapture
-  // .. AddEmptyNode), which spans the start()/end_uncleared() method boundary.
+  // graph_mutex is held from start() to end_uncleared(), for two reasons.
+  // - Lock order: acquire() locks the logical data of the task inside start(), under
+  //   graph_mutex, and they stay locked until the task is released. Taking graph_mutex again
+  //   in between would wait for it while holding data, which deadlocks against a thread that
+  //   is inside start() for a task on the same data.
+  // - On the CTK 12.3+ capture path, ctx_graph is mutated for the full capture interval
+  //   (BeginCaptureToGraph .. user work .. GetCaptureInfo .. EndCapture .. AddEmptyNode).
   // We hand ownership of graph_mutex from start() into this member, then move
   // it back into a local scope-bound lock in end_uncleared() so RAII releases
   // the mutex even if user code throws between start() and end_uncleared().
   // unique_lock is move-only — that is why graph_task<> is move-only too.
-  ::std::unique_lock<::std::mutex> capture_lock_;
-#endif // _CCCL_CTK_AT_LEAST(12, 3)
+  // A std::mutex must be unlocked by the thread that locked it, so a task is ended on the thread
+  // that started it. The mutex is also held while the caller's code runs between start() and
+  // end_uncleared(): a caller that holds a lock of its own there (the GIL, in the Python
+  // bindings) must not let another thread wait for graph_mutex while holding that lock.
+  // For the same reason a thread cannot start a second task of this context before it has ended
+  // the first: start() asserts it, with the help of the record kept by graph_task_lock.
+  reserved::graph_task_lock graph_lock_;
 
   backend_ctx_untyped ctx;
 };

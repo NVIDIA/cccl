@@ -102,7 +102,7 @@ struct CrossComparableSent
 template <template <bool> typename St>
 struct Range : IntBufferViewBase
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   Range() = default;
 
   template <class T>
@@ -110,9 +110,9 @@ struct Range : IntBufferViewBase
       : IntBufferViewBase(cuda::std::forward<T>(input))
   {}
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-  // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+  // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
   using IntBufferViewBase::IntBufferViewBase;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   TEST_FUNC constexpr Iter<false> begin()
   {
