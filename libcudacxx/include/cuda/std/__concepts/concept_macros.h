@@ -24,6 +24,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__type_traits/is_same.h>
+
 #include <cuda/std/__cccl/prologue.h>
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -322,6 +324,7 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
     ::__cccl_requires_expr_impl<                                                                                     \
       struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID) _CCCL_REQUIRES_EXPR_TPARAM_REFS                         \
         _TY>::__cccl_is_satisfied(static_cast<::__cccl_tag<void _CCCL_REQUIRES_EXPR_TPARAM_REFS _TY>*>(nullptr), 0); \
+    _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)                                                                                \
     struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)                                                           \
     {                                                                                                                \
       using __cccl_self_t _CCCL_NODEBUG = _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                           \
@@ -371,8 +374,21 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
 #    define _CCCL_REQUIRES_EXPR_ID_IMPL_CASE__CCCL_SWITCH_VARIADIC(_TY) \
       _CCCL_PP_CAT(_CCCL_REQUIRES_EXPR_EAT_VARIADIC_, _TY)
 
+// Rejects an identifier that an enclosing namespace already uses. The helper struct is named before it is declared, so
+// the concept would silently test the requirements of the helper struct of the enclosing namespace
+#    define _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)                                                                       \
+      using _CCCL_PP_CAT(__cccl_requires_expr_named_, _ID)                                                          \
+        _CCCL_NODEBUG = struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                     \
+      struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                                       \
+      static_assert(::cuda::std::is_same_v<_CCCL_PP_CAT(__cccl_requires_expr_named_, _ID),                          \
+                                           _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)>,                        \
+                    "NVRTC names the helper struct of a _CCCL_REQUIRES_EXPR after the template parameters and the " \
+                    "line, and an enclosing namespace has a helper struct of this name. Rename a template "         \
+                    "parameter of this concept");
+
 #  else // ^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^^/ vvv !_CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_REQUIRES_EXPR_ID(...) _CCCL_COUNTER()
+#    define _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)
 #  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  define _CCCL_REQUIRES_EXPR_EAT_VARIADIC_variadic
