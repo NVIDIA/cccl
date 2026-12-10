@@ -296,14 +296,15 @@ public:
     // insertion only; an unordered_map never invalidates references on
     // insertion, so the bucket stays valid once `mtx` is released.
     const size_t padded_sz = next_power_of_two(block_size);
-    per_key_pools& pk      = [&]() -> per_key_pools& {
+    per_key_pools* pk      = nullptr;
+    {
       const ::std::lock_guard<::std::mutex> guard(mtx);
-      return map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
-    }();
+      pk = &map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+    }
 
-    const ::std::lock_guard<::std::mutex> guard(pk.key_mtx);
+    const ::std::lock_guard<::std::mutex> guard(pk->key_mtx);
     /* Try to find an existing allocation that has at least an available slot */
-    for (auto& pool : pk.pools)
+    for (auto& pool : pk->pools)
     {
       if (pool.available_cnt > 0)
       {
@@ -312,7 +313,7 @@ public:
     }
 
     /* There is no pool with an available slot so we need a new one */
-    return pk.pools
+    return pk->pools
       .emplace_back(
         ctx, root_allocator, prereqs, memory_node, padded_sz, config.get_max_entries_per_place(), config.get_max_ratio())
       .get_entry(prereqs);
@@ -320,11 +321,15 @@ public:
 
   void release_pool_entry(const data_place& memory_node, size_t block_size, const event_list& prereqs, void* ptr)
   {
-    per_key_pools* const pk = [&]() -> per_key_pools* {
+    per_key_pools* pk = nullptr;
+    {
       const ::std::lock_guard<::std::mutex> guard(mtx);
       const auto it = map.find(::std::make_pair(to_index(memory_node), next_power_of_two(block_size)));
-      return it == map.end() ? nullptr : &it->second;
-    }();
+      if (it != map.end())
+      {
+        pk = &it->second;
+      }
+    }
 
     if (pk)
     {

@@ -276,42 +276,44 @@ public:
     // distinct logical data reach this allocator concurrently. `mtx` covers the
     // map lookup and insertion only; an unordered_map never invalidates
     // references on insertion, so the entry stays valid once `mtx` is released.
-    per_place& m = [&]() -> per_place& {
+    per_place* m = nullptr;
+    {
       const ::std::lock_guard<::std::mutex> guard(mtx);
-      return map.try_emplace(memory_node).first->second;
-    }();
+      m = &map.try_emplace(memory_node).first->second;
+    }
 
-    const ::std::lock_guard<::std::mutex> guard(m.place_mtx);
-    if (!m.metadata)
+    const ::std::lock_guard<::std::mutex> guard(m->place_mtx);
+    if (!m->metadata)
     {
       // There is currently no buffer associated to this place, create one lazily
       ::std::ptrdiff_t sz = 128 * 1024 * 1024; // TODO
       auto& a             = root_allocator ? root_allocator : ctx.get_uncached_allocator();
-      m.base              = a.allocate(ctx, memory_node, sz, prereqs);
-      m.buffer_size       = static_cast<size_t>(sz);
-      m.metadata.emplace(m.buffer_size, prereqs);
+      m->base             = a.allocate(ctx, memory_node, sz, prereqs);
+      m->buffer_size      = static_cast<size_t>(sz);
+      m->metadata.emplace(m->buffer_size, prereqs);
     }
 
-    const ::std::ptrdiff_t offset = m.metadata->allocate(s, prereqs);
+    const ::std::ptrdiff_t offset = m->metadata->allocate(s, prereqs);
     assert(offset != -1);
-    return static_cast<char*>(m.base) + offset;
+    return static_cast<char*>(m->base) + offset;
   }
 
   _CCCL_HOST_API void deallocate(
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
     (void) ctx;
-    per_place& m = [&]() -> per_place& {
+    per_place* m = nullptr;
+    {
       const ::std::lock_guard<::std::mutex> guard(mtx);
       // There should be exactly one entry in the map
       assert(map.count(memory_node) == 1);
-      return map.find(memory_node)->second;
-    }();
+      m = &map.find(memory_node)->second;
+    }
 
-    const ::std::lock_guard<::std::mutex> guard(m.place_mtx);
-    const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m.base);
+    const ::std::lock_guard<::std::mutex> guard(m->place_mtx);
+    const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m->base);
 
-    m.metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
+    m->metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
   }
 
   _CCCL_HOST_API event_list deinit(backend_ctx_untyped& ctx) override
