@@ -5,6 +5,13 @@
 # - Interface target providing compiler-specific options needed to build
 #   CCCL's tests, examples, etc. for the current CMAKE_CUDA_STANDARD.
 #   This includes warning flags and the like.
+#
+# cccl.compiler_interface.libcxx
+# - Only defined if CCCL_USE_LIBCXX is enabled. Interface target that selects
+#   libc++ as the standard library. It is part of cccl.compiler_interface.
+#   Dependencies that are compiled as part of the build link it directly:
+#   they need the same standard library as CCCL's targets, but not the
+#   warning flags.
 
 # sccache cannot handle the -Fd option generating pdb files
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
@@ -306,4 +313,31 @@ function(cccl_build_compiler_targets)
       INTERFACE $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:${cxx_option}>
     )
   endforeach()
+
+  if (CCCL_USE_LIBCXX)
+    add_library(cccl.compiler_interface.libcxx INTERFACE)
+    # The CUDA Toolkit headers reject libc++ on x86 unless `_ALLOW_UNSUPPORTED_LIBCPP` is defined.
+    target_compile_definitions(
+      cccl.compiler_interface.libcxx
+      INTERFACE _ALLOW_UNSUPPORTED_LIBCPP=1
+    )
+    target_compile_options(
+      cccl.compiler_interface.libcxx
+      INTERFACE
+        $<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-Wno-unused-command-line-argument>
+    )
+    # CMake links with the host compiler, also when nvcc is the CUDA compiler.
+    target_link_options(cccl.compiler_interface.libcxx INTERFACE -stdlib=libc++)
+    # The `libc++.so` in the library directory of clang is not the linker script that also links libc++abi, and CMake
+    # searches that directory before the system ones.
+    target_link_libraries(cccl.compiler_interface.libcxx INTERFACE c++abi)
+
+    target_link_libraries(
+      cccl.compiler_interface
+      INTERFACE cccl.compiler_interface.libcxx
+    )
+  endif()
 endfunction()

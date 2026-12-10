@@ -24,6 +24,10 @@ endmacro()
 macro(cccl_get_catch2)
   include("${_cccl_cpm_file}")
   CPMAddPackage("gh:catchorg/Catch2@3.12.0")
+  if (Catch2_ADDED AND TARGET cccl.compiler_interface.libcxx)
+    # Catch2 is compiled as part of the build, so it and its users need the same standard library.
+    target_link_libraries(Catch2 PUBLIC cccl.compiler_interface.libcxx)
+  endif()
 endmacro()
 
 macro(cccl_get_cccl)

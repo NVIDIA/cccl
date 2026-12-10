@@ -132,7 +132,7 @@ else()
   set(LIBCUDACXX_FORCE_TILE_TESTS False)
 endif()
 
-# The lit tests do not use the flags of the CMake targets, see the top level CMakeLists.txt
+# The lit tests do not use the flags of the CMake targets, see cccl.compiler_interface.libcxx
 if (CCCL_USE_LIBCXX)
   string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -D_ALLOW_UNSUPPORTED_LIBCPP=1")
   if ("${CMAKE_CUDA_COMPILER_ID}" STREQUAL "NVIDIA")
