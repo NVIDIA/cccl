@@ -100,6 +100,11 @@ struct __barrier_synchronizer_instance
 
   _Barrier* __barrier_;
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return true;
+  }
+
   template <class _Hierarchy>
   _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
   {

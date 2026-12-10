@@ -25,12 +25,10 @@
 #include <cuda/hierarchy>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__utility/move.h>
 #include <cuda/std/cstdint>
 
 #include <cuda/experimental/coop/__group/concepts.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
-#include <cuda/experimental/coop/__group/synchronizer/arrival_token.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -43,9 +41,14 @@ class lane_synchronizer
 public:
   struct __synchronizer_instance
   {
-    using arrival_token _CCCL_NODEBUG = __dummy_arrival_token<__synchronizer_instance>;
+    using arrival_token _CCCL_NODEBUG = void;
 
     ::cuda::device::lane_mask __lane_mask_;
+
+    [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+    {
+      return false;
+    }
 
     template <class _Hierarchy>
     _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
@@ -57,36 +60,6 @@ public:
     _CCCL_DEVICE_API void do_sync_aligned(const _Hierarchy&) const
     {
       ::__syncwarp(__lane_mask_.value());
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy&) const
-    {
-      return arrival_token{};
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy&) const
-    {
-      return arrival_token{};
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API void do_wait(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
-    {
-      // Construct a temporary object, so we set __tok to moved-from state.
-      _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(),
-                   "invalid arrival token passed to do_wait function");
-      do_sync(__hier);
-    }
-
-    template <class _Hierarchy>
-    _CCCL_DEVICE_API void do_wait_aligned(const _Hierarchy& __hier, [[maybe_unused]] arrival_token&& __tok) const
-    {
-      // Construct a temporary object, so we set __tok to moved-from state.
-      _CCCL_ASSERT(arrival_token{::cuda::std::move(__tok)}.__is_valid(),
-                   "invalid arrival token passed to do_wait_aligned function");
-      do_sync_aligned(__hier);
     }
 
     template <class _MappingResult, class _Hierarchy>

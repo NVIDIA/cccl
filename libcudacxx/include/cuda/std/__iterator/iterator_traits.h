@@ -103,7 +103,7 @@ _CCCL_CONCEPT __cpp17_forward_iterator = _CCCL_REQUIRES_EXPR((_Iter), _Iter __i)
   requires(constructible_from<_Iter>),
   requires(is_lvalue_reference_v<iter_reference_t<_Iter>>),
   requires(same_as<remove_cvref_t<iter_reference_t<_Iter>>, typename indirectly_readable_traits<_Iter>::value_type>),
-  requires(convertible_to<decltype(__i++), _Iter const&>),
+  _Satisfies(convertible_to, _Iter const&) __i++,
   _Same_as(iter_reference_t<_Iter>)(*__i++));
 
 // [iterator.traits#concept:cpp17-bidirectional-iterator]
@@ -111,7 +111,7 @@ template <class _Iter>
 _CCCL_CONCEPT __cpp17_bidirectional_iterator = _CCCL_REQUIRES_EXPR((_Iter), _Iter __i)(
   requires(__cpp17_forward_iterator<_Iter>),
   _Same_as(_Iter&)(--__i),
-  requires(convertible_to<decltype(__i--), _Iter const&>),
+  _Satisfies(convertible_to, _Iter const&) __i--,
   _Same_as(iter_reference_t<_Iter>)(*__i--));
 
 // [iterator.traits#concept:cpp17-random-access-iterator]
@@ -125,7 +125,7 @@ _CCCL_CONCEPT __cpp17_random_access_iterator_operations =
     _Same_as(_Iter)(__n + __i),
     _Same_as(_Iter)(__i - __n),
     _Same_as(decltype(__n))(__i - __i),
-    requires(convertible_to<decltype(__i[__n]), iter_reference_t<_Iter>>));
+    _Satisfies(convertible_to, iter_reference_t<_Iter>) __i[__n]);
 
 template <class _Iter>
 _CCCL_CONCEPT __cpp17_random_access_iterator = _CCCL_REQUIRES_EXPR((_Iter))(

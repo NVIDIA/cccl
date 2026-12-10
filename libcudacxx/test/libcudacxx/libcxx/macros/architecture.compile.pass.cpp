@@ -46,7 +46,7 @@
 #undef ARM64
 #undef X86_64
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 #  if _CCCL_HOST_ARCH(X86_64)
 #    if _CCCL_COMPILER(MSVC)
 #      include <intrin.h>

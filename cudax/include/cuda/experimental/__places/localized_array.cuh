@@ -162,7 +162,7 @@ template <typename OwnerFn>
   ::std::mt19937 gen(0x5EED);
   ::std::uniform_int_distribution<size_t> dis(0, block_elems - 1);
 
-  probes = ::cuda::std::max<size_t>(1, ::cuda::std::min(probes, block_elems));
+  probes = ::cuda::std::max<size_t>(1, (::cuda::std::min) (probes, block_elems));
 
   ::std::vector<pos4> owners;
   owners.reserve(nblocks);
@@ -179,7 +179,7 @@ template <typename OwnerFn>
     for (size_t sample = 0; sample < probes; sample++)
     {
       // Clip: the last block may extend past the payload
-      const size_t index  = ::cuda::std::min(block_start + dis(gen), total_elems - 1);
+      const size_t index  = (::cuda::std::min) (block_start + dis(gen), total_elems - 1);
       sampled_pos[sample] = owner_of(index);
     }
 

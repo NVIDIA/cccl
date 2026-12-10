@@ -52,7 +52,7 @@ struct convertible_sentinel_wrapper
 
 struct NonSimpleNonCommonConvertibleView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr NonSimpleNonCommonConvertibleView(int (&b)[N])
       : IntBufferView(b)
@@ -96,13 +96,13 @@ TEST_FUNC constexpr bool test()
   cuda::std::ranges::sentinel_t<const decltype(v)> sent2 = sent1;
   static_assert(!cuda::std::is_same_v<decltype(sent1), decltype(sent2)>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   assert(v.begin() != sent2);
   assert(v.begin() + 4 == sent2);
 #else
   assert(v.begin() != sent1);
   assert(v.begin() + 4 == sent1);
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
   assert(cuda::std::as_const(v).begin() != sent2);
   assert(cuda::std::as_const(v).begin() + 4 == sent2);
 

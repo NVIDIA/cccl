@@ -106,7 +106,7 @@
 
 #define TEST_IGNORE_NODISCARD (void)
 
-#if TEST_COMPILER(NVRTC, >=, 13)
+#if TEST_CUDA_COMPILER(NVRTC, >=, 13)
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION TEST_FUNC
 #else
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION
@@ -133,7 +133,8 @@ TEST_FUNC inline void DoNotOptimize(Tp& value)
 #elif TEST_COMPILER(MSVC)
   NV_IF_TARGET(NV_IS_HOST, ({ _ReadWriteBarrier(); }))
 #else
-  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m,r"(value) : : "memory"); }))
+  // With separate "+m,r" alternatives, GCC can drop the store that initializes value at -O2.
+  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m"(value) : : "memory"); }))
 #endif
 }
 
