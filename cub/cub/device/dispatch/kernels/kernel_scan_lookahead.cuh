@@ -413,8 +413,7 @@ struct lookahead_scan_closure
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_100,
         (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
-        (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(
-           squad, refNextBlockIdxW, params.atomicCounter);));
+        (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
     }
   }
 
@@ -435,10 +434,50 @@ struct lookahead_scan_closure
     bool is_first_tile,
     int& idxTilePrev,
     AccumT& AggrExclusiveCtaPrev,
+    int idxTile,
+    int num_tiles) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
+  {
+    warpspeed::SmemRef refAggrExclusiveCtaW = phaseAggrExclusiveCtaW.acquireRef();
+
+    if (!is_first_tile)
+    {
+      if constexpr (StableReductionOrder)
+      {
+        // The stable-order version updates idxTilePrev/AggrExclusiveCtaPrev itself
+        AccumT regAggrExclusiveCta =
+          _CUB::detail::warpspeed::warpIncrementalLookaheadStable<lookahead_items_per_thread>(
+            specialRegisters, params.ptrTileStates, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op, num_tiles);
+        if (squad.isLeaderThread())
+        {
+          refAggrExclusiveCtaW.data() = regAggrExclusiveCta;
+        }
+      }
+      else
+      {
+        AccumT regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookahead<lookahead_items_per_thread>(
+          specialRegisters, params.ptrTileStates, idxTilePrev, AggrExclusiveCtaPrev, idxTile, scan_op, num_tiles);
+        if (squad.isLeaderThread())
+        {
+          refAggrExclusiveCtaW.data() = regAggrExclusiveCta;
+        }
+        AggrExclusiveCtaPrev = regAggrExclusiveCta;
+        idxTilePrev          = idxTile;
+      }
+    }
+  }
+
+  // Deferred counterpart of lookahead(). Tiles are addressed relative to their batch, the first lookahead of a CTA in a
+  // batch picks up the prefix of all preceding batches, and the batch tail publishes the prefix for the next batch.
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void lookahead_deferred(
+    const warpspeed::Squad& squad,
+    warpspeed::SmemPhase<AccumT>& phaseAggrExclusiveCtaW,
+    bool is_first_tile,
+    int& idxTilePrev,
+    AccumT& AggrExclusiveCtaPrev,
     ::cuda::std::uint64_t& previous_batch,
     ::cuda::std::uint64_t global_tile_idx,
     warpspeed::tile_state_t<AccumT>* tile_states,
-    int num_tiles) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
+    int num_tiles)
   {
     AccumT regAggrExclusiveCta;
     {
@@ -446,42 +485,30 @@ struct lookahead_scan_closure
 
       if (!is_first_tile)
       {
-        int batch_tile_idx               = static_cast<int>(global_tile_idx);
-        [[maybe_unused]] bool has_prefix = false;
-        if constexpr (IsDeferred)
+        const auto batch         = global_tile_idx / policy.tiles_per_batch;
+        const int batch_tile_idx = static_cast<int>(global_tile_idx % policy.tiles_per_batch);
+        // On this CTA's first lookahead in a new batch, reset local progress and load any incoming prefix.
+        // Later tiles in the same batch reuse the cached position and prefix.
+        if (previous_batch != batch)
         {
-          const auto batch = global_tile_idx / policy.tiles_per_batch;
-          batch_tile_idx   = static_cast<int>(global_tile_idx % policy.tiles_per_batch);
-          // On this CTA's first lookahead in a new batch, reset local progress and load any incoming prefix.
-          // Later tiles in the same batch reuse the cached position and prefix.
-          if (previous_batch != batch)
+          idxTilePrev    = 0;
+          previous_batch = batch;
+          if (batch != 0)
           {
-            idxTilePrev    = 0;
-            previous_batch = batch;
-            if (batch != 0)
-            {
-              AggrExclusiveCtaPrev = params.batchState->buffers[batch % policy.num_buffers].incoming_prefix;
-            }
+            AggrExclusiveCtaPrev = params.batchState->buffers[batch % policy.num_buffers].incoming_prefix;
           }
-          // Batch 0 starts from tile aggregates; later batches must preserve their incoming prefix when accumulating.
-          has_prefix = batch != 0;
         }
+        // Batch 0 starts from tile aggregates; later batches must preserve their incoming prefix when accumulating.
+        const bool has_prefix = batch != 0;
 
         if constexpr (StableReductionOrder)
         {
           // The stable-order version updates idxTilePrev/AggrExclusiveCtaPrev itself
-          if constexpr (IsDeferred)
+          if (has_prefix)
           {
-            if (has_prefix)
-            {
-              regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookaheadStable<lookahead_items_per_thread, true>(
+            regAggrExclusiveCta =
+              _CUB::detail::warpspeed::warpIncrementalLookaheadStable<lookahead_items_per_thread, true>(
                 specialRegisters, tile_states, idxTilePrev, AggrExclusiveCtaPrev, batch_tile_idx, scan_op, num_tiles);
-            }
-            else
-            {
-              regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookaheadStable<lookahead_items_per_thread>(
-                specialRegisters, tile_states, idxTilePrev, AggrExclusiveCtaPrev, batch_tile_idx, scan_op, num_tiles);
-            }
           }
           else
           {
@@ -491,18 +518,10 @@ struct lookahead_scan_closure
         }
         else
         {
-          if constexpr (IsDeferred)
+          if (has_prefix)
           {
-            if (has_prefix)
-            {
-              regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookahead<lookahead_items_per_thread, true>(
-                specialRegisters, tile_states, idxTilePrev, AggrExclusiveCtaPrev, batch_tile_idx, scan_op, num_tiles);
-            }
-            else
-            {
-              regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookahead<lookahead_items_per_thread>(
-                specialRegisters, tile_states, idxTilePrev, AggrExclusiveCtaPrev, batch_tile_idx, scan_op, num_tiles);
-            }
+            regAggrExclusiveCta = _CUB::detail::warpspeed::warpIncrementalLookahead<lookahead_items_per_thread, true>(
+              specialRegisters, tile_states, idxTilePrev, AggrExclusiveCtaPrev, batch_tile_idx, scan_op, num_tiles);
           }
           else
           {
@@ -520,45 +539,42 @@ struct lookahead_scan_closure
       }
     }
 
-    if constexpr (IsDeferred)
+    // The batch tail publishes the next batch's prefix in input order, independently of reader completion order.
+    const auto batch_tile_idx = global_tile_idx % policy.tiles_per_batch;
+    const auto total_tiles    = ::cuda::ceil_div(params.numElem, static_cast<::cuda::std::size_t>(tile_size));
+    const bool is_batch_tail  = batch_tile_idx + 1 == static_cast<::cuda::std::uint64_t>(num_tiles);
+    if (is_batch_tail && global_tile_idx + 1 < total_tiles && squad.isLeaderThread())
     {
-      // The batch tail publishes the next batch's prefix in input order, independently of reader completion order.
-      const auto batch_tile_idx = global_tile_idx % policy.tiles_per_batch;
-      const auto total_tiles    = ::cuda::ceil_div(params.numElem, static_cast<::cuda::std::size_t>(tile_size));
-      const bool is_batch_tail  = batch_tile_idx + 1 == static_cast<::cuda::std::uint64_t>(num_tiles);
-      if (is_batch_tail && global_tile_idx + 1 < total_tiles && squad.isLeaderThread())
+      // The batch tail's lookahead only consumes preceding aggregates. Wait for its own reduction as well.
+      warpspeed::tile_state_t<AccumT> aggregate;
+      while (true)
       {
-        // The batch tail's lookahead only consumes preceding aggregates. Wait for its own reduction as well.
-        warpspeed::tile_state_t<AccumT> aggregate;
-        while (true)
+        aggregate = warpspeed::loadTileAggregate(tile_states, static_cast<int>(batch_tile_idx), num_tiles);
+        if (aggregate.state == warpspeed::scan_state::tile_aggregate)
         {
-          aggregate = warpspeed::loadTileAggregate(tile_states, static_cast<int>(batch_tile_idx), num_tiles);
-          if (aggregate.state == warpspeed::scan_state::tile_aggregate)
-          {
-            break;
-          }
-          __cub_detail::always_delay<64>();
+          break;
         }
-        // Wait for the next slot's reuse cleanup before writing its prefix, then publish readiness with release.
-        const auto next_batch = global_tile_idx / policy.tiles_per_batch + 1;
-        auto& next_buffer     = params.batchState->buffers[next_batch % policy.num_buffers];
-        auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{next_buffer.batch_idx};
-        while (batch_idx.load(::cuda::std::memory_order_acquire) != next_batch)
-        {
-          __cub_detail::always_delay<64>();
-        }
-        if constexpr (policy.tiles_per_batch == 1)
-        {
-          // The first tile has no preceding prefix; its aggregate already includes the initial value.
-          next_buffer.incoming_prefix = is_first_tile ? aggregate.value : scan_op(regAggrExclusiveCta, aggregate.value);
-        }
-        else
-        {
-          next_buffer.incoming_prefix = scan_op(regAggrExclusiveCta, aggregate.value);
-        }
-        ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{next_buffer.incoming_prefix_ready}.store(
-          1, ::cuda::std::memory_order_release);
+        __cub_detail::always_delay<64>();
       }
+      // Wait for the next slot's reuse cleanup before writing its prefix, then publish readiness with release.
+      const auto next_batch = global_tile_idx / policy.tiles_per_batch + 1;
+      auto& next_buffer     = params.batchState->buffers[next_batch % policy.num_buffers];
+      auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{next_buffer.batch_idx};
+      while (batch_idx.load(::cuda::std::memory_order_acquire) != next_batch)
+      {
+        __cub_detail::always_delay<64>();
+      }
+      if constexpr (policy.tiles_per_batch == 1)
+      {
+        // The first tile has no preceding prefix; its aggregate already includes the initial value.
+        next_buffer.incoming_prefix = is_first_tile ? aggregate.value : scan_op(regAggrExclusiveCta, aggregate.value);
+      }
+      else
+      {
+        next_buffer.incoming_prefix = scan_op(regAggrExclusiveCta, aggregate.value);
+      }
+      ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{next_buffer.incoming_prefix_ready}.store(
+        1, ::cuda::std::memory_order_release);
     }
   }
 
@@ -570,7 +586,7 @@ struct lookahead_scan_closure
     bool is_first_tile,
     bool is_last_tile, // TODO(bgruber): should we dispatch on is_last_tile outside this function and compile it twice?
     const ::cuda::device::__aligned_ptr<InputT>& loadInfo,
-    warpspeed::tile_state_t<AccumT>* tile_states,
+    [[maybe_unused]] warpspeed::tile_state_t<AccumT>* tile_states,
     int idxTile,
     int num_tiles) const
   {
@@ -664,8 +680,17 @@ struct lookahead_scan_closure
     _CCCL_IKET_RANGE_PUSH(StoreTileAggregate);
     if (squad.isLeaderThread())
     {
-      _CUB::detail::warpspeed::storeTileAggregate(
-        tile_states, warpspeed::scan_state::tile_aggregate, regSquadAggr, idxTile, num_tiles);
+      if constexpr (IsDeferred)
+      {
+        _CUB::detail::warpspeed::storeTileAggregate(
+          tile_states, warpspeed::scan_state::tile_aggregate, regSquadAggr, idxTile, num_tiles);
+      }
+      else
+      {
+        // Reading the pointer from params instead of the argument keeps the non-deferred code generation unchanged
+        _CUB::detail::warpspeed::storeTileAggregate(
+          params.ptrTileStates, warpspeed::scan_state::tile_aggregate, regSquadAggr, idxTile, num_tiles);
+      }
     }
     _CCCL_IKET_RANGE_POP();
 
@@ -1034,7 +1059,7 @@ struct lookahead_scan_closure
     // Cache lookahead progress within a batch, readiness acquired for each squad, and unpublished reader completions.
     int idxTilePrev = 0;
     AccumT AggrExclusiveCtaPrev; // only valid in squadLookahead lane_0
-    ::cuda::std::uint64_t previous_batch                      = ~::cuda::std::uint64_t{};
+    [[maybe_unused]] ::cuda::std::uint64_t previous_batch     = ~::cuda::std::uint64_t{};
     [[maybe_unused]] ::cuda::std::uint64_t ready_batch        = ~::cuda::std::uint64_t{};
     [[maybe_unused]] ::cuda::std::uint32_t pending_lookaheads = 0;
 
@@ -1202,24 +1227,34 @@ struct lookahead_scan_closure
       if (squad == squadLookahead) // NOLINT(cppcoreguidelines-slicing)
       {
         _CCCL_IKET_RANGE_START(SquadLookahead);
-        lookahead(
-          squad,
-          phaseAggrExclusiveCtaW,
-          is_first_tile,
-          idxTilePrev,
-          AggrExclusiveCtaPrev,
-          previous_batch,
-          global_tile_idx,
-          tile_states,
-          batch_tiles);
         if constexpr (IsDeferred)
         {
+          lookahead_deferred(
+            squad,
+            phaseAggrExclusiveCtaW,
+            is_first_tile,
+            idxTilePrev,
+            AggrExclusiveCtaPrev,
+            previous_batch,
+            global_tile_idx,
+            tile_states,
+            batch_tiles);
           // Flush before a batch transition or exit, so readiness waits cannot hold unpublished completions.
           const bool flush_completions =
             !nextIdxTileValid
             || static_cast<::cuda::std::uint64_t>(next_tile) / policy.tiles_per_batch
                  != global_tile_idx / policy.tiles_per_batch;
           complete_batch_lookahead(squad, global_tile_idx, batch_tiles, pending_lookaheads, flush_completions);
+        }
+        else
+        {
+          lookahead(squad,
+                    phaseAggrExclusiveCtaW,
+                    is_first_tile,
+                    idxTilePrev,
+                    AggrExclusiveCtaPrev,
+                    batch_tile_idx,
+                    batch_tiles);
         }
         _CCCL_IKET_RANGE_END(SquadLookahead);
       }
