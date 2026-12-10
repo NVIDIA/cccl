@@ -57,12 +57,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // available
 [[nodiscard]] _CCCL_API inline __float128 __sqrt_fp128_impl(__float128 __x) noexcept
 {
-  using __storage_t          = __fp_storage_of_t<__float128>;
-  constexpr auto __fmt       = __fp_format_of_v<__float128>;
-  constexpr int __mant_nbits = __fp_mant_nbits_v<__fmt>;
-  constexpr int __exp_bias   = __fp_exp_bias_v<__fmt>;
-  const auto __bits          = ::cuda::std::__fp_get_storage(__x);
-  const auto __abs_bits      = static_cast<__storage_t>(__bits & __fp_exp_mant_mask_of_v<__float128>);
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<__float128>;
+  constexpr auto __fmt            = __fp_format_of_v<__float128>;
+  constexpr int __mant_nbits      = __fp_mant_nbits_v<__fmt>;
+  constexpr int __exp_bias        = __fp_exp_bias_v<__fmt>;
+  const auto __bits               = ::cuda::std::__fp_get_storage(__x);
+  const auto __abs_bits           = static_cast<__storage_t>(__bits & __fp_exp_mant_mask_of_v<__float128>);
 
   if (__abs_bits > __fp_exp_mask_of_v<__float128>)
   {
@@ -210,7 +210,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_SQRTF128
   return _CCCL_BUILTIN_SQRTF128(__x);
 #  else // ^^^ _CCCL_BUILTIN_SQRTF128 ^^^ / vvv !_CCCL_BUILTIN_SQRTF128 vvv
-  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_sqrt(__x);))
+  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_sqrt(__x);)
   return ::cuda::std::__sqrt_fp128_impl(__x);
 #  endif // ^^^ !_CCCL_BUILTIN_SQRTF128 ^^^
 }
