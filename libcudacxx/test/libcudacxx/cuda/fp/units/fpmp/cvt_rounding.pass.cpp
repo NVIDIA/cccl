@@ -57,6 +57,16 @@ TEST_HOST_DEVICE_FUNC bool same_bits(double a, double b)
 // leaves that sign to the FP64 subtraction, so it is not checked there.
 constexpr bool integer_from_double = CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP == 1;
 
+// --use_fast_math flushes float denormals to zero in device code (FTZ), in the
+// conversions and in the casts they are checked against, so the denormal
+// corners are left to the host and to the IEEE build.
+TEST_HOST_DEVICE_FUNC bool device_flushes_denormals()
+{
+  bool flushes = false;
+  NV_IF_TARGET(NV_IS_DEVICE, (flushes = TEST_HAS_CUDA_FAST_MATH;))
+  return flushes;
+}
+
 TEST_HOST_DEVICE_FUNC bool is_pow2(float x)
 {
   const auto b = ::cuda::std::bit_cast<::cuda::std::uint32_t>(x);
@@ -194,8 +204,6 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
 {
   constexpr float flt_max  = (::cuda::std::numeric_limits<float>::max)();
   constexpr float inf      = ::cuda::std::numeric_limits<float>::infinity();
-  const double just_below  = 3.40282356779733624e+38; // the double right below the threshold
-  const double threshold   = 0x1.ffffffp+127; // 2^128 - 2^103: rounds to even, i.e. to 2^128
   const double way_above   = 3.5e38; // beyond 2^128
   const double dbl_flt_max = static_cast<double>(flt_max);
 
@@ -204,6 +212,9 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
   // have a tail that is not finite there).
   if constexpr (Exact)
   {
+    const double just_below = 3.40282356779733624e+38; // the double right below the threshold
+    const double threshold  = 0x1.ffffffp+127; // 2^128 - 2^103: rounds to even, i.e. to 2^128
+
     const MP2 a(just_below);
     assert(a.hi() == flt_max);
     assert(a.lo() == 0x1p103f);
@@ -218,7 +229,10 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
 
     const MP2 c2(-0x1.fffffff8p+127); // between the threshold and 2^128
     assert(c2.hi() == -inf && c2.lo() == 0.0f);
-    assert(!integer_from_double || ::cuda::std::signbit(c2.lo()));
+    if constexpr (integer_from_double)
+    {
+      assert(::cuda::std::signbit(c2.lo()));
+    }
   }
 
   const MP2 d(way_above);
@@ -265,6 +279,13 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
   const MP2 cut(0x1.fffffp+127); // a float: {x, 0}
   assert(cut.hi() == 0x1.fffffp+127f && cut.lo() == 0.0f);
 
+  // The rest is about float denormals, which --use_fast_math flushes to zero
+  // in device code.
+  if (device_flushes_denormals())
+  {
+    return;
+  }
+
   // Below the float range: the head is the cast (a float denormal, rounded to
   // nearest even), the tail 0; converting back gives the head exactly.
   const double tiny[] = {1.0e-40, -1.0e-40, 1.4e-45, 7.0e-46, 2.1e-45, 1.1754942e-38, -3.0e-39, 5.0e-324, 1.0e-310};
@@ -284,7 +305,7 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
   // Doubles whose tail is a float denormal (2^-126 <= |x| < 2^-98): the exact
   // level gives the value of the cast's pair (head and tail each rounded
   // once) in canonical form; the fast levels may be one 2^-149 off.
-  const double small[] = {
+  const double denormal_tails[] = {
     0x1.40a6aaa000000p-121, // tail -10 * 2^-149 exactly
     -0x1.40a6aaa000000p-121,
     0x1.ba636333e7ea7p-103, // tails the hot path rounds twice
@@ -298,16 +319,16 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
     0x1.0000008p-126,
     0x1.0000008000001p-120,
   };
-  for (double x : small)
+  for (double x : denormal_tails)
   {
     const MP2 q(x);
-    const float ch = static_cast<float>(x);
-    const float cl = static_cast<float>(x - static_cast<double>(ch));
     const double v = static_cast<double>(q.hi()) + static_cast<double>(q.lo());
     if constexpr (Exact)
     {
       // the value of the cast's pair, in canonical form (fl(hi + lo) == hi)
-      assert(v == static_cast<double>(ch) + static_cast<double>(cl));
+      const float cast_hi = static_cast<float>(x);
+      const float cast_lo = static_cast<float>(x - static_cast<double>(cast_hi));
+      assert(v == static_cast<double>(cast_hi) + static_cast<double>(cast_lo));
       assert(q.hi() + q.lo() == q.hi());
     }
     else
@@ -315,8 +336,8 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
       // the fast levels round the tail twice, and a tail that underflows to
       // zero no longer renormalizes a head rounded half away: the pair is
       // within one 2^-149 of x
-      const double d = v > x ? v - x : x - v;
-      assert(d <= 0x1p-149);
+      const double err = v > x ? v - x : x - v;
+      assert(err <= 0x1p-149);
     }
   }
 

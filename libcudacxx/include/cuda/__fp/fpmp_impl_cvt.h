@@ -230,7 +230,7 @@ _CCCL_FPMP_CORE_API void __fpmp2_high_from_double(const double __x, _FpType* __r
     // can be a float denormal (f_exp in [1, 28]), the top float binade
     // (f_exp == 254, where the head may carry into inf and the Fast2Sum
     // could overflow) and inf / NaN (f_exp >= 255) -- all without FP64.
-    if (_CCCL_BUILTIN_EXPECT((uint32_t) (__f_exp - 29) < 225U, 1))
+    if ((uint32_t) (__f_exp - 29) < 225U)
     {
       // hi mantissa: top 23 explicit bits with round-to-nearest,
       // ties away from zero. (((mant >> 28) + 1) >> 1) takes the
