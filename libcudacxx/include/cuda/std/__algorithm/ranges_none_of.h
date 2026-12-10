@@ -52,10 +52,10 @@ struct __fn
   _CCCL_REQUIRES(input_range<_Rp> _CCCL_AND indirect_unary_predicate<_Pred, projected<iterator_t<_Rp>, _Proj>>)
   [[nodiscard]] _CCCL_API constexpr bool _CCCL_STATIC_CALL_OPERATOR(_Rp&& __r, _Pred __pred, _Proj __proj = {})
   {
-    return __fn{}(::cuda::std::ranges::begin(__r),
-                  ::cuda::std::ranges::end(__r),
-                  ::cuda::std::move(__pred),
-                  ::cuda::std::move(__proj));
+    const auto __last = ::cuda::std::ranges::end(__r);
+    return ::cuda::std::ranges::find_if(
+             ::cuda::std::ranges::begin(__r), __last, ::cuda::std::move(__pred), ::cuda::std::move(__proj))
+        == __last;
   }
 };
 
