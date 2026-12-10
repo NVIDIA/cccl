@@ -591,7 +591,7 @@ public:
      * For scalar places, a single-element vector holding this place. Grids
      * override this to hand out their stored members wholesale.
      */
-    virtual ::std::vector<exec_place> places()
+    _CCCL_HOST_API virtual ::std::vector<exec_place> places()
     {
       return {exec_place(shared_from_this())};
     }
@@ -798,7 +798,7 @@ public:
    * Equivalent to collecting `get_place(i)` for every `i < size()`, but grids
    * hand out their stored member vector wholesale.
    */
-  [[nodiscard]] ::std::vector<exec_place> places() const
+  [[nodiscard]] _CCCL_HOST_API ::std::vector<exec_place> places() const
   {
     return pimpl->places();
   }
@@ -1663,7 +1663,7 @@ public:
     return places_[idx].get_impl();
   }
 
-  ::std::vector<exec_place> places() override
+  _CCCL_HOST_API ::std::vector<exec_place> places() override
   {
     return places_;
   }
