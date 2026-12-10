@@ -177,14 +177,14 @@ public:
   /// To be called from CUDA kernel.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT Drain(OffsetT num_items)
   {
-    return atomicAdd(d_counters + DRAIN, num_items);
+    return ::atomicAdd(d_counters + DRAIN, num_items);
   }
 
   /// Fill @p num_items into the queue. Returns offset from which to write items.
   /// To be called from CUDA kernel.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT Fill(OffsetT num_items)
   {
-    return atomicAdd(d_counters + FILL, num_items);
+    return ::atomicAdd(d_counters + FILL, num_items);
   }
 };
 
