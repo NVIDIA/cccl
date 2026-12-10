@@ -59,11 +59,15 @@ function(thrust_add_test target_name_var test_name test_src thrust_target)
       CCCL_ENABLE_ASSERTIONS
   )
 
-  # Run OMP/TBB tests in serial. Multiple OMP processes will massively
-  # oversubscribe the machine with GCC's OMP, and we want to test these with
-  # the full CPU available to each unit test.
+  # Run OMP/TBB/HPX tests in serial. Multiple OMP/HPX processes will massively
+  # oversubscribe the machine, and we want to test these with the full CPU
+  # available to each unit test.
   set(config_systems ${config_host} ${config_device})
-  if (("OMP" IN_LIST config_systems) OR ("TBB" IN_LIST config_systems))
+  if (
+    ("OMP" IN_LIST config_systems)
+    OR ("TBB" IN_LIST config_systems)
+    OR ("HPX" IN_LIST config_systems)
+  )
     set_tests_properties(${test_target} PROPERTIES RUN_SERIAL ON)
   endif()
 
