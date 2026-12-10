@@ -202,13 +202,14 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
  * min() toward zero is denorm_min(), as numeric_limits has them. The step from a power of two
  * toward zero is that of the binade below, half the step away from zero.
  *
- * A pair can also hold values between those grid points: a sparse pair such as (1, 2^-60), a
- * pair of 2p + 1 digits whose low limb has the sign opposite to the high one, and max(), whose
- * low limb lies half a step above the largest grid point. Such an x moves to the nearest grid
- * point toward y, and an x on the grid moves by one step. A y between x and that point is the
- * result itself, so that the result never passes y and a loop that steps toward y ends on it.
+ * A pair can also hold values between those grid points, where the last bit of its low limb
+ * is below q: a sparse pair such as (1, 2^-60), a pair of 2p + 1 digits such as
+ * (1, 2^(-p-1) + 2^-2p), and max(), which lies half a step above the largest grid point. Such
+ * an x moves to the nearest grid point toward y, and an x on the grid moves by one step. A y
+ * between x and that point is the result itself, so that the result never passes y and a loop
+ * that steps toward y ends on it.
  *
- * The high limb is a multiple of q, since q is at most 2^-p of its ulp, so the step is taken
+ * The high limb is a multiple of q, which is 2^-p of its ulp or denorm_min, so the step is taken
  * on the low limb, and on its bits: the digits below q are masked off and q is added to or
  * subtracted from the integer that is left. That is exact for a normal and a subnormal limb
  * alike, and no subnormal q passes through an addition. Fast2Sum then renormalizes the pair.
