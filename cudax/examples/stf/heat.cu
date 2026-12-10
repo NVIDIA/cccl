@@ -21,6 +21,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+#include <utility>
+
 using namespace cuda::experimental::stf;
 
 void dump_iter(slice<const double, 2> sUn, int iter)

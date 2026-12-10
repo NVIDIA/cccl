@@ -168,7 +168,7 @@ TEST_FUNC constexpr bool test()
   test<long long>();
   test<unsigned long long>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // cstdint types:
   test<cuda::std::size_t>();
   test<cuda::std::ptrdiff_t>();
@@ -184,7 +184,7 @@ TEST_FUNC constexpr bool test()
   test<cuda::std::uint16_t>();
   test<cuda::std::uint32_t>();
   test<cuda::std::uint64_t>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_INT128()
   test<__int128_t>();

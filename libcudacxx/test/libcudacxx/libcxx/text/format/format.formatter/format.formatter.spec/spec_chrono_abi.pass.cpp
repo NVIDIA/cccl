@@ -78,7 +78,7 @@ TEST_HOST_DEVICE_FUNC void test()
   verify_spec_chrono(value);
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 __global__ void test_host_device_abi_compatiblity_kernel(const cuda::std::__fmt_spec_chrono value)
 {
   verify_spec_chrono(value);
@@ -101,7 +101,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity_kernel<<<1, 1>>>(value);
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

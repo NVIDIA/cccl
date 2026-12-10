@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -28,8 +28,11 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_store.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
+#include <cuda/__ptx/instructions/exit.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -175,8 +178,8 @@ struct AgentRadixSortOnesweep
   static constexpr int WARP_THREADS          = warp_threads;
   static constexpr int BLOCK_WARPS           = BLOCK_THREADS / WARP_THREADS;
   static constexpr int WARP_MASK             = ~0;
-  static constexpr int LOOKBACK_PARTIAL_MASK = 1 << (PortionOffsetT(sizeof(PortionOffsetT)) * 8 - 2);
-  static constexpr int LOOKBACK_GLOBAL_MASK  = 1 << (PortionOffsetT(sizeof(PortionOffsetT)) * 8 - 1);
+  static constexpr int LOOKBACK_PARTIAL_MASK = 1 << ((PortionOffsetT(sizeof(PortionOffsetT)) * 8) - 2);
+  static constexpr int LOOKBACK_GLOBAL_MASK  = 1 << ((PortionOffsetT(sizeof(PortionOffsetT)) * 8) - 1);
   static constexpr int LOOKBACK_KIND_MASK    = LOOKBACK_PARTIAL_MASK | LOOKBACK_GLOBAL_MASK;
   static constexpr int LOOKBACK_VALUE_MASK   = ~LOOKBACK_KIND_MASK;
 
@@ -287,7 +290,7 @@ struct AgentRadixSortOnesweep
       if (FULL_BINS || bin < RADIX_DIGITS)
       {
         // write the local sum into the bin
-        AtomicOffsetT& loc   = d_lookback[block_idx * RADIX_DIGITS + bin];
+        AtomicOffsetT& loc   = d_lookback[(block_idx * RADIX_DIGITS) + bin];
         PortionOffsetT value = bins[u] | LOOKBACK_PARTIAL_MASK;
         _CUB::ThreadStore<STORE_VOLATILE>(&loc, value);
       }
@@ -339,21 +342,21 @@ struct AgentRadixSortOnesweep
         {
           // wait for some value to appear
           PortionOffsetT value_j = 0;
-          AtomicOffsetT& loc_j   = d_lookback[block_jdx * RADIX_DIGITS + bin];
+          AtomicOffsetT& loc_j   = d_lookback[(block_jdx * RADIX_DIGITS) + bin];
           do
           {
-            __threadfence_block(); // prevent hoisting loads from loop
+            ::__threadfence_block(); // prevent hoisting loads from loop
             value_j = _CUB::ThreadLoad<LOAD_VOLATILE>(&loc_j);
           } while (value_j == 0);
 
           inc_sum += value_j & LOOKBACK_VALUE_MASK;
-          want_mask = __ballot_sync(want_mask, (value_j & LOOKBACK_GLOBAL_MASK) == 0);
+          want_mask = ::__ballot_sync(want_mask, (value_j & LOOKBACK_GLOBAL_MASK) == 0);
           if (value_j & LOOKBACK_GLOBAL_MASK)
           {
             break;
           }
         }
-        AtomicOffsetT& loc_i   = d_lookback[block_idx * RADIX_DIGITS + bin];
+        AtomicOffsetT& loc_i   = d_lookback[(block_idx * RADIX_DIGITS) + bin];
         PortionOffsetT value_i = inc_sum | LOOKBACK_GLOBAL_MASK;
         _CUB::ThreadStore<STORE_VOLATILE>(&loc_i, value_i);
         s.global_offsets[bin] += inc_sum - bins[u];
@@ -419,7 +422,7 @@ struct AgentRadixSortOnesweep
         short_circuit = short_circuit || bins[u] == TILE_ITEMS;
       }
     }
-    short_circuit = __syncthreads_or(short_circuit);
+    short_circuit = ::__syncthreads_or(short_circuit);
     if (!short_circuit)
     {
       return;
@@ -464,7 +467,7 @@ struct AgentRadixSortOnesweep
     }
     else
     {
-      const int tile_items = num_items - block_idx * TILE_ITEMS;
+      const int tile_items = num_items - (block_idx * TILE_ITEMS);
       _CUB::StoreDirectWarpStriped(threadIdx.x, d_keys_out + global_offset, keys, tile_items);
     }
 
@@ -479,13 +482,13 @@ struct AgentRadixSortOnesweep
       }
       else
       {
-        const int tile_items = num_items - block_idx * TILE_ITEMS;
+        const int tile_items = num_items - (block_idx * TILE_ITEMS);
         _CUB::StoreDirectWarpStriped(threadIdx.x, d_values_out + global_offset, values, tile_items);
       }
     }
 
     // exit early
-    _CUB::ThreadExit();
+    ::cuda::ptx::exit();
   }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
@@ -544,7 +547,7 @@ struct AgentRadixSortOnesweep
   template <bool FullTile>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterKeysGlobalDirect()
   {
-    const int tile_items = FullTile ? TILE_ITEMS : num_items - block_idx * TILE_ITEMS;
+    const int tile_items = FullTile ? TILE_ITEMS : num_items - (block_idx * TILE_ITEMS);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int u = 0; u < ITEMS_PER_THREAD; ++u)
@@ -556,14 +559,14 @@ struct AgentRadixSortOnesweep
       {
         d_keys_out[global_idx] = Twiddle::Out(key, decomposer);
       }
-      __syncwarp(WARP_MASK);
+      ::__syncwarp(WARP_MASK);
     }
   }
 
   template <bool FullTile>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterValuesGlobalDirect(int (&digits)[ITEMS_PER_THREAD])
   {
-    const int tile_items = FullTile ? TILE_ITEMS : num_items - block_idx * TILE_ITEMS;
+    const int tile_items = FullTile ? TILE_ITEMS : num_items - (block_idx * TILE_ITEMS);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int u = 0; u < ITEMS_PER_THREAD; ++u)
@@ -575,7 +578,7 @@ struct AgentRadixSortOnesweep
       {
         d_values_out[global_idx] = value;
       }
-      __syncwarp(WARP_MASK);
+      ::__syncwarp(WARP_MASK);
     }
   }
 
@@ -601,7 +604,7 @@ struct AgentRadixSortOnesweep
       {
         num_writes -= int(global_idx + 1) % ALIGN;
       }
-      num_writes = __shfl_sync(WARP_MASK, num_writes, last_lane);
+      num_writes = ::__shfl_sync(WARP_MASK, num_writes, last_lane);
       if (lane < num_writes)
       {
         _CUB::ThreadStore<CACHE_MODIFIER>(&d_keys_out[global_idx], key_out);
@@ -750,7 +753,7 @@ struct AgentRadixSortOnesweep
     // initialization
     if (threadIdx.x == 0)
     {
-      s.block_idx = atomicAdd(d_ctrs, 1);
+      s.block_idx = ::atomicAdd(d_ctrs, 1);
     }
     __syncthreads();
     block_idx  = s.block_idx;

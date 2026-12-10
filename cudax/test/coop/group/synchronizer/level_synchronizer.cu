@@ -17,7 +17,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace
 {
@@ -46,42 +46,39 @@ __device__ void test_level_synchronizer(const Level&, Config config)
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
 
+    static_assert(
+      SynchronizerInstance::provides_arrive_wait()
+      == (cuda::std::is_same_v<Level, cuda::cluster_level> || cuda::std::is_same_v<Level, cuda::grid_level>) );
     using ArrivalToken = typename SynchronizerInstance::arrival_token;
-
-    // Test arrival_token type.
-    static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
-    static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
-    static_assert(cuda::std::is_destructible_v<ArrivalToken>);
+    static_assert(cuda::std::is_void_v<ArrivalToken> == !SynchronizerInstance::provides_arrive_wait());
 
     // Test do_sync(...).
     // NOLINTNEXTLINE(cccl-simplify-type-traits)
     static_assert(cuda::std::is_same_v<void, decltype(synchronizer_instance.do_sync(hierarchy))>);
     synchronizer_instance.do_sync(hierarchy);
 
-    // Test do_arrive(...).
-    static_assert(cuda::std::is_same_v<ArrivalToken, decltype(synchronizer_instance.do_arrive(hierarchy))>);
-    auto arrival_token = synchronizer_instance.do_arrive(hierarchy);
-
-    // Test do_wait(...).
-    static_assert(
-      // NOLINTNEXTLINE(cccl-simplify-type-traits)
-      cuda::std::is_same_v<void, decltype(synchronizer_instance.do_wait(hierarchy, cuda::std::move(arrival_token)))>);
-    synchronizer_instance.do_wait(hierarchy, cuda::std::move(arrival_token));
-
     // Test do_sync_aligned(...).
     // NOLINTNEXTLINE(cccl-simplify-type-traits)
     static_assert(cuda::std::is_same_v<void, decltype(synchronizer_instance.do_sync_aligned(hierarchy))>);
     synchronizer_instance.do_sync_aligned(hierarchy);
 
-    // Test do_arrive_aligned(...).
-    static_assert(cuda::std::is_same_v<ArrivalToken, decltype(synchronizer_instance.do_arrive_aligned(hierarchy))>);
-    auto arrival_token_a = synchronizer_instance.do_arrive_aligned(hierarchy);
+    if constexpr (SynchronizerInstance::provides_arrive_wait())
+    {
+      static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
+      static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
+      static_assert(cuda::std::is_destructible_v<ArrivalToken>);
 
-    // Test do_wait_aligned(...).
-    static_assert(
-      cuda::std:: // NOLINT(cccl-simplify-type-traits)
-      is_same_v<void, decltype(synchronizer_instance.do_wait_aligned(hierarchy, cuda::std::move(arrival_token_a)))>);
-    synchronizer_instance.do_wait_aligned(hierarchy, cuda::std::move(arrival_token_a));
+      static_assert(cuda::std::is_same_v<ArrivalToken, decltype(synchronizer_instance.do_arrive(hierarchy))>);
+      auto token = synchronizer_instance.do_arrive(hierarchy);
+      static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_wait(hierarchy, cuda::std::move(token)))>);
+      synchronizer_instance.do_wait(hierarchy, cuda::std::move(token));
+
+      static_assert(cuda::std::is_same_v<ArrivalToken, decltype(synchronizer_instance.do_arrive_aligned(hierarchy))>);
+      auto aligned_token = synchronizer_instance.do_arrive_aligned(hierarchy);
+      static_assert(
+        cuda::std::is_void_v<decltype(synchronizer_instance.do_wait_aligned(hierarchy, cuda::std::move(aligned_token)))>);
+      synchronizer_instance.do_wait_aligned(hierarchy, cuda::std::move(aligned_token));
+    }
 
     // Test deinit(...);
     // NOLINTNEXTLINE(cccl-simplify-type-traits)

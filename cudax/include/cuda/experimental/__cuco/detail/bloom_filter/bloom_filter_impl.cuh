@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cub/device/device_for.cuh>
 #  include <cub/device/device_transform.cuh>
@@ -72,10 +72,10 @@ template <class _Key, ::cuda::std::size_t _NumBlocks, ::cuda::thread_scope _Scop
 class __bloom_filter_impl
 {
 public:
-  using __key_type    = _Key;
-  using __size_type   = ::cuda::std::size_t;
-  using __policy_type = _Policy;
-  using __word_type   = typename __policy_type::word_type;
+  using __key_type _CCCL_NODEBUG    = _Key;
+  using __size_type _CCCL_NODEBUG   = ::cuda::std::size_t;
+  using __policy_type _CCCL_NODEBUG = _Policy;
+  using __word_type _CCCL_NODEBUG   = typename __policy_type::word_type;
 
   static_assert(::cuda::std::is_same_v<__word_type, unsigned int>
                   || ::cuda::std::is_same_v<__word_type, unsigned long long>,
@@ -107,10 +107,11 @@ public:
   //! @brief Alignment of a filter block.
   //!
   //! @note The maximum alignment is 32 bytes, which is equivalent to one sector.
-  static constexpr ::cuda::std::size_t __alignment = ::cuda::std::min(
-    ::cuda::std::size_t{32},
-    static_cast<::cuda::std::size_t>(::cuda::std::max(__add_vertical_layout, __contains_vertical_layout))
-      * sizeof(__word_type));
+  static constexpr ::cuda::std::size_t __alignment =
+    (::cuda::std::min) (::cuda::std::size_t{32},
+                        static_cast<::cuda::std::size_t>(
+                          (::cuda::std::max) (__add_vertical_layout, __contains_vertical_layout))
+                          * sizeof(__word_type));
 
   //! @brief Opaque, properly aligned storage type of a single filter block.
   struct __filter_block_type
@@ -119,7 +120,7 @@ public:
   };
 
 private:
-  using __block_extent_type = ::cuda::std::extents<__size_type, _NumBlocks>;
+  using __block_extent_type _CCCL_NODEBUG = ::cuda::std::extents<__size_type, _NumBlocks>;
 
   __word_type* __words_;
   _CCCL_NO_UNIQUE_ADDRESS __block_extent_type __num_blocks_;
@@ -655,13 +656,13 @@ private:
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::array<__word_type, _NumWords>
   __vec_load_words(__size_type __index) const noexcept
   {
-    using __array_type = ::cuda::std::array<__word_type, _NumWords>;
+    using __array_type _CCCL_NODEBUG = ::cuda::std::array<__word_type, _NumWords>;
 
     // The block storage is aligned to `__alignment`, but a per-lane load at offset `__index` is
     // only guaranteed to be aligned to `min(_NumWords * sizeof(word_type), __alignment)`. Hand the
     // compiler the alignment that is actually delivered, not the block-level maximum.
     constexpr ::cuda::std::size_t __load_alignment =
-      ::cuda::std::min(static_cast<::cuda::std::size_t>(_NumWords) * sizeof(__word_type), __alignment);
+      (::cuda::std::min) (static_cast<::cuda::std::size_t>(_NumWords) * sizeof(__word_type), __alignment);
 
     const auto* __ptr = reinterpret_cast<const __array_type*>(__words_ + __index);
     return *::cuda::std::assume_aligned<__load_alignment>(__ptr);
@@ -863,6 +864,6 @@ private:
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDAX___CUCO_DETAIL_BLOOM_FILTER_BLOOM_FILTER_IMPL_CUH

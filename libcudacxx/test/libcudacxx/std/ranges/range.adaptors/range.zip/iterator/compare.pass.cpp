@@ -124,7 +124,7 @@ static_assert(cuda::std::random_access_iterator<LessThanIterator>);
 
 struct SmallerThanRange : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr SmallerThanRange(int (&b)[N])
       : IntBufferView(b)
@@ -145,7 +145,7 @@ static_assert(cuda::std::ranges::random_access_range<SmallerThanRange>);
 
 struct ForwardCommonView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ForwardCommonView(int (&b)[N])
       : IntBufferView(b)

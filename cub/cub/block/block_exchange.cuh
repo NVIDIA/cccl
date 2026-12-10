@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,6 +21,8 @@
 #include <cub/detail/constant.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/pow2.h>
@@ -299,7 +301,7 @@ private:
       _CUB::detail::uninitialized_copy_single(temp_storage.buff + item_offset, input_items[i]);
     }
 
-    __syncwarp(0xffffffff);
+    ::__syncwarp(0xffffffff);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; i++)
@@ -340,7 +342,7 @@ private:
         _CUB::detail::uninitialized_copy_single(temp_storage.buff + item_offset, input_items[i]);
       }
 
-      __syncwarp(0xffffffff);
+      ::__syncwarp(0xffffffff);
 
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < ItemsPerThread; i++)
@@ -372,7 +374,7 @@ private:
           _CUB::detail::uninitialized_copy_single(temp_storage.buff + item_offset, input_items[i]);
         }
 
-        __syncwarp(0xffffffff);
+        ::__syncwarp(0xffffffff);
 
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int i = 0; i < ItemsPerThread; i++)
@@ -524,7 +526,7 @@ private:
       _CUB::detail::uninitialized_copy_single(temp_storage.buff + item_offset, input_items[i]);
     }
 
-    __syncwarp(0xffffffff);
+    ::__syncwarp(0xffffffff);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; i++)
@@ -570,7 +572,7 @@ private:
           _CUB::detail::uninitialized_copy_single(temp_storage.buff + item_offset, input_items[i]);
         }
 
-        __syncwarp(0xffffffff);
+        ::__syncwarp(0xffffffff);
 
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int i = 0; i < ItemsPerThread; i++)

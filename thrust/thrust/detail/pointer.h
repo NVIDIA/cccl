@@ -418,7 +418,7 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
   template <class T, enable_if_t<(is_void_v<element_type> || is_same_v<T, element_type>), int> = 0>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static pointer pointer_to(T& r) noexcept(noexcept(::cuda::std::addressof(r)))
   {
-    return static_cast<element_type*>(::cuda::std::addressof(r));
+    return pointer(static_cast<element_type*>(::cuda::std::addressof(r)));
   }
 
   //! @brief Retrieve the address of the element pointed at by an thrust pointer

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -27,6 +27,7 @@
 #include <cub/detail/constant.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
 #include <cuda/std/__algorithm/min.h>
@@ -720,7 +721,7 @@ public:
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>> Sort(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -934,7 +935,7 @@ public:
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, values, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, values, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -1130,7 +1131,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1349,7 +1350,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1555,7 +1556,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1767,7 +1768,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1968,7 +1969,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -2179,7 +2180,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
