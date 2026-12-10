@@ -456,10 +456,8 @@ private:
   {
     if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared))
     {
-      // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
-      asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
-        ::__cvta_generic_to_shared(&__barrier)))
-                   : "memory");
+      (void) ::cuda::ptx::mbarrier_arrive_drop(
+        ::cuda::ptx::sem_release, ::cuda::ptx::scope_cta, ::cuda::ptx::space_shared, __native_handle(), 1);
       return;
     }
 
