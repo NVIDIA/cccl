@@ -32,8 +32,6 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/promote.h>
 
-#include <nv/target>
-
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
@@ -199,7 +197,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 [[nodiscard]] _CCCL_API inline __float128 modf(__float128 __x, __float128* __y) noexcept
 {
   // __builtin_modff128 is not used because it takes a _Float128*, which __float128* does not convert to in C++
-  NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_modf(__x, __y);))
+  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_modf(__x, __y);)
   const __float128 __integral_part = ::cuda::std::trunc(__x);
   *__y                             = __integral_part;
   // x - trunc(x) is exact. Integral values and infinities return a zero with the sign of the argument
