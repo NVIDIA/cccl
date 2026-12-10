@@ -389,6 +389,8 @@ public:
   //!
   //! The key-value pair `__first[i]` is inserted when `__pred(__stencil[i])` is true.
   //!
+  //! @pre `__pred` returns the same result for the same stencil value.
+  //!
   //! @note This function synchronizes the given stream. For asynchronous execution use
   //! `insert_if_async`.
   //!
@@ -415,6 +417,8 @@ public:
   //! @brief Asynchronously inserts keys in `[__first, __last)` whose stencil satisfies `__pred`.
   //!
   //! The key-value pair `__first[i]` is inserted when `__pred(__stencil[i])` is true.
+  //!
+  //! @pre `__pred` returns the same result for the same stencil value.
   //!
   //! @tparam _InputIt Device accessible random access input iterator whose value type is
   //! convertible to the map's `value_type`
@@ -509,6 +513,8 @@ public:
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
   //!
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
+  //!
   //! @note This function synchronizes the given stream. For asynchronous execution use
   //! `contains_if_async`.
   //!
@@ -542,6 +548,8 @@ public:
   //!
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
+  //!
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //!
   //! @tparam _InputIt Device accessible random access input iterator
   //! @tparam _StencilIt Device accessible random access iterator whose value type is convertible to
