@@ -18,7 +18,15 @@
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdio>
 #include <map>
+#include <stdexcept>
+#include <vector>
+
+#include <sys/types.h>
 
 using namespace cuda::experimental::stf;
 using namespace cuda::experimental::places;

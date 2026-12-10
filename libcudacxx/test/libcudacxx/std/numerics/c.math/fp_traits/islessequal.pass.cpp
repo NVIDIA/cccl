@@ -23,6 +23,7 @@
 
 #include <nv/target>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 // numeric_limits::has_denorm has been deprecated since C++23

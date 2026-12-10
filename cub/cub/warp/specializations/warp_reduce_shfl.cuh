@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,6 +18,8 @@
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl_ptx.cuh>
@@ -337,7 +339,8 @@ struct WarpReduceShfl
     // Convert to tail-segmented
     warp_flags >>= HeadSegmented;
     // Mask out the bits below the current thread
-    warp_flags &= ::cuda::ptx::get_sreg_lanemask_ge();
+    const auto lane_mask = ::cuda::ptx::get_sreg_lanemask_ge();
+    warp_flags &= lane_mask;
 
     // Mask of physical lanes outside the logical warp and convert to logical lanemask
     if constexpr (!is_full_warp)
@@ -346,11 +349,30 @@ struct WarpReduceShfl
     }
     // Mask in the last lane of logical warp
     warp_flags |= 1u << (LogicalWarpThreads - 1);
-    // Find the next set flag
-    const int last_lane = ::cuda::std::countr_zero(warp_flags);
-    T output            = input;
-    ShuffleReduce(output, reduction_op, last_lane);
-    return output;
+    if constexpr (is_full_warp && (is_warp_vote_any_op<ReductionOp, T> || is_warp_vote_all_op<ReductionOp, T>) )
+    {
+      // The lowest set bit in warp_flags marks the tail of this lane's segment
+      // XOR sets all bits through that tail. lane_mask removes the bits below this lane
+      const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
+      const auto value_mask   = __ballot_sync(0xFFFFFFFF, input);
+
+      if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+      {
+        return (value_mask & segment_mask) != 0;
+      }
+      else
+      {
+        return (value_mask & segment_mask) == segment_mask;
+      }
+    }
+    else
+    {
+      // Find the next set flag
+      const int last_lane = ::cuda::std::countr_zero(warp_flags);
+      T output            = input;
+      ShuffleReduce(output, reduction_op, last_lane);
+      return output;
+    }
   }
 };
 } // namespace detail

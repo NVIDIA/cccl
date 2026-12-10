@@ -19,7 +19,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 template <template <class...> class GroupTempl, class... Args>
 __device__ void test_make_group(Args&&... args)
@@ -28,7 +28,7 @@ __device__ void test_make_group(Args&&... args)
 
   static_assert(cuda::std::is_same_v<decltype(GroupTempl{cuda::std::forward<Args>(args)...}), decltype(group)>);
 
-  group.sync_aligned();
+  group.sync(cudax::coop::aligned);
 }
 
 template <template <class...> class GroupTempl,
@@ -58,7 +58,7 @@ __device__ void test_make_group_non_exhaustive(
   REQUIRE(group.has_value() == is_valid);
   if (group)
   {
-    group->sync_aligned();
+    group->sync(cudax::coop::aligned);
   }
 }
 

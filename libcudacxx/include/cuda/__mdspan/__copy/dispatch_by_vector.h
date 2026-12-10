@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__mdspan/__copy/tensor_copy_utils.h>
 #  include <cuda/__mdspan/__copy/types.h>
@@ -53,8 +53,9 @@ template <typename _SrcExtentT,
 __vector_size_bytes(const __raw_tensor<_SrcExtentT, _SrcStrideT, _TpSrc, _MaxRank>& __src,
                     const __raw_tensor<_DstExtentT, _DstStrideT, _TpDst, _MaxRank>& __dst)
 {
-  return ::cuda::std::min(
-    {::cuda::__max_alignment(__src), ::cuda::__max_alignment(__dst), ::cuda::__max_gpu_arch_vector_size()});
+  return (::cuda::std::min) ({::cuda::__max_alignment(__src),
+                              ::cuda::__max_alignment(__dst),
+                              ::cuda::__max_gpu_arch_vector_size()});
 }
 
 template <int _VectorSize>
@@ -143,5 +144,5 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // _CUDA___MDSPAN___COPY_DISPATCH_BY_VECTOR_H

@@ -62,6 +62,7 @@ jobs:
           cat <<"EOF" > "$RUNNER_TEMP/ci.sh"
           #! /usr/bin/env bash
           set -eo pipefail
+          export CMAKE_CUDA_COMPILER_LAUNCHER="$HOME/cccl/ci/util/trace_nvcc.sh"
           ulimit -n $(ulimit -Hn)
           ~/cccl/ci/matx/build_matx.sh
           sccache --show-adv-stats
@@ -100,13 +101,14 @@ jobs:
 
           echo "::add-mask::$SCCACHE_DIST_AUTH_TOKEN"
 
+          # Bound local NVCC parallelism while sccache handles host compiles.
+          # MatX's copy tests intentionally convert floats to integers. Suppress NVCC's
+          # conversion diagnostic, which MatX's -Werror otherwise promotes to an error.
           .devcontainer/launch.sh \
             --docker \
-            --cuda 13.4 \
-            --host gcc14 \
             --cuda-ext \
             --env "AWS_ROLE_ARN=" \
-            --env "PARALLEL_LEVEL=$(ulimit -Hn)" \
+            --env "PARALLEL_LEVEL=$(nproc)" \
             --env "CCCL_TAG=${CCCL_TAG}" \
             --env "CCCL_VERSION=${CCCL_VERSION}" \
             --env "GITHUB_ENV=$GITHUB_ENV" \
@@ -122,5 +124,14 @@ jobs:
             --env "SCCACHE_DIST_URL=$SCCACHE_DIST_URL" \
             --env "SCCACHE_DIST_AUTH_TYPE=token" \
             --env "SCCACHE_DIST_AUTH_TOKEN=$SCCACHE_DIST_AUTH_TOKEN" \
+            --env "NVCC_APPEND_FLAGS=${NVCC_APPEND_FLAGS:+${NVCC_APPEND_FLAGS} }--diag-suppress=2463" \
             --volume "$RUNNER_TEMP/ci.sh:/ci.sh" \
             -- /ci.sh
+
+      - name: Upload NVCC traces
+        if: ${{ always() }}
+        uses: ./.github/actions/upload-nvcc-traces
+        with:
+          name: zz_traces-matx
+          # The repository root: paths are build/<toolchain>/..., as in the traces of CCCL's own jobs.
+          directory: .

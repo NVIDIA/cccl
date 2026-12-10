@@ -35,7 +35,7 @@ inner_product(_InputIterator1 __first1, _InputIterator1 __last1, _InputIterator2
 {
   for (; __first1 != __last1; ++__first1, (void) ++__first2)
   {
-    __init = ::cuda::std::move(__init) + *__first1 * *__first2;
+    __init = ::cuda::std::move(__init) + (*__first1 * *__first2);
   }
   return __init;
 }
