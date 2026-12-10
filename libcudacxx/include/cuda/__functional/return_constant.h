@@ -21,25 +21,25 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__type_traits/is_nothrow_copy_constructible.h>
-
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-//! `return_constant` is a function object that returns a constant value.
 template <class _Tp>
 struct __return_constant
 {
-  _Tp __value;
+  _Tp __value_;
 
+  _CCCL_EXEC_CHECK_DISABLE
   template <class... _Args>
-  [[nodiscard]] _CCCL_API constexpr _Tp operator()(_Args&&...) const
-    noexcept(::cuda::std::is_nothrow_copy_constructible_v<_Tp>)
+  [[nodiscard]] _CCCL_API constexpr const _Tp& operator()(const _Args&...) const noexcept
   {
-    return __value;
+    return __value_;
   }
 };
+
+template <class _Tp>
+__return_constant(_Tp) -> __return_constant<_Tp>;
 
 _CCCL_END_NAMESPACE_CUDA
 
