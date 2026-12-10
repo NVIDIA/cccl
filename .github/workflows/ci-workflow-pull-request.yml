@@ -576,11 +576,7 @@ jobs:
             inputs+=(--input "${entry}")
           done
 
-          python3 ci/sass/render_report.py "${inputs[@]}" --output "${comment_path}"
-
-          if [[ "${outcome}" == "CHANGE" ]]; then
-            printf '\nTo approve these changes, someone with write access who is not the author posts this command while %s is the current PR head:\n\n```\n/sass diff ok %s\n```\n' "${GITHUB_SHA:0:7}" "${GITHUB_SHA}" >> "${comment_path}"
-          fi
+          python3 ci/sass/render_report.py "${inputs[@]}" --head-sha "${GITHUB_SHA}" --output "${comment_path}"
 
           cat "${comment_path}" >> "${GITHUB_STEP_SUMMARY}"
           echo "SASS outcome: ${outcome}."

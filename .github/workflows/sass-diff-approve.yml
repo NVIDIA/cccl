@@ -182,8 +182,15 @@ jobs:
               ...context.repo,
               ref: sha,
             });
+            const found = statuses.map((status) => `${status.context}=${status.state}`).join(", ");
+            core.info(`Statuses of ${sha}: ${found || "none"}.`);
+
+            // The commit has no SASS approval status until CI reports on it.
             const state = statuses.find((status) => status.context === "SASS approval")?.state;
-            core.info(`SASS approval status of ${sha}: ${state ?? "not set"}.`);
+            if (![undefined, "pending", "success"].includes(state)) {
+              core.setFailed(`The SASS approval status of ${sha} is ${state}. CI sets only pending and success.`);
+              return;
+            }
 
             if (state !== "pending") {
               await github.rest.issues.createComment({
@@ -209,10 +216,10 @@ jobs:
               description: `Approved by @${comment.user.login}`,
               target_url: comment.html_url,
             });
+            core.info(`Recorded approval by @${comment.user.login} for ${sha}.`);
             await github.rest.reactions.createForIssueComment({
               request: { retries: 0 },
               ...context.repo,
               comment_id: comment.id,
               content: "+1",
             });
-            core.info(`Recorded approval by @${comment.user.login} for ${sha}.`);
