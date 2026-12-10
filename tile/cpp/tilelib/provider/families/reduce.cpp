@@ -218,9 +218,8 @@ extern "C" __device__ void %ENTRY_NAME%(
     // its empty TempStorage locally without a shared-storage reuse barrier.
     typename ReduceT::TempStorage temp_storage;
     const ValueT aggregate = ReduceT(temp_storage).%REDUCE_CALL%;
-    // CUB distributes the two aggregates into lanes 0 and 1. Replicate them
-    // into the even/odd output lanes described by the fragment map.
-    output_rmem[0] = cub::ShuffleIndex<32>(aggregate, threadIdx.x % kBatches, 0xffffffffu);
+    // Replicate the aggregates from lanes 0 and 1 of each logical warp.
+    output_rmem[0] = cub::ShuffleIndex<kLogicalWarpThreads>(aggregate, threadIdx.x % kBatches, 0xffffffffu);
 }
 )CUDA";
 

@@ -288,7 +288,7 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
    :end-before: tile-reduce-calls-end
    :dedent: 2
 
-.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::reduction_result_t<ct::tile<T, Shape>, Axis> reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept
+.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::automatic> ct::reduction_result_t<ct::tile<T, Shape>, Axis> reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept
 
    Combine the values of a tile along one axis, or the whole of a
    one-dimensional tile.
@@ -342,13 +342,10 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
    smaller. The result for a tile that holds a NaN, or both ``+0.0`` and
    ``-0.0``, therefore depends on where those values are.
 
-   With CUDA 13.5.37 on a GPU of compute capability 12.0, ``sum<1>`` with
-   the default policy can write out of bounds. Compute Sanitizer reports the
-   writes for a tile with eight rows of 64, 128 or 256 values in a kernel
-   with no worker hint, and the sums were correct in every run. No write was
-   reported with ``reduce_policy<reduce_algorithm::raking>``, for tiles of
-   2, 4 or 16 rows, or for the 8 by 128 tile with a worker hint of 1 or 8.
-   Pass the raking policy to a call that reduces the rows of a matrix.
+   The default for eight results of 64, 128 or 256 values each is
+   ``raking``. Other shapes default to ``warp_reductions``. An explicit
+   policy selects its algorithm for every shape. See
+   :ref:`tile-multirow-reduction-workaround`.
 
    A tile of ``bool``, and an operation other than the seven above, match no
    overload, and the compiler reports ``no matching function``.
@@ -356,16 +353,16 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
    .. seealso::
 
       :cpp:class:`cub::WarpReduce`
-         The CUB class behind the default policy.
+         The CUB class used by ``warp_reductions``.
 
       :cpp:class:`cub::WarpReduceBatched`
-         The CUB class behind the default policy for the ``double`` tiles
+         The CUB class used for the ``double`` tiles
          that ``warp_reductions`` names.
 
       :cpp:class:`cub::BlockReduce`
          The CUB class behind the two raking policies.
 
-.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> ct::reduction_result_t<ct::tile<T, Shape>, Axis> sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
+.. cpp:function:: template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::automatic> ct::reduction_result_t<ct::tile<T, Shape>, Axis> sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
 
    Sum the values of a tile along one axis, or the whole of a
    one-dimensional tile.
@@ -378,9 +375,13 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
 .. cpp:enum-class:: reduce_algorithm
 
+   .. cpp:enumerator:: automatic
+
+      Select the default algorithm for the input shape.
+
    .. cpp:enumerator:: warp_reductions
 
-      The default. Each result is computed on 32 of the kernel's threads
+      Each result is computed on 32 of the kernel's threads
       with ``cub::WarpReduce``. For ``double``, an even number of results of
       2, 4, 8 or 16 values each is computed in pairs with
       ``cub::WarpReduceBatched``.
@@ -393,7 +394,7 @@ These four calls reduce a tile of 256 values and an 8 by 128 matrix:
 
       The variant of ``raking`` that CUB offers for commutative operations.
 
-.. cpp:struct:: template<reduce_algorithm Algorithm = reduce_algorithm::warp_reductions> reduce_policy
+.. cpp:struct:: template<reduce_algorithm Algorithm = reduce_algorithm::automatic> reduce_policy
 
    Selects the algorithm of a reduction. Pass one as the last argument:
    ``sum<1>(matrix, reduce_policy<reduce_algorithm::raking>{})``.

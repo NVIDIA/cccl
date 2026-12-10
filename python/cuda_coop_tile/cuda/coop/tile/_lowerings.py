@@ -1681,10 +1681,14 @@ def _reduce_impl(value, axis, keepdims, broadcast, *, options):
         broadcast_shape,
     ) = _reduce_axes(value, axis, keepdims, broadcast)
     dispatch = dispatch_sum if is_sum else dispatch_reduce
+    algorithm = options.algorithm
+    if algorithm is None and batches == 8 and reduction_size in (64, 128, 256):
+        # CUDA 13.5.37 can miscompile the warp result layout for these rows.
+        algorithm = "raking"
     decision = dispatch(
         numel=reduction_size,
         dtype=tile_ty.dtype,
-        requested_algorithm=options.algorithm,
+        requested_algorithm=algorithm,
     )
     kwargs = {
         "items_per_thread": (reduction_size + decision.block_threads - 1)

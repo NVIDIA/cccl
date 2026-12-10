@@ -116,23 +116,26 @@ def test_cuda_coop_tile_sum_items_per_thread_matrix(monkeypatch, num_items):
 
 
 @pytest.mark.parametrize(
-    "worker_warps,dtype_name",
+    "worker_warps,dtype_name,columns",
     [
-        (None, "float64"),
-        (4, "float64"),
-        (8, "float64"),
-        (16, "float64"),
-        (8, "float32"),
-        (16, "int32"),
+        (None, "float64", 128),
+        (None, "float32", 64),
+        (4, "float64", 128),
+        (8, "float64", 128),
+        (16, "float64", 128),
+        (8, "float32", 128),
+        (16, "int32", 128),
     ],
 )
 def test_axis_reductions_compose_across_worker_counts(
-    monkeypatch, worker_warps, dtype_name
+    monkeypatch, worker_warps, dtype_name, columns
 ):
     _configure_e2e_environment(monkeypatch)
     torch, _, _ = _import_e2e_modules()
     dtype = getattr(torch, dtype_name)
-    host = (torch.arange(1024).reshape(8, 128) * 17 % 101 - 50).to(dtype)
+    host = (torch.arange(8 * columns).reshape(8, columns) * 17 % 101 - 50).to(
+        dtype
+    )
     if dtype.is_floating_point:
         host = host / 7
     source = host.cuda()
@@ -149,8 +152,8 @@ def test_axis_reductions_compose_across_worker_counts(
 
     @ct.kernel(**kernel_options)
     def kernel(source, vector, rows, kept, minima, maxima, total, dependent):
-        values = ct.load(source, (0, 0), (8, 128))
-        lanes = ct.load(vector, (0,), (128,))
+        values = ct.load(source, (0, 0), (8, columns))
+        lanes = ct.load(vector, (0,), (columns,))
         scalar = coop.sum(lanes)
         row_sums = coop.sum(values, axis=1)
         retained = coop.sum(values, axis=-1, keepdims=True)

@@ -71,6 +71,7 @@ enum class reduce_algorithm
   raking_commutative_only,
   raking,
   warp_reductions,
+  automatic,
 };
 
 /**
@@ -101,7 +102,7 @@ struct scan_policy
 /**
  * @brief Select a reduction algorithm; physical participation remains compiler-selected.
  */
-template <reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <reduce_algorithm Algorithm = reduce_algorithm::automatic>
 struct reduce_policy
 {};
 
@@ -444,22 +445,38 @@ scan_call(ct::tile<T, ct::shape<N>> input, T runtime_initial, T runtime_prefix) 
   }
 }
 
+[[nodiscard]] _CCCL_COOP_TILE_API constexpr reduce_algorithm
+select_reduce_algorithm(reduce_algorithm algorithm, size_t width, size_t batches) noexcept
+{
+  if (algorithm != reduce_algorithm::automatic)
+  {
+    return algorithm;
+  }
+  // CUDA 13.5.37 can miscompile the warp result layout for these row shapes.
+  if (batches == 8 && (width == 64 || width == 128 || width == 256))
+  {
+    return reduce_algorithm::raking;
+  }
+  return reduce_algorithm::warp_reductions;
+}
+
 template <typename T, size_t N, size_t Batches, reduce_algorithm Algorithm>
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<Batches>>
 sum_batched_call(ct::tile<T, ct::shape<N>> input) noexcept
 {
   static_assert(N > 0, "cuda::coop::tile sum expects a non-empty tile");
-  if constexpr (Algorithm == reduce_algorithm::raking_commutative_only)
+  constexpr auto algorithm = detail::select_reduce_algorithm(Algorithm, N / Batches, Batches);
+  if constexpr (algorithm == reduce_algorithm::raking_commutative_only)
   {
     return detail::sum_batched_foreign<N, T, "raking_commutative_only", cpp_dtype_token_v<T>, Batches>(input);
   }
-  else if constexpr (Algorithm == reduce_algorithm::raking)
+  else if constexpr (algorithm == reduce_algorithm::raking)
   {
     return detail::sum_batched_foreign<N, T, "raking", cpp_dtype_token_v<T>, Batches>(input);
   }
   else
   {
-    static_assert(Algorithm == reduce_algorithm::warp_reductions);
+    static_assert(algorithm == reduce_algorithm::warp_reductions);
     return detail::sum_batched_foreign<N, T, "warp_reductions", cpp_dtype_token_v<T>, Batches>(input);
   }
 }
@@ -472,18 +489,19 @@ reduce_batched_call(ct::tile<T, ct::shape<N>> input) noexcept
   static_assert(!IntegralOnly || ::cuda::std::is_integral_v<T>,
                 "cuda::coop::tile bitwise reductions require an integer "
                 "tile dtype");
-  if constexpr (Algorithm == reduce_algorithm::raking_commutative_only)
+  constexpr auto algorithm = detail::select_reduce_algorithm(Algorithm, N / Batches, Batches);
+  if constexpr (algorithm == reduce_algorithm::raking_commutative_only)
   {
     return detail::reduce_batched_foreign<N, T, "raking_commutative_only", BinaryOp, cpp_dtype_token_v<T>, Batches>(
       input);
   }
-  else if constexpr (Algorithm == reduce_algorithm::raking)
+  else if constexpr (algorithm == reduce_algorithm::raking)
   {
     return detail::reduce_batched_foreign<N, T, "raking", BinaryOp, cpp_dtype_token_v<T>, Batches>(input);
   }
   else
   {
-    static_assert(Algorithm == reduce_algorithm::warp_reductions);
+    static_assert(algorithm == reduce_algorithm::warp_reductions);
     return detail::reduce_batched_foreign<N, T, "warp_reductions", BinaryOp, cpp_dtype_token_v<T>, Batches>(input);
   }
 }
@@ -1146,7 +1164,7 @@ scan(ct::tile<T, ct::shape<N>> input, ControlT seed_or_prefix, scan_policy<Algor
  * `T` must be a supported numeric type. For valid Tile shapes, `N` must be
  * 1, 2, 4, 8, 16 or a positive multiple of 32.
  */
-template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T>)
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>>
 sum(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> = {}) noexcept
@@ -1161,7 +1179,7 @@ sum(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> = {}) noexcept
  * for accumulation and output. Independent reductions execute through native batching.
  * For valid Tile shapes, the reduced-axis extent must be 1, 2, 4, 8, 16 or a positive multiple of 32.
  */
-template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T> && Axis < Shape::rank())
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::reduction_result_t<ct::tile<T, Shape>, Axis>
 sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
@@ -1180,7 +1198,7 @@ sum(ct::tile<T, Shape> input, reduce_policy<Algorithm> = {}) noexcept
  * numeric and a typed operation must match it. Integer bitwise operations additionally require
  * integral `T`. For valid Tile shapes, `N` must be 1, 2, 4, 8, 16 or a positive multiple of 32.
  */
-template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <typename T, size_t N, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T>)
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>>
 reduce(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> policy = {}) noexcept
@@ -1188,7 +1206,7 @@ reduce(ct::tile<T, ct::shape<N>> input, reduce_policy<Algorithm> policy = {}) no
   return ::cuda::coop::tile::sum(input, policy);
 }
 
-template <typename T, size_t N, typename OpT, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <typename T, size_t N, typename OpT, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T> && detail::compatible_functor_v<T, OpT>)
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>>
 reduce(ct::tile<T, ct::shape<N>> input, ::cuda::std::plus<OpT>, reduce_policy<Algorithm> policy = {}) noexcept
@@ -1204,7 +1222,7 @@ reduce(ct::tile<T, ct::shape<N>> input, ::cuda::std::plus<OpT>, reduce_policy<Al
  * constraints match the one-dimensional broadcast overloads. For valid Tile shapes,
  * the reduced-axis extent must be 1, 2, 4, 8, 16 or a positive multiple of 32.
  */
-template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <size_t Axis, typename T, typename Shape, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T> && Axis < Shape::rank())
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::reduction_result_t<ct::tile<T, Shape>, Axis>
 reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept
@@ -1212,11 +1230,7 @@ reduce(ct::tile<T, Shape> input, reduce_policy<Algorithm> policy = {}) noexcept
   return ::cuda::coop::tile::sum<Axis>(input, policy);
 }
 
-template <size_t Axis,
-          typename T,
-          typename Shape,
-          typename OpT,
-          reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>
+template <size_t Axis, typename T, typename Shape, typename OpT, reduce_algorithm Algorithm = reduce_algorithm::automatic>
   requires(detail::supported_element_v<T> && detail::compatible_functor_v<T, OpT> && Axis < Shape::rank())
 [[nodiscard]] _CCCL_COOP_TILE_API inline ct::reduction_result_t<ct::tile<T, Shape>, Axis>
 reduce(ct::tile<T, Shape> input, ::cuda::std::plus<OpT>, reduce_policy<Algorithm> policy = {}) noexcept
@@ -1229,7 +1243,7 @@ reduce(ct::tile<T, Shape> input, ::cuda::std::plus<OpT>, reduce_policy<Algorithm
               size_t N,                                                                                             \
               typename OpT,                                                                                         \
                                                                                                                     \
-              reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>                                       \
+              reduce_algorithm Algorithm = reduce_algorithm::automatic>                                             \
       requires(detail::supported_element_v<T> && detail::compatible_functor_v<T, OpT>                               \
                && (!_IntegralOnly || ::cuda::std::is_integral_v<T>) )                                               \
     [[nodiscard]] _CCCL_COOP_TILE_API inline ct::tile<T, ct::shape<N>> reduce(                                      \
@@ -1243,7 +1257,7 @@ reduce(ct::tile<T, Shape> input, ::cuda::std::plus<OpT>, reduce_policy<Algorithm
               typename T,                                                                                           \
               typename Shape,                                                                                       \
               typename OpT,                                                                                         \
-              reduce_algorithm Algorithm = reduce_algorithm::warp_reductions>                                       \
+              reduce_algorithm Algorithm = reduce_algorithm::automatic>                                             \
       requires(detail::supported_element_v<T> && detail::compatible_functor_v<T, OpT>                               \
                && (!_IntegralOnly || ::cuda::std::is_integral_v<T>) && Axis < Shape::rank())                        \
     [[nodiscard]] _CCCL_COOP_TILE_API inline ct::reduction_result_t<ct::tile<T, Shape>, Axis> reduce(               \
