@@ -106,9 +106,8 @@ struct scan_batch_kernel_params
   OutputT* ptrOut;
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
   warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batchState;
-  ::cuda::std::size_t numElem     = 0;
-  int numStages                   = 0;
-  ::cuda::std::uint64_t firstTile = 0; // claimed by device_scan_batch_lookahead_body before squad dispatch
+  ::cuda::std::size_t numElem;
+  int numStages;
 };
 
 // holds all scan kernel resources
@@ -1056,13 +1055,22 @@ struct lookahead_scan_closure
 
     _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
-    // Persistent deferred CTAs receive their first tile from device_scan_batch_lookahead_body, which claims it before
-    // squad dispatch. Ordinary SM100 starts at blockIdx.x; ordinary SM90 uses an atomic counter.
+    // Persistent deferred CTAs claim their first tile from the global ticket counter. Ordinary SM100 starts at
+    // blockIdx.x; ordinary SM90 uses an atomic counter.
     tile_index_t idxTile = [&] {
       tile_index_t first_tile;
       if constexpr (IsDeferred)
       {
-        first_tile = params.firstTile;
+        __shared__ ::cuda::std::uint64_t s_first_tile;
+        if (specialRegisters.threadIdxX == 0)
+        {
+          s_first_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(
+            &params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
+        }
+        // Each squad runs its own copy of this code, so the threads of the block do not wait at the same instruction.
+        // __syncthreads() requires that; __barrier_sync(0) is the same block-wide barrier without that requirement.
+        ::__barrier_sync(0);
+        first_tile = s_first_tile;
       }
       else
       {
@@ -1413,24 +1421,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
     scan_batch_kernel_params<InputT, OutputT, AccumT, NumBuffers>,
     StableReductionOrder>;
 
-  // Claim the first tile before squadDispatch. Each squad runs its own copy of the squad code, so a __syncthreads()
-  // inside it would not be a single barrier for the whole block.
-  auto local_params = params;
-  {
-    __shared__ ::cuda::std::uint64_t s_first_tile;
-    if (specialRegisters.threadIdxX == 0)
-    {
-      s_first_tile =
-        _CUB::detail::warpspeed::atomic_fetch_add_relaxed(&params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
-    }
-    __syncthreads();
-    local_params.firstTile = s_first_tile;
-  }
-
   warpspeed::squadDispatch(
     specialRegisters, closure_t::scanSquads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
-      closure_t{specialRegisters, local_params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(
-        squad);
+      closure_t{specialRegisters, params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(squad);
     });
 #endif // __cccl_ptx_isa >= 860
 }
