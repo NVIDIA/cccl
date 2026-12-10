@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import inspect
 import re
 from itertools import dropwhile, takewhile
 from pathlib import Path
@@ -153,7 +154,7 @@ def _keyword_values(statement: str) -> dict[str, object]:
     raise AssertionError(f"no call in: {statement}")
 
 
-def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
+def _call_shape(statement: str) -> tuple[str, int, tuple[str, ...]]:
     """The primitive a statement calls and the keywords it passes."""
     for node in ast.walk(ast.parse(statement)):
         if (
@@ -162,11 +163,15 @@ def _call_shape(statement: str) -> tuple[str, tuple[str, ...]]:
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "coop"
         ):
-            return node.func.attr, tuple(sorted(k.arg for k in node.keywords))
+            return (
+                node.func.attr,
+                len(node.args),
+                tuple(sorted(k.arg for k in node.keywords)),
+            )
     raise AssertionError(f"no primitive call in: {statement}")
 
 
-def _tested_call_shapes() -> set[tuple[str, tuple[str, ...]]]:
+def _tested_call_shapes() -> set[tuple[str, int, tuple[str, ...]]]:
     sources = sorted((PACKAGE_ROOT / "examples").glob("*.py"))
     sources += sorted(
         (PACKAGE_ROOT / "tests/integration/docs").glob(
@@ -330,13 +335,18 @@ def test_default_call_matches_a_tested_kernel(family: str) -> None:
 @pytest.mark.parametrize("family", _FAMILIES)
 def test_every_call_line_is_a_real_call(family: str) -> None:
     """Each printed call names the case's function and real parameters."""
+    from cuda.coop.tile import _api
+
     parameters = _api_parameters()
     for key, case in _table(family)["cases"].items():
         function = key.partition("|")[0]
         python, cpp = (line["text"] for line in case["call"])
-        name, keywords = _call_shape(python)
+        name, positional, keywords = _call_shape(python)
         assert name == function, key
         assert set(keywords) <= parameters[function], key
+        inspect.signature(getattr(_api, name)).bind(
+            *([None] * positional), **dict.fromkeys(keywords)
+        )
         passed = _keyword_values(python)
         for keyword in _OPERATION_TABLES.keys() & passed.keys():
             assert passed[keyword] in _operations(keyword), key
