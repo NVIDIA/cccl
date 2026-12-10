@@ -9,6 +9,7 @@
 #include <thrust/device_vector.h>
 
 #include <cuda/cmath>
+#include <cuda/memory>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
@@ -70,9 +71,17 @@ struct merge_order
   }
 };
 
-template <typename T, typename Geometry, cub::BlockMergeAlgorithm Algorithm>
+template <typename T, typename Geometry, cub::BlockMergeAlgorithm Algorithm, bool PrivateStorage>
 _CCCL_KERNEL_ATTRIBUTES void merge_runs(
-  const T* input, const int* boundaries, T* output, merge_order compare, bool shared_output, bool private_storage)
+  T* input,
+  const int* boundaries,
+  T* output,
+  int* shared_results,
+  merge_order compare,
+  bool shared_output,
+  bool global_input,
+  bool global_offsets,
+  bool const_input)
 {
   constexpr int threads = Geometry::x * Geometry::y * Geometry::z;
   constexpr int count   = threads * Geometry::items;
@@ -91,34 +100,61 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
 
   for (int i = tid; i <= runs; i += threads)
   {
-    data.offsets[i] = boundaries[block * offset_stride + i];
+    data.offsets[i] = boundaries[(block * offset_stride) + i];
   }
 
   // Repeat using the same storage to cover synchronization before shared-memory reuse.
   for (int repeat = 0; repeat < reuse_count; ++repeat)
   {
-    for (int i = tid; i <= count; i += threads)
+    if (!global_input)
     {
-      data.keys[i] = i < count ? input[block * count + i] : T{};
+      for (int i = tid; i <= count; i += threads)
+      {
+        data.keys[i] = i < count ? input[(block * count) + i] : T{};
+      }
     }
     ::__syncthreads();
     T items[Geometry::items];
     const T* merged = nullptr;
-    auto merge      = private_storage ? merge_t{} : merge_t{temporary};
+    auto merge      = PrivateStorage ? merge_t{} : merge_t{temporary};
+
+    T* keys            = global_input ? input + (block * count) : data.keys;
+    const int* offsets = global_offsets ? boundaries + (block * offset_stride) : data.offsets;
 
     if (shared_output)
     {
-      merged = merge.MergeToShared(data.keys, data.offsets, runs, compare);
+      merged = const_input ? merge.MergeToShared(static_cast<const T*>(keys), offsets, runs, compare)
+                           : merge.MergeToShared(keys, offsets, runs, compare);
+    }
+    else if (const_input)
+    {
+      merge.Merge(static_cast<const T*>(keys), offsets, runs, items, compare);
     }
     else
     {
-      merge.Merge(data.keys, data.offsets, runs, items, compare);
+      merge.Merge(keys, offsets, runs, items, compare);
+    }
+    if (tid == 0)
+    {
+      shared_results[block] =
+        !shared_output || cuda::device::is_address_from(merged, cuda::device::address_space::shared);
+      if (const_input && !global_input)
+      {
+        for (int index = 0; index < count; ++index)
+        {
+          if (!(data.keys[index] == input[(block * count) + index]))
+          {
+            shared_results[block] = 0;
+            break;
+          }
+        }
+      }
     }
 
     for (int i = 0; i < Geometry::items; ++i)
     {
       const int rank = tid * Geometry::items + i;
-      output[(block * reuse_count + repeat) * count + rank] =
+      output[(((block * reuse_count) + repeat) * count) + rank] =
         shared_output ? (rank < data.offsets[runs] ? merged[rank] : T{}) : items[i];
     }
     ::__syncthreads();
@@ -212,13 +248,25 @@ template <typename T>
 }
 
 template <typename T, typename Geometry, cub::BlockMergeAlgorithm Algorithm>
-void check_runs(c2h::host_vector<T> input,
-                const c2h::host_vector<int>& boundaries,
-                bool descending,
-                bool shared_output,
-                bool private_storage)
+void check_runs(
+  c2h::host_vector<T> input,
+  const c2h::host_vector<int>& boundaries,
+  bool descending,
+  bool shared_output,
+  bool private_storage,
+  bool global_input   = false,
+  bool global_offsets = false,
+  bool const_input    = false)
 {
   constexpr int capacity = Geometry::x * Geometry::y * Geometry::z * Geometry::items;
+  CAPTURE(static_cast<int>(Algorithm),
+          capacity,
+          descending,
+          shared_output,
+          private_storage,
+          global_input,
+          global_offsets,
+          const_input);
   c2h::host_vector<T> expected(max_runs * capacity * reuse_count, T{});
   const merge_order compare{descending};
 
@@ -247,19 +295,45 @@ void check_runs(c2h::host_vector<T> input,
   c2h::device_vector<T> d_input        = input;
   c2h::device_vector<int> d_boundaries = boundaries;
   c2h::device_vector<T> d_output(expected.size(), thrust::default_init);
+  c2h::device_vector<int> shared_results(max_runs, 0);
   const dim3 block(Geometry::x, Geometry::y, Geometry::z);
 
-  merge_runs<T, Geometry, Algorithm><<<max_runs, block>>>(
-    thrust::raw_pointer_cast(d_input.data()),
-    thrust::raw_pointer_cast(d_boundaries.data()),
-    thrust::raw_pointer_cast(d_output.data()),
-    compare,
-    shared_output,
-    private_storage);
+  if (private_storage)
+  {
+    merge_runs<T, Geometry, Algorithm, true><<<max_runs, block>>>(
+      thrust::raw_pointer_cast(d_input.data()),
+      thrust::raw_pointer_cast(d_boundaries.data()),
+      thrust::raw_pointer_cast(d_output.data()),
+      thrust::raw_pointer_cast(shared_results.data()),
+      compare,
+      shared_output,
+      global_input,
+      global_offsets,
+      const_input);
+  }
+  else
+  {
+    merge_runs<T, Geometry, Algorithm, false><<<max_runs, block>>>(
+      thrust::raw_pointer_cast(d_input.data()),
+      thrust::raw_pointer_cast(d_boundaries.data()),
+      thrust::raw_pointer_cast(d_output.data()),
+      thrust::raw_pointer_cast(shared_results.data()),
+      compare,
+      shared_output,
+      global_input,
+      global_offsets,
+      const_input);
+  }
 
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
   REQUIRE(expected == d_output);
+  const c2h::host_vector<int> expected_spaces(max_runs, 1);
+  REQUIRE(expected_spaces == shared_results);
+  if (global_input)
+  {
+    REQUIRE(input == d_input);
+  }
 }
 
 CUB_TEST("BlockMerge merges evenly sized runs", "[block][merge]", CUB_SMALL, key_types, algorithms)
@@ -321,7 +395,7 @@ CUB_TEST("BlockMerge merges a partial tile", "[block][merge]", CUB_SMALL, key_ty
   const bool shared_output   = GENERATE(false, true);
   const bool private_storage = GENERATE(false, true);
   const auto input           = make_keys<type>(seed, max_runs * capacity);
-  const int live_keys        = capacity / 2 + 1;
+  const int live_keys        = (capacity / 2) + 1;
   const auto boundaries      = random_boundaries(seed, live_keys);
 
   check_runs<type, test_geometry_t, algorithm>(input, boundaries, descending, shared_output, private_storage);
@@ -412,6 +486,27 @@ CUB_TEST("BlockMerge merges already ordered runs", "[block][merge]", CUB_SMALL, 
   check_runs<type, test_geometry_t, algorithm>(input, boundaries, descending, shared_output, private_storage);
 }
 
+CUB_TEST(
+  "BlockMerge dispatches shared and global input", "[block][merge][address-space]", CUB_SMALL, key_types, algorithms)
+{
+  using type                 = c2h::get<0, TestType>;
+  using test_geometry_t      = test_geometry<type>;
+  constexpr auto algorithm   = c2h::get<1, TestType>::value;
+  constexpr int capacity     = test_geometry_t::x * test_geometry_t::y * test_geometry_t::z * test_geometry_t::items;
+  const int total            = GENERATE_COPY(0, 1, capacity / 2, capacity);
+  const bool global_input    = GENERATE(false, true);
+  const bool global_offsets  = GENERATE(false, true);
+  const bool const_input     = GENERATE(false, true);
+  const bool descending      = GENERATE(false, true);
+  const bool shared_output   = GENERATE(false, true);
+  const bool private_storage = GENERATE(false, true);
+  const auto input           = make_keys<type>(C2H_SEED(1), max_runs * capacity);
+  const auto boundaries      = even_boundaries(total);
+
+  check_runs<type, test_geometry_t, algorithm>(
+    input, boundaries, descending, shared_output, private_storage, global_input, global_offsets, const_input);
+}
+
 #if GEOMETRY == 0
 
 template <int Items>
@@ -425,7 +520,7 @@ _CCCL_KERNEL_ATTRIBUTES void pair_windows(cub::detail::block_merge_window* windo
     const int threads = 1 << log_threads;
     if (lane < threads)
     {
-      windows[count * 511 + threads - 1 + lane] = layout::pair_window(count, log_threads, lane);
+      windows[(count * 511) + threads - 1 + lane] = layout::pair_window(count, log_threads, lane);
     }
   }
 }
@@ -450,7 +545,7 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
       int previous_end  = 0;
       for (int lane = 0; lane < threads; ++lane)
       {
-        const auto window = windows[count * 511 + threads - 1 + lane];
+        const auto window = windows[(count * 511) + threads - 1 + lane];
         int begin;
         int end;
         if (count <= items * threads)
@@ -461,10 +556,10 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
         else
         {
           const int stride    = count <= (items + 1) * threads ? items : ((count / threads) - 1) | 1;
-          const int remainder = count - stride * threads;
+          const int remainder = count - (stride * threads);
           const int pairs     = remainder / 2;
           const int odd       = remainder % 2;
-          begin               = stride * lane + 2 * std::min(lane, pairs) + (lane > pairs ? odd : 0);
+          begin               = (stride * lane) + (2 * std::min(lane, pairs)) + (lane > pairs ? odd : 0);
           end                 = begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0));
         }
         REQUIRE(window.begin == begin);
@@ -540,7 +635,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
     merge.merge(keys, offsets, runs, items, cuda::std::less<>{});
     for (int item = 0; item < 5; ++item)
     {
-      output[threadIdx.x * 5 + item] = items[item];
+      output[(threadIdx.x * 5) + item] = items[item];
     }
   }
 }

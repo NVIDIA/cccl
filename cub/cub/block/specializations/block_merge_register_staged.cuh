@@ -47,7 +47,7 @@ class block_merge_register_staged
     }
 
     using warp_reduce_t = _CUB::WarpReduce<int>;
-    __shared__ typename warp_reduce_t::TempStorage warp_storage[layout_t::warps > 0 ? layout_t::warps : 1];
+    __shared__ warp_reduce_t::TempStorage warp_storage[layout_t::warps > 0 ? layout_t::warps : 1];
     const unsigned warp_id = linear_tid / warp_threads;
 
     const int lane   = static_cast<int>(::cuda::ptx::get_sreg_laneid());

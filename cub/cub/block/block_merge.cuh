@@ -19,6 +19,7 @@
 #include <cub/block/specializations/block_merge_ping_pong.cuh>
 #include <cub/block/specializations/block_merge_register_staged.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/detail/uninitialized_copy.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
@@ -26,9 +27,13 @@
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__memory/address_space.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__numeric/midpoint.h>
 #include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_const.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/remove_const.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -47,8 +52,8 @@ enum class BlockMergeAlgorithm
   //! @rst
   //! Stage each merge round in per-thread registers before writing back into the single shared memory tile.
   //! Intermediate rounds use two block barriers to separate reads from writes. The final round can return register
-  //! output directly; shared output requires a final write-back and synchronization. No second shared-memory tile is
-  //! allocated; TempStorage has one unused key slot.
+  //! output directly; shared output requires a final write-back and synchronization. TempStorage contains the input
+  //! staging tile and one unused key slot, without a second tile for merge rounds.
   //!
   //! This strategy is useful when shared memory limits occupancy or tile size. It uses additional registers and
   //! barriers, which can reduce throughput.
@@ -98,7 +103,6 @@ struct block_merge_layout
   {
     _CCCL_ASSERT(tid < BlockThreads && total >= 0 && static_cast<unsigned>(total) <= tile_size,
                  "Thread and live count must be within the tile");
-    _CCCL_ASSUME(tid < BlockThreads && total >= 0 && static_cast<unsigned>(total) <= tile_size);
 
     const int begin = static_cast<int>(tid * ItemsPerThread);
     const int end   = ::cuda::min(begin + ItemsPerThread, total);
@@ -139,7 +143,7 @@ struct block_merge_layout
 
     return {offsets[::cuda::min(begin, runs)],
             offsets[::cuda::min(begin + span, runs)],
-            offsets[::cuda::min(begin + 2 * span, runs)]};
+            offsets[::cuda::min(begin + (2 * span), runs)]};
   }
 
   [[nodiscard]] _CCCL_DEVICE_API static block_merge_pair
@@ -152,7 +156,6 @@ struct block_merge_layout
     while (hi - lo > 1)
     {
       _CCCL_ASSERT(lo <= hi, "Pair search bounds must be ordered");
-      _CCCL_ASSUME(lo <= hi);
       const int mid = ::cuda::std::midpoint(lo, hi);
       if (offsets[mid * 2 * span] <= position)
       {
@@ -174,11 +177,8 @@ struct block_merge_layout
   {
     _CCCL_ASSERT(count >= 0 && static_cast<unsigned>(count) <= tile_size, "Pair count must fit within the tile");
     _CCCL_ASSERT(log_threads >= 0 && log_threads <= log_warps + 5, "Pair thread count must fit within the block");
-    _CCCL_ASSUME(count >= 0 && static_cast<unsigned>(count) <= tile_size);
-    _CCCL_ASSUME(log_threads >= 0 && log_threads <= log_warps + 5);
     const int threads = 1 << log_threads;
     _CCCL_ASSERT(lane >= 0 && lane < threads, "Lane must be within the pair thread group");
-    _CCCL_ASSUME(lane >= 0 && lane < threads);
 
     constexpr int items = ItemsPerThread;
 
@@ -192,10 +192,10 @@ struct block_merge_layout
     const int quotient   = count >> log_threads;
     const int odd_stride = (quotient - 1) | 1;
     const int stride     = items % 2 == 0 && count <= (items + 1) * threads ? items : odd_stride;
-    const int remainder  = count - stride * threads;
+    const int remainder  = count - (stride * threads);
     const int pairs      = remainder / 2;
     const int odd        = static_cast<int>(static_cast<unsigned>(remainder) % 2u);
-    const int begin      = stride * lane + 2 * ::cuda::min(lane, pairs) + (lane > pairs ? odd : 0);
+    const int begin      = (stride * lane) + (2 * ::cuda::min(lane, pairs)) + (lane > pairs ? odd : 0);
 
     return {begin, begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0))};
   }
@@ -285,23 +285,49 @@ struct block_merge_policy
 };
 } // namespace detail
 
-//! @brief Cooperatively merges up to MaxRuns sorted runs already in shared memory.
+//! @brief Cooperatively merges up to MaxRuns sorted runs from shared or global memory.
 //!
-//! Precondition: keys[] must have an extra initialized key immediately after the valid input keys. Input runs are in
-//! consecutive ranges [offsets[r], offsets[r + 1]) of keys, similar to CSR format. For example, a two way merge of [0,
-//! 1, 4, 5] and [2, 3] is represented as keys = [0, 1, 4, 5, 2, 3, init] and offsets[0] = 0, offsets[1] = 4, and
-//! offsets[2] = 6, where init is an extra initialized key that is not part of the merged input. All threads must
-//! participate with identical pointers, offsets, run count, and comparator. The result is stable: equal keys from an
-//! earlier run precede equal keys from a later run.
+//! Runs occupy consecutive ranges [offsets[r], offsets[r + 1]) of the input buffer. For example, merging [0, 1, 4, 5]
+//! with [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal keys from an earlier run precede equal
+//! keys from a later run.
 //!
 //! @rst
-//! The caller initializes the valid input keys and ``keys[offsets[num_runs]]``, then synchronizes the block. The input
-//! buffer has ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread + 1`` key slots. ``offsets`` has ``num_runs + 1``
-//! nondecreasing entries, starts at zero, and ends at the valid key count. The valid key count must fit in the tile and
-//! ``1 <= num_runs <= MaxRuns``. Input keys are overwritten. Keys must be default-constructible, copyable, and
-//! comparable by a strict weak ordering. A block barrier is required before reusing the input or temporary storage
-//! after either output API.
+//! Input handling depends on its address space and const qualification. Mutable shared input is merged in place and
+//! needs one extra initialized key at ``keys[offsets[num_runs]]`` for cursor refills. Global input and const shared
+//! input are copied into ``TempStorage`` before merging and remain unchanged; those inputs need only the valid keys. A
+//! null input pointer is permitted only when the valid key count is zero. The offsets may be in shared or global memory
+//! and remain unchanged.
 //!
+//! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes input
+//! and offsets and synchronizes any writes performed by the block before calling the collective. Offsets contain
+//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted by the
+//! comparator, the valid key count fits in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys, and ``1 <=
+//! num_runs <= MaxRuns``.
+//!
+//! Both output APIs use the selected merge strategy. ``Merge`` returns consecutive keys in each thread's array and
+//! value-initializes unused entries. ``MergeToShared`` always returns a pointer in shared memory, even for global
+//! input. Its valid prefix contains the merged keys; the remaining entries are unspecified. The result remains valid
+//! until the input or temporary storage containing it is reused. A block barrier is required before reusing either.
+//!
+//! TempStorage includes one input staging tile for both strategies. The ping-pong strategy also includes a second tile
+//! for merge output. Keys must be default-constructible, copyable, and comparable by a strict weak ordering.
+//!
+//! Examples
+//! ++++++++
+//!
+//! Global input is staged internally:
+//!
+//! .. literalinclude:: ../../../cub/test/catch2_test_block_merge_api.cu
+//!    :language: c++
+//!    :start-after: [block-merge-global-example]
+//!    :end-before: [block-merge-global-example]
+//!
+//! Mutable shared input can be merged without an initial copy:
+//!
+//! .. literalinclude:: ../../../cub/test/catch2_test_block_merge_api.cu
+//!    :language: c++
+//!    :start-after: [block-merge-example]
+//!    :end-before: [block-merge-example]
 //! @endrst
 //!
 //! @tparam KeyT Key type.
@@ -320,7 +346,6 @@ template <typename KeyT,
           int BlockDimZ                 = 1>
 class BlockMerge
 {
-private:
   static_assert(BlockDimX > 0 && BlockDimX <= 1024 && BlockDimY > 0 && BlockDimY <= 1024 && BlockDimZ > 0
                 && BlockDimZ <= 64);
   static constexpr unsigned block_threads = BlockDimX * BlockDimY * BlockDimZ;
@@ -338,7 +363,15 @@ private:
   // Delegate type for the selected algorithm.
   using internal_block_merge_t _CCCL_NODEBUG =
     ::cuda::std::conditional_t<Algorithm == BlockMergeAlgorithm::PING_PONG, ping_pong_t, register_staged_t>;
-  using temp_storage_t _CCCL_NODEBUG = typename internal_block_merge_t::storage_t;
+  using algorithm_storage_t _CCCL_NODEBUG = typename internal_block_merge_t::storage_t;
+  using input_storage_t _CCCL_NODEBUG =
+    _CUB::detail::block_merge_storage<KeyT, merge_policy_t::layout_t::tile_size + 1>;
+
+  struct temp_storage_t
+  {
+    input_storage_t input;
+    algorithm_storage_t merge;
+  };
 
   // Shared storage reference and linear thread ID.
   temp_storage_t& temp_storage;
@@ -348,6 +381,53 @@ private:
   {
     __shared__ _CUB::Uninitialized<temp_storage_t> storage;
     return storage.Alias();
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* stage_input(const KeyT* keys, const int total)
+  {
+    KeyT items[ItemsPerThread];
+    _CUB::LoadDirectStriped<block_threads>(static_cast<int>(linear_tid), keys, items, total, KeyT{});
+
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int item = 0; item < ItemsPerThread; ++item)
+    {
+      const int rank = static_cast<int>(linear_tid) + (item * block_threads);
+      if (rank < total)
+      {
+        _CUB::detail::uninitialized_copy_single(temp_storage.input.keys + rank, items[item]);
+      }
+    }
+    if (linear_tid == 0)
+    {
+      const KeyT slack{};
+      _CUB::detail::uninitialized_copy_single(temp_storage.input.keys + total, slack);
+    }
+    ::__syncthreads();
+
+    return temp_storage.input.keys;
+  }
+
+  template <typename InputT>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* prepare_input(InputT* keys, const int total)
+  {
+    static_assert(::cuda::std::is_same_v<::cuda::std::remove_const_t<InputT>, KeyT>);
+    // Keep shared and global paths separate so pointer-space assumptions only apply to the matching loads.
+    if (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared))
+    {
+      if constexpr (::cuda::std::is_const_v<InputT>)
+      {
+        return stage_input(keys, total);
+      }
+      else
+      {
+        return keys;
+      }
+    }
+
+    _CCCL_ASSERT(
+      total == 0 || (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::global)),
+      "Input keys must be in shared or global memory");
+    return stage_input(keys, total);
   }
 
 public:
@@ -372,41 +452,41 @@ public:
   //! @{
 
   //! @brief Returns consecutive output keys per thread, value-initializing unused register entries.
-  //! @param[in,out] keys Shared key buffer, including one initialized slack key after the live prefix.
-  //! @param[in] offsets Shared run boundaries.
+  //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
+  //! @param[in] offsets Run boundaries in shared or global memory.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[out] out Per-thread blocked output.
   //! @param[in] compare_op Strict weak ordering used to sort every input run.
-  template <typename CompareOp>
+  template <typename CompareOp, typename InputT>
   _CCCL_DEVICE_API void
-  Merge(KeyT* keys, const int* offsets, const int num_runs, KeyT (&out)[ItemsPerThread], CompareOp compare_op)
+  Merge(InputT* keys, const int* offsets, const int num_runs, KeyT (&out)[ItemsPerThread], CompareOp compare_op)
   {
     _CCCL_ASSERT(num_runs >= 1 && num_runs <= MaxRuns, "Run count must be between 1 and MaxRuns");
-    _CCCL_ASSUME(num_runs >= 1 && num_runs <= MaxRuns);
     _CCCL_ASSERT(offsets[0] == 0 && offsets[num_runs] >= 0
                    && static_cast<unsigned>(offsets[num_runs]) <= merge_policy_t::layout_t::tile_size,
                  "Run offsets must describe a live prefix within the tile");
 
-    internal_block_merge_t(temp_storage, linear_tid).merge(keys, offsets, num_runs, out, compare_op);
+    KeyT* input = prepare_input(keys, offsets[num_runs]);
+    internal_block_merge_t(temp_storage.merge, linear_tid).merge(input, offsets, num_runs, out, compare_op);
   }
 
   //! @brief Returns the shared buffer containing the merged live prefix.
-  //! @param[in,out] keys Shared key buffer, including one initialized slack key after the live prefix.
-  //! @param[in] offsets Shared run boundaries.
+  //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
+  //! @param[in] offsets Run boundaries in shared or global memory.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[in] compare_op Strict weak ordering used to sort every input run.
   //! @return A pointer into keys or TempStorage, valid until those allocations are reused.
-  template <typename CompareOp>
+  template <typename CompareOp, typename InputT>
   [[nodiscard]] _CCCL_DEVICE_API const KeyT*
-  MergeToShared(KeyT* keys, const int* offsets, const int num_runs, CompareOp compare_op)
+  MergeToShared(InputT* keys, const int* offsets, const int num_runs, CompareOp compare_op)
   {
     _CCCL_ASSERT(num_runs >= 1 && num_runs <= MaxRuns, "Run count must be between 1 and MaxRuns");
-    _CCCL_ASSUME(num_runs >= 1 && num_runs <= MaxRuns);
     _CCCL_ASSERT(offsets[0] == 0 && offsets[num_runs] >= 0
                    && static_cast<unsigned>(offsets[num_runs]) <= merge_policy_t::layout_t::tile_size,
                  "Run offsets must describe a live prefix within the tile");
 
-    return internal_block_merge_t(temp_storage, linear_tid).merge_to_shared(keys, offsets, num_runs, compare_op);
+    KeyT* input = prepare_input(keys, offsets[num_runs]);
+    return internal_block_merge_t(temp_storage.merge, linear_tid).merge_to_shared(input, offsets, num_runs, compare_op);
   }
   //! @}
 };
