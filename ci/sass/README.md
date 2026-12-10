@@ -202,8 +202,12 @@ links to the PR comment.
 To approve the change, someone with write access who is not the PR author posts
 the command from the PR comment: `/sass diff ok <SHA>`, with the full SHA of the
 PR head. `.github/workflows/sass-diff-approve.yml` then sets the status to
-`success`. The approval is for one comparison: a new commit needs a new approval,
-and so does a new comparison of the same commit ("Re-run all jobs").
+`success`.
+
+The approval is for one commit, so a new commit needs a new approval. "Re-run
+all jobs" repeats the comparison and sets the status again, which replaces an
+approval recorded before that. The status belongs to the commit: two open pull
+requests with the same head commit share one status and one approval.
 
 ## Triage of the differences
 
