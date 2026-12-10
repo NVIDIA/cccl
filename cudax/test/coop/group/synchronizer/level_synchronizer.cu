@@ -41,7 +41,7 @@ __device__ void test_level_synchronizer(const Level&, Config config)
 
     // Test default constructor.
     static_assert(cuda::std::is_default_constructible_v<SynchronizerInstance>);
-    SynchronizerInstance synchronizer_instance{};
+    SynchronizerInstance synchronizer_instance{}; // NOLINT(misc-const-correctness)
 
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
