@@ -29,6 +29,7 @@
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/addressof.h>
+#include <cuda/std/__random/uniform_int_distribution.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__type_traits/is_callable.h>
@@ -44,8 +45,6 @@
 #include <cuda/experimental/mgmn/__concepts/has_all_gather.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_to_all.h>
 #include <cuda/experimental/mgmn/__concepts/has_all_to_all_v.h>
-
-#include <random>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -128,8 +127,7 @@ _CCCL_HOST_API void shuffle_copy(
   }
 
   _CCCL_NVTX_RANGE_SCOPE("cuda::experimental::mgmn::shuffle_copy");
-  // Keep this distribution host-only so std engines work without --expt-relaxed-constexpr.
-  ::std::uniform_int_distribution<_IndexT> __distribution{};
+  ::cuda::std::uniform_int_distribution<_IndexT> __distribution{};
   const auto __seed = __distribution(__generator);
 
   ::cuda::experimental::mgmn::__detail::__shuffle::__execute(

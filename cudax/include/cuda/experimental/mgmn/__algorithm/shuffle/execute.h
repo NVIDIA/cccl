@@ -14,7 +14,6 @@
 #  pragma system_header
 #endif
 
-#include <thrust/random.h>
 #include <thrust/shuffle.h>
 #include <thrust/system/cuda/execution_policy.h>
 
@@ -24,11 +23,11 @@
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
 #include <cuda/__random/random_bijection.h>
-#include <cuda/std/__random/philox_engine.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__utility/no_init.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/__random/philox_engine.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/zip_view.h>
@@ -110,7 +109,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
         const ::cuda::__ensure_current_context __ctx{__stream};
         auto&& __resource = __resource_from_env(__env, __stream.__logical_device());
         _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
-        ::thrust::ranlux48 __local_rng{__seed};
+        ::cuda::std::philox4x64 __local_rng{__seed};
 
         ::thrust::shuffle_copy(
           ::thrust::cuda::par_nosync(__alloc).on(__stream.get()), __input, __input + __local_n, __output, __local_rng);
@@ -414,7 +413,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
       __rank_rng.discard(static_cast<_IndexT>(__comm.rank()));
 
-      ::thrust::ranlux48 __local_rng{__rank_rng()};
+      ::cuda::std::philox4x64 __local_rng{__rank_rng()};
 
       ::thrust::shuffle_copy(
         ::thrust::cuda::par_nosync(__alloc).on(__stream.get()),
