@@ -89,14 +89,10 @@ workflows:
   override:
     # TEMP: cold-build trial (sccache is off in ci/build_common.sh and ci/windows/build_common.psm1).
     # Each configuration builds unsharded and as two shards. Reset to empty before merging.
-    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'max', cxx: ['gcc', 'msvc']}
-    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'max', cxx: ['gcc', 'msvc'], num_shards: 2}
+    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'max', cxx: 'gcc'}
+    - {jobs: ['build'],                     project: ['libcudacxx', 'thrust'], std: 'max', cxx: 'gcc', num_shards: 2}
     - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                    std: 'max', cxx: 'gcc'}
-    - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                    std: 'max', cxx: 'gcc',           num_shards: 2}
-    - {jobs: ['build_nolid'],               project: 'cub',                    std: 'max', cxx: 'msvc'}
-    - {jobs: ['build_nolid'],               project: 'cub',                    std: 'max', cxx: 'msvc',          num_shards: 2}
-    - {jobs: ['nvrtc'],                     project: 'libcudacxx',             std: 'max', gpu: 't4', sm: 'gpu'}
-    - {jobs: ['nvrtc'],                     project: 'libcudacxx',             std: 'max', gpu: 't4', sm: 'gpu', num_shards: 2}
+    - {jobs: ['build_nolid', 'build_lid0'], project: 'cub',                    std: 'max', cxx: 'gcc', num_shards: 2}
 
   pull_request_fork:
     - {jobs: ['build'],                     project: ['libcudacxx', 'thrust', 'cudax'], std: 'max',  cxx: ['gcc', 'clang', 'msvc']}

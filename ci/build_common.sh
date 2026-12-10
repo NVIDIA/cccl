@@ -148,6 +148,8 @@ if [[ -n "${CUDA_ARCHS}" ]]; then
 fi
 
 # TEMP: cold-build trial. Build without sccache.
+# With DISABLE_SCCACHE set, the container's shell startup files do not set the variables again.
+export DISABLE_SCCACHE=1
 unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_CUDA_COMPILER_LAUNCHER
 
 if $TRACE_COMPILES; then
