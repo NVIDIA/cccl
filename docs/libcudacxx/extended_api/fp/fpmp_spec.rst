@@ -2725,7 +2725,7 @@ other     27
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.5u² (u = 2⁻⁵³), and the cube root of a cube is exact.*
 
 --------------
 
@@ -2803,7 +2803,7 @@ other     35
 
 ..
 
-   *Note: ``fp64mp2`` is a thin wrapper over the system ``fp64`` (or ``fp128`` reference) math for this function and is omitted from the spec.*
+   *Note: ``fp64mp2`` has a dedicated double-double implementation of this function, the same at every accuracy level and the same on the host and the device. It is not in the tables of this section; the largest error measured against MPFR is 1.8u² (u = 2⁻⁵³).*
 
 --------------
 
@@ -8624,7 +8624,7 @@ SASS Instructions Summary
 Per-function instruction counts (NOPs excluded) for every ``(type, method)`` combination that exposes a *dedicated* implementation. Empty cells (``—``) mean either:
 
 -  the combination wasn't built / tested, or
--  the combination is a wrapper over higher-precision system math — specifically the ``fp64mp2`` path of ``pow``/``cbrt``/``rcbrt``/ ``erf``/``erfc``/``boys_f0``/``normcdfinv``/``floor``/``ceil``/ ``round``/``trunc``, which falls back to system ``fp64`` / reference ``fp128`` math and drags in arbitrary ``libm`` sub-routines whose count isn't comparable to the dedicated implementations (see :ref:`Mathematical Functions <libcudacxx-extended-api-fp-fpmp-spec-mathematical-functions>`).
+-  the combination is a wrapper over higher-precision system math — specifically the ``fp64mp2`` path of ``pow``/``erf``/``erfc``/``boys_f0``/``normcdfinv``/``floor``/``ceil``/ ``round``/``trunc``, which falls back to system ``fp64`` / reference ``fp128`` math and drags in arbitrary ``libm`` sub-routines whose count isn't comparable to the dedicated implementations (see :ref:`Mathematical Functions <libcudacxx-extended-api-fp-fpmp-spec-mathematical-functions>`).
 
 .. raw:: html
 

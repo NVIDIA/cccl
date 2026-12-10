@@ -205,8 +205,13 @@ host against binary128 — whichever of the two is larger.
    within 5.9 (``fp32mp2``) and 4.9 (``fp64mp2``) on the device, and within 4.7 and 4.6 on the
    host. The specification's own tables predate these kernels.
 .. [#high] ``sqrt`` and ``rsqrt`` of a ``high`` type add the second-order term of their Newton
-   step, which removes the seed floor described in *Conventions*. Like the short kernels they
-   take no branch, and the same operands. The ``fp32mp2`` ``sqrt`` rounds its remainder and its
+   step, which removes the seed floor described in *Conventions*. Unlike the short kernels they
+   also take operands below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), subnormal ones
+   included, which all but the ``fp64mp2`` ``rsqrt`` scale into the kernel's range behind a
+   branch; that one takes them as they are. The figures hold there
+   too, except that the ``fp32mp2`` ``sqrt`` reaches 1.5 for an operand whose low limb is exactly
+   half an ulp of its high limb, which is common once the low limb is subnormal. The ``fp32mp2``
+   ``sqrt`` rounds its remainder and its
    correction once each, which keeps it within three operations of the short kernel: 1.26 on
    the host and on the device, whose results differ in the last bit for 7% of the operands,
    against a reference with a 64-bit significand over 2\ :sup:`21` to 2\ :sup:`23` operands in
@@ -408,13 +413,14 @@ high limb for its low limb, as ``atan2`` does for its operands at every level. T
 ``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``,
 ``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
 overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
-limbs of their argument. ``rhypot``,
-``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb`` and the
-``fp64mp2`` ``hypot`` read a ``low`` operand whose low limb is the larger one in magnitude with
-its limbs exchanged. That covers a zero high limb, a high limb far below the low one, and an
-infinity in the low limb alone.
-``sqrt``, ``rsqrt``, ``cbrt``, ``rcbrt``, the ``fp32mp2`` ``hypot``, ``pow`` and ``fmod`` read the
-high limb alone: renormalize such an argument before the call. Below the
+limbs of their argument, except for those named next. ``rhypot``,
+``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb``, and the
+``fp64mp2`` ``cbrt``, ``rcbrt`` and ``hypot`` read a ``low`` operand whose low limb is the larger
+one in magnitude with its limbs exchanged. That covers a zero high limb, a high limb far below
+the low one, and an infinity in the low limb alone.
+``sqrt``, ``rsqrt``, and the ``fp32mp2`` ``cbrt``, ``rcbrt``, ``hypot``, ``pow`` and ``fmod``
+take the special cases and the size of their argument from the high limb alone: renormalize
+such an argument before the call. Below the
 threshold the domain of a function is decided on the high limb, except for ``acosh``, which
 decides ``x < 1`` on both limbs.
 Over a long ``low`` chain the overlap grows
