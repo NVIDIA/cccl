@@ -76,7 +76,7 @@ _CCCL_CONCEPT __unqualified_rbegin = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
   requires(!__member_rbegin<_Rp>),
   requires(__can_borrow<_Rp>),
   requires(__class_or_enum<remove_cvref_t<_Rp>>),
-  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(rbegin(__t)));
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(rbegin(__t))); // NOLINT(cccl-avoid-adl)
 
 template <class _Rp>
 _CCCL_CONCEPT __can_reverse = _CCCL_REQUIRES_EXPR((_Rp), _Rp&& __t)(
@@ -102,9 +102,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_rbegin<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rbegin(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rbegin(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(rbegin(__t));
+    return _LIBCUDACXX_AUTO_CAST(rbegin(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE
