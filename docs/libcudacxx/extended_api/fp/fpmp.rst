@@ -409,8 +409,9 @@ function carries whichever sign its evaluation happens to leave. The exceptions 
 are the operations that act on the sign bit itself (unary negation, ``fabs``, ``copysign``,
 construction from a built-in ``-0.0``), the rounding functions ``ceil``, ``floor``, ``trunc``,
 ``round``, ``rint``, ``nearbyint`` and the fraction of ``modf``, whose zero result carries the sign
-of the argument on the host and the device alike, and ``fmax`` and ``fmin``, which order ``-0``
-below ``+0``. For ``fp32mp2`` they also include ``sin``,
+of the argument on the host and the device alike, ``fmax`` and ``fmin``, which order ``-0``
+below ``+0``, and ``nextafter``, which returns ``y`` when it equals ``x`` and gives a zero result
+the sign of ``x``. For ``fp32mp2`` they also include ``sin``,
 ``tan`` and the sine of ``sincos``, ``sinpi`` and the sine of ``sincospi``, ``expm1``, ``log1p``,
 ``sinh``, ``tanh``, ``asinh``, ``atanh``, ``erf`` and ``erfinv``, which return a zero argument
 unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
@@ -465,7 +466,14 @@ hardware where FP64 is rationed:
   ``erfcx`` have a more accurate and slower kernel in ``fp32mp2_high``, with about half the error
   of the other levels for ``|x| >= 1/2``, and so does ``normcdf``)
 - **Rounding, magnitude and scaling** — ``ceil``, ``floor``, ``trunc``, ``round``, ``fabs``,
-  ``ldexp``, ``scalbn``
+  ``ldexp``, ``scalbn``, and ``nextafter``, exact on the limbs of both types. It returns the
+  neighbor of ``x`` toward ``y`` among the numbers of ``2p`` significand digits that
+  ``numeric_limits`` describes (``p = 24`` for ``fp32mp2``, ``53`` for ``fp64mp2``), so
+  ``nextafter(1, 2) - 1`` is ``epsilon()`` and the step below ``min()`` is ``denorm_min()``. A
+  pair between two of those numbers, such as ``(1, 2^-60)``, moves to the nearer one toward ``y``.
+  A ``y`` between ``x`` and its neighbor is the result, so the result never passes ``y``.
+  ``max()`` lies half a step above the largest of those numbers and is the neighbor of the
+  infinity
 - **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
   ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
   reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to
@@ -484,14 +492,13 @@ hardware where FP64 is rationed:
   of ``2e-13`` at ``-0.25`` that grows to ``4%`` at ``-8``, and return ``+inf`` below ``-94``
 
 In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
-``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
-classification predicates — are written directly on the two float limbs, with no FP64 anywhere:
-an exact operation is exact however it is written, and the limb pair is the cheapest place to
-write it. The remaining names are present with the same signatures, but implemented generically
-rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
-``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
-for the transcendentals among them that means evaluation through the backend covered in the next
-section.
+``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``nextafter``,
+``remquo`` and the classification predicates — are written directly on the two float limbs, with
+no FP64 anywhere: an exact operation is exact however it is written, and the limb pair is the
+cheapest place to write it. The remaining names are present with the same signatures, but
+implemented generically rather than through a dedicated float-float path: ``tgamma``, ``lgamma``,
+and the Bessel family ``j0``, ``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and
+``cyl_bessel_i1``, which evaluate through the backend covered in the next section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
 ``fpmp_signbit`` are always available, while the standard names ``isfinite``, ``isinf``, ``isnan``

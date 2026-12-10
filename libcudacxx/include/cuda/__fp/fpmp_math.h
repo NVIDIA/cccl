@@ -127,7 +127,7 @@
     - modf(x,*i): Split into integer and fractional parts - exact on the limb pair
     - logb(x)   : Extract exponent - exact on the limb pair
     - ilogb(x)  : Extract exponent as int - exact on the limb pair
-    - nextafter(x,y): Next representable value - placeholder
+    - nextafter(x,y): Next representable value - exact on the limb pair
 
     Min/Max/Difference:
     - fmax(x,y) : Maximum - dedicated fp32mp2 optimization (lexicographic compare on (hi, lo), NaN-aware)
@@ -590,6 +590,16 @@
       agree or lo is zero (-0 is kept), else the sign of the larger
       limb, +0 when they cancel.
 
+    nextafter(x, y) for fp32mp2 and fp64mp2:
+      Exact on the limb pair, no FP64 for fp32mp2.  The neighbor of x
+      toward y among the numbers of 2p significand digits that
+      numeric_limits<fpmp2> describes: a step of epsilon() at 1, half
+      of it below a power of two, denorm_min() below min().  A pair
+      between grid points moves to the nearer one toward y, and a y
+      between x and its neighbor is the result.  The step is applied
+      to the low limb, cut to the grid by masking its bits, and the
+      pair renormalized with Fast2Sum (fpmp_math_impl_manip.h).
+
     fp64mp2 implementations:
     - exp, exp2, exp10, expm1, log, log2, log10, log1p, sin, cos, tan, sincos, asin, acos,
       atan and atan2 are the double-double kernels described above, the same on the host
@@ -645,7 +655,6 @@
 /* Cleanup: undefine the fallback-body and dispatch factory macros so they don't
  * leak into headers/translation units that include this file. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
-#  undef _CCCL_FPMP_MATH_FALLBACK_2A
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 #  undef _CCCL_FPMP_MATH_ONLY_FP32_FP64
@@ -865,6 +874,36 @@ __fpmp2_norm_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
     }
     *__x_hi = __loose ? __x.lo() : __x.hi();
     *__x_lo = __loose ? __x.hi() : __x.lo();
+  }
+}
+
+/*
+ * An operand of nextafter, which steps on the digits of the normalized pair. At
+ * fpmp2_accuracy::low a pair of two finite limbs is renormalized, which leaves a normalized one
+ * as it is, and a non-finite low limb under a finite high limb becomes the value, with a zero
+ * low limb. A zero low limb is left alone, so that a zero keeps its sign. The other levels keep
+ * their operands normalized.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  *__x_hi = __x.hi();
+  *__x_lo = __x.lo();
+  if constexpr (_TypeAcc == fpmp2_accuracy::low)
+  {
+    if (::cuda::std::isfinite(__x.hi()) && __x.lo() != _FpType(0))
+    {
+      if (::cuda::std::isfinite(__x.lo()))
+      {
+        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+      }
+      else
+      {
+        *__x_hi = __x.lo();
+        *__x_lo = _FpType(0);
+      }
+    }
   }
 }
 
@@ -1712,8 +1751,10 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
 nextafter(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_nextafter(__x.hi(), __x.lo(), __y.hi(), __y.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __y_hi, __y_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_normalized_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_normalized_arg(__y, &__y_hi, &__y_lo);
+  ::cuda::__fpmp2_nextafter(__x_hi, __x_lo, __y_hi, __y_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

@@ -21,8 +21,9 @@
 //  rounding functions (fp32mp2 and fp64mp2, whose zero result carries the sign
 //  of the argument), ldexp and frexp up to the ends of the exponent range, the
 //  fp64mp2 division by a divisor next to the largest finite value, and the
-//  classification predicates on loose pairs. Values are compared against the
-//  double reference where one is in ISO <cmath>.
+//  classification predicates on loose pairs, and the neighbors of the ends of
+//  the domains, which nextafter gives. Values are compared against the double
+//  reference where one is in ISO <cmath>.
 //
 //  Left out on purpose:
 //    - sqrt and rsqrt take no branch for special arguments and return NaN
@@ -230,13 +231,14 @@ TEST_HOST_DEVICE_FUNC void test_normcdfinv()
   // into -0 and the result into -inf; the subnormal arguments are left to the IEEE build.
   assert(is_nan(normcdfinv(-nl::denorm_min()))); // just below 0
 #endif // !TEST_HAS_CUDA_FAST_MATH
-  assert(is_nan(normcdfinv(T(1.0f, 0x1p-30f)))); // the pair just above 1
+  assert(is_nan(normcdfinv(nextafter(T(1.0f), T(2.0f))))); // the pair just above 1
   assert(is_nan(normcdfinv(-pinf)));
   assert(is_nan(normcdfinv(pinf)));
   assert(is_nan(normcdfinv(qnan)));
 
   // The pairs just inside the ends are finite, large and of the right sign.
-  assert(is_finite(normcdfinv(T(1.0f, -0x1p-30f))) && normcdfinv(T(1.0f, -0x1p-30f)) > T(0.0f));
+  const T below1 = nextafter(T(1.0f), T(0.0f));
+  assert(is_finite(normcdfinv(below1)) && normcdfinv(below1) > T(0.0f));
 #if !TEST_HAS_CUDA_FAST_MATH
   assert(is_finite(normcdfinv(nl::denorm_min())) && normcdfinv(nl::denorm_min()) < T(0.0f));
 #endif // !TEST_HAS_CUDA_FAST_MATH
@@ -592,6 +594,47 @@ TEST_HOST_DEVICE_FUNC void test_erfc_ends()
   assert(erfc(T(10.0f)) > T(0.0f)); // subnormal, just below the cut-off
 #endif // !TEST_HAS_CUDA_FAST_MATH
   assert(is_nan(erfc(T(1.0f, nl::quiet_NaN().hi()))) && is_nan(erfc(T(0.25f, nl::quiet_NaN().hi()))));
+}
+
+// ---- the neighbors of the end of a domain -----------------------------------------
+//
+// nextafter gives the last value inside a domain and the first one outside it: the function is
+// finite on the one and NaN on the other. asin, acos and log1p have kernels in both types; the
+// fp64mp2 fallbacks of the others round the pair to a double, which moves it onto the end.
+
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_domain_neighbors()
+{
+  const T zero(0.0);
+  const T one(1.0);
+  const T two(2.0);
+  const T in1  = nextafter(one, zero);
+  const T out1 = nextafter(one, two);
+  assert(is_finite(asin(in1)) && is_finite(asin(-in1)) && is_nan(asin(out1)) && is_nan(asin(-out1)));
+  assert(is_finite(acos(in1)) && is_finite(acos(-in1)) && is_nan(acos(out1)) && is_nan(acos(-out1)));
+  assert(acos(in1) > zero);
+  assert(is_finite(log1p(-in1)) && log1p(-in1) < zero && is_nan(log1p(-out1)));
+}
+
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_domain_neighbors_fp32mp2()
+{
+  const T zero(0.0f);
+  const T one(1.0f);
+  const T two(2.0f);
+  const T in1  = nextafter(one, zero);
+  const T out1 = nextafter(one, two);
+  assert(is_nan(acosh(in1)) && is_finite(acosh(out1)) && acosh(out1) > zero);
+  assert(is_finite(atanh(in1)) && is_finite(atanh(-in1)) && is_nan(atanh(out1)) && is_nan(atanh(-out1)));
+  assert(is_finite(erfinv(in1)) && is_finite(erfinv(-in1)) && is_nan(erfinv(out1)) && is_nan(erfinv(-out1)));
+  assert(is_finite(erfcinv(nextafter(two, zero))) && is_nan(erfcinv(nextafter(two, T(3.0f)))));
+#if !TEST_HAS_CUDA_FAST_MATH
+  // The neighbors of zero are subnormal, which --use_fast_math flushes to zero on the device.
+  const T pos = nextafter(zero, one);
+  const T neg = nextafter(zero, -one);
+  assert(is_finite(log(pos)) && is_nan(log(neg)));
+  assert(is_finite(erfcinv(pos)) && is_nan(erfcinv(neg)));
+#endif // !TEST_HAS_CUDA_FAST_MATH
 }
 
 // ---- a zero high limb over a nonzero low limb -----------------------------------
@@ -1109,6 +1152,15 @@ int main(int, char**)
   test_erfc_ends<cuda::fp32mp2>();
   test_erfc_ends<cuda::fp32mp2_low>();
   test_erfc_ends<cuda::fp32mp2_high>();
+  test_domain_neighbors<cuda::fp32mp2>();
+  test_domain_neighbors<cuda::fp32mp2_low>();
+  test_domain_neighbors<cuda::fp32mp2_high>();
+  test_domain_neighbors<cuda::fp64mp2>();
+  test_domain_neighbors<cuda::fp64mp2_low>();
+  test_domain_neighbors<cuda::fp64mp2_high>();
+  test_domain_neighbors_fp32mp2<cuda::fp32mp2>();
+  test_domain_neighbors_fp32mp2<cuda::fp32mp2_low>();
+  test_domain_neighbors_fp32mp2<cuda::fp32mp2_high>();
   test_loose_zero_high_limb();
   test_log1p_top<cuda::fp32mp2, float>();
   test_log1p_top<cuda::fp32mp2_high, float>();
