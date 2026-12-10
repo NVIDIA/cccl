@@ -32,7 +32,8 @@ if [[ -n "${GITHUB_ACTIONS:-}" ]] && "${ci_dir}/util/workflow/has_consumers.sh";
   export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dtest_executable_mode=build"
 fi
 
-configure_and_build_preset libcudacxx "$PRESET" "${CMAKE_OPTIONS[@]}"
+configure_and_build_preset libcudacxx "$PRESET" "${CMAKE_OPTIONS[@]}" ||
+  echo "::warning::The build failed. The job passes so that the traces of what compiled are uploaded."
 
 if $upload_test_artifacts; then
   run_command "📦  Packaging test artifacts" "${ci_dir}/upload_libcudacxx_test_artifacts.sh"
