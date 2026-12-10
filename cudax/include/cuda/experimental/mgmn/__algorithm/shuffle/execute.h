@@ -24,6 +24,7 @@
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
 #include <cuda/__random/random_bijection.h>
+#include <cuda/std/__random/philox_engine.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__utility/no_init.h>
 #include <cuda/std/__algorithm/min.h>
@@ -42,14 +43,13 @@
 #include <cuda/experimental/mgmn/__algorithm/common.h>
 #include <cuda/experimental/mgmn/__algorithm/shuffle/kernels.h>
 
-#include <random>
 #include <vector>
 
 #include <cuda/std/__cccl/prologue.h>
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
-namespace __detail::__feistel_shuffle
+namespace __detail::__shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
@@ -228,7 +228,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
   }
 
   // Build identical global Feistel random_bijection on every rank from shared seed.
-  ::std::mt19937_64 __bijection_rng{__seed};
+  ::cuda::std::philox4x64 __bijection_rng{__seed};
   const ::cuda::random_bijection<_IndexT> __bijection{__total_n, __bijection_rng};
 
   // 2. Pass 1: histogram destination ranks on each GPU.
@@ -450,7 +450,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 }
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT
-} // namespace __detail::__feistel_shuffle
+} // namespace __detail::__shuffle
 _CCCL_END_NAMESPACE_CUDA_MGMN
 // NOLINTEND(bugprone-reserved-identifier)
 

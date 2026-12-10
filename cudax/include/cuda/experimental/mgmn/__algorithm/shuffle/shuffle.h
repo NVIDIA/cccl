@@ -98,7 +98,7 @@ _CCCL_HOST_API void shuffle_copy(
   _Outputs&& __outputs,
   _Urbg&& __generator)
 {
-  using _IndexT _CCCL_NODEBUG   = __detail::__feistel_shuffle::_IndexT;
+  using _IndexT _CCCL_NODEBUG   = __detail::__shuffle::_IndexT;
   using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
   using _Comm _CCCL_NODEBUG     = ::cuda::std::ranges::range_value_t<_Comms>;
   using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
@@ -132,7 +132,7 @@ _CCCL_HOST_API void shuffle_copy(
   ::std::uniform_int_distribution<_IndexT> __distribution{};
   const auto __seed = __distribution(__generator);
 
-  ::cuda::experimental::mgmn::__detail::__feistel_shuffle::__execute(
+  ::cuda::experimental::mgmn::__detail::__shuffle::__execute(
     __comms, __envs, __inputs, __sizes, __outputs, __seed);
 }
 

@@ -22,7 +22,7 @@
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
 _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
-namespace __detail::__feistel_shuffle
+namespace __detail::__shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
@@ -198,7 +198,7 @@ struct _ScatterGlobal
 };
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT
-} // namespace __detail::__feistel_shuffle
+} // namespace __detail::__shuffle
 _CCCL_END_NAMESPACE_CUDA_MGMN
 // NOLINTEND(bugprone-reserved-identifier)
 
