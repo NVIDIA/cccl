@@ -165,7 +165,23 @@ struct per_vertex_info
 
 class dot_section;
 
-inline ::std::shared_ptr<dot_section>& dot_get_section_by_id(int id);
+// The table of sections is shared by all contexts of the process: these
+// helpers do their whole update while holding the mutex of the dot singleton,
+// so that threads working on distinct contexts can create contexts and
+// sections concurrently. They are defined after the dot class.
+//
+// The table is only read when the DOT output is generated, so these helpers
+// are only called for contexts which are tracing: nothing is shared (and no
+// lock is taken) when the DOT output is disabled.
+
+//! Add a section to the table of sections, as a child of section `parent_id` (0 if this is a root)
+inline void dot_register_section(const ::std::shared_ptr<dot_section>& sec, int parent_id);
+
+//! Make the section `child_id` a child of the section `parent_id`
+inline void dot_set_section_parent(int child_id, int parent_id);
+
+//! Change the symbol of the section `id`
+inline void dot_set_section_symbol(int id, const ::std::string& symbol);
 
 class per_ctx_dot;
 
@@ -319,12 +335,14 @@ public:
       , _is_tracing_prereqs(_is_tracing_prereqs)
       , _is_timing(_is_timing)
   {
-    auto sec       = ::std::make_shared<dot_section>("context");
-    int id         = sec->get_id();
-    sec->parent_id = 0; // until we call set_parent_ctx, this is a root node
+    auto sec = ::std::make_shared<dot_section>("context");
+    int id   = sec->get_id();
 
-    // Save the section in the map
-    dot_get_section_by_id(id) = sec;
+    // Save the section in the map: until we call set_parent_ctx, this is a root node
+    if (is_tracing())
+    {
+      dot_register_section(sec, 0);
+    }
 
     // Push on the stack associated to this context
     section_id_stack.push_back(id);
@@ -338,8 +356,11 @@ public:
     ctx_symbol = mv(s);
 
     // When creating a per-context dot structure, the first entry of the section stack is for the ctx itself
-    int ctx_section_id                            = section_id_stack[0];
-    dot_get_section_by_id(ctx_section_id)->symbol = ctx_symbol;
+    if (is_tracing())
+    {
+      int ctx_section_id = section_id_stack[0];
+      dot_set_section_symbol(ctx_section_id, ctx_symbol);
+    }
   }
 
   void add_fence_vertex(int unique_id)
@@ -649,14 +670,19 @@ public:
 
   static void set_parent_ctx(::std::shared_ptr<per_ctx_dot> parent_dot, ::std::shared_ptr<per_ctx_dot> child_dot)
   {
+    // Sections are only registered for contexts which are tracing
+    if (!parent_dot->is_tracing() || !child_dot->is_tracing())
+    {
+      return;
+    }
+
     // Save the ID of the current section in the parent context (this id may
     // describe an actual user-defined section or a context)
     int parent_section_id = parent_dot->section_id_stack.back();
 
     // Section automatically associated with the child context : at the bottom of the stack of the ctx
     int child_ctx_section_id = child_dot->section_id_stack[0];
-    dot_get_section_by_id(parent_section_id)->children_ids.push_back(child_ctx_section_id);
-    dot_get_section_by_id(child_ctx_section_id)->parent_id = parent_section_id;
+    dot_set_section_parent(child_ctx_section_id, parent_section_id);
   }
 
   const ::std::string& get_ctx_symbol() const
@@ -1552,15 +1578,56 @@ private:
   ::std::vector<::std::shared_ptr<per_ctx_dot>> per_ctx;
 
 protected:
-  friend ::std::shared_ptr<dot_section>& dot_get_section_by_id(int id);
-  // Map to get dot sections from their ID
+  friend void dot_register_section(const ::std::shared_ptr<dot_section>& sec, int parent_id);
+  friend void dot_set_section_parent(int child_id, int parent_id);
+  friend void dot_set_section_symbol(int id, const ::std::string& symbol);
+
+  // Get a section which is already in the map. The caller must hold mtx.
+  dot_section& get_section(int id, ::std::scoped_lock<::std::mutex>&)
+  {
+    auto it = section_map.find(id);
+    _CCCL_ASSERT(it != section_map.end() && it->second, "unknown section id");
+    return *it->second;
+  }
+
+  // Map to get dot sections from their ID. This is shared by all contexts,
+  // and protected by mtx (the content of the sections too, once they are in
+  // the map).
   ::std::unordered_map<int, ::std::shared_ptr<dot_section>> section_map;
 };
 
-inline ::std::shared_ptr<dot_section>& dot_get_section_by_id(int id)
+inline void dot_register_section(const ::std::shared_ptr<dot_section>& sec, int parent_id)
 {
-  // Note that it may populate the map
-  return dot::instance().section_map[id];
+  auto& d = dot::instance();
+  ::std::scoped_lock guard(d.mtx);
+
+  const int id   = sec->get_id();
+  sec->parent_id = parent_id;
+
+  d.section_map[id] = sec;
+
+  // Add the section to the children of its parent if that was not a root
+  if (parent_id != 0)
+  {
+    d.get_section(parent_id, guard).children_ids.push_back(id);
+  }
+}
+
+inline void dot_set_section_parent(int child_id, int parent_id)
+{
+  auto& d = dot::instance();
+  ::std::scoped_lock guard(d.mtx);
+
+  d.get_section(parent_id, guard).children_ids.push_back(child_id);
+  d.get_section(child_id, guard).parent_id = parent_id;
+}
+
+inline void dot_set_section_symbol(int id, const ::std::string& symbol)
+{
+  auto& d = dot::instance();
+  ::std::scoped_lock guard(d.mtx);
+
+  d.get_section(id, guard).symbol = symbol;
 }
 
 inline void dot_section::push(::std::shared_ptr<per_ctx_dot>& pc, ::std::string symbol)
@@ -1586,14 +1653,9 @@ inline void dot_section::push(::std::shared_ptr<per_ctx_dot>& pc, ::std::string 
   // Get parent section ID from stack (must have at least the context section)
   auto& section_stack = pc->section_id_stack;
   _CCCL_ASSERT(!section_stack.empty(), "Section stack should never be empty");
-  sec->parent_id = section_stack.back();
 
-  // Save the section in the global map
-  dot_get_section_by_id(id) = sec;
-
-  // Add the section to the children of its parent if that was not the root
-  auto& parent_section = dot_get_section_by_id(sec->parent_id);
-  parent_section->children_ids.push_back(id);
+  // Save the section in the global map, as a child of its parent section
+  dot_register_section(sec, section_stack.back());
 
   // Push the new section ID onto the stack
   section_stack.push_back(id);

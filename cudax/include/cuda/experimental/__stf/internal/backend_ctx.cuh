@@ -175,7 +175,10 @@ protected:
       generate_event_symbols = dot->is_tracing_prereqs();
 
       // Record it in the list of all traced contexts
-      reserved::dot::instance().track_ctx(dot);
+      if (dot->is_tracing())
+      {
+        reserved::dot::instance().track_ctx(dot);
+      }
     }
 
     virtual ~impl()
