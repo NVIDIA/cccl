@@ -39,7 +39,7 @@ struct __return_constant
 
   _CCCL_EXEC_CHECK_DISABLE
   template <class... _Args>
-  [[nodiscard]] _CCCL_API _CCCL_FORCEINLINE constexpr _Tp& operator()(const _Args&...) const noexcept
+  [[nodiscard]] _CCCL_API _CCCL_FORCEINLINE constexpr _Tp operator()(const _Args&...) const noexcept
   {
     return __value_;
   }
