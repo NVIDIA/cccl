@@ -269,7 +269,7 @@ private:
   // get here concurrently. `mtx` covers the map lookup and insertion only; an
   // unordered_map never invalidates references on insertion, so the entry
   // stays valid once `mtx` is released.
-  per_place& place_of(const data_place& memory_node)
+  _CCCL_HOST_API per_place& place_of(const data_place& memory_node)
   {
     const ::std::scoped_lock guard(mtx);
     return map.try_emplace(memory_node).first->second;
