@@ -26,16 +26,16 @@
 #include <cuda/std/__type_traits/is_unsigned_integer.h>
 #include <cuda/std/cstdint>
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 #  include <cuda/__ptx/instructions/bmsk.h> // IWYU pragma: keep
 #  include <cuda/__ptx/instructions/prmt.h> // IWYU pragma: keep
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-#if _CCCL_HAS_INT128() && _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_HAS_INT128() && _CCCL_CUDA_COMPILATION()
 [[nodiscard]] _CCCL_DEVICE_API inline ::cuda::std::uint32_t
 __bitmask_clipped_word(const int __start, const int __end, const int __offset) noexcept
 {
@@ -104,7 +104,7 @@ __bitmask_clamp_u8x3(const ::cuda::std::uint32_t __packed) noexcept
   const auto __w3 = ::cuda::ptx::bmsk_clamp(__starts >> 16, __widths >> 16);
   return (__uint128_t{__w3} << 96) | (__uint128_t{__w2} << 64) | (__uint128_t{__w1} << 32) | __w0;
 }
-#endif // _CCCL_HAS_INT128() && _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_HAS_INT128() && _CCCL_CUDA_COMPILATION()
 
 template <typename _Tp = ::cuda::std::uint32_t>
 [[nodiscard]] _CCCL_API constexpr _Tp bitmask(const int __start, const int __width) noexcept
@@ -115,26 +115,27 @@ template <typename _Tp = ::cuda::std::uint32_t>
   _CCCL_ASSERT(__start >= 0 && __start <= __digits, "start position out of range");
   _CCCL_ASSERT(__start + __width <= __digits, "start position + width out of range");
 
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    // inline ptx prevents constant folding
-    if (!_CCCL_IS_CONSTANT_P(__start) || !_CCCL_IS_CONSTANT_P(__width))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
     {
-      // For uin64_t the fallback path is fine.
-      if constexpr (sizeof(_Tp) <= sizeof(::cuda::std::uint32_t))
-      { // NOLINT(bugprone-branch-clone)
-        NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::ptx::bmsk_clamp(__start, __width);))
+      // inline ptx prevents constant folding
+      if (!_CCCL_IS_CONSTANT_P(__start) || !_CCCL_IS_CONSTANT_P(__width))
+      {
+        // For uin64_t the fallback path is fine.
+        if constexpr (sizeof(_Tp) <= sizeof(::cuda::std::uint32_t))
+        { // NOLINT(bugprone-branch-clone)
+          NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::ptx::bmsk_clamp(__start, __width);))
+        }
+#if _CCCL_HAS_INT128()
+        else if constexpr (sizeof(_Tp) == sizeof(__uint128_t))
+        { // NOLINT(bugprone-branch-clone)
+          NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::__bitmask_128(__start, __width);))
+        }
+#endif // _CCCL_HAS_INT128()
       }
-#  if _CCCL_HAS_INT128()
-      else if constexpr (sizeof(_Tp) == sizeof(__uint128_t))
-      { // NOLINT(bugprone-branch-clone)
-        NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::__bitmask_128(__start, __width);))
-      }
-#  endif // _CCCL_HAS_INT128()
     }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::std::shl(static_cast<_Tp>(::cuda::std::shl(_Tp{1}, static_cast<unsigned>(__width)) - 1),
                           static_cast<unsigned>(__start));
 }

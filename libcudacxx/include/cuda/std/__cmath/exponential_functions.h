@@ -677,61 +677,60 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 template <class _Tp>
 _CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
 {
-#if !_CCCL_TILE_COMPILATION()
-  _CCCL_IF_CONSTEVAL
-#endif // !_CCCL_TILE_COMPILATION()
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    if (__x == _Tp(0))
+    _CCCL_CUDA_TARGET_IF(SIMT)
     {
-      return __x;
+      return ::cuda::std::scalbn(__x, __exp);
     }
+  }
+  if (__x == _Tp(0))
+  {
+    return __x;
+  }
 
-    if (::cuda::std::isinf(__x))
-    {
-      return __x;
-    }
+  if (::cuda::std::isinf(__x))
+  {
+    return __x;
+  }
 
-    if (_Tp(__exp) == _Tp(0))
-    {
-      return __x;
-    }
+  if (_Tp(__exp) == _Tp(0))
+  {
+    return __x;
+  }
 
-    if (::cuda::std::isnan(__x))
-    {
-      return numeric_limits<_Tp>::quiet_NaN();
-    }
+  if (::cuda::std::isnan(__x))
+  {
+    return numeric_limits<_Tp>::quiet_NaN();
+  }
 
-    _Tp __mult(1);
-    if (__exp > 0)
+  _Tp __mult(1);
+  if (__exp > 0)
+  {
+    __mult = numeric_limits<_Tp>::radix;
+    --__exp;
+  }
+  else
+  {
+    ++__exp;
+    __exp = -__exp;
+    __mult /= numeric_limits<_Tp>::radix;
+  }
+
+  while (__exp > 0)
+  {
+    if (!(__exp & 1))
     {
-      __mult = numeric_limits<_Tp>::radix;
-      --__exp;
+      __mult *= __mult;
+      __exp >>= 1;
     }
     else
     {
-      ++__exp;
-      __exp = -__exp;
-      __mult /= numeric_limits<_Tp>::radix;
+      __x *= __mult;
+      --__exp;
     }
-
-    while (__exp > 0)
-    {
-      if (!(__exp & 1))
-      {
-        __mult *= __mult;
-        __exp >>= 1;
-      }
-      else
-      {
-        __x *= __mult;
-        --__exp;
-      }
-    }
-    return __x;
   }
-#if !_CCCL_TILE_COMPILATION()
-  return ::cuda::std::scalbn(__x, __exp);
-#endif // !_CCCL_TILE_COMPILATION()
+  return __x;
 }
 
 // pow
