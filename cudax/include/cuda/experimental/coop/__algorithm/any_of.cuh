@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__coop/__group/concepts.h>
 #include <cuda/hierarchy>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
@@ -31,7 +32,6 @@
 #include <cuda/std/optional>
 
 #include <cuda/experimental/__utility/result_policy.cuh>
-#include <cuda/experimental/coop/__group/concepts.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 
 #include <cuda/std/__cccl/prologue.h>

@@ -95,16 +95,18 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
     return _Level::template extents_as<typename __base_type::template __default_md_query_type<_InLevel>>(__level);
   }
 
+  // Pass native level tags by value for count and rank queries so Clang CUDA in C++17
+  // also considers the inherited overloads that take a group by const reference.
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr auto static_count(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr auto static_count(_InLevel) noexcept
   {
     return ::cuda::__static_count_query_native<_Level, _InLevel>();
   }
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto count(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto count(_InLevel __level) noexcept
   {
     return _Level::template count_as<typename __base_type::template __default_1d_query_type<_InLevel>>(__level);
   }
@@ -118,7 +120,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto rank(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto rank(_InLevel __level) noexcept
   {
     return _Level::template rank_as<typename __base_type::template __default_1d_query_type<_InLevel>>(__level);
   }
@@ -139,7 +141,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _Tp, class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto count_as(const _InLevel&) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto count_as(_InLevel) noexcept
   {
     return __count_query_native<_Level, _InLevel>::template __call<_Tp>();
   }
@@ -153,7 +155,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _Tp, class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static _Tp rank_as(const _InLevel&) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static _Tp rank_as(_InLevel) noexcept
   {
     return __rank_query_native<_Level, _InLevel>::template __call<_Tp>();
   }
