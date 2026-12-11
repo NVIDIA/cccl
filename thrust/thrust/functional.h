@@ -318,13 +318,13 @@ struct project2nd<void, void>
 #ifdef _CCCL_DOXYGEN_INVOKED
 using ::cuda::std::not_fn;
 #else // ^^^ _CCCL_DOXYGEN_INVOKED ^^^ / vvv !_CCCL_DOXYGEN_INVOKED vvv
-_CCCL_TEMPLATE(class _Fn)
-_CCCL_REQUIRES(::cuda::std::is_constructible_v<::cuda::std::decay_t<_Fn>, _Fn>
-                 _CCCL_AND ::cuda::std::is_move_constructible_v<::cuda::std::decay_t<_Fn>>)
+_CCCL_TEMPLATE(class Fn)
+_CCCL_REQUIRES(::cuda::std::is_constructible_v<::cuda::std::decay_t<Fn>, Fn>
+                 _CCCL_AND ::cuda::std::is_move_constructible_v<::cuda::std::decay_t<Fn>>)
 [[nodiscard]] CCCL_DEPRECATED_BECAUSE("Use cuda::std::not_fn instead") _CCCL_HOST_DEVICE_API constexpr auto
-not_fn(_Fn&& __f)
+not_fn(Fn&& __f)
 {
-  return ::cuda::std::not_fn(::cuda::std::forward<_Fn>(__f));
+  return ::cuda::std::not_fn(::cuda::std::forward<Fn>(__f));
 }
 #endif // !_CCCL_DOXYGEN_INVOKED
 /*! \}
