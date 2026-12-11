@@ -381,6 +381,7 @@ def test_radix_sort_pairs_double_buffer_bit_window(dtype, num_items):
 @pytest.mark.no_verify_sass(
     reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
 )
+@pytest.mark.xdist_group("high_gpu_memory")
 def test_radix_sort_large_num_items(dtype):
     """Regression test for https://github.com/NVIDIA/cccl/issues/7938.
 
