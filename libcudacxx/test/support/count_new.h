@@ -417,10 +417,10 @@ void* operator new(cuda::std::size_t s, cuda::std::align_val_t av)
   void* ret;
 #  ifdef USE_ALIGNED_ALLOC
   ret = _aligned_malloc(s, a);
-#  else
-  posix_memalign(&ret, a, s);
-#  endif
   if (ret == nullptr)
+#  else
+  if (posix_memalign(&ret, a, s) != 0)
+#  endif
   {
     _CCCL_THROW(::std::bad_alloc);
   }

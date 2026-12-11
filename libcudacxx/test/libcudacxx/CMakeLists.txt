@@ -59,27 +59,37 @@ endif()
 
 ###############################################################################
 ### Lit tests:
-macro(pythonize_bool var)
-  if (${var})
-    set(${var} True)
-  else()
-    set(${var} False)
-  endif()
-endmacro()
+
+cmake_minimum_required(VERSION 3.27)
+cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
 
 cccl_get_cudatoolkit()
 cccl_get_dlpack()
 
-get_target_property(CUDA_INCLUDE_DIR CUDA::cudart INTERFACE_INCLUDE_DIRECTORIES)
+add_executable(libcudacxx.lit EXCLUDE_FROM_ALL ../support/lit_flags_dummy.cu)
+target_link_libraries(
+  libcudacxx.lit
+  PRIVATE libcudacxx.compiler_interface dlpack::dlpack
+)
+
+target_compile_definitions(
+  libcudacxx.lit
+  PRIVATE LIBCUDACXX_IGNORE_DEPRECATED_ABI
+)
+# The tests use assert even in Release builds.
+target_compile_options(libcudacxx.lit PRIVATE -UNDEBUG)
 
 message(STATUS "Lit enabled CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
 
 if (LIBCUDACXX_TEST_WITH_NVRTC)
+  target_compile_options(libcudacxx.lit PRIVATE -device-int128 -device-float128)
+  # NVRTC needs the toolkit includes that the offline compiler finds implicitly.
+  foreach (include_dir IN LISTS CUDAToolkit_INCLUDE_DIRS)
+    target_compile_options(libcudacxx.lit PRIVATE "-I${include_dir}")
+  endforeach()
+
   # TODO: Use project properties to get path to binary.
   # Should also set up dependency on the project when NVRTC is enabled
-  foreach (include IN ITEMS ${CUDA_INCLUDE_DIR})
-    string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -I'${include}'")
-  endforeach()
   set(
     LIBCUDACXX_CUDA_COMPILER
     "${CMAKE_BINARY_DIR}/libcudacxx/test/utils/nvidia/nvrtc/nvrtcc"
@@ -91,105 +101,57 @@ if (LIBCUDACXX_TEST_WITH_NVRTC)
     LIBCUDACXX_EXECUTOR
     "PrefixExecutor(['${LIBCUDACXX_CUDA_COMPILER}'], LocalExecutor())"
   )
-  # Enable 128-bit types for NVRTC
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -device-int128")
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -device-float128")
 else() # NOT LIBCUDACXX_TEST_WITH_NVRTC
-  set(
-    LIBCUDACXX_FORCE_INCLUDE
-    "-include ${libcudacxx_SOURCE_DIR}/test/libcudacxx/force_include.h"
-  )
+  if (CMAKE_CUDA_COMPILER_ID MATCHES "^(NVIDIA|Clang)$")
+    target_compile_options(
+      libcudacxx.lit
+      PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/force_include.h"
+    )
+  endif()
   set(LIBCUDACXX_CUDA_COMPILER "${CMAKE_CUDA_COMPILER}")
   set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "False")
 endif()
 
-if (LIBCUDACXX_ENABLE_TEST_ASSERTIONS)
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -DCCCL_ENABLE_ASSERTIONS")
-endif()
-string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -I ${dlpack_SOURCE_DIR}/include")
-
-# Disable dialect deprecation
-string(
-  APPEND LIBCUDACXX_TEST_COMPILER_FLAGS
-  " -DCCCL_IGNORE_DEPRECATED_CPP_DIALECT"
-)
-string(
-  APPEND LIBCUDACXX_TEST_COMPILER_FLAGS
-  " -DLIBCUDACXX_IGNORE_DEPRECATED_ABI"
-)
-
-# enable tile support
-if (CCCL_ENABLE_TILE)
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " --enable-tile")
-  set(LIBCUDACXX_ENABLE_TILE True)
-else()
-  set(LIBCUDACXX_ENABLE_TILE False)
-endif()
-
-if (CCCL_FORCE_TILE_TESTS)
-  set(LIBCUDACXX_FORCE_TILE_TESTS True)
-else()
-  set(LIBCUDACXX_FORCE_TILE_TESTS False)
-endif()
-
-if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-  string(APPEND LIBCUDACXX_TEST_LINKER_FLAGS " -latomic")
-endif()
-
-if (NOT MSVC AND NOT ${CMAKE_CUDA_COMPILER_ID} STREQUAL "Clang")
-  set(
-    LIBCUDACXX_WARNING_LEVEL
-    "--compiler-options=-Wall --compiler-options=-Wextra"
-  )
-endif()
-
-if (MSVC)
-  # We want to use cudaLaunchKernelEx which is guarded by __cplusplus
-  if ("${CMAKE_CUDA_COMPILER_VERSION}" LESS "12.3.0")
-    string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -Xcompiler=/Zc:__cplusplus")
-  endif()
-
-  # Require the conforming preprocessor
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -Xcompiler=/Zc:preprocessor")
-  if (MSVC_TOOLSET_VERSION LESS 143)
-    # winbase.h(9572): warning C5105: macro expansion producing 'defined' has undefined behavior
-    string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -Xcompiler=/wd5105")
-  endif()
-endif()
-
 if (${CMAKE_CUDA_COMPILER_ID} STREQUAL "Clang")
-  string(
-    APPEND LIBCUDACXX_TEST_COMPILER_FLAGS
-    " ${CMAKE_CUDA_FLAGS}"
-    " -Xclang -fcuda-allow-variadic-functions"
-    " -Xclang -Wno-unused-parameter"
-    " -Wno-unknown-cuda-version"
-    " ${LIBCUDACXX_FORCE_INCLUDE}"
-    " -I${libcudacxx_SOURCE_DIR}/include"
-    " ${LIBCUDACXX_WARNING_LEVEL}"
-  )
-
-  string(
-    APPEND LIBCUDACXX_TEST_LINKER_FLAGS
-    " ${CMAKE_CUDA_FLAGS}"
-    " -L${CUDAToolkit_LIBRARY_DIR}"
-    " -lcuda"
-    " -lcudart"
-  )
-elseif (${CMAKE_CUDA_COMPILER_ID} STREQUAL "NVIDIA")
-  if (CCCL_ENABLE_FASTMATH)
-    string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " --use_fast_math")
+  # The imported runtime target supplies the CUDA runtime for this link.
+  set_property(TARGET libcudacxx.lit PROPERTY CUDA_RUNTIME_LIBRARY None)
+  target_link_libraries(libcudacxx.lit PRIVATE CUDA::cuda_driver CUDA::cudart)
+  target_compile_options(libcudacxx.lit PRIVATE -Wno-unused-parameter)
+elseif (
+  CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA"
+  AND NOT LIBCUDACXX_TEST_WITH_NVRTC
+)
+  target_compile_options(libcudacxx.lit PRIVATE --extended-lambda)
+  # The lit suite exercises deprecated interfaces and intentionally unused parameters.
+  if (MSVC)
+    target_compile_definitions(
+      libcudacxx.lit
+      PRIVATE _CRT_SECURE_NO_WARNINGS _SILENCE_CXX20_CISO646_REMOVED_WARNING
+    )
+    target_compile_options(
+      libcudacxx.lit
+      PRIVATE -Xcompiler=/wd4100,/wd4127,/wd4180,/wd4309,/wd4996
+    )
+  else()
+    target_compile_options(
+      libcudacxx.lit
+      PRIVATE -Xcompiler=-Wno-unused-parameter,-Wno-deprecated-declarations
+    )
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      target_compile_options(
+        libcudacxx.lit
+        PRIVATE -Xcompiler=-Wno-literal-suffix
+      )
+    elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      target_compile_options(
+        libcudacxx.lit
+        PRIVATE -Xcompiler=-Wno-user-defined-literals
+      )
+    endif()
   endif()
-
-  string(
-    APPEND LIBCUDACXX_TEST_COMPILER_FLAGS
-    " ${LIBCUDACXX_FORCE_INCLUDE}"
-    " ${LIBCUDACXX_WARNING_LEVEL}"
-    " -Wno-deprecated-gpu-targets"
-  )
 elseif (${CMAKE_CUDA_COMPILER_ID} STREQUAL "NVHPC")
-  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -stdpar")
-  string(APPEND LIBCUDACXX_TEST_LINKER_FLAGS " -stdpar")
+  target_compile_options(libcudacxx.lit PRIVATE -stdpar)
+  target_link_options(libcudacxx.lit PRIVATE -stdpar)
 endif()
 
 include(AddLLVM)
@@ -222,13 +184,6 @@ set(
 )
 
 set(LIBCUDACXX_TEST_STANDARD_VER "c++${CMAKE_CUDA_STANDARD}")
-
-# Pedantic = werror ON and system header pragma OFF (both at their cmake defaults)
-if (CCCL_ENABLE_WERROR AND NOT CCCL_ENABLE_PRAGMA_SYSTEM_HEADER)
-  set(LIBCUDACXX_ENABLE_PEDANTIC_WARNINGS True)
-else()
-  set(LIBCUDACXX_ENABLE_PEDANTIC_WARNINGS False)
-endif()
 
 set(lit_site_cfg_path "${CMAKE_CURRENT_BINARY_DIR}/lit.site.cfg")
 configure_lit_site_cfg(
@@ -275,6 +230,7 @@ if (NOT LIBCUDACXX_TEST_WITH_NVRTC)
       "${CMAKE_COMMAND}" -E env "LIBCUDACXX_SITE_CONFIG=${lit_site_cfg_path}"
         "${libcudacxx_LIT}"
           -vv --no-progress-bar --time-tests
+          "-Dbuild_mode=$<CONFIG>"
           ${libcudacxx_LIT_FLAGS}
           "-Dexecutor=\"NoopExecutor()\""
           "${libcudacxx_SOURCE_DIR}/test/libcudacxx"
@@ -298,6 +254,7 @@ add_test(
     "${CMAKE_COMMAND}" -E env "LIBCUDACXX_SITE_CONFIG=${lit_site_cfg_path}"
       "${libcudacxx_LIT}"
         -vv --no-progress-bar --time-tests
+        "-Dbuild_mode=$<CONFIG>"
         ${libcudacxx_LIT_FLAGS}
         -j "${libcudacxx_LIT_PARALLEL_LEVEL}"
         "${libcudacxx_SOURCE_DIR}/test/libcudacxx"

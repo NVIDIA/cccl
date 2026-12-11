@@ -54,31 +54,11 @@ using ArgHandlerMap = std::vector<ArgPair>;
 int g_argc;
 char** g_argv;
 
-// Ignore PTX arch, only capture output version since PTX only compilation *must* be the same
-std::regex real_capture("^.*arch=.*,code=(sm_[0-9]+a?)$");
-std::regex virtual_capture("^.*arch=.*,code=(compute_[0-9]+a?)$");
-
 // Arch list is a set of unique pairs of strings and bools
 // e.x. { compute_arch, real_or_virtual }
 // { "sm_80", true } { "compute_80", false }
 using ArchList = std::set<ArchConfig>;
 ArchList buildList;
-
-// Input example: arch=compute_80,code=sm_80
-static ArchConfig translate_gpu_arch(const std::string& arch)
-{
-  std::smatch real;
-  std::smatch virt;
-  std::regex_match(arch, real, real_capture);
-  std::regex_match(arch, virt, virtual_capture);
-
-  // Safe default of "compute_60" in case parsing fails
-  ArchConfig config = (real.size()) ? ArchConfig{real[1].str(), true}
-                    : (virt.size()) ? ArchConfig{virt[1].str(), false}
-                                    : ArchConfig{"compute_60", false};
-
-  return config;
-}
 
 // Greedy handlers inform the argument processor to expect more arguments
 constexpr auto make_greedy_handler = [](char const* match) {
@@ -113,20 +93,18 @@ ArgPair argHandlers[] = {
    std::regex("^-x ?(.*)$"),
    [](const std::smatch&) {
      // If we're building with something else just add the default arch
-     buildList.emplace(translate_gpu_arch(""));
+     buildList.emplace("compute_60", false);
      return NORMAL;
    }},
   {// The include flag is improperly formatted, greed append
-   make_greedy_handler("^-I$")},
-  {std::regex("^-I ?(.+)$"),
+   make_greedy_handler("^(-I|-isystem)$")},
+  {std::regex("^(?:-I|-isystem) ?(.+)$"),
    [](const std::smatch& match) {
-     nvrtcArguments.emplace_back(match[0].str());
+     nvrtcArguments.emplace_back("-I" + match[1].str());
      return NORMAL;
    }},
-  {make_greedy_handler("^(-include|-isystem)$")},
-  {// Matches any force include or system include directories
-   // Might need to figure out if we need to force include a file manually
-   std::regex("^-include ?(.+)$"),
+  {make_greedy_handler("^-include$")},
+  {std::regex("^-include ?(.+)$"),
    [](const std::smatch& match) {
      nvrtcArguments.emplace_back("--pre-include=" + match[1].str());
      return NORMAL;
@@ -147,11 +125,16 @@ ArgPair argHandlers[] = {
      outputFile = match[2].str();
      return NORMAL;
    }},
-  {make_greedy_handler("^-gencode$")},
-  {// Matches '-gencode=' or '-gencode ...'
-   std::regex("^-gencode[= ]?(.+)$"),
+  {make_greedy_handler("^(?:-gencode|--generate-code)$")},
+  {// CMake can request both PTX and SASS in one code=[...] argument.
+   std::regex("^(?:-gencode|--generate-code)[= ]arch=[^,]+,code=(.+)$"),
    [](const std::smatch& match) {
-     buildList.emplace(translate_gpu_arch(match[1].str().data()));
+     static const std::regex output_arch("(sm|compute)_[0-9]+[a-z]?");
+     const auto codes = match[1].str();
+     for (std::sregex_iterator it(codes.begin(), codes.end(), output_arch), end; it != end; ++it)
+     {
+       buildList.emplace(it->str(), (*it)[1] == "sm");
+     }
      return NORMAL;
    }},
   {// Matches the many various versions of dialect switch and normalizes it
@@ -186,8 +169,8 @@ ArgPair argHandlers[] = {
      return NORMAL;
    }},
 #endif // CUDA_VERSION >= 12080
-  {// Matches -D
-   std::regex("^-D.+$"),
+  {// Forward macro definitions and undefinitions in command-line order.
+   std::regex("^-[DU].+$"),
    [](const std::smatch& match) {
      nvrtcArguments.emplace_back(match[0].str());
      return NORMAL;
@@ -287,6 +270,11 @@ int main(int argc, char** argv)
   {
     return 0;
   }
+  if (buildList.empty())
+  {
+    fprintf(stderr, "NVRTCC requires an output GPU architecture to compile a test.\n");
+    return 1;
+  }
 
   // Rebuild the output file template based on the filename
   // Check for nul - do not write files
@@ -307,7 +295,6 @@ int main(int argc, char** argv)
   // Write any needed kernel launch data to file for later
   RunConfig runConfig = parse_run_config(testCu);
 
-  nvrtcArguments.emplace_back("-DCCCL_ENABLE_ASSERTIONS");
   if (!skipOutput)
   {
     std::ofstream ostr(outputTemplate + ".build.yml");
