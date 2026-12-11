@@ -50,7 +50,7 @@ public:
   }
 
   template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API static auto __do_map(const _PrevMappingResult& __prev_mapping_result)
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API static auto __do_map(const _PrevMappingResult& __prev_mapping_result)
   {
     constexpr auto __static_prev_nunits        = _PrevMappingResult::static_unit_count();
     constexpr bool __curr_is_always_exhaustive = (__static_prev_nunits == _StaticUnitCount);
@@ -117,14 +117,14 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __do_map<true, _Unit, typename _ParentGroup::boundary_level>(__prev_mapping_result);
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __do_map<false, _Unit, typename _ParentGroup::boundary_level>(__prev_mapping_result);
@@ -142,7 +142,7 @@ public:
   {}
 
   template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto __do_map(const _PrevMappingResult& __prev_mapping_result) const
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __do_map(const _PrevMappingResult& __prev_mapping_result) const
   {
     using _MappingResult = __mapping_result<
       __uniform_static_unit_count<_PrevMappingResult::static_group_count(), ::cuda::std::dynamic_extent>,
@@ -187,14 +187,14 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __do_map<true, _Unit, typename _ParentGroup::boundary_level>(__prev_mapping_result);
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __do_map<false, _Unit, typename _ParentGroup::boundary_level>(__prev_mapping_result);

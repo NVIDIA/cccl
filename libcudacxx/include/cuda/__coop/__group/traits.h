@@ -26,6 +26,7 @@
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/hierarchy>
 #  include <cuda/std/__type_traits/remove_cvref.h>
+#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/declval.h>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -37,12 +38,18 @@ using __hierarchy_type_of _CCCL_NODEBUG =
   ::cuda::std::remove_cvref_t<decltype(::cuda::__unpack_hierarchy_if_needed(::cuda::std::declval<_HierarchyLike>()))>;
 
 template <class _Group>
-extern _Group (*__viewed_group_impl)();
+struct __viewed_group
+{
+  using type _CCCL_NODEBUG = _Group;
+};
 template <class _Unit, class _Group, class _MappingResult>
-extern _Group (*__viewed_group_impl<group_view<_Unit, _Group, _MappingResult>>)();
+struct __viewed_group<group_view<_Unit, _Group, _MappingResult>>
+{
+  using type _CCCL_NODEBUG = _Group;
+};
 
 template <class _Group>
-using __viewed_group_t _CCCL_NODEBUG = decltype(__viewed_group_impl<_Group>());
+using __viewed_group_t _CCCL_NODEBUG = typename __viewed_group<_Group>::type;
 
 template <class _Arg, class _ParentGroup>
 inline constexpr bool __is_parent_group_query_v = false;

@@ -167,12 +167,12 @@ __device__ void test_cooperative_algorithm(Group group)
   // Only the root rank should have the correct result.
   if (cuda::gpu_thread.is_root_rank(group))
   {
-    REQUIRE(result.has_value());
-    REQUIRE(result == ref_sum);
+    REQUIRE_DEVICE(result.has_value());
+    REQUIRE_DEVICE(result == ref_sum);
   }
   else
   {
-    REQUIRE(!result.has_value());
+    REQUIRE_DEVICE(!result.has_value());
   }
 }
 

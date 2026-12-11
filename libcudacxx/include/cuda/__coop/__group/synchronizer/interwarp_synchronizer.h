@@ -179,7 +179,7 @@ class interwarp_synchronizer
   _RangeView __barrier_ids_;
 
   template <class _Range, class _Unit, class _ParentGroup, class _MappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API static auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API static auto
   __make_instance(_Range& __barrier_ids, const _Unit&, const _ParentGroup&, const _MappingResult& __mapping_result)
   {
     constexpr auto __thread_count = ::cuda::__coop::
@@ -227,7 +227,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _MappingResult)
   _CCCL_REQUIRES((!::cuda::std::ranges::range<const _RangeView>) )
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   make_instance(const _Unit& __unit, const _ParentGroup& __parent, const _MappingResult& __mapping_result)
   {
     return __make_instance(__barrier_ids_, __unit, __parent, __mapping_result);
@@ -235,7 +235,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _MappingResult)
   _CCCL_REQUIRES(::cuda::std::ranges::range<const _RangeView>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   make_instance(const _Unit& __unit, const _ParentGroup& __parent, const _MappingResult& __mapping_result) const
   {
     return __make_instance(__barrier_ids_, __unit, __parent, __mapping_result);
@@ -276,7 +276,7 @@ public:
   _CCCL_DEVICE_API explicit constexpr interwarp_synchronizer(const _StaticRange&) {}
 
   template <class _Unit, class _ParentGroup, class _MappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   make_instance(const _Unit&, const _ParentGroup&, const _MappingResult& __mapping_result) const
   {
     constexpr auto __thread_count =

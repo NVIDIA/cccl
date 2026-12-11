@@ -84,7 +84,7 @@ _CCCL_TEMPLATE(class _Group,
                class _InvokeResult = ::cuda::std::invoke_result_t<_Callable, _Args...>)
 _CCCL_REQUIRES(group<_Group> _CCCL_AND ::cuda::std::is_invocable_v<_Callable, _Args...> _CCCL_AND(
   !::cuda::std::is_void_v<_InvokeResult>))
-[[nodiscard]]
+_CCCL_DEVICE_NODISCARD
 _CCCL_DEVICE_API auto invoke_one(const _Group& __group, _Callable&& __callable, _Args&&... __args)
 {
   using _Ret = ::cuda::std::optional<::cuda::std::conditional_t<::cuda::std::is_rvalue_reference_v<_InvokeResult>,

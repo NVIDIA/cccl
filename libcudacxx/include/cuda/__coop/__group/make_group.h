@@ -81,10 +81,12 @@ _CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hier
     ::cuda::__coop::__do_group_mapping(__non_exhaustive, __unit, __parent, ::cuda::std::forward<_Mapping>(__mapping));
   const auto __synchronizer_instance =
     ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result);
-  using _Ret = ::cuda::std::optional<_Group>;
-  return (__mapping_result.is_valid())
-         ? _Ret{::cuda::std::in_place, __private_tag{}, __unit, __parent, __mapping_result, __synchronizer_instance}
-         : _Ret{};
+  if (__mapping_result.is_valid())
+  {
+    return ::cuda::std::optional<_Group>{
+      ::cuda::std::in_place, __private_tag{}, __unit, __parent, __mapping_result, __synchronizer_instance};
+  }
+  return {};
 }
 
 _CCCL_TEMPLATE(
@@ -112,10 +114,12 @@ _CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hier
     ::cuda::__coop::__do_group_mapping(__non_exhaustive, __unit, __parent, ::cuda::std::forward<_Mapping>(__mapping));
   const auto __synchronizer_instance =
     ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result);
-  using _Ret = ::cuda::std::optional<_Group>;
-  return (__mapping_result.is_valid())
-         ? _Ret{::cuda::std::in_place, __private_tag{}, __unit, __parent, __mapping_result, __synchronizer_instance}
-         : _Ret{};
+  if (__mapping_result.is_valid())
+  {
+    return ::cuda::std::optional<_Group>{
+      ::cuda::std::in_place, __private_tag{}, __unit, __parent, __mapping_result, __synchronizer_instance};
+  }
+  return {};
 }
 
 _CCCL_TEMPLATE(template <class...> class _GroupTempl, class... _Args)

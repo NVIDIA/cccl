@@ -45,7 +45,8 @@ public:
   _CCCL_HIDE_FROM_ABI explicit level_synchronizer() = default;
 
   template <class _Unit, class _ParentGroup, class _MappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto make_instance(const _Unit&, const _ParentGroup&, const _MappingResult&) const
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
+  make_instance(const _Unit&, const _ParentGroup&, const _MappingResult&) const
   {
     return __synchronizer_instance<typename _ParentGroup::boundary_level>{};
   }

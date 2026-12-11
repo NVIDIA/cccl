@@ -52,23 +52,23 @@ __device__ void test_coalesced_group(Config config)
     test_group_synchronization<false>(group);
 
     static_assert(cuda::gpu_thread.static_count(group) == cuda::std::dynamic_extent);
-    REQUIRE(cuda::gpu_thread.count(group) == 32);
-    REQUIRE(cuda::gpu_thread.rank(group) == rank);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(group) == 32);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(group) == rank);
 
     static_assert(group.static_count(cuda::warp) == 1);
     static_assert(group.static_count(cuda::block) == cuda::warp.static_count(cuda::block, config));
     static_assert(group.static_count(cuda::cluster) == cuda::warp.static_count(cuda::cluster, config));
     static_assert(group.static_count(cuda::grid) == cuda::warp.static_count(cuda::grid, config));
 
-    REQUIRE(group.count(cuda::warp) == 1);
-    REQUIRE(group.count(cuda::block) == cuda::warp.count(cuda::block));
-    REQUIRE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
-    REQUIRE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
+    REQUIRE_DEVICE(group.count(cuda::warp) == 1);
+    REQUIRE_DEVICE(group.count(cuda::block) == cuda::warp.count(cuda::block));
+    REQUIRE_DEVICE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
+    REQUIRE_DEVICE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
 
-    REQUIRE(group.rank(cuda::warp) == 0);
-    REQUIRE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
-    REQUIRE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
-    REQUIRE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
+    REQUIRE_DEVICE(group.rank(cuda::warp) == 0);
+    REQUIRE_DEVICE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
+    REQUIRE_DEVICE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
+    REQUIRE_DEVICE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
   }
 
   // Test coalesced group constructoed by first half threads in a warp.
@@ -98,23 +98,23 @@ __device__ void test_coalesced_group(Config config)
     test_group_synchronization<false>(group);
 
     static_assert(cuda::gpu_thread.static_count(group) == cuda::std::dynamic_extent);
-    REQUIRE(cuda::gpu_thread.count(group) == 16);
-    REQUIRE(cuda::gpu_thread.rank(group) == rank);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(group) == 16);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(group) == rank);
 
     static_assert(group.static_count(cuda::warp) == 1);
     static_assert(group.static_count(cuda::block) == cuda::warp.static_count(cuda::block, config));
     static_assert(group.static_count(cuda::cluster) == cuda::warp.static_count(cuda::cluster, config));
     static_assert(group.static_count(cuda::grid) == cuda::warp.static_count(cuda::grid, config));
 
-    REQUIRE(group.count(cuda::warp) == 1);
-    REQUIRE(group.count(cuda::block) == cuda::warp.count(cuda::block));
-    REQUIRE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
-    REQUIRE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
+    REQUIRE_DEVICE(group.count(cuda::warp) == 1);
+    REQUIRE_DEVICE(group.count(cuda::block) == cuda::warp.count(cuda::block));
+    REQUIRE_DEVICE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
+    REQUIRE_DEVICE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
 
-    REQUIRE(group.rank(cuda::warp) == 0);
-    REQUIRE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
-    REQUIRE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
-    REQUIRE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
+    REQUIRE_DEVICE(group.rank(cuda::warp) == 0);
+    REQUIRE_DEVICE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
+    REQUIRE_DEVICE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
+    REQUIRE_DEVICE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
   }
 
   // Test coalesced group constructoed by all even threads in a warp.
@@ -144,23 +144,23 @@ __device__ void test_coalesced_group(Config config)
     test_group_synchronization<false>(group);
 
     static_assert(cuda::gpu_thread.static_count(group) == cuda::std::dynamic_extent);
-    REQUIRE(cuda::gpu_thread.count(group) == 16);
-    REQUIRE(cuda::gpu_thread.rank(group) == rank / 2);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(group) == 16);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(group) == rank / 2);
 
     static_assert(group.static_count(cuda::warp) == 1);
     static_assert(group.static_count(cuda::block) == cuda::warp.static_count(cuda::block, config));
     static_assert(group.static_count(cuda::cluster) == cuda::warp.static_count(cuda::cluster, config));
     static_assert(group.static_count(cuda::grid) == cuda::warp.static_count(cuda::grid, config));
 
-    REQUIRE(group.count(cuda::warp) == 1);
-    REQUIRE(group.count(cuda::block) == cuda::warp.count(cuda::block));
-    REQUIRE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
-    REQUIRE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
+    REQUIRE_DEVICE(group.count(cuda::warp) == 1);
+    REQUIRE_DEVICE(group.count(cuda::block) == cuda::warp.count(cuda::block));
+    REQUIRE_DEVICE(group.count(cuda::cluster) == cuda::warp.count(cuda::cluster));
+    REQUIRE_DEVICE(group.count(cuda::grid) == cuda::warp.count(cuda::grid));
 
-    REQUIRE(group.rank(cuda::warp) == 0);
-    REQUIRE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
-    REQUIRE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
-    REQUIRE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
+    REQUIRE_DEVICE(group.rank(cuda::warp) == 0);
+    REQUIRE_DEVICE(group.rank(cuda::block) == cuda::warp.rank(cuda::block));
+    REQUIRE_DEVICE(group.rank(cuda::cluster) == cuda::warp.rank(cuda::cluster));
+    REQUIRE_DEVICE(group.rank(cuda::grid) == cuda::warp.rank(cuda::grid));
   }
 }
 

@@ -26,21 +26,21 @@ __device__ void check_group_view(const View& view, const Group&, Level level)
 {
   if constexpr (cuda::std::is_same_v<Level, cuda::thread_level>)
   {
-    REQUIRE(cuda::gpu_thread.count(view) == 1);
-    REQUIRE(cuda::gpu_thread.rank(view) == 0);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(view) == 1);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(view) == 0);
   }
   else
   {
-    REQUIRE(cuda::gpu_thread.count(view) == cuda::gpu_thread.count(level));
-    REQUIRE(cuda::gpu_thread.rank(view) == cuda::gpu_thread.rank(level));
+    REQUIRE_DEVICE(cuda::gpu_thread.count(view) == cuda::gpu_thread.count(level));
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(view) == cuda::gpu_thread.rank(level));
   }
 
   static_assert(View::static_count(Level{}) == 1);
   static_assert(View::static_rank(Level{}) == 0);
-  REQUIRE(view.count(level) == 1);
-  REQUIRE(view.template count_as<unsigned>(level) == 1);
-  REQUIRE(view.rank(level) == 0);
-  REQUIRE(view.template rank_as<unsigned>(level) == 0);
+  REQUIRE_DEVICE(view.count(level) == 1);
+  REQUIRE_DEVICE(view.template count_as<unsigned>(level) == 1);
+  REQUIRE_DEVICE(view.rank(level) == 0);
+  REQUIRE_DEVICE(view.template rank_as<unsigned>(level) == 0);
   static_assert(View::is_always_contiguous() == Group::is_always_contiguous());
 
   test_group_synchronization<Group::provides_arrive_wait()>(view);
@@ -92,18 +92,18 @@ __device__ void test_group_view(Config config, Level level)
     auto& barriers   = get_barriers<cuda::warp.static_count(level, config) / n>(cuda::warp);
 
     const coop::generic_group g2{cuda::warp, g, coop::group_by{cuda::std::cw<n>}, coop::barrier_synchronizer{barriers}};
-    REQUIRE(cuda::warp.count(g2) == n);
-    REQUIRE(g2.count(g) == cuda::warp.count(level) / n);
+    REQUIRE_DEVICE(cuda::warp.count(g2) == n);
+    REQUIRE_DEVICE(g2.count(g) == cuda::warp.count(level) / n);
 
     const coop::group_view g2_view{g2};
-    REQUIRE(cuda::warp.count(g2_view) == n);
-    REQUIRE(g2_view.count(g) == cuda::warp.count(level) / n);
+    REQUIRE_DEVICE(cuda::warp.count(g2_view) == n);
+    REQUIRE_DEVICE(g2_view.count(g) == cuda::warp.count(level) / n);
     static_assert(g2_view.is_always_contiguous());
     test_group_synchronization<true>(g2_view);
 
     const coop::group_view g2_view_threads{cuda::gpu_thread, g2_view};
-    REQUIRE(cuda::gpu_thread.count(g2_view_threads) == n * cuda::gpu_thread.count(cuda::warp));
-    REQUIRE(g2_view_threads.count(g) == cuda::warp.count(level) / n);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(g2_view_threads) == n * cuda::gpu_thread.count(cuda::warp));
+    REQUIRE_DEVICE(g2_view_threads.count(g) == cuda::warp.count(level) / n);
     static_assert(g2_view_threads.is_always_contiguous());
     test_group_synchronization<true>(g2_view_threads);
   }
@@ -191,10 +191,10 @@ __device__ void check_parent_view_queries(const Group& group, const Parent& pare
       cuda::std::is_same_v<decltype(group.template count_as<unsigned long long>(query_parent)), unsigned long long>);
     static_assert(
       cuda::std::is_same_v<decltype(group.template rank_as<unsigned long long>(query_parent)), unsigned long long>);
-    CHECK(group.count(query_parent) == group.__mapping_result().group_count());
-    CHECK(group.template count_as<unsigned long long>(query_parent) == group.__mapping_result().group_count());
-    CHECK(group.rank(query_parent) == group.__mapping_result().group_rank());
-    CHECK(group.template rank_as<unsigned long long>(query_parent) == group.__mapping_result().group_rank());
+    REQUIRE_DEVICE(group.count(query_parent) == group.__mapping_result().group_count());
+    REQUIRE_DEVICE(group.template count_as<unsigned long long>(query_parent) == group.__mapping_result().group_count());
+    REQUIRE_DEVICE(group.rank(query_parent) == group.__mapping_result().group_rank());
+    REQUIRE_DEVICE(group.template rank_as<unsigned long long>(query_parent) == group.__mapping_result().group_rank());
   };
 
   check(parent);
@@ -352,26 +352,26 @@ __device__ void test_nonuniform_group_view(Config config)
     static_assert(Result::static_group_count() == 2);
     if constexpr (Result::static_group_rank() != cuda::std::dynamic_extent)
     {
-      CHECK(Result::static_group_rank() == group_rank);
+      REQUIRE_DEVICE(Result::static_group_rank() == group_rank);
     }
     static_assert(Result::is_always_exhaustive() == Exhaustive);
     static_assert(Result::is_always_contiguous() == Contiguous);
 
-    CHECK(result.is_valid());
-    CHECK(result.group_count() == 2);
-    CHECK(result.group_rank() == group_rank);
-    CHECK(result.unit_count() == blocks * units_per_block);
+    REQUIRE_DEVICE(result.is_valid());
+    REQUIRE_DEVICE(result.group_count() == 2);
+    REQUIRE_DEVICE(result.group_rank() == group_rank);
+    REQUIRE_DEVICE(result.unit_count() == blocks * units_per_block);
 
     if constexpr (cuda::std::is_same_v<decltype(unit), cuda::block_level>)
     {
-      CHECK(result.unit_rank() == rank);
+      REQUIRE_DEVICE(result.unit_rank() == rank);
     }
     else
     {
-      CHECK(result.unit_rank() == rank * units_per_block + unit.template rank_as<unsigned>(cuda::block));
+      REQUIRE_DEVICE(result.unit_rank() == rank * units_per_block + unit.template rank_as<unsigned>(cuda::block));
     }
 
-    CHECK(result.lane_mask() == group.__mapping_result().lane_mask());
+    REQUIRE_DEVICE(result.lane_mask() == group.__mapping_result().lane_mask());
   };
 
   check(same_unit, cuda::block, 1);
@@ -486,14 +486,14 @@ __device__ void test_viewed_parent(const Parent& parent, const View& view)
                   == (cuda::gpu_thread.static_count(parent_view) == cuda::std::dynamic_extent
                         ? cuda::std::dynamic_extent
                         : cuda::gpu_thread.static_count(parent_view) / 32));
-    CHECK(child.count(parent) == cuda::gpu_thread.count(view) / 32);
-    CHECK(child.template count_as<unsigned>(parent) == cuda::gpu_thread.count(view) / 32);
-    CHECK(child.rank(parent) == cuda::gpu_thread.rank(view) / 32);
-    CHECK(child.template rank_as<unsigned>(parent) == cuda::gpu_thread.rank(view) / 32);
+    REQUIRE_DEVICE(child.count(parent) == cuda::gpu_thread.count(view) / 32);
+    REQUIRE_DEVICE(child.template count_as<unsigned>(parent) == cuda::gpu_thread.count(view) / 32);
+    REQUIRE_DEVICE(child.rank(parent) == cuda::gpu_thread.rank(view) / 32);
+    REQUIRE_DEVICE(child.template rank_as<unsigned>(parent) == cuda::gpu_thread.rank(view) / 32);
     check_parent_view_queries(child, parent);
     check_parent_view_queries(child_view, parent);
-    CHECK(cuda::gpu_thread.count(child) == 32);
-    CHECK(cuda::gpu_thread.rank(child) == cuda::gpu_thread.rank(view) % 32);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(child) == 32);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(child) == cuda::gpu_thread.rank(view) % 32);
   };
 
   const coop::virtual_group virtual_child{cuda::gpu_thread, view, mapping};
@@ -512,7 +512,7 @@ __device__ void test_viewed_parent(const Parent& parent, const View& view)
 
   const auto optional =
     coop::make_group<coop::generic_group>(coop::non_exhaustive, cuda::gpu_thread, view, mapping, synchronizer);
-  REQUIRE(optional.has_value());
+  REQUIRE_DEVICE(optional.has_value());
   check(*optional);
   optional->sync();
 }

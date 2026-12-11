@@ -28,10 +28,10 @@ __device__ void test_group_membership(const Group& group, cuda::std::uint32_t co
   static_assert(coop::group<Group>);
   static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
 
-  REQUIRE(cuda::gpu_thread.count(group) == count);
-  REQUIRE(cuda::gpu_thread.rank(group) == rank);
-  REQUIRE(group.__mapping_result().unit_count() == count);
-  REQUIRE(group.__mapping_result().unit_rank() == rank);
+  REQUIRE_DEVICE(cuda::gpu_thread.count(group) == count);
+  REQUIRE_DEVICE(cuda::gpu_thread.rank(group) == rank);
+  REQUIRE_DEVICE(group.__mapping_result().unit_count() == count);
+  REQUIRE_DEVICE(group.__mapping_result().unit_rank() == rank);
 }
 
 struct TestKernel1
@@ -44,30 +44,30 @@ struct TestKernel1
 
     const coop::virtual_group group1{cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<16>}};
     test_group_membership(group1, 16, rank % 16);
-    REQUIRE(group1.count(parent_group) == 2);
-    REQUIRE(group1.rank(parent_group) == rank / 16);
+    REQUIRE_DEVICE(group1.count(parent_group) == 2);
+    REQUIRE_DEVICE(group1.rank(parent_group) == rank / 16);
     group1.sync();
     group1.sync(coop::aligned);
 
     const coop::virtual_group group2{cuda::gpu_thread, group1, coop::group_as{cuda::std::array{8, 8}}};
     test_group_membership(group2, 8, rank % 8);
-    REQUIRE(group2.count(group1) == 2);
-    REQUIRE(group2.rank(group1) == (rank % 16) / 8);
+    REQUIRE_DEVICE(group2.count(group1) == 2);
+    REQUIRE_DEVICE(group2.rank(group1) == (rank % 16) / 8);
     group2.sync();
     group2.sync(coop::aligned);
 
     const coop::virtual_group group3{cuda::gpu_thread, group2, coop::group_by{4}};
     test_group_membership(group3, 4, rank % 4);
-    REQUIRE(group3.count(group2) == 2);
-    REQUIRE(group3.rank(group2) == (rank % 8) / 4);
+    REQUIRE_DEVICE(group3.count(group2) == 2);
+    REQUIRE_DEVICE(group3.rank(group2) == (rank % 8) / 4);
     group3.sync();
     group3.sync(coop::aligned);
 
     constexpr unsigned unit_counts[]{16, 8, 4, 4};
     const coop::virtual_group group4{cuda::gpu_thread, parent_group, coop::group_as{unit_counts} | coop::group_by{4}};
     test_group_membership(group4, 4, rank % 4);
-    REQUIRE(group4.count(parent_group) == 8);
-    REQUIRE(group4.rank(parent_group) == rank / 4);
+    REQUIRE_DEVICE(group4.count(parent_group) == 8);
+    REQUIRE_DEVICE(group4.rank(parent_group) == rank / 4);
     group4.sync();
     group4.sync(coop::aligned);
   }
@@ -83,23 +83,23 @@ struct TestKernel2
 
     const coop::virtual_group group1{cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<32>}};
     test_group_membership(group1, 32, rank % 32);
-    REQUIRE(group1.count(parent_group) == 4);
-    REQUIRE(group1.rank(parent_group) == rank / 32);
+    REQUIRE_DEVICE(group1.count(parent_group) == 4);
+    REQUIRE_DEVICE(group1.rank(parent_group) == rank / 32);
 
     const coop::virtual_group group2{cuda::gpu_thread, group1, coop::group_as{cuda::std::array{16, 16}}};
     test_group_membership(group2, 16, rank % 16);
-    REQUIRE(group2.count(group1) == 2);
-    REQUIRE(group2.rank(group1) == (rank % 32) / 16);
+    REQUIRE_DEVICE(group2.count(group1) == 2);
+    REQUIRE_DEVICE(group2.rank(group1) == (rank % 32) / 16);
 
     const coop::virtual_group group3{cuda::gpu_thread, group2, coop::group_by{cuda::std::cw<8>}};
     test_group_membership(group3, 8, rank % 8);
-    REQUIRE(group3.count(group2) == 2);
-    REQUIRE(group3.rank(group2) == (rank % 16) / 8);
+    REQUIRE_DEVICE(group3.count(group2) == 2);
+    REQUIRE_DEVICE(group3.rank(group2) == (rank % 16) / 8);
 
     const coop::virtual_group group4{cuda::gpu_thread, group3, coop::identity_mapping{}};
     test_group_membership(group4, 8, rank % 8);
-    REQUIRE(group4.count(group3) == 1);
-    REQUIRE(group4.rank(group3) == 0);
+    REQUIRE_DEVICE(group4.count(group3) == 1);
+    REQUIRE_DEVICE(group4.rank(group3) == 0);
 
     group1.sync();
     group2.sync();
@@ -117,16 +117,16 @@ struct TestKernel3
     const auto rank   = cuda::warp.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::virtual_group group1{cuda::warp, parent_group, coop::group_by{cuda::std::cw<16>}};
-    REQUIRE(cuda::warp.count(group1) == 16);
-    REQUIRE(cuda::warp.rank(group1) == rank % 16);
-    REQUIRE(group1.count(parent_group) == 2);
-    REQUIRE(group1.rank(parent_group) == rank / 16);
+    REQUIRE_DEVICE(cuda::warp.count(group1) == 16);
+    REQUIRE_DEVICE(cuda::warp.rank(group1) == rank % 16);
+    REQUIRE_DEVICE(group1.count(parent_group) == 2);
+    REQUIRE_DEVICE(group1.rank(parent_group) == rank / 16);
 
     const coop::virtual_group group2{cuda::warp, group1, coop::group_by{cuda::std::cw<8>}};
-    REQUIRE(cuda::warp.count(group2) == 8);
-    REQUIRE(cuda::warp.rank(group2) == rank % 8);
-    REQUIRE(group2.count(group1) == 2);
-    REQUIRE(group2.rank(group1) == (rank / 8) % 2);
+    REQUIRE_DEVICE(cuda::warp.count(group2) == 8);
+    REQUIRE_DEVICE(cuda::warp.rank(group2) == rank % 8);
+    REQUIRE_DEVICE(group2.count(group1) == 2);
+    REQUIRE_DEVICE(group2.rank(group1) == (rank / 8) % 2);
 
     group1.sync();
     group2.sync();

@@ -231,7 +231,7 @@ public:
   {}
 
   template <class _Unit, class _ParentGroup, class _MappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   make_instance(const _Unit& __unit, const _ParentGroup& __parent, const _MappingResult& __mapping_result)
   {
     return __make_instance(__barriers_, __unit, __parent, __mapping_result);
@@ -241,7 +241,7 @@ public:
   _CCCL_REQUIRES(
     ::cuda::std::ranges::sized_range<const _RangeView2> _CCCL_AND ::cuda::std::ranges::forward_range<const _RangeView2>
       _CCCL_AND ::cuda::std::is_same_v<::cuda::std::ranges::range_reference_t<const _RangeView2>, _Barrier&>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   make_instance(const _Unit& __unit, const _ParentGroup& __parent, const _MappingResult& __mapping_result) const
   {
     return __make_instance(__barriers_, __unit, __parent, __mapping_result);

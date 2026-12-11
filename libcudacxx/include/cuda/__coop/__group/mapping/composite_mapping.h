@@ -40,7 +40,8 @@ class composite_mapping
   ::cuda::std::tuple<_Mappings...> __mappings_;
 
   template <::cuda::std::size_t _Ip = 0, class _PrevMappingResult, class... _Args>
-  [[nodiscard]] _CCCL_DEVICE_API auto __map_impl(const _PrevMappingResult& __prev_mapping_result, const _Args&... __args)
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
+  __map_impl(const _PrevMappingResult& __prev_mapping_result, const _Args&... __args)
   {
     const auto __result = ::cuda::std::get<_Ip>(__mappings_).map(__args..., __prev_mapping_result);
     if constexpr (_Ip + 1 < sizeof...(_Mappings))
@@ -64,7 +65,7 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev_mapping_result)
   {
     if constexpr (sizeof...(_Mappings) > 0)
@@ -78,7 +79,7 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t& __non_exhaustive,
       const _Unit& __unit,
       const _ParentGroup& __parent,

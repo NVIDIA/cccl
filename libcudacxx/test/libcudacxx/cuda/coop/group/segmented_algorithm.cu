@@ -17,6 +17,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
@@ -103,7 +104,7 @@ C2H_TEST("Segmented algorithm", "[group]")
   const cuda::stream stream{device};
 
   auto in  = cuda::make_device_buffer<int>(stream, device, 1024, 1);
-  auto out = cuda::make_pinned_buffer<int>(stream, 8, cuda::no_init);
+  auto out = cuda::make_buffer<int>(stream, cuda::mr::legacy_pinned_memory_resource{device}, 8, cuda::no_init);
 
   device_segmented_sum(
     stream, in.data(), out.data(), 8, cuda::std::integral_constant<cuda::std::size_t, 128>{}, DoubleItems{}, HalveSum{});

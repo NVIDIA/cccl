@@ -378,7 +378,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES this_grid(const _Hierarchy&) -> this_grid<__hie
 
 _CCCL_TEMPLATE(class _Level, class _HierarchyLike)
 _CCCL_REQUIRES(__is_hierarchy_level_v<_Level> _CCCL_AND __is_or_has_hierarchy_member_v<_HierarchyLike>)
-[[nodiscard]] _CCCL_DEVICE_API auto make_this_group(const _Level&, const _HierarchyLike& __hier_like)
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto make_this_group(const _Level&, const _HierarchyLike& __hier_like)
 {
   if constexpr (::cuda::std::is_same_v<_Level, thread_level>)
   {

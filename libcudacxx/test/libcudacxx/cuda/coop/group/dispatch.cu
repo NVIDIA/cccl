@@ -37,7 +37,7 @@ struct ForwardedCallable
   template <class Group>
   __device__ unsigned& operator()(Group group) &&
   {
-    CHECK(cuda::gpu_thread.count(group) > 0);
+    REQUIRE_DEVICE(cuda::gpu_thread.count(group) > 0);
     ++calls;
 
     return calls;
@@ -62,16 +62,16 @@ __device__ void check_mapping(const Group& group, const View& view)
   const auto original = group.__mapping_result();
   const auto mapping  = view.__mapping_result();
 
-  CHECK(mapping.is_valid());
-  CHECK(mapping.group_count() == original.group_count());
-  CHECK(mapping.group_rank() == original.group_rank());
-  CHECK(mapping.unit_count() == original.unit_count());
-  CHECK(mapping.unit_rank() == original.unit_rank());
-  CHECK(mapping.lane_mask() == original.lane_mask());
+  REQUIRE_DEVICE(mapping.is_valid());
+  REQUIRE_DEVICE(mapping.group_count() == original.group_count());
+  REQUIRE_DEVICE(mapping.group_rank() == original.group_rank());
+  REQUIRE_DEVICE(mapping.unit_count() == original.unit_count());
+  REQUIRE_DEVICE(mapping.unit_rank() == original.unit_rank());
+  REQUIRE_DEVICE(mapping.lane_mask() == original.lane_mask());
 
   // Public queries must observe the same mapping as the internal getters.
-  CHECK(Unit{}.count(view) == Unit{}.count(group));
-  CHECK(Unit{}.rank(view) == Unit{}.rank(group));
+  REQUIRE_DEVICE(Unit{}.count(view) == Unit{}.count(group));
+  REQUIRE_DEVICE(Unit{}.rank(view) == Unit{}.rank(group));
 }
 
 template <class Group, class Policy>
@@ -95,7 +95,7 @@ __device__ void test_uniform(const Group& group, Policy policy)
                   && Original::static_group_count() != cuda::std::dynamic_extent)
     {
       static_assert(Mapping::static_group_rank() < Original::static_group_count());
-      CHECK(Mapping::static_group_rank() == group.__mapping_result().group_rank());
+      REQUIRE_DEVICE(Mapping::static_group_rank() == group.__mapping_result().group_rank());
     }
     else
     {
@@ -111,8 +111,8 @@ __device__ void test_uniform(const Group& group, Policy policy)
   });
 
   // Dispatch invokes the callable exactly once and returns its result.
-  CHECK(calls == 1);
-  CHECK(count == Unit{}.count(group));
+  REQUIRE_DEVICE(calls == 1);
+  REQUIRE_DEVICE(count == Unit{}.count(group));
 }
 
 template <class Group>
@@ -242,7 +242,7 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
     constexpr auto unit  = Unit{};
     constexpr auto count = unit.static_count(view);
     static_assert(count == Original::static_unit_count(0) || count == Original::static_unit_count(1));
-    CHECK(count == expected);
+    REQUIRE_DEVICE(count == expected);
 
     using Mapping = typename decltype(view)::__mapping_result_type;
     static_assert(coop::__group_mapping_result<Mapping>);
@@ -251,15 +251,15 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
     {
       constexpr auto group_rank = view.static_rank(coop::parent_group);
       static_assert(count == Original::static_unit_count(group_rank));
-      CHECK(group_rank == group.rank(parent));
-      CHECK(view.rank(parent) == group_rank);
-      CHECK(view.template rank_as<unsigned>(parent) == group_rank);
+      REQUIRE_DEVICE(group_rank == group.rank(parent));
+      REQUIRE_DEVICE(view.rank(parent) == group_rank);
+      REQUIRE_DEVICE(view.template rank_as<unsigned>(parent) == group_rank);
     }
     else
     {
       static_assert(view.static_rank(coop::parent_group) == cuda::std::dynamic_extent);
-      CHECK(view.rank(parent) == group.rank(parent));
-      CHECK(view.template rank_as<unsigned>(parent) == group.rank(parent));
+      REQUIRE_DEVICE(view.rank(parent) == group.rank(parent));
+      REQUIRE_DEVICE(view.template rank_as<unsigned>(parent) == group.rank(parent));
     }
 
     check_mapping(group, view);
@@ -273,9 +273,9 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
     const coop::group_view threads{cuda::gpu_thread, view};
     static_assert(threads.static_rank(coop::parent_group) == view.static_rank(coop::parent_group));
     constexpr auto thread_count = cuda::gpu_thread.static_count(threads);
-    CHECK(cuda::gpu_thread.count(threads) == expected * 32 / units_per_warp);
-    CHECK(thread_count == expected * 32 / units_per_warp);
-    CHECK(cuda::gpu_thread.rank(threads) == cuda::gpu_thread.rank(group));
+    REQUIRE_DEVICE(cuda::gpu_thread.count(threads) == expected * 32 / units_per_warp);
+    REQUIRE_DEVICE(thread_count == expected * 32 / units_per_warp);
+    REQUIRE_DEVICE(cuda::gpu_thread.rank(threads) == cuda::gpu_thread.rank(group));
 
     // Repeated specialization and changing the specialization key preserve the view's values.
     view.dispatch(coop::by_unit_count, [&](auto again) {
@@ -292,7 +292,7 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
       }
       static_assert(Unit{}.static_count(again) == count);
       static_assert(again.static_rank(coop::parent_group) < Original::static_group_count());
-      CHECK(again.static_rank(coop::parent_group) == group.rank(parent));
+      REQUIRE_DEVICE(again.static_rank(coop::parent_group) == group.rank(parent));
       check_mapping(group, again);
     });
 
@@ -301,13 +301,13 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
 
   // An lvalue callable and its reference return must pass through without copying.
   static_assert(cuda::std::is_same_v<decltype(group.dispatch(policy, callback)), unsigned&>);
-  CHECK(&group.dispatch(policy, callback) == &calls);
-  CHECK(calls == 1);
+  REQUIRE_DEVICE(&group.dispatch(policy, callback) == &calls);
+  REQUIRE_DEVICE(calls == 1);
 
   ForwardedCallable forwarded{calls};
   static_assert(cuda::std::is_same_v<decltype(group.dispatch(policy, cuda::std::move(forwarded))), unsigned&>);
-  CHECK(&group.dispatch(policy, cuda::std::move(forwarded)) == &calls);
-  CHECK(calls == 2);
+  REQUIRE_DEVICE(&group.dispatch(policy, cuda::std::move(forwarded)) == &calls);
+  REQUIRE_DEVICE(calls == 2);
 }
 
 template <class Group, class Parent>
@@ -339,14 +339,14 @@ __device__ void test_dispatch_types(const Group& group, const Parent& parent, Po
   parent.sync();
   if constexpr (cuda::std::is_same_v<Policy, cuda::std::remove_cv_t<decltype(coop::by_group_rank)>>)
   {
-    CHECK(identities[0] != identities[2]);
+    REQUIRE_DEVICE(identities[0] != identities[2]);
   }
   else
   {
-    CHECK(identities[0] == identities[2]);
+    REQUIRE_DEVICE(identities[0] == identities[2]);
   }
-  CHECK(identities[0] != identities[1]);
-  CHECK(identities[1] != identities[2]);
+  REQUIRE_DEVICE(identities[0] != identities[1]);
+  REQUIRE_DEVICE(identities[1] != identities[2]);
   parent.sync();
 }
 
@@ -366,12 +366,12 @@ __device__ void test_nonuniform_groups(Config config, Counts counts)
   virtual_group.dispatch(coop::by_group_rank, [&](auto view) {
     constexpr auto rank = view.static_rank(coop::parent_group);
     static_assert(rank < 3);
-    CHECK(view.rank(parent) == rank);
-    CHECK(view.template rank_as<unsigned>(parent) == rank);
+    REQUIRE_DEVICE(view.rank(parent) == rank);
+    REQUIRE_DEVICE(view.template rank_as<unsigned>(parent) == rank);
 
-    CHECK(view.rank(parent) == virtual_group.rank(parent));
+    REQUIRE_DEVICE(view.rank(parent) == virtual_group.rank(parent));
   });
-  CHECK(virtual_group.count(parent) == 3);
+  REQUIRE_DEVICE(virtual_group.count(parent) == 3);
 
   const coop::group_view threads{cuda::gpu_thread, virtual_group};
   test_nonuniform(threads, parent, 32);
@@ -380,21 +380,21 @@ __device__ void test_nonuniform_groups(Config config, Counts counts)
   auto& barriers = get_barriers<3>(cuda::warp);
   const coop::generic_group group{cuda::warp, parent, mapping, coop::barrier_synchronizer{barriers}};
   test_nonuniform(group, parent, 1);
-  CHECK(group.count(parent) == 3);
+  REQUIRE_DEVICE(group.count(parent) == 3);
 
   const coop::group_view group_threads{cuda::gpu_thread, group};
   test_nonuniform(group_threads, parent, 32);
 
   // Super-group queries and synchronization must survive specialization too.
   group.dispatch(coop::by_group_rank, [&](auto view) {
-    CHECK(view.count(parent) == group.count(parent));
+    REQUIRE_DEVICE(view.count(parent) == group.count(parent));
 
     constexpr auto rank = view.static_rank(coop::parent_group);
     static_assert(rank < 3);
-    CHECK(view.rank(parent) == rank);
-    CHECK(view.template rank_as<unsigned>(parent) == rank);
+    REQUIRE_DEVICE(view.rank(parent) == rank);
+    REQUIRE_DEVICE(view.template rank_as<unsigned>(parent) == rank);
 
-    CHECK(view.rank(parent) == group.rank(parent));
+    REQUIRE_DEVICE(view.rank(parent) == group.rank(parent));
     view.sync();
   });
 }
@@ -441,15 +441,15 @@ struct DistinctCountsKernel
       constexpr auto count = cuda::warp.static_count(view);
       static_assert(count == 1 || count == 2 || count == 3);
       static_assert(view.static_rank(coop::parent_group) == cuda::std::dynamic_extent);
-      CHECK(count == counts[rank]);
-      CHECK(view.rank(parent) == rank);
-      CHECK(view.count(parent) == 4);
+      REQUIRE_DEVICE(count == counts[rank]);
+      REQUIRE_DEVICE(view.rank(parent) == rank);
+      REQUIRE_DEVICE(view.count(parent) == 4);
       check_mapping(group, view);
 
       view.dispatch(coop::by_unit_count, [&](auto again) {
         static_assert(cuda::std::is_same_v<decltype(view), decltype(again)>);
         static_assert(cuda::warp.static_count(again) == count);
-        CHECK(again.rank(parent) == rank);
+        REQUIRE_DEVICE(again.rank(parent) == rank);
       });
 
       // Both one-warp groups must promote -1 to double without an intermediate conversion to unsigned.
@@ -469,8 +469,8 @@ struct DistinctCountsKernel
 
     static_assert(cuda::std::is_same_v<decltype(result), const double>);
     constexpr double expected[]{3.0, -1.0, 2.5, -1.0};
-    CHECK(result == expected[rank]);
-    CHECK(calls == 1);
+    REQUIRE_DEVICE(result == expected[rank]);
+    REQUIRE_DEVICE(calls == 1);
   }
 };
 
@@ -517,8 +517,8 @@ __device__ void test_dispatch_results(const Group& group, Policy policy)
   };
   static_assert(cuda::std::is_same_v<decltype(group.dispatch(policy, arithmetic)), double>);
   const auto count = Unit{}.count(group);
-  CHECK(group.dispatch(policy, arithmetic) == static_cast<double>(count) + (count % 2 == 0 ? 0.0 : 0.5));
-  CHECK(calls == 1);
+  REQUIRE_DEVICE(group.dispatch(policy, arithmetic) == static_cast<double>(count) + (count % 2 == 0 ? 0.0 : 0.5));
+  REQUIRE_DEVICE(calls == 1);
 
   const auto move_only = [&](auto view) {
     ++calls;
@@ -526,8 +526,8 @@ __device__ void test_dispatch_results(const Group& group, Policy policy)
   };
   static_assert(cuda::std::is_same_v<decltype(group.dispatch(policy, move_only)), MoveOnlyDispatchResult>);
   const auto result = group.dispatch(policy, move_only);
-  CHECK(result.value == count);
-  CHECK(calls == 2);
+  REQUIRE_DEVICE(result.value == count);
+  REQUIRE_DEVICE(calls == 2);
 }
 
 struct ZeroCountsKernel
@@ -538,20 +538,20 @@ struct ZeroCountsKernel
     const coop::this_block parent{config};
     const coop::virtual_group group{cuda::warp, parent, coop::group_as{cuda::std::integer_sequence<int, 0, 3, 0, 1>{}}};
     const auto rank = group.rank(parent);
-    CHECK(rank == 1 || rank == 3);
-    CHECK(group.count(parent) == 4);
+    REQUIRE_DEVICE(rank == 1 || rank == 3);
+    REQUIRE_DEVICE(group.count(parent) == 4);
 
     unsigned calls = 0;
     group.dispatch(coop::by_unit_count, [&](auto view) {
       ++calls;
       constexpr auto count = cuda::warp.static_count(view);
       static_assert(count == 0 || count == 1 || count == 3);
-      CHECK(count > 0);
-      CHECK(count == (rank == 1 ? 3 : 1));
-      CHECK(view.rank(parent) == rank);
+      REQUIRE_DEVICE(count > 0);
+      REQUIRE_DEVICE(count == (rank == 1 ? 3 : 1));
+      REQUIRE_DEVICE(view.rank(parent) == rank);
       check_mapping(group, view);
     });
-    CHECK(calls == 1);
+    REQUIRE_DEVICE(calls == 1);
 
     test_dispatch_results(group, coop::by_group_rank);
     test_dispatch_results(group, coop::by_unit_count);
@@ -573,12 +573,12 @@ struct ManyDistinctCountsKernel
       ++calls;
       constexpr auto count = cuda::gpu_thread.static_count(view);
       static_assert(count >= 1 && count <= 8);
-      CHECK(count == 8 - rank);
-      CHECK(view.rank(parent) == rank);
-      CHECK(view.count(parent) == 8);
+      REQUIRE_DEVICE(count == 8 - rank);
+      REQUIRE_DEVICE(view.rank(parent) == rank);
+      REQUIRE_DEVICE(view.count(parent) == 8);
       check_mapping(group, view);
     });
-    CHECK(calls == 1);
+    REQUIRE_DEVICE(calls == 1);
 
     test_dispatch_results(group, coop::by_group_rank);
     test_dispatch_results(group, coop::by_unit_count);
@@ -610,9 +610,9 @@ __device__ void test_unit_count_layout(Config config, cuda::std::integer_sequenc
     constexpr auto count = cuda::gpu_thread.static_count(view);
     static_assert(((count == Counts) || ...));
     static_assert(view.static_rank(coop::parent_group) == cuda::std::dynamic_extent);
-    CHECK(count == counts[rank]);
-    CHECK(view.rank(parent) == rank);
-    CHECK(view.count(parent) == sizeof...(Counts));
+    REQUIRE_DEVICE(count == counts[rank]);
+    REQUIRE_DEVICE(view.rank(parent) == rank);
+    REQUIRE_DEVICE(view.count(parent) == sizeof...(Counts));
     check_mapping(group, view);
 
     if (cuda::gpu_thread.rank(view) == 0)
@@ -622,12 +622,12 @@ __device__ void test_unit_count_layout(Config config, cuda::std::integer_sequenc
     return static_cast<unsigned>(count);
   });
 
-  CHECK(calls == 1);
-  CHECK(selected_count == counts[rank]);
+  REQUIRE_DEVICE(calls == 1);
+  REQUIRE_DEVICE(selected_count == counts[rank]);
 
   // Groups share a specialization exactly if their unit counts are equal.
   parent.sync();
-  CHECK((identities[rank] == identities[0]) == (counts[rank] == counts[0]));
+  REQUIRE_DEVICE((identities[rank] == identities[0]) == (counts[rank] == counts[0]));
 }
 
 template <class Layout>
@@ -713,14 +713,14 @@ struct CoalescedKernel
         cuda::std::is_same_v<decltype(group.dispatch(coop::by_group_rank, ForwardedCallable{calls})), unsigned&>);
 
       unsigned& result = group.dispatch(coop::by_group_rank, ForwardedCallable{calls});
-      CHECK(&result == &calls);
-      CHECK(calls == 1);
+      REQUIRE_DEVICE(&result == &calls);
+      REQUIRE_DEVICE(calls == 1);
 
       static_assert(
         cuda::std::is_same_v<decltype(group.dispatch(coop::by_unit_count, ForwardedCallable{calls})), unsigned&>);
       unsigned& count_result = group.dispatch(coop::by_unit_count, ForwardedCallable{calls});
-      CHECK(&count_result == &calls);
-      CHECK(calls == 2);
+      REQUIRE_DEVICE(&count_result == &calls);
+      REQUIRE_DEVICE(calls == 2);
     }
   }
 };

@@ -35,14 +35,14 @@ public:
   _CCCL_HIDE_FROM_ABI explicit identity_mapping() = default;
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __prev_mapping_result;
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return __prev_mapping_result;

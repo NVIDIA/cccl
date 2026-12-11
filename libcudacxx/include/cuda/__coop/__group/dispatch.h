@@ -44,7 +44,7 @@ using __dispatch_view_t _CCCL_NODEBUG =
   group_view<typename _Group::unit_level, __viewed_group_t<_Group>, _MappingResult>;
 
 template <::cuda::std::size_t _Count, ::cuda::std::size_t _GroupRank = ::cuda::std::dynamic_extent, class _Group>
-[[nodiscard]] _CCCL_DEVICE_API auto __make_dispatch_view(const _Group& __group)
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __make_dispatch_view(const _Group& __group)
 {
   using _MappingResult = typename _Group::__mapping_result_type;
   using _SpecializedMappingResult =

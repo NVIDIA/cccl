@@ -148,8 +148,8 @@ __device__ void test_interwarp_synchronizer(Config config)
       auto synchronizer_instance = synchronizer.make_instance(cuda::warp, parent_group, mapping_result);
 
       const auto operands = cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(synchronizer_instance);
-      REQUIRE(operands[0] == static_cast<unsigned>(barrier_ids[mapping_result.group_rank()]));
-      REQUIRE(operands[1] == mapping_result.unit_count() * 32);
+      REQUIRE_DEVICE(operands[0] == static_cast<unsigned>(barrier_ids[mapping_result.group_rank()]));
+      REQUIRE_DEVICE(operands[1] == mapping_result.unit_count() * 32);
 
       using SynchronizerInstance = decltype(synchronizer_instance);
 
@@ -247,8 +247,8 @@ __device__ void test_interwarp_synchronizer(Config config)
       auto synchronizer_instance = synchronizer.make_instance(cuda::warp, parent_group, mapping_result);
 
       // Test that synchronizer instance has the expected barrier id.
-      REQUIRE((cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(synchronizer_instance)[0]
-               == mapping_result.group_rank() + 1));
+      REQUIRE_DEVICE((cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(synchronizer_instance)[0]
+                      == mapping_result.group_rank() + 1));
 
       using SynchronizerInstance = decltype(synchronizer_instance);
 
@@ -325,15 +325,15 @@ __device__ void test_packed_barrier_ids(const Block& block, Ids ids)
 
   // Rank 7 selects ID zero, and rank 15 uses the high bit of the last nibble.
   const auto operands = cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(instance);
-  CHECK(operands[0] == (warps.rank(block) ^ 7u));
-  CHECK(operands[1] == 32);
+  REQUIRE_DEVICE(operands[0] == (warps.rank(block) ^ 7u));
+  REQUIRE_DEVICE(operands[1] == 32);
 
   warps.dispatch(coop::by_group_rank, [&](auto view) {
     constexpr auto rank = view.static_rank(coop::parent_group);
     const auto ranked   = synchronizer.make_instance(cuda::warp, block, view.__mapping_result());
     using Expected      = coop::__interwarp_synchronizer_instance<rank ^ 7u, 32, PackedIds>;
     static_assert(cuda::std::is_same_v<decltype(ranked), const Expected>);
-    CHECK(operands[0] == (rank ^ 7u));
+    REQUIRE_DEVICE(operands[0] == (rank ^ 7u));
     ranked.do_sync(block.hierarchy());
   });
 }
@@ -360,12 +360,12 @@ struct packed_barrier_ids_kernel
       block,
       coop::take{2},
       coop::interwarp_synchronizer{cuda::std::index_sequence<7>{}});
-    CHECK(partial.has_value() == (cuda::warp.rank(block) < 2));
+    REQUIRE_DEVICE(partial.has_value() == (cuda::warp.rank(block) < 2));
     if (partial)
     {
       const auto operands = cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(partial->__synchronizer_instance());
-      CHECK(operands[0] == 7);
-      CHECK(operands[1] == 64);
+      REQUIRE_DEVICE(operands[0] == 7);
+      REQUIRE_DEVICE(operands[1] == 64);
       partial->sync();
     }
     block.sync();

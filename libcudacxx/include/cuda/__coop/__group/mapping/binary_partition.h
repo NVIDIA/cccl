@@ -43,7 +43,7 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 
 template <class _Callable, class _Unit, class _ParentGroup, class _PrevMappingResult>
-[[nodiscard]] _CCCL_DEVICE_API auto __binary_parition_map(
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __binary_parition_map(
   _Callable& __fn, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result)
 {
   static_assert(::cuda::std::is_same_v<_Unit, thread_level>, "binary_partition can only group threads");
@@ -101,7 +101,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::__is_callable_v<_Fn&, const _PrevMappingResult&>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev_mapping_result)
   {
     return ::cuda::__coop::__binary_parition_map(__fn_, __unit, __parent, __prev_mapping_result);
@@ -109,7 +109,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::__is_callable_v<const _Fn&, const _PrevMappingResult&>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev_mapping_result) const
   {
     return ::cuda::__coop::__binary_parition_map(__fn_, __unit, __parent, __prev_mapping_result);
@@ -117,7 +117,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::__is_callable_v<_Fn&, const _PrevMappingResult&>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&,
       const _Unit& __unit,
       const _ParentGroup& __parent,
@@ -128,7 +128,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::__is_callable_v<const _Fn&, const _PrevMappingResult&>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&,
       const _Unit& __unit,
       const _ParentGroup& __parent,

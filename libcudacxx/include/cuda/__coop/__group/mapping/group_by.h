@@ -91,7 +91,7 @@ template <::cuda::std::size_t _StaticUnitCount, class _PrevMappingResult>
 }
 
 template <::cuda::std::size_t _StaticUnitCount, bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult>
-[[nodiscard]] _CCCL_DEVICE_API auto
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
 __group_by_partition(::cuda::std::uint32_t __unit_count, const _PrevMappingResult& __prev)
 {
   using ::cuda::std::dynamic_extent;
@@ -111,10 +111,10 @@ __group_by_partition(::cuda::std::uint32_t __unit_count, const _PrevMappingResul
     }
   }
 
-  const auto __prev_unit_count   = __prev.unit_count();
-  const auto __prev_unit_rank    = __prev.unit_rank();
-  const auto __groups_per_parent = __prev_unit_count / __unit_count;
-  const auto __local_group_rank  = __prev_unit_rank / __unit_count;
+  const auto __prev_unit_count                    = __prev.unit_count();
+  const auto __prev_unit_rank                     = __prev.unit_rank();
+  [[maybe_unused]] const auto __groups_per_parent = __prev_unit_count / __unit_count;
+  const auto __local_group_rank                   = __prev_unit_rank / __unit_count;
 
   const auto __prev_group_rank = __prev.group_rank();
   uint32_t __group_count       = 0;
@@ -181,7 +181,7 @@ __group_by_partition(::cuda::std::uint32_t __unit_count, const _PrevMappingResul
 }
 
 template <::cuda::std::size_t _StaticUnitCount, bool _Exhaustive, class _Unit, class _ParentGroup, class _PrevMappingResult>
-[[nodiscard]] _CCCL_DEVICE_API auto __group_by_map(
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __group_by_map(
   ::cuda::std::uint32_t __unit_count, const _Unit&, const _ParentGroup& __parent, const _PrevMappingResult& __prev)
 {
   using _Bound = typename _ParentGroup::boundary_level;
@@ -226,14 +226,14 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev) const
   {
     return ::cuda::__coop::__group_by_map<_StaticUnitCount, true>(_StaticUnitCount, __unit, __parent, __prev);
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto map(
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto map(
     const non_exhaustive_t&, const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev) const
   {
     return ::cuda::__coop::__group_by_map<_StaticUnitCount, false>(_StaticUnitCount, __unit, __parent, __prev);
@@ -253,14 +253,14 @@ public:
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev) const
   {
     return ::cuda::__coop::__group_by_map<::cuda::std::dynamic_extent, true>(__unit_count_, __unit, __parent, __prev);
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto map(
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto map(
     const non_exhaustive_t&, const _Unit& __unit, const _ParentGroup& __parent, const _PrevMappingResult& __prev) const
   {
     return ::cuda::__coop::__group_by_map<::cuda::std::dynamic_extent, false>(__unit_count_, __unit, __parent, __prev);

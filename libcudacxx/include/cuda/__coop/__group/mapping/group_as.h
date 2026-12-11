@@ -154,7 +154,7 @@ __group_as_find(::cuda::std::index_sequence<_Counts...>, ::cuda::std::uint32_t, 
 }
 
 template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult, class _Partition>
-[[nodiscard]] _CCCL_DEVICE_API auto
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
 __group_as_map(const _PrevMappingResult& __prev_mapping_result, _Partition& __partition)
 {
   using ::cuda::std::dynamic_extent;
@@ -215,7 +215,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES((!::cuda::std::ranges::range<const _RangeView>) )
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result)
   {
     return ::cuda::__coop::__group_as_map<true, _Unit, typename _ParentGroup::boundary_level>(
@@ -224,7 +224,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES((!::cuda::std::ranges::range<const _RangeView>) )
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result)
   {
     return ::cuda::__coop::__group_as_map<false, _Unit, typename _ParentGroup::boundary_level>(
@@ -233,7 +233,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::ranges::range<const _RangeView>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return ::cuda::__coop::__group_as_map<true, _Unit, typename _ParentGroup::boundary_level>(
@@ -242,7 +242,7 @@ public:
 
   _CCCL_TEMPLATE(class _Unit, class _ParentGroup, class _PrevMappingResult)
   _CCCL_REQUIRES(::cuda::std::ranges::range<const _RangeView>)
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev_mapping_result) const
   {
     return ::cuda::__coop::__group_as_map<false, _Unit, typename _ParentGroup::boundary_level>(
@@ -260,7 +260,7 @@ class group_as<::cuda::std::index_sequence<_Counts...>>
   static_assert(::cuda::std::in_range<::cuda::std::uint32_t>(__sum), "group_as count sum must fit in uint32_t");
 
   template <bool _Exhaustive, class _PrevMappingResult, class _DynamicResult, ::cuda::std::size_t... _Is>
-  [[nodiscard]] _CCCL_DEVICE_API static auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API static auto
   __make_non_uniform_mapping_result(const _DynamicResult& __result, ::cuda::std::index_sequence<_Is...>)
   {
     constexpr ::cuda::std::size_t __counts[]{_Counts...};
@@ -275,7 +275,7 @@ class group_as<::cuda::std::index_sequence<_Counts...>>
   }
 
   template <bool _Exhaustive, class _Unit, class _Bound, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto __do_map(const _PrevMappingResult& __prev) const
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __do_map(const _PrevMappingResult& __prev) const
   {
     // Check every statically known input size, including non-uniform previous groups.
     constexpr bool __compatible = [] {
@@ -320,13 +320,14 @@ public:
   _CCCL_DEVICE_API explicit constexpr group_as(const _StaticRange&) noexcept {}
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev) const
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
+  map(const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev) const
   {
     return __do_map<true, _Unit, typename _ParentGroup::boundary_level>(__prev);
   }
 
   template <class _Unit, class _ParentGroup, class _PrevMappingResult>
-  [[nodiscard]] _CCCL_DEVICE_API auto
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto
   map(const non_exhaustive_t&, const _Unit&, const _ParentGroup&, const _PrevMappingResult& __prev) const
   {
     return __do_map<false, _Unit, typename _ParentGroup::boundary_level>(__prev);
