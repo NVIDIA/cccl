@@ -102,6 +102,40 @@ jobs:
       - name: Build vLLM
         run: ./ci/vllm/build_vllm.sh
 
+  build-sglang:
+    name: Build SGLang
+    if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+    runs-on: linux-amd64-cpu16m
+    container:
+      # SGLang's nightly image of its main branch.
+      image: lmsysorg/sglang:dev
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build SGLang's ahead-of-time kernels
+        run: ./ci/sglang/build_sglang.sh aot
+
+  test-sglang:
+    name: Test SGLang JIT kernels
+    if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+    runs-on: linux-amd64-gpu-h100-latest-1
+    container:
+      image: lmsysorg/sglang:dev
+      options: --gpus all
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and run SGLang's JIT kernels
+        run: ./ci/sglang/build_sglang.sh jit
+
   analyze-failures:
     name: Analyze nightly failures
     if: >-
@@ -117,7 +151,9 @@ jobs:
           needs.build-matx.result == 'failure' ||
           needs.build-pytorch.result == 'failure' ||
           needs.build-flashinfer.result == 'failure' ||
-          needs.build-vllm.result == 'failure'
+          needs.build-vllm.result == 'failure' ||
+          needs.build-sglang.result == 'failure' ||
+          needs.test-sglang.result == 'failure'
         )
       }}
     needs:
@@ -127,6 +163,8 @@ jobs:
       - build-pytorch
       - build-flashinfer
       - build-vllm
+      - build-sglang
+      - test-sglang
     permissions:
       actions: read
       checks: read

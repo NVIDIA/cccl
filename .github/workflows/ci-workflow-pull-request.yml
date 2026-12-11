@@ -302,6 +302,54 @@ jobs:
         with:
           upload_workflow_artifact: "false"
 
+  # TEMP: copies of the nightly SGLang jobs, to run them one time before the merge.
+  build-sglang:
+    name: "TEMP: Build SGLang"
+    runs-on: linux-amd64-cpu16m
+    container:
+      image: lmsysorg/sglang:nightly-dev-20261210-3079fec2
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build SGLang's ahead-of-time kernels
+        run: ./ci/sglang/build_sglang.sh aot
+
+  test-sglang:
+    name: "TEMP: Test SGLang JIT kernels"
+    runs-on: linux-amd64-gpu-h100-latest-1
+    container:
+      image: lmsysorg/sglang:nightly-dev-20261210-3079fec2
+      options: --gpus all
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and run SGLang's JIT kernels
+        run: ./ci/sglang/build_sglang.sh jit
+      - name: Show what the two checks of the script see
+        if: ${{ always() }}
+        run: |
+          cd build
+          grep -oE '[^ "]*/include/(cccl|nv)/[^ "]*' opened.txt | sort -u > all_headers.txt || true
+          echo "CCCL headers from the install: $(grep -cF "${PWD}/cccl-install/" all_headers.txt || true)"
+          echo "CCCL headers from elsewhere:"
+          grep -vF "${PWD}/cccl-install/" all_headers.txt || true
+          echo "JIT kernel builds:"
+          for build in ~/.cache/sglang/jit/*/*/build-*; do
+            if compgen -G "${build}/deps-*" > /dev/null; then
+              echo "built    ${build}"
+            else
+              echo "NO deps  ${build}"
+            fi
+          done
+
   # Test that cuda.compute can be imported on a CPU-only machine (no CUDA drivers).
   test-cpu-import:
     name: Test CPU-only import
