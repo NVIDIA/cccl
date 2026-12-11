@@ -283,6 +283,49 @@ The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implic
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
 
+The ``fp32mp2`` conversions to and from ``double`` run on integer and FP32 instructions by default
+(``CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`` and ``CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE``, on unless
+defined as 0), which keeps FP64 arithmetic off the path a kernel normally takes. Their corner
+cases depend on the accuracy level of the type:
+
+* ``fp32mp2_high`` converts exactly, on its rare paths as well. The conversion to ``double`` is
+  the correctly rounded value of hi + lo (``{1, -2^-53}`` converts to ``1 - 2^-53``). The
+  conversion from ``double`` keeps the sign of zero and the infinities in the head with a zero
+  tail, rounds a ``double`` below the float range to the float denormal the cast gives, rounds a
+  tail that is a float denormal (|x| < 2\ :sup:`-98`) once, so that the pair always has the value
+  of the cast's pair, and always yields a finite pair for a ``double`` that rounds to a finite
+  ``float``: the 8 doubles of either sign right below the float overflow threshold
+  2\ :sup:`128` - 2\ :sup:`103` convert to ``{±FLT_MAX, ±2^103}``, and a ``double`` at or beyond
+  the threshold converts to ``{±inf, ±0}``.
+* ``fp32mp2`` (the default level) and ``fp32mp2_low`` have the faster conversions, which are
+  exact away from these corners. The conversion to ``double`` can be one ``double`` ulp away from
+  the correctly rounded value below a power-of-two head (``{1, -2^-53}`` converts to ``1``). The
+  conversion from ``double`` gives ``{±inf, 0}`` for the infinities and from 2\ :sup:`128` on,
+  and ``{-0, +0}`` for ``-0``. Between the float overflow threshold and 2\ :sup:`128` it gives
+  ``{±inf, NaN}``, for the 8 doubles right below the threshold ``{±inf, ∓inf}``, and below
+  2\ :sup:`-98` it rounds the denormal tail twice, so the pair can be one 2\ :sup:`-149` away
+  from the cast's.
+
+Code that needs the exact corners in a ``fp32mp2`` or ``fp32mp2_low`` value can convert through
+``fp32mp2_high``. Converting from a ``double`` is ``fp32mp2{fp32mp2_high{x}}``, where the
+:ref:`change of accuracy level <libcudacxx-extended-api-fp-fpmp-level-change>` copies the pair.
+Converting to a ``double`` is ``double{fp32mp2_high{v.hi(), v.lo()}}``, which retags the limbs
+without arithmetic. The limbs are written out because a level change out of ``low`` renormalizes
+with a ``float`` sum, and that turns an infinite head, or a pair right below the float overflow
+threshold such as ``{FLT_MAX, 2^103}``, into a pair that converts to NaN. The alternative is to
+define the two macros as 0, which selects the FP64 cast-based conversions at every level. The
+macros act on the conversions that are compiled from the headers, which is the default. A build
+that links the precompiled library instead (``CCCL_FPMP_LIB=1``) calls the library's conversions,
+and that choice was made when the library was built.
+
+These corner results are those of the run-time conversions. In a constant expression the
+constructor from ``double`` uses the FP64 casts at every level: hi is the ``float`` nearest to the
+argument and lo the ``float`` nearest to what is left. For a ``double`` that rounds to a finite
+``float`` that is the value the exact level gives, with a ``+0`` tail where the tail is a zero.
+From the float overflow threshold on and for NaN the tail is not finite, and an infinity gives a
+NaN tail or is rejected as a constant expression. A host compiler that cannot detect constant
+evaluation (GCC before 9) uses the casts at run time as well.
+
 Taken together that is the C++23 rule for extended floating-point types (P1467R9) — implicit
 where the conversion is value-preserving, written out where it is not — arrived at here from the
 IEEE-754 ``float``-to-``double`` analogy rather than from the paper. ``fp32mp2`` stands to
