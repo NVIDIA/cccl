@@ -19,9 +19,11 @@
 //
 //  scale_exact(x, m), m * x for such a multiplier, is the pair (m * x.hi, m * x.lo)
 //  at every level. For a multiplier of 0, +-1 or another power of two that is the
-//  bits of x * m for a normalized x, and the limbs as they are, not renormalized, for
-//  an x whose limbs overlap. A multiplier of another kind whose products are exact
-//  scales the value exactly too, but can leave the limbs of a normalized x overlapping.
+//  bits of x * m for an x whose hi is hi + lo rounded, as after any mid or high
+//  operation, and the limbs as they are, not renormalized, for any other x: one whose
+//  limbs overlap, or a normalized one on the half-ulp tie that rounds away from hi. A
+//  multiplier of another kind whose products are exact scales the value exactly too,
+//  but can leave the limbs of a normalized x overlapping.
 //
 //===----------------------------------------------------------------------===//
 
@@ -681,7 +683,8 @@ TEST_HOST_DEVICE_FUNC void test_scale_exact()
     {
       const P r = cuda::scale_exact(x, m);
       assert(r.hi() == m * xh && r.lo() == m * xl);
-      // x is normalized: the product by a one-limb scalar has the same bits at every level.
+      // x.hi is x.hi + x.lo rounded, as after any mid or high operation: the product by a
+      // one-limb scalar has the same bits at every level.
       assert(same(r, x * m));
       // The limbs of raw stay as they are, where x * m renormalizes them unless the level is low.
       assert(same(cuda::scale_exact(raw, m), P(m * raw.hi(), m * raw.lo())));
@@ -713,6 +716,30 @@ TEST_HOST_DEVICE_FUNC void test_scale_exact()
     assert(r.hi() == T(1.5) && r.lo() == T(1.5) * tail);
     assert(r.hi() + r.lo() != r.hi());
     assert(same(cuda::renormalize(r), cuda::renormalize(x * T(1.5))));
+  }
+
+  // A normalized pair on the tie: lo is exactly half a unit in the last place of an odd hi, so
+  // hi + lo rounds to the neighbor of hi. fast_two_fma can return such a pair. scale_exact
+  // keeps its limbs, as the product does at low; at mid and high the product renormalizes
+  // them to the other pair of the same value, so the bits of the two differ there. The sums
+  // are taken by renormalize, not written out: --use_fast_math may rewrite a plain one.
+  {
+    const T eps = cuda::std::numeric_limits<T>::epsilon();
+    const P x(T(1) + eps, -eps / T(2));
+    const P even(T(1), eps / T(2));
+    assert(same(cuda::renormalize(x), even));
+    const P r = cuda::scale_exact(x, T(1));
+    assert(same(r, x));
+    const P p = x * T(1);
+    if (cuda::std::is_same_v<P, cuda::fpmp2<T, cuda::fpmp2_accuracy::low>>)
+    {
+      assert(same(p, r));
+    }
+    else
+    {
+      assert(same(p, even));
+    }
+    assert(same(cuda::renormalize(r), cuda::renormalize(p)));
   }
 
   // A zero multiplier zeroes a finite pair only, and an operand that is not finite is not

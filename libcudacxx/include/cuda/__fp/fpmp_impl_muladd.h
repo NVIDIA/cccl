@@ -1522,7 +1522,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_limb(
 // of the low limbs: the product is never formed and costs nothing. The result is that of the
 // addition at that level for the operands x and (m * y_hi, m * y_lo), bit for bit. With
 // m == 1 that is x + y, with m == -1 it is x - y, and with m == 0 it is x, which mid and
-// high renormalize.
+// high renormalize. The very top of the range is excepted: the 2Sum here overflows an
+// intermediate where m * y_hi is the largest finite number in magnitude, and the one of the
+// addition where x_hi is, so for such operands one result is not finite where the other is.
 template <fpmp2_accuracy _Acc, typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_scaled(
   const _FpType __x_hi,
@@ -1588,11 +1590,13 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_mul_limb(
 // multiplier of 0, +-1 or any other power of two: the two products and nothing else, 2
 // operations at every level where the product above takes 3 at low and 6 otherwise. Nothing
 // is rounded and nothing is renormalized. For those multipliers the limbs keep the relation
-// they have: a normalized pair stays normalized and gets the bits of the product above at
-// every level, and a pair with overlapping limbs is left as it is, where that product
-// renormalizes it at mid and high. A multiplier that is not a power of two can have exact
-// products too, as 1.5 has with limbs that are short enough, and can then leave the limbs of
-// a normalized pair overlapping by less than a bit.
+// they have: a normalized pair stays normalized, and one whose hi is hi + lo rounded, as
+// after any operation at mid or high, gets the bits of the product above at every level. Any
+// other pair is left as it is, where that product renormalizes it at mid and high: one with
+// overlapping limbs, and a normalized one on the half-ulp tie that rounds away from hi. A
+// multiplier that is not a power of two can have exact products too, as 1.5 has with limbs
+// that are short enough, and can then leave the limbs of a normalized pair overlapping by
+// less than a bit.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_scale_exact(
   const _FpType __x_hi, const _FpType __x_lo, const _FpType __m, _FpType* __res_hi, _FpType* __res_lo) noexcept

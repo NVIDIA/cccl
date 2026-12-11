@@ -1745,7 +1745,9 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
 //! a finite @c __y, renormalized unless the level is low. A multiplier known only at run time can stand for a
 //! branch. A multiplier that is not a power of two can meet the precondition as well, but the scaled pair of a
 //! normalized @c __y can then have limbs that overlap by less than a bit, a state the error bounds of the addition,
-//! which are stated for normalized operands, do not cover.
+//! which are stated for normalized operands, do not cover. The very top of the range is excepted from "bit for bit":
+//! an intermediate overflows here where <tt>m * y.hi()</tt> is the largest finite number in magnitude, and in the
+//! addition where <tt>x.hi()</tt> is, so for such operands one of the two is not finite where the other is.
 //!
 //! @tparam _Acc The accuracy level of the addition, whatever the level of the operands
 //! @param __x The pair added to
@@ -1848,14 +1850,18 @@ _CCCL_REQUIRES(((__fpmp_is_fpmp2_v<_T1> || __fpmp_is_fpmp2_v<_T2>)
 //!
 //! The pair <tt>(m * x.hi(), m * x.lo())</tt>, where <tt>x * m</tt> takes three operations at low accuracy and six
 //! otherwise. The result is exact, so there is no accuracy level to name, and nothing is renormalized. With a
-//! multiplier of 0, +-1 or another power of two the limbs keep the relation they have: a normalized pair stays
-//! normalized and gets the bits of <tt>x * m</tt> at every level, and a pair with overlapping limbs is left as it is,
-//! where <tt>x * m</tt> renormalizes it unless the level is low. A multiplier that is not a power of two can meet the
+//! multiplier of 0, +-1 or another power of two the limbs keep the relation they have, so a normalized pair stays
+//! normalized, and a pair whose @c hi() is <tt>hi() + lo()</tt> rounded, the state every operation at mid and high
+//! accuracy returns, gets the bits of <tt>x * m</tt> at every level. Any other pair is left as it is, where
+//! <tt>x * m</tt> renormalizes it unless the level is low: a pair with overlapping limbs, and a normalized one on the
+//! tie, whose @c lo() is exactly half a unit in the last place of @c hi() and whose <tt>hi() + lo()</tt> rounds to
+//! the neighbor of @c hi(), as @c fast_two_fma can return. A multiplier that is not a power of two can meet the
 //! precondition as well and scales the value as exactly, but can leave the limbs of a normalized pair overlapping by
 //! less than a bit: in @c float, <tt>(1, 1.5 * 2^-25)</tt> times 1.5 is <tt>(1.5, 1.125 * 2^-24)</tt>. Call
-//! @c renormalize on such a result, or use <tt>x * m</tt>, where a normalized pair is needed. With a multiplier of 0
-//! the result is zero for a finite @c __x, and with -1 it is <tt>-x</tt>: a multiplier known only at run time can
-//! stand for a branch. It is the companion of @c add_scaled, for a term that is not added at once.
+//! @c renormalize on such a result where a normalized pair is needed; <tt>x * m</tt> returns one at mid and high
+//! accuracy only. With a multiplier of 0 the result is zero for a finite @c __x, and with -1 it is <tt>-x</tt>: a
+//! multiplier known only at run time can stand for a branch. It is the companion of @c add_scaled, for a term that
+//! is not added at once.
 //!
 //! @param __x The pair multiplied
 //! @param __m The multiplier, a scalar that one limb of the pair holds exactly by its type

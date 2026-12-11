@@ -166,7 +166,9 @@ limbs non-overlapping — ``|lo| <= ulp(hi)/2``, which for ``fp32mp2`` is ``2^-2
 invariant the rest of the interface is written against. ``low`` omits that step — it is most of
 what makes it fast — so its results can carry overlapping limbs, and a chain of them drifts
 further from the invariant as it goes. That is what the ``renormalize()`` function is for, and why
-it is needed with ``low`` and not with the other two. Converting a value up to ``mid`` or ``high``
+it is needed with ``low`` and not with the other two; the one exception at those two is
+:ref:`scale_exact <libcudacxx-extended-api-fp-fpmp-scale-exact>` with a multiplier that is not a
+power of two, which scales the limbs and does nothing else. Converting a value up to ``mid`` or ``high``
 restores the invariant on its own, so what is left for the explicit call is a value that stays at
 ``low`` — see :ref:`changing the accuracy level <libcudacxx-extended-api-fp-fpmp-level-change>`.
 
@@ -407,6 +409,9 @@ in a build with the CCCL assertions on, and not otherwise. A multiplier that is 
 can meet it as well, 1.5 for limbs with a bit to spare; the scaled pair of a normalized ``y`` can
 then have limbs that overlap by less than a bit, a state the
 :ref:`error bounds <libcudacxx-extended-api-fp-fpmp-error-bounds>` of the addition do not cover.
+The bits are those of the addition everywhere but at the very top of the range, where the
+:ref:`two forms <libcudacxx-extended-api-fp-fpmp-eft>` overflow an intermediate for different
+operands.
 
 .. _libcudacxx-extended-api-fp-fpmp-scale-exact:
 
@@ -424,15 +429,23 @@ again without a branch:
     term = cuda::scale_exact(term, m);
 
 The result is exact, so there is no level to name, and nothing is renormalized. For 0, ±1 and the
-other powers of two the limbs keep the relation they have: a normalized pair stays normalized and
-gets the bits of ``x * m`` at every level, and a pair whose limbs overlap is left as it is, where
-``x * m`` renormalizes it unless the level is ``low``. A multiplier that is not a power of two can
-meet the assumption as well, and scales the value as exactly, but can leave the limbs of a
-normalized pair overlapping by less than a bit: in ``float``, ``(1, 1.5·2^-25)`` times 1.5 is
-``(1.5, 1.125·2^-24)``, where ``x * m`` returns the normalized ``(1.5 + 2^-23, -1.75·2^-25)``.
-Call ``renormalize`` on such a result, or use ``x * m``, before an operation that expects a
-normalized pair. The multiplier and the assumption on the products are those of ``add_scaled``,
-and so is the check.
+other powers of two the limbs keep the relation they have, so a normalized pair stays normalized.
+A pair whose ``hi`` is ``hi + lo`` rounded, the state every ``mid`` and ``high`` operation
+returns, gets the bits of ``x * m`` at every level. Any other pair is left as it is, where
+``x * m`` renormalizes it unless the level is ``low``. That is a pair whose limbs overlap, and
+also a normalized one on the tie, with ``lo`` exactly half a unit in the last place of ``hi`` and
+``hi + lo`` rounding to the neighbor of ``hi``, as
+:ref:`fast_two_fma <libcudacxx-extended-api-fp-fpmp-eft>` can return: in ``float`` and with
+``m == 1``, ``(1 + 2^-23, -2^-24)`` stays, where ``x * m`` gives ``(1, 2^-24)`` at ``mid`` and
+``high``, the same value.
+
+A multiplier that is not a power of two can meet the assumption as well, and scales the value as
+exactly, but can leave the limbs of a normalized pair overlapping by less than a bit: in
+``float``, ``(1, 1.5·2^-25)`` times 1.5 is ``(1.5, 1.125·2^-24)``, where ``x * m`` returns the
+normalized ``(1.5 + 2^-23, -1.75·2^-25)`` at ``mid`` and ``high``. Call ``renormalize`` on such a
+result before an operation that expects a normalized pair; ``x * m`` is the alternative at
+``mid`` and ``high`` only, since at ``low`` it does not renormalize either. The multiplier and
+the assumption on the products are those of ``add_scaled``, and so is the check.
 
 ``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
 ``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
@@ -483,10 +496,11 @@ half-integer. ``fp64mp2`` does the same for the functions it shares kernels with
 distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
 arithmetic.
 
-``renormalize(x)`` restores the non-overlap invariant, ``|lo| <= ulp(hi)/2``, which only ``low``
-accuracy can leave broken; see :ref:`accuracy levels <libcudacxx-extended-api-fp-fpmp-accuracy>`
+``renormalize(x)`` restores the non-overlap invariant, ``|lo| <= ulp(hi)/2``, which ``low``
+accuracy can leave broken and, at the other levels, only ``scale_exact`` with a multiplier that is
+not a power of two; see :ref:`accuracy levels <libcudacxx-extended-api-fp-fpmp-accuracy>`
 above. Converting up out of ``low`` applies it automatically, so the explicit call is for
-repairing a value that stays at ``low`` accuracy.
+repairing a value that stays at ``low`` accuracy, or such a scaled pair.
 
 The rest of the math surface arrives with the same header. Much of it is implemented directly in
 float-float arithmetic for ``fp32mp2``, with no FP64 operation anywhere, which is the point on
@@ -697,8 +711,11 @@ the result is not finite either, and neither is the ``lo()`` of a ``hi()`` that 
 The range of the limb sets two more limits. At its very top, an intermediate of ``two_sum`` or
 ``two_sum_scaled`` can overflow although the sum does not, and ``lo()`` is then not finite
 beside a finite ``hi()``. That takes ``a`` in ``two_sum``, or ``m * b`` in ``two_sum_scaled``, to
-be the largest finite number in magnitude, as in ``two_sum(-FLT_MAX, 0x1.8p104f)``; the pair
-addition, built on the same transformation, has the same limit. Below the range, a product
+be the largest finite number in magnitude, as in ``two_sum(-FLT_MAX, 0x1.8p104f)``. The pair
+operations inherit the limit, each from its transformation: ``x + y`` where ``x.hi()`` is that
+number, ``add_scaled(x, y, m)`` where ``m * y.hi()`` is. Such operands are the one place where
+``add_scaled(x, y, 1)`` and ``x + y`` do not have the same bits: one returns a pair that is not
+finite where the other returns the sum. Below the range, a product
 whose error has bits under the smallest subnormal number loses them, which for ``two_prod``
 means products under about ``2^-103`` for ``float`` and ``2^-970`` for ``double``. The check of
 an exact product is that error, so it misses one that underflows to zero:
