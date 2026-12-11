@@ -16,6 +16,7 @@
 #include <cuda/std/optional>
 
 #include "MoveOnly.h"
+#include "test_macros.h"
 
 struct NonMovable
 {

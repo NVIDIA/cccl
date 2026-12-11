@@ -16,8 +16,6 @@
 #include <cuda/std/complex>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
 #ifdef _LIBCUDACXX_HAS_STRING

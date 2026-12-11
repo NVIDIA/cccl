@@ -16,11 +16,8 @@
 
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

@@ -29,7 +29,7 @@
 //          (numeric_limits<index_type>::max() < numeric_limits<OtherIndexType>::max())
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/limits>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>

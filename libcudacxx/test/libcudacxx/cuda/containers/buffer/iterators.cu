@@ -12,13 +12,12 @@
 
 #include <cuda/buffer>
 #include <cuda/memory_resource>
-#include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+
+#include <testing.cuh>
 
 #include "helper.h"
 #include "types.h"

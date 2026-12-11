@@ -20,6 +20,7 @@
 
 #include <exception> // IWYU pragma: keep
 #include <sstream>
+#include <string>
 
 #include "test_macros.h"
 #include "utility.cuh"

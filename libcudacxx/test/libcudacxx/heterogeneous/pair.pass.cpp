@@ -14,7 +14,10 @@
 #include <cuda/std/cassert>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "helpers.h"
+#include "test_macros.h"
 
 struct pod
 {

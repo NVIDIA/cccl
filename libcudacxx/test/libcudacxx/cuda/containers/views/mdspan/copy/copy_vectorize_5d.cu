@@ -11,6 +11,8 @@
 // 5D vectorization tests (3 tests) in a separate TU to avoid a GCC false-positive -Warray-bounds warning when rank-2
 // and rank-5 template instantiations coexist
 
+#include <cuda/std/array>
+
 #include "copy_common.cuh"
 
 // 5D layouts with 48 contiguous elements that should coalesce into a (48):(1) layout

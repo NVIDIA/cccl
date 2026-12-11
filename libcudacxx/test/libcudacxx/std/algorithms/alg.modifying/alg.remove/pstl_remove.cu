@@ -18,7 +18,6 @@
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/std/algorithm>

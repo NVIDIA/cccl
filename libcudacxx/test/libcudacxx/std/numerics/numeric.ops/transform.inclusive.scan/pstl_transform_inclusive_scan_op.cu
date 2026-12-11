@@ -26,7 +26,6 @@
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 

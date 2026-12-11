@@ -14,6 +14,11 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstddef>
 
+#include <cstddef>
+#include <iterator>
+#include <stdexcept>
+
+#include <cuda.h>
 #include <testing.cuh>
 
 namespace

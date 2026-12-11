@@ -21,6 +21,15 @@
 #  include <cuda/std/type_traits>
 #  include <cuda/stream>
 
+#  if _CCCL_HAS_NVFP16()
+#    include <cuda_fp16.h>
+#  endif
+#  if _CCCL_HAS_NVBF16()
+#    include <cuda_bf16.h>
+#  endif
+
+#  include "test_macros.h"
+
 namespace
 {
 template <class T>

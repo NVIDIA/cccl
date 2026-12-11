@@ -8,11 +8,20 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/algorithm>
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/std/span>
+
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <testing.cuh>
 
 #include "common.cuh"
-#include "cuda/__algorithm/copy.h"
 
 C2H_CCCLRT_TEST("1d Copy", "[algorithm]")
 {

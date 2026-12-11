@@ -26,6 +26,8 @@
 #  include <utility>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <nv/target>
+
 template <class Tuple>
 TEST_FUNC constexpr void test()
 {

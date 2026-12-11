@@ -12,6 +12,7 @@
 // constexpr decltype(auto) operator*() const
 //   requires dereferenceable<const I>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

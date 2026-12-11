@@ -18,8 +18,11 @@
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/atomic>
+#include <cuda/std/cassert>
 #include <cuda/std/utility>
 
+#include <cstddef>
+#include <cstdio>
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include "test_macros.h"

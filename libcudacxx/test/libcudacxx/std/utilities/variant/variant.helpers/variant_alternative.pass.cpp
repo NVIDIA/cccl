@@ -22,6 +22,7 @@
 //    struct variant_alternative<I, variant<Types...>>;
 
 // #include <cuda/std/memory>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
