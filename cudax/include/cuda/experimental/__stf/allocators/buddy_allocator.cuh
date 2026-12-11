@@ -296,10 +296,9 @@ public:
     return static_cast<char*>(m.base) + offset;
   }
 
-  _CCCL_HOST_API void deallocate(
-    backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
+  _CCCL_HOST_API void
+  deallocate(backend_ctx_untyped&, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
-    (void) ctx;
     per_place& m = place_of(memory_node);
     const ::std::scoped_lock guard(m.place_mtx);
     // The pointer came from allocate(), so the place has its buffer
