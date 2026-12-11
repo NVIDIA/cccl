@@ -921,9 +921,9 @@ struct ublkcp_fetch_operand_op
   template <typename AlignedPtr>
   [[nodiscard]] _CCCL_DEVICE_API auto operator()(AlignedPtr aligned_ptr) const
   {
-    using T                     = typename AlignedPtr::value_type;
-    const unsigned head_padding = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
-    const char* src             = smem + head_padding;
+    using T                          = typename AlignedPtr::value_type;
+    const unsigned head_padding      = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
+    [[maybe_unused]] const char* src = smem + head_padding;
     smem += TilePadding + (int{sizeof(T)} * tile_size);
     // returns by value, so what the iterator produces only needs to be movable
     if constexpr (AlignedPtr::unwrappable)
