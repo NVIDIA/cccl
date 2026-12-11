@@ -340,20 +340,20 @@ struct __interface_cast_fn<_Interface<>>
   }
 };
 
-_CCCL_TEMPLATE(template <class...> class _Interface, class Object)
+_CCCL_TEMPLATE(template <class...> class _Interface, class _Object)
 _CCCL_REQUIRES(
-  __is_interface<_Interface<>> _CCCL_AND ::cuda::std::__is_callable_v<__interface_cast_fn<_Interface<>>, Object>)
-[[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API auto __interface_cast(Object&& __obj) noexcept -> decltype(auto)
+  __is_interface<_Interface<>> _CCCL_AND ::cuda::std::__is_callable_v<__interface_cast_fn<_Interface<>>, _Object>)
+[[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API auto __interface_cast(_Object&& __obj) noexcept -> decltype(auto)
 {
-  return __interface_cast_fn<_Interface<>>{}(::cuda::std::forward<Object>(__obj));
+  return __interface_cast_fn<_Interface<>>{}(::cuda::std::forward<_Object>(__obj));
 }
 
-_CCCL_TEMPLATE(class _Interface, class Object)
+_CCCL_TEMPLATE(class _Interface, class _Object)
 _CCCL_REQUIRES(
-  __is_interface<_Interface> _CCCL_AND ::cuda::std::__is_callable_v<__interface_cast_fn<_Interface>, Object>)
-[[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API auto __interface_cast(Object&& __obj) noexcept -> decltype(auto)
+  __is_interface<_Interface> _CCCL_AND ::cuda::std::__is_callable_v<__interface_cast_fn<_Interface>, _Object>)
+[[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API auto __interface_cast(_Object&& __obj) noexcept -> decltype(auto)
 {
-  return __interface_cast_fn<_Interface>{}(::cuda::std::forward<Object>(__obj));
+  return __interface_cast_fn<_Interface>{}(::cuda::std::forward<_Object>(__obj));
 }
 _CCCL_END_NAMESPACE_CUDA
 

@@ -51,9 +51,9 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __mdspan_ebco_impl
   _Elem __elem_;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem_ = _Elem)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem_>)
-  _CCCL_API constexpr __mdspan_ebco_impl() noexcept(is_nothrow_default_constructible_v<_Elem_>)
+  _CCCL_TEMPLATE(class _Elem1 = _Elem)
+  _CCCL_REQUIRES(is_default_constructible_v<_Elem1>)
+  _CCCL_API constexpr __mdspan_ebco_impl() noexcept(is_nothrow_default_constructible_v<_Elem1>)
       : __elem_()
   {}
 
@@ -78,9 +78,9 @@ template <size_t _Index, class _Elem>
 struct _CCCL_DECLSPEC_EMPTY_BASES __mdspan_ebco_impl<_Index, _Elem, true> : _Elem
 {
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem_ = _Elem)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem_>)
-  _CCCL_API constexpr __mdspan_ebco_impl() noexcept(is_nothrow_default_constructible_v<_Elem_>)
+  _CCCL_TEMPLATE(class _Elem1 = _Elem)
+  _CCCL_REQUIRES(is_default_constructible_v<_Elem1>)
+  _CCCL_API constexpr __mdspan_ebco_impl() noexcept(is_nothrow_default_constructible_v<_Elem1>)
       : _Elem()
   {}
 
@@ -110,9 +110,9 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __mdspan_ebco<_Elem1> : __mdspan_ebco_impl<0, 
   using __base1 _CCCL_NODEBUG = __mdspan_ebco_impl<0, _Elem1>;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_>)
-  _CCCL_API constexpr __mdspan_ebco() noexcept(is_nothrow_default_constructible_v<_Elem1_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1>)
+  _CCCL_API constexpr __mdspan_ebco() noexcept(is_nothrow_default_constructible_v<_DepElem1>)
       : __base1()
   {}
 
@@ -153,10 +153,10 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __mdspan_ebco<_Elem1, _Elem2>
   using __base2 _CCCL_NODEBUG = __mdspan_ebco_impl<1, _Elem2>;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1, class _Elem2_ = _Elem2)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_> _CCCL_AND is_default_constructible_v<_Elem2_>)
-  _CCCL_API constexpr __mdspan_ebco() noexcept(is_nothrow_default_constructible_v<_Elem1_>
-                                               && is_nothrow_default_constructible_v<_Elem2_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1, class _DepElem2 = _Elem2)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1> _CCCL_AND is_default_constructible_v<_DepElem2>)
+  _CCCL_API constexpr __mdspan_ebco() noexcept(is_nothrow_default_constructible_v<_DepElem1>
+                                               && is_nothrow_default_constructible_v<_DepElem2>)
       : __base1()
       , __base2()
   {}
@@ -253,12 +253,12 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __mdspan_ebco<_Elem1, _Elem2, _Elem3>
   using __base3 _CCCL_NODEBUG = __mdspan_ebco_impl<2, _Elem3>;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1, class _Elem2_ = _Elem2, class _Elem3_ = _Elem3)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_> _CCCL_AND is_default_constructible_v<_Elem2_> _CCCL_AND
-                   is_default_constructible_v<_Elem3_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1, class _DepElem2 = _Elem2, class _DepElem3 = _Elem3)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1> _CCCL_AND is_default_constructible_v<_DepElem2> _CCCL_AND
+                   is_default_constructible_v<_DepElem3>)
   _CCCL_API constexpr __mdspan_ebco() noexcept(
-    is_nothrow_default_constructible_v<_Elem1_> && is_nothrow_default_constructible_v<_Elem2_>
-    && is_nothrow_default_constructible_v<_Elem3_>)
+    is_nothrow_default_constructible_v<_DepElem1> && is_nothrow_default_constructible_v<_DepElem2>
+    && is_nothrow_default_constructible_v<_DepElem3>)
       : __base1()
       , __base2()
       , __base3()
