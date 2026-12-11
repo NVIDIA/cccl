@@ -91,7 +91,7 @@ __internal_double_Tp_sqrt_unsafe(_Tp __hi, _Tp __lo) noexcept
   // _Tp _hi_hi_lo = fma(__hi, __init_sq_hi, -_hi_hi_hi);
 
   // Add all terms
-  const _Tp __full_term = _hi_hi_hi + (::cuda::std::fma(__lo, __init_sq_hi, __hi * __init_sq_lo) /*+ _hi_hi_lo*/);
+  const _Tp __full_term = _hi_hi_hi + ::cuda::std::fma(__lo, __init_sq_hi, __hi * __init_sq_lo) /*+ _hi_hi_lo*/;
 
   const _Tp __correction_term = _Tp{-0.5} * __initial_guess * __full_term;
 
@@ -772,7 +772,7 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
   const _Tp __atan2_input1 = __x.imag();
   // 0.5 * (real^2 + imag^2 - 1)
   const _Tp __atan2_input2 =
-    _Tp{-0.5} * (::cuda::std::fma(__x.imag(), __x.imag(), ::cuda::std::fma(__x.real(), __x.real(), -_Tp{1})));
+    _Tp{-0.5} * ::cuda::std::fma(__x.imag(), __x.imag(), ::cuda::std::fma(__x.real(), __x.real(), -_Tp{1}));
 
   const _Tp __ans_imag = _Tp{0.5} * ::cuda::std::atan2(__atan2_input1, __atan2_input2);
 

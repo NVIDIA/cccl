@@ -25,7 +25,7 @@ template <const auto& Attr, ::cudaDeviceAttr ExpectedAttr, class ExpectedResult>
   STATIC_REQUIRE(Attr == ExpectedAttr);
   STATIC_REQUIRE(::cuda::std::is_same_v<cuda::device_attribute_result_t<Attr>, ExpectedResult>);
 
-  auto result = dev0.attribute(Attr);
+  auto result = dev0.attribute(Attr); // NOLINT(readability-redundant-parentheses)
   STATIC_REQUIRE(::cuda::std::is_same_v<decltype(result), ExpectedResult>);
   REQUIRE(result == dev0.attribute<ExpectedAttr>());
   REQUIRE(result == Attr(dev0));

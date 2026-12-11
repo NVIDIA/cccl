@@ -451,7 +451,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
       void* allocations[2]             = {};
       const size_t allocation_sizes[2] = {
         // bytes needed for 3rd keys buffer
-        (is_overwrite_okay) ? 0 : num_items * kernel_source.KeySize(),
+        is_overwrite_okay ? 0 : num_items * kernel_source.KeySize(),
 
         // bytes needed for 3rd values buffer
         (is_overwrite_okay || KEYS_ONLY) ? 0 : num_items * sizeof(ValueT),
@@ -487,13 +487,13 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
 
       DoubleBuffer<KeyT> d_keys_remaining_passes(
         (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : static_cast<KeyT*>(allocations[0]),
-        (is_overwrite_okay) ? d_keys.Current()
+        is_overwrite_okay   ? d_keys.Current()
         : is_num_passes_odd ? static_cast<KeyT*>(allocations[0])
                             : d_keys.Alternate());
 
       DoubleBuffer<ValueT> d_values_remaining_passes(
         (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : static_cast<ValueT*>(allocations[1]),
-        (is_overwrite_okay) ? d_values.Current()
+        is_overwrite_okay   ? d_values.Current()
         : is_num_passes_odd ? static_cast<ValueT*>(allocations[1])
                             : d_values.Alternate());
 

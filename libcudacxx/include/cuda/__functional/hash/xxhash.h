@@ -408,7 +408,7 @@ private:
     {
       for (; __offset <= __size - 4; __offset += 4)
       {
-        __h64 ^= (::cuda::__load_chunk<::cuda::std::uint32_t>(__bytes, __offset / 4)) * __prime1;
+        __h64 ^= ::cuda::__load_chunk<::cuda::std::uint32_t>(__bytes, __offset / 4) * __prime1;
         __h64 = (::cuda::std::rotl(__h64, 23) * __prime2) + __prime3;
       }
     }
@@ -419,7 +419,7 @@ private:
     {
       while (__offset < __size)
       {
-        __h64 ^= (::cuda::std::to_integer<::cuda::std::uint32_t>(__bytes[__offset])) * __prime5;
+        __h64 ^= ::cuda::std::to_integer<::cuda::std::uint32_t>(__bytes[__offset]) * __prime5;
         __h64 = ::cuda::std::rotl(__h64, 11) * __prime1;
         ++__offset;
       }
