@@ -318,10 +318,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   PolicySelectorT policy_selector = {})
 {
-  using per_invocation_buffer_offset_t = detail::batch_memcpy::per_invocation_buffer_offset_t;
-  using BufferSizeT                    = cub::detail::it_value_t<BufferSizeIteratorT>;
-  using BLevBufferOffsetTileState      = cub::ScanTileState<per_invocation_buffer_offset_t>;
-  using BLevBlockOffsetTileState       = cub::ScanTileState<BlockOffsetT>;
+  using BufferSizeT               = cub::detail::it_value_t<BufferSizeIteratorT>;
+  using BLevBufferOffsetTileState = cub::ScanTileState<per_invocation_buffer_offset_t>;
+  using BLevBlockOffsetTileState  = cub::ScanTileState<BlockOffsetT>;
 
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))

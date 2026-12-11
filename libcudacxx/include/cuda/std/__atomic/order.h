@@ -143,7 +143,7 @@ _CCCL_END_NAMESPACE_CUDA_STD
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-using memory_order = ::cuda::std::memory_order;
+using ::cuda::std::memory_order;
 
 inline constexpr memory_order memory_order_relaxed = ::cuda::std::memory_order_relaxed;
 inline constexpr memory_order memory_order_consume = ::cuda::std::memory_order_consume;

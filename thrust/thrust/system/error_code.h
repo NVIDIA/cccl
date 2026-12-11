@@ -30,13 +30,16 @@ namespace system
  */
 
 //! Deprecated [Since 3.7]
-using error_category CCCL_DEPRECATED_BECAUSE("Use std::error_category instead") = ::std::error_category;
+using error_category // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_category instead") = ::std::error_category;
 
 //! Deprecated [Since 3.7]
-using error_code CCCL_DEPRECATED_BECAUSE("Use std::error_code instead") = ::std::error_code;
+using error_code // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_code instead") = ::std::error_code;
 
 //! Deprecated [Since 3.7]
-using error_condition CCCL_DEPRECATED_BECAUSE("Use std::error_condition instead") = ::std::error_condition;
+using error_condition // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_condition instead") = ::std::error_condition;
 
 //! A metafunction returning whether or not the parameter is an \p error_code enum.
 //! Deprecated [Since 3.7]
@@ -185,13 +188,16 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 // import names into thrust::
 
 //! Deprecated [Since 3.7]
-using error_category CCCL_DEPRECATED_BECAUSE("Use std::error_category instead") = ::std::error_category;
+using error_category // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_category instead") = ::std::error_category;
 
 //! Deprecated [Since 3.7]
-using error_code CCCL_DEPRECATED_BECAUSE("Use std::error_code instead") = ::std::error_code;
+using error_code // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_code instead") = ::std::error_code;
 
 //! Deprecated [Since 3.7]
-using error_condition CCCL_DEPRECATED_BECAUSE("Use std::error_condition instead") = ::std::error_condition;
+using error_condition // NOLINT(readability-redundant-qualified-alias)
+  CCCL_DEPRECATED_BECAUSE("Use std::error_condition instead") = ::std::error_condition;
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH
 using system::generic_category;
