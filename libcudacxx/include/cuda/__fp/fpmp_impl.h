@@ -91,9 +91,11 @@
 #include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
 #include <cuda/std/__cccl/preprocessor.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fma.h> // IWYU pragma: keep
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/roots.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/rounding_functions.h> // IWYU pragma: keep
+#include <cuda/std/__floating_point/decompose.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -1193,6 +1195,9 @@ __fpmp_fast_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_l
 
 // Add 2 floats, returning the answer exactly in 'hi' and 'lo' parts.
 // This makes no assumptions on the magnitudes of |x| and |y|.
+// At the very top of the range an intermediate can overflow where the sum does not: 'a_prime',
+// which is within half an ulp of 'x', and only for an 'x' that is the largest finite number
+// in magnitude. 'lo' is then not finite beside a finite 'hi'.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) noexcept
@@ -1204,6 +1209,105 @@ __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) no
   _FpType __delta_b = ::cuda::__fpmp_sub_rn(__y, __b_prime);
   *__res_lo         = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
   return __res_hi;
+}
+
+// Add 'x' and 'm' * 'y', returning the answer exactly in 'hi' and 'lo' parts: the 2Sum above
+// with the multiplier folded into its two fmas, so that 'm' * 'y' is never formed.
+// Assumes 'm' * 'y' is exact, as it is for a multiplier of 0, +-1 or any other power of two.
+// With 'm' == 1 the result is that of the function above, and with 'm' == 0 it is ('x', 0).
+// As there, an intermediate can overflow where the sum does not: here 'b_prime', which is
+// within half an ulp of 'm' * 'y', and only where that product is the largest finite number
+// in magnitude.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_two_sum_scaled(const _FpType __x, const _FpType __y, const _FpType __m, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi  = ::cuda::__fpmp_fma_rn(__y, __m, __x);
+  const _FpType __b_prime = ::cuda::__fpmp_sub_rn(__res_hi, __x);
+  const _FpType __a_prime = ::cuda::__fpmp_sub_rn(__res_hi, __b_prime);
+  const _FpType __delta_a = ::cuda::__fpmp_sub_rn(__x, __a_prime);
+  const _FpType __delta_b = ::cuda::__fpmp_fma_rn(__y, __m, -__b_prime);
+  *__res_lo               = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
+  return __res_hi;
+}
+
+// Add 'x' * 'y' to 's': the fast 2Sum above with the product folded into its two fmas, 3
+// operations where the 2Mult and the fast 2Sum it replaces take 5. 'hi' is the sum rounded
+// once, and 'lo' its rounding error, rounded once in turn: the error of an fma can need two
+// floats, so 'lo' is exact only where it fits one.
+// Assumes 'hi' - 's' is exact. It is for 's' == 0 and wherever 'hi' is within a factor of two
+// of 's', which a product of at most half the magnitude of 's' ensures.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_fast_two_fma(const _FpType __x, const _FpType __y, const _FpType __s, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  const _FpType __diff   = ::cuda::__fpmp_sub_rn(__res_hi, __s);
+  *__res_lo              = ::cuda::__fpmp_fma_rn(__x, __y, -__diff);
+  return __res_hi;
+}
+
+/*
+// The assumptions of the three transformations above that have one, as predicates for the
+// assertions of their public counterparts in <cuda/__fp/fpmp.h>. The kernels of this library
+// call the transformations where the assumption is known to hold and do not test it.
+//
+// Operands that are not all finite pass: the result is then not finite either, whichever
+// algorithm computes it.
+*/
+// 'x' is zero, or its exponent is not below that of 'y'. The exponents compare as the biased
+// exponent fields do, once a subnormal number is given the exponent of the smallest normal
+// one, whose ulp it shares.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_sum_precondition(const _FpType __x, const _FpType __y) noexcept
+{
+  if (!::cuda::std::isfinite(__x) || !::cuda::std::isfinite(__y) || __x == _FpType{0})
+  {
+    return true;
+  }
+  const int __y_exp = ::cuda::std::__fp_get_exp_biased(__y);
+  return __y_exp <= 1 || ::cuda::std::__fp_get_exp_biased(__x) >= __y_exp;
+}
+
+// 'm' * 'y' is exact: their 2Mult leaves no residual. A product that overflows leaves an
+// infinite one. One that underflows can lose its last bits unseen.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_exact_product_precondition(const _FpType __y, const _FpType __m) noexcept
+{
+  if (!::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_mult_fma(__y, __m, &__residual);
+  return __residual == _FpType{0};
+}
+
+// The same for the product folded into 'x' + 'm' * 'y'.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+{
+  return !::cuda::std::isfinite(__x) || ::cuda::__fpmp_exact_product_precondition(__y, __m);
+}
+
+// 'hi' - 's' is exact, 'hi' being 'x' * 'y' + 's' rounded: the 2Sum of 'hi' and -'s' leaves
+// no residual. This is the whole of the assumption, not a sufficient part of it: 'lo' is the
+// error of the fma plus that residual, rounded.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_fma_precondition(const _FpType __x, const _FpType __y, const _FpType __s) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  if (!::cuda::std::isfinite(__s) || !::cuda::std::isfinite(__res_hi))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_sum(__res_hi, -__s, &__residual);
+  return __residual == _FpType{0};
 }
 
 // double -> (hi, lo) conversions (plain versions)
