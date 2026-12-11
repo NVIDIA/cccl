@@ -28,6 +28,7 @@
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <mutex>
+#include <shared_mutex>
 #include <type_traits>
 #include <utility>
 
@@ -51,12 +52,21 @@ namespace cuda::experimental::stf
  * const size_t n = v->*[](const auto& vec) { return vec.size(); };
  * @endcode
  *
+ * With a mutex that has `lock_shared()`, such as `::std::shared_mutex`, access through a const monitor takes
+ * a shared lock: readers run together, writers run alone.
+ *
+ * @code
+ * monitor<::std::vector<int>, ::std::shared_mutex> v;
+ * const size_t n = ::std::as_const(v)->*[](const auto& vec) { return vec.size(); };
+ * @endcode
+ *
  * A `monitor` is copyable when `T` is and movable when `T` is. Neither operation touches the destination's
  * mutex or transfers the source's: a copy or a move locks the source and copies or moves its payload, and every
  * monitor keeps the mutex it was born with. A moved-from monitor holds a moved-from `T` and stays usable.
  *
  * @tparam T The type of the payload
- * @tparam Mutex A type with `lock()` and `unlock()` (*BasicLockable*)
+ * @tparam Mutex A type with `lock()` and `unlock()` (*BasicLockable*), and optionally `lock_shared()` and
+ *   `unlock_shared()`
  */
 template <typename T, typename Mutex = ::std::mutex>
 class monitor
@@ -105,8 +115,9 @@ public:
     return *this;
   }
 
-  //! Calls `f(payload)` with the mutex locked and returns its result. A reference returned by `f` is passed
-  //! through as a reference, and outlives the lock: return one only to something that is safe to use unlocked.
+  //! Write access: calls `f(payload)` with the mutex locked exclusively and returns its result. A reference
+  //! returned by `f` is passed through as a reference, and outlives the lock: return one only to something that
+  //! is safe to use unlocked.
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f)
   {
@@ -114,11 +125,13 @@ public:
     return ::std::forward<F>(f)(payload);
   }
 
-  //! @overload
+  //! Read access, through a const monitor: `f` gets a `const T&`. If `Mutex` has `lock_shared()` (for instance
+  //! `::std::shared_mutex`) the lock is shared, so readers run together and only writers wait. With any other
+  //! mutex the lock is exclusive. `::std::as_const(m)->*f` reads from a monitor that is not const.
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f) const
   {
-    const ::std::scoped_lock guard(mtx);
+    const auto guard = monitor::__read_lock(mtx, 0);
     return ::std::forward<F>(f)(payload);
   }
 
@@ -138,6 +151,19 @@ public:
   }
 
 private:
+  // The lock for read access: shared when the mutex can do that (preferred overload), exclusive otherwise
+  template <typename M>
+  [[nodiscard]] _CCCL_HOST_API static auto __read_lock(M& m, int) -> decltype(m.lock_shared(), ::std::shared_lock<M>(m))
+  {
+    return ::std::shared_lock<M>(m);
+  }
+
+  template <typename M>
+  [[nodiscard]] _CCCL_HOST_API static ::std::scoped_lock<M> __read_lock(M& m, long)
+  {
+    return ::std::scoped_lock<M>(m);
+  }
+
   T payload{};
   mutable Mutex mtx;
 };
@@ -160,6 +186,77 @@ struct __ut_monitor_mutex
   {
     --held;
   }
+};
+
+// A reader/writer mutex that counts
+struct __ut_monitor_shared_mutex
+{
+  inline static int exclusive = 0;
+  inline static int shared    = 0;
+
+  void lock()
+  {
+    ++exclusive;
+  }
+
+  void unlock() {}
+
+  void lock_shared()
+  {
+    ++shared;
+  }
+
+  void unlock_shared() {}
+};
+
+UNITTEST("monitor reads with a shared lock when the mutex has one")
+{
+  __ut_monitor_shared_mutex::exclusive = 0;
+  __ut_monitor_shared_mutex::shared    = 0;
+
+  monitor<int, __ut_monitor_shared_mutex> m(1);
+  m->*[](int& i) {
+    i = 2;
+  };
+  EXPECT(__ut_monitor_shared_mutex::exclusive == 1);
+  EXPECT(__ut_monitor_shared_mutex::shared == 0);
+
+  const int seen = ::std::as_const(m)->*[](const int& i) {
+    return i;
+  };
+  EXPECT(seen == 2);
+  EXPECT(__ut_monitor_shared_mutex::exclusive == 1);
+  EXPECT(__ut_monitor_shared_mutex::shared == 1);
+
+  // Copying reads the source
+  const monitor<int, __ut_monitor_shared_mutex> copy(m);
+  EXPECT(__ut_monitor_shared_mutex::exclusive == 1);
+  EXPECT(__ut_monitor_shared_mutex::shared == 2);
+
+  // release and swap write
+  int other = 3;
+  m.swap(other);
+  EXPECT(m.release() == 3);
+  EXPECT(__ut_monitor_shared_mutex::exclusive == 3);
+  EXPECT(__ut_monitor_shared_mutex::shared == 2);
+};
+
+UNITTEST("monitor lets two readers in together")
+{
+  const monitor<int, ::std::shared_mutex> m(42);
+
+  // The second reader runs while the first is still inside. With an exclusive lock this would never return.
+  const int seen = m->*[&](const int&) {
+    int inner = 0;
+    ::std::thread reader([&] {
+      inner = m->*[](const int& i) {
+        return i;
+      };
+    });
+    reader.join();
+    return inner;
+  };
+  EXPECT(seen == 42);
 };
 
 UNITTEST("monitor is copyable when T is, movable when T is")
