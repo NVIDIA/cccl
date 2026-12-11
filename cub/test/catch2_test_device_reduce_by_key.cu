@@ -236,9 +236,9 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
   const int num_items = GENERATE(1, 37, 1000, 5000);
   INFO("Test num_items: " << num_items);
 
-  c2h::host_vector<int> h_keys(num_items);
-  c2h::host_vector<int> h_data(num_items);
-  c2h::host_vector<std::int64_t> h_values(num_items);
+  c2h::host_vector<int> h_keys(num_items, thrust::no_init);
+  c2h::host_vector<int> h_data(num_items, thrust::no_init);
+  c2h::host_vector<std::int64_t> h_values(num_items, thrust::no_init);
   for (int i = 0; i < num_items; ++i)
   {
     h_keys[i]   = i / 7;
@@ -248,6 +248,8 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
 
   c2h::host_vector<int> expected_keys;
   c2h::host_vector<std::int64_t> expected_aggregates;
+  expected_keys.reserve((num_items + 6) / 7);
+  expected_aggregates.reserve((num_items + 6) / 7);
   for (int i = 0; i < num_items;)
   {
     std::int64_t best = i;
