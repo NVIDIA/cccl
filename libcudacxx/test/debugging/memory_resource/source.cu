@@ -110,6 +110,9 @@ inspect_host_device(const cuda::mr::any_resource<cuda::mr::device_accessible, cu
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::mr::any_resource<cuda::mr::device_accessible> in_situ_resource{test_resource<1>{}};
   const cuda::mr::any_resource<cuda::mr::device_accessible> heap_resource{test_resource<64>{}};
   const cuda::mr::any_synchronous_resource<cuda::mr::device_accessible> synchronous_resource{test_resource<1>{}};

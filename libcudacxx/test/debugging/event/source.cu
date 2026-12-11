@@ -64,6 +64,9 @@ using event_ref_alias = cuda::event_ref;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const auto ref_handle     = reinterpret_cast<::cudaEvent_t>(0x1234);
   const auto owning_handle  = reinterpret_cast<::cudaEvent_t>(0x2345);
   const auto timed_handle   = reinterpret_cast<::cudaEvent_t>(0x3456);

@@ -109,9 +109,7 @@ its cases is reported as skipped, which covers support that only the driver know
 
 The function creates the executable target
 ``libcudacxx.test.debugging.<NAME>`` with host debug information and optimization
-disabled. The executable is linked with ``--wrap=main`` and ``start_cuda_runtime.cu``,
-which starts the CUDA runtime at the start of ``main``. For each enabled debugger, it
-registers a serial CTest named
+disabled. For each enabled debugger, it registers a serial CTest named
 ``libcudacxx.test.debugging.<debugger>.<NAME>``. The test uses the debugger's
 formatter entry point and the ``<debugger>.expected`` file in the caller's source
 directory.
@@ -165,15 +163,12 @@ function(libcudacxx_add_pretty_printer_test)
     ${target_name}
     DIALECT 17
     NO_CLANG_TIDY
-    SOURCES
-      ${pretty_printer_SOURCES}
-      "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/start_cuda_runtime.cu"
+    SOURCES ${pretty_printer_SOURCES}
   )
   target_link_libraries(
     ${target_name}
     PRIVATE libcudacxx.compiler_interface CUDA::cudart CUDA::cuda_driver
   )
-  target_link_options(${target_name} PRIVATE "LINKER:--wrap=main")
 
   # Explicitly set max optimization, the printers should work even when everything is
   # compiled out.
