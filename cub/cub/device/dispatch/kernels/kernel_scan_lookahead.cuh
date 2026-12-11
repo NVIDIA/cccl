@@ -328,8 +328,21 @@ struct lookahead_scan_closure
   static constexpr bool hasInit     = !::cuda::std::is_same_v<RealInitValueT, NullType>;
   static constexpr bool isInclusive = ForceInclusive || !hasInit;
 
-  using scan_resources_t       = ScanResources<PolicySelector, InputT, OutputT, AccumT>;
-  using in_out_t               = typename scan_resources_t::in_out_t;
+  using scan_resources_t = ScanResources<PolicySelector, InputT, OutputT, AccumT>;
+  using in_out_t         = typename scan_resources_t::in_out_t;
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  load_tile(const warpspeed::Squad& squad, AccumT (&regs)[elemPerThread], const InputT* smemTile) const
+  {
+    if constexpr (policy.__smem_load == __smem_access::words && warpspeed::can_load_smem_words<InputT>)
+    {
+      warpspeed::squadLoadSmemWords(squad, regs, smemTile);
+    }
+    else
+    {
+      warpspeed::squadLoadSmem(squad, regs, smemTile);
+    }
+  }
+
   using thread_and_warp_aggr_t = typename scan_resources_t::thread_and_warp_aggr_t;
 
   const warpspeed::SpecialRegisters specialRegisters;
@@ -425,7 +438,7 @@ struct lookahead_scan_closure
       const auto* smem_data_start =
         reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_);
       // in the last tile, we load some invalid elements, but don't process them later
-      _CUB::detail::warpspeed::squadLoadSmem(squad, regInput, smem_data_start);
+      load_tile(squad, regInput, smem_data_start);
 
       // Reduce across thread and warp
       _CCCL_IKET_RANGE_PUSH(ReduceThreadWarp);
@@ -704,7 +717,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
 
     // We are always loading a full tile even for the last tile, so we are loading invalid data
-    _CUB::detail::warpspeed::squadLoadSmem(
+    load_tile(
       squad, regAggrInclusive, reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_));
 
     _CCCL_IKET_RANGE_PUSH(ThreadScan);

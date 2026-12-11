@@ -69,11 +69,17 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
 
   REQUIRE_THAT_QUIET(out_result_vec, Equals(expected_result));
 
+  // the elements before and after the output must not be overwritten
+  if (out_offset > 0)
+  {
+    REQUIRE(out_result[out_offset - 1] == out_sentinel_value);
+  }
   const output_t out_sentinel = out_result[out_offset + num_items]; // NOLINT(bugprone-misplaced-widening-cast)
   REQUIRE(out_sentinel == out_sentinel_value);
 }
 
-// The lookahead scan loads and stores 2 byte items as 4 byte words, so cover odd and even numbers of items per thread
+// The lookahead scan loads and stores 1 and 2 byte items as 4 byte words, so cover numbers of items per thread that
+// are and are not multiples of a word
 template <int ItemsPerThread>
 struct lookahead_items_per_thread
 {
@@ -85,12 +91,16 @@ struct lookahead_items_per_thread
   }
 };
 
-using items_per_thread_ts = c2h::enum_type_list<int, 3, 10, 11>;
+using items_per_thread_ts = c2h::enum_type_list<int, 3, 10, 11, 12>;
+using small_value_types   = c2h::type_list<int8_t, int16_t>;
 
-CUB_TEST(
-  "Device scan works with 2 byte items and any items per thread", "[scan][device]", CUB_SMALL, items_per_thread_ts)
+CUB_TEST("Device scan works with 1 and 2 byte items and any items per thread",
+         "[scan][device]",
+         CUB_SMALL,
+         items_per_thread_ts,
+         small_value_types)
 {
-  using input_t  = int16_t;
+  using input_t  = c2h::get<1, TestType>;
   using output_t = input_t;
   using op_t     = cuda::std::plus<>;
 
