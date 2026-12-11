@@ -339,24 +339,26 @@ _CCCL_API constexpr bool __cccl_requires_expr_test(void*, long) noexcept
       /* NOLINTNEXTLINE(cccl-hide-from-abi) */                                                         \
       _CCCL_TILE _CCCL_HOST_DEVICE static auto __cccl_well_formed(__VA_ARGS__) _CCCL_REQUIRES_EXPR_REQUIREMENTS_
 
+// Expands to VALUE if PROBE expands to "~, VALUE" and to DEFAULT otherwise. The probes below paste a prefix onto a
+// template parameter, which only names a macro for "variadic TY".
+#  define _CCCL_REQUIRES_EXPR_TPARAM_PICK(...)                      _CCCL_REQUIRES_EXPR_TPARAM_PICK_IMPL(__VA_ARGS__)
+#  define _CCCL_REQUIRES_EXPR_TPARAM_PICK_IMPL(_PROBE, _VALUE, ...) _VALUE
+
 // Expands "T1, T2, variadic T3" to ", class T1, class T2, class... T3"
 #  define _CCCL_REQUIRES_EXPR_TPARAM_DEFNS(...) _CCCL_PP_FOR_EACH(_CCCL_REQUIRES_EXPR_TPARAM_DEFN, __VA_ARGS__)
 
 // Expands "TY" to ", class TY" and "variadic TY" to ", class... TY"
-#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN(_TY)  , _CCCL_PP_SWITCH2(_CCCL_REQUIRES_EXPR_TPARAM_DEFN, _TY)
-#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN_SWITCH_variadic                _CCCL_PP_CASE(_CCCL_SWITCH_VARIADIC)
-#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN_CASE__CCCL_SWITCH_DEFAULT(_TY) class _TY
-#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN_CASE__CCCL_SWITCH_VARIADIC(_TY) \
-    class... _CCCL_REQUIRES_EXPR_EAT_VARIADIC_##_TY
+#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN(_TY) \
+    , _CCCL_REQUIRES_EXPR_TPARAM_PICK(_CCCL_REQUIRES_EXPR_TPARAM_DEFN_##_TY, class _TY, )
+#  define _CCCL_REQUIRES_EXPR_TPARAM_DEFN_variadic ~, class...
 
 // Expands "T1, T2, variadic T3" to ", T1, T2, T3..."
-#  define _CCCL_REQUIRES_EXPR_TPARAM_REFS(...)           _CCCL_PP_FOR_EACH(_CCCL_REQUIRES_EXPR_TPARAM_REF, __VA_ARGS__)
+#  define _CCCL_REQUIRES_EXPR_TPARAM_REFS(...)     _CCCL_PP_FOR_EACH(_CCCL_REQUIRES_EXPR_TPARAM_REF, __VA_ARGS__)
 
 // Expands "TY" to ", TY" and "variadic TY" to ", TY..."
-#  define _CCCL_REQUIRES_EXPR_TPARAM_REF(_TY)            , _CCCL_PP_SWITCH2(_CCCL_REQUIRES_EXPR_TPARAM_REF, _TY)
-#  define _CCCL_REQUIRES_EXPR_TPARAM_REF_SWITCH_variadic _CCCL_PP_CASE(_CCCL_SWITCH_VARIADIC)
-#  define _CCCL_REQUIRES_EXPR_TPARAM_REF_CASE__CCCL_SWITCH_DEFAULT(_TY)  _TY
-#  define _CCCL_REQUIRES_EXPR_TPARAM_REF_CASE__CCCL_SWITCH_VARIADIC(_TY) _CCCL_REQUIRES_EXPR_EAT_VARIADIC_##_TY...
+#  define _CCCL_REQUIRES_EXPR_TPARAM_REF(_TY) \
+    , _CCCL_REQUIRES_EXPR_TPARAM_PICK(_CCCL_REQUIRES_EXPR_TPARAM_REF_##_TY..., _TY, )
+#  define _CCCL_REQUIRES_EXPR_TPARAM_REF_variadic ~,
 
 // NVRTC does not support __COUNTER__ so we need a better way of defining unique identifiers
 #  if _CCCL_CUDA_COMPILER(NVRTC)
@@ -374,11 +376,9 @@ _CCCL_API constexpr bool __cccl_requires_expr_test(void*, long) noexcept
 #    define _CCCL_REQUIRES_EXPR_ID_CONCAT_ALL(...) \
       _CCCL_PP_EVAL(_CCCL_REQUIRES_EXPR_ID_CONCAT_ALL_IMPL, __VA_ARGS__, , , , , , , , , )
 
-// Expands "TY" to "TY" and "variadic TY" to "TY"
-#    define _CCCL_REQUIRES_EXPR_ID_IMPL(_TY)            , _CCCL_PP_SWITCH2(_CCCL_REQUIRES_EXPR_ID_IMPL, _TY)
-#    define _CCCL_REQUIRES_EXPR_ID_IMPL_SWITCH_variadic _CCCL_PP_CASE(_CCCL_SWITCH_VARIADIC)
-#    define _CCCL_REQUIRES_EXPR_ID_IMPL_CASE__CCCL_SWITCH_DEFAULT(_TY)  _TY
-#    define _CCCL_REQUIRES_EXPR_ID_IMPL_CASE__CCCL_SWITCH_VARIADIC(_TY) _CCCL_REQUIRES_EXPR_EAT_VARIADIC_##_TY
+// Expands "TY" to ", TY" and "variadic TY" to ", TY"
+#    define _CCCL_REQUIRES_EXPR_ID_IMPL(_TY) \
+      , _CCCL_REQUIRES_EXPR_TPARAM_PICK(_CCCL_REQUIRES_EXPR_TPARAM_REF_##_TY, _TY, )
 
 // Rejects a name that an enclosing namespace already uses. The helper struct is named before it is declared, so the
 // concept would silently test the requirements of the helper struct of the enclosing namespace
@@ -394,8 +394,6 @@ _CCCL_API constexpr bool __cccl_requires_expr_test(void*, long) noexcept
 #    define _CCCL_REQUIRES_EXPR_ID(...) _CCCL_COUNTER()
 #    define _CCCL_REQUIRES_EXPR_CHECK_NAME(_NAME)
 #  endif // !_CCCL_CUDA_COMPILER(NVRTC)
-
-#  define _CCCL_REQUIRES_EXPR_EAT_VARIADIC_variadic
 
 #  define _CCCL_REQUIRES_EXPR_REQUIREMENTS_(...)                                     \
     ->decltype(_CCCL_PP_FOR_EACH(_CCCL_CONCEPT_REQUIREMENT_, __VA_ARGS__) void()) {} \
