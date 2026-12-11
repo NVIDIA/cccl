@@ -32,4 +32,4 @@ using value_types = nvbench::type_list<
   >;
 
 using op_t = ::cuda::minimum<>;
-#include "warp_reduce_base.cuh"
+#include "warp_reduce_base.cuh" // IWYU pragma: keep

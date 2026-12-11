@@ -7,37 +7,37 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_scan.cuh>
-#include <cub/block/block_store.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/block/block_store.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
-#include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh>
-#include <cub/thread/thread_load.cuh>
+#include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
-#include <cuda/memory_resource>
+#include <cuda/memory_resource> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "catch2_test_memory_resources.h"
-#include "stream_registry_factory.h"
+#include "catch2_test_memory_resources.h" // IWYU pragma: keep
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/device_and_stream.h>
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSumByKey, device_scan_exclusive_sum_by_key);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScanByKey, device_scan_exclusive_scan_by_key);

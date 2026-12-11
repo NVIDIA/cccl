@@ -1,7 +1,4 @@
 #include <thrust/binary_search.h>
-#include <thrust/functional.h>
-#include <thrust/sequence.h>
-#include <thrust/sort.h>
 
 #include <cuda/std/functional>
 

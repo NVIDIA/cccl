@@ -8,9 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <thrust/detail/copy.inl>
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/__mdspan/host_device_accessor.h>
 #include <cuda/mdspan>
 #include <cuda/std/array>
 #include <cuda/std/climits>
@@ -20,6 +23,8 @@
 #include <stdexcept>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
+#include <catch2/matchers/catch_matchers_exception.hpp>
 
 /***********************************************************************************************************************
  * Edge Cases

@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <string>
 
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
+
 using namespace cuda::experimental::stf;
 
 #if !_CCCL_CTK_BELOW(12, 4)

@@ -8,13 +8,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/execution.cuh>
+#include <cuda/experimental/execution.cuh> // IWYU pragma: keep
 
-#include <memory>
-#include <utility>
+#include <memory> // IWYU pragma: keep
+#include <utility> // IWYU pragma: keep
 
-#include "./common/retry.cuh"
-#include "testing.cuh"
+#include "./common/retry.cuh" // IWYU pragma: keep
+#include "testing.cuh" // IWYU pragma: keep
 
 #if !_CCCL_DEVICE_COMPILATION()
 

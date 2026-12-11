@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <numeric>
 
-#include <test_util.h>
+#include <test_util.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>

@@ -11,4 +11,4 @@
 // %RANGE% TUNE_UNROLL_FACTOR unrl 1:4:1
 // %RANGE% TUNE_PREFETCH_MULT pref 1:3:1
 
-#include "babelstream.h"
+#include "babelstream.h" // IWYU pragma: keep

@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cstddef>
 #include <vector>
 
 #include <cuda_runtime.h>

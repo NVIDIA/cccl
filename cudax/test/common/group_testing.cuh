@@ -24,7 +24,7 @@
 
 #include <cuda/experimental/coop/group>
 
-#include "testing.cuh"
+#include "testing.cuh" // IWYU pragma: export
 
 // A borrowed view that requires mutable access to obtain its iterators.
 template <class T>

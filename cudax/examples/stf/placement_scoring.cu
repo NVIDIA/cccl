@@ -43,6 +43,7 @@
  * repeat device 0) and needs no VMM support.
  */
 
+#include <cuda/experimental/__places/localized_array.cuh>
 #include <cuda/experimental/stf.cuh>
 
 #include <cmath>

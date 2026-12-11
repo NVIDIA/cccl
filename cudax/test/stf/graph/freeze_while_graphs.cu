@@ -12,6 +12,7 @@
 //!
 //! \brief Freeze a logical data in a graph to use it in the body of a "while" graph node
 
+#include <cuda/experimental/__stf/graph/internal/event_types.cuh>
 #include <cuda/experimental/stf.cuh>
 
 #include <cstddef>

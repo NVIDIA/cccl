@@ -14,6 +14,7 @@
 #include <cuda/std/array>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 // 5D layouts with 48 contiguous elements that should coalesce into a (48):(1) layout
 // and generate 16B vectorized copies.

@@ -70,7 +70,7 @@
 #endif // UNITTESTED_FILE
 
 #include "cuda/experimental/__stf/stackable/conditional_nodes.cuh"
-#include "cuda/experimental/__stf/stackable/stackable_ctx_impl.cuh"
+#include "cuda/experimental/__stf/stackable/stackable_ctx_impl.cuh" // IWYU pragma: export
 #include "cuda/experimental/__stf/stackable/stackable_task_dep.cuh"
 #include "cuda/experimental/__stf/utility/source_location.cuh"
 

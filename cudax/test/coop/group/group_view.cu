@@ -16,6 +16,7 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cuda/experimental/coop/__group/mapping/mapping_result.cuh>
 #include <cuda/experimental/coop/group>
 
 #include "group_testing.cuh"

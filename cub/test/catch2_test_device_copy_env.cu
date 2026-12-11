@@ -16,7 +16,7 @@ struct stream_registry_factory_t;
 #include <thrust/memory.h>
 
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
@@ -24,7 +24,7 @@ struct stream_registry_factory_t;
 
 #include <cstddef>
 
-#include "block_size_extracting_helpers.h"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include <c2h/catch2_test_helper.h>
 

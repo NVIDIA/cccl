@@ -9,9 +9,9 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/partition.h>
 #include <thrust/sequence.h>
 
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
 
 #include <cstddef>

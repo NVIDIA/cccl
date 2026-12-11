@@ -1,15 +1,15 @@
-#include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
-#include <thrust/host_vector.h>
-#include <thrust/sequence.h>
-#include <thrust/sort.h>
-#include <thrust/transform.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/execution_policy.h> // IWYU pragma: keep
+#include <thrust/host_vector.h> // IWYU pragma: keep
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/sort.h> // IWYU pragma: keep
+#include <thrust/transform.h> // IWYU pragma: keep
 
-#include <cuda/std/utility>
+#include <cuda/std/utility> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
-#include <unittest/unittest.h>
+#include <unittest/unittest.h> // IWYU pragma: keep
 
 #ifdef THRUST_TEST_DEVICE_SIDE
 template <typename ExecutionPolicy, typename Iterator1, typename Iterator2>

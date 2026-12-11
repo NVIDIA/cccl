@@ -29,7 +29,7 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
+#include <cuda/experimental/__cuco/detail/utility/cuda.cuh> // IWYU pragma: keep
 #include <cuda/experimental/__cuco/detail/utility/traits.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>

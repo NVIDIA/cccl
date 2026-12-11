@@ -5,7 +5,6 @@
 #include <thrust/iterator/discard_iterator.h>
 #include <thrust/iterator/retag.h>
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/std/tuple>

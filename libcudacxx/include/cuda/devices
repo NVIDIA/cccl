@@ -29,6 +29,7 @@
 #include <cuda/__device/compute_capability.h>
 #include <cuda/__device/device_ref.h>
 #include <cuda/__device/physical_device.h>
+#include <cuda/__runtime/types.h>
 #include <cuda/version>
 // IWYU pragma: end_exports
 

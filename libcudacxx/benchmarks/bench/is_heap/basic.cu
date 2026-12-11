@@ -12,6 +12,7 @@
 #include <thrust/fill.h>
 
 #include <cuda/functional>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
 
 #include <cstddef>

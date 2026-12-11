@@ -3,7 +3,7 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/detail/logging.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/tuning/tuning_transform.cuh>
 
@@ -19,7 +19,7 @@
 #include <cuda/stream>
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "catch2_test_custom_streams.cuh"
 #include "cub_test_macros.h"

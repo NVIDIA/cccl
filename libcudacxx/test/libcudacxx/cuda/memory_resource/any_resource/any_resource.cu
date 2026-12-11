@@ -8,15 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/memory_resource>
-#include <cuda/stream>
+#include <cuda/memory_resource> // IWYU pragma: keep
+#include <cuda/stream> // IWYU pragma: keep
 
-#include <cstddef>
-#include <iostream>
-#include <utility>
+#include <cstddef> // IWYU pragma: keep
+#include <iostream> // IWYU pragma: keep
+#include <utility> // IWYU pragma: keep
 
-#include <testing.cuh>
-#include <utility.cuh>
+#include <testing.cuh> // IWYU pragma: keep
+#include <utility.cuh> // IWYU pragma: keep
 
 #include "../test_resource.cuh" // IWYU pragma: keep
 

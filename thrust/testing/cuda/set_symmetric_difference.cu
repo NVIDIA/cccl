@@ -4,7 +4,7 @@
 
 #include <cuda/buffer>
 #include <cuda/cccl_runtime_test_helper.cuh>
-#include <cuda/launch>
+#include <cuda/launch> // IWYU pragma: keep
 #include <cuda/std/initializer_list>
 #include <cuda/stream>
 #include <cuda/utility>

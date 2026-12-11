@@ -8,7 +8,7 @@
 
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/argument>
-#include <cuda/execution>
+#include <cuda/execution> // IWYU pragma: keep
 #include <cuda/std/functional>
 #include <cuda/std/utility>
 

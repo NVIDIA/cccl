@@ -19,9 +19,11 @@
  * child graph to the parent instead of cloning it.
  */
 
-#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/graph/graph_ctx.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh> // IWYU pragma: keep
 
 #include <cassert>
+#include <cstdio> // IWYU pragma: keep
 
 using namespace cuda::experimental::stf;
 

@@ -4,7 +4,9 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_scan.cuh>
+#include <cub/device/dispatch/tuning/tuning_scan.cuh>
 
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 
 #include <cuda/devices>
@@ -15,11 +17,13 @@
 
 #include <cstdint>
 
-#include "catch2_test_device_reduce.cuh"
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_device_reduce.cuh" // IWYU pragma: keep
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0
 

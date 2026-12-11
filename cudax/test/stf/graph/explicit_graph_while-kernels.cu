@@ -12,6 +12,7 @@
 //! @brief Add tasks to a user-provided child graph from a while loop
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 
 #include <cstddef>
 

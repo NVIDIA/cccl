@@ -33,4 +33,4 @@ using value_types =
               >;
 #endif
 using op_t = ::cuda::minimum<>;
-#include "base.cuh"
+#include "base.cuh" // IWYU pragma: keep

@@ -31,4 +31,4 @@ using value_types = nvbench::type_list<
   >;
 
 using op_t = ::cuda::std::plus<>;
-#include "warp_scan_base.cuh"
+#include "warp_scan_base.cuh" // IWYU pragma: keep
