@@ -13,4 +13,4 @@ These APIs are successors to both the original cooperative groups (``<cooperativ
   group/index
   algorithm/index
 
-.. warning:: Define ``_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX`` before including any CCCL header to enable the experimental Cooperative Groups APIs.
+.. warning:: Define ``_CCCL_ENABLE_GROUPS`` before including any CCCL header to enable the experimental Cooperative Groups APIs.

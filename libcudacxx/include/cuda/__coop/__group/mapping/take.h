@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/mapping/mapping_result.h>
@@ -210,6 +210,6 @@ _CCCL_END_NV_DIAG_SUPPRESS()
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#endif // _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #endif // _CUDA___COOP___GROUP_MAPPING_TAKE_H

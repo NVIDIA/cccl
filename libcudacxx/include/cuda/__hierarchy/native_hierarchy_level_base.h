@@ -70,9 +70,9 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
   using __base_type::rank;
   using __base_type::rank_as;
 
-#    ifdef _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#    ifdef _CCCL_ENABLE_GROUPS
   using __base_type::is_root_rank;
-#    endif // _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#    endif // _CCCL_ENABLE_GROUPS
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)

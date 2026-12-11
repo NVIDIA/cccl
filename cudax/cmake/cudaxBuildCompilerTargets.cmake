@@ -38,7 +38,7 @@ endif()
 list(APPEND cxx_compile_definitions CCCL_ENABLE_ASSERTIONS)
 
 # Enable the experimental libcu++ group features for cudax builds.
-list(APPEND cxx_compile_definitions _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+list(APPEND cxx_compile_definitions _CCCL_ENABLE_GROUPS)
 
 cccl_build_compiler_interface(
   cudax.compiler_flags

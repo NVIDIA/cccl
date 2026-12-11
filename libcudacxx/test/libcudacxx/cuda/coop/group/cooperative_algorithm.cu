@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#define _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX 1
+#define _CCCL_ENABLE_GROUPS 1
 
 #include <cub/block/block_reduce.cuh>
 #include <cub/thread/thread_reduce.cuh>

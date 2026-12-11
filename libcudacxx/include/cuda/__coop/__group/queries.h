@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #  include <cuda/__hierarchy/queries/count.h>
 #  include <cuda/__hierarchy/queries/rank.h>
@@ -116,6 +116,6 @@ _CCCL_END_NAMESPACE_CUDA_COOP
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#endif // _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #endif // _CUDA___COOP___GROUP_QUERIES_H

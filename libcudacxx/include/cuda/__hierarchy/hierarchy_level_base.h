@@ -34,10 +34,10 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/is_integer.h>
 
-#  if _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#  if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 #    include <cuda/__coop/__group/concepts.h>
 #    include <cuda/__coop/__group/queries.h>
-#  endif // _CCCL_CUDA_COMPILATION() && defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
+#  endif // _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -166,7 +166,7 @@ struct hierarchy_level_base
     return __rank_query<_Level, _InLevel>::template __call<_Tp>(::cuda::__unpack_hierarchy_if_needed(__hier));
   }
 
-#    ifdef _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#    ifdef _CCCL_ENABLE_GROUPS
   _CCCL_TEMPLATE(class _Group)
   _CCCL_REQUIRES(::cuda::__coop::group<_Group>)
   [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_count(const _Group&) noexcept
@@ -208,7 +208,7 @@ struct hierarchy_level_base
   {
     return _Level::rank(__group) == 0;
   }
-#    endif // _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#    endif // _CCCL_ENABLE_GROUPS
 #  endif // _CCCL_CUDA_COMPILATION()
 
 private:
