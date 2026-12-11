@@ -5,8 +5,12 @@
 #include <thrust/scan.h>
 #include <thrust/system/tbb/execution_policy.h>
 
+#include <cuda/std/functional>
+#include <cuda/std/iterator>
+
 #include <atomic>
 #include <chrono>
+#include <list>
 #include <thread>
 #include <vector>
 
@@ -86,4 +90,26 @@ TEST_CASE("TBB copy_if and scans with thrust::tbb::par use TBB", "[tbb]")
     thrust::exclusive_scan(thrust::tbb::par, input.begin(), input.end(), output.begin(), 0, f);
     CHECK(output.back() == n - 1);
   }));
+}
+
+TEST_CASE("TBB copy_if and scans with thrust::tbb::par accept non-random-access outputs", "[tbb]")
+{
+  const std::vector<int> input{1, 2, 3};
+  std::list<int> output(3);
+
+  thrust::inclusive_scan(thrust::tbb::par, input.begin(), input.end(), output.begin());
+  CHECK(output == std::list<int>{1, 3, 6});
+
+  thrust::inclusive_scan(thrust::tbb::par, input.begin(), input.end(), output.begin(), 1, ::cuda::std::plus<int>{});
+  CHECK(output == std::list<int>{2, 4, 7});
+
+  thrust::exclusive_scan(thrust::tbb::par, input.begin(), input.end(), output.begin(), 0);
+  CHECK(output == std::list<int>{0, 1, 3});
+
+  output.assign(3, 0);
+  const auto end = thrust::copy_if(thrust::tbb::par, input.begin(), input.end(), output.begin(), [](int x) {
+    return x % 2 == 1;
+  });
+  CHECK(end == ::cuda::std::next(output.begin(), 2));
+  CHECK(output == std::list<int>{1, 3, 0});
 }

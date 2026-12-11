@@ -14,11 +14,14 @@
 #endif // no system header
 
 #include <thrust/detail/function.h>
+#include <thrust/detail/type_traits/minimum_type.h>
 #include <thrust/iterator/iterator_traits.h>
+#include <thrust/system/detail/sequential/copy_if.h>
 #include <thrust/system/tbb/detail/execution_policy.h>
 
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_scan.h>
@@ -101,26 +104,36 @@ template <typename DerivedPolicy,
           typename OutputIterator,
           typename Predicate>
 _CCCL_HOST_API OutputIterator copy_if(
-  execution_policy<DerivedPolicy>&,
+  execution_policy<DerivedPolicy>& exec,
   InputIterator1 first,
   InputIterator1 last,
   InputIterator2 stencil,
   OutputIterator result,
   Predicate pred)
 {
-  using Size = thrust::detail::it_difference_t<InputIterator1>;
-  using Body = typename copy_if_detail::body<InputIterator1, InputIterator2, OutputIterator, Predicate, Size>;
-
-  const Size n = ::cuda::std::distance(first, last);
-
-  if (n != 0)
+  using traversal = thrust::detail::minimum_type<typename iterator_traversal<InputIterator1>::type,
+                                                 typename iterator_traversal<InputIterator2>::type,
+                                                 typename iterator_traversal<OutputIterator>::type>;
+  if constexpr (::cuda::std::is_convertible_v<traversal, random_access_traversal_tag>)
   {
-    Body body(first, stencil, result, pred);
-    ::tbb::parallel_scan(::tbb::blocked_range<Size>(0, n), body);
-    ::cuda::std::advance(result, body.sum);
-  }
+    using Size = thrust::detail::it_difference_t<InputIterator1>;
+    using Body = typename copy_if_detail::body<InputIterator1, InputIterator2, OutputIterator, Predicate, Size>;
 
-  return result;
+    const Size n = ::cuda::std::distance(first, last);
+
+    if (n != 0)
+    {
+      Body body(first, stencil, result, pred);
+      ::tbb::parallel_scan(::tbb::blocked_range<Size>(0, n), body);
+      ::cuda::std::advance(result, body.sum);
+    }
+
+    return result;
+  }
+  else
+  {
+    return system::detail::sequential::copy_if(exec, first, last, stencil, result, pred);
+  }
 } // end copy_if()
 } // namespace system::tbb::detail
 THRUST_NAMESPACE_END
