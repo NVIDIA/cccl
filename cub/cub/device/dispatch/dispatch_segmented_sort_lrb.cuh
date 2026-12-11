@@ -359,10 +359,9 @@ _CCCL_HOST_API cudaError_t dispatch(
   bool is_overwrite_okay,
   partition_result& result,
   cudaStream_t stream                    = 0,
-  KernelLauncherFactory launcher_factory = {},
-  int max_segments_per_invocation        = (::cuda::std::numeric_limits<int>::max)())
+  KernelLauncherFactory launcher_factory = {})
 {
-  if (num_segments < 0 || num_items < 0 || max_segments_per_invocation <= 0)
+  if (num_segments < 0 || num_items < 0)
   {
     return cudaErrorInvalidValue;
   }
@@ -385,9 +384,11 @@ _CCCL_HOST_API cudaError_t dispatch(
       using policy_getter_t _CCCL_NODEBUG = decltype(policy_getter);
       using kernels_t _CCCL_NODEBUG       = group_merge_sort_kernels_t<Key, PolicySelector>;
       using capacities_t _CCCL_NODEBUG    = typename kernels_t::template capacities_t<policy_getter_t>;
-      const auto window_size              = [&](segmented_sort::global_segment_offset_t remaining) {
-        return static_cast<unsigned>(
-          (::cuda::std::min) (remaining, segmented_sort::global_segment_offset_t{max_segments_per_invocation}));
+      // One invocation handles at most INT_MAX segments, like the other segmented dispatches.
+      constexpr auto max_num_segments_per_invocation =
+        static_cast<segmented_sort::global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
+      const auto window_size = [&](segmented_sort::global_segment_offset_t remaining) {
+        return static_cast<unsigned>((::cuda::std::min) (remaining, max_num_segments_per_invocation));
       };
       const auto partition =
         [&](void* storage, size_t& bytes, BeginIterator current_begins, EndIterator current_ends, unsigned count) {

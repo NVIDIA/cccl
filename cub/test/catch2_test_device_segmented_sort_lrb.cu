@@ -13,6 +13,7 @@
 #include <thrust/memory.h>
 
 #include <cuda/__cccl_config>
+#include <cuda/iterator>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
@@ -27,6 +28,7 @@
 #include <vector>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
@@ -399,11 +401,42 @@ CUB_TEST("LRB partition storage is capped at one window", "[segmented][sort][dev
   REQUIRE(empty_bytes < sizeof(unsigned) * static_cast<size_t>(int_max));
 }
 
-CUB_TEST("LRB reuses partition storage across segment windows",
-         "[segmented][sort][device]",
-         CUB_SMALL,
+// Maps a segment index to its begin offset. All segments are empty except a cluster of four around each window
+// boundary: a short and a long segment before the boundary, and a short and a long segment after it. One more short
+// segment follows the last cluster. With num_segments == 3 * window + 2, that segment lies right behind the input.
+struct window_boundary_offset_op
+{
+  std::int64_t window;
+  std::int64_t short_length;
+  std::int64_t long_length;
+
+  static constexpr std::int64_t num_boundaries = 3;
+
+  _CCCL_HOST_DEVICE_API constexpr std::int64_t operator()(std::int64_t segment) const
+  {
+    const std::int64_t quotient = (segment + 2) / window;
+    const std::int64_t cluster  = quotient < num_boundaries ? quotient : std::int64_t{num_boundaries};
+    if (cluster == 0)
+    {
+      return 0;
+    }
+    const std::int64_t pair_length = short_length + long_length;
+    const std::int64_t last        = cluster == num_boundaries ? 5 : 4;
+    const std::int64_t position    = segment - (cluster * window - 2);
+    const std::int64_t local       = position < last ? position : last;
+    return (cluster - 1) * 2 * pair_length + (local / 2) * pair_length + (local % 2) * short_length;
+  }
+};
+
+// The dispatch sorts at most INT_MAX segments per invocation. This input needs four invocations, and the last one
+// starts above UINT_MAX and is partial. Each window boundary has a GroupMerge segment and a radix segment on both
+// sides.
+CUB_TEST("LRB sorts across segment windows and reuses partition storage",
+         "[segmented][sort][device][skip-cs-memcheck][skip-cs-racecheck][skip-cs-initcheck]",
+         CUB_LARGE,
          c2h::type_list<std::uint16_t, std::uint32_t>,
          c2h::enum_type_list<cub::SortOrder, cub::SortOrder::Ascending, cub::SortOrder::Descending>)
+try
 {
   using key_t      = c2h::get<0, TestType>;
   using order_t    = c2h::get<1, TestType>;
@@ -415,68 +448,59 @@ CUB_TEST("LRB reuses partition storage across segment windows",
     SKIP("LRB requires a compiled SM90-or-newer target.");
   }
 
-  constexpr int window_size = 4;
-  // Two mixed windows, an empty window, and a partial window with both sort paths.
-  const std::vector<int> lengths{0, 16001, 2, 0, 3, 0, 16000, 1, 0, 0, 0, 0, 5, 16004};
-  c2h::host_vector<int> begins;
-  c2h::host_vector<int> ends;
-  c2h::host_vector<key_t> input;
-  for (const auto length : lengths)
+  constexpr std::int64_t window = std::numeric_limits<int>::max();
+  constexpr window_boundary_offset_op offset_op{window, 9, 1 << 17};
+  constexpr std::int64_t num_segments = window_boundary_offset_op::num_boundaries * window + 2;
+  // The segment right behind num_segments has keys too. It must stay unsorted.
+  constexpr std::int64_t num_sorted_items = offset_op(num_segments);
+  constexpr std::int64_t num_items        = offset_op(num_segments + 1);
+  REQUIRE(num_segments - 2 > std::int64_t{std::numeric_limits<unsigned>::max()});
+  REQUIRE(num_items > num_sorted_items);
+
+  c2h::host_vector<key_t> input(static_cast<size_t>(num_items));
+  for (size_t i = 0; i < input.size(); ++i)
   {
-    input.push_back(17); // Gap between segments.
-    begins.push_back(static_cast<int>(input.size()));
-    for (int i = 0; i < length; ++i)
-    {
-      // Full-width keys make every radix pass change the order, so a wrong final buffer is visible.
-      input.push_back(static_cast<key_t>(static_cast<std::uint32_t>(i) * 2654435761u));
-    }
-    ends.push_back(static_cast<int>(input.size()));
+    // Full-width keys make every radix pass change the order, so a wrong final buffer is visible.
+    input[i] = static_cast<key_t>(static_cast<std::uint32_t>(i) * 2654435761u);
   }
   auto expected = input;
-  for (size_t i = 0; i < lengths.size(); ++i)
+  for (std::int64_t boundary = window; boundary < num_segments; boundary += window)
   {
-    std::sort(expected.begin() + begins[i], expected.begin() + ends[i], compare_op{});
+    for (std::int64_t segment = boundary - 2; segment < boundary + 2; ++segment)
+    {
+      std::sort(expected.begin() + offset_op(segment), expected.begin() + offset_op(segment + 1), compare_op{});
+    }
   }
 
   const bool overwrite              = GENERATE(false, true);
   const int initial_selector        = GENERATE(0, 1);
-  c2h::device_vector<int> d_begins  = begins;
-  c2h::device_vector<int> d_ends    = ends;
   c2h::device_vector<key_t> d_input = input;
-  c2h::device_vector<key_t> d_alternate(input.size(), key_t{17});
-  auto* in        = thrust::raw_pointer_cast(d_input.data());
-  auto* alternate = thrust::raw_pointer_cast(d_alternate.data());
+  // Both buffers start with the input, so the segment behind num_segments has its input order in either of them.
+  c2h::device_vector<key_t> d_alternate = input;
+  auto* in                              = thrust::raw_pointer_cast(d_input.data());
+  auto* alternate                       = thrust::raw_pointer_cast(d_alternate.data());
   cub::DoubleBuffer<key_t> keys(initial_selector ? alternate : in, initial_selector ? in : alternate);
-  keys.selector = initial_selector;
+  keys.selector     = initial_selector;
+  const auto begins = cuda::transform_iterator(cuda::counting_iterator(std::int64_t{0}), offset_op);
   capacity::partition_result result;
   size_t bytes            = 0;
   const auto stream_owner = c2h::make_current_device_stream();
   const auto run          = [&](void* storage) {
     return capacity::dispatch<order_t::value>(
-      storage,
-      bytes,
-      thrust::raw_pointer_cast(d_begins.data()),
-      thrust::raw_pointer_cast(d_ends.data()),
-      static_cast<std::int64_t>(lengths.size()),
-      static_cast<std::int64_t>(input.size()),
-      keys,
-      overwrite,
-      result,
-      stream_owner.get(),
-      cub::detail::TripleChevronFactory{},
-      window_size);
+      storage, bytes, begins, begins + 1, num_segments, num_items, keys, overwrite, result, stream_owner.get());
   };
   REQUIRE(run(nullptr) == cudaSuccess);
   REQUIRE(keys.selector == initial_selector);
   c2h::device_vector<unsigned char> storage(bytes);
   REQUIRE(run(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
   REQUIRE(cudaStreamSynchronize(stream_owner.get()) == cudaSuccess);
+  // The comparison includes the segment behind num_segments, which keeps its input order.
   const auto& output = keys.Current() == in ? d_input : d_alternate;
-  REQUIRE(c2h::host_vector<key_t>(output) == expected);
+  REQUIRE((c2h::host_vector<key_t>(output) == expected));
   if (!overwrite)
   {
     REQUIRE(keys.Current() == alternate);
-    REQUIRE(c2h::host_vector<key_t>(d_input) == input);
+    REQUIRE((c2h::host_vector<key_t>(d_input) == input));
   }
 
   // The final window has one bounded segment followed by one overflow segment.
@@ -484,6 +508,10 @@ CUB_TEST("LRB reuses partition storage across segment windows",
   REQUIRE(cudaMemcpy(ids, result.segment_ids, sizeof(ids), cudaMemcpyDeviceToHost) == cudaSuccess);
   REQUIRE(ids[0] == 0);
   REQUIRE(ids[1] == 1);
+}
+catch (...)
+{
+  c2h::skip_if_allocation_failure();
 }
 
 // Check supported floating-point comparisons without imposing radix-sort signed-zero ordering.
