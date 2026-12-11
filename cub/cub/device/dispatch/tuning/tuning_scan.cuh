@@ -155,9 +155,7 @@ struct ScanLookbackPolicy
 enum class __smem_access
 {
   items, //!< Each thread loads its items one by one
-  //! Each thread loads 4 byte words and shifts its items into place. Only items of 1 and 2 bytes support this, others
-  //! use \c items.
-  words,
+  words, //!< Each thread loads 4 byte words and shifts its items into place. Only for items of 1 and 2 bytes
 };
 
 #if _CCCL_HOSTED()
@@ -201,7 +199,6 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
-  // Experimental, not part of the public API yet
   __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
 
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept

@@ -330,12 +330,16 @@ struct lookahead_scan_closure
 
   using scan_resources_t = ScanResources<PolicySelector, InputT, OutputT, AccumT>;
   using in_out_t         = typename scan_resources_t::in_out_t;
+
+  static constexpr bool load_4b_words_from_smem =
+    policy.__smem_load != __smem_access::items && warpspeed::can_access_smem_in_4b_words<InputT, elemPerThread>;
+
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   load_tile(const warpspeed::Squad& squad, AccumT (&regs)[elemPerThread], const InputT* smemTile) const
   {
-    if constexpr (policy.__smem_load == __smem_access::words && warpspeed::can_load_smem_words<InputT>)
+    if constexpr (load_4b_words_from_smem)
     {
-      warpspeed::squadLoadSmemWords(squad, regs, smemTile);
+      warpspeed::squadLoadSmemUnalignedWords(squad, regs, smemTile);
     }
     else
     {
