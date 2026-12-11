@@ -21,6 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__type_traits/is_nothrow_copy_constructible.h>
+
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
@@ -31,8 +33,13 @@ struct __return_constant
   _Tp __value_;
 
   _CCCL_EXEC_CHECK_DISABLE
+  _CCCL_API constexpr __return_constant(const _Tp& __value) noexcept(::cuda::std::is_nothrow_copy_constructible_v<_Tp>)
+      : __value_(__value)
+  {}
+
+  _CCCL_EXEC_CHECK_DISABLE
   template <class... _Args>
-  [[nodiscard]] _CCCL_API constexpr _Tp& operator()(const _Args&...) const noexcept
+  [[nodiscard]] _CCCL_API _CCCL_FORCEINLINE constexpr _Tp& operator()(const _Args&...) const noexcept
   {
     return __value_;
   }
