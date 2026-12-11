@@ -681,18 +681,31 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_seed(float __x) noexc
 // y is within an ulp of the root, which keeps the residual a - y^2 an exact single-limb
 // number; h only needs a few bits more than half of a limb. The host takes the correctly
 // rounded square root, the device a single-limb Newton step on its approximate reciprocal
-// square root. A zero a gives y = h = 0.
+// square root. For a zero the device kernel returns NaN, which __fpmp2_high_sqrt_scaled
+// replaces. The host keeps the zero out of its division, which would raise the divide-by-zero
+// exception there.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_sqrt_seed(const float __a, float* __h) noexcept
 {
   float __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const float __r = (__a == 0.0f) ? 0.0f : ::cuda::__fpmp_rsqrt_rn(__a);
-     const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
-     *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
-     __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);),
-    (__y = ::sqrtf(__a); *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;))
+    ({
+      const float __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
+      *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
+      __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);
+    }),
+    ({
+      __y  = ::sqrtf(__a);
+      *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;
+    }))
   return __y;
+}
+// Whether x, the high limb of the operand of a square root, is below the range of the high
+// kernels: under 2^-96 in magnitude, zero included. A NaN counts as well, and stays one.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(float __x) noexcept
+{
+  return !(::cuda::__fpmp_internal_fabs(__x) >= 0x1p-96f);
 }
 // Fast single-precision base-2 exp / log mapped to the FP32 SFU approximation units
 // (ex2.approx / lg2.approx) on device and to the libm single-precision routines on the
@@ -996,11 +1009,22 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_sqrt_seed(const double __a
   double __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const double __r = ::cuda::__fpmp_is_zero(__a) ? 0.0 : ::cuda::__fpmp_rsqrt_rn(__a);
-     *__h             = ::cuda::__fpmp_mul_rn(0.5, __r);
-     __y              = ::cuda::__fpmp_mul_rn(__a, __r);),
-    (__y = ::cuda::std::sqrt(__a); *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;))
+    ({
+      const double __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      *__h             = ::cuda::__fpmp_mul_rn(0.5, __r);
+      __y              = ::cuda::__fpmp_mul_rn(__a, __r);
+    }),
+    ({
+      __y  = ::cuda::std::sqrt(__a);
+      *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;
+    }))
   return __y;
+}
+// The same for binary64, under 2^-960 in magnitude, except that a NaN does not count. It tests
+// the exponent bits: see __fpmp_is_zero.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(double __x) noexcept
+{
+  return (static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__x) >> 32) & 0x7FFFFFFFu) < (63u << 20);
 }
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int32_t __fpmp_fp2int_rz(double __x) noexcept
 {

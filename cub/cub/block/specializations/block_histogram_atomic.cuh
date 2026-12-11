@@ -85,7 +85,7 @@ struct BlockHistogramAtomic
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      atomicAdd(atomic_histogram + items[i], 1);
+      ::atomicAdd(atomic_histogram + items[i], 1);
     }
   }
 };

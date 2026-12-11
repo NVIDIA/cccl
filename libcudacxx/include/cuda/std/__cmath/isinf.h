@@ -163,7 +163,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
     // this is a workaround for nvbug 4362808
     return !__hisnan(__x) && __hisnan(__x - __x);
 #    else // ^^^ C++20 and nvcc below 12.3 ^^^ / vvv C++17 or nvcc 12.3+ vvv
-    return __hisinf(__x) != 0;
+    return __hisinf(__x) != 0; // NOLINT(cccl-avoid-adl)
 #    endif // ^^^ C++17 or nvcc 12.3+ ^^^
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
@@ -183,7 +183,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
     // this is a workaround for nvbug 4362808
     return !__hisnan(__x) && __hisnan(__x - __x);
 #    else // ^^^ C++20 and nvcc below 12.3 ^^^ / vvv C++17 or nvcc 12.3+ vvv
-    return __hisinf(__x) != 0;
+    return __hisinf(__x) != 0; // NOLINT(cccl-avoid-adl)
 #    endif // ^^^ C++17 or nvcc 12.3+ ^^^
   }
 #  endif // _LIBCUDACXX_HAS_NVBF16()

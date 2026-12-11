@@ -24,6 +24,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__type_traits/is_same.h>
+
 #include <cuda/std/__cccl/prologue.h>
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -43,14 +45,14 @@ template <>
 struct __cccl_select<true>
 {
   template <class _Tp>
-  using type = _Tp;
+  using __type _CCCL_NODEBUG = _Tp;
 };
 
 template <bool _Bp, class _Tp = void>
-using __cccl_enable_if_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template type<_Tp>;
+using __cccl_enable_if_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template __type<_Tp>;
 
 template <class _Tp, bool _Bp>
-using __cccl_requires_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template type<_Tp>;
+using __cccl_requires_t _CCCL_NODEBUG = typename __cccl_select<_Bp>::template __type<_Tp>;
 
 #if _CCCL_HAS_CONCEPTS() || defined(_CCCL_DOXYGEN_INVOKED)
 #  define _CCCL_TEMPLATE(...)                template <__VA_ARGS__>
@@ -81,7 +83,7 @@ _CCCL_API constexpr bool __cccl_is_true()
 
 #if _CCCL_COMPILER(MSVC)
 template <bool _Bp>
-_CCCL_API inline __cccl_enable_if_t<_Bp> __cccl_requires()
+_CCCL_API __cccl_enable_if_t<_Bp> __cccl_requires()
 {}
 #else // ^^^ _CCCL_COMPILER(MSVC) ^^^ / vvv !_CCCL_COMPILER(MSVC) vvv
 template <bool _Bp, __cccl_enable_if_t<_Bp, int> = 0>
@@ -92,7 +94,7 @@ template <class _Tp, class... _Args>
 extern _Tp __cccl_make_dependent;
 
 template <class _Impl, class... _Args>
-using __cccl_requires_expr_impl _CCCL_NODEBUG = decltype(__cccl_make_dependent<_Impl, _Args...>);
+using __cccl_requires_expr_impl _CCCL_NODEBUG = decltype(::__cccl_make_dependent<_Impl, _Args...>);
 
 template <typename _Tp>
 _CCCL_API constexpr void __cccl_unused(_Tp&&) noexcept
@@ -294,7 +296,8 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
 
 // "_CCCL_FRAGMENT(Foo, Args...)" expands to
 // "(1 == sizeof(Foo_CCCL_CONCEPT_FRAGMENT_(static_cast<::__cccl_tag<Args...>*>(nullptr), nullptr)))"
-#  define _CCCL_FRAGMENT(_NAME, ...) \
+#  define _CCCL_FRAGMENT(_NAME, ...)     \
+    /* NOLINTNEXTLINE(cccl-avoid-adl) */ \
     (1 == sizeof(_NAME##_CCCL_CONCEPT_FRAGMENT_(static_cast<::__cccl_tag<__VA_ARGS__>*>(nullptr), nullptr)))
 
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
@@ -322,6 +325,7 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
     ::__cccl_requires_expr_impl<                                                                                     \
       struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID) _CCCL_REQUIRES_EXPR_TPARAM_REFS                         \
         _TY>::__cccl_is_satisfied(static_cast<::__cccl_tag<void _CCCL_REQUIRES_EXPR_TPARAM_REFS _TY>*>(nullptr), 0); \
+    _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)                                                                                \
     struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)                                                           \
     {                                                                                                                \
       using __cccl_self_t _CCCL_NODEBUG = _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                           \
@@ -371,8 +375,21 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
 #    define _CCCL_REQUIRES_EXPR_ID_IMPL_CASE__CCCL_SWITCH_VARIADIC(_TY) \
       _CCCL_PP_CAT(_CCCL_REQUIRES_EXPR_EAT_VARIADIC_, _TY)
 
+// Rejects an identifier that an enclosing namespace already uses. The helper struct is named before it is declared, so
+// the concept would silently test the requirements of the helper struct of the enclosing namespace
+#    define _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)                                                                       \
+      using _CCCL_PP_CAT(__cccl_requires_expr_named_, _ID)                                                          \
+        _CCCL_NODEBUG = struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                     \
+      struct _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID);                                                       \
+      static_assert(::cuda::std::is_same_v<_CCCL_PP_CAT(__cccl_requires_expr_named_, _ID),                          \
+                                           _CCCL_PP_CAT(__cccl_requires_expr_detail_, _ID)>,                        \
+                    "NVRTC names the helper struct of a _CCCL_REQUIRES_EXPR after the template parameters and the " \
+                    "line, and an enclosing namespace has a helper struct of this name. Rename a template "         \
+                    "parameter of this concept");
+
 #  else // ^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^^/ vvv !_CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_REQUIRES_EXPR_ID(...) _CCCL_COUNTER()
+#    define _CCCL_REQUIRES_EXPR_CHECK_ID(_ID)
 #  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  define _CCCL_REQUIRES_EXPR_EAT_VARIADIC_variadic

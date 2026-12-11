@@ -239,7 +239,8 @@ struct Transforms
         NV_IF_ELSE_TARGET(
           NV_PROVIDES_SM_53,
           (result.reciprocal =
-             __hdiv(__float2half(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
+             // NOLINTNEXTLINE(cccl-avoid-adl)
+           __hdiv(__float2half(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
           (result.reciprocal = __float2half(
              float_arg{static_cast<float>(num_levels - 1) / (__half2float(max_level) - __half2float(min_level))});))
         return result;
@@ -257,8 +258,10 @@ struct Transforms
           NV_PROVIDES_SM_80,
           (result.reciprocal =
              __hdiv(__float2bfloat16(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
+          // NOLINTBEGIN(cccl-avoid-adl)
           (result.reciprocal = __float2bfloat16(float_arg{
              static_cast<float>(num_levels - 1) / (__bfloat162float(max_level) - __bfloat162float(min_level))});))
+        // NOLINTEND(cccl-avoid-adl)
         return result;
       }
       else
@@ -277,7 +280,7 @@ struct Transforms
       { // NOLINT(bugprone-branch-clone)
         NV_IF_ELSE_TARGET(
           NV_PROVIDES_SM_53,
-          (return __hge(sample, min_level) && __hlt(sample, max_level);),
+          (return __hge(sample, min_level) && __hlt(sample, max_level);), // NOLINT(cccl-avoid-adl)
           (return __half2float(sample) >= __half2float(min_level) && __half2float(sample) < __half2float(max_level);));
       }
       else
@@ -285,10 +288,13 @@ struct Transforms
 #if _CCCL_HAS_NVBF16()
         if constexpr (::cuda::std::is_same_v<T, ::__nv_bfloat16>)
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                          (return __hge(sample, min_level) && __hlt(sample, max_level);),
-                          (return __bfloat162float(sample) >= __bfloat162float(min_level)
-                                 && __bfloat162float(sample) < __bfloat162float(max_level);));
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_80,
+          (return __hge(sample, min_level) && __hlt(sample, max_level);),
+          // NOLINTBEGIN(cccl-avoid-adl)
+          (return __bfloat162float(sample) >= __bfloat162float(min_level)
+                 && __bfloat162float(sample) < __bfloat162float(max_level);));
+        // NOLINTEND(cccl-avoid-adl)
       }
       else
 #endif // _CCCL_HAS_NVBF16()
@@ -312,7 +318,7 @@ struct Transforms
       {
         NV_IF_ELSE_TARGET(
           NV_PROVIDES_SM_53,
-          (return static_cast<int>(__hmul(__hsub(sample, min_level), scale.reciprocal));),
+          (return static_cast<int>(__hmul(__hsub(sample, min_level), scale.reciprocal));), // NOLINT(cccl-avoid-adl)
           (return static_cast<int>((__half2float(sample) - __half2float(min_level)) * __half2float(scale.reciprocal));));
       }
 #endif // _CCCL_HAS_NVFP16()
@@ -321,6 +327,7 @@ struct Transforms
       {
         // Compute in float on all architectures: bfloat16 cannot represent all bin indices beyond 256.
         return static_cast<int>(
+          // NOLINTNEXTLINE(cccl-avoid-adl)
           (__bfloat162float(sample) - __bfloat162float(min_level)) * __bfloat162float(scale.reciprocal));
       }
 #endif // _CCCL_HAS_NVBF16()
