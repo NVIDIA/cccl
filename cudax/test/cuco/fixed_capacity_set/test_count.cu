@@ -150,8 +150,7 @@ C2H_TEST("open addressing ref counts stored duplicates", "[container][ref]", cg_
   REQUIRE(context.all_equal(result.data(), 1, 1));
 }
 
-C2H_TEST(
-  "fixed_capacity_set count with heterogeneous keys", "[container][heterogeneous]", cg_sizes, probing_kinds)
+C2H_TEST("fixed_capacity_set count with heterogeneous keys", "[container][heterogeneous]", cg_sizes, probing_kinds)
 {
   [[maybe_unused]] constexpr int cg_size      = c2h::get<0, TestType>::value;
   [[maybe_unused]] constexpr int probing_kind = c2h::get<1, TestType>::value;
