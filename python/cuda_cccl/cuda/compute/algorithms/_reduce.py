@@ -390,8 +390,6 @@ def reduce_into(
         d_in=d_in,
         d_out=d_out,
         num_items=num_items,
-        op=op,
-        h_init=h_init,
         stream=stream,
     )
     tmp_storage = TempStorageBuffer(tmp_storage_bytes, stream)

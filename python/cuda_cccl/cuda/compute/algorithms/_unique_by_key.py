@@ -257,7 +257,6 @@ def unique_by_key(
         d_out_keys=d_out_keys,
         d_out_items=d_out_items,
         d_out_num_selected=d_out_num_selected,
-        op=op,
         num_items=num_items,
         stream=stream,
     )

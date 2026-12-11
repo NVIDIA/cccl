@@ -329,7 +329,6 @@ def lower_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )
 
@@ -371,6 +370,5 @@ def upper_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )

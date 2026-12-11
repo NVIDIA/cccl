@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Callable
 
 import numpy as np
@@ -26,6 +27,23 @@ from .._utils.protocols import (
 from .._utils.temp_storage_buffer import TempStorageBuffer
 from ..op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ..typing import DeviceArrayLike, GpuStruct, IteratorT, Operator
+
+try:
+    from .._build_info import USING_V2  # type: ignore[import-not-found]
+except ImportError:
+    USING_V2 = False
+
+
+def _normalize_max_segment_size(max_segment_size: int | None) -> int:
+    if max_segment_size is None:
+        return 0  # CCCL.c treats 0 as "not specified"
+    if USING_V2 and max_segment_size > 0:
+        warnings.warn(
+            "max_segment_size is not used by the v2 backend and will be ignored",
+            stacklevel=3,
+        )
+        return 0
+    return max_segment_size
 
 
 class _SegmentedReduce(Serializable):
@@ -152,21 +170,7 @@ class _SegmentedReduce(Serializable):
                 "Segmented sort does not currently support more than 2^31-1 segments."
             )
 
-        if max_segment_size is None:
-            max_segment_size = 0  # CCCL.c treats 0 as "not specified"
-
-        if max_segment_size > 0:
-            try:
-                from .._build_info import USING_V2  # type: ignore[import-not-found]
-            except ImportError:
-                USING_V2 = False
-            if USING_V2:
-                import warnings
-
-                warnings.warn(
-                    "max_segment_size is not used by the v2 backend and will be ignored",
-                    stacklevel=2,
-                )
+        max_segment_size = _normalize_max_segment_size(max_segment_size)
 
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
@@ -308,6 +312,8 @@ def segmented_reduce(
         op=op,
         h_init=h_init,
     )
+    # Handle the hint once before querying and then executing the same reducer.
+    max_segment_size = _normalize_max_segment_size(max_segment_size)
     tmp_storage_bytes = reducer(
         temp_storage=None,
         d_in=d_in,
@@ -315,8 +321,6 @@ def segmented_reduce(
         num_segments=num_segments,
         start_offsets_in=start_offsets_in,
         end_offsets_in=end_offsets_in,
-        op=op,
-        h_init=h_init,
         max_segment_size=max_segment_size,
         stream=stream,
     )

@@ -352,9 +352,7 @@ def unary_transform(
     """
     op_adapter = make_op_adapter(op)
     transformer = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter)
-    transformer(
-        d_in=d_in, d_out=d_out, op=op_adapter, num_items=num_items, stream=stream
-    )
+    transformer(d_in=d_in, d_out=d_out, num_items=num_items, stream=stream)
 
 
 def binary_transform(
@@ -405,7 +403,6 @@ def binary_transform(
         d_in1=d_in1,
         d_in2=d_in2,
         d_out=d_out,
-        op=op_adapter,
         num_items=num_items,
         stream=stream,
     )

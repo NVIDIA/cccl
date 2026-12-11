@@ -269,7 +269,6 @@ def merge_sort(
         d_out_keys=d_out_keys,
         d_out_values=d_out_values,
         num_items=num_items,
-        op=op,
         stream=stream,
     )
     tmp_storage = TempStorageBuffer(tmp_storage_bytes, stream)

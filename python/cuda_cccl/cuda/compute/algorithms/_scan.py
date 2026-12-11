@@ -375,8 +375,6 @@ def exclusive_scan(
         temp_storage=None,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )
@@ -478,8 +476,6 @@ def inclusive_scan(
         temp_storage=None,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )
