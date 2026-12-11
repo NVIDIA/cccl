@@ -355,14 +355,11 @@ tuned_vectorized_policy(::cuda::compute_capability cc, int store_size, bool fill
   if (filling)
   {
     // manually tuned fill on RTX 5090
-    if (cc >= ::cuda::compute_capability{12, 0})
+    if (cc >= ::cuda::compute_capability{12, 0} && store_size == 8)
     {
-      if (store_size == 8)
-      {
-        return TransformVectorizedPolicy{256, 8, 4};
-      }
-      // otherwise, the tunings for B200 are good
+      return TransformVectorizedPolicy{256, 8, 4};
     }
+    // otherwise, the tunings for B200 are good
 
     // manually tuned fill on B200, same as H200
     if (cc >= ::cuda::compute_capability{9, 0})
@@ -423,16 +420,14 @@ struct policy_selector
     }
 
     // Rubin
-    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0}
+        && common_value_type_size == 1) // I8
     {
-      if (common_value_type_size == 1) // I8
-      {
-        // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
-        auto async           = TransformAsyncCopyPolicy{128};
-        async.unroll_factor  = 4;
-        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
-        return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
-      }
+      // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
+      auto async           = TransformAsyncCopyPolicy{128};
+      async.unroll_factor  = 4;
+      async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+      return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
     }
 
     // B200 + B300

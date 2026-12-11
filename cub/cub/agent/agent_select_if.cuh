@@ -944,13 +944,10 @@ struct AgentSelectIf
     OffsetT num_tile_selections;
     BlockScanT(temp_storage.scan_storage.scan).ExclusiveSum(selection_flags, selection_indices, num_tile_selections);
 
-    if (threadIdx.x == 0)
+    // Update tile status if this is not the last tile
+    if (threadIdx.x == 0 && !IsLastTile)
     {
-      // Update tile status if this is not the last tile
-      if (!IsLastTile)
-      {
-        tile_state_wrapper.SetInclusive(0, num_tile_selections);
-      }
+      tile_state_wrapper.SetInclusive(0, num_tile_selections);
     }
 
     // Discount any out-of-bounds selections

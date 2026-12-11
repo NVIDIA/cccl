@@ -471,6 +471,7 @@ private:
     -> RleNonTrivialRunsLookbackPolicy
   {
     // tunings from cub/benchmarks/bench/run_length_encode/non_trivial_runs.cu; raw measured values
+    // NOLINTNEXTLINE(readability-redundant-nested-if)
     if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
     {
       if (length_is_primitive && length_size == 4
@@ -518,7 +519,7 @@ private:
       // no tuning found, fall through to the SM100 tunings
     }
 
-    if (cc >= ::cuda::compute_capability{10, 0})
+    if (cc >= ::cuda::compute_capability{10, 0}) // NOLINT(readability-redundant-nested-if)
     {
       if (length_is_primitive && key_is_primitive && length_size == 4)
       {
