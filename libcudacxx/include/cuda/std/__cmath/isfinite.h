@@ -40,10 +40,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_ISFINITE(...) __builtin_isfinite(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isfinite)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISFINITE
-#endif // _CCCL_TILE_COMPILATION()
-
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isfinite_impl(_Tp __x) noexcept
 {
@@ -64,6 +60,13 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool isfinite(float __x) noexcept
 {
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isfinite' from tile code
+    {
+      return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<float>) != __fp_exp_mask_of_v<float>;
+    }
+  }
 #ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
 #else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
@@ -104,6 +107,10 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isfinite_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isfinite(float)
+    {
+      return ::cuda::std::__isfinite_storage(__x);
+    }
   }
 #ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
