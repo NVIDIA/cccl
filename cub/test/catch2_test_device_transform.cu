@@ -1269,3 +1269,103 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing mo
   }
   REQUIRE(expected == result);
 }
+
+#if TEST_LAUNCH == 0
+// force the vectorized kernel
+struct force_vectorized_policy
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    policy.algorithm = cub::TransformAlgorithm::vectorized;
+    return policy;
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform vectorized kernel with transform_iterator inputs", "[device][transform]", CUB_SMALL)
+{
+  using thrust::placeholders::_1;
+
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  const int offset_a  = GENERATE(0, 1, 3); // misalign the inputs
+  const int offset_b  = GENERATE(0, 2);
+
+  c2h::device_vector<std::int8_t> a(num_items + offset_a, thrust::no_init);
+  c2h::device_vector<std::int16_t> b(num_items + offset_b, thrust::no_init);
+  c2h::gen(C2H_SEED(1), a);
+  c2h::gen(C2H_SEED(1), b);
+
+  c2h::host_vector<std::int8_t> a_h  = a;
+  c2h::host_vector<std::int16_t> b_h = b;
+  c2h::host_vector<int> expected_result(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected_result[i] = (a_h[i + offset_a] + 1000) + (b_h[i + offset_b] * 3);
+  }
+
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  auto env = cuda::execution::tune(force_vectorized_policy{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceTransform::Transform(
+      // nvcc from CUDA 12.0 with MSVC fails to deduce the template arguments of cuda::transform_iterator here
+      cuda::std::make_tuple(cuda::make_transform_iterator(thrust::raw_pointer_cast(a.data()) + offset_a, _1 + 1000),
+                            cuda::make_transform_iterator(thrust::raw_pointer_cast(b.data()) + offset_b, _1 * 3)),
+      result.begin(),
+      num_items,
+      cuda::std::plus<int>{},
+      env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(expected_result == result);
+}
+#endif // TEST_LAUNCH == 0
+
+#if TEST_LAUNCH == 0
+// force the prefetch kernel
+struct force_prefetch_policy
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    policy.algorithm = cub::TransformAlgorithm::prefetch;
+    return policy;
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform prefetch kernel with transform_iterator inputs", "[device][transform]", CUB_SMALL)
+{
+  using thrust::placeholders::_1;
+
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  const int offset_a  = GENERATE(0, 1, 3); // misalign the inputs
+  const int offset_b  = GENERATE(0, 2);
+
+  c2h::device_vector<std::int8_t> a(num_items + offset_a, thrust::no_init);
+  c2h::device_vector<std::int16_t> b(num_items + offset_b, thrust::no_init);
+  c2h::gen(C2H_SEED(1), a);
+  c2h::gen(C2H_SEED(1), b);
+
+  c2h::host_vector<std::int8_t> a_h  = a;
+  c2h::host_vector<std::int16_t> b_h = b;
+  c2h::host_vector<int> expected_result(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected_result[i] = (a_h[i + offset_a] + 1000) + (b_h[i + offset_b] * 3);
+  }
+
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  auto env = cuda::execution::tune(force_prefetch_policy{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceTransform::Transform(
+      // nvcc from CUDA 12.0 with MSVC fails to deduce the template arguments of cuda::transform_iterator here
+      cuda::std::make_tuple(cuda::make_transform_iterator(thrust::raw_pointer_cast(a.data()) + offset_a, _1 + 1000),
+                            cuda::make_transform_iterator(thrust::raw_pointer_cast(b.data()) + offset_b, _1 * 3)),
+      result.begin(),
+      num_items,
+      cuda::std::plus<int>{},
+      env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(expected_result == result);
+}
+#endif // TEST_LAUNCH == 0
