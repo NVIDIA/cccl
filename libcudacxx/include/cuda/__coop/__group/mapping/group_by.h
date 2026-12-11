@@ -97,8 +97,10 @@ __group_by_partition(::cuda::std::uint32_t __unit_count, const _PrevMappingResul
   using ::cuda::std::dynamic_extent;
   using ::cuda::std::uint32_t;
 
+  // NOLINTNEXTLINE(cccl-avoid-adl)
   constexpr bool __divisible = __group_by_is_always_divisible<_StaticUnitCount, _PrevMappingResult>();
   using _MappingResult       = __mapping_result<
+    // NOLINTNEXTLINE(cccl-avoid-adl)
     __uniform_static_unit_count<__group_by_static_group_count<_StaticUnitCount, _PrevMappingResult>(), _StaticUnitCount>,
     _Exhaustive || (_PrevMappingResult::is_always_exhaustive() && __divisible),
     _PrevMappingResult::is_always_contiguous()>;

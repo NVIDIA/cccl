@@ -230,7 +230,7 @@ public:
     }
     else
     {
-      return __count_query<boundary_level, _InLevel>::template __call<_Tp>(__hier);
+      return __count_query<boundary_level, _InLevel>::template __call<_Tp>(__hier); // NOLINT(cccl-avoid-adl)
     }
   }
 
@@ -266,7 +266,7 @@ public:
     }
     else
     {
-      return __rank_query<boundary_level, _InLevel>::template __call<_Tp>(__hier);
+      return __rank_query<boundary_level, _InLevel>::template __call<_Tp>(__hier); // NOLINT(cccl-avoid-adl)
     }
   }
 

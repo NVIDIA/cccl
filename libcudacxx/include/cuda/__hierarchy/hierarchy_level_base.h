@@ -183,7 +183,7 @@ struct hierarchy_level_base
 
   _CCCL_TEMPLATE(class _Group)
   _CCCL_REQUIRES(::cuda::__coop::group<_Group>)
-  _CCCL_DEVICE_NODISCARD static auto rank(const _Group& __group) noexcept
+  _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API static auto rank(const _Group& __group) noexcept
   {
     return rank_as<__default_1d_query_type<typename _Group::unit_level>>(__group);
   }

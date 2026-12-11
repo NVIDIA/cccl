@@ -374,7 +374,7 @@ template <class _Unit, class _Bound, bool _IsAlwaysContiguous>
   {
     if (_CCCL_IS_CONSTANT_P(__n) && __n == 1)
     {
-      return lane_mask::this_lane();
+      return lane_mask::this_lane(); // NOLINT(cccl-avoid-adl)
     }
 
     if constexpr (::cuda::std::is_same_v<_Bound, warp_level>)
@@ -391,6 +391,7 @@ template <class _Unit, class _Bound, bool _IsAlwaysContiguous>
         }
 
         const auto __less =
+          // NOLINTNEXTLINE(cccl-avoid-adl)
           static_cast<::cuda::std::uint32_t>(::cuda::std::popcount((__prev_lane_mask & lane_mask::all_less()).value()));
         const auto __first_rank   = __less - __rank;
         const auto __last_rank    = __first_rank + __n - 1;
@@ -413,9 +414,10 @@ template <class _Unit, class _Bound, bool _IsAlwaysContiguous>
       {
         const auto __previous = __prev_lane_mask.value();
         const auto __less =
+          // NOLINTNEXTLINE(cccl-avoid-adl)
           static_cast<::cuda::std::uint32_t>(::cuda::std::popcount((__prev_lane_mask & lane_mask::all_less()).value()));
         const auto __greater = static_cast<::cuda::std::uint32_t>(
-          ::cuda::std::popcount((__prev_lane_mask & lane_mask::all_greater()).value()));
+          ::cuda::std::popcount((__prev_lane_mask & lane_mask::all_greater()).value())); // NOLINT(cccl-avoid-adl)
 
         if (__less <= __rank && __greater < __n - __rank)
         {
@@ -433,7 +435,7 @@ template <class _Unit, class _Bound, bool _IsAlwaysContiguous>
   }
   else
   {
-    return lane_mask::all();
+    return lane_mask::all(); // NOLINT(cccl-avoid-adl)
   }
 }
 
