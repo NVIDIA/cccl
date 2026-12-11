@@ -13,7 +13,9 @@ add_test(
 # the way a user does: as a project of its own, with the compilers of this
 # build. The device archives are built where the CUDA compiler is nvcc. The test
 # of that project checks that the generated source of the library is up to
-# date; it runs where Python is recent enough for the generator.
+# date; it runs where Python is recent enough for the generator. The
+# configuration under test is passed on: a multi-config generator builds it and
+# finds the test of that project only when it is named.
 set(
   fp_lib_options
   "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
@@ -45,6 +47,8 @@ if (Python_VERSION VERSION_GREATER_EQUAL 3.10)
     fp_lib_test_command
     --test-command
     "${CMAKE_CTEST_COMMAND}"
+    -C
+    "$<CONFIG>"
     --output-on-failure
   )
 endif()
@@ -55,6 +59,7 @@ add_test(
     "${CMAKE_CTEST_COMMAND}"
       --build-and-test "${CCCL_SOURCE_DIR}/lib/fp" "${CMAKE_CURRENT_BINARY_DIR}/fp_lib"
       --build-generator "${CMAKE_GENERATOR}"
+      --build-config "$<CONFIG>"
       --build-options ${fp_lib_options}
       ${fp_lib_test_command}
   # gersemi: on

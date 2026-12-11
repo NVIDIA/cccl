@@ -186,7 +186,8 @@ endfunction()
 #   directory, so that directory cannot also compile them as CXX. The
 #   architecture and the kind of device code come from OPTIONS: objects that
 #   are linked with the device code that calls the entry points need
-#   relocatable device code, -rdc=true.
+#   relocatable device code, -rdc=true, and so does that code
+#   (CUDA_SEPARABLE_COMPILATION of its target).
 # OPTIONS is one command-line string, appended after every other flag of the
 #   target. It is passed on as written: a list would lose repeated entries.
 function(cccl_fp_add_custom_objects name)

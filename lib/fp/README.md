@@ -108,9 +108,14 @@ cccl_fp_add_custom_objects(my_objects COMPONENT fpmp OPTIONS "<compiler options>
 With `LANGUAGE CUDA` the source is compiled by nvcc, and the calling project
 enables the language first. The architecture and the kind of device code are the
 caller's as well. Objects that are linked with the device code that calls the
-entry points need relocatable device code:
+entry points need relocatable device code, and so does that code. In CMake the
+target that calls them sets `CUDA_SEPARABLE_COMPILATION` and takes the objects
+as sources, which puts them into its device link:
 
 ```cmake
 enable_language(CUDA)
 cccl_fp_add_custom_objects(my_device_objects COMPONENT fpmp LANGUAGE CUDA OPTIONS "-arch=sm_90 -rdc=true")
+# my_app has device code that calls the entry points
+target_sources(my_app PRIVATE $<TARGET_OBJECTS:my_device_objects>)
+set_target_properties(my_app PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
 ```
