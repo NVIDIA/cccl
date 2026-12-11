@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// The hash algorithms are host/device functions. They load through memcpy, which is not tile code.
+
 #include <cuda/functional>
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
@@ -32,7 +35,7 @@ struct alignas(8) test_storage
 TEST_GLOBAL_VARIABLE test_storage global_storage;
 
 template <cuda::hash_algorithm Algorithm>
-TEST_FUNC void test_alignment(test_storage& storage, unsigned seed)
+TEST_HOST_DEVICE_FUNC void test_alignment(test_storage& storage, unsigned seed)
 {
   alignas(8) cuda::std::byte reference[128];
   cuda::hash<cuda::std::byte, Algorithm> mutable_hasher{seed};
@@ -67,7 +70,7 @@ TEST_FUNC void test_alignment(test_storage& storage, unsigned seed)
   }
 }
 
-TEST_FUNC void test(test_storage& storage)
+TEST_HOST_DEVICE_FUNC void test(test_storage& storage)
 {
   for (cuda::std::size_t i = 0; i < sizeof(storage.bytes); ++i)
   {

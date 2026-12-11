@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
 // <cuda/simd>
 
 #include <cuda/simd>
@@ -34,7 +37,7 @@ inline constexpr bool has_sum_abs_diff_impl<cuda::std::void_t<sum_abs_diff_resul
 template <typename V, typename... Init>
 inline constexpr bool has_sum_abs_diff = has_sum_abs_diff_impl<void, V, Init...>;
 
-TEST_FUNC constexpr void test_participation()
+TEST_HOST_DEVICE_FUNC constexpr void test_participation()
 {
   static_assert(!has_sum_abs_diff<cuda::std::simd::vec<char, 4>>);
   static_assert(!has_sum_abs_diff<cuda::std::simd::vec<char16_t, 4>>);
@@ -48,7 +51,7 @@ TEST_FUNC constexpr void test_participation()
 }
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_size()
+TEST_HOST_DEVICE_FUNC constexpr void test_size()
 {
   using V        = cuda::std::simd::vec<T, N>;
   constexpr T lo = cuda::std::numeric_limits<T>::min();
@@ -89,7 +92,7 @@ TEST_FUNC constexpr void test_size()
 }
 
 template <typename T>
-TEST_FUNC constexpr void test_type()
+TEST_HOST_DEVICE_FUNC constexpr void test_type()
 {
   test_size<T, 1>();
   test_size<T, 3>();
@@ -98,7 +101,7 @@ TEST_FUNC constexpr void test_type()
 }
 
 template <typename T>
-TEST_FUNC constexpr void test_integer_limits()
+TEST_HOST_DEVICE_FUNC constexpr void test_integer_limits()
 {
   using V        = cuda::std::simd::vec<T, 2>;
   using U        = cuda::std::make_unsigned_t<decltype(+T{})>;
@@ -111,7 +114,7 @@ TEST_FUNC constexpr void test_integer_limits()
   assert(cuda::simd::sum_abs_diff(lhs, rhs) == difference + difference);
 }
 
-TEST_FUNC constexpr void test_accumulator()
+TEST_HOST_DEVICE_FUNC constexpr void test_accumulator()
 {
   using V = cuda::std::simd::vec<int, 2>;
   const V lhs{cuda::std::numeric_limits<int>::lowest()};
@@ -131,7 +134,7 @@ TEST_FUNC constexpr void test_accumulator()
   assert(cuda::simd::sum_abs_diff(lhs, rhs, uint8_t{7}) == 5);
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_participation();
   test_accumulator();

@@ -19,7 +19,6 @@
 
 __tile__ void test()
 {
-#if _CCCL_TILE_COMPILATION()
   using variant = cuda::std::variant<tile_only_type>;
   { // default construction
     variant default_constructed{};
@@ -116,7 +115,6 @@ __tile__ void test()
     assert(cuda::std::get<0>(lhs) == 42);
     assert(cuda::std::get<0>(rhs) == 1337);
   }
-#endif // _CCCL_TILE_COMPILATION()
 }
 
 __tile_global__ void test_kernel()

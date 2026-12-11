@@ -19,7 +19,6 @@
 
 __tile__ void test()
 {
-#if _CCCL_TILE_COMPILATION()
   using pair = cuda::std::pair<tile_only_type, tile_only_type>;
   { // default construction
     pair default_constructed{};
@@ -87,7 +86,6 @@ __tile__ void test()
     assert(rhs.first == 1337);
     assert(rhs.second == 42);
   }
-#endif // _CCCL_TILE_COMPILATION()
 }
 
 __tile_global__ void test_kernel()

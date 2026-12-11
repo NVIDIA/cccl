@@ -11,6 +11,7 @@
 
 // We cannot suppress execution checks in cuda::std::construct_at
 // UNSUPPORTED: clang-14 && !c++17
+// UNSUPPORTED: enable-tile && !c++17
 // UNSUPPORTED: force-tile && !c++17
 
 #include <cuda/std/cassert>
@@ -24,7 +25,6 @@
 
 __tile__ void test()
 {
-#if _CCCL_TILE_COMPILATION()
   using expected = cuda::std::expected<void, tile_only_type>;
   { // default construction
     expected default_constructed{};
@@ -162,7 +162,6 @@ __tile__ void test()
     assert(lhs.has_value());
     assert(rhs.error() == 1337);
   }
-#endif // _CCCL_TILE_COMPILATION()
 }
 
 __tile_global__ void test_kernel()
