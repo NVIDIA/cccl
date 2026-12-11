@@ -71,7 +71,6 @@ runs:
         echo "ENVARGS=${ENVARGS}" | tee -a "${GITHUB_ENV}"
 
         # SCCACHE config:
-        echo "SCCACHE_ASYNC_IO_PIPELINE=true" | tee -a "${GITHUB_ENV}"
         echo "SCCACHE_BUCKET=rapids-sccache-devs" | tee -a "${GITHUB_ENV}"
         echo "SCCACHE_REGION=us-east-2" | tee -a "${GITHUB_ENV}"
         echo "SCCACHE_IDLE_TIMEOUT=0" | tee -a "${GITHUB_ENV}"
@@ -294,7 +293,6 @@ runs:
           --env "RUNNER_TEMP=${{env.RUNNER_TEMP_HOST}}" \
           --env "RUST_LOG_STYLE=never" \
           --env "SCCACHE_SERVER_LOG=sccache=debug" \
-          --env "SCCACHE_ASYNC_IO_PIPELINE=${{env.SCCACHE_ASYNC_IO_PIPELINE}}" \
           --env "SCCACHE_BUCKET=${{env.SCCACHE_BUCKET}}" \
           --env "SCCACHE_IDLE_TIMEOUT=${{env.SCCACHE_IDLE_TIMEOUT}}" \
           --env "SCCACHE_REGION=${{env.SCCACHE_REGION}}" \
