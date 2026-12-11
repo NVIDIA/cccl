@@ -720,7 +720,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * fp64mp2 renormalizes every pair that is not normalized, and tests for it on the exponent
  * fields: in a normalized pair that of lo is 53 or more below that of hi, and it is exactly 53
  * below only for |lo| at half an ulp of hi. An FP64 comparison costs as much as an FP64
- * multiplication on a GPU with a reduced FP64 rate.
+ * multiplication on a GPU with a reduced FP64 rate, so fp64mp2 also orders the limbs by their
+ * bits with the sign shifted out.
+ *
+ * The renormalization adds the limbs with a fast two-sum, the larger limb first, whose
+ * intermediates are finite wherever the sum is. A two-sum that takes the limbs in either order
+ * recovers the first one as the sum minus the second, which for (max, -17.5 ulp(max)) is
+ * max + ulp(max)/2: it rounds to an infinity, and the low limb comes out NaN.
  *
  * The argument of exp, exp2 and exp10 takes the same step for another reason. They take the size
  * of the argument and the multiple of their reduction from x_hi + x_lo, but the reduction
@@ -739,13 +745,16 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
   {
     if constexpr (__fpmp2_is_fp32_v<_FpType>)
     {
+      const _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x.hi());
       const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
-      if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi()))
+      if (__abs_lo > _FpType(0x1p-20f) * __abs_hi)
       {
         if (__abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
         {
+          const bool __lo_larger = __abs_lo > __abs_hi;
           _FpType __s_lo;
-          const _FpType __s = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), &__s_lo);
+          const _FpType __s =
+            ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), &__s_lo);
           if (::cuda::__fpmp_internal_fabs(__s) <= (::cuda::std::numeric_limits<_FpType>::max)())
           {
             *__x_hi = __s;
@@ -768,8 +777,10 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
       const int __lo_exp       = static_cast<int>(__lo_bits >> 53);
       if (__lo_bits != 0 && __hi_exp - __lo_exp <= 53 && __hi_exp != 0x7FF && __lo_exp != 0x7FF)
       {
+        const bool __lo_larger = __lo_bits > __hi_bits;
         _FpType __s_lo;
-        const _FpType __s = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), &__s_lo);
+        const _FpType __s =
+          ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), &__s_lo);
         if (((::cuda::std::bit_cast<uint64_t>(__s) << 1) >> 53) != 0x7FF)
         {
           *__x_hi = __s;

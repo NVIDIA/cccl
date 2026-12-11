@@ -927,11 +927,13 @@ TEST_HOST_DEVICE_FUNC void test_llrint_ends()
   assert(llrint(T(-0x1.fffffep62f, -0x1p38f)) == llmin + p38);
 }
 
-// ---- low-accuracy arguments whose limbs sum to an infinity ---------------------------
+// ---- low-accuracy arguments at the top of the range ----------------------------------
 //
 // The functions that renormalize an argument of fpmp2_accuracy::low leave a pair of finite limbs
 // that sum to an infinity as it is: the low limb of the renormalized pair would be NaN. (max, half
 // an ulp of max) is such a pair, and it is normalized. The limbs of (max, 2^-18 max) overlap.
+// The limbs of (max, -17.5 ulp(max)) sum to max - 17.5 ulp(max), which rounds to max - 17 ulp(max),
+// but a two-sum that recovers max from that and -17.5 ulp(max) rounds it to an infinity.
 
 template <class T, class F>
 TEST_HOST_DEVICE_FUNC void test_low_limb_sum_overflows()
@@ -948,6 +950,21 @@ TEST_HOST_DEVICE_FUNC void test_low_limb_sum_overflows()
     assert(exp(x).lo() == 0 && exp2(x).lo() == 0 && exp10(x).lo() == 0 && expm1(x).lo() == 0);
     assert(is_zero(exp(-x)) && is_zero(exp2(-x)) && is_zero(exp10(-x)) && is_minus_one(expm1(-x)));
     assert(is_finite(log(x)) && is_finite(log2(x)) && is_finite(log10(x)) && is_finite(log1p(x)));
+  }
+  const F ulp        = 2 * half_ulp;
+  const T tie[]      = {T(maxn, F(-17.5) * ulp), T(F(-17.5) * ulp, maxn)};
+  const T tie_normal = T(maxn - F(17) * ulp, F(-0.5) * ulp);
+  for (int i = 0; i < 2; ++i)
+  {
+    const T x = tie[i];
+    assert(is_pos_inf(exp(x)) && is_pos_inf(exp2(x)) && is_pos_inf(exp10(x)) && is_pos_inf(expm1(x)));
+    assert(is_zero(exp(-x)) && is_zero(exp2(-x)) && is_zero(exp10(-x)) && is_minus_one(expm1(-x)));
+    assert(same_limbs(log(x), log(tie_normal)) && same_limbs(log2(x), log2(tie_normal)));
+    assert(same_limbs(log10(x), log10(tie_normal)) && same_limbs(log1p(x), log1p(tie_normal)));
+    if constexpr (sizeof(F) == 8)
+    {
+      assert(same_limbs(sin(x), sin(tie_normal)) && same_limbs(atan(-x), atan(-tie_normal)));
+    }
   }
 }
 
