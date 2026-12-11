@@ -239,7 +239,8 @@ template <class _TryFn, class _CatchFn>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_try_catch
 {
   template <class... _Ts>
-  using __call _CCCL_NODEBUG = __type_call<_If<__type_callable<_TryFn, _Ts...>::value, _TryFn, _CatchFn>, _Ts...>;
+  using __call _CCCL_NODEBUG =
+    __type_call<conditional_t<__type_callable<_TryFn, _Ts...>::value, _TryFn, _CatchFn>, _Ts...>;
 };
 
 //! \brief A pair of types
@@ -457,7 +458,7 @@ template <class _Ty>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_remove_fn
 {
   template <class _Uy>
-  using __call _CCCL_NODEBUG = _If<is_same_v<_Ty, _Uy>, __type_list<>, __type_list<_Uy>>;
+  using __call _CCCL_NODEBUG = conditional_t<is_same_v<_Ty, _Uy>, __type_list<>, __type_list<_Uy>>;
 };
 } // namespace __detail
 
