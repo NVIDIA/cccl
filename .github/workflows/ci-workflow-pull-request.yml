@@ -43,6 +43,7 @@ jobs:
       workflow: ${{ steps.build-workflow.outputs.workflow }}
       override: ${{ steps.build-workflow.outputs.override }}
       matrix_enabled: ${{ steps.export-flags.outputs.matrix_enabled }}
+      windows_arm64_gpu_requested: ${{ contains(fromJSON(steps.get-pr-info.outputs.pr-info).labels.*.name, 'test-win-arm64-gpu') }}
       bench_enabled: ${{ steps.build-bench-matrix.outputs.bench_enabled }}
       bench_matrix: ${{ steps.build-bench-matrix.outputs.bench_matrix }}
       compile_time_enabled: ${{ steps.build-compile-time-matrix.outputs.compile_time_enabled }}
@@ -280,7 +281,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/build-python-wheel-win-arm64.yml
     with:
-      gpu-runner: ${{ vars.WINDOWS_ARM64_GPU_RUNNER }}
+      # Apply the PR label before starting or rerunning copy-pr-bot CI.
+      gpu-runner: ${{ needs.build-workflow.outputs.windows_arm64_gpu_requested == 'true' && vars.WINDOWS_ARM64_GPU_RUNNER || '' }}
 
   verify-devcontainers:
     name: Verify Dev Containers

@@ -39,6 +39,22 @@ jobs:
     with:
       workflows: nightly
 
+  windows-arm64-python-wheels:
+    name: Windows ARM64 Python wheels
+    if: >-
+      ${{
+        vars.WINDOWS_ARM64_GPU_RUNNER != '' &&
+        !github.event.repository.fork &&
+        contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) &&
+        github.ref_type == 'branch' &&
+        github.ref_name == github.event.repository.default_branch
+      }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-python-wheel-win-arm64.yml
+    with:
+      gpu-runner: ${{ vars.WINDOWS_ARM64_GPU_RUNNER }}
+
   build-rapids:
     name: Build RAPIDS
     if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
@@ -113,6 +129,7 @@ jobs:
         github.ref_name == github.event.repository.default_branch &&
         (
           needs.matrix-build.result == 'failure' ||
+          needs.windows-arm64-python-wheels.result == 'failure' ||
           needs.build-rapids.result == 'failure' ||
           needs.build-matx.result == 'failure' ||
           needs.build-pytorch.result == 'failure' ||
@@ -122,6 +139,7 @@ jobs:
       }}
     needs:
       - matrix-build
+      - windows-arm64-python-wheels
       - build-rapids
       - build-matx
       - build-pytorch
