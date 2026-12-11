@@ -31,6 +31,7 @@
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_pointer.h>
@@ -42,6 +43,11 @@
 #include <nv/target>
 
 CUB_NAMESPACE_BEGIN
+
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its declaration
+#endif // ARM64 Clang
+
 namespace detail::histogram
 {
 template <typename LevelT, typename OffsetT, typename SampleT>
