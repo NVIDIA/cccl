@@ -59,13 +59,20 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCL_PP_EVAL2_(_Xp, _ARGS) _Xp _ARGS
 #define _CCCL_PP_EVAL2(_Xp, ...)    _CCCL_PP_EVAL2_(_Xp, (__VA_ARGS__))
 
-#define _CCCL_PP_CHECK(...)              _CCCL_PP_EXPAND(_CCCL_PP_CHECK_N(__VA_ARGS__, 0, ))
+#define _CCCL_PP_CHECK(...)              _CCCL_PP_CHECK_N(__VA_ARGS__, 0, )
 #define _CCCL_PP_CHECK_N(_Xp, _Num, ...) _Num
 #define _CCCL_PP_PROBE(_Xp)              _Xp, 1,
-#define _CCCL_PP_PROBE_N(_Xp, _Num)      _Xp, _Num,
 
 #define _CCCL_PP_IS_PAREN(_Xp)       _CCCL_PP_CHECK(_CCCL_PP_IS_PAREN_PROBE _Xp)
-#define _CCCL_PP_IS_PAREN_PROBE(...) _CCCL_PP_PROBE(~)
+#define _CCCL_PP_IS_PAREN_PROBE(...) ~, 1,
+
+// _CCCL_PP_IF_PAREN(ARGUMENT, THEN, ELSE)
+//
+// Expands to THEN if ARGUMENT starts with a parenthesized group and to ELSE otherwise.
+#define _CCCL_PP_IF_PAREN(_Xp, _THEN, _ELSE) _CCCL_PP_IF_PAREN_EXPAND(_CCCL_PP_IF_PAREN_PROBE _Xp, _THEN, _ELSE, )
+#define _CCCL_PP_IF_PAREN_PROBE(...)         ~, ~
+#define _CCCL_PP_IF_PAREN_EXPAND(...)        _CCCL_PP_IF_PAREN_PICK(__VA_ARGS__)
+#define _CCCL_PP_IF_PAREN_PICK(_1, _2, _VALUE, ...) _VALUE
 
 #define _CCCL_PP_IIF(_BIT)         _CCCL_PP_CAT_(_CCCL_PP_IIF_, _BIT)
 #define _CCCL_PP_IIF_0(_TRUE, ...) __VA_ARGS__
@@ -84,13 +91,19 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCL_PP_RBRACE()       }
 #define _CCCL_PP_COMMA_IIF(_Xp) _CCCL_PP_IIF(_Xp)(_CCCL_PP_COMMA, _CCCL_PP_EMPTY)()
 
-#define _CCCL_PP_CASE(_ARG) _CCCL_PP_PROBE_N(~, _ARG)
-#define _CCCL_PP_SWITCH(_PREFIX, ...) \
-  _CCCL_PP_CAT(_PREFIX##_CASE_, _CCCP_PP_CASE_LABEL_(_PREFIX, __VA_ARGS__))(__VA_ARGS__)
-#define _CCCL_PP_SWITCH2(_PREFIX, ...) \
-  _CCCL_PP_CAT(_PREFIX##_CASE_, _CCCP_PP_CASE_LABEL_(_PREFIX, __VA_ARGS__))(__VA_ARGS__)
-#define _CCCP_PP_CASE_LABEL_(_PREFIX, ...) \
-  _CCCL_PP_EVAL(_CCCL_PP_CHECK, _CCCL_PP_CAT(_PREFIX##_SWITCH_, _CCCL_PP_FIRST(__VA_ARGS__)), _CCCL_SWITCH_DEFAULT, )
+// _CCCL_PP_SWITCH(PREFIX, ARGUMENTS...)
+//
+// Expands to PREFIX_CASE_LABEL(ARGUMENTS...). LABEL is the one of PREFIX_SWITCH_NAME, defined as
+// _CCCL_PP_CASE(LABEL), where NAME is the first token of the arguments, and _CCCL_SWITCH_DEFAULT without such a macro.
+// A case that switches itself must use _CCCL_PP_SWITCH2.
+#define _CCCL_PP_CASE(_LABEL)          ~, _LABEL,
+#define _CCCL_PP_SWITCH(_PREFIX, ...)  _CCCL_PP_SWITCH_PROBE(_PREFIX, __VA_ARGS__, )(__VA_ARGS__)
+#define _CCCL_PP_SWITCH2(_PREFIX, ...) _CCCL_PP_SWITCH_PROBE(_PREFIX, __VA_ARGS__, )(__VA_ARGS__)
+#define _CCCL_PP_SWITCH_PROBE(_PREFIX, _FIRST, ...) \
+  _CCCL_PP_SWITCH_EXPAND(_PREFIX, _PREFIX##_SWITCH_##_FIRST, _CCCL_SWITCH_DEFAULT, )
+// Expanding the probe as an argument splits a case into `~` and its label.
+#define _CCCL_PP_SWITCH_EXPAND(_PREFIX, ...)                _CCCL_PP_SWITCH_LABEL(_PREFIX, __VA_ARGS__)
+#define _CCCL_PP_SWITCH_LABEL(_PREFIX, _PROBE, _LABEL, ...) _PREFIX##_CASE_##_LABEL
 
 // _CCCL_PP_SELECT_8(MORE, ELEMENTS..., ENTRY_8, ENTRY_7, ..., ENTRY_1, )
 //
