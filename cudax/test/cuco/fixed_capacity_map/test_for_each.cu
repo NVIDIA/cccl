@@ -16,7 +16,7 @@
 #include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 
-#include <cuda/algorithm>
+#include <cuda/algorithm> // IWYU pragma: keep
 #include <cuda/atomic>
 #include <cuda/buffer>
 #include <cuda/devices>

@@ -8,13 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/atomic>
+#include <cuda/std/atomic> // IWYU pragma: keep
 
 #include <cuda/experimental/execution.cuh>
 
-#include <stdexcept>
+#include <stdexcept> // IWYU pragma: keep
 
 // IWYU pragma: keep
+#include <cuda/std/__concepts/concept_macros.h>
+
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh" // IWYU pragma: keep
 #include "common/error_scheduler.cuh" // IWYU pragma: keep

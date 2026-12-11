@@ -9,12 +9,12 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include <cuda/experimental/__utility/ensure_current_device.cuh>
 #include <cuda/experimental/kernel.cuh>
 #include <cuda/experimental/library.cuh>
 

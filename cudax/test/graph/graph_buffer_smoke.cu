@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/buffer>
 #include <cuda/std/span>
 #include <cuda/std/utility>
 

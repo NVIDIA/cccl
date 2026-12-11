@@ -27,6 +27,7 @@
 #endif // !_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
 
 // IWYU pragma: begin_exports
+#include <cuda/experimental/__utility/result_policy.cuh>
 #include <cuda/experimental/coop/__algorithm/any_of.cuh>
 #include <cuda/experimental/coop/__algorithm/invoke_one.cuh>
 #include <cuda/experimental/coop/__algorithm/reduce.cuh>
