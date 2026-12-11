@@ -13,9 +13,12 @@
 #include <cuda/buffer>
 #include <cuda/std/cassert>
 #include <cuda/std/iterator>
+#include <cuda/std/memory>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
+
+#include <memory>
 
 #include <testing.cuh>
 
@@ -101,6 +104,27 @@ C2H_CCCLRT_TEST("cuda::buffer iterators", "[container][buffer]", test_types)
     CHECK(buf.begin() != buf.end());
     CHECK(cuda::std::as_const(buf).begin() != cuda::std::as_const(buf).end());
     CHECK(buf.cbegin() != buf.cend());
+  }
+
+  SECTION("cuda::buffer::begin/end pointer_traits")
+  {
+    Buffer buf{stream, resource, 42, cuda::no_init};
+    CHECK(cuda::std::to_address(buf.begin()) == buf.data());
+    CHECK(cuda::std::to_address(buf.end()) == buf.data() + 42);
+    CHECK(cuda::std::to_address(buf.cbegin()) == buf.data());
+    CHECK(cuda::std::to_address(buf.cend()) == buf.data() + 42);
+
+    // The host standard library has to agree with cuda::std::pointer_traits
+    using host_traits       = std::pointer_traits<iterator>;
+    using const_host_traits = std::pointer_traits<const_iterator>;
+    STATIC_REQUIRE(cuda::std::is_same_v<typename host_traits::pointer, iterator>);
+    STATIC_REQUIRE(cuda::std::is_same_v<typename host_traits::element_type, T>);
+    STATIC_REQUIRE(cuda::std::is_same_v<typename const_host_traits::pointer, const_iterator>);
+    STATIC_REQUIRE(cuda::std::is_same_v<typename const_host_traits::element_type, const T>);
+    CHECK(host_traits::to_address(buf.begin()) == buf.data());
+    CHECK(host_traits::to_address(buf.end()) == buf.data() + 42);
+    CHECK(const_host_traits::to_address(buf.cbegin()) == buf.data());
+    CHECK(const_host_traits::to_address(buf.cend()) == buf.data() + 42);
   }
 
   SECTION("cuda::buffer::rbegin/rend properties")

@@ -144,7 +144,7 @@ public:
   {
     typename BlockLoadRunItemT::TempStorage load_uniques_storage;
     typename BlockLoadRunLengthsT::TempStorage load_run_lengths_storage;
-    cuda::std::_If<TestRunOffsetsParam, typename BlockRunOffsetScanT::TempStorage, cub::NullType>
+    cuda::std::conditional_t<TestRunOffsetsParam, typename BlockRunOffsetScanT::TempStorage, cub::NullType>
       run_offsets_scan_storage;
     struct
     {
