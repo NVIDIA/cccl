@@ -42,8 +42,42 @@ inline constexpr bool __is_cuda_std_extents_v = false;
 template <class _IndexType, size_t... _Extents>
 inline constexpr bool __is_cuda_std_extents_v<extents<_IndexType, _Extents...>> = true;
 
+// The general case uses index_sequence and is defined in __mdspan/extents.h.
 template <class _IndexType, size_t _Rank, class = void>
 struct __make_dextents;
+
+// Specialize common dynamic extent counts.
+template <class _IndexType>
+struct __make_dextents<_IndexType, 0>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 1>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 2>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 3>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 4>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 5>
+{
+  using type _CCCL_NODEBUG =
+    extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
+};
 
 // [mdspan.extents.dextents], alias template
 template <class _IndexType, size_t _Rank>

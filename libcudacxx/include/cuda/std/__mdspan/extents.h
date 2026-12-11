@@ -58,40 +58,6 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-// Specialize common dynamic extent counts.
-template <class _IndexType>
-struct __make_dextents<_IndexType, 0>
-{
-  using type _CCCL_NODEBUG = extents<_IndexType>;
-};
-template <class _IndexType>
-struct __make_dextents<_IndexType, 1>
-{
-  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent>;
-};
-template <class _IndexType>
-struct __make_dextents<_IndexType, 2>
-{
-  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent>;
-};
-template <class _IndexType>
-struct __make_dextents<_IndexType, 3>
-{
-  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent>;
-};
-template <class _IndexType>
-struct __make_dextents<_IndexType, 4>
-{
-  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
-};
-template <class _IndexType>
-struct __make_dextents<_IndexType, 5>
-{
-  using type _CCCL_NODEBUG =
-    extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
-};
-
-// Generic path.
 template <class _IndexType, size_t _Rank>
 struct __make_dextents<_IndexType, _Rank>
 {
