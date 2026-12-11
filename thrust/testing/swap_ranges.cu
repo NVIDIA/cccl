@@ -2,11 +2,11 @@
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
-#include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traits.h> // IWYU pragma: keep
 #include <thrust/iterator/retag.h>
 #include <thrust/swap.h>
-#include <thrust/system/cpp/execution_policy.h>
-#include <thrust/system/cpp/memory.h>
+#include <thrust/system/cpp/execution_policy.h> // IWYU pragma: keep
+#include <thrust/system/cpp/memory.h> // IWYU pragma: keep
 
 #include <cstddef>
 

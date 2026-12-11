@@ -1,5 +1,3 @@
-#include <thrust/detail/config.h>
-
 #include <thrust/device_vector.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/zip_iterator.h>

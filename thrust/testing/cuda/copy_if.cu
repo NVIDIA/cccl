@@ -4,7 +4,7 @@
 #include <thrust/execution_policy.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/counting_iterator.h>
-#include <thrust/sequence.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
 #include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/functional>

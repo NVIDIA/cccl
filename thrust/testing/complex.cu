@@ -5,9 +5,7 @@
 #include <cuda/std/type_traits>
 
 #include <complex>
-#include <iostream>
 #include <sstream>
-#include <type_traits>
 #include <vector>
 
 #include <unittest/unittest.h>

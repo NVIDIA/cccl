@@ -1,7 +1,6 @@
 #include <thrust/detail/config.h>
 
 #include <thrust/count.h>
-#include <thrust/device_malloc_allocator.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>

@@ -4,7 +4,6 @@
 #include <thrust/transform.h>
 
 #include <cstddef>
-#include <iostream>
 
 #include <unittest/unittest.h>
 

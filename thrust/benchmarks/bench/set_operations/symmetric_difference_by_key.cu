@@ -4,7 +4,7 @@
 #include <cuda/std/__utility/pair.h>
 
 #include "by_key.cuh"
-#include "nvbench_helper.cuh"
+#include <nvbench/nvbench.cuh>
 
 struct op_t
 {

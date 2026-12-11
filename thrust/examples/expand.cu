@@ -1,6 +1,5 @@
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
-#include <thrust/fill.h>
 #include <thrust/gather.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/reduce.h>
