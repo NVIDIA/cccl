@@ -1052,7 +1052,8 @@ CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
   CHECK(aligned.data() == &arr[5]);
 
   // the original iterator, rebuilt over staged elements, applies the transformation and widens to int
-  auto rebound = aligned.rebind(&staged[3]);
+  auto rebound = aligned.original;
+  cuda::__rebind_iterator_adaptor(rebound, &staged[3]);
   STATIC_REQUIRE(cuda::std::is_same_v<cuda::std::iter_value_t<decltype(rebound)>, int>);
   CHECK(rebound[0] == 4);
   CHECK(rebound[1] == 5);
