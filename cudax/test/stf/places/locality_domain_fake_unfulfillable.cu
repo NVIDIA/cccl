@@ -25,6 +25,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include <stdlib.h>
+
 using namespace cuda::experimental::stf;
 
 int main()

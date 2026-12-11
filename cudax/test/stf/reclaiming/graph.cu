@@ -9,12 +9,16 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
 
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
+
+#include <stdlib.h>
 
 #if !_CCCL_COMPILER(MSVC)
 using namespace cuda::experimental::stf;

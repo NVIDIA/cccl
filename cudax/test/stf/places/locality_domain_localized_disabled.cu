@@ -30,6 +30,7 @@
 #include <cstdlib>
 
 #include <cuda.h>
+#include <stdlib.h>
 
 using namespace cuda::experimental::stf;
 

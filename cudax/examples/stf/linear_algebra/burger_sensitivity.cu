@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include <math.h>
+
 #include "dot.cuh"
 #include "newton_solver.cuh"
 

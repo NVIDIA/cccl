@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <signal.h>
+
 using namespace cuda::experimental::stf;
 
 volatile ::std::sig_atomic_t should_abort = 0;

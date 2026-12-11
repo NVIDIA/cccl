@@ -21,6 +21,8 @@
 #include <random>
 #include <string>
 
+#include <stdlib.h>
+
 #if !_CCCL_COMPILER(MSVC)
 #  include <unistd.h> // access(), unlink()
 #endif // !_CCCL_COMPILER(MSVC)

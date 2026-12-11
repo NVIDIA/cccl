@@ -15,9 +15,13 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+
+#include <signal.h>
 
 using namespace cuda::experimental::stf;
 

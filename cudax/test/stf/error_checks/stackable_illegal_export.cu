@@ -24,6 +24,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <signal.h>
+
 using namespace cuda::experimental::stf;
 
 bool should_abort = false;

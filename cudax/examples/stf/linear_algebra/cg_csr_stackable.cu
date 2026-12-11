@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <string>
 
+#include <stdlib.h>
+
 using namespace cuda::experimental::stf;
 
 #if !_CCCL_CTK_BELOW(12, 4)

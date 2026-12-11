@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <string>
 
+#include <stdlib.h>
+
 using namespace cuda::experimental::stf;
 
 using vector_t  = logical_data<slice<double>>;
