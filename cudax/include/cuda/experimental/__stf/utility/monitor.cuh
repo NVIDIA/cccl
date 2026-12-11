@@ -28,11 +28,12 @@
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <mutex>
+#include <type_traits>
 #include <utility>
 
 #ifdef UNITTESTED_FILE
+#  include <memory>
 #  include <thread>
-#  include <type_traits>
 #  include <vector>
 #endif // UNITTESTED_FILE
 
@@ -41,8 +42,8 @@ namespace cuda::experimental::stf
 /**
  * @brief Holds a `T` together with a mutex, and gives access to the `T` only while the mutex is locked.
  *
- * The object is hidden. The one way to reach it is `m->*f`, which locks the mutex, calls `f` with a
- * reference to the object, unlocks the mutex and returns what `f` returned:
+ * The `T`, called the payload, is hidden. The way to reach it is `m->*f`, which locks the mutex, calls `f` with
+ * a reference to the payload, unlocks the mutex and returns what `f` returned:
  *
  * @code
  * monitor<::std::vector<int>> v;
@@ -50,35 +51,57 @@ namespace cuda::experimental::stf
  * const size_t n = v->*[](const auto& vec) { return vec.size(); };
  * @endcode
  *
- * A `monitor` is movable when both `T` and `Mutex` are, and is never copyable. Moving does not lock: as with
- * any move, the caller makes sure that nothing else uses the source.
+ * A `monitor` is copyable when `T` is: the copy locks the source, copies its payload, and gets a mutex of its
+ * own. It is movable when both `T` and `Mutex` are. Moving does not lock: as with any move, the caller makes
+ * sure that nothing else uses the source. Where there is no move (`::std::mutex` has none) and `T` is copyable,
+ * a move request makes a copy, as for any class with a copy constructor and no move constructor.
  *
- * @tparam T The type of the protected object
+ * @tparam T The type of the payload
  * @tparam Mutex A type with `lock()` and `unlock()` (*BasicLockable*)
  */
 template <typename T, typename Mutex = ::std::mutex>
 class monitor
 {
+  // `monitor` when T is copyable, which makes the two functions taking it the copy operations. Otherwise a type
+  // nobody can name, and the class has no copy operations.
+  struct __no_copy;
+  using __copy_source = ::std::conditional_t<::std::is_copy_constructible_v<T>, monitor, __no_copy>;
+
 public:
   _CCCL_HIDE_FROM_ABI monitor() = default;
 
-  //! Starts with `init` as the protected object
+  //! Starts with `init` as the payload
   _CCCL_HOST_API explicit monitor(T init)
-      : obj(::std::move(init))
+      : payload(::std::move(init))
   {}
 
-  monitor(const monitor&)                           = delete;
-  monitor& operator=(const monitor&)                = delete;
+  //! Copies the payload of `other` with the mutex of `other` locked
+  _CCCL_HOST_API monitor(const __copy_source& other)
+      : payload(other->*[](const T& p) {
+        return p;
+      })
+  {}
+
+  //! Copies the payload of `other`. The two mutexes are locked one after the other, never together.
+  _CCCL_HOST_API monitor& operator=(const __copy_source& other)
+  {
+    T copy = other->*[](const T& p) {
+      return p;
+    };
+    swap(copy);
+    return *this;
+  }
+
   _CCCL_HIDE_FROM_ABI monitor(monitor&&)            = default;
   _CCCL_HIDE_FROM_ABI monitor& operator=(monitor&&) = default;
 
-  //! Calls `f(object)` with the mutex locked and returns its result. A reference returned by `f` is passed
+  //! Calls `f(payload)` with the mutex locked and returns its result. A reference returned by `f` is passed
   //! through as a reference, and outlives the lock: return one only to something that is safe to use unlocked.
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f)
   {
     const ::std::scoped_lock guard(mtx);
-    return ::std::forward<F>(f)(obj);
+    return ::std::forward<F>(f)(payload);
   }
 
   //! @overload
@@ -86,26 +109,26 @@ public:
   _CCCL_HOST_API decltype(auto) operator->*(F&& f) const
   {
     const ::std::scoped_lock guard(mtx);
-    return ::std::forward<F>(f)(obj);
+    return ::std::forward<F>(f)(payload);
   }
 
-  //! Moves the object out, with the mutex locked. The monitor keeps a moved-from `T`. This is how to take the
-  //! object for good, for instance to dispose of it outside the lock.
+  //! Moves the payload out, with the mutex locked. The monitor keeps a moved-from `T`. This is how to take the
+  //! payload for good, for instance to dispose of it outside the lock.
   [[nodiscard]] _CCCL_HOST_API T release()
   {
     const ::std::scoped_lock guard(mtx);
-    return ::std::move(obj);
+    return ::std::move(payload);
   }
 
-  //! Exchanges the object with `other`, with the mutex locked
+  //! Exchanges the payload with `other`, with the mutex locked
   _CCCL_HOST_API void swap(T& other)
   {
     const ::std::scoped_lock guard(mtx);
-    ::std::swap(obj, other);
+    ::std::swap(payload, other);
   }
 
 private:
-  T obj{};
+  T payload{};
   mutable Mutex mtx;
 };
 
@@ -129,24 +152,71 @@ struct __ut_monitor_mutex
   }
 };
 
-UNITTEST("monitor is movable when T and the mutex are, never copyable")
+UNITTEST("monitor is copyable when T is, movable when T and the mutex are")
 {
-  static_assert(!::std::is_move_constructible_v<monitor<int>>);
-  static_assert(!::std::is_move_assignable_v<monitor<int>>);
-  static_assert(!::std::is_copy_constructible_v<monitor<int>>);
+  using move_only = ::std::unique_ptr<int>;
 
-  static_assert(::std::is_move_constructible_v<monitor<int, __ut_monitor_mutex>>);
-  static_assert(::std::is_move_assignable_v<monitor<int, __ut_monitor_mutex>>);
-  static_assert(!::std::is_copy_constructible_v<monitor<int, __ut_monitor_mutex>>);
-  static_assert(!::std::is_copy_assignable_v<monitor<int, __ut_monitor_mutex>>);
+  // Copyable T: copies with any mutex. With ::std::mutex a move request copies.
+  static_assert(::std::is_copy_constructible_v<monitor<int>>);
+  static_assert(::std::is_copy_assignable_v<monitor<int>>);
+  static_assert(::std::is_copy_constructible_v<monitor<int, __ut_monitor_mutex>>);
+  static_assert(::std::is_copy_assignable_v<monitor<int, __ut_monitor_mutex>>);
 
-  monitor<::std::vector<int>, __ut_monitor_mutex> a(::std::vector<int>{1, 2, 3});
-  monitor<::std::vector<int>, __ut_monitor_mutex> b(::std::move(a));
+  // Move-only T: no copy; a move only if the mutex moves
+  static_assert(!::std::is_copy_constructible_v<monitor<move_only>>);
+  static_assert(!::std::is_copy_assignable_v<monitor<move_only>>);
+  static_assert(!::std::is_move_constructible_v<monitor<move_only>>);
+  static_assert(!::std::is_move_assignable_v<monitor<move_only>>);
+  static_assert(!::std::is_copy_constructible_v<monitor<move_only, __ut_monitor_mutex>>);
+  static_assert(!::std::is_copy_assignable_v<monitor<move_only, __ut_monitor_mutex>>);
+  static_assert(::std::is_move_constructible_v<monitor<move_only, __ut_monitor_mutex>>);
+  static_assert(::std::is_move_assignable_v<monitor<move_only, __ut_monitor_mutex>>);
+
+  monitor<move_only, __ut_monitor_mutex> a(::std::make_unique<int>(42));
+  monitor<move_only, __ut_monitor_mutex> b(::std::move(a));
   EXPECT((b->*
+          [](const auto& p) {
+            return *p;
+          })
+         == 42);
+};
+
+UNITTEST("monitor copies with the source locked")
+{
+  monitor<::std::vector<int>, __ut_monitor_mutex> a(::std::vector<int>{1, 2, 3});
+
+  __ut_monitor_mutex::held  = 0;
+  __ut_monitor_mutex::locks = 0;
+  const monitor<::std::vector<int>, __ut_monitor_mutex> b(a);
+  EXPECT(__ut_monitor_mutex::locks == 1);
+
+  monitor<::std::vector<int>, __ut_monitor_mutex> c;
+  c = b;
+  EXPECT(__ut_monitor_mutex::locks == 3); // the source, then the destination
+  EXPECT(__ut_monitor_mutex::held == 0);
+
+  a->*[](auto& v) {
+    v.clear();
+  };
+  EXPECT((c->*
           [](const auto& v) {
             return v.size();
           })
          == 3);
+
+  // ::std::mutex does not move, so this copies and leaves the source intact
+  monitor<::std::vector<int>> d(::std::vector<int>{4, 5});
+  const monitor<::std::vector<int>> e(::std::move(d));
+  EXPECT((d->*
+          [](const auto& v) {
+            return v.size();
+          })
+         == 2);
+  EXPECT((e->*
+          [](const auto& v) {
+            return v.size();
+          })
+         == 2);
 };
 
 UNITTEST("monitor runs the function with the mutex locked")
@@ -175,25 +245,18 @@ UNITTEST("monitor runs the function with the mutex locked")
 UNITTEST("monitor passes a returned reference through")
 {
   monitor<::std::vector<int>> m(::std::vector<int>{7, 8});
-  static_assert(::std::is_same_v<decltype(m->*[](auto& v) -> int& {
-                                   return v[1];
-                                 }),
-                                 int&>);
-  static_assert(::std::is_same_v<decltype(m->*
-                                          [](auto& v) {
-                                            return v[1];
-                                          }),
-                                 int>);
-
-  int& second = m->*[](auto& v) -> int& {
+  const auto by_ref = [](auto& v) -> int& {
     return v[1];
   };
-  second = 9;
-  EXPECT((m->*
-          [](const auto& v) {
-            return v[1];
-          })
-         == 9);
+  const auto by_value = [](const auto& v) {
+    return v[1];
+  };
+  static_assert(::std::is_same_v<decltype(m->*by_ref), int&>);
+  static_assert(::std::is_same_v<decltype(m->*by_value), int>);
+
+  int& second = m->*by_ref;
+  second      = 9;
+  EXPECT((m->*by_value) == 9);
 };
 
 UNITTEST("monitor release and swap")
