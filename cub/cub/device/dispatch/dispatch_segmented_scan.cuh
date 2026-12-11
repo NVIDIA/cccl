@@ -167,7 +167,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
   const auto [workers_per_block, block_size, normalized_spw] =
     [&](worker selector) -> ::cuda::std::tuple<int, int, int> {
-    switch (selector)
+    switch (selector) // NOLINT(readability-trivial-switch)
     {
       case worker::block: {
         constexpr int block_workers  = 1;
@@ -213,7 +213,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     // fits in int32_t by construction
     const auto segment_count = static_cast<OffsetT>(num_segments_per_invocation);
 
-    switch (worker_choice)
+    switch (worker_choice) // NOLINT(readability-trivial-switch)
     {
       case worker::block:
         if (const auto error = CubDebug(launcher.doit(

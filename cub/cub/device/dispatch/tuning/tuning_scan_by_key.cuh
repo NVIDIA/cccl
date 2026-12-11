@@ -89,7 +89,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ScanByKeyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case ScanByKeyAlgorithm::lookback:
       return "ScanByKeyAlgorithm::lookback";
@@ -1620,7 +1620,7 @@ private:
           switch (key_size)
           {
             case 1:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {128,
@@ -1635,7 +1635,7 @@ private:
               }
               break;
             case 2:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {128,
@@ -1650,7 +1650,7 @@ private:
               }
               break;
             case 4:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {128,
@@ -1665,7 +1665,7 @@ private:
               }
               break;
             case 8:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {192,
@@ -1728,7 +1728,7 @@ private:
 #if _CCCL_HAS_INT128()
         else if (key_size == 16 && (accum_type == type_t::int128 || accum_type == type_t::uint128))
         {
-          switch (accum_size)
+          switch (accum_size) // NOLINT(readability-trivial-switch)
           {
             case 16:
               return {128,
@@ -1927,7 +1927,7 @@ private:
           switch (key_size)
           {
             case 1:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {128,
@@ -1942,7 +1942,7 @@ private:
               }
               break;
             case 2:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {160,
@@ -1957,7 +1957,7 @@ private:
               }
               break;
             case 4:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {128,
@@ -1972,7 +1972,7 @@ private:
               }
               break;
             case 8:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
                   return {320,
@@ -2035,7 +2035,7 @@ private:
 #if _CCCL_HAS_INT128()
         else if (key_size == 16 && (accum_type == type_t::int128 || accum_type == type_t::uint128))
         {
-          switch (accum_size)
+          switch (accum_size) // NOLINT(readability-trivial-switch)
           {
             case 16:
               return {128,
