@@ -4,6 +4,8 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/__memcpy_async/make_warp_uniform.h>
+#include <cuda/__memory/is_aligned.h>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -322,6 +324,11 @@ struct lookahead_scan_closure
   static constexpr int elemPerThread = policy.items_per_thread;
   static_assert(elemPerThread * squadReduce.threadCount() == tile_size, "Invalid tuning policy");
 
+  static constexpr bool input_retains_4b_word_alignment =
+    warpspeed::smem_per_thread_items_retain_4b_alignment<InputT, elemPerThread>;
+  static constexpr bool output_retains_4b_word_alignment =
+    warpspeed::smem_per_thread_items_retain_4b_alignment<OutputT, elemPerThread>;
+
   // Inclusive scan if no init_value type is provided
   static constexpr bool hasInit     = !::cuda::std::is_same_v<RealInitValueT, NullType>;
   static constexpr bool isInclusive = ForceInclusive || !hasInit;
@@ -335,6 +342,60 @@ struct lookahead_scan_closure
   mutable ScanOpT scan_op; // mutable, so we can support non-const operator()
   const RealInitValueT real_init_value;
   scan_resources_t res; // this is the only shared mutable state
+
+  static constexpr bool load_4b_words_from_smem =
+    policy.__smem_load != __smem_access::items && warpspeed::can_access_smem_in_4b_words<InputT, elemPerThread>;
+  static constexpr bool store_4b_words_to_smem =
+    policy.__smem_store != __smem_access::items
+    && warpspeed::can_access_smem_in_4b_words<OutputT, elemPerThread> && output_retains_4b_word_alignment;
+  static constexpr bool load_4b_words_needs_only_global_ptr_check =
+    policy.__smem_load == __smem_access::words_if_aligned && input_retains_4b_word_alignment;
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile(
+    const warpspeed::Squad& squad,
+    AccumT (&regs)[elemPerThread],
+    const InputT* smemTile,
+    bool allThreadsWordAligned) const
+  {
+    if constexpr (load_4b_words_from_smem)
+    {
+      if constexpr (load_4b_words_needs_only_global_ptr_check)
+      {
+        if (allThreadsWordAligned)
+        {
+          return warpspeed::squadLoadSmemAlignedWords(squad, regs, smemTile);
+        }
+      }
+      warpspeed::squadLoadSmemUnalignedWords(squad, regs, smemTile);
+    }
+    else
+    {
+      warpspeed::squadLoadSmem(squad, regs, smemTile);
+    }
+  }
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_tile_smem(
+    const warpspeed::Squad& squad,
+    OutputT* smemTile,
+    const AccumT (&regs)[elemPerThread],
+    bool allThreadsWordAligned) const
+  {
+    if constexpr (store_4b_words_to_smem)
+    {
+      if (allThreadsWordAligned)
+      {
+        warpspeed::squadStoreSmemAlignedWords(squad, smemTile, regs);
+      }
+      else
+      {
+        warpspeed::squadStoreSmem(squad, smemTile, regs);
+      }
+    }
+    else
+    {
+      warpspeed::squadStoreSmem(squad, smemTile, regs);
+    }
+  }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   load_next_tile_index(const warpspeed::Squad& squad, warpspeed::SmemPhase<uint4>& phaseNextBlockIdxW) const
@@ -402,6 +463,7 @@ struct lookahead_scan_closure
     bool is_first_tile,
     bool is_last_tile, // TODO(bgruber): should we dispatch on is_last_tile outside this function and compile it twice?
     const ::cuda::device::__aligned_ptr<InputT>& loadInfo,
+    bool inputWordAligned,
     int idxTile,
     int num_tiles) const
   {
@@ -422,7 +484,7 @@ struct lookahead_scan_closure
       const auto* smem_data_start =
         reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_);
       // in the last tile, we load some invalid elements, but don't process them later
-      _CUB::detail::warpspeed::squadLoadSmem(squad, regInput, smem_data_start);
+      load_tile(squad, regInput, smem_data_start, inputWordAligned);
 
       // Reduce across thread and warp
       _CCCL_IKET_RANGE_PUSH(ReduceThreadWarp);
@@ -511,6 +573,8 @@ struct lookahead_scan_closure
     bool is_first_tile,
     int valid_items,
     const ::cuda::device::__aligned_ptr<InputT>& loadInfo,
+    bool inputWordAligned,
+    bool outputWordAligned,
     ::cuda::std::size_t idxTileBase) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
   {
     // need to init these to silence nvcc warning about reading uninitialized data
@@ -699,8 +763,10 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
 
     // We are always loading a full tile even for the last tile, so we are loading invalid data
-    _CUB::detail::warpspeed::squadLoadSmem(
-      squad, regAggrInclusive, reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_));
+    load_tile(squad,
+              regAggrInclusive,
+              reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_),
+              inputWordAligned);
 
     _CCCL_IKET_RANGE_PUSH(ThreadScan);
     // Perform inclusive scan of register array in current thread.
@@ -720,8 +786,10 @@ struct lookahead_scan_closure
     {
       const auto storeInfo = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase, 16);
 
-      _CUB::detail::warpspeed::squadStoreSmem(
-        squad, reinterpret_cast<OutputT*>(smem_output_tile + storeInfo.__head_padding_), regAggrInclusive);
+      store_tile_smem(squad,
+                      reinterpret_cast<OutputT*>(smem_output_tile + storeInfo.__head_padding_),
+                      regAggrInclusive,
+                      outputWordAligned);
     }
     else
     {
@@ -792,6 +860,12 @@ struct lookahead_scan_closure
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void dispatch_squad(warpspeed::Squad squad) // const // TODO(bgruber): enable const
   {
     const int numTiles = static_cast<int>(::cuda::ceil_div(params.numElem, ::cuda::std::size_t(tile_size)));
+
+    const bool inputWordAligned = ::cuda::device::__make_warp_uniform(
+      load_4b_words_from_smem && load_4b_words_needs_only_global_ptr_check
+      && ::cuda::is_aligned(params.ptrIn, sizeof(::cuda::std::uint32_t)));
+    const bool outputWordAligned = ::cuda::device::__make_warp_uniform(
+      store_4b_words_to_smem && ::cuda::is_aligned(params.ptrOut, sizeof(::cuda::std::uint32_t)));
 
     // Lookahead-specific variables:
     int idxTilePrev = 0;
@@ -894,6 +968,7 @@ struct lookahead_scan_closure
           is_first_tile,
           is_last_tile,
           loadInfo,
+          inputWordAligned,
           idxTile,
           numTiles);
         _CCCL_IKET_RANGE_END(SquadReduce);
@@ -922,6 +997,8 @@ struct lookahead_scan_closure
             is_first_tile,
             valid_items,
             loadInfo,
+            inputWordAligned,
+            outputWordAligned,
             idxTileBase);
         }
         else
@@ -934,6 +1011,8 @@ struct lookahead_scan_closure
             is_first_tile,
             valid_items,
             loadInfo,
+            inputWordAligned,
+            outputWordAligned,
             idxTileBase);
         }
         _CCCL_IKET_RANGE_END(SquadScan);
