@@ -396,7 +396,7 @@ _CCCL_HOST_API inline void __memcpyBatchAsync(
     "Failed to perform a memcpy with attributes",
     reinterpret_cast<::CUdeviceptr*>(__dsts),
     reinterpret_cast<::CUdeviceptr*>(__srcs),
-    const_cast<::cuda::std::size_t*>(__sizes),
+    const_cast<::cuda::std::size_t*>(__sizes), // NOLINT(cppcoreguidelines-pro-type-const-cast)
     __count,
     __attributes,
     __attribute_indices,
