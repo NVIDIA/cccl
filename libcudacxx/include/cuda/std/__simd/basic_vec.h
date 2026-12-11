@@ -201,7 +201,7 @@ private:
   }
 
   template <typename _Up, typename _AccumT, typename _Operation>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _AccumT __dot_impl(
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _AccumT __binary_reduce_impl(
     const basic_vec& __lhs,
     const basic_vec<_Up, _Abi>& __rhs,
     const _AccumT __init,
@@ -211,13 +211,13 @@ private:
   }
 
   template <typename _Up, typename _AccumT, typename _Operation>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr _AccumT __simd_dot_impl(
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr _AccumT __simd_binary_reduce_impl(
     const basic_vec& __lhs,
     const basic_vec<_Up, _Abi>& __rhs,
     const _AccumT __init,
     const _Operation& __operation) noexcept
   {
-    return basic_vec::__dot_impl(__lhs, __rhs, __init, __operation);
+    return basic_vec::__binary_reduce_impl(__lhs, __rhs, __init, __operation);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr basic_vec
@@ -265,7 +265,7 @@ public:
 
   static constexpr __simd_size_constant<__simd_size_v<value_type, abi_type>> size{};
 
-  static constexpr auto __usize = size_t{size};
+  static constexpr auto __usize = static_cast<size_t>(size);
   static constexpr auto __size  = __simd_size_type{size};
 
   _CCCL_HIDE_FROM_ABI basic_vec() noexcept = default;

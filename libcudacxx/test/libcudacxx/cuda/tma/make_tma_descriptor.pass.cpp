@@ -8,6 +8,10 @@
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: nvrtc
 // UNSUPPORTED: pre-sm-90
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
 #include <dlpack/dlpack.h> // to include before the make_from_dlpack.h
 //
 #include <cuda/std/array>

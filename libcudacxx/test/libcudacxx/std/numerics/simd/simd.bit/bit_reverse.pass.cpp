@@ -11,17 +11,19 @@
 // UNSUPPORTED: force-tile
 // error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.bit], bit_reverse
 
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/limits>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "../simd_test_utils.h"
+#include "test_macros.h"
 
 template <typename T, int N>
 struct test_bit_reverse

@@ -16,8 +16,6 @@
 
 #include <complex>
 
-#include "test_macros.h"
-
 template <class T, class U>
 void test_construction()
 {

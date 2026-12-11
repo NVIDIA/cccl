@@ -5,9 +5,8 @@
 """Check MergeSort result contracts, sentinel conversion, and storage plans.
 
 Keys and associated values can use different scalar types. Partial sorts
-also need a valid sentinel and a checked provider definition. Snapshot and
-failure cases verify that readable inputs remain independent of returned
-payloads and that failed storage emission restores the provider session.
+also need a valid sentinel and a checked provider definition. Failure cases
+verify that failed storage emission restores the provider session.
 """
 
 from dataclasses import replace
@@ -28,7 +27,6 @@ from cuda.coop.cutlass._planning import (
     this_block,
     this_warp,
 )
-from cuda.coop.cutlass._thread_data import _snapshot_readable_payload
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.unit]
 
@@ -48,6 +46,16 @@ def _request(*, group=None, count=None, pairs=False, storage=None, **options):
     return _merge_sort._CubMergeSortRequest(
         _merge_sort._make_merge_sort_plan(**kwargs)
     )
+
+
+@pytest.mark.parametrize(
+    "group, width", [(this_block(), 64), (this_warp(), 32)]
+)
+def test_tile_size_must_fit_cub_indices(group, width):
+    with pytest.raises(
+        ValueError, match="tile size must fit a signed 32-bit integer"
+    ):
+        _request(group=group, items_per_thread=(1 << 31) // width)
 
 
 @pytest.mark.parametrize("dtype", tuple(ALL_PROVIDER_TYPES))
@@ -159,50 +167,6 @@ def test_mismatched_result_rejected():
     )
     with pytest.raises(ValueError, match="result dtypes"):
         _merge_sort._CubMergeSortRequest(replace(request.plan, result=result))
-
-
-class _Readonly:
-    def __init__(self, dtype):
-        self.items_per_thread = 3
-        self.dtype = dtype
-        self.alignment = 64
-        self._items = (np.int32(3), np.int32(1), np.int32(2))
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
-
-
-@pytest.mark.parametrize("dtype", (np.int32, None))
-@pytest.mark.parametrize("primitive", ("merge_sort_keys", "merge_sort_pairs"))
-def test_readonly_snapshot(dtype, primitive):
-    """Copy a readable input into an independently mutable payload.
-
-    The snapshot retains extent, dtype state, and alignment. Changing one
-    snapshot item must leave the source untouched, including when its dtype is
-    still unspecified for later inference.
-    """
-
-    source = _Readonly(dtype)
-    result = _snapshot_readable_payload(
-        source, name="keys", primitive=primitive
-    )
-    assert result.items_per_thread == 3
-    assert result.dtype is dtype
-    assert result.alignment == 64
-    result[0] = 17
-    assert list(source) == [3, 1, 2]
-
-
-def test_readonly_mixed_dtype_rejected():
-    source = _Readonly(None)
-    source._items = (np.int32(1), np.float32(2), np.int32(3))
-    with pytest.raises(TypeError, match="one dtype"):
-        _snapshot_readable_payload(
-            source, name="keys", primitive="merge_sort_keys"
-        )
 
 
 def test_failed_storage_emission_restores_session(monkeypatch):

@@ -13,6 +13,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 int main()

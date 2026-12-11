@@ -1,21 +1,34 @@
 #include <thrust/copy.h>
+#include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
 #include <thrust/functional.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/sort.h>
+#include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/std/__type_traits/type_list_operations.h>
+#include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <new>
 
 #include <unittest/unittest.h>
+
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _CCCL_HAS_NVFP16()
+#if _CCCL_HAS_NVBF16()
+#  include <cuda_bf16.h>
+#endif // _CCCL_HAS_NVBF16()
 
 template <typename T>
 struct my_less
@@ -331,3 +344,41 @@ using test_types_ascending_key = cuda::std::__type_concat<
 #endif // _CCCL_CTK_AT_LEAST(12, 2)
   >;
 DECLARE_GENERIC_UNITTEST_WITH_TYPES(TestSortAscendingKey, test_types_ascending_key);
+
+// allocator that records whether the stream still had work pending when memory was returned
+struct stream_checking_allocator
+{
+  using value_type = char;
+  using pointer    = thrust::cuda::pointer<char>;
+
+  pointer allocate(std::size_t n)
+  {
+    void* ptr = nullptr;
+    REQUIRE(cudaMalloc(&ptr, n) == cudaSuccess);
+    return pointer(static_cast<char*>(ptr));
+  }
+
+  void deallocate(pointer ptr, std::size_t)
+  {
+    freed_while_busy |= cudaStreamQuery(stream) != cudaSuccess;
+    (void) cudaFree(ptr.get());
+  }
+
+  cudaStream_t stream{};
+  bool freed_while_busy = false;
+};
+
+// radix sort must not return its temporary storage to the allocator before the sort has finished
+TEST_CASE("TestRadixSortFreesTemporaryStorageAfterCompletion", "[sort]")
+{
+  thrust::device_vector<int> keys(1 << 24); // large enough that the sort outlives the call into CUB
+
+  cudaStream_t stream{};
+  REQUIRE(cudaStreamCreate(&stream) == cudaSuccess);
+  stream_checking_allocator alloc{stream};
+
+  thrust::sort(thrust::cuda::par(alloc).on(stream), keys.begin(), keys.end());
+  REQUIRE(!alloc.freed_while_busy);
+
+  REQUIRE(cudaStreamDestroy(stream) == cudaSuccess);
+}

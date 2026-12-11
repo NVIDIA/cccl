@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -13,13 +13,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_math.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
 
 #if _CCCL_HOSTED()
-#  include <ostream>
+#  include <iosfwd>
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HAS_CONCEPTS()
@@ -49,7 +51,9 @@ struct FindBoundSortedValuesPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const FindBoundSortedValuesPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const FindBoundSortedValuesPolicy& p)
   {
     return os << "FindBoundSortedValuesPolicy { .threads_per_block = " << p.threads_per_block
               << ", .items_per_thread = " << p.items_per_thread << ", .load_modifier = " << p.load_modifier << " }";

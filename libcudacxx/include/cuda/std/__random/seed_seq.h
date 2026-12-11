@@ -26,6 +26,7 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__host_stdlib/new>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -137,7 +138,7 @@ public:
     // https://en.cppreference.com/w/cpp/numeric/random/seed_seq/generate.html
     const result_type __z = static_cast<result_type>(__size_);
     const result_type __n = static_cast<result_type>(::cuda::std::distance(__begin, __end));
-    const result_type __m = ::cuda::std::max(__z + 1, __n);
+    const result_type __m = (::cuda::std::max) (__z + 1, __n);
     const result_type __t = (__n >= 623) ? 11 : (__n >= 68) ? 7 : (__n >= 39) ? 5 : (__n >= 7) ? 3 : (__n - 1) / 2;
     const result_type __p = (__n - __t) / 2;
     const result_type __q = __p + __t;
@@ -148,16 +149,17 @@ public:
     // 2.
     for (size_t __k = 0; __k < __m; ++__k)
     {
-      result_type __k_mod_n   = __k % __n;
-      result_type __k_p_mod_n = (__k + __p) % __n;
-      result_type __k_q_mod_n = (__k + __q) % __n;
+      const result_type __k_mod_n   = __k % __n;
+      const result_type __k_p_mod_n = (__k + __p) % __n;
+      const result_type __k_q_mod_n = (__k + __q) % __n;
       // 2.1
       const result_type __r1 =
         1664525 * __generate_T(__begin[__k_mod_n] ^ __begin[__k_p_mod_n] ^ __begin[(__k - 1) % __n]);
       // 2.2
-      result_type __r2 = (__k == 0)   ? __r1 + __z
-                       : (__k <= __z) ? __r1 + __k_mod_n + __data_[__k - 1]
-                                      : __r1 + __k_mod_n;
+      const result_type __r2 =
+        (__k == 0)     ? __r1 + __z
+        : (__k <= __z) ? __r1 + __k_mod_n + __data_[__k - 1]
+                       : __r1 + __k_mod_n;
       // 2.3
       __begin[__k_p_mod_n] += __r1;
       __begin[__k_p_mod_n] &= 0xFFFFFFFF;
@@ -169,9 +171,9 @@ public:
     // 3.
     for (size_t __k = __m; __k < __m + __n; ++__k)
     {
-      result_type __k_mod_n   = __k % __n;
-      result_type __k_p_mod_n = (__k + __p) % __n;
-      result_type __k_q_mod_n = (__k + __q) % __n;
+      const result_type __k_mod_n   = __k % __n;
+      const result_type __k_p_mod_n = (__k + __p) % __n;
+      const result_type __k_q_mod_n = (__k + __q) % __n;
       // 3.1
       const result_type __r3 =
         1566083941 * __generate_T(__begin[__k_mod_n] + __begin[__k_p_mod_n] + __begin[(__k - 1) % __n]);

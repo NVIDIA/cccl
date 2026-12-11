@@ -62,7 +62,7 @@ public:
 
   static __host__ __device__ void apply_op(T& dst, const T& src)
   {
-    dst = ::cuda::std::max(dst, src);
+    dst = (::cuda::std::max) (dst, src);
   }
 };
 
@@ -75,12 +75,12 @@ class minval
 public:
   static __host__ __device__ void init_op(T& dst)
   {
-    dst = ::cuda::std::numeric_limits<T>::max();
+    dst = (::cuda::std::numeric_limits<T>::max)();
   }
 
   static __host__ __device__ void apply_op(T& dst, const T& src)
   {
-    dst = ::cuda::std::min(dst, src);
+    dst = (::cuda::std::min) (dst, src);
   }
 };
 

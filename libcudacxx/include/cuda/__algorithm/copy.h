@@ -21,15 +21,14 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__algorithm/common.h>
 #  include <cuda/__stream/launch_transform.h>
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/__type_traits/is_trivially_copyable.h>
 #  include <cuda/std/__concepts/concept_macros.h>
-#  include <cuda/std/__exception/exception_macros.h>
-#  include <cuda/std/__host_stdlib/stdexcept>
+#  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/mdspan>
 #  include <cuda/std/span>
 
@@ -97,7 +96,7 @@ _CCCL_HOST_API void __copy_bytes_impl(
   {
     if (__src.size_bytes() > __dst.size_bytes())
     {
-      _CCCL_THROW(::std::invalid_argument, "Copy destination is too small to fit the source data");
+      _CCCL_THROW_STD(invalid_argument, "Copy destination is too small to fit the source data");
     }
   }
 
@@ -148,12 +147,12 @@ _CCCL_HOST_API void __copy_bytes_impl(
   // Check only destination, because the layout of destination is the same as source
   if (!__dst.is_exhaustive())
   {
-    _CCCL_THROW(::std::invalid_argument, "copy_bytes supports only exhaustive mdspans");
+    _CCCL_THROW_STD(invalid_argument, "copy_bytes supports only exhaustive mdspans");
   }
 
   if (__src.extents() != __dst.extents())
   {
-    _CCCL_THROW(::std::invalid_argument, "Copy destination size differs from the source");
+    _CCCL_THROW_STD(invalid_argument, "Copy destination size differs from the source");
   }
 
   ::cuda::__detail::__copy_bytes_impl(
@@ -185,8 +184,8 @@ _CCCL_HOST_API void copy_bytes(stream_ref __stream, _SrcTy&& __src, _DstTy&& __d
 {
   ::cuda::__detail::__copy_bytes_impl(
     __stream,
-    ::cuda::std::span(launch_transform(__stream, ::cuda::std::forward<_SrcTy>(__src))),
-    ::cuda::std::span(launch_transform(__stream, ::cuda::std::forward<_DstTy>(__dst))),
+    ::cuda::std::span(::cuda::launch_transform(__stream, ::cuda::std::forward<_SrcTy>(__src))),
+    ::cuda::std::span(::cuda::launch_transform(__stream, ::cuda::std::forward<_DstTy>(__dst))),
     __config);
 }
 
@@ -199,8 +198,8 @@ _CCCL_HOST_API void copy_bytes(stream_ref __stream, _SrcTy&& __src, _DstTy&& __d
 {
   ::cuda::__detail::__copy_bytes_impl(
     __stream,
-    ::cuda::__as_mdspan(launch_transform(__stream, ::cuda::std::forward<_SrcTy>(__src))),
-    ::cuda::__as_mdspan(launch_transform(__stream, ::cuda::std::forward<_DstTy>(__dst))),
+    ::cuda::__as_mdspan(::cuda::launch_transform(__stream, ::cuda::std::forward<_SrcTy>(__src))),
+    ::cuda::__as_mdspan(::cuda::launch_transform(__stream, ::cuda::std::forward<_DstTy>(__dst))),
     __config);
 }
 
@@ -208,6 +207,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // __CUDA___ALGORITHM_COPY_H

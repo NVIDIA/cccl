@@ -12,6 +12,7 @@
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
@@ -33,14 +34,11 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   static_assert(cudax::coop::group<Group>);
 
   // Test types
-  static_assert(cuda::std::is_same_v<Unit, typename Group::unit_type>);
-  static_assert(cuda::std::is_same_v<Level, typename Group::level_type>);
+  static_assert(cuda::std::is_same_v<Unit, typename Group::unit_level>);
+  static_assert(cuda::std::is_same_v<Level, typename Group::boundary_level>);
 
-  // Test Group::arrival_token.
+  check_arrive_wait<true>(group);
   using ArrivalToken = typename Group::arrival_token;
-  static_assert(cuda::std::is_move_constructible_v<ArrivalToken>);
-  static_assert(cuda::std::is_move_assignable_v<ArrivalToken>);
-  static_assert(cuda::std::is_destructible_v<ArrivalToken>);
 
   // Test that the group can be queried for it's hierarchy.
   {
@@ -94,21 +92,21 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
     }
   }
 
-  // Test that the group can be synchronized using .sync_aligned() method.
+  // The aligned overload must be called uniformly by the group.
   {
-    static_assert(cuda::std::is_same_v<void, decltype(group.sync_aligned())>); // NOLINT(cccl-simplify-type-traits)
+    static_assert(cuda::std::is_void_v<decltype(group.sync(cudax::coop::aligned))>);
 
-    // .sync_aligned() method must be called by all threads in the group uniformly in one place.
-    group.sync_aligned();
+    group.sync(cudax::coop::aligned);
   }
 
-  // Test that the group can be synchronized using .arrive_aligned() + .wait_aligned() methods.
+  // Test aligned split synchronization.
   {
-    static_assert(cuda::std::is_same_v<ArrivalToken, decltype(group.arrive_aligned())>);
-    // NOLINTNEXTLINE(cccl-simplify-type-traits)
-    static_assert(cuda::std::is_same_v<void, decltype(group.wait_aligned(cuda::std::declval<ArrivalToken&&>()))>);
+    static_assert(cuda::std::is_same_v<ArrivalToken, decltype(group.arrive(cudax::coop::aligned))>);
+    static_assert(
+      cuda::std::is_void_v<decltype(group.wait(cudax::coop::aligned, cuda::std::declval<ArrivalToken&&>()))>);
 
-    group.wait_aligned(group.arrive_aligned());
+    auto token = group.arrive(cudax::coop::aligned);
+    group.wait(cudax::coop::aligned, cuda::std::move(token));
   }
 }
 
@@ -122,10 +120,10 @@ test_queries(const cudax::coop::generic_group<cuda::thread_level, ParentGroup, M
   static_assert(cuda::gpu_thread.static_count(group_view) == StaticN);
 
   using Group = cuda::std::remove_cvref_t<decltype(group)>;
-  using Level = typename Group::level_type;
+  using Bound = typename Group::boundary_level;
 
   const auto count_ref = group.__mapping_result().unit_count();
-  const auto rank_ref  = cuda::gpu_thread.rank(Level{}, group.hierarchy()) % count_ref;
+  const auto rank_ref  = cuda::gpu_thread.rank(Bound{}, group.hierarchy()) % count_ref;
 
   REQUIRE(cuda::gpu_thread.count(group) == count_ref);
   REQUIRE(cuda::gpu_thread.rank(group) == rank_ref);

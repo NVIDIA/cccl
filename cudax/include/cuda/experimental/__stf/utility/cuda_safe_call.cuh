@@ -61,12 +61,13 @@ namespace cuda::experimental::stf
 {
 #if __has_include(<cusolverDn.h>)
 // Undocumented
-inline const char* cusolverGetErrorString(const cusolverStatus_t status)
+_CCCL_HOST_API inline const char* cusolverGetErrorString(const cusolverStatus_t status)
 {
   switch (status)
   {
     default:
       break;
+// NOLINTNEXTLINE(readability-identifier-naming) -- deliberately unpronounceable, undefined after the switch
 #  define _b738a2a5fe81ee876deadae4a109521c(x) \
     case x:                                    \
       return #x
@@ -227,7 +228,7 @@ struct status_traits<cublasStatus_t> : cuda_status_traits_base<cublasStatus_t>
   //! `cublasGetStatusString`.
   //! @param[in] status the status
   //! @return a string such as "CUBLAS_STATUS_NOT_INITIALIZED: the library was not initialized"
-  static ::std::string name(const cublasStatus_t status)
+  _CCCL_HOST_API static ::std::string name(const cublasStatus_t status)
   {
     const char* const status_name   = ::cublasGetStatusName(status);
     const char* const status_string = ::cublasGetStatusString(status);
@@ -250,7 +251,7 @@ struct status_traits<cusolverStatus_t> : cuda_status_traits_base<cusolverStatus_
   //! @brief The status's enumerator name, from @ref cusolverGetErrorString.
   //! @param[in] status the status
   //! @return the name
-  static ::std::string name(const cusolverStatus_t status)
+  _CCCL_HOST_API static ::std::string name(const cusolverStatus_t status)
   {
     return ::std::string{cusolverGetErrorString(status)};
   }
@@ -292,7 +293,7 @@ public:
     }
 
     int dev = -1;
-    static_cast<void>(cudaGetDevice(&dev));
+    static_cast<void>(::cudaGetDevice(&dev));
 
     format("%s(%u) [device %d] CUDA error in %s: ", loc.file_name(), loc.line(), dev, loc.function_name());
     // The name for T only, not a visit over every alternative: that would instantiate every
@@ -553,13 +554,13 @@ cuda_safe_call(const T status, const ::cuda::std::source_location loc = ::cuda::
 UNITTEST("cuda_safe_call")
 {
   //! [cuda_safe_call]
-  cuda_safe_call(CUDA_SUCCESS); // no effect
+  ::cuda::experimental::stf::cuda_safe_call(CUDA_SUCCESS); // no effect
   int dev;
-  cuda_safe_call(cudaGetDevice(&dev)); // continue execution if the call is successful
+  ::cuda::experimental::stf::cuda_safe_call(::cudaGetDevice(&dev)); // continue execution if the call is successful
   // NOLINTNEXTLINE(readability-simplify-boolean-expr)
   if (false)
   {
-    cuda_safe_call(CUDA_ERROR_INVALID_VALUE); // would abort application if called
+    ::cuda::experimental::stf::cuda_safe_call(CUDA_ERROR_INVALID_VALUE); // would abort application if called
   }
   //! [cuda_safe_call]
 };
@@ -596,12 +597,12 @@ cuda_try(Status status, const ::cuda::std::source_location loc = ::cuda::std::so
 UNITTEST("cuda_try1")
 {
   //! [cuda_try1]
-  cuda_try(CUDA_SUCCESS); // no effect, returns CUDA_SUCCESS
+  ::cuda::experimental::stf::cuda_try(CUDA_SUCCESS); // no effect, returns CUDA_SUCCESS
   int dev;
-  cuda_try(cudaGetDevice(&dev)); // equivalent to the line above
+  ::cuda::experimental::stf::cuda_try(::cudaGetDevice(&dev)); // equivalent to the line above
   try
   {
-    cuda_try(CUDA_ERROR_INVALID_VALUE); // would abort application if called
+    ::cuda::experimental::stf::cuda_try(CUDA_ERROR_INVALID_VALUE); // would abort application if called
   }
   catch (...)
   {
@@ -740,9 +741,9 @@ _CCCL_HOST_API auto checked_api_call(Check check, const ::cuda::std::source_loca
 template <auto fun>
 _CCCL_HOST_API auto cuda_try(const ::cuda::std::source_location loc = ::cuda::std::source_location::current())
 {
-  return reserved::checked_api_call<fun>(
+  return ::cuda::experimental::stf::reserved::checked_api_call<fun>(
     [](auto status, auto l) {
-      cuda_try(status, l);
+      ::cuda::experimental::stf::cuda_try(status, l);
     },
     loc);
 }
@@ -757,9 +758,9 @@ _CCCL_REQUIRES((!::cuda::std::is_void_v<reserved::first_param<fun>>) _CCCL_AND(
                                                           reserved::out_param<reserved::last_param<fun>>*>))
 _CCCL_HOST_API auto cuda_try(with_location<reserved::first_param<fun>> p0, Ps&&... rest)
 {
-  return reserved::checked_api_call<fun>(
+  return ::cuda::experimental::stf::reserved::checked_api_call<fun>(
     [](auto status, auto l) {
-      cuda_try(status, l);
+      ::cuda::experimental::stf::cuda_try(status, l);
     },
     p0.loc,
     ::cuda::std::forward<reserved::first_param<fun>>(p0.payload),
@@ -780,7 +781,7 @@ _CCCL_REQUIRES(
 _CCCL_HOST_API auto cuda_try(with_location<reserved::second_param<fun>> p0, Ps&&... rest)
 {
   reserved::out_param<reserved::first_param<fun>> result{};
-  cuda_try(
+  ::cuda::experimental::stf::cuda_try(
     fun(&result, ::cuda::std::forward<reserved::second_param<fun>>(p0.payload), ::cuda::std::forward<Ps>(rest)...),
     p0.loc);
   return result;
@@ -810,9 +811,9 @@ _CCCL_HOST_API void cuda_try(Ps&&...)
 template <auto fun>
 _CCCL_HOST_API auto cuda_safe_call(const ::cuda::std::source_location loc = ::cuda::std::source_location::current())
 {
-  return reserved::checked_api_call<fun>(
+  return ::cuda::experimental::stf::reserved::checked_api_call<fun>(
     [](auto status, auto l) {
-      cuda_safe_call(status, l);
+      ::cuda::experimental::stf::cuda_safe_call(status, l);
     },
     loc);
 }
@@ -827,9 +828,9 @@ _CCCL_REQUIRES((!::cuda::std::is_void_v<reserved::first_param<fun>>) _CCCL_AND(
                                                           reserved::out_param<reserved::last_param<fun>>*>))
 _CCCL_HOST_API auto cuda_safe_call(with_location<reserved::first_param<fun>> p0, Ps&&... rest)
 {
-  return reserved::checked_api_call<fun>(
+  return ::cuda::experimental::stf::reserved::checked_api_call<fun>(
     [](auto status, auto l) {
-      cuda_safe_call(status, l);
+      ::cuda::experimental::stf::cuda_safe_call(status, l);
     },
     p0.loc,
     ::cuda::std::forward<reserved::first_param<fun>>(p0.payload),
@@ -850,7 +851,7 @@ _CCCL_REQUIRES(
 _CCCL_HOST_API auto cuda_safe_call(with_location<reserved::second_param<fun>> p0, Ps&&... rest)
 {
   reserved::out_param<reserved::first_param<fun>> result{};
-  cuda_safe_call(
+  ::cuda::experimental::stf::cuda_safe_call(
     fun(&result, ::cuda::std::forward<reserved::second_param<fun>>(p0.payload), ::cuda::std::forward<Ps>(rest)...),
     p0.loc);
   return result;
@@ -915,10 +916,10 @@ _CCCL_HOST_API inline cudaError_t test_last_output_param(double in, int* out)
 UNITTEST("cuda_try2")
 {
   //! [cuda_try2]
-  int dev = cuda_try<cudaGetDevice>(); // continue execution if the call is successful
-  cuda_try(cudaGetDevice(&dev)); // equivalent to the line above
-  EXPECT(cuda_try<test_first_output_param>() == 1);
-  EXPECT(cuda_try<test_last_output_param>(2.0) == 2);
+  int dev = ::cuda::experimental::stf::cuda_try<cudaGetDevice>(); // continue execution if the call is successful
+  ::cuda::experimental::stf::cuda_try(::cudaGetDevice(&dev)); // equivalent to the line above
+  EXPECT(::cuda::experimental::stf::cuda_try<test_first_output_param>() == 1);
+  EXPECT(::cuda::experimental::stf::cuda_try<test_last_output_param>(2.0) == 2);
   //! [cuda_try2]
 };
 
@@ -940,7 +941,7 @@ UNITTEST("cuda_try location capture")
   const auto expected_line = ::cuda::std::source_location::current().line() + 3;
   try
   {
-    cuda_try<test_failing_direct>(0);
+    ::cuda::experimental::stf::cuda_try<test_failing_direct>(0);
     EXPECT(false, "should have thrown");
   }
   catch (const cuda_exception& e)
@@ -956,7 +957,7 @@ UNITTEST("cuda_try location capture")
   // Reference parameters keep their value category through the wrapper.
   // NOLINTNEXTLINE(misc-const-correctness) -- mutated through the int& parameter the test propagates
   int v = 0;
-  cuda_try<test_lvalue_ref_param>(v);
+  ::cuda::experimental::stf::cuda_try<test_lvalue_ref_param>(v);
   EXPECT(v == 5);
 };
 #  endif // !(_CCCL_CUDA_COMPILER(NVCC) && _CCCL_CTK_BELOW(12, 1))
@@ -964,10 +965,10 @@ UNITTEST("cuda_try location capture")
 UNITTEST("cuda_safe_call2")
 {
   //! [cuda_safe_call2]
-  int dev = cuda_safe_call<cudaGetDevice>(); // aborting sibling of cuda_try<cudaGetDevice>()
-  cuda_safe_call(cudaGetDevice(&dev)); // equivalent to the line above
-  EXPECT(cuda_safe_call<test_first_output_param>() == 1);
-  EXPECT(cuda_safe_call<test_last_output_param>(2.0) == 2);
+  int dev = ::cuda::experimental::stf::cuda_safe_call<cudaGetDevice>(); // aborting sibling of cuda_try<cudaGetDevice>()
+  ::cuda::experimental::stf::cuda_safe_call(::cudaGetDevice(&dev)); // equivalent to the line above
+  EXPECT(::cuda::experimental::stf::cuda_safe_call<test_first_output_param>() == 1);
+  EXPECT(::cuda::experimental::stf::cuda_safe_call<test_last_output_param>(2.0) == 2);
   //! [cuda_safe_call2]
 };
 #endif // UNITTESTED_FILE

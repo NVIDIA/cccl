@@ -313,7 +313,7 @@ CCCL's CI is built on GitHub Actions and relies on a dynamically generated job m
 * **`.github/actions/workflow-results/`**
 
   * Aggregates artifacts and results.
-  * Marks workflow as failed if any job fails or an override matrix is present.
+  * Marks workflow as failed if any job fails.
 
 * **`.github/workflows/ci-workflow-{pull-request,nightly,weekly}.yml`**
 
@@ -369,6 +369,21 @@ When editing or reviewing CCCL code for style, read `.agent/skills/cccl-style/SK
 ### Test Guidance
 
 When writing, updating, reviewing, or validating CCCL tests, read `.agent/skills/cccl-test/SKILL.md`. It routes to the common CCCL test reference and any path-specific test reference that applies to the files being changed.
+
+---
+
+## cuda.coop.cutlass documentation maintenance
+
+For changes to `python/cuda_coop_cutlass/`, `docs/python/coop_cutlass/`,
+`docs/_static/coop-*`, or `docs/_ext/coop_visualization.py`, read
+[the package's contributor and review guidance](python/cuda_coop_cutlass/AGENTS.md).
+When a new or changed CUB primitive under `cub/cub/block/` or `cub/cub/warp/`
+affects `cuda.coop.cutlass`, update the affected package code, tests and
+documentation in the same pull request.
+Update affected documentation, runnable examples, and diagrams in the same
+change when behavior or a depicted compiler path changes. Reviewers should
+check for stale contracts, symbol names, phase order, and storage ownership.
+Only update material affected by the change; do not add FAQs by default.
 
 ---
 

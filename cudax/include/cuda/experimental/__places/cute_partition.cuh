@@ -57,6 +57,7 @@
 #include <cuda/std/__algorithm/copy.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/__tuple_dir/apply.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -343,11 +344,11 @@ public:
   {
     if (place_leaves.size() > max_leaves || local_leaves.size() > max_leaves)
     {
-      _CCCL_THROW(::std::invalid_argument, "cute_partition: at most max_leaves leaves are supported per mode");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition: at most max_leaves leaves are supported per mode");
     }
     if (place_leaves.size() != place_axes.size())
     {
-      _CCCL_THROW(::std::invalid_argument, "cute_partition: one grid axis is required per place leaf");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition: one grid axis is required per place leaf");
     }
     ::cuda::std::copy(place_leaves.begin(), place_leaves.end(), place_leaves_.begin());
     ::cuda::std::copy(place_axes.begin(), place_axes.end(), place_axes_.begin());
@@ -459,7 +460,7 @@ public:
           while (keep_going && x0 < t0)
           {
             const size_t pad_pos = row_pad_base + x0;
-            const size_t seg     = ::cuda::std::min(t0 - x0, s - (pad_pos % s));
+            const size_t seg     = (::cuda::std::min) (t0 - x0, s - (pad_pos % s));
             push((ind + x0) * elemsize, seg * elemsize, owner(pos4(x0, x1, x2, x3))); // pos4 widens to ssize_t; dims
                                                                                       // may exceed INT_MAX
             x0 += seg;
@@ -511,7 +512,7 @@ public:
       if (place_leaves_[k].extent > 1)
       {
         const auto stride = static_cast<size_t>(place_leaves_[k].stride);
-        s                 = (s == 0) ? stride : ::cuda::std::min(s, stride);
+        s                 = (s == 0) ? stride : (::cuda::std::min) (s, stride);
       }
     }
     return s;
@@ -609,7 +610,7 @@ public:
           cur_block++;
           continue;
         }
-        const size_t chunk = ::cuda::std::min(byte_len, block_end - byte_start);
+        const size_t chunk = (::cuda::std::min) (byte_len, block_end - byte_start);
         bool found         = false;
         for (auto& e : hist)
         {
@@ -701,7 +702,7 @@ public:
       const size_t first = start / block_size_bytes;
       // the last run's tail may end mid-block; the block is still pure
       const size_t count =
-        (::cuda::std::min(start + len, total_bytes) - start + block_size_bytes - 1) / block_size_bytes;
+        ((::cuda::std::min) (start + len, total_bytes) - start + block_size_bytes - 1) / block_size_bytes;
       runs.push_back(block_run{o, first, count});
       return true;
     });
@@ -806,8 +807,8 @@ public:
     {
       if (static_cast<size_t>(s.extent(d)) != true_dims_.get(d))
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition::apply: the task shape does not match the partition's extents");
+        _CCCL_THROW_STD(invalid_argument,
+                        "cute_partition::apply: the task shape does not match the partition's extents");
       }
     }
 
@@ -848,8 +849,7 @@ public:
       const auto hi_bound = b.get_end(d);
       if (lo_bound < 0 || lo_bound > hi_bound || static_cast<size_t>(hi_bound) > true_dims_.get(d))
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition::apply: the box is not contained in the partition's extents");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition::apply: the box is not contained in the partition's extents");
       }
       lo[d] = static_cast<size_t>(lo_bound);
       hi[d] = static_cast<size_t>(hi_bound);
@@ -963,9 +963,9 @@ private:
     {
       if (padded_dims_.get(d) != 1)
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition::apply: the iteration rank does not match the partition's "
-                    "extents");
+        _CCCL_THROW_STD(invalid_argument,
+                        "cute_partition::apply: the iteration rank does not match the partition's "
+                        "extents");
       }
     }
   }
@@ -979,8 +979,7 @@ private:
   {
     if (!(grid_dims == grid_dims_))
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "cute_partition::apply: the grid does not match the partition's grid extents");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition::apply: the grid does not match the partition's grid extents");
     }
 
     // The dispatch loop linearizes places into .x
@@ -1003,17 +1002,17 @@ private:
       const int a = place_axes_[k];
       if (a < 0 || a > 3)
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: place axis out of range");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: place axis out of range");
       }
       if (place_leaves_[k].extent != grid_dims_.get(static_cast<size_t>(a)))
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: place leaf extent does not match its grid axis extent");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: place leaf extent does not match its grid axis extent");
       }
       for (size_t j = 0; j < k; j++)
       {
         if (place_axes_[j] == a)
         {
-          _CCCL_THROW(::std::invalid_argument, "cute_partition: grid axis bound to more than one place leaf");
+          _CCCL_THROW_STD(invalid_argument, "cute_partition: grid axis bound to more than one place leaf");
         }
       }
     }
@@ -1024,17 +1023,18 @@ private:
     // replication is introduced.
     if (num_places() != grid_dims_.size())
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "cute_partition: the partition leaves grid places unused (a grid axis with extent > 1 is bound to no "
-                  "tensor dimension; replication is not supported). Collapse the unused grid axes or bind them to a "
-                  "tensor dimension.");
+      _CCCL_THROW_STD(
+        invalid_argument,
+        "cute_partition: the partition leaves grid places unused (a grid axis with extent > 1 is bound to no "
+        "tensor dimension; replication is not supported). Collapse the unused grid axes or bind them to a "
+        "tensor dimension.");
     }
 
     for (size_t d = 0; d < 4; d++)
     {
       if (true_dims_.get(d) < 1 || true_dims_.get(d) > padded_dims_.get(d))
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: true extents must be within [1, padded extents]");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: true extents must be within [1, padded extents]");
       }
     }
 
@@ -1048,11 +1048,11 @@ private:
       const layout_leaf& l = (k < num_place_leaves_) ? place_leaves_[k] : local_leaves_[k - num_place_leaves_];
       if (l.stride < 0)
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: negative strides are not supported");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: negative strides are not supported");
       }
       if (l.extent == 0)
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: leaf extents must be at least 1");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: leaf extents must be at least 1");
       }
       if (l.extent > 1)
       {
@@ -1069,15 +1069,15 @@ private:
     {
       if (static_cast<size_t>(all[k].stride) != expected_stride)
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition: leaves do not tile the padded space exactly (layout must be "
-                    "exact and bijective)");
+        _CCCL_THROW_STD(invalid_argument,
+                        "cute_partition: leaves do not tile the padded space exactly (layout must be "
+                        "exact and bijective)");
       }
       expected_stride *= all[k].extent;
     }
     if (expected_stride != padded_dims_.size())
     {
-      _CCCL_THROW(::std::invalid_argument, "cute_partition: layout size does not match the padded extents");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition: layout size does not match the padded extents");
     }
   }
 
@@ -1131,7 +1131,7 @@ template <typename... Specs>
 struct partition_spec
 {
   _CCCL_HOST_API explicit partition_spec(Specs... values_)
-      : values(mv(values_)...)
+      : values(::cuda::experimental::places::mv(values_)...)
   {}
 
   ::cuda::std::tuple<Specs...> values;
@@ -1212,8 +1212,7 @@ public:
     if (descriptor.place_leaves().size() != num_place_leaves || descriptor.place_axes().size() != num_place_leaves
         || descriptor.local_leaves().size() != num_local_leaves)
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "cute_partition: descriptor topology does not match the static partition type");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition: descriptor topology does not match the static partition type");
     }
 
     ::cuda::std::copy(descriptor.place_leaves().begin(), descriptor.place_leaves().end(), place_leaves_.begin());
@@ -1224,7 +1223,7 @@ public:
     {
       if (padded_dims_.get(d) != 1)
       {
-        _CCCL_THROW(::std::invalid_argument, "cute_partition: rank does not match the partition extents");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition: rank does not match the partition extents");
       }
     }
   }
@@ -1312,8 +1311,8 @@ public:
     {
       if (static_cast<size_t>(s.extent(d)) != true_dims_.get(d))
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition::apply: the task shape does not match the partition's extents");
+        _CCCL_THROW_STD(invalid_argument,
+                        "cute_partition::apply: the task shape does not match the partition's extents");
       }
       hi[d] = true_dims_.get(d);
     }
@@ -1333,8 +1332,7 @@ public:
       const auto hi_bound = b.get_end(d);
       if (lo_bound < 0 || lo_bound > hi_bound || static_cast<size_t>(hi_bound) > true_dims_.get(d))
       {
-        _CCCL_THROW(::std::invalid_argument,
-                    "cute_partition::apply: the box is not contained in the partition's extents");
+        _CCCL_THROW_STD(invalid_argument, "cute_partition::apply: the box is not contained in the partition's extents");
       }
       lo[d] = static_cast<size_t>(lo_bound);
       hi[d] = static_cast<size_t>(hi_bound);
@@ -1447,8 +1445,7 @@ private:
   {
     if (!(grid_dims == grid_dims_))
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "cute_partition::apply: the grid does not match the partition's grid extents");
+      _CCCL_THROW_STD(invalid_argument, "cute_partition::apply: the grid does not match the partition's grid extents");
     }
 
     const pos4 grid_coords = grid_dims_.index_to_pos(static_cast<size_t>(place_position.x));
@@ -1489,7 +1486,7 @@ make_partition_descriptor(dim4 true_dims, const ::std::vector<dim_spec>& spec, d
 {
   if (spec.size() > 4)
   {
-    _CCCL_THROW(::std::invalid_argument, "make_partition: at most 4 dimensions are supported");
+    _CCCL_THROW_STD(invalid_argument, "make_partition: at most 4 dimensions are supported");
   }
   const size_t rank = spec.size();
 
@@ -1507,12 +1504,12 @@ make_partition_descriptor(dim4 true_dims, const ::std::vector<dim_spec>& spec, d
     const auto& e = spec[d];
     if (e.mesh_axis < 0 || e.mesh_axis > 3)
     {
-      _CCCL_THROW(::std::invalid_argument, "make_partition: mesh_axis out of range");
+      _CCCL_THROW_STD(invalid_argument, "make_partition: mesh_axis out of range");
     }
     const size_t nplaces = grid_dims.get(static_cast<size_t>(e.mesh_axis));
     if (nplaces == 0)
     {
-      _CCCL_THROW(::std::invalid_argument, "make_partition: grid axis extents must be at least 1");
+      _CCCL_THROW_STD(invalid_argument, "make_partition: grid axis extents must be at least 1");
     }
 
     switch (e.policy)
@@ -1526,7 +1523,7 @@ make_partition_descriptor(dim4 true_dims, const ::std::vector<dim_spec>& spec, d
       case dim_policy::block_cyclic: {
         if (e.block == 0)
         {
-          _CCCL_THROW(::std::invalid_argument, "make_partition: block_cyclic requires a block size");
+          _CCCL_THROW_STD(invalid_argument, "make_partition: block_cyclic requires a block size");
         }
         const size_t super  = e.block * nplaces;
         const size_t nsuper = (extent + super - 1) / super;
@@ -1599,9 +1596,9 @@ make_partition_descriptor(dim4 true_dims, const ::std::vector<dim_spec>& spec, d
   }
 
   return cute_partition_descriptor(
-    mv(place_leaves),
-    mv(place_axes),
-    mv(local_leaves),
+    ::cuda::experimental::places::mv(place_leaves),
+    ::cuda::experimental::places::mv(place_axes),
+    ::cuda::experimental::places::mv(local_leaves),
     dim4(padded[0], padded[1], padded[2], padded[3]),
     true_dims,
     grid_dims);
@@ -1678,7 +1675,7 @@ _CCCL_HOST_API auto make_partition(dim4 true_dims, partition_spec<Specs...> spec
   {
     if (true_dims.get(d) != 1)
     {
-      _CCCL_THROW(::std::invalid_argument, "make_partition: the number of specs does not match the tensor rank");
+      _CCCL_THROW_STD(invalid_argument, "make_partition: the number of specs does not match the tensor rank");
     }
   }
 
@@ -1775,7 +1772,7 @@ _CCCL_HOST_API inline auto make_partition_placement_provider(
     if (auto runs = partition.try_block_runs(block_size_bytes, elemsize, budget))
     {
       stats.accuracy = 1.0; // exact: zero misplacement
-      return mv(*runs);
+      return ::cuda::experimental::places::mv(*runs);
     }
     // Census tier: straddling blocks resolved by exact byte majority with a
     // closed-form misplaced count (byte-true accuracy in the stats).
@@ -1785,14 +1782,14 @@ _CCCL_HOST_API inline auto make_partition_placement_provider(
       const size_t total_bytes = total_size * elemsize;
       stats.accuracy =
         total_bytes == 0 ? 1.0 : 1.0 - (static_cast<double>(misplaced) / static_cast<double>(total_bytes));
-      return owners_to_block_runs(mv(*owners));
+      return ::cuda::experimental::places::owners_to_block_runs(::cuda::experimental::places::mv(*owners));
     }
     // Sampled tier: opaque-density fallback (element-pitch interleavings).
     const auto owner_of = ::std::function<pos4(size_t)>([&partition, data_dims](size_t ind) {
       return partition.owner(data_dims.index_to_pos(ind));
     });
-    return owners_to_block_runs(
-      compute_block_owners(owner_of, nblocks, block_size_bytes, elemsize, total_size, probes, stats));
+    return ::cuda::experimental::places::owners_to_block_runs(::cuda::experimental::places::compute_block_owners(
+      owner_of, nblocks, block_size_bytes, elemsize, total_size, probes, stats));
   };
 }
 
@@ -1817,14 +1814,14 @@ template <typename Partition>
 {
   if (!(grid.get_dims() == partition.grid_dims()))
   {
-    _CCCL_THROW(::std::invalid_argument, "the partition's grid extents do not match the execution place grid");
+    _CCCL_THROW_STD(invalid_argument, "the partition's grid extents do not match the execution place grid");
   }
 
   const dim4 data_dims = partition.true_dims();
 
   if (block_size == 0)
   {
-    block_size = default_placement_block_size();
+    block_size = ::cuda::experimental::places::default_placement_block_size();
   }
 
   localized_stats stats;
@@ -1837,8 +1834,7 @@ template <typename Partition>
 
   if (elemsize == 0 || block_size < elemsize)
   {
-    _CCCL_THROW(::std::invalid_argument,
-                "placement blocks must hold at least one element (elemsize in [1, block size])");
+    _CCCL_THROW_STD(invalid_argument, "placement blocks must hold at least one element (elemsize in [1, block size])");
   }
 
   // Uniform descriptor access: the typed cute_partition wrapper exposes
@@ -1854,12 +1850,13 @@ template <typename Partition>
     }
   }();
 
-  auto provider = make_partition_placement_provider(desc, data_dims, total_elems, elemsize, probes);
+  auto provider =
+    ::cuda::experimental::places::make_partition_placement_provider(desc, data_dims, total_elems, elemsize, probes);
   const ::std::vector<block_run> runs = provider(block_size, stats.nblocks, stats);
 
   for (const auto& r : runs)
   {
-    const size_t grid_index = checked_grid_index(grid.get_dims(), r.owner);
+    const size_t grid_index = ::cuda::experimental::places::checked_grid_index(grid.get_dims(), r.owner);
     const data_place place  = grid.get_place(r.owner).affine_data_place();
     stats.bytes_per_place[place.to_string()] += r.num_blocks * block_size;
     stats.bytes_per_grid_index[grid_index] += r.num_blocks * block_size;
@@ -1873,12 +1870,12 @@ class data_place_cute_composite final : public data_place_interface
 {
 public:
   _CCCL_HOST_API data_place_cute_composite(exec_place grid, cute_partition_descriptor partition)
-      : grid_(mv(grid))
-      , partition_(mv(partition))
+      : grid_(::cuda::experimental::places::mv(grid))
+      , partition_(::cuda::experimental::places::mv(partition))
   {
     if (!(grid_.get_dims() == partition_.grid_dims()))
     {
-      _CCCL_THROW(::std::invalid_argument, "the partition's grid extents do not match the execution place grid");
+      _CCCL_THROW_STD(invalid_argument, "the partition's grid extents do not match the execution place grid");
     }
   }
 
@@ -1928,9 +1925,10 @@ public:
 
   _CCCL_HOST_API void* allocate(::cuda::std::ptrdiff_t, cudaStream_t) const override
   {
-    _CCCL_THROW(::std::runtime_error,
-                "cute-partition composite data_place cannot allocate from a byte count alone: use allocate_nd with the "
-                "partition's true extents or allocate through logical data");
+    _CCCL_THROW_STD(
+      runtime_error,
+      "cute-partition composite data_place cannot allocate from a byte count alone: use allocate_nd with the "
+      "partition's true extents or allocate through logical data");
   }
 
   _CCCL_HOST_API void* allocate_nd(dim4 data_dims, size_t elemsize, cudaStream_t) const override
@@ -1939,25 +1937,25 @@ public:
     // must be the ones the partition was built for.
     if (!(data_dims == partition_.true_dims()))
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "cute composite data_place: requested extents do not match the partition's true "
-                  "extents");
+      _CCCL_THROW_STD(invalid_argument,
+                      "cute composite data_place: requested extents do not match the partition's true "
+                      "extents");
     }
 
     auto arr = ::std::make_unique<localized_array>(
       grid_,
-      make_partition_placement_provider(partition_, data_dims, data_dims.size(), elemsize),
+      ::cuda::experimental::places::make_partition_placement_provider(partition_, data_dims, data_dims.size(), elemsize),
       data_dims.size(),
       elemsize,
       data_dims);
-    void* ptr                           = arr->get_base_ptr();
-    get_composite_alloc_registry()[ptr] = ::cuda::std::move(arr);
+    void* ptr                                                         = arr->get_base_ptr();
+    ::cuda::experimental::places::get_composite_alloc_registry()[ptr] = ::cuda::std::move(arr);
     return ptr;
   }
 
   _CCCL_HOST_API void deallocate(void* ptr, size_t, cudaStream_t) const override
   {
-    deallocate_composite_data_place(ptr);
+    ::cuda::experimental::places::deallocate_composite_data_place(ptr);
   }
 
   _CCCL_HOST_API bool allocation_is_stream_ordered() const override
@@ -1990,7 +1988,7 @@ private:
  */
 _CCCL_HOST_API inline data_place make_composite_data_place(const exec_place& grid, cute_partition_descriptor partition)
 {
-  return data_place(::std::make_shared<data_place_cute_composite>(grid, mv(partition)));
+  return data_place(::std::make_shared<data_place_cute_composite>(grid, ::cuda::experimental::places::mv(partition)));
 }
 
 /**
@@ -2009,7 +2007,7 @@ UNITTEST("make_partition blocked leaves and owners")
   // 2-D tensor (6, 4), dimension 1 blocked over 2 places (axis 0)
   const dim4 true_dims(6, 4);
   const dim4 grid_dims(2);
-  auto part = make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
+  auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
 
   static_assert(decltype(part)::rank_v == 2);
   static_assert(decltype(part)::place_leaf_count_v == 1);
@@ -2017,8 +2015,8 @@ UNITTEST("make_partition blocked leaves and owners")
   static_assert(::cuda::std::is_trivially_copyable_v<decltype(part)>);
   static_assert(sizeof(static_cute_sub_shape<2, 2>) < sizeof(cute_sub_shape<2>));
 
-  const auto runtime_part =
-    make_partition_descriptor(true_dims, {dim_spec{}, dim_spec{dim_policy::blocked, 0, 0}}, grid_dims);
+  const auto runtime_part = ::cuda::experimental::places::make_partition_descriptor(
+    true_dims, {dim_spec{}, dim_spec{dim_policy::blocked, 0, 0}}, grid_dims);
   EXPECT(part.descriptor() == runtime_part);
 
   EXPECT(part.padded_dims() == dim4(6, 4));
@@ -2042,7 +2040,7 @@ UNITTEST("make_partition pads uneven blocked dimensions")
   // unclamped layout would leak coordinates of one place into another.
   const dim4 true_dims(4, 5);
   const dim4 grid_dims(2);
-  auto part = make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
+  auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
 
   EXPECT(part.padded_dims() == dim4(4, 6));
 
@@ -2065,13 +2063,14 @@ UNITTEST("make_partition cyclic and block_cyclic owners")
 {
   const dim4 grid_dims(2);
 
-  auto cyc = make_partition(dim4(7), partition_spec{cyclic<0>}, grid_dims);
+  auto cyc = ::cuda::experimental::places::make_partition(dim4(7), partition_spec{cyclic<0>}, grid_dims);
   for (size_t x = 0; x < 7; x++)
   {
     EXPECT(cyc.owner(pos4(x)) == pos4(x % 2));
   }
 
-  auto bc = make_partition(dim4(8), partition_spec{block_cyclic<0>(2)}, grid_dims);
+  auto bc = ::cuda::experimental::places::make_partition(
+    dim4(8), partition_spec{::cuda::experimental::places::block_cyclic<0>(2)}, grid_dims);
   static_assert(decltype(bc)::local_leaf_count_v == 2);
   for (size_t x = 0; x < 8; x++)
   {
@@ -2084,7 +2083,7 @@ UNITTEST("cute_partition owner matches blocked_partition get_executor")
   // Same policy expressed via make_partition and via the classic partitioner
   const dim4 true_dims(10);
   const dim4 grid_dims(3);
-  auto part = make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
+  auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
 
   for (size_t x = 0; x < 10; x++)
   {
@@ -2114,7 +2113,7 @@ UNITTEST("cute_partition rejects lower-rank iteration")
   // omitting it would still discard ownership coordinates and duplicate work.
   const dim4 true_dims(8, 1);
   const dim4 grid_dims(2, 2);
-  const auto part = make_partition_descriptor(
+  const auto part = ::cuda::experimental::places::make_partition_descriptor(
     true_dims, {dim_spec{dim_policy::blocked, 0, 0}, dim_spec{dim_policy::blocked, 1, 0}}, grid_dims);
   const box<1> line({0ul, 8ul});
 
@@ -2134,7 +2133,7 @@ UNITTEST("cute partitions reject reversed regions")
 {
   const dim4 dims(8);
   const dim4 grid(2);
-  const auto part       = make_partition(dims, partition_spec{blocked<0>}, grid);
+  const auto part       = ::cuda::experimental::places::make_partition(dims, partition_spec{blocked<0>}, grid);
   const auto descriptor = part.descriptor();
   const box<1> reversed({6ul, 2ul});
 
@@ -2162,7 +2161,8 @@ UNITTEST("cute_partition validation rejects inexact layouts")
   const ::cuda::std::array<layout_leaf, 1> place_leaves{{{2, 4}}};
   const ::cuda::std::array<int, 1> place_axes{{0}};
   const ::cuda::std::array<layout_leaf, 1> local_leaves{{{4, 1}}};
-  const auto exact = make_partition<1>(place_leaves, place_axes, local_leaves, dims, dims, grid);
+  const auto exact =
+    ::cuda::experimental::places::make_partition<1>(place_leaves, place_axes, local_leaves, dims, dims, grid);
   EXPECT(exact.owner(pos4(7)) == pos4(1));
 
   // Overlapping: both leaves have stride 1
@@ -2193,19 +2193,22 @@ UNITTEST("cute_partition validation rejects inexact layouts")
 UNITTEST("min_owner_run_bytes reports the certified run granularity")
 {
   // blocked: the smallest place-leaf stride is the chunk -> chunk * elemsize
-  const auto blocked_part = make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  const auto blocked_part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
   EXPECT(blocked_part.min_owner_run_bytes(4) == 8 * 4);
 
   // cyclic: ownership can change every element -> elemsize
-  const auto cyclic_part = make_partition_descriptor(dim4(16), {dim_spec{dim_policy::cyclic, 0, 0}}, dim4(2));
+  const auto cyclic_part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(16), {dim_spec{dim_policy::cyclic, 0, 0}}, dim4(2));
   EXPECT(cyclic_part.min_owner_run_bytes(4) == 4);
 
   // block_cyclic(b): ownership changes at block pitch -> b * elemsize
-  const auto bc_part = make_partition_descriptor(dim4(32), {dim_spec{dim_policy::block_cyclic, 0, 4}}, dim4(2));
+  const auto bc_part = ::cuda::experimental::places::make_partition_descriptor(
+    dim4(32), {dim_spec{dim_policy::block_cyclic, 0, 4}}, dim4(2));
   EXPECT(bc_part.min_owner_run_bytes(2) == 4 * 2);
 
   // no place mode (nothing distributed): 0 by convention
-  const auto whole_part = make_partition_descriptor(dim4(16), {dim_spec{}}, dim4(1));
+  const auto whole_part = ::cuda::experimental::places::make_partition_descriptor(dim4(16), {dim_spec{}}, dim4(1));
   EXPECT(whole_part.min_owner_run_bytes(4) == 0);
 
   // consistency: a run granularity at or above the block size admits an
@@ -2240,7 +2243,8 @@ UNITTEST("try_block_runs: strict quotient emitted directly as runs")
 {
   // 16 elements of 4 B blocked over 2 places, 8 B blocks: boundary at byte
   // 32 = block 4 -> two runs, no per-block materialization.
-  const auto part = make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
   const auto runs = part.try_block_runs(8, 4);
   EXPECT(runs.has_value() == true);
   EXPECT(runs->size() == 2);
@@ -2256,7 +2260,8 @@ UNITTEST("try_block_runs: declines when a boundary falls inside a block")
 {
   // 13 one-byte elements blocked over 2: boundary at byte 7, blocks of 4 ->
   // no strict quotient; the census tier (try_block_owners) handles it.
-  const auto part = make_partition_descriptor(dim4(13), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(13), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
   EXPECT(!part.try_block_runs(4, 1).has_value());
 };
 
@@ -2264,7 +2269,8 @@ UNITTEST("try_block_runs: single place covers the VM tail")
 {
   // 10 elements of 4 B on one place, 16 B blocks: 40 B of payload round up
   // to 3 blocks; the single run must cover the partial tail block too.
-  const auto part = make_partition_descriptor(dim4(10), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(1));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(10), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(1));
   const auto runs = part.try_block_runs(16, 4);
   EXPECT(runs.has_value() == true);
   EXPECT(runs->size() == 1);
@@ -2276,7 +2282,8 @@ UNITTEST("try_block_owners: exact plan when boundaries align")
 {
   // 16 elements of 4 B blocked over 2 places, 8 B blocks: the ownership
   // boundary (element 8 == byte 32) is block-aligned -> exact plan.
-  const auto part   = make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(16), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
   size_t misplaced  = ~size_t(0);
   const auto owners = part.try_block_owners(/* block */ 8, /* elemsize */ 4, &misplaced);
   EXPECT(owners.has_value() == true);
@@ -2294,7 +2301,8 @@ UNITTEST("try_block_owners: straddling block goes to the byte majority")
   // the boundary falls at byte 7. With 4 B blocks, block 1 (bytes 4..7)
   // holds 3 bytes of place 0 and 1 byte of place 1 -> majority place 0,
   // exactly 1 misplaced byte; every other block is pure.
-  const auto part   = make_partition_descriptor(dim4(13), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(13), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
   size_t misplaced  = 0;
   const auto owners = part.try_block_owners(4, 1, &misplaced);
   EXPECT(owners.has_value() == true);
@@ -2311,7 +2319,8 @@ UNITTEST("try_block_owners: dense element-cyclic declines (sampled fallback)")
   // Element-cyclic over 2 places interleaves owners at element pitch: far
   // below any realistic block size, and the run enumeration would need one
   // run per element -> the analytic plan must decline via max_runs.
-  const auto part  = make_partition_descriptor(dim4(1 << 20), {dim_spec{dim_policy::cyclic, 0, 0}}, dim4(2));
+  const auto part = ::cuda::experimental::places::make_partition_descriptor(
+    dim4(1 << 20), {dim_spec{dim_policy::cyclic, 0, 0}}, dim4(2));
   size_t misplaced = 0;
   EXPECT(!part.try_block_owners(1 << 16, 4, &misplaced, /* max_runs */ 1 << 10).has_value());
 };
@@ -2322,7 +2331,8 @@ UNITTEST("try_block_owners: coarse block_cyclic is analyzable and majority-corre
   // holds two 16 B owner runs (4 elements each) -> every block is a 50/50
   // straddle; majority tie-breaks deterministically and the misplaced count
   // is exactly half the payload.
-  const auto part   = make_partition_descriptor(dim4(32), {dim_spec{dim_policy::block_cyclic, 0, 4}}, dim4(2));
+  const auto part = ::cuda::experimental::places::make_partition_descriptor(
+    dim4(32), {dim_spec{dim_policy::block_cyclic, 0, 4}}, dim4(2));
   size_t misplaced  = 0;
   const auto owners = part.try_block_owners(32, 4, &misplaced);
   EXPECT(owners.has_value() == true);
@@ -2332,7 +2342,8 @@ UNITTEST("try_block_owners: coarse block_cyclic is analyzable and majority-corre
 
 UNITTEST("try_block_owners: single place is one exact run")
 {
-  const auto part = make_partition_descriptor(dim4(1000), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(1));
+  const auto part =
+    ::cuda::experimental::places::make_partition_descriptor(dim4(1000), {dim_spec{dim_policy::blocked, 0, 0}}, dim4(1));
   // a unit grid axis contributes an extent-1 place leaf, which carries no
   // ownership boundary: the certified granularity must report "no
   // boundary" (0), not collapse to the leaf's stride
@@ -2353,8 +2364,9 @@ UNITTEST("try_block_owners: 2-D expert-major rows stay exact")
   // with 256 B blocks each row IS a block -> exact, first half place 0.
   // NB dimension 0 varies fastest in the linearization, so "expert-major"
   // here means dim 1 indexes the expert row.
-  const auto part  = make_partition_descriptor(dim4(64, 8), {dim_spec{}, dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
-  size_t misplaced = 0;
+  const auto part = ::cuda::experimental::places::make_partition_descriptor(
+    dim4(64, 8), {dim_spec{}, dim_spec{dim_policy::blocked, 0, 0}}, dim4(2));
+  size_t misplaced  = 0;
   const auto owners = part.try_block_owners(256, 4, &misplaced);
   EXPECT(owners.has_value() == true);
   EXPECT(misplaced == 0);
@@ -2374,7 +2386,7 @@ UNITTEST("make_partition rejects partitions that leave grid places unused")
   bool thrown = false;
   try
   {
-    make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
+    ::cuda::experimental::places::make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
   }
   catch (const ::std::invalid_argument&)
   {
@@ -2383,7 +2395,8 @@ UNITTEST("make_partition rejects partitions that leave grid places unused")
   EXPECT(thrown);
 
   // Binding every grid axis uses all places.
-  auto part = make_partition(dim4(12, 8), partition_spec{blocked<0>, blocked<1>}, grid_dims);
+  auto part =
+    ::cuda::experimental::places::make_partition(dim4(12, 8), partition_spec{blocked<0>, blocked<1>}, grid_dims);
   EXPECT(part.num_places() == grid_dims.size());
 };
 #endif // UNITTESTED_FILE

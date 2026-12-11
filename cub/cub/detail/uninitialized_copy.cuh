@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -13,8 +13,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/util_namespace.cuh>
+
 #include <cuda/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__new/device_new.h> // IWYU pragma: keep
+#include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__utility/forward.h>
 

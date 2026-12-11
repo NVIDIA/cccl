@@ -68,7 +68,7 @@ class buddy_allocator_metadata
     // Copy prereqs
     _CCCL_HOST_API avail_block(size_t index_, event_list prereqs_)
         : index(index_)
-        , prereqs(mv(prereqs_))
+        , prereqs(::cuda::experimental::stf::mv(prereqs_))
     {}
 
     size_t index = 0; // location of the block
@@ -82,7 +82,7 @@ public:
     _CCCL_ASSERT(size && (size & (size - 1)) == 0,
                  "Allocation requests for this allocator must pass a size that is a power of two.");
     // Initially, the whole memory is free, but depends on init_prereqs
-    free_lists_.back().emplace_back(0, mv(init_prereqs));
+    free_lists_.back().emplace_back(0, ::cuda::experimental::stf::mv(init_prereqs));
   }
 
   _CCCL_HOST_API ::std::ptrdiff_t allocate(size_t size, event_list& prereqs)
@@ -131,7 +131,7 @@ public:
       block_prereqs.merge(it->prereqs);
 
       buddy_list.erase(it);
-      index = ::cuda::std::min(index, ::std::ptrdiff_t(buddy_index));
+      index = (::cuda::std::min) (index, ::std::ptrdiff_t(buddy_index));
       level++;
     }
 
@@ -157,7 +157,7 @@ public:
     {
       if (!free_lists_[i].empty())
       {
-        fprintf(stderr, "Level %zu : %s bytes : ", i, pretty_print_bytes(power).c_str());
+        fprintf(stderr, "Level %zu : %s bytes : ", i, ::cuda::experimental::stf::pretty_print_bytes(power).c_str());
         for (const auto& b : free_lists_[i])
         {
           fprintf(stderr, "[%zu, %zu[ ", b.index, b.index + power);
@@ -202,7 +202,7 @@ private:
 
   _CCCL_HOST_API ::std::ptrdiff_t find_free_block(size_t level, event_list& prereqs)
   {
-    for (size_t current_level : each(level, free_lists_.size()))
+    for (size_t current_level : ::cuda::experimental::stf::each(level, free_lists_.size()))
     {
       if (free_lists_[current_level].empty())
       {
@@ -210,7 +210,7 @@ private:
       }
       auto& b                  = free_lists_[current_level].back();
       const size_t block_index = b.index;
-      event_list b_prereqs     = mv(b.prereqs);
+      event_list b_prereqs     = ::cuda::experimental::stf::mv(b.prereqs);
       free_lists_[current_level].pop_back();
 
       // Dependencies to reuse that block
@@ -249,7 +249,7 @@ class buddy_allocator : public block_allocator_interface
 public:
   _CCCL_HIDE_FROM_ABI buddy_allocator() = default;
   _CCCL_HOST_API buddy_allocator(block_allocator_untyped root_allocator_)
-      : root_allocator(mv(root_allocator_))
+      : root_allocator(::cuda::experimental::stf::mv(root_allocator_))
   {}
 
 private:
@@ -259,7 +259,7 @@ private:
     _CCCL_HOST_API per_place(void* base_, size_t size, event_list prereqs)
         : base(base_)
         , buffer_size(size)
-        , metadata(buffer_size, mv(prereqs))
+        , metadata(buffer_size, ::cuda::experimental::stf::mv(prereqs))
     {}
 
     per_place& operator=(const per_place&)                = delete;
@@ -329,6 +329,11 @@ public:
       result.merge(local_prereqs);
     }
     return result;
+  }
+
+  _CCCL_HOST_API bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return (root_allocator ? root_allocator : ctx.get_uncached_allocator()).allocation_is_stream_ordered(ctx);
   }
 
   _CCCL_HOST_API ::std::string to_string() const override

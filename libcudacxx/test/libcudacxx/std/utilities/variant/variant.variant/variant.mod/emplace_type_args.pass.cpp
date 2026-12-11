@@ -21,7 +21,6 @@
 #include <cuda/std/variant>
 
 #include "archetypes.h"
-#include "test_convertible.h"
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

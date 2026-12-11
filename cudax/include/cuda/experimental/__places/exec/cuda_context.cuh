@@ -33,7 +33,7 @@
 
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/__host_stdlib/stdexcept>
 #include <cuda/std/cstdint>
@@ -87,10 +87,10 @@ public:
    * @param affine The affine data place for this place
    */
   _CCCL_HOST_API exec_place_cuda_ctx_impl(CUcontext ctx, int devid, stream_pool pool, data_place affine)
-      : exec_place::impl(mv(affine))
+      : exec_place::impl(::cuda::experimental::places::mv(affine))
       , devid_(devid)
       , driver_context_(ctx)
-      , pool_(mv(pool))
+      , pool_(::cuda::experimental::places::mv(pool))
   {
     _CCCL_ASSERT(ctx != nullptr, "cuda_ctx exec_place requires a valid CUcontext");
     _CCCL_ASSERT(devid_ >= 0, "cuda_ctx exec_place requires a valid device ordinal");
@@ -107,10 +107,10 @@ public:
     _CCCL_ASSERT(idx == 0, "Index out of bounds for cuda_ctx exec_place");
 
     // Save the current context wrapped as a place so deactivate can restore it
-    CUcontext current_ctx = cuda_try<cuCtxGetCurrent>();
+    CUcontext current_ctx = ::cuda::experimental::places::cuda_try<cuCtxGetCurrent>();
     exec_place result     = exec_place(::std::make_shared<exec_place_cuda_ctx_impl>(saved_tag{}, current_ctx));
 
-    cuda_try<cuCtxSetCurrent>(driver_context_);
+    ::cuda::experimental::places::cuda_try<cuCtxSetCurrent>(driver_context_);
 
     return result;
   }
@@ -122,7 +122,7 @@ public:
     auto prev_impl      = ::std::static_pointer_cast<exec_place_cuda_ctx_impl>(prev.get_impl());
     CUcontext saved_ctx = prev_impl->driver_context_;
 
-    cuda_try<cuCtxSetCurrent>(saved_ctx);
+    ::cuda::experimental::places::cuda_try<cuCtxSetCurrent>(saved_ctx);
   }
 
   _CCCL_HOST_API bool is_device() const override
@@ -177,16 +177,16 @@ public:
 
 protected:
   _CCCL_HOST_API exec_place_cuda_ctx_impl(CUcontext ctx, int devid, stream_pool pool)
-      : exec_place_cuda_ctx_impl(ctx, devid, mv(pool), data_place::device(devid))
+      : exec_place_cuda_ctx_impl(ctx, devid, ::cuda::experimental::places::mv(pool), data_place::device(devid))
   {}
 
   _CCCL_HOST_API static int resolve_devid(CUcontext ctx, int devid)
   {
     const ::cuda::__ensure_current_context guard{ctx};
-    const int context_devid = static_cast<int>(cuda_try<cuCtxGetDevice>());
+    const int context_devid = static_cast<int>(::cuda::experimental::places::cuda_try<cuCtxGetDevice>());
     if (devid >= 0 && devid != context_devid)
     {
-      _CCCL_THROW(::std::invalid_argument, "CUcontext device ordinal does not match devid");
+      _CCCL_THROW_STD(invalid_argument, "CUcontext device ordinal does not match devid");
     }
     return context_devid;
   }
@@ -204,7 +204,7 @@ _CCCL_HOST_API inline exec_place exec_place::cuda_context(CUcontext ctx, int dev
     // Reject eagerly: with an explicit devid a null context would construct a
     // place that only fails (or silently unbinds the current context) at
     // activation time.
-    _CCCL_THROW(::std::invalid_argument, "exec_place::cuda_context requires a valid CUcontext");
+    _CCCL_THROW_STD(invalid_argument, "exec_place::cuda_context requires a valid CUcontext");
   }
   return exec_place(::std::make_shared<exec_place_cuda_ctx_impl>(ctx, devid, pool_size));
 }
@@ -215,15 +215,15 @@ struct primary_ctx_guard
 {
   _CCCL_HOST_API primary_ctx_guard()
       : dev([] {
-        cuda_try<cuInit>(0);
-        return cuda_try<cuDeviceGet>(0);
+        ::cuda::experimental::places::cuda_try<cuInit>(0);
+        return ::cuda::experimental::places::cuda_try<cuDeviceGet>(0);
       }())
-      , ctx(cuda_try<cuDevicePrimaryCtxRetain>(dev))
+      , ctx(::cuda::experimental::places::cuda_try<cuDevicePrimaryCtxRetain>(dev))
   {}
 
   _CCCL_HOST_API ~primary_ctx_guard()
   {
-    cuda_try(cuDevicePrimaryCtxRelease(dev));
+    ::cuda::experimental::places::cuda_try(cuDevicePrimaryCtxRelease(dev));
   }
 
   CUdevice dev  = -1;
@@ -294,12 +294,12 @@ UNITTEST("cuda_context exec_place activate/deactivate round trip")
 
   auto p = exec_place::cuda_context(guard.ctx, 0);
 
-  CUcontext before = cuda_try<cuCtxGetCurrent>();
+  CUcontext before = ::cuda::experimental::places::cuda_try<cuCtxGetCurrent>();
   {
     const exec_place_scope scope(p);
-    EXPECT(cuda_try<cuCtxGetCurrent>() == guard.ctx);
+    EXPECT(::cuda::experimental::places::cuda_try<cuCtxGetCurrent>() == guard.ctx);
   }
-  EXPECT(cuda_try<cuCtxGetCurrent>() == before);
+  EXPECT(::cuda::experimental::places::cuda_try<cuCtxGetCurrent>() == before);
 };
 #endif // UNITTESTED_FILE
 } // end namespace cuda::experimental::places

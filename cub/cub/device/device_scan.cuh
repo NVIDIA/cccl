@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_scan.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -27,6 +27,7 @@
 
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/future_value.cuh>
@@ -38,6 +39,7 @@
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/device/dispatch/dispatch_scan_by_key.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
 #include <cuda/__execution/determinism.h>
@@ -45,6 +47,7 @@
 #include <cuda/__execution/tune.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/invoke.h>
@@ -2514,7 +2517,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2616,7 +2619,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements

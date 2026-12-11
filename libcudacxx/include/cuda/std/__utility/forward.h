@@ -25,7 +25,7 @@
 #include <cuda/std/__type_traits/remove_reference.h> // IWYU pragma: keep
 
 #if _CCCL_COMPILER(CLANG, >=, 15) || _CCCL_COMPILER(GCC, >=, 12) \
-  || (_CCCL_COMPILER(NVRTC) && defined(__NV_BUILTIN_MOVE_FORWARD))
+  || (_CCCL_CUDA_COMPILER(NVRTC) && defined(__NV_BUILTIN_MOVE_FORWARD))
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 1
 #else // ^^^ has builtin std::forward ^^^ / vvv no builtin std::forward vvv
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 0
@@ -39,7 +39,7 @@
 
 // We cannot use host features if we are building in freestanding
 // However, NVRTC handles it specially
-#if _CCCL_FREESTANDING() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_FREESTANDING() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  undef _CCCL_HAS_BUILTIN_STD_FORWARD
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 0
 #endif // _CCCL_ENABLE_FREESTANDING
@@ -56,6 +56,8 @@
 #    include <bits/move.h> // IWYU pragma: keep
 #  elif _CCCL_HOST_STD_LIB(LIBCXX) && __has_include(<__utility/forward.h>)
 #    include <__utility/forward.h>
+#  elif _CCCL_HOST_STD_LIB(STL)
+#    include <type_traits> // for ::std::forward
 #  elif _CCCL_HOSTED()
 #    include <utility>
 #  endif // _CCCL_HOSTED()

@@ -1,98 +1,90 @@
-<!-- Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
-
-SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
--->
-
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cutlass-phases-overview-title cutlass-phases-overview-desc" viewBox="0 0 270 1726">
-  <title id="cutlass-phases-overview-title">Compiler phases: overview</title>
-  <desc id="cutlass-phases-overview-desc">Read from top to bottom. CuTe traces symbolic calls. cuda.coop.cutlass finalizes the provider bundle inside the CuTe hook. CuTe then compiles and links the kernel.</desc>
-  <defs>
-    <marker id="cutlass-phases-overview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#44556b"/>
-    </marker>
-  </defs>
-  <rect width="270" height="1726" fill="#ffffff"/>
-  <text x="8" y="22" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">1. Trace the kernel</text>
-  <g data-node="Python with symbolic values → typed IR" role="group" aria-label="CuTe compiler. Python with symbolic values → typed IR. CuTe traces the kernel and its control flow.. Cooperative calls emit IR during tracing.">
-    <rect x="8" y="36.400000000000006" width="254" height="156.4" rx="7" fill="#e9f2fb" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="66.80000000000001" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Python with symbolic values →</text>
-    <text x="20" y="89.20000000000002" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">typed IR</text>
-    <text x="20" y="111.60000000000002" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">CuTe traces the kernel and its</text>
-    <text x="20" y="134.00000000000003" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">control flow.</text>
-    <text x="20" y="156.40000000000003" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Cooperative calls emit IR during</text>
-    <text x="20" y="178.80000000000004" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">tracing.</text>
-  </g>
-  <path d="M135 195.8V220.8" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="248.8" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">2. Plan each call</text>
-  <g data-node="Select the provider and its ABI" role="group" aria-label="cuda.coop.cutlass. Select the provider and its ABI. Use value types, controls, and exact launch facts.. Use CUB. Derive the provider symbol.">
-    <rect x="8" y="263.2" width="254" height="134" rx="7" fill="#e5f1d7" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="293.59999999999997" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Select the provider and its ABI</text>
-    <text x="20" y="315.99999999999994" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Use value types, controls, and exact</text>
-    <text x="20" y="338.3999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">launch facts.</text>
-    <text x="20" y="360.7999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Use CUB. Derive the</text>
-    <text x="20" y="383.1999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">provider symbol.</text>
-  </g>
-  <path d="M135 400.2V425.2" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="453.2" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">3. Emit calls and collect requests</text>
-  <g data-node="Emit symbolic calls; keep provider requests" role="group" aria-label="cuda.coop.cutlass. Emit symbolic calls; keep provider requests. Each call names its provider before LTO-IR exists.. Keep distinct requests in the trace's session.. Record scratch uses with temporary operands when needed.">
-    <rect x="8" y="467.59999999999997" width="254" height="201.20000000000002" rx="7" fill="#e5f1d7" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="497.99999999999994" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Emit symbolic calls; keep provider</text>
-    <text x="20" y="520.4" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">requests</text>
-    <text x="20" y="542.8" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Each call names its provider before</text>
-    <text x="20" y="565.1999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">LTO-IR exists.</text>
-    <text x="20" y="587.5999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Keep distinct requests in the trace's</text>
-    <text x="20" y="609.9999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">session.</text>
-    <text x="20" y="632.3999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Record scratch uses with temporary</text>
-    <text x="20" y="654.7999999999998" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">operands when needed.</text>
-  </g>
-  <path d="M135 671.8V696.8" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="724.8" font-family="sans-serif" font-size="12px" font-weight="400" fill="#44556b">Tracing complete · finalize providers before</text>
-  <text x="8" y="745.8" font-family="sans-serif" font-size="12px" font-weight="400" fill="#44556b">kernel compilation</text>
-  <text x="8" y="776.8" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">4. Finalize the provider bundle</text>
-  <g data-node="Compile or reuse the completed bundle" role="group" aria-label="cuda.coop.cutlass. Compile or reuse the completed bundle. After tracing, render one C++ unit for the session.. On a cache miss, NVRTC returns provider LTO-IR.. The same program supplies any scratch layouts.">
-    <rect x="8" y="791.1999999999999" width="254" height="201.20000000000002" rx="7" fill="#e5f1d7" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="821.5999999999999" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Compile or reuse the completed</text>
-    <text x="20" y="843.9999999999999" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">bundle</text>
-    <text x="20" y="866.3999999999999" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">After tracing, render one C++ unit for</text>
-    <text x="20" y="888.7999999999998" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">the session.</text>
-    <text x="20" y="911.1999999999998" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">On a cache miss, NVRTC returns</text>
-    <text x="20" y="933.5999999999998" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">provider LTO-IR.</text>
-    <text x="20" y="955.9999999999998" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">The same program supplies any</text>
-    <text x="20" y="978.3999999999997" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">scratch layouts.</text>
-  </g>
-  <path d="M135 995.4V1020.4" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="1048.4" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">5. Resolve deferred scratch</text>
-  <g data-node="Resolve scratch; attach the provider link input" role="group" aria-label="cuda.coop.cutlass. Resolve scratch; attach the provider link input. For deferred uses, apply the C++ sizes and alignments.. Allocate at kernel entry. Bind each call to its slice.. Attach the LTO-IR path to gpu.module link-libraries.">
-    <rect x="8" y="1062.8000000000002" width="254" height="201.20000000000002" rx="7" fill="#e5f1d7" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="1093.2000000000003" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Resolve scratch; attach the provider</text>
-    <text x="20" y="1115.6000000000004" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">link input</text>
-    <text x="20" y="1138.0000000000005" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">For deferred uses, apply the C++</text>
-    <text x="20" y="1160.4000000000005" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">sizes and alignments.</text>
-    <text x="20" y="1182.8000000000006" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Allocate at kernel entry. Bind each</text>
-    <text x="20" y="1205.2000000000007" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">call to its slice.</text>
-    <text x="20" y="1227.6000000000008" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Attach the LTO-IR path to</text>
-    <text x="20" y="1250.000000000001" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">gpu.module link-libraries.</text>
-  </g>
-  <path d="M135 1267.0000000000002V1292.0000000000002" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="1320.0000000000002" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">6. Compile and link the kernel</text>
-  <g data-node="Completed kernel IR + provider LTO-IR → cubin" role="group" aria-label="CuTe compiler. Completed kernel IR + provider LTO-IR → cubin. Hash and build the module after the finalization hook.. Merge gpu.module link-libraries into LinkLibraries; compile.. nvJitLink resolves provider symbols. LTO can inline them.">
-    <rect x="8" y="1334.4000000000003" width="254" height="201.20000000000002" rx="7" fill="#e9f2fb" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="1364.8000000000004" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Completed kernel IR + provider</text>
-    <text x="20" y="1387.2000000000005" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">LTO-IR → cubin</text>
-    <text x="20" y="1409.6000000000006" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Hash and build the module after the</text>
-    <text x="20" y="1432.0000000000007" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">finalization hook.</text>
-    <text x="20" y="1454.4000000000008" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Merge gpu.module link-libraries into</text>
-    <text x="20" y="1476.8000000000009" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">LinkLibraries; compile.</text>
-    <text x="20" y="1499.200000000001" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">nvJitLink resolves provider symbols.</text>
-    <text x="20" y="1521.600000000001" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">LTO can inline them.</text>
-  </g>
-  <path d="M135 1538.6000000000004V1563.6000000000004" marker-end="url(#cutlass-phases-overview-arrow)" fill="none" stroke="#44556b" stroke-width="1.5"/>
-  <text x="8" y="1591.6000000000004" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">7. Load and launch</text>
-  <g data-node="Load the device binary; obtain the kernel entry" role="group" aria-label="CuTe compiler. Load the device binary; obtain the kernel entry. Launch the compiled kernel.. Reuse it on later calls.">
-    <rect x="8" y="1606.0000000000005" width="254" height="111.60000000000001" rx="7" fill="#e9f2fb" stroke="#68798b" stroke-width="1"/>
-    <text x="20" y="1636.4000000000005" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">Load the device binary; obtain the</text>
-    <text x="20" y="1658.8000000000006" font-family="sans-serif" font-size="14px" font-weight="500" fill="#172b3a">kernel entry</text>
-    <text x="20" y="1681.2000000000007" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Launch the compiled kernel.</text>
-    <text x="20" y="1703.6000000000008" font-family="sans-serif" font-size="14px" font-weight="400" fill="#172b3a">Reuse it on later calls.</text>
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 1018" role="img" aria-labelledby="cutlass-phases-mobile-title cutlass-phases-mobile-desc">
+  <title id="cutlass-phases-mobile-title">Compiler phases: overview (mobile)</title>
+  <desc id="cutlass-phases-mobile-desc">Vertical host compilation phases from CuTe symbolic tracing through provider bundle compilation, scratch materialization, LTO-IR linking, and GPU launch. On Linux, CuTe merges the link libraries. On Windows, cuda.coop.cutlass calls nvJitLink and embeds the linked cubin.</desc>
+  <rect width="350" height="1018" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif">
+    <g data-node="1. Trace Python kernel into typed IR">
+      <rect x="12.0" y="14.0" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 18.0 14.6 H 17.5 Q 12.6 14.6 12.6 20.5 V 125.0 Q 12.6 130.9 17.5 130.9 H 18.0 Z" fill="#3b76b5"/>
+      <text x="27.0" y="35.0" font-size="11px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
+      <text x="27.0" y="54.0" font-size="13.5px" font-weight="bold" fill="#172b3a">1. Trace Kernel</text>
+      <text x="27.0" y="72.5" font-size="12.2px" font-weight="normal" fill="#33475b">CuTe runs @cute.kernel symbolically</text>
+      <text x="27.0" y="90.0" font-size="12.2px" font-weight="normal" fill="#33475b">and builds typed MLIR.</text>
+      <text x="27.0" y="107.5" font-size="12.2px" font-weight="normal" fill="#33475b">coop.* calls run during tracing.</text>
+    </g>
+    <line x1="175.0" y1="131.5" x2="175.0" y2="146.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,146.0 179.5,146.0 175.0,153.0" fill="#44556b"/>
+    <g data-node="2. Plan each CUB specialization">
+      <rect x="12.0" y="153.5" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 18.0 154.1 H 17.5 Q 12.6 154.1 12.6 160.0 V 264.5 Q 12.6 270.4 17.5 270.4 H 18.0 Z" fill="#4f8433"/>
+      <text x="27.0" y="174.5" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="27.0" y="193.5" font-size="13.5px" font-weight="bold" fill="#172b3a">2. Plan Call</text>
+      <text x="27.0" y="212.0" font-size="12.2px" font-weight="normal" fill="#33475b">Read operand dtypes, controls,</text>
+      <text x="27.0" y="229.5" font-size="12.2px" font-weight="normal" fill="#33475b">and exact launch facts.</text>
+      <text x="27.0" y="247.0" font-size="12.2px" font-weight="normal" fill="#33475b">Select CUB template and symbol.</text>
+    </g>
+    <line x1="175.0" y1="271.0" x2="175.0" y2="285.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,285.5 179.5,285.5 175.0,292.5" fill="#44556b"/>
+    <g data-node="3. Emit external calls and record requests">
+      <rect x="12.0" y="293.0" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 18.0 293.6 H 17.5 Q 12.6 293.6 12.6 299.5 V 404.0 Q 12.6 409.9 17.5 409.9 H 18.0 Z" fill="#4f8433"/>
+      <text x="27.0" y="314.0" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="27.0" y="333.0" font-size="13.5px" font-weight="bold" fill="#172b3a">3. Emit &amp; Record</text>
+      <text x="27.0" y="351.5" font-size="12.2px" font-weight="normal" fill="#33475b">Emit cute.ffi call by symbol name.</text>
+      <text x="27.0" y="369.0" font-size="12.2px" font-weight="normal" fill="#33475b">Keep unique provider requests and</text>
+      <text x="27.0" y="386.5" font-size="12.2px" font-weight="normal" fill="#33475b">deferred scratch placeholders.</text>
+    </g>
+    <line x1="175.0" y1="410.5" x2="175.0" y2="415.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,415.0 179.5,415.0 175.0,422.0" fill="#44556b"/>
+    <rect x="26.0" y="422.5" width="298.0" height="34.0" rx="10" fill="#edf3f8" stroke="#9fb2c4" stroke-width="1"/>
+    <text x="175.0" y="437.0" text-anchor="middle" font-size="11.2px" font-weight="bold" fill="#2c4257">Tracing complete</text>
+    <text x="175.0" y="450.5" text-anchor="middle" font-size="11px" font-weight="normal" fill="#44556b">Finalize hook runs before linking</text>
+    <line x1="175.0" y1="456.5" x2="175.0" y2="461.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,461.0 179.5,461.0 175.0,468.0" fill="#44556b"/>
+    <g data-node="4. Render and compile the C++ provider bundle">
+      <rect x="12.0" y="468.5" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 18.0 469.1 H 17.5 Q 12.6 469.1 12.6 475.0 V 579.5 Q 12.6 585.4 17.5 585.4 H 18.0 Z" fill="#4f8433"/>
+      <text x="27.0" y="489.5" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass + NVRTC</text>
+      <text x="27.0" y="508.5" font-size="13.5px" font-weight="bold" fill="#172b3a">4. Compile Bundle</text>
+      <text x="27.0" y="527.0" font-size="12.2px" font-weight="normal" fill="#33475b">Render one C++ unit with layout</text>
+      <text x="27.0" y="544.5" font-size="12.2px" font-weight="normal" fill="#33475b">probes for the trace session.</text>
+      <text x="27.0" y="562.0" font-size="12.2px" font-weight="normal" fill="#33475b">NVRTC compiles LTO-IR + layouts.</text>
+    </g>
+    <line x1="175.0" y1="586.0" x2="175.0" y2="600.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,600.5 179.5,600.5 175.0,607.5" fill="#44556b"/>
+    <g data-node="5. Materialize scratch, mark convergent, record link inputs">
+      <rect x="12.0" y="608.0" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 18.0 608.6 H 17.5 Q 12.6 608.6 12.6 614.5 V 719.0 Q 12.6 724.9 17.5 724.9 H 18.0 Z" fill="#4f8433"/>
+      <text x="27.0" y="629.0" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
+      <text x="27.0" y="648.0" font-size="13.5px" font-weight="bold" fill="#172b3a">5. Resolve Scratch</text>
+      <text x="27.0" y="666.5" font-size="12.2px" font-weight="normal" fill="#33475b">Allocate scratch with SmemAllocator</text>
+      <text x="27.0" y="684.0" font-size="12.2px" font-weight="normal" fill="#33475b">and replace placeholder operands.</text>
+      <text x="27.0" y="701.5" font-size="12.2px" font-weight="normal" fill="#33475b">Mark convergent and record link inputs.</text>
+    </g>
+    <line x1="175.0" y1="725.5" x2="175.0" y2="740.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,740.0 179.5,740.0 175.0,747.0" fill="#44556b"/>
+    <g data-node="6. Lower kernel IR and link device LTO-IR">
+      <rect x="12.0" y="747.5" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 18.0 748.1 H 17.5 Q 12.6 748.1 12.6 754.0 V 858.5 Q 12.6 864.4 17.5 864.4 H 18.0 Z" fill="#3b76b5"/>
+      <text x="27.0" y="768.5" font-size="11px" font-weight="bold" fill="#1e4f82">CuTe Compiler + nvJitLink</text>
+      <text x="27.0" y="787.5" font-size="13.5px" font-weight="bold" fill="#172b3a">6. Compile &amp; Link</text>
+      <text x="27.0" y="806.0" font-size="12.2px" font-weight="normal" fill="#33475b">Hash and lower finalized kernel IR.</text>
+      <text x="27.0" y="823.5" font-size="12.2px" font-weight="normal" fill="#33475b">On Windows, CCCL calls nvJitLink to</text>
+      <text x="27.0" y="841.0" font-size="12.2px" font-weight="normal" fill="#33475b">link kernel and provider LTO-IR into a cubin.</text>
+    </g>
+    <line x1="175.0" y1="865.0" x2="175.0" y2="879.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="170.5,879.5 179.5,879.5 175.0,886.5" fill="#44556b"/>
+    <g data-node="7. Load cubin and launch on GPU">
+      <rect x="12.0" y="887.0" width="326.0" height="117.5" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 18.0 887.6 H 17.5 Q 12.6 887.6 12.6 893.5 V 998.0 Q 12.6 1003.9 17.5 1003.9 H 18.0 Z" fill="#3b76b5"/>
+      <text x="27.0" y="908.0" font-size="11px" font-weight="bold" fill="#1e4f82">CuTe Compiler</text>
+      <text x="27.0" y="927.0" font-size="13.5px" font-weight="bold" fill="#172b3a">7. Load &amp; Launch</text>
+      <text x="27.0" y="945.5" font-size="12.2px" font-weight="normal" fill="#33475b">Load cubin and resolve kernel entry.</text>
+      <text x="27.0" y="963.0" font-size="12.2px" font-weight="normal" fill="#33475b">Launch on GPU and reuse compiled</text>
+      <text x="27.0" y="980.5" font-size="12.2px" font-weight="normal" fill="#33475b">kernel on subsequent calls.</text>
+    </g>
   </g>
 </svg>

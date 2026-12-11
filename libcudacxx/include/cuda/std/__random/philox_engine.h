@@ -24,8 +24,7 @@
 #include <cuda/__cmath/mul_hi.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
@@ -36,6 +35,18 @@
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -401,31 +412,44 @@ public:
     // save old flags
     const typename ios_base::fmtflags __flags = __is.flags();
 
-    __is.flags(ios_base::dec);
+    __is.flags(ios_base::dec | ios_base::skipws);
+    auto __parsed = __e;
 
     // input counter array (__x_)
     for (size_t __i = 0; __i < word_count; ++__i)
     {
-      __is >> __e.__x_[__i];
+      __is >> __parsed.__x_[__i];
     }
 
     // input key array (__k_)
     for (size_t __i = 0; __i < word_count / 2; ++__i)
     {
-      __is >> __e.__k_[__i];
+      __is >> __parsed.__k_[__i];
     }
 
     // input output buffer (__y_)
     for (size_t __i = 0; __i < word_count; ++__i)
     {
-      __is >> __e.__y_[__i];
+      __is >> __parsed.__y_[__i];
     }
 
     // input current position
-    __is >> __e.__j_;
+    __is >> __parsed.__j_;
 
     // restore flags
     __is.flags(__flags);
+
+    if (!__is.fail())
+    {
+      if (__parsed.__j_ < word_count)
+      {
+        __e = __parsed;
+      }
+      else
+      {
+        __is.setstate(ios_base::failbit);
+      }
+    }
 
     return __is;
   }
@@ -547,6 +571,15 @@ using philox4x64 =
   philox_engine<uint_fast64_t, 64, 4, 10, 0xCA5A826395121157, 0x9E3779B97F4A7C15, 0xD2E7470EE14C6C93, 0xBB67AE8584CAA73B>;
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

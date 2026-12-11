@@ -8,8 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/utility/run_once.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 

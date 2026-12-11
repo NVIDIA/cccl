@@ -3,6 +3,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # The CPU wheel build checks external LTO-IR linking before the GPU tests.
-nvidia-cutlass-dsl[cu13]>=4.9.0.dev1,<5
+nvidia-cutlass-dsl[cu13]==4.9.0
 cuda-bindings>=13.1,<14
-cuda-toolkit[nvrtc,nvjitlink]>=13.1,<14

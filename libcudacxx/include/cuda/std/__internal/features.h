@@ -27,7 +27,7 @@
 // We need `is_constant_evaluated` for clang and gcc. MSVC also needs extensive rework
 #ifndef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
 #elif _CCCL_COMPILER(MSVC)
 #  define _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() 0
@@ -75,7 +75,7 @@
 // We can only expose constexpr allocations if the compiler supports it
 // For now disable constexpr allocation support until we can actually use
 #if 0 && __cpp_constexpr_dynamic_alloc >= 201907L && __cpp_lib_constexpr_dynamic_alloc >= 201907L \
-  && _CCCL_STD_VER >= 2020 && !_CCCL_COMPILER(NVRTC)
+  && _CCCL_STD_VER >= 2020 && !_CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_HAS_CONSTEXPR_ALLOCATION
 #  define _CCCL_CONSTEXPR_CXX20_ALLOCATION constexpr
 #else // ^^^ has constexpr allocations ^^^ / vvv no constexpr allocations vvv
@@ -111,7 +111,15 @@
   ((_CCCL_HAS_SIMD_8BIT_PTX() || _CCCL_HAS_SIMD_8BIT_INTRINSICS()) && _CCCL_CUDA_COMPILATION() \
    && !_CCCL_TILE_COMPILATION())
 
-// TODO(fbusato): CTK 13.4 produces non-optimal code for SIMD SAT intrinsics
+// 8-bit arithmetic and saturating addition are supported on SM107f in PTX ISA 9.4
+#if __cccl_ptx_isa >= 940ULL
+#  define _CCCL_DISPATCH_SIMD_8BIT_TARGET(...) \
+    NV_DISPATCH_TARGET(NV_HAS_FEATURE_SM_107f, (__VA_ARGS__), NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
+#else
+#  define _CCCL_DISPATCH_SIMD_8BIT_TARGET(...) NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
+#endif
+
+// TODO(fbusato): CTK 13.5 produces non-optimal code for SIMD saturation intrinsics on SM107f and SM120f
 #define _CCCL_HAS_SIMD_SAT_INTRINSICS() 0
 #define _CCCL_HAS_SIMD_SAT_PTX()        (__cccl_ptx_isa >= 920ULL)
 #define _CCCL_HAS_SIMD_SAT()                                                                 \
@@ -138,7 +146,7 @@
 // Third party libraries
 
 #if (__has_include(<dlpack/dlpack.h>) || __has_include(<dlpack.h>)) && \
-     !_CCCL_COMPILER(NVRTC) && !defined(CCCL_DISABLE_DLPACK)
+     !_CCCL_CUDA_COMPILER(NVRTC) && !defined(CCCL_DISABLE_DLPACK)
 #  define _CCCL_HAS_DLPACK() 1
 #else // ^^^ has dlpack ^^^ / vvv no dlpack vvv
 #  define _CCCL_HAS_DLPACK() 0

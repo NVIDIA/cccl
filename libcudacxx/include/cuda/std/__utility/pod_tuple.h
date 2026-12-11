@@ -54,6 +54,13 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#ifdef empty_bases
+#  pragma push_macro("empty_bases")
+#  undef empty_bases
+#  define _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(empty_bases)
+
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 #if _CCCL_COMPILER(GCC) || _CCCL_COMPILER(NVHPC)
@@ -291,8 +298,8 @@ __apply(_Fn&& __fn, _Tuple&& __tupl, _Us&&... __us) noexcept(__detail::__nothrow
 #undef _CCCL_TUPLE_GET
 
 template <class _Fn, class _Tuple, class... _Us>
-using __apply_result_t _CCCL_NODEBUG =
-  decltype(::cuda::std::__apply(declval<_Fn>(), declval<_Tuple>(), declval<_Us>()...));
+using __apply_result_t _CCCL_NODEBUG = decltype(::cuda::std::__apply(
+  ::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Tuple>(), ::cuda::std::declval<_Us>()...));
 
 template <class _Fn, class _Tuple, class... _Us>
 _CCCL_CONCEPT __applicable = __detail::__applicable_v<_Fn, _Tuple, _Us...>;
@@ -370,7 +377,7 @@ _CCCL_TRIVIAL_API constexpr auto __get(_Tuple&& __tupl) noexcept -> auto&&
   }
   else
   {
-    return __detail::__get<_Index>(static_cast<_Tuple&&>(__tupl));
+    return ::cuda::std::__detail::__get<_Index>(static_cast<_Tuple&&>(__tupl));
   }
 }
 
@@ -419,9 +426,14 @@ _CCCL_API auto __remove_rvalue_ref(_Tp&&) noexcept -> _Tp;
 
 template <size_t _Index, class _Tuple>
 using __tuple_element_t _CCCL_NODEBUG =
-  decltype(::cuda::std::__remove_rvalue_ref(::cuda::std::__get<_Index>(declval<_Tuple>())));
+  decltype(::cuda::std::__remove_rvalue_ref(::cuda::std::__get<_Index>(::cuda::std::declval<_Tuple>())));
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#  pragma pop_macro("empty_bases")
+#  undef _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #include <cuda/std/__cccl/epilogue.h>
 

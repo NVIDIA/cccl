@@ -13,6 +13,7 @@
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 using AllConstraintsSatisfied = forward_iterator<int*>;
 static_assert(cuda::std::forward_iterator<AllConstraintsSatisfied>);

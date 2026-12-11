@@ -42,12 +42,12 @@ _CCCL_CONCEPT __can_borrow = is_lvalue_reference_v<_Tp> || enable_borrowed_range
 
 _CCCL_BEGIN_NAMESPACE_CPO(__begin)
 
-#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 // A deleted declaration suppresses ADL on these compilers.
 _CCCL_HOST_DEVICE void begin();
-#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51) ^^^ / vvv deleted declaration vvv
+#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC) ^^^ / vvv deleted declaration vvv
 _CCCL_HOST_DEVICE void begin() = delete;
-#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp>
@@ -58,29 +58,21 @@ concept __member_begin = __can_borrow<_Tp> && __workaround_52970<_Tp> && require
 template <class _Tp>
 concept __unqualified_begin =
   !__member_begin<_Tp> && __can_borrow<_Tp> && __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
-    { _LIBCUDACXX_AUTO_CAST(begin(__t)) } -> input_or_output_iterator;
+    { _LIBCUDACXX_AUTO_CAST(begin(__t)) } -> input_or_output_iterator; // NOLINT(cccl-avoid-adl)
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __member_begin_,
-  requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                      requires(__workaround_52970<_Tp>),
-                      requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(__t.begin()))>)));
+_CCCL_CONCEPT __member_begin = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__can_borrow<_Tp>),
+  requires(__workaround_52970<_Tp>),
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(__t.begin()));
 
 template <class _Tp>
-_CCCL_CONCEPT __member_begin = _CCCL_FRAGMENT(__member_begin_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __unqualified_begin_,
-  requires(_Tp&& __t)(requires(!__member_begin<_Tp>),
-                      requires(__can_borrow<_Tp>),
-                      requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      requires(input_or_output_iterator<decltype(_LIBCUDACXX_AUTO_CAST(begin(__t)))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_begin = _CCCL_FRAGMENT(__unqualified_begin_, _Tp);
+_CCCL_CONCEPT __unqualified_begin = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_begin<_Tp>),
+  requires(__can_borrow<_Tp>),
+  requires(__class_or_enum<remove_cvref_t<_Tp>>),
+  _Satisfies(input_or_output_iterator) _LIBCUDACXX_AUTO_CAST(begin(__t))); // NOLINT(cccl-avoid-adl)
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn
@@ -117,9 +109,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_begin<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(begin(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(begin(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(begin(__t));
+    return _LIBCUDACXX_AUTO_CAST(begin(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_TEMPLATE(class _Tp)
@@ -150,12 +142,12 @@ using iterator_t = decltype(::cuda::std::ranges::begin(::cuda::std::declval<_Tp&
 
 _CCCL_BEGIN_NAMESPACE_CPO(__end)
 
-#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 // A deleted declaration suppresses ADL on these compilers.
 _CCCL_HOST_DEVICE void end();
-#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51) ^^^ / vvv deleted declaration vvv
+#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC) ^^^ / vvv deleted declaration vvv
 _CCCL_HOST_DEVICE void end() = delete;
-#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC, <, 19, 51)
+#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp>
@@ -168,31 +160,23 @@ template <class _Tp>
 concept __unqualified_end =
   !__member_end<_Tp> && __can_borrow<_Tp> && __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
     typename iterator_t<_Tp>;
-    { _LIBCUDACXX_AUTO_CAST(end(__t)) } -> sentinel_for<iterator_t<_Tp>>;
+    { _LIBCUDACXX_AUTO_CAST(end(__t)) } -> sentinel_for<iterator_t<_Tp>>; // NOLINT(cccl-avoid-adl)
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __member_end_,
-  requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                      requires(__workaround_52970<_Tp>),
-                      typename(iterator_t<_Tp>),
-                      requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(__t.end())), iterator_t<_Tp>>)));
+_CCCL_CONCEPT __member_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__can_borrow<_Tp>),
+  requires(__workaround_52970<_Tp>),
+  typename(iterator_t<_Tp>),
+  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(__t.end()));
 
 template <class _Tp>
-_CCCL_CONCEPT __member_end = _CCCL_FRAGMENT(__member_end_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __unqualified_end_,
-  requires(_Tp&& __t)(requires(!__member_end<_Tp>),
-                      requires(__can_borrow<_Tp>),
-                      requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                      typename(iterator_t<_Tp>),
-                      requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(end(__t))), iterator_t<_Tp>>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_end = _CCCL_FRAGMENT(__unqualified_end_, _Tp);
+_CCCL_CONCEPT __unqualified_end = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_end<_Tp>),
+  requires(__can_borrow<_Tp>),
+  requires(__class_or_enum<remove_cvref_t<_Tp>>),
+  typename(iterator_t<_Tp>),
+  _Satisfies(sentinel_for, iterator_t<_Tp>) _LIBCUDACXX_AUTO_CAST(end(__t))); // NOLINT(cccl-avoid-adl)
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn
@@ -218,9 +202,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_end<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(end(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(end(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(end(__t));
+    return _LIBCUDACXX_AUTO_CAST(end(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_TEMPLATE(class _Tp)

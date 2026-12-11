@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_segmented_reduce.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -26,6 +26,7 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -35,6 +36,7 @@
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
 #include <cub/iterator/arg_index_input_iterator.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
@@ -46,13 +48,16 @@
 #include <cuda/__functional/maximum.h>
 #include <cuda/__functional/minimum.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/void_t.h>
@@ -76,6 +81,12 @@ CUB_NAMESPACE_BEGIN
 //!
 //! Usage Considerations
 //! +++++++++++++++++++++++++++++++++++++++++++++
+//!
+//! The accumulator type must be default constructible and must satisfy ``cuda::is_trivially_copyable_v``.
+//! For ``Reduce``, the accumulator type is the decayed result type of calling ``reduction_op`` with the initial value
+//! and an input value.
+//! The algorithm can copy accumulators bytewise. A bytewise copy bypasses copy constructors and copy assignment
+//! operators.
 //!
 //! @cdp_class{DeviceSegmentedReduce}
 //! @determinism{run_to_run}
@@ -148,16 +159,21 @@ private:
       typename ::cuda::std::conditional_t<::cuda::std::is_same_v<OverrideOffsetT, detail::use_default>,
                                           detail::common_iterator_value<BeginOffsetIteratorT, EndOffsetIteratorT>,
                                           ::cuda::std::type_identity<OverrideOffsetT>>::type;
+    using accum_t =
+      decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
+        static_cast<OverrideAccumT*>(nullptr)));
     static_assert(::cuda::std::is_integral_v<offset_t>, "Offset iterator value type should be integral.");
-    if constexpr (::cuda::std::is_integral_v<offset_t>)
+    static_assert(::cuda::std::is_default_constructible_v<accum_t>,
+                  "DeviceSegmentedReduce requires a default-constructible accumulator.");
+    if constexpr (::cuda::std::is_integral_v<offset_t> && ::cuda::std::is_default_constructible_v<accum_t>)
     {
-      using accum_t =
-        decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
-          static_cast<OverrideAccumT*>(nullptr)));
       using default_policy_selector_t =
         detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, ReductionOpT>;
       using policy_selector_t =
         detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
+      static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                    "DeviceSegmentedReduce requires a trivially copyable accumulator");
+
       return _CUB::detail::segmented_reduce::dispatch<OverrideAccumT, offset_t>(
         d_temp_storage,
         temp_storage_bytes,
@@ -197,21 +213,29 @@ private:
     using accum_t =
       decltype(_CUB::detail::segmented_reduce::select_segmented_accum_t<InputIteratorT, InitValueT, ReductionOpT>(
         static_cast<OverrideAccumT*>(nullptr)));
-    using default_policy_selector_t =
-      detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
-    using policy_selector_t =
-      detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
-    return _CUB::detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_in,
-      d_out,
-      num_segments,
-      segment_size,
-      reduction_op,
-      initial_value,
-      stream,
-      policy_selector_t{});
+    static_assert(::cuda::is_trivially_copyable_v<accum_t>,
+                  "DeviceSegmentedReduce requires a trivially copyable accumulator.");
+    static_assert(::cuda::std::is_default_constructible_v<accum_t>,
+                  "DeviceSegmentedReduce requires a default-constructible accumulator.");
+    if constexpr (::cuda::std::is_default_constructible_v<accum_t>)
+    {
+      using default_policy_selector_t =
+        detail::segmented_reduce::policy_selector_from_types<accum_t, OffsetT, ReductionOpT>;
+      using policy_selector_t =
+        detail::policy_selector_from_tuning_env_t<TuningEnvT, SegmentedReducePolicy, default_policy_selector_t>;
+      return _CUB::detail::segmented_reduce::dispatch_fixed_size<OverrideAccumT>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_in,
+        d_out,
+        num_segments,
+        segment_size,
+        reduction_op,
+        initial_value,
+        stream,
+        policy_selector_t{});
+    }
+    _CCCL_UNREACHABLE();
   }
 
   template <typename ReductionOpT, typename InputIteratorT, typename OutputIteratorT, typename EnvT>

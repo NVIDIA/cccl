@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,6 +18,8 @@
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl_ptx.cuh>
@@ -53,6 +55,15 @@ inline constexpr bool is_warp_vote_any_op =
 template <typename ReductionOp, typename T>
 inline constexpr bool is_warp_vote_all_op =
   ::cuda::std::is_same_v<T, bool> && ::cuda::__is_cuda_std_logical_and_v<ReductionOp, T>;
+
+template <typename T>
+inline constexpr bool is_16bit_integer_v = ::cuda::std::__cccl_is_integer_v<T> && sizeof(T) == 2;
+
+template <typename T>
+inline constexpr bool has_16bit_member_v = is_16bit_integer_v<T>;
+
+template <typename K, typename V>
+inline constexpr bool has_16bit_member_v<KeyValuePair<K, V>> = is_16bit_integer_v<K> || is_16bit_integer_v<V>;
 
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
 template <typename T, int LogicalWarpThreads>
@@ -230,15 +241,36 @@ struct WarpReduceShfl
     }
   }
 
+  struct shuffle_reduce_step
+  {
+    template <typename Step, typename ReductionOp>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+    operator()(Step step, WarpReduceShfl& self, T& input, ReductionOp reduction_op, const int last_lane) const
+    {
+      input = self.ReduceStep(input, reduction_op, last_lane, 1 << step);
+    }
+  };
+
   // Unrolls the reduction steps
   template <typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ShuffleReduce(T& input, ReductionOp reduction_op, const int last_lane)
   {
-    // capture clause prevents regressions
-    ::cuda::static_for<steps>([&, value = input, reduction_op](const int step) mutable {
-      value = ReduceStep(value, reduction_op, last_lane, 1u << step);
-      input = value;
-    });
+    // TODO(fbusato): Temporary workaround for the Thrust scan-by-key regression. Remove once the Thrust fix lands in
+    // CCCL 4.0 (see thrust/thrust/system/cuda/detail/scan_by_key.h)
+    if constexpr (has_16bit_member_v<T>)
+    {
+      // A stateless functor avoids extra packing for 16-bit scan-by-key accumulators.
+      // See https://github.com/NVIDIA/cccl/pull/12736.
+      ::cuda::static_for<steps>(shuffle_reduce_step{}, *this, input, reduction_op, last_lane);
+    }
+    else
+    {
+      // capture clause prevents regressions
+      ::cuda::static_for<steps>([&, value = input, reduction_op](const int step) mutable {
+        value = ReduceStep(value, reduction_op, last_lane, 1u << step);
+        input = value;
+      });
+    }
   }
 
   // Unrolls the reduction steps when all lanes are valid: no range check, only lane 0 holds the result
@@ -261,11 +293,11 @@ struct WarpReduceShfl
 
     if constexpr (is_warp_vote_any_op<ReductionOp, T>)
     {
-      return __any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
+      return ::__any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
     }
     else if constexpr (is_warp_vote_all_op<ReductionOp, T>)
     {
-      return __all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
+      return ::__all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
     }
     else
     {
@@ -303,11 +335,12 @@ struct WarpReduceShfl
   SegmentedReduce(const T input, const FlagT flag, ReductionOp reduction_op)
   {
     // Get the start flags for each thread in the warp.
-    unsigned warp_flags = __ballot_sync(member_mask, flag);
+    unsigned warp_flags = ::__ballot_sync(member_mask, flag);
     // Convert to tail-segmented
     warp_flags >>= HeadSegmented;
     // Mask out the bits below the current thread
-    warp_flags &= ::cuda::ptx::get_sreg_lanemask_ge();
+    const auto lane_mask = ::cuda::ptx::get_sreg_lanemask_ge();
+    warp_flags &= lane_mask;
 
     // Mask of physical lanes outside the logical warp and convert to logical lanemask
     if constexpr (!is_full_warp)
@@ -316,11 +349,30 @@ struct WarpReduceShfl
     }
     // Mask in the last lane of logical warp
     warp_flags |= 1u << (LogicalWarpThreads - 1);
-    // Find the next set flag
-    const int last_lane = ::cuda::std::countr_zero(warp_flags);
-    T output            = input;
-    ShuffleReduce(output, reduction_op, last_lane);
-    return output;
+    if constexpr (is_full_warp && (is_warp_vote_any_op<ReductionOp, T> || is_warp_vote_all_op<ReductionOp, T>) )
+    {
+      // The lowest set bit in warp_flags marks the tail of this lane's segment
+      // XOR sets all bits through that tail. lane_mask removes the bits below this lane
+      const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
+      const auto value_mask   = ::__ballot_sync(0xFFFFFFFF, input);
+
+      if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+      {
+        return (value_mask & segment_mask) != 0;
+      }
+      else
+      {
+        return (value_mask & segment_mask) == segment_mask;
+      }
+    }
+    else
+    {
+      // Find the next set flag
+      const int last_lane = ::cuda::std::countr_zero(warp_flags);
+      T output            = input;
+      ShuffleReduce(output, reduction_op, last_lane);
+      return output;
+    }
   }
 };
 } // namespace detail

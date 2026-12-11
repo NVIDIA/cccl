@@ -10,14 +10,13 @@ from cuda.coop.cutlass._typing import (
     BlockLoadStoreAlgorithm,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
-    TempStorageLike,
     ValidItems,
     WarpLoadStoreAlgorithm,
 )
 
+from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _NumericT = TypeVar("_NumericT", bound=NumericScalar)
 
@@ -34,7 +33,7 @@ def load(
     valid_items: ValidItems | None = None,
     oob_default: None = None,
     offset: IntegerValue | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]:
     """Return a fresh payload containing one cooperative block tile."""
 
@@ -51,7 +50,7 @@ def load(
     valid_items: ValidItems,
     oob_default: NumericScalar | float,
     offset: IntegerValue | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]:
     """Return a partial block tile with invalid items filled."""
 
@@ -93,14 +92,14 @@ def load(
 def store(
     group: BlockGroup,
     destination: object,
-    value: _NumericT | ReadableThreadDataLike[_NumericT],
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,
     algorithm: BlockLoadStoreAlgorithm = "direct",
     valid_items: ValidItems | None = None,
     offset: IntegerValue | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> None:
     """Store one scalar or per-thread payload cooperatively across a block."""
 
@@ -108,7 +107,7 @@ def store(
 def store(
     group: WarpGroup,
     destination: object,
-    value: _NumericT | ReadableThreadDataLike[_NumericT],
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,

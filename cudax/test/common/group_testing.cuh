@@ -11,13 +11,18 @@
 #ifndef COMMON_GROUP_CUH
 #define COMMON_GROUP_CUH
 
+#include <cuda/atomic>
 #include <cuda/barrier>
 #include <cuda/hierarchy>
+#include <cuda/std/atomic>
+#include <cuda/std/concepts>
 #include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/warp>
+
+#include <cuda/experimental/coop/group>
 
 #include "testing.cuh"
 
@@ -76,6 +81,52 @@ inline constexpr bool can_make_synchronizer_instance<
     cuda::std::declval<const Unit&>(), cuda::std::declval<const Parent&>(), cuda::std::declval<const Result&>()))>> =
   true;
 
+template <class Group, class... Args>
+_CCCL_CONCEPT can_arrive =
+  _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.arrive(cuda::std::declval<Args>()...));
+
+template <class Group, class... Args>
+_CCCL_CONCEPT can_wait =
+  _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.wait(cuda::std::declval<Args>()...));
+
+template <bool Expected, class Group>
+__device__ void check_arrive_wait(const Group&)
+{
+  using Aligned = const cudax::coop::aligned_t&;
+  using Token   = typename Group::arrival_token;
+  static_assert(cuda::std::is_same_v<decltype(Group::provides_arrive_wait()), bool>);
+  static_assert(Group::provides_arrive_wait() == Expected);
+  static_assert(cuda::std::is_void_v<Token> == !Expected);
+  static_assert(can_arrive<Group> == Expected);
+  static_assert(can_arrive<Group, Aligned> == Expected);
+  static_assert(can_wait<Group, Token> == Expected);
+  static_assert(can_wait<Group, Aligned, Token> == Expected);
+  static_assert(!can_wait<Group, Token, Aligned>);
+  static_assert(!can_wait<Group, Group>);
+  static_assert(!can_wait<Group, Aligned, Group>);
+  if constexpr (Expected)
+  {
+    static_assert(!can_wait<Group, Token&>);
+    static_assert(!can_wait<Group, Aligned, Token&>);
+    static_assert(cuda::std::is_move_constructible_v<Token>);
+    static_assert(cuda::std::is_move_assignable_v<Token>);
+    static_assert(cuda::std::is_destructible_v<Token>);
+  }
+}
+
+template <bool Expected, class Group>
+__device__ void test_group_synchronization(const Group& group)
+{
+  check_arrive_wait<Expected>(group);
+  group.sync();
+  group.sync(cudax::coop::aligned);
+  if constexpr (Group::provides_arrive_wait())
+  {
+    group.wait(group.arrive());
+    group.wait(cudax::coop::aligned, group.arrive(cudax::coop::aligned));
+  }
+}
+
 // global_barriers_storage is mutable device state. The unnamed namespace gives each
 // translation unit its own barrier storage; sharing one copy across translation units
 // would change the synchronization behavior of the tests.
@@ -100,14 +151,14 @@ inline constexpr auto minimum_thread_scope_for_v<cuda::grid_level> = cuda::threa
 template <class T, cuda::std::size_t Id>
 __device__ T global_barriers_storage;
 
-//! @brief Returns reference to an array of N cuda::barrier objects with suitable thread scope for level allocated in
-//!        suitable address space (shared or device memory). Id parameter can be used to create unique object.
+//! @brief Returns a reference to N cuda::barrier objects with the thread scope required by the hierarchy level.
+//!        Allocates in suitable address space (shared or device memory). Id can be used to create unique object.
 template <cuda::std::size_t N, cuda::std::size_t Id = 0, class Level>
-__device__ auto& get_barriers(const Level& level) noexcept
+__device__ auto& get_barriers(const Level&) noexcept
 {
-  constexpr auto scope = minimum_thread_scope_for_v<Level>;
+  constexpr auto thread_scope = minimum_thread_scope_for_v<Level>;
 
-  using Barrier         = cuda::barrier<scope>;
+  using Barrier         = cuda::barrier<thread_scope>;
   using BarriersStorage = cuda::std::aligned_storage_t<N * sizeof(Barrier), alignof(Barrier)>;
 
   if constexpr (cuda::std::is_same_v<Level, cuda::thread_level> || cuda::std::is_same_v<Level, cuda::warp_level>

@@ -9,9 +9,12 @@
 
 #include <cuda/std/__format_>
 #include <cuda/std/algorithm>
+#include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>
+
+#include <nv/target>
 
 #include "format_functions_common.h"
 #include "test_macros.h"
@@ -32,6 +35,7 @@ check(cuda::std::basic_string_view<CharT> expected, cuda::std::basic_string_view
       return false;
     }
   }
+#ifndef TEST_FORMAT_LIMITED_ITERATOR_TESTING
   {
     CharT out[4096];
     CharT* it = cuda::std::vformat_to(out, fmt, cuda::std::make_format_args<context_t<CharT>>(args...));
@@ -44,6 +48,7 @@ check(cuda::std::basic_string_view<CharT> expected, cuda::std::basic_string_view
       return false;
     }
   }
+#endif // !TEST_FORMAT_LIMITED_ITERATOR_TESTING
   return true;
 }
 

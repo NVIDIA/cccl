@@ -17,6 +17,7 @@
 
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__fwd/variant.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/type_traits>
@@ -136,10 +137,10 @@ private:
   {
   public:
     _CCCL_HOST_API unified_scope(T1 arg)
-        : payload(mv(arg))
+        : payload(::cuda::experimental::stf::mv(arg))
     {}
     _CCCL_HOST_API unified_scope(T2 arg)
-        : payload(mv(arg))
+        : payload(::cuda::experimental::stf::mv(arg))
     {}
 
     /// Get the string attached to the task for debugging purposes
@@ -153,7 +154,7 @@ private:
     _CCCL_HOST_API auto&& set_exec_place(exec_place e_place) &
     {
       payload->*[&](auto& self) {
-        self.set_exec_place(mv(e_place));
+        self.set_exec_place(::cuda::experimental::stf::mv(e_place));
       };
       return *this;
     }
@@ -161,15 +162,15 @@ private:
     _CCCL_HOST_API auto&& set_exec_place(exec_place e_place) &&
     {
       payload->*[&](auto& self) {
-        self.set_exec_place(mv(e_place));
+        self.set_exec_place(::cuda::experimental::stf::mv(e_place));
       };
-      return mv(*this);
+      return ::cuda::experimental::stf::mv(*this);
     }
 
     _CCCL_HOST_API auto& set_symbol(::std::string s) &
     {
       payload->*[&](auto& self) {
-        self.set_symbol(mv(s));
+        self.set_symbol(::cuda::experimental::stf::mv(s));
       };
       return *this;
     }
@@ -177,9 +178,9 @@ private:
     _CCCL_HOST_API auto&& set_symbol(::std::string s) &&
     {
       payload->*[&](auto& self) {
-        self.set_symbol(mv(s));
+        self.set_symbol(::cuda::experimental::stf::mv(s));
       };
-      return mv(*this);
+      return ::cuda::experimental::stf::mv(*this);
     }
 
     template <typename Fun>
@@ -262,16 +263,16 @@ public:
   {
   public:
     _CCCL_HOST_API unified_task(stream_task<Deps...> task)
-        : payload(mv(task))
+        : payload(::cuda::experimental::stf::mv(task))
     {}
     _CCCL_HOST_API unified_task(graph_task<Deps...> task)
-        : payload(mv(task))
+        : payload(::cuda::experimental::stf::mv(task))
     {}
 
     _CCCL_HOST_API auto& set_symbol(::std::string s) &
     {
       payload->*[&](auto& self) {
-        self.set_symbol(mv(s));
+        self.set_symbol(::cuda::experimental::stf::mv(s));
       };
       return *this;
     }
@@ -279,15 +280,15 @@ public:
     _CCCL_HOST_API auto&& set_symbol(::std::string s) &&
     {
       payload->*[&](auto& self) {
-        self.set_symbol(mv(s));
+        self.set_symbol(::cuda::experimental::stf::mv(s));
       };
-      return mv(*this);
+      return ::cuda::experimental::stf::mv(*this);
     }
 
     _CCCL_HOST_API auto&& set_exec_place(exec_place e_place) &
     {
       payload->*[&](auto& self) {
-        self.set_exec_place(mv(e_place));
+        self.set_exec_place(::cuda::experimental::stf::mv(e_place));
       };
       return *this;
     }
@@ -295,9 +296,9 @@ public:
     _CCCL_HOST_API auto&& set_exec_place(exec_place e_place) &&
     {
       payload->*[&](auto& self) {
-        self.set_exec_place(mv(e_place));
+        self.set_exec_place(::cuda::experimental::stf::mv(e_place));
       };
-      return mv(*this);
+      return ::cuda::experimental::stf::mv(*this);
     }
 
     _CCCL_HOST_API auto& start()
@@ -488,7 +489,7 @@ public:
    * @param ctx The context to be assigned.
    */
   _CCCL_HOST_API context(stream_ctx ctx)
-      : payload(mv(ctx))
+      : payload(::cuda::experimental::stf::mv(ctx))
   {}
 
   /**
@@ -497,7 +498,7 @@ public:
    * @param ctx The context to be assigned.
    */
   _CCCL_HOST_API context(graph_ctx ctx)
-      : payload(mv(ctx))
+      : payload(::cuda::experimental::stf::mv(ctx))
   {}
 
   /**
@@ -510,7 +511,7 @@ public:
   template <typename Ctx>
   _CCCL_HOST_API context& operator=(Ctx ctx)
   {
-    payload = mv(ctx);
+    payload = ::cuda::experimental::stf::mv(ctx);
     return *this;
   }
 
@@ -533,7 +534,7 @@ public:
   _CCCL_HOST_API auto stream_to_event_list(cudaStream_t stream, ::std::string str) const
   {
     return payload->*[&](auto& self) {
-      return self.stream_to_event_list(stream, mv(str));
+      return self.stream_to_event_list(stream, ::cuda::experimental::stf::mv(str));
     };
   }
 
@@ -541,7 +542,7 @@ public:
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
-      self.set_graph_cache_policy(mv(policy));
+      self.set_graph_cache_policy(::cuda::experimental::stf::mv(policy));
     };
   }
 
@@ -644,22 +645,22 @@ public:
   _CCCL_HOST_API frozen_logical_data<T>
   freeze(::cuda::experimental::stf::logical_data<T> d,
          access_mode m    = access_mode::read,
-         data_place where = data_place::invalid(),
+         data_place where = ::cuda::experimental::stf::data_place::invalid(),
          bool user_freeze = true)
   {
     return payload->*[&](auto& self) {
-      return self.freeze(mv(d), m, mv(where), user_freeze);
+      return self.freeze(::cuda::experimental::stf::mv(d), m, ::cuda::experimental::stf::mv(where), user_freeze);
     };
   }
 
   _CCCL_HOST_API frozen_logical_data_untyped freeze(
     ::cuda::experimental::stf::logical_data_untyped d,
     access_mode m    = access_mode::read,
-    data_place where = data_place::invalid(),
+    data_place where = ::cuda::experimental::stf::data_place::invalid(),
     bool user_freeze = true)
   {
     return payload->*[&](auto& self) {
-      return self.freeze(mv(d), m, mv(where), user_freeze);
+      return self.freeze(::cuda::experimental::stf::mv(d), m, ::cuda::experimental::stf::mv(where), user_freeze);
     };
   }
 
@@ -673,12 +674,12 @@ public:
    * @return The created logical data.
    */
   template <typename T>
-  _CCCL_HOST_API auto logical_data(T* p, size_t n, data_place dplace = data_place::host())
+  _CCCL_HOST_API auto logical_data(T* p, size_t n, data_place dplace = ::cuda::experimental::stf::data_place::host())
   {
     _CCCL_ASSERT(!dplace.is_invalid(), "");
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     return payload->*[&](auto& self) {
-      return self.logical_data(make_slice(p, n), mv(dplace));
+      return self.logical_data(::cuda::experimental::stf::make_slice(p, n), ::cuda::experimental::stf::mv(dplace));
     };
   }
 
@@ -688,14 +689,14 @@ public:
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     // Workaround: For some obscure reason `mv(deps)...` fails to compile
     return payload->*[&](auto& self) {
-      return unified_task<Deps...>(self.task(mv(e_place), ::cuda::std::move(deps)...));
+      return unified_task<Deps...>(self.task(::cuda::experimental::stf::mv(e_place), ::cuda::std::move(deps)...));
     };
   }
 
   template <typename... Deps>
   _CCCL_HOST_API unified_task<Deps...> task(task_dep<Deps>... deps)
   {
-    return task(default_exec_place(), mv(deps)...);
+    return task(default_exec_place(), ::cuda::experimental::stf::mv(deps)...);
   }
 
 #if !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
@@ -710,7 +711,7 @@ public:
   {
     if constexpr (::cuda::std::is_integral_v<S>)
     {
-      return parallel_for(mv(e_place), box(shape), mv(deps)...);
+      return parallel_for(::cuda::experimental::stf::mv(e_place), box(shape), ::cuda::experimental::stf::mv(deps)...);
     }
     else
     {
@@ -718,7 +719,8 @@ public:
       using result_t = unified_scope<reserved::parallel_for_scope<stream_ctx, exec_place_t, S, null_partition, Deps...>,
                                      reserved::parallel_for_scope<graph_ctx, exec_place_t, S, null_partition, Deps...>>;
       return payload->*[&](auto& self) {
-        return result_t(self.parallel_for(mv(e_place), mv(shape), deps...));
+        return result_t(
+          self.parallel_for(::cuda::experimental::stf::mv(e_place), ::cuda::experimental::stf::mv(shape), deps...));
       };
     }
   }
@@ -734,14 +736,19 @@ public:
     using result_t = unified_scope<reserved::parallel_for_scope<stream_ctx, exec_place_t, S, partitioner_t, Deps...>,
                                    reserved::parallel_for_scope<graph_ctx, exec_place_t, S, partitioner_t, Deps...>>;
     return payload->*[&](auto& self) {
-      return result_t(self.parallel_for(mv(p), mv(e_place), mv(shape), deps...));
+      return result_t(self.parallel_for(
+        ::cuda::experimental::stf::mv(p),
+        ::cuda::experimental::stf::mv(e_place),
+        ::cuda::experimental::stf::mv(shape),
+        deps...));
     };
   }
 
   template <typename S, typename... Deps>
   _CCCL_HOST_API auto parallel_for(S shape, Deps... deps)
   {
-    return parallel_for(default_exec_place(), mv(shape), mv(deps)...);
+    return parallel_for(
+      default_exec_place(), ::cuda::experimental::stf::mv(shape), ::cuda::experimental::stf::mv(deps)...);
   }
 #endif // !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 
@@ -811,7 +818,8 @@ public:
     using result_t = unified_scope<reserved::launch_scope<stream_ctx, thread_hierarchy_spec_t, Deps...>,
                                    reserved::launch_scope<graph_ctx, thread_hierarchy_spec_t, Deps...>>;
     return payload->*[&](auto& self) {
-      return result_t(self.launch(mv(spec), mv(e_place), deps...));
+      return result_t(
+        self.launch(::cuda::experimental::stf::mv(spec), ::cuda::experimental::stf::mv(e_place), deps...));
     };
   }
 
@@ -820,20 +828,22 @@ public:
   template <typename... Deps>
   _CCCL_HOST_API auto launch(exec_place e_place, task_dep<Deps>... deps)
   {
-    return launch(par(par()), mv(e_place), deps...);
+    return launch(::cuda::experimental::stf::par(::cuda::experimental::stf::par()),
+                  ::cuda::experimental::stf::mv(e_place),
+                  deps...);
   }
 
   // /* Default execution policy, on automatically selected device */
   template <typename... Deps>
   _CCCL_HOST_API auto launch(task_dep<Deps>... deps)
   {
-    return launch(default_exec_place(), mv(deps)...);
+    return launch(default_exec_place(), ::cuda::experimental::stf::mv(deps)...);
   }
 
   template <auto... spec, typename... Deps>
   _CCCL_HOST_API auto launch(thread_hierarchy_spec<spec...> ths, task_dep<Deps>... deps)
   {
-    return launch(mv(ths), default_exec_place(), mv(deps)...);
+    return launch(::cuda::experimental::stf::mv(ths), default_exec_place(), ::cuda::experimental::stf::mv(deps)...);
   }
 #endif // !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 
@@ -849,7 +859,7 @@ public:
   {
     using result_t = unified_scope<reserved::repeat_scope<stream_ctx>, reserved::repeat_scope<graph_ctx>>;
     return payload->*[&](auto& self) {
-      return result_t(self.repeat(mv(condition)));
+      return result_t(self.repeat(::cuda::experimental::stf::mv(condition)));
     };
   }
 
@@ -874,7 +884,7 @@ public:
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&resource](auto& self) {
-      self.add_resource(mv(resource));
+      self.add_resource(::cuda::experimental::stf::mv(resource));
     };
   }
 
@@ -887,6 +897,35 @@ public:
     payload->*[stream](auto& self) {
       self.release_resources(stream);
     };
+  }
+
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  _CCCL_HOST_API bool allows_blocking_resources() const
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[](auto& self) {
+      return self.allows_blocking_resources();
+    };
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  _CCCL_HOST_API void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[allowed_by_receiver](auto& self) {
+      self.forward_blocking_resources(allowed_by_receiver);
+    };
+  }
+
+  //! Take the blocking resources of \p other (e.g. a scope that must not block) and merge them
+  //! into this context; the other resources stay in \p other.
+  _CCCL_HOST_API void import_blocking_resources_from(context& other)
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    auto blocking = other.payload->*[](auto& self) {
+      return self.export_blocking_resources();
+    };
+    import_resources(::cuda::std::move(blocking));
   }
 
   //! Take all resources from \p other (e.g. a nested context) and merge them into this context.
@@ -927,7 +966,31 @@ public:
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
-      self.set_allocator(mv(custom_allocator));
+      self.set_allocator(::cuda::experimental::stf::mv(custom_allocator));
+    };
+  }
+
+  //! Allocate `size` bytes on `where` through one of the context's allocators
+  //! (see `backend_ctx_untyped::allocate`)
+  _CCCL_HOST_API void* allocate(
+    size_t size, bool cached = false, const data_place& where = ::cuda::experimental::stf::data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    return payload->*[&](auto& self) {
+      return self.allocate(size, cached, where);
+    };
+  }
+
+  //! Return a block obtained from `allocate()` (see `backend_ctx_untyped::deallocate`)
+  _CCCL_HOST_API void deallocate(
+    void* ptr,
+    size_t size,
+    bool cached             = false,
+    const data_place& where = ::cuda::experimental::stf::data_place::current_device())
+  {
+    _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
+    payload->*[&](auto& self) {
+      self.deallocate(ptr, size, cached, where);
     };
   }
 
@@ -935,14 +998,14 @@ public:
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     payload->*[&](auto& self) {
-      self.attach_allocator(mv(custom_allocator));
+      self.attach_allocator(::cuda::experimental::stf::mv(custom_allocator));
     };
   }
 
   _CCCL_HOST_API void update_uncached_allocator(block_allocator_untyped custom)
   {
     payload->*[&](auto& self) {
-      self.update_uncached_allocator(mv(custom));
+      self.update_uncached_allocator(::cuda::experimental::stf::mv(custom));
     };
   }
 
@@ -978,7 +1041,7 @@ public:
   _CCCL_HOST_API void set_parent_ctx(parent_ctx_t& parent_ctx)
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
-    reserved::per_ctx_dot::set_parent_ctx(parent_ctx.get_dot(), get_dot());
+    ::cuda::experimental::stf::reserved::per_ctx_dot::set_parent_ctx(parent_ctx.get_dot(), get_dot());
     payload->*[&](auto& self) {
       self.set_parent_ctx(parent_ctx.get_dot());
     };
@@ -999,7 +1062,7 @@ public:
   {
     _CCCL_ASSERT(payload.index() != ::cuda::std::variant_npos, "Context is not initialized");
     return payload->*[&](auto& self) {
-      return self.dot_section(mv(symbol));
+      return self.dot_section(::cuda::experimental::stf::mv(symbol));
     };
   }
 
@@ -1028,11 +1091,11 @@ public:
   // Shortcuts to manipulate the current affinity stored in the async_resources_handle of the ctx
   _CCCL_HOST_API void push_affinity(::std::vector<::std::shared_ptr<exec_place>> p) const
   {
-    async_resources().push_affinity(mv(p));
+    async_resources().push_affinity(::cuda::experimental::stf::mv(p));
   }
   _CCCL_HOST_API void push_affinity(::std::shared_ptr<exec_place> p) const
   {
-    async_resources().push_affinity(mv(p));
+    async_resources().push_affinity(::cuda::experimental::stf::mv(p));
   }
   _CCCL_HOST_API void pop_affinity() const
   {
@@ -1065,7 +1128,7 @@ public:
    */
   _CCCL_HOST_API exec_place default_exec_place() const
   {
-    return has_affinity() ? current_exec_place() : exec_place::current_device();
+    return has_affinity() ? current_exec_place() : ::cuda::experimental::stf::exec_place::current_device();
   }
 
   _CCCL_HOST_API graph_ctx to_graph_ctx() const
@@ -1075,7 +1138,7 @@ public:
     {
       return *ctx;
     }
-    _CCCL_THROW(::std::runtime_error, "Payload does not hold graph_ctx");
+    _CCCL_THROW_STD(runtime_error, "Payload does not hold graph_ctx");
   }
 
   /**
@@ -1215,10 +1278,10 @@ UNITTEST("context resources released on finalize")
 
 UNITTEST("context resources released on finalize non blocking")
 {
-  const cudaStream_t stream = cuda_try<cudaStreamCreate>();
+  const cudaStream_t stream = ::cuda::experimental::stf::cuda_try<cudaStreamCreate>();
   SCOPE(exit)
   {
-    cuda_safe_call<cudaStreamDestroy>(stream);
+    ::cuda::experimental::stf::cuda_safe_call<cudaStreamDestroy>(stream);
   };
 
   bool released = false;
@@ -1226,7 +1289,7 @@ UNITTEST("context resources released on finalize non blocking")
   ctx.add_resource(::std::make_shared<reserved::dummy_released_resource>(&released));
   ctx.finalize(); // non-blocking: context was created with user stream
   EXPECT(!released); // not yet, callback not run
-  cuda_try<cudaStreamSynchronize>(stream);
+  ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
   EXPECT(released);
 };
 
@@ -1258,10 +1321,10 @@ UNITTEST("context graph and stage")
 
 UNITTEST("context with arguments")
 {
-  const cudaStream_t stream = cuda_try<cudaStreamCreate>();
+  const cudaStream_t stream = ::cuda::experimental::stf::cuda_try<cudaStreamCreate>();
   SCOPE(exit)
   {
-    cuda_safe_call<cudaStreamDestroy>(stream);
+    ::cuda::experimental::stf::cuda_safe_call<cudaStreamDestroy>(stream);
   };
 
   const async_resources_handle h;
@@ -1302,7 +1365,7 @@ _CCCL_HOST_API inline void unit_test_context_pfor_integral()
 
 UNITTEST("context parallel_for integral shape")
 {
-  unit_test_context_pfor_integral();
+  ::cuda::experimental::stf::reserved::unit_test_context_pfor_integral();
 };
 
 _CCCL_HOST_API inline void unit_test_context_pfor()
@@ -1326,7 +1389,7 @@ _CCCL_HOST_API inline void unit_test_context_pfor()
 
 UNITTEST("context parallel_for")
 {
-  unit_test_context_pfor();
+  ::cuda::experimental::stf::reserved::unit_test_context_pfor();
 };
 
 template <bool use_graph, bool use_con>
@@ -1342,11 +1405,11 @@ _CCCL_HOST_API inline void unit_test_context_launch()
   auto spec = []() {
     if constexpr (use_con)
     {
-      return con();
+      return ::cuda::experimental::stf::con();
     }
     else
     {
-      return par();
+      return ::cuda::experimental::stf::par();
     }
   }();
 
@@ -1356,7 +1419,7 @@ _CCCL_HOST_API inline void unit_test_context_launch()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(spec, lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
+    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1372,12 +1435,12 @@ _CCCL_HOST_API inline void unit_test_context_launch()
 UNITTEST("context launch")
 {
   // par() (normal launch)
-  unit_test_context_launch<false, false>();
-  unit_test_context_launch<true, false>();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch<false, false>();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch<true, false>();
 
   // con() cooperative kernel
-  unit_test_context_launch<false, true>();
-  unit_test_context_launch<true, true>();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch<false, true>();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch<true, true>();
 };
 
 /* Do not provide an exec_place, but put a spec */
@@ -1389,8 +1452,8 @@ _CCCL_HOST_API inline void unit_test_context_launch_spec_noplace()
     ctx.finalize();
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
-  ctx.launch(par(), lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
+  ctx.launch(::cuda::experimental::stf::par(), lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1405,7 +1468,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_spec_noplace()
 
 UNITTEST("context launch spec noplace")
 {
-  unit_test_context_launch_spec_noplace();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_spec_noplace();
 };
 
 _CCCL_HOST_API inline void unit_test_context_launch_generic()
@@ -1417,17 +1480,17 @@ _CCCL_HOST_API inline void unit_test_context_launch_generic()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : shape(A))
+    for (auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
   };
 
-  exec_place where2 = exec_place::current_device();
+  exec_place where2 = ::cuda::experimental::stf::exec_place::current_device();
   // This will not compile because launch implementation will try to generate a CUDA kernel from that non device
   // lambda
   ctx.launch(where2, lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
+    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * A(i);
     }
@@ -1443,7 +1506,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_generic()
 
 UNITTEST("context launch test generic")
 {
-  unit_test_context_launch_generic();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_generic();
 };
 
 _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
@@ -1459,18 +1522,19 @@ _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : shape(A))
+    for (auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
   };
 
-  ctx.launch(exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
-  };
+  ctx.launch(::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1482,7 +1546,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
 
 UNITTEST("context launch specific exec places")
 {
-  unit_test_context_launch_exec_places();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_exec_places();
 };
 
 _CCCL_HOST_API inline void unit_test_context_launch_sync()
@@ -1498,22 +1562,23 @@ _CCCL_HOST_API inline void unit_test_context_launch_sync()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
 
-  auto spec = con<1024>();
+  auto spec = ::cuda::experimental::stf::con<1024>();
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : shape(A))
+    for (auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
   };
 
-  ctx.launch(spec, exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
 
-    th.sync();
-  };
+            th.sync();
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1525,7 +1590,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_sync()
 
 UNITTEST("context launch sync")
 {
-  unit_test_context_launch_sync();
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_sync();
 };
 
 _CCCL_HOST_API inline void unit_test_context_repeat()
@@ -1543,7 +1608,7 @@ _CCCL_HOST_API inline void unit_test_context_repeat()
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
 
   ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
+    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = i;
     }
@@ -1552,7 +1617,7 @@ _CCCL_HOST_API inline void unit_test_context_repeat()
   // Repeat K times : A(i) = 2 * A(i)
   ctx.repeat(K)->*[&](context ctx, size_t) {
     ctx.launch(lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-      for (auto i : th.apply_partition(shape(A)))
+      for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
       {
         A(i) = 2 * A(i);
       }
@@ -1570,7 +1635,7 @@ _CCCL_HOST_API inline void unit_test_context_repeat()
 
 UNITTEST("context repeat")
 {
-  unit_test_context_repeat();
+  ::cuda::experimental::stf::reserved::unit_test_context_repeat();
 };
 
 template <typename spec_t>
@@ -1588,18 +1653,19 @@ _CCCL_HOST_API inline void unit_test_context_launch_implicit_widths(spec_t spec)
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
 
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : shape(A))
+    for (auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
   };
 
-  ctx.launch(spec, exec_place::current_device(), lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A)))
-    {
-      A(i) = 2 * A(i);
-    }
-  };
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            {
+              A(i) = 2 * A(i);
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 64; i++)
@@ -1611,8 +1677,9 @@ _CCCL_HOST_API inline void unit_test_context_launch_implicit_widths(spec_t spec)
 
 UNITTEST("context launch implicit widths")
 {
-  unit_test_context_launch_implicit_widths(par());
-  unit_test_context_launch_implicit_widths(par(par()));
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_implicit_widths(::cuda::experimental::stf::par());
+  ::cuda::experimental::stf::reserved::unit_test_context_launch_implicit_widths(
+    ::cuda::experimental::stf::par(::cuda::experimental::stf::par()));
 };
 
 // make sure we have the different interfaces to declare logical_data
@@ -1641,7 +1708,7 @@ UNITTEST("context task")
 
   ctx.task(la.read(), lb.write())->*[](auto s, auto a, auto b) {
     // cudaMemcpyAsync is overloaded in CTK 13.3, so the introspected `cuda_try<fun>` form cannot name it
-    cuda_try(cudaMemcpyAsync(&b(0), &a(0), sizeof(int), cudaMemcpyDeviceToDevice, s));
+    ::cuda::experimental::stf::cuda_try(::cudaMemcpyAsync(&b(0), &a(0), sizeof(int), cudaMemcpyDeviceToDevice, s));
   };
 
   ctx.finalize();
@@ -1661,13 +1728,16 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
   /* This creates a spec with 2 levels, and applies a partitionner defined as
    * the composition of blocked() in the first level, and cyclic() in the second
    * level */
-  auto spec = par<8>(par<16>());
-  ctx.launch(spec, exec_place::current_device(), lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A), ::std::tuple<blocked_partition, cyclic_partition>()))
-    {
-      A(i) = 2 * i + 7;
-    }
-  };
+  auto spec = ::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>());
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
+      ->*[]
+    _CCCL_DEVICE(auto th, slice<size_t> A) {
+      for (auto i :
+           th.apply_partition(::cuda::experimental::stf::shape(A), ::std::tuple<blocked_partition, cyclic_partition>()))
+      {
+        A(i) = 2 * i + 7;
+      }
+    };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 1280; i++)
@@ -1679,13 +1749,15 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
   /* 3 level spec */
   auto lB = ctx.logical_data(shape_of<slice<size_t>>(1280));
 
-  auto spec3 = par(par<8>(par<16>()));
-  ctx.launch(spec3, exec_place::current_device(), lB.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> B) {
-    for (auto i : th.apply_partition(shape(B), ::std::tuple<blocked_partition, blocked_partition, cyclic_partition>()))
-    {
-      B(i) = 2 * i + 7;
-    }
-  };
+  auto spec3 = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>()));
+  ctx.launch(spec3, ::cuda::experimental::stf::exec_place::current_device(), lB.write())
+      ->*[] _CCCL_DEVICE(auto th, slice<size_t> B) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(B),
+                                             ::std::tuple<blocked_partition, blocked_partition, cyclic_partition>()))
+            {
+              B(i) = 2 * i + 7;
+            }
+          };
 
   ctx.host_launch(lB.read())->*[](auto B) {
     for (size_t i = 0; i < 1280; i++)
@@ -1697,14 +1769,14 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
 
 UNITTEST("launch recursive apply")
 {
-  unit_test_recursive_apply();
+  ::cuda::experimental::stf::reserved::unit_test_recursive_apply();
 };
 
 UNITTEST("logical data slice const")
 {
   context ctx;
   double A[128];
-  slice<const double> cA = make_slice((const double*) &A[0], 128);
+  slice<const double> cA = ::cuda::experimental::stf::make_slice((const double*) &A[0], 128);
   auto lA                = ctx.logical_data(cA);
   ctx.task(lA.read())->*[](cudaStream_t, auto A) {
     static_assert(::cuda::std::is_same_v<decltype(A), slice<const double>>);
@@ -1728,14 +1800,15 @@ _CCCL_HOST_API inline void unit_test_partitioner_product()
   /* This creates a spec with 2 levels, and applies a partitionner defined as
    * the composition of blocked() in the first level, and cyclic() in the second
    * level */
-  auto spec = par<8>(par<16>());
+  auto spec = ::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>());
 
-  ctx.launch(spec, exec_place::current_device(), lA.write())->*[=] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(shape(A), p))
-    {
-      A(i) = 2 * i + 7;
-    }
-  };
+  ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
+      ->*[=] _CCCL_DEVICE(auto th, slice<size_t> A) {
+            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A), p))
+            {
+              A(i) = 2 * i + 7;
+            }
+          };
 
   ctx.host_launch(lA.read())->*[](auto A) {
     for (size_t i = 0; i < 1280; i++)
@@ -1747,14 +1820,14 @@ _CCCL_HOST_API inline void unit_test_partitioner_product()
 
 UNITTEST("unit_test_partitioner_product")
 {
-  unit_test_partitioner_product();
+  ::cuda::experimental::stf::reserved::unit_test_partitioner_product();
 };
 } // namespace reserved
 #  endif // !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 
 UNITTEST("make_tuple_indexwise")
 {
-  auto t1 = make_tuple_indexwise<3>([&](auto i) {
+  auto t1 = ::cuda::experimental::stf::make_tuple_indexwise<3>([&](auto i) {
     if constexpr (i == 2)
     {
       return ::std::ignore;
@@ -1767,7 +1840,7 @@ UNITTEST("make_tuple_indexwise")
   static_assert(::cuda::std::is_same_v<decltype(t1), ::std::tuple<int, int>>);
   EXPECT(t1 == ::std::tuple(0, 1));
 
-  auto t2 = make_tuple_indexwise<3>([&](auto i) {
+  auto t2 = ::cuda::experimental::stf::make_tuple_indexwise<3>([&](auto i) {
     if constexpr (i == 1)
     {
       return ::std::ignore;
@@ -1783,7 +1856,7 @@ UNITTEST("make_tuple_indexwise")
 
 UNITTEST("cuda stream place")
 {
-  const cudaStream_t user_stream = cuda_try<cudaStreamCreate>();
+  const cudaStream_t user_stream = ::cuda::experimental::stf::cuda_try<cudaStreamCreate>();
 
   context ctx;
 
@@ -1793,9 +1866,10 @@ UNITTEST("cuda stream place")
   auto lB = ctx.logical_data(B);
 
   // Make sure that a task using exec_place::cuda_stream(user_stream) does run with user_stream
-  ctx.task(exec_place::cuda_stream(user_stream), lA.write(), lB.write())->*[=](cudaStream_t stream, auto, auto) {
-    EXPECT(stream == user_stream);
-  };
+  ctx.task(::cuda::experimental::stf::exec_place::cuda_stream(user_stream), lA.write(), lB.write())
+      ->*[=](cudaStream_t stream, auto, auto) {
+            EXPECT(stream == user_stream);
+          };
 
   ctx.finalize();
 };
@@ -1803,13 +1877,13 @@ UNITTEST("cuda stream place")
 UNITTEST("cuda stream place multi-gpu")
 {
   // Create a CUDA stream in a different device (if available)
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::stf::cuda_try<cudaGetDeviceCount>();
   // use the last device
   const int target_dev_id = ndevices - 1;
 
-  cuda_try<cudaSetDevice>(target_dev_id);
-  const cudaStream_t user_stream = cuda_try<cudaStreamCreate>();
-  cuda_try<cudaSetDevice>(0);
+  ::cuda::experimental::stf::cuda_try<cudaSetDevice>(target_dev_id);
+  const cudaStream_t user_stream = ::cuda::experimental::stf::cuda_try<cudaStreamCreate>();
+  ::cuda::experimental::stf::cuda_try<cudaSetDevice>(0);
 
   context ctx;
 
@@ -1819,13 +1893,14 @@ UNITTEST("cuda stream place multi-gpu")
   auto lB = ctx.logical_data(B);
 
   // Make sure that a task using exec_place::cuda_stream(user_stream) does run with user_stream
-  ctx.task(exec_place::cuda_stream(user_stream), lA.write(), lB.write())->*[=](cudaStream_t stream, auto, auto) {
-    EXPECT(stream == user_stream);
-    EXPECT(target_dev_id == cuda_try<cudaGetDevice>());
-  };
+  ctx.task(::cuda::experimental::stf::exec_place::cuda_stream(user_stream), lA.write(), lB.write())
+      ->*[=](cudaStream_t stream, auto, auto) {
+            EXPECT(stream == user_stream);
+            EXPECT(target_dev_id == ::cuda::experimental::stf::cuda_try<cudaGetDevice>());
+          };
 
   // Make sure we restored the device
-  EXPECT(0 == cuda_try<cudaGetDevice>());
+  EXPECT(0 == ::cuda::experimental::stf::cuda_try<cudaGetDevice>());
 
   ctx.finalize();
 };
@@ -1914,7 +1989,7 @@ UNITTEST("get_stream graph")
   cudaStream_t s = t.get_stream();
   // We are not capturing so there is no stream associated
   EXPECT(s == nullptr);
-  ::std::ignore = cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
+  ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
   t.end();
 
   auto t2 = ctx.task(token.rw());

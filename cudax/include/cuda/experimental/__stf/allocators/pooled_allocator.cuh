@@ -262,7 +262,7 @@ struct pooled_allocator_config
   {
     return max_entries_per_place.has_value()
            ? max_entries_per_place.value()
-           : ::cuda::std::numeric_limits<size_t>::max();
+           : (::cuda::std::numeric_limits<size_t>::max)();
   }
 
   double get_max_ratio() const
@@ -476,6 +476,11 @@ public:
     return pool_set.deinit_pools(ctx);
   }
 
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return (root_allocator ? root_allocator : ctx.get_uncached_allocator()).allocation_is_stream_ordered(ctx);
+  }
+
   ::std::string to_string() const override
   {
     return "pooled";
@@ -528,6 +533,11 @@ public:
   event_list deinit(backend_ctx_untyped& ctx) override
   {
     return pool_set.deinit_pools(ctx);
+  }
+
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return ctx.get_uncached_allocator().allocation_is_stream_ordered(ctx);
   }
 
   ::std::string to_string() const override

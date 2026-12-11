@@ -13,6 +13,8 @@
 
 #include <cuda/std/detail/__config>
 
+#include <nv/target>
+
 // Use the CCCL compiler detection
 #define TEST_COMPILER(...)      _CCCL_COMPILER(__VA_ARGS__)
 #define TEST_CUDA_COMPILER(...) _CCCL_CUDA_COMPILER(__VA_ARGS__)
@@ -106,7 +108,7 @@
 
 #define TEST_IGNORE_NODISCARD (void)
 
-#if TEST_COMPILER(NVRTC, >=, 13)
+#if TEST_CUDA_COMPILER(NVRTC, >=, 13)
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION TEST_FUNC
 #else
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION
@@ -133,8 +135,23 @@ TEST_FUNC inline void DoNotOptimize(Tp& value)
 #elif TEST_COMPILER(MSVC)
   NV_IF_TARGET(NV_IS_HOST, ({ _ReadWriteBarrier(); }))
 #else
-  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m,r"(value) : : "memory"); }))
+  // With separate "+m,r" alternatives, GCC can drop the store that initializes value at -O2.
+  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m"(value) : : "memory"); }))
 #endif
+}
+
+// NVCC 13.5 can diagnose an unreachable atomic path before folding the local-memory check.
+template <class T>
+TEST_HOST_DEVICE_FUNC T* opaque_local_address(T* ptr)
+{
+#if TEST_CUDA_COMPILER(NVCC, ==, 13, 5)
+  // Keep the object where it is and make the address-space check happen at runtime.
+  NV_IF_TARGET(NV_PROVIDES_SM_100, ({
+                 T* volatile slot = ptr;
+                 return slot;
+               }))
+#endif // TEST_CUDA_COMPILER(NVCC, ==, 13, 5)
+  return ptr;
 }
 
 // NVCC can't handle static member variables, so with a little care

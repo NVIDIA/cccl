@@ -17,6 +17,7 @@
 #include <cuda/std/utility>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <typename It>
 TEST_FUNC constexpr void check(int* first, int* last, cuda::std::iter_difference_t<It> n, int* expected)

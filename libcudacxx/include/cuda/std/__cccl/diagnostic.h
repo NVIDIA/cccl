@@ -22,19 +22,23 @@
 #  pragma system_header
 #endif // no system header
 
+// The pragma namespaces `clang` and `GCC` are not reserved identifiers, so stringize the pragmas without expanding
+// user macros of the same name.
+#define _CCCL_DIAG_PRAGMA(...) _Pragma(#__VA_ARGS__)
+
 // Enable us to selectively silence host compiler warnings
 #if _CCCL_COMPILER(CLANG)
-#  define _CCCL_DIAG_PUSH                     _CCCL_PRAGMA(clang diagnostic push)
-#  define _CCCL_DIAG_POP                      _CCCL_PRAGMA(clang diagnostic pop)
-#  define _CCCL_DIAG_SUPPRESS_CLANG(_WARNING) _CCCL_PRAGMA(clang diagnostic ignored _WARNING)
+#  define _CCCL_DIAG_PUSH                     _CCCL_DIAG_PRAGMA(clang diagnostic push)
+#  define _CCCL_DIAG_POP                      _CCCL_DIAG_PRAGMA(clang diagnostic pop)
+#  define _CCCL_DIAG_SUPPRESS_CLANG(_WARNING) _CCCL_DIAG_PRAGMA(clang diagnostic ignored _WARNING)
 #  define _CCCL_DIAG_SUPPRESS_GCC(_WARNING)
 #  define _CCCL_DIAG_SUPPRESS_NVHPC(_WARNING)
 #  define _CCCL_DIAG_SUPPRESS_MSVC(_WARNING)
 #elif _CCCL_COMPILER(GCC)
-#  define _CCCL_DIAG_PUSH _CCCL_PRAGMA(GCC diagnostic push)
-#  define _CCCL_DIAG_POP  _CCCL_PRAGMA(GCC diagnostic pop)
+#  define _CCCL_DIAG_PUSH _CCCL_DIAG_PRAGMA(GCC diagnostic push)
+#  define _CCCL_DIAG_POP  _CCCL_DIAG_PRAGMA(GCC diagnostic pop)
 #  define _CCCL_DIAG_SUPPRESS_CLANG(_WARNING)
-#  define _CCCL_DIAG_SUPPRESS_GCC(_WARNING) _CCCL_PRAGMA(GCC diagnostic ignored _WARNING)
+#  define _CCCL_DIAG_SUPPRESS_GCC(_WARNING) _CCCL_DIAG_PRAGMA(GCC diagnostic ignored _WARNING)
 #  define _CCCL_DIAG_SUPPRESS_NVHPC(_WARNING)
 #  define _CCCL_DIAG_SUPPRESS_MSVC(_WARNING)
 #elif _CCCL_COMPILER(NVHPC)
@@ -61,7 +65,7 @@
 #endif
 
 // Enable us to selectively silence cuda compiler warnings
-#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC)
 #  ifdef __NVCC_DIAG_PRAGMA_SUPPORT__
 #    define _CCCL_NV_DIAG_PUSH()               _CCCL_PRAGMA(nv_diagnostic push)
 #    define _CCCL_NV_DIAG_POP()                _CCCL_PRAGMA(nv_diagnostic pop)
@@ -117,8 +121,8 @@
     _CCCL_BEGIN_NV_DIAG_SUPPRESS(1444)
 #  define _CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 #  define _CCCL_SUPPRESS_DEPRECATED_POP _CCCL_NV_DIAG_POP() _CCCL_DIAG_POP
-#elif _CCCL_COMPILER(NVRTC)
-#  if _CCCL_COMPILER(NVRTC, >=, 13, 3) && defined(__NVCC_DIAG_PRAGMA_SUPPORT__)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC, >=, 13, 3) && defined(__NVCC_DIAG_PRAGMA_SUPPORT__)
 #    define _CCCL_SUPPRESS_DEPRECATED_PUSH       _CCCL_NV_DIAG_PUSH()
 // NVRTC 13.3 does not honor nv_diag_suppress when it is emitted in the same macro expansion as
 // nv_diagnostic push. Keep the suppression in a separate source-level macro invocation.
@@ -141,5 +145,13 @@
 #    define _CCCL_USE_PRAGMA_MSVC_WARNING
 #  endif // !_LIBCUDACXX_DISABLE_PRAGMA_MSVC_WARNING
 #endif // !_CCCL_COMPILER(MSVC)
+
+// The prologue suppresses some warnings of the compilers that report them in system headers. Every header includes the
+// prologue, so it checks these macros instead of evaluating _CCCL_COMPILER() every time.
+#if _CCCL_COMPILER(MSVC)
+#  define _CCCL_PROLOGUE_SUPPRESS_MSVC_WARNINGS
+#elif _CCCL_COMPILER(NVHPC)
+#  define _CCCL_PROLOGUE_SUPPRESS_NVHPC_WARNINGS
+#endif // ^^^ _CCCL_COMPILER(NVHPC) ^^^
 
 #endif // __CCCL_DIAGNOSTIC_H

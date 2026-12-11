@@ -32,6 +32,7 @@
 #include <cuda/std/__mdspan/submdspan_extents.h>
 #include <cuda/std/__mdspan/submdspan_helper.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/type_list.h>
@@ -101,7 +102,7 @@ _CCCL_REQUIRES(__matching_number_of_slices<typename _LayoutMapping::extents_type
 {
   using _Extents                = typename _LayoutMapping::extents_type;
   using _IndexType              = typename _Extents::index_type;
-  const auto __filtered_indices = __filter_slices_convertible_to_index<_IndexType, _Slices...>(
+  const auto __filtered_indices = ::cuda::std::__filter_slices_convertible_to_index<_IndexType, _Slices...>(
     index_sequence<>{}, ::cuda::std::index_sequence_for<_Slices...>());
   return ::cuda::std::__submdspan_strides(__filtered_indices, __mapping, __slices...);
 }

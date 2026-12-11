@@ -27,9 +27,8 @@
 #include <cuda/std/__cmath/logarithms.h>
 #include <cuda/std/__cmath/roots.h>
 #include <cuda/std/__cmath/rounding_functions.h>
-#include <cuda/std/__host_stdlib/istream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__host_stdlib/math.h>
-#include <cuda/std/__host_stdlib/ostream>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/generate_canonical.h>
 #include <cuda/std/__random/is_valid.h>
@@ -39,6 +38,18 @@
 #include <cuda/std/__type_traits/is_integral.h>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -71,7 +82,7 @@ public:
         // According to the standard `inf` is a valid input, but it causes the
         // distribution to hang, so we replace it with the maximum representable
         // mean.
-        : __mean_{isinf(__mean) ? numeric_limits<double>::max() : __mean}
+        : __mean_{::cuda::std::isinf(__mean) ? numeric_limits<double>::max() : __mean}
     {
       if (__mean_ < 10)
       {
@@ -317,7 +328,7 @@ public:
     using ostream_type                        = ::std::basic_ostream<_CharT, _Traits>;
     using ios_base                            = typename ostream_type::ios_base;
     const typename ios_base::fmtflags __flags = __os.flags();
-    __os.flags(::std::ios_base::dec | ::std::ios_base::left | ::std::ios_base::fixed);
+    __os.flags(ios_base::dec | ios_base::left | ios_base::fixed);
     __os << __x.mean();
     __os.flags(__flags);
     return __os;
@@ -345,6 +356,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

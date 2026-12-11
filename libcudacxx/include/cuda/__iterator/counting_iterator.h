@@ -68,7 +68,7 @@ _CCCL_CONCEPT __advanceable = _CCCL_REQUIRES_EXPR((_Iter), _Iter __iter, const _
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__j + __n)>),
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__n + __j)>),
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__j - __n)>),
-  requires(::cuda::std::convertible_to<decltype(__j - __j), _IotaDiffT<_Iter>>));
+  _Satisfies(::cuda::std::convertible_to, _IotaDiffT<_Iter>) __j - __j);
 
 template <class, class = void>
 struct __counting_iterator_category

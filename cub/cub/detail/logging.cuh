@@ -3,9 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
-#include <cub/util_debug.cuh> // IWYU pragma: keep
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -15,13 +13,22 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/util_debug.cuh> // IWYU pragma: keep
+#include <cub/util_namespace.cuh>
+
 #include <cuda/__device/compute_capability.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/cstdarg>
 #include <cuda/std/__host_stdlib/cstdio> // IWYU pragma: keep
-#include <cuda/std/__host_stdlib/sstream> // IWYU pragma: keep
+#include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/cstdlib>
 
 #include <nv/target>
+
+#include <cuda/std/__cccl/prologue.h>
 
 #ifdef _CCCL_DOXYGEN_INVOKED
 //! When defined, disables all logging code in CCCL
@@ -85,36 +92,146 @@ _CCCL_HOST_DEVICE_API inline void log([[maybe_unused]] const char* fmt, ...) noe
 #endif // _CCCL_HOSTED() && !defined(CCCL_DISABLE_LOGGING)
 }
 
+#if _CCCL_HOSTED() && (defined(CUB_DEBUG_LOG) || !defined(CCCL_DISABLE_LOGGING))
+//! Character traits that select the specialization of ::std::basic_ostream below.
+struct log_stream_traits;
+
+//! A minimal output stream that formats into a fixed size character array. The tuning policies provide
+//! `operator<<` for any ::std::basic_ostream<CharT, Traits>, so they can be written to this stream without including
+//! <ostream> or <sstream>.
+using log_stream = ::std::basic_ostream<char, log_stream_traits>;
+#endif // _CCCL_HOSTED() && (CUB_DEBUG_LOG || !CCCL_DISABLE_LOGGING)
+} // namespace detail
+CUB_NAMESPACE_END
+
+#if _CCCL_HOSTED() && (defined(CUB_DEBUG_LOG) || !defined(CCCL_DISABLE_LOGGING))
+// CUB only includes <iosfwd>, so the stream that formats the tuning policies cannot be a standard one. The standard
+// allows specializing a standard library class template for a program-defined type, here the traits. Output that does
+// not fit into the buffer is cut off and ends in "...".
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <>
+class basic_ostream<char, _CUB::detail::log_stream_traits>
+{
+  static constexpr ::cuda::std::size_t __capacity = 4096;
+
+  char __buffer_[__capacity + 1];
+  ::cuda::std::size_t __size_ = 0;
+
+  _CCCL_HOST_API basic_ostream& __append(const char* __str) noexcept
+  {
+    for (; *__str != '\0' && __size_ < __capacity; ++__str)
+    {
+      __buffer_[__size_++] = *__str;
+    }
+    if (*__str != '\0')
+    {
+      __buffer_[__capacity - 3] = __buffer_[__capacity - 2] = __buffer_[__capacity - 1] = '.';
+    }
+    __buffer_[__size_] = '\0';
+    return *this;
+  }
+
+public:
+  _CCCL_HOST_API basic_ostream() noexcept
+  {
+    __buffer_[0] = '\0';
+  }
+
+  //! The null-terminated text written so far
+  [[nodiscard]] _CCCL_HOST_API const char* c_str() const noexcept
+  {
+    return __buffer_;
+  }
+
+  _CCCL_HOST_API basic_ostream& operator<<(const char* __str) noexcept
+  {
+    return __append(__str);
+  }
+
+  _CCCL_HOST_API basic_ostream& operator<<(char __c) noexcept
+  {
+    const char __str[2] = {__c, '\0'};
+    return __append(__str);
+  }
+
+#  define _CUB_LOG_STREAM_INSERTER(_TYPE, _FORMAT, _PROMOTED)                     \
+    _CCCL_HOST_API basic_ostream& operator<<(_TYPE __value) noexcept              \
+    {                                                                             \
+      char __str[32];                                                             \
+      ::snprintf(__str, sizeof(__str), _FORMAT, static_cast<_PROMOTED>(__value)); \
+      return __append(__str);                                                     \
+    }
+
+  //! Like the standard streams with std::boolalpha, bool is written as true or false
+  _CCCL_HOST_API basic_ostream& operator<<(bool __value) noexcept
+  {
+    return __append(__value ? "true" : "false");
+  }
+
+  _CUB_LOG_STREAM_INSERTER(short, "%d", int)
+  _CUB_LOG_STREAM_INSERTER(unsigned short, "%u", unsigned)
+  _CUB_LOG_STREAM_INSERTER(int, "%d", int)
+  _CUB_LOG_STREAM_INSERTER(unsigned, "%u", unsigned)
+  _CUB_LOG_STREAM_INSERTER(long, "%ld", long)
+  _CUB_LOG_STREAM_INSERTER(unsigned long, "%lu", unsigned long)
+  _CUB_LOG_STREAM_INSERTER(long long, "%lld", long long)
+  _CUB_LOG_STREAM_INSERTER(unsigned long long, "%llu", unsigned long long)
+  _CUB_LOG_STREAM_INSERTER(double, "%g", double)
+
+#  undef _CUB_LOG_STREAM_INSERTER
+
+  //! Any other arithmetic or pointer type would silently convert to one of the types above, e.g. a pointer to bool
+  template <class T, ::cuda::std::enable_if_t<::cuda::std::is_arithmetic_v<T> || ::cuda::std::is_pointer_v<T>, int> = 0>
+  basic_ostream& operator<<(T) = delete;
+};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HOSTED() && (CUB_DEBUG_LOG || !CCCL_DISABLE_LOGGING)
+
+CUB_NAMESPACE_BEGIN
+namespace detail
+{
+#if _CCCL_HOSTED() && (defined(CUB_DEBUG_LOG) || !defined(CCCL_DISABLE_LOGGING))
+template <typename Policy>
+_CCCL_HOST_API void
+log_dispatch_impl(const char* device_alg, ::cuda::compute_capability cc, const Policy& active_policy) noexcept
+{
+  log_stream tuning;
+  tuning << active_policy;
+#  ifdef CUB_DEBUG_LOG
+  _CubLog("Dispatching %s on compute capability %d.%d with tuning: %s\n",
+          device_alg,
+          cc.major_cap(),
+          cc.minor_cap(),
+          tuning.c_str());
+#  else // ^^^ CUB_DEBUG_LOG ^^^ / vvv !CUB_DEBUG_LOG vvv
+  _CUB::detail::log_always(
+    "Dispatching %s on compute capability %d.%d with tuning: %s\n",
+    device_alg,
+    cc.major_cap(),
+    cc.minor_cap(),
+    tuning.c_str());
+#  endif // !CUB_DEBUG_LOG
+}
+#endif // _CCCL_HOSTED() && (CUB_DEBUG_LOG || !CCCL_DISABLE_LOGGING)
+
+//! Logs the dispatch of a device algorithm together with the active tuning policy
 template <typename Policy>
 _CCCL_HOST_DEVICE_API void log_dispatch([[maybe_unused]] const char* device_alg,
                                         [[maybe_unused]] ::cuda::compute_capability cc,
                                         [[maybe_unused]] const Policy& active_policy) noexcept
 {
-#ifdef CUB_DEBUG_LOG
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 ::std::stringstream ss;
-                 ss << active_policy;
-                 _CubLog("Dispatching %s on compute capability %d.%d with tuning: %s\n",
-                         device_alg,
-                         cc.major_cap(),
-                         cc.minor_cap(),
-                         ss.str().c_str());
-               }))
+#if _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
+  NV_IF_TARGET(NV_IS_HOST, ({ _CUB::detail::log_dispatch_impl(device_alg, cc, active_policy); }))
 #elif _CCCL_HOSTED() && !defined(CCCL_DISABLE_LOGGING)
   NV_IF_TARGET(NV_IS_HOST, ({
                  if (_CUB::detail::logging_enabled())
                  {
-                   ::std::stringstream ss;
-                   ss << active_policy;
-                   _CUB::detail::log_always(
-                     "Dispatching %s on compute capability %d.%d with tuning: %s\n",
-                     device_alg,
-                     cc.major_cap(),
-                     cc.minor_cap(),
-                     ss.str().c_str());
+                   _CUB::detail::log_dispatch_impl(device_alg, cc, active_policy);
                  }
                }))
-#endif // !CUB_DEBUG_LOG && _CCCL_HOSTED() && !defined(CCCL_DISABLE_LOGGING)
+#endif // _CCCL_HOSTED() && !CUB_DEBUG_LOG && !CCCL_DISABLE_LOGGING
 }
 } // namespace detail
 CUB_NAMESPACE_END
@@ -143,3 +260,5 @@ CUB_NAMESPACE_END
       reinterpret_cast<long long>(stream),                                                    \
       ##__VA_ARGS__)
 #endif // !CUB_DEBUG_LOG
+
+#include <cuda/std/__cccl/epilogue.h>

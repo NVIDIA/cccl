@@ -10,13 +10,18 @@
 // UNSUPPORTED: nvrtc
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 #include <cuda/utility>
 
-#include "test_macros.h"
+#include <nv/target>
+
+#include "cuda_fp_types.h"
+#include <dlpack/dlpack.h>
 
 void check_datatype(const DLDataType& dt, uint8_t code, uint8_t bits, uint16_t lanes)
 {

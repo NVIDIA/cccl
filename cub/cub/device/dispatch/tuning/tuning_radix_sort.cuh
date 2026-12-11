@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,17 +22,22 @@
 #include <cub/block/block_radix_rank.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
+#include <cub/detail/policy_wrapper.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -49,8 +54,15 @@ CUB_NAMESPACE_BEGIN
 //! The algorithm to use for radix sorting.
 enum class RadixSortAlgorithm
 {
-  multi_pass, //!< Multi-pass radix sort (upsweep + scan + downsweep per digit)
-  onesweep //!< Single-pass radix sort using decoupled look-back
+  //! Multi-pass radix sort (upsweep + scan + downsweep per digit)
+  multi_pass
+  CCCL_DEPRECATED_BECAUSE("The multi-pass radix sort algorithm is deprecated and will be removed in CCCL 4.0. "
+                          "Use RadixSortAlgorithm::onesweep instead.") = 0,
+  //! Single-pass radix sort using decoupled look-back
+  onesweep = 1,
+  // Internal alias of multi_pass, so we can still use it for old architectures. Spelled by value, since
+  // `= multi_pass` would itself trigger the deprecation warning.
+  __deprecated_multi_pass = 0
 };
 
 #if _CCCL_HOSTED()
@@ -60,7 +72,7 @@ namespace detail
 {
   switch (algo)
   {
-    case RadixSortAlgorithm::multi_pass:
+    case RadixSortAlgorithm::__deprecated_multi_pass:
       return "RadixSortAlgorithm::multi_pass";
     case RadixSortAlgorithm::onesweep:
       return "RadixSortAlgorithm::onesweep";
@@ -71,7 +83,9 @@ namespace detail
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HOSTED()
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, RadixSortAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, RadixSortAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -118,7 +132,9 @@ struct RadixSortHistogramPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortHistogramPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortHistogramPolicy& p)
   {
     return os << "RadixSortHistogramPolicy { .threads_per_block = " << p.threads_per_block
               << ", .items_per_thread = " << p.items_per_thread << ", .private_partitions = " << p.private_partitions
@@ -146,7 +162,9 @@ struct RadixSortExclusiveSumPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortExclusiveSumPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortExclusiveSumPolicy& p)
   {
     return os << "RadixSortExclusiveSumPolicy { .threads_per_block = " << p.threads_per_block
               << ", .radix_bits = " << p.radix_bits << " }";
@@ -186,7 +204,9 @@ struct RadixSortOnesweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortOnesweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortOnesweepPolicy& p)
   {
     return os
         << "RadixSortOnesweepPolicy { .threads_per_block = " << p.threads_per_block
@@ -224,7 +244,9 @@ struct RadixSortDownsweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortDownsweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortDownsweepPolicy& p)
   {
     return os
         << "RadixSortDownsweepPolicy { .threads_per_block = " << p.threads_per_block
@@ -257,7 +279,9 @@ struct RadixSortUpsweepPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortUpsweepPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortUpsweepPolicy& p)
   {
     return os
         << "RadixSortUpsweepPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
@@ -297,7 +321,9 @@ struct RadixSortPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const RadixSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const RadixSortPolicy& p)
   {
     return os
         << "RadixSortPolicy { .algorithm = " << p.algorithm << ", .histogram = " << p.histogram
@@ -597,23 +623,23 @@ template <typename ValueT> struct sm100_small_key_tuning<ValueT, 8,  8, 8> :  sm
 template <typename ValueT> struct sm100_small_key_tuning<ValueT, 8,  16, 8> : sm90_small_key_tuning<8, 16, 8> {};
 // clang-format on
 
-struct small_key_tuning_values
+struct onesweep_tuning_values
 {
   int threads;
   int items;
 };
 
-_CCCL_HOST_DEVICE_API constexpr auto get_sm90_tuning(int key_size, int value_size, int offset_size)
-  -> small_key_tuning_values
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_sm90_tuning(int key_size, int value_size, int offset_size)
+  -> ::cuda::std::optional<onesweep_tuning_values>
 {
   // keys
   if (value_size == 0)
   {
     // clang-format off
-    if (key_size == 1 && offset_size == 4) return {512,19};
-    if (key_size == 1 && offset_size == 8) return {512,19};
-    if (key_size == 2 && offset_size == 4) return {512,19};
-    if (key_size == 2 && offset_size == 8) return {512,19};
+    if (key_size == 1 && offset_size == 4) return onesweep_tuning_values{512, 19};
+    if (key_size == 1 && offset_size == 8) return onesweep_tuning_values{512, 19};
+    if (key_size == 2 && offset_size == 4) return onesweep_tuning_values{512, 19};
+    if (key_size == 2 && offset_size == 8) return onesweep_tuning_values{512, 19};
     // clang-format on
   }
 
@@ -621,16 +647,16 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm90_tuning(int key_size, int value_siz
   if (key_size == 1)
   {
     // clang-format off
-    if (value_size ==  1 && offset_size == 4) return {512, 15};
-    if (value_size ==  1 && offset_size == 8) return {448, 16};
-    if (value_size ==  2 && offset_size == 4) return {512, 17};
-    if (value_size ==  2 && offset_size == 8) return {512, 14};
-    if (value_size ==  4 && offset_size == 4) return {512, 17};
-    if (value_size ==  4 && offset_size == 8) return {512, 14};
-    if (value_size ==  8 && offset_size == 4) return {384, 23};
-    if (value_size ==  8 && offset_size == 8) return {384, 18};
-    if (value_size == 16 && offset_size == 4) return {512, 22};
-    if (value_size == 16 && offset_size == 8) return {512, 22};
+    if (value_size ==  1 && offset_size == 4) return onesweep_tuning_values{512, 15};
+    if (value_size ==  1 && offset_size == 8) return onesweep_tuning_values{448, 16};
+    if (value_size ==  2 && offset_size == 4) return onesweep_tuning_values{512, 17};
+    if (value_size ==  2 && offset_size == 8) return onesweep_tuning_values{512, 14};
+    if (value_size ==  4 && offset_size == 4) return onesweep_tuning_values{512, 17};
+    if (value_size ==  4 && offset_size == 8) return onesweep_tuning_values{512, 14};
+    if (value_size ==  8 && offset_size == 4) return onesweep_tuning_values{384, 23};
+    if (value_size ==  8 && offset_size == 8) return onesweep_tuning_values{384, 18};
+    if (value_size == 16 && offset_size == 4) return onesweep_tuning_values{512, 22};
+    if (value_size == 16 && offset_size == 8) return onesweep_tuning_values{512, 22};
     // clang-format on
   }
 
@@ -638,24 +664,32 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm90_tuning(int key_size, int value_siz
   if (key_size == 2)
   {
     // clang-format off
-    if (value_size ==  1 && offset_size == 4) return {384, 14};
-    if (value_size ==  1 && offset_size == 8) return {384, 16};
-    if (value_size ==  2 && offset_size == 4) return {384, 15};
-    if (value_size ==  2 && offset_size == 8) return {448, 16};
-    if (value_size ==  4 && offset_size == 4) return {512, 17};
-    if (value_size ==  4 && offset_size == 8) return {512, 12};
-    if (value_size ==  8 && offset_size == 4) return {384, 23};
-    if (value_size ==  8 && offset_size == 8) return {512, 23};
-    if (value_size == 16 && offset_size == 4) return {512, 21};
-    if (value_size == 16 && offset_size == 8) return {576, 22};
+    if (value_size ==  1 && offset_size == 4) return onesweep_tuning_values{384, 14};
+    if (value_size ==  1 && offset_size == 8) return onesweep_tuning_values{384, 16};
+    if (value_size ==  2 && offset_size == 4) return onesweep_tuning_values{384, 15};
+    if (value_size ==  2 && offset_size == 8) return onesweep_tuning_values{448, 16};
+    if (value_size ==  4 && offset_size == 4) return onesweep_tuning_values{512, 17};
+    if (value_size ==  4 && offset_size == 8) return onesweep_tuning_values{512, 12};
+    if (value_size ==  8 && offset_size == 4) return onesweep_tuning_values{384, 23};
+    if (value_size ==  8 && offset_size == 8) return onesweep_tuning_values{512, 23};
+    if (value_size == 16 && offset_size == 4) return onesweep_tuning_values{512, 21};
+    if (value_size == 16 && offset_size == 8) return onesweep_tuning_values{576, 22};
     // clang-format on
   }
 
-  return {384, 23};
+  // Keys of less than 4 bytes without a tuning use the default small-key tuning.
+  if (key_size < 4)
+  {
+    return onesweep_tuning_values{384, 23};
+  }
+
+  // Larger keys without a tuning use the large-key policy.
+  return {};
 }
 
-_CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
-  -> small_key_tuning_values
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
+get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
+  -> ::cuda::std::optional<onesweep_tuning_values>
 {
   // keys
   if (value_size == 0)
@@ -668,20 +702,23 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
 
       // // ipt_20.tpb_512 1.013282  0.967525  1.015764  1.047982
       // todo(@gonidelis): insignificant performance gain, need more runs.
-      if (key_size == 2) return small_key_tuning_values{512,20};
+      if (key_size == 2) return onesweep_tuning_values{512,20};
 
       // ipt_20.tpb_512 1.089698  0.979276  1.079822  1.199378
-      if (key_size == 4 && key_type == type_t::float32) return small_key_tuning_values{512,20};
+      if (key_size == 4 && key_type == type_t::float32) return onesweep_tuning_values{512,20};
 
       // ipt_21.tpb_512 1.002873  0.994608  1.004196  1.019301
       // todo(@gonidelis): insignificant performance gain, need more runs.
-      if (key_size == 4) return small_key_tuning_values{512,21};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 4) return onesweep_tuning_values{512,21};
 
       // ipt_18.tpb_288 1.049258  0.985085  1.042400  1.107771
-      if (key_size == 8 && key_type ==  type_t::float64) return small_key_tuning_values{288,18};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8 && key_type ==  type_t::float64) return onesweep_tuning_values{288,18};
 
       // ipt_14.tpb_320 1.256020  1.000000  1.228182  1.486711
-      if (key_size == 8) return small_key_tuning_values{320,14};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8) return onesweep_tuning_values{320,14};
 
       // if (key_size == 16) // same as previous tuning
 
@@ -694,18 +731,20 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
       // if (key_size == 1) // same as previous tuning
 
       // ipt_20.tpb_384 1.038445  1.015608  1.037620  1.068105
-      if (key_size == 2) return small_key_tuning_values{384,20};
+      if (key_size == 2) return onesweep_tuning_values{384,20};
 
       // ipt_20.tpb_512 1.021557  0.981437  1.018920  1.039977
-      if (key_size == 4 && key_type == type_t::float32) return small_key_tuning_values{512,20};
+      if (key_size == 4 && key_type == type_t::float32) return onesweep_tuning_values{512,20};
 
       // if (key_size == 4) // same as previous tuning
 
       // ipt_21.tpb_256 1.068590  0.986635  1.059704  1.144921
-      if (key_size == 8 && key_type == type_t::float64) return small_key_tuning_values{256,21};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8 && key_type == type_t::float64) return onesweep_tuning_values{256,21};
 
       // ipt_18.tpb_320 1.248354  1.000000  1.220666  1.446929
-      if (key_size == 8) return small_key_tuning_values{320,18};
+      // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+      // if (key_size == 8) return onesweep_tuning_values{320,18};
 
       // if (key_size == 16) // same as previous tuning
 
@@ -722,31 +761,31 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
 
     // ipt_18.tpb_512 1.011463  0.978807  1.010106  1.024056
     // todo(@gonidelis): insignificant performance gain, need more runs.
-    if (value_size == 2 && offset_size == 4) return small_key_tuning_values{512,18};
+    if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{512,18};
 
     // ipt_18.tpb_512 1.008207  0.980377  1.007132  1.022155
     // todo(@gonidelis): insignificant performance gain, need more runs.
-    if (value_size == 4 && offset_size == 4) return small_key_tuning_values{512,18};
+    if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{512,18};
 
     // todo(@gonidelis): regresses for large problem sizes.
-    // if (value_size == 8 && offset_size == 4) return small_key_tuning_values{288,16};
+    // if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{288,16};
 
     // ipt_21.tpb_576 1.044274  0.979145  1.038723  1.072068
     // todo(@gonidelis): insignificant performance gain, need more runs.
-    if (value_size == 16 && offset_size == 4) return small_key_tuning_values{576,21};
+    if (value_size == 16 && offset_size == 4) return onesweep_tuning_values{576,21};
 
     // ipt_20.tpb_384 1.008881  0.968750  1.006846  1.026910
     // todo(@gonidelis): insignificant performance gain, need more runs.
-    if (value_size == 1 && offset_size == 8) return small_key_tuning_values{384,20};
+    if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{384,20};
 
     // ipt_22.tpb_256 1.015597  0.966038  1.011167  1.045921
-    if (value_size == 2 && offset_size == 8) return small_key_tuning_values{256,22};
+    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{256,22};
 
     // ipt_15.tpb_384 1.029730  0.972699  1.029066  1.067894
-    if (value_size == 4 && offset_size == 8) return small_key_tuning_values{384,15};
+    if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{384,15};
 
     // todo(@gonidelis): regresses for large problem sizes.
-    // if (value_size == 8 && offset_size == 8) return small_key_tuning_values{256,17};
+    // if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{256,17};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
@@ -759,29 +798,29 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
     // clang-format off
 
     // ipt_20.tpb_448  1.031929  0.936849  1.023411  1.075172
-    if (value_size == 1 && offset_size == 4) return small_key_tuning_values{448,20};
+    if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{448,20};
 
     // ipt_23.tpb_384 1.104683  0.939335  1.087342  1.234988
-    if (value_size == 2 && offset_size == 4) return small_key_tuning_values{384,23};
+    if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{384,23};
 
     // if (value_size == 4 && offset_size == 4) // same as previous tuning
 
     // todo(@gonidelis): regresses for large problem sizes.
-    // if (value_size == 8 && offset_size == 4) return small_key_tuning_values{256, 17};
+    // if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{256, 17};
 
     // if (value_size == 16 && offset_size == 4) // same as previous tuning
 
     // ipt_15.tpb_384 1.093598  1.000000  1.088111  1.183369
-    if (value_size == 1 && offset_size == 8) return small_key_tuning_values{384, 15};
+    if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{384, 15};
 
     // ipt_15.tpb_576 1.040476  1.000333  1.037060  1.084850
-    if (value_size == 2 && offset_size == 8) return small_key_tuning_values{576, 15};
+    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{576, 15};
 
     // ipt_18.tpb_512 1.096819  0.953488  1.082026  1.209533
-    if (value_size == 4 && offset_size == 8) return small_key_tuning_values{512, 18};
+    if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{512, 18};
 
     // todo(@gonidelis): regresses for large problem sizes.
-    // if (value_size == 8 && offset_size == 8) return small_key_tuning_values{288, 16};
+    // if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{288, 16};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
@@ -794,30 +833,35 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
     // clang-format off
 
     // ipt_21.tpb_416 1.237956  1.001909  1.210882  1.469981
-    if (value_size == 1 && offset_size == 4) return small_key_tuning_values{416,21};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{416,21};
 
     // ipt_17.tpb_512 1.022121  1.012346  1.022439  1.038524
-    if (value_size == 2 && offset_size == 4) return small_key_tuning_values{512,17};
+    if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{512,17};
 
     // ipt_20.tpb_448 1.012688  0.999531  1.011865  1.028513
-    if (value_size == 4 && offset_size == 4) return small_key_tuning_values{448,20};
+    if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{448,20};
 
     // ipt_15.tpb_384 1.006872  0.998651  1.008374  1.026118
-    if (value_size == 8 && offset_size == 4) return small_key_tuning_values{384,15};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{384,15};
 
     // if (value_size == 16 && offset_size == 4) // same as previous tuning
 
     // ipt_17.tpb_512 1.080000  0.927362  1.066211  1.172959
-    if (value_size == 1 && offset_size == 8) return small_key_tuning_values{512,17};
+    if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{512,17};
 
     // ipt_15.tpb_384 1.068529  1.000000  1.062277  1.135281
-    if (value_size == 2 && offset_size == 8) return small_key_tuning_values{384,15};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{384,15};
 
     // ipt_21.tpb_448  1.080642  0.927713  1.064758  1.191177
-    if (value_size == 4 && offset_size == 8) return small_key_tuning_values{448,21};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{448,21};
 
     // ipt_13.tpb_448 1.019046  0.991228  1.016971  1.039712
-    if (value_size == 8 && offset_size == 8) return small_key_tuning_values{448,13};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{448,13};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
@@ -830,42 +874,46 @@ _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning(int key_size, int value_si
     // clang-format off
 
     // ipt_17.tpb_256 1.276445  1.025562  1.248511  1.496947
-    if (value_size == 1 && offset_size == 4) return small_key_tuning_values{256, 17};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 1 && offset_size == 4) return onesweep_tuning_values{256, 17};
 
     // ipt_12.tpb_352 1.128086  1.040000  1.117960  1.207254
-    if (value_size == 2 && offset_size == 4) return small_key_tuning_values{352, 12};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 4) return onesweep_tuning_values{352, 12};
 
     // ipt_12.tpb_352 1.132699  1.040000  1.122676  1.207716
-    if (value_size == 4 && offset_size == 4) return small_key_tuning_values{352, 12};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{352, 12};
 
     // ipt_18.tpb_256 1.266745  0.995432  1.237754  1.460538
-    if (value_size == 8 && offset_size == 4) return small_key_tuning_values{256, 18};
+    if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{256, 18};
 
     // if (value_size == 16 && offset_size == 4) // same as previous tuning
 
     // ipt_15.tpb_384 1.007343  0.997656  1.006929  1.047208
-    if (value_size == 1 && offset_size == 8) return small_key_tuning_values{384, 15};
+    if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{384, 15};
 
     // ipt_14.tpb_256 1.186477  1.012683  1.167150  1.332313
-    if (value_size == 2 && offset_size == 8) return small_key_tuning_values{256, 14};
+    // regresses on GB200, see https://github.com/NVIDIA/cccl/pull/12984
+    // if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{256, 14};
 
     // ipt_21.tpb_256 1.220607  1.000239  1.196400  1.390471
-    if (value_size == 4 && offset_size == 8) return small_key_tuning_values{256, 21};
+    if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{256, 21};
 
     // ipt_22.tpb_352 1.208726  1.025035  1.189955  1.320080
-    if (value_size == 8 && offset_size == 8) return small_key_tuning_values{352, 22};
+    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{352, 22};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
     // clang-format on
   }
 
-  return _CUB::detail::radix_sort::get_sm90_tuning(key_size, value_size, offset_size);
+  return {};
 }
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
 get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type) noexcept
-  -> ::cuda::std::optional<small_key_tuning_values>
+  -> ::cuda::std::optional<onesweep_tuning_values>
 {
   // pairs 1-byte key
   if (value_size != 0 && key_size == 1)
@@ -873,13 +921,13 @@ get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_20.tpb_448 1.133  1.236
-    if (value_size == 4 && offset_size == 4) return small_key_tuning_values{448, 20};
+    if (value_size == 4 && offset_size == 4) return onesweep_tuning_values{448, 20};
 
     // ipt_24.tpb_384 1.089  1.141
-    if (value_size == 8 && offset_size == 4) return small_key_tuning_values{384, 24};
+    if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{384, 24};
 
     // ipt_24.tpb_480 1.228  1.312
-    if (value_size == 8 && offset_size == 8) return small_key_tuning_values{480, 24};
+    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{480, 24};
 
     // clang-format on
     return {};
@@ -891,19 +939,19 @@ get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_16.tpb_512 1.111  1.156
-    if (value_size == 1 && offset_size == 8) return small_key_tuning_values{512, 16};
+    if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{512, 16};
 
     // ipt_22.tpb_384 1.217  1.299
-    if (value_size == 2 && offset_size == 8) return small_key_tuning_values{384, 22};
+    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{384, 22};
 
     // ipt_23.tpb_512 1.189  1.224
-    if (value_size == 4 && offset_size == 8) return small_key_tuning_values{512, 23};
+    if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{512, 23};
 
     // ipt_20.tpb_512 1.056  1.060
-    if (value_size == 8 && offset_size == 4) return small_key_tuning_values{512, 20};
+    if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{512, 20};
 
     // ipt_22.tpb_512 1.182  1.213
-    if (value_size == 16 && offset_size == 8) return small_key_tuning_values{512, 22};
+    if (value_size == 16 && offset_size == 8) return onesweep_tuning_values{512, 22};
 
     // clang-format on
     return {};
@@ -915,13 +963,13 @@ get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_23.tpb_384 1.173  1.193
-    if (value_size == 8 && offset_size == 4) return small_key_tuning_values{384, 23};
+    if (value_size == 8 && offset_size == 4) return onesweep_tuning_values{384, 23};
 
     // ipt_24.tpb_448 1.081  1.070
-    if (value_size == 8 && offset_size == 8) return small_key_tuning_values{448, 24};
+    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{448, 24};
 
     // ipt_24.tpb_480 1.109  1.116
-    if (value_size == 16 && offset_size == 8) return small_key_tuning_values{480, 24};
+    if (value_size == 16 && offset_size == 8) return onesweep_tuning_values{480, 24};
 
     // clang-format on
     return {};
@@ -938,13 +986,13 @@ get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_21.tpb_448 0.930  0.959  1.123  1.148
-    if (key_size == 4 && key_type == type_t::float32) return small_key_tuning_values{448, 21};
+    if (key_size == 4 && key_type == type_t::float32) return onesweep_tuning_values{448, 21};
 
     // ipt_18.tpb_512 0.943  0.947  1.051  1.056
-    if (key_size == 4) return small_key_tuning_values{512, 18};
+    if (key_size == 4) return onesweep_tuning_values{512, 18};
 
     // ipt_24.tpb_480 0.968  0.995  1.020  1.059
-    if (key_size == 16) return small_key_tuning_values{480, 24};
+    if (key_size == 16) return onesweep_tuning_values{480, 24};
 
     // clang-format on
   }
@@ -953,13 +1001,13 @@ get_sm107_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // clang-format off
 
     // ipt_22.tpb_512 0.926  0.934  1.096  1.162
-    if (key_size == 2) return small_key_tuning_values{512, 22};
+    if (key_size == 2) return onesweep_tuning_values{512, 22};
 
     // ipt_17.tpb_512 0.962  0.979  1.091  1.115
-    if (key_size == 4 && key_type == type_t::float32) return small_key_tuning_values{512, 17};
+    if (key_size == 4 && key_type == type_t::float32) return onesweep_tuning_values{512, 17};
 
     // ipt_20.tpb_512 0.962  0.961  1.087  1.149
-    if (key_size == 4) return small_key_tuning_values{512, 20};
+    if (key_size == 4) return onesweep_tuning_values{512, 20};
 
     // clang-format on
   }
@@ -1099,7 +1147,7 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
     _CUB::detail::radix_sort::convert_downsweep_policy(typename active_policy::SingleTilePolicy{});
 
   return RadixSortPolicy{
-    active_policy::ONESWEEP ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass,
+    active_policy::ONESWEEP ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass,
     histogram,
     exclusive_sum,
     onesweep,
@@ -1612,7 +1660,7 @@ struct policy_hub
     static constexpr int PRIMARY_RADIX_BITS     = (sizeof(KeyT) > 1) ? 7 : 5;
     static constexpr int SINGLE_TILE_RADIX_BITS = (sizeof(KeyT) > 1) ? 6 : 5;
     static constexpr int SEGMENTED_RADIX_BITS   = (sizeof(KeyT) > 1) ? 6 : 5;
-    static constexpr bool ONESWEEP              = sizeof(KeyT) >= sizeof(uint32_t);
+    static constexpr bool ONESWEEP              = true;
     static constexpr int ONESWEEP_RADIX_BITS    = 8;
     static constexpr bool OFFSET_64BIT          = sizeof(OffsetT) == 8;
 
@@ -1864,8 +1912,28 @@ struct policy_selector
     return (::cuda::std::max) (value_size, key_size);
   }
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
-  make_onesweep_small_key_policy(const small_key_tuning_values& tuning, bool use_tuning_for_large_keys = false) const
+  // The nominal onesweep tuning values for keys of 4 or more bytes when there is no tuning
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto default_onesweep_tuning_values() const -> onesweep_tuning_values
+  {
+    const bool offset_64bit = offset_size == 8;
+    const bool key_is_float = key_type == type_t::float32;
+
+    if (key_size == 4)
+    {
+      if (__keys_only())
+      {
+        return {384, 20 - offset_64bit - key_is_float};
+      }
+      if (value_size < 8)
+      {
+        return {384, offset_64bit ? 17 : 23};
+      }
+      return {384, offset_64bit ? 29 : 30};
+    }
+    return {384, value_size < 8 ? 30 : 24};
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_onesweep_policy(onesweep_tuning_values tuning) const
     -> RadixSortPolicy
   {
     const int primary_radix_bits     = (key_size > 1) ? 7 : 5;
@@ -1877,33 +1945,7 @@ struct policy_selector
 
     const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
 
-    const bool offset_64bit = offset_size == 8;
-    const bool key_is_float = key_type == type_t::float32;
-
-    const auto onesweep_policy_key32 = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
-      384,
-      __keys_only() ? 20 - offset_64bit - key_is_float
-                    : (value_size < 8 ? (offset_64bit ? 17 : 23) : (offset_64bit ? 29 : 30)),
-      __dominant_size(),
-      RADIX_SORT_STORE_DIRECT,
-      RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
-      BLOCK_SCAN_RAKING_MEMOIZE,
-      1,
-      onesweep_radix_bits);
-
-    const auto onesweep_policy_key64 = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
-      384,
-      value_size < 8 ? 30 : 24,
-      __dominant_size(),
-      RADIX_SORT_STORE_DIRECT,
-      RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
-      BLOCK_SCAN_RAKING_MEMOIZE,
-      1,
-      onesweep_radix_bits);
-
-    const auto onesweep_large_key_policy = key_size == 4 ? onesweep_policy_key32 : onesweep_policy_key64;
-
-    const auto onesweep_small_key_policy = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
+    const auto onesweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
       tuning.threads,
       tuning.items,
       __dominant_size(),
@@ -1911,10 +1953,7 @@ struct policy_selector
       RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
       BLOCK_SCAN_RAKING_MEMOIZE,
       1,
-      8);
-
-    const auto onesweep =
-      (key_size < 4 || use_tuning_for_large_keys) ? onesweep_small_key_policy : onesweep_large_key_policy;
+      onesweep_radix_bits);
 
     // The scan, downsweep and upsweep policies are never run on SM90+, but we have to include them to prevent a
     // compilation error: When we compile e.g. for SM70 **and** SM90, the host compiler will reach calls to those
@@ -1980,6 +2019,78 @@ struct policy_selector
       single_tile};
   }
 
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
+  make_sm70_policy(RadixSortAlgorithm algorithm, int onesweep_rank_num_parts) const -> RadixSortPolicy
+  {
+    const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 7.62B 32b keys/s (GV100)
+    const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
+    const int onesweep_radix_bits    = 8;
+    const bool offset_64bit          = offset_size == 8;
+
+    const auto histogram =
+      RadixSortHistogramPolicy{256, 8, _CUB::detail::radix_sort::__scale_num_parts(8, key_size), onesweep_radix_bits};
+
+    const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
+
+    const auto onesweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
+      256,
+      key_size == 4 && value_size == 4 ? 46 : 23,
+      __dominant_size(),
+      RADIX_SORT_STORE_DIRECT,
+      RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
+      BLOCK_SCAN_WARP_SCANS,
+      onesweep_rank_num_parts,
+      onesweep_radix_bits);
+
+    const auto scan = _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+      512,
+      23,
+      offset_size,
+      BLOCK_LOAD_WARP_TRANSPOSE,
+      LOAD_DEFAULT,
+      BLOCK_STORE_WARP_TRANSPOSE,
+      BLOCK_SCAN_RAKING_MEMOIZE);
+
+    const auto downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      512,
+      23,
+      __dominant_size(),
+      BLOCK_LOAD_TRANSPOSE,
+      LOAD_DEFAULT,
+      RADIX_RANK_MATCH,
+      BLOCK_SCAN_WARP_SCANS,
+      primary_radix_bits);
+
+    const auto alt_downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      (key_size > 1) ? 256 : 128,
+      offset_64bit ? 46 : 47,
+      __dominant_size(),
+      BLOCK_LOAD_TRANSPOSE,
+      LOAD_DEFAULT,
+      RADIX_RANK_MEMOIZE,
+      BLOCK_SCAN_WARP_SCANS,
+      primary_radix_bits - 1);
+
+    const auto upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
+      256, 23, __dominant_size(), LOAD_DEFAULT, primary_radix_bits);
+
+    const auto alt_upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
+      256, offset_64bit ? 46 : 47, __dominant_size(), LOAD_DEFAULT, primary_radix_bits - 1);
+
+    const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
+      256,
+      19,
+      __dominant_size(),
+      BLOCK_LOAD_DIRECT,
+      LOAD_LDG,
+      RADIX_RANK_MEMOIZE,
+      BLOCK_SCAN_WARP_SCANS,
+      single_tile_radix_bits);
+
+    return RadixSortPolicy{
+      algorithm, histogram, exclusive_sum, onesweep, scan, downsweep, alt_downsweep, upsweep, alt_upsweep, single_tile};
+  }
+
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> RadixSortPolicy
   {
     if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
@@ -1987,34 +2098,37 @@ struct policy_selector
       if (const auto sm107_tuning =
             _CUB::detail::radix_sort::get_sm107_tuning(key_size, value_size, offset_size, key_type))
       {
-        return make_onesweep_small_key_policy(*sm107_tuning, /*use_tuning_for_large_keys=*/true);
+        return make_onesweep_policy(*sm107_tuning);
       }
+      // fall through
     }
 
     if (cc >= ::cuda::compute_capability{10, 0})
     {
-      // Only the sm100 int64 key-value tuning with 64-bit offsets overrides the large-key policy
-      const bool use_tuning_for_large_keys =
-        cc < ::cuda::compute_capability{10, 1} && key_type == type_t::int64 && value_size == 8 && offset_size == 8;
-      return make_onesweep_small_key_policy(
-        _CUB::detail::radix_sort::get_sm100_tuning(key_size, value_size, offset_size, key_type),
-        use_tuning_for_large_keys);
+      if (const auto sm100_tuning =
+            _CUB::detail::radix_sort::get_sm100_tuning(key_size, value_size, offset_size, key_type))
+      {
+        return make_onesweep_policy(*sm100_tuning);
+      }
+      // fall through
     }
 
     if (cc >= ::cuda::compute_capability{9, 0})
     {
-      return make_onesweep_small_key_policy(
-        _CUB::detail::radix_sort::get_sm90_tuning(key_size, value_size, offset_size));
+      if (const auto sm90_tuning = _CUB::detail::radix_sort::get_sm90_tuning(key_size, value_size, offset_size))
+      {
+        return make_onesweep_policy(*sm90_tuning);
+      }
+      return make_onesweep_policy(default_onesweep_tuning_values());
     }
 
     if (cc >= ::cuda::compute_capability{8, 0})
     {
       const int primary_radix_bits     = (key_size > 1) ? 7 : 5;
       const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
-      const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
-      const int onesweep_radix_bits = 8;
-      const bool offset_64bit       = offset_size == 8;
+      const auto use_onesweep          = RadixSortAlgorithm::onesweep;
+      const int onesweep_radix_bits    = 8;
+      const bool offset_64bit          = offset_size == 8;
 
       const auto histogram = RadixSortHistogramPolicy{
         128, 16, _CUB::detail::radix_sort::__scale_num_parts(1, key_size), onesweep_radix_bits};
@@ -2089,87 +2203,19 @@ struct policy_selector
         single_tile};
     }
 
+    if (cc >= ::cuda::compute_capability{7, 5})
+    {
+      // Small keys use fewer privatized rank partitions: on a T4, 2 partitions win over 4 at all entropies, while 1
+      // partition regresses low-entropy inputs
+      return make_sm70_policy(RadixSortAlgorithm::onesweep, key_size < 4 ? 2 : 4);
+    }
+
     if (cc >= ::cuda::compute_capability{7, 0})
     {
-      const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 7.62B 32b keys/s (GV100)
-      const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 15.8B 32b keys/s (V100-SXM2, 64M random keys)
-      const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
-      const int onesweep_radix_bits = 8;
-      const bool offset_64bit       = offset_size == 8;
-
-      const auto histogram =
-        RadixSortHistogramPolicy{256, 8, _CUB::detail::radix_sort::__scale_num_parts(8, key_size), onesweep_radix_bits};
-
-      const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
-
-      const auto onesweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_onesweep_policy(
-        256,
-        key_size == 4 && value_size == 4 ? 46 : 23,
-        __dominant_size(),
-        RADIX_SORT_STORE_DIRECT,
-        RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
-        BLOCK_SCAN_WARP_SCANS,
-        4,
-        onesweep_radix_bits);
-
-      const auto scan = _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-        512,
-        23,
-        offset_size,
-        BLOCK_LOAD_WARP_TRANSPOSE,
-        LOAD_DEFAULT,
-        BLOCK_STORE_WARP_TRANSPOSE,
-        BLOCK_SCAN_RAKING_MEMOIZE);
-
-      const auto downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        512,
-        23,
-        __dominant_size(),
-        BLOCK_LOAD_TRANSPOSE,
-        LOAD_DEFAULT,
-        RADIX_RANK_MATCH,
-        BLOCK_SCAN_WARP_SCANS,
-        primary_radix_bits);
-
-      const auto alt_downsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        (key_size > 1) ? 256 : 128,
-        offset_64bit ? 46 : 47,
-        __dominant_size(),
-        BLOCK_LOAD_TRANSPOSE,
-        LOAD_DEFAULT,
-        RADIX_RANK_MEMOIZE,
-        BLOCK_SCAN_WARP_SCANS,
-        primary_radix_bits - 1);
-
-      const auto upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
-        256, 23, __dominant_size(), LOAD_DEFAULT, primary_radix_bits);
-
-      const auto alt_upsweep = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_upsweep_policy(
-        256, offset_64bit ? 46 : 47, __dominant_size(), LOAD_DEFAULT, primary_radix_bits - 1);
-
-      const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
-        256,
-        19,
-        __dominant_size(),
-        BLOCK_LOAD_DIRECT,
-        LOAD_LDG,
-        RADIX_RANK_MEMOIZE,
-        BLOCK_SCAN_WARP_SCANS,
-        single_tile_radix_bits);
-
-      return RadixSortPolicy{
-        use_onesweep,
-        histogram,
-        exclusive_sum,
-        onesweep,
-        scan,
-        downsweep,
-        alt_downsweep,
-        upsweep,
-        alt_upsweep,
-        single_tile};
+      return make_sm70_policy(
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass,
+        4);
     }
 
     if (cc >= ::cuda::compute_capability{6, 2})
@@ -2177,7 +2223,7 @@ struct policy_selector
       const int primary_radix_bits = 5;
       const int alt_radix_bits     = primary_radix_bits - 1;
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
 
       const auto histogram =
@@ -2262,7 +2308,7 @@ struct policy_selector
       const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 10.0B 32b keys/s (GP100, 64M random keys)
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
 
       const auto histogram =
@@ -2344,7 +2390,7 @@ struct policy_selector
       const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
       // 10.0B 32b keys/s (GP100, 64M random keys)
       const auto use_onesweep =
-        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::multi_pass;
+        key_size >= int{sizeof(uint32_t)} ? RadixSortAlgorithm::onesweep : RadixSortAlgorithm::__deprecated_multi_pass;
       const int onesweep_radix_bits = 8;
       const bool offset_64bit       = (offset_size == 8);
 
@@ -2427,7 +2473,7 @@ struct policy_selector
     // SM50
     const int primary_radix_bits     = (key_size > 1) ? 7 : 5; // 3.5B 32b keys/s, 1.92B 32b pairs/s (TitanX)
     const int single_tile_radix_bits = (key_size > 1) ? 6 : 5;
-    const auto use_onesweep          = RadixSortAlgorithm::multi_pass;
+    const auto use_onesweep          = RadixSortAlgorithm::__deprecated_multi_pass;
     const int onesweep_radix_bits    = 8;
 
     const auto histogram =

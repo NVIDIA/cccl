@@ -11,20 +11,22 @@
 // UNSUPPORTED: force-tile
 // error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 // [simd.ctor], broadcast constraints and converting constructor explicitness
 
 #include <cuda/__complex_>
-#include <cuda/std/__simd_>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #if _CCCL_HAS_HOST_STD_LIB()
 #  include <complex>
 #endif // _CCCL_HAS_HOST_STD_LIB()
+
+#include <nv/target>
 
 #include "test_macros.h"
 

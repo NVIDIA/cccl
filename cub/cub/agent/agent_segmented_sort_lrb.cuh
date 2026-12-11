@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,6 +17,7 @@
 
 #include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/thread/thread_scan.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__functional/operations.h>
@@ -37,7 +38,7 @@ struct agent_t
     unsigned bin_work_offsets[capacities_t::size + 1];
   };
 
-  template <typename Key, typename BeginIterator, typename EndIterator>
+  template <bool Descending, typename Key, typename BeginIterator, typename EndIterator>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void process(
     partition_result partition,
     BeginIterator begins,
@@ -65,7 +66,8 @@ struct agent_t
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int bin_idx = 0; bin_idx < num_kernel_bins; ++bin_idx)
       {
-        const auto config                  = lookup_bin_config<typename implementation_t::expansion>(bin_idx);
+        const auto config =
+          _CUB::detail::segmented_sort_lrb::lookup_bin_config<typename implementation_t::expansion>(bin_idx);
         const unsigned segments_per_group  = threads_per_group / config.threads_per_segment;
         const unsigned num_segments_in_bin = partition.bin_offsets[bin_idx + 1] - partition.bin_offsets[bin_idx];
         bin_work_counts[bin_idx]           = ::cuda::ceil_div(num_segments_in_bin, segments_per_group);
@@ -95,13 +97,14 @@ struct agent_t
           last = mid;
         }
       }
-      const int bin_idx                 = first - 1;
-      const auto config                 = lookup_bin_config<typename implementation_t::expansion>(bin_idx);
+      const int bin_idx = first - 1;
+      const auto config =
+        _CUB::detail::segmented_sort_lrb::lookup_bin_config<typename implementation_t::expansion>(bin_idx);
       const unsigned segments_per_group = threads_per_group / config.threads_per_segment;
       const auto segment_idx =
         partition.bin_offsets[bin_idx] + ((work_id - bin_work_offsets[bin_idx]) * segments_per_group)
         + (thread_idx_in_group / config.threads_per_segment);
-      implementation_t::invoke(
+      implementation_t::template invoke<Descending>(
         segment_idx < partition.bin_offsets[bin_idx + 1] ? segment_idx : ~0u,
         config,
         partition,

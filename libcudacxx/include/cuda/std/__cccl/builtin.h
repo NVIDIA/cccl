@@ -78,17 +78,17 @@
     (_CCCL_HOST_STD_LIB(LIBSTDCXX, <, __VA_ARGS__) && !_CCCL_CUDA_COMPILER(CLANG))
 #endif // !_CCCL_DISABLE_CONFLICTING_COMPILER_BUILTINS
 
-#if _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC)
 // NVCC and NVRTC incorrectly reject the builtin if directly used in a SFINAE context. See nvbug6669680
 // GCC error: use of built-in trait in function signature; use library traits instead
 #  define _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() 1
-#else // ^^^ _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC)  ^^^ / vvv other compilers vvv
+#else // ^^^ GCC, NVCC or NVRTC ^^^ / vvv other compilers vvv
 #  define _CCCL_DISALLOW_BUILTIN_IN_TYPE_ALIAS() 0
 #endif // other compilers
 
 // nvhpc has a bug where it supports __builtin_addressof but does not mark it via _CCCL_CHECK_BUILTIN
 #if _CCCL_CHECK_BUILTIN(builtin_addressof) || _CCCL_COMPILER(GCC, >=, 7) || _CCCL_COMPILER(MSVC) \
-  || _CCCL_COMPILER(NVHPC) || _CCCL_COMPILER(NVRTC, >=, 12, 3)
+  || _CCCL_COMPILER(NVHPC) || _CCCL_CUDA_COMPILER(NVRTC, >=, 12, 3)
 #  define _CCCL_BUILTIN_ADDRESSOF(...) __builtin_addressof(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(builtin_addressof)
 
@@ -97,7 +97,7 @@
 #endif // _CCCL_HAS_BUILTIN(__builtin_assume_aligned)
 
 // NVRTC supports __builtin_constant_p in CTK 13.4, but _CCCL_HAS_BUILTIN does not detect it.
-#if _CCCL_HAS_BUILTIN(__builtin_constant_p) || _CCCL_COMPILER(GCC) || _CCCL_COMPILER(NVRTC, >=, 13, 4)
+#if _CCCL_HAS_BUILTIN(__builtin_constant_p) || _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVRTC, >=, 13, 4)
 #  define _CCCL_BUILTIN_CONSTANT_P(...) __builtin_constant_p(__VA_ARGS__)
 #endif // builtin_constant_p availability
 
@@ -125,7 +125,7 @@
 
 #if _CCCL_CHECK_BUILTIN(builtin_huge_valf) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_HUGE_VALF() __builtin_huge_valf()
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_HUGE_VALF() static_cast<float>(__INFINITY__)
 #endif // ^^^ has _CCCL_BUILTIN_HUGE_VALF ^^^
 
@@ -178,7 +178,7 @@
 
 #if _CCCL_CHECK_BUILTIN(builtin_nanf) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC, <, 10)
 #  define _CCCL_BUILTIN_NANF() __builtin_nanf("")
-#elif _CCCL_COMPILER(NVRTC)
+#elif _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_NANF() static_cast<float>(__NAN__)
 #endif // ^^^ has _CCCL_BUILTIN_NANF ^^^
 
@@ -229,18 +229,6 @@
 #  define _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY(...) __reference_converts_from_temporary(__VA_ARGS__)
 #endif // _CCCL_HAS_BUILTIN(__reference_converts_from_temporary)
 
-#if _CCCL_HAS_BUILTIN(__builtin_clear_padding)
-#  define _CCCL_BUILTIN_CLEAR_PADDING(...) __builtin_clear_padding(__VA_ARGS__)
-#elif _CCCL_COMPILER(MSVC, >=, 19, 27)
-#  define _CCCL_BUILTIN_CLEAR_PADDING(...) __builtin_zero_non_value_bits(__VA_ARGS__)
-#endif // ^^^ has _CCCL_BUILTIN_CLEAR_PADDING ^^^
-
-// nvcc doesn't support __builtin_clear_padding builtin in device code and crashes when __builtin_zero_non_value_bits is
-// used with arrays (nvbug 7043357).
-#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
-#  undef _CCCL_BUILTIN_CLEAR_PADDING
-#endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
-
 #if _CCCL_COMPILER(MSVC) // To use __builtin_FUNCSIG(), both MSVC and nvcc need to support it
 #  if _CCCL_COMPILER(MSVC, >=, 19, 35) && _CCCL_CUDACC_AT_LEAST(12, 3)
 #    define _CCCL_BUILTIN_PRETTY_FUNCTION() __builtin_FUNCSIG()
@@ -254,12 +242,14 @@
 
 // GCC's builtin_strlen isn't reliable at constexpr time
 // NVRTC does not expose builtin_strlen
-#if !_CCCL_COMPILER(GCC) && !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_COMPILER(GCC) && !_CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_BUILTIN_STRLEN(...) __builtin_strlen(__VA_ARGS__)
 #endif
 
-// The new __nv_atomic builtins are available when __CUDACC_DEVICE_ATOMIC_BUILTINS__ is defined
-#if defined(__CUDACC_DEVICE_ATOMIC_BUILTINS__) && _CCCL_PTX_ARCH() >= 600 && !_CCCL_COMPILER(MSVC)
+// The new __nv_atomic builtins are available for SM60 and newer when __CUDACC_DEVICE_ATOMIC_BUILTINS__ is defined.
+// The host pass of nvcc does not know the target architecture, but it only parses the device code that uses them.
+#if defined(__CUDACC_DEVICE_ATOMIC_BUILTINS__) && (_CCCL_PTX_ARCH() >= 600 || !_CCCL_DEVICE_COMPILATION()) \
+  && !_CCCL_COMPILER(MSVC)
 #  define _CCCL_HAS_NV_ATOMIC_BUILTINS() 1
 #else // ^^^ has intrinsics ^^^ / vvv no intrinsics
 #  define _CCCL_HAS_NV_ATOMIC_BUILTINS() 0

@@ -12,14 +12,16 @@
 #define SIMD_TEST_UTILS_H
 
 #include <cuda/functional>
-#include <cuda/std/__simd_>
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/complex>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "fp_compare.h"
 #include "test_macros.h"
 

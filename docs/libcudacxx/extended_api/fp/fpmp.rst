@@ -377,29 +377,54 @@ below ``2u²`` where the product with the converted ``c`` reaches ``3u²``; the 
 value, one instruction cheaper. The :ref:`error bounds <libcudacxx-extended-api-fp-fpmp-error-bounds>`
 page lists each case.
 
-``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself and take no branch for special
-arguments: they expect a positive, finite argument whose high limb is a normal number. ``sqrt(0)``
-is ``0``, but ``rsqrt(0)`` is NaN rather than infinity, both return NaN for ``+inf``, for a negative
-argument and for NaN, and on the device both return NaN for a subnormal argument. ``sqrt`` keeps
-its accuracy down to a high limb of about ``2^-100``; below that its residual term is subnormal
-and the error grows (11 u² at ``2^-108``). Code that can meet such arguments should test for them
-before the call, and scale a subnormal or tiny argument by an even power of two (and the result
-back by its square root) around it. The math functions below
-return the C99 Annex F values for infinities, NaN and arguments outside their domain, except for
-the sign of a zero result, covered next.
+``sqrt`` and ``rsqrt`` are kept as short as the arithmetic itself. ``sqrt(0)`` is ``0``, but
+``rsqrt(0)`` is NaN rather than infinity, and both return NaN for ``+inf``, for a negative
+argument and for NaN, at every accuracy level. In the ``low`` and default types they take no
+branch and expect a positive, finite argument whose high limb is a normal number: on the device
+both return NaN for a subnormal argument, and ``sqrt`` keeps
+its accuracy down to a high limb of about ``2^-100`` for ``fp32mp2`` and ``2^-960`` for
+``fp64mp2``; below that its residual term is subnormal and the error grows (11 u² at ``2^-108``
+for ``fp32mp2``, 100 u² at ``2^-976`` for ``fp64mp2``). Code that can meet such arguments should
+use a ``high`` type, or test for them
+before the call and scale a subnormal or tiny argument by an even power of two ``2^(2k)`` around
+it: the result of ``sqrt`` is then scaled back by ``2^-k``, that of ``rsqrt`` by ``2^k``. In the
+``high`` types (``fp32mp2_high``, ``fp64mp2_high``) ``sqrt`` and ``rsqrt`` are a different kernel,
+which adds the second-order term of its Newton step:
+for ``fp32mp2`` within ``1.3u²`` and ``2.9u²``, ``4.2u²`` for ``rsqrt`` on the device, against
+``2.5u²`` and ``4.7u²``, ``5.9u²`` on the device. For ``fp64mp2`` it is within ``0.5u²`` and ``2.8u²``
+on the host and ``1.9u²`` and ``2.5u²`` on the device, against ``2.5u²`` and ``4.6u²`` on the host
+and ``2.6u²`` and ``4.9u²`` on the device. The kernel costs about 13% (``sqrt``) and 18% (``rsqrt``) of
+the throughput of the short kernel on a GPU for ``fp32mp2``, and about 33% and 21% for ``fp64mp2``.
+The ``high`` types also take every positive, finite argument, on the host and on the device: one
+whose high limb is below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), a subnormal one
+included, is scaled into the kernel's range and gets the kernel's accuracy, and a negative one
+returns NaN like any other negative argument. The test and the branch for it cost ``fp32mp2`` a
+further 5 to 10% (``sqrt``) and 10 to 16% (``rsqrt``) of the throughput of a loop of nothing but
+the call, and ``fp64mp2`` nothing.
+The math functions below return the C99 Annex F
+values for infinities, NaN and arguments outside their domain, except for the sign of a zero
+result, covered next.
 
 The sign of zero is not tracked, by the arithmetic or by most math functions. A pair is stored
 renormalized, and the renormalization adds the two limbs, which turns a ``-0`` high limb into
 ``+0``: every zero result of ``+``, ``-``, ``*`` and ``fma`` is ``+0``, including ``(-0) + (-0)``,
 ``(-0) * 1`` and ``x * (-0)``, where IEEE 754 gives ``-0``. A zero from ``/`` or from a math
-function carries whichever sign its evaluation happens to leave: ``sin(-0)`` and ``atan(-0)``
-return ``+0`` where C99 Annex F has ``-0``, and ``atan2`` reads a zero argument as ``+0``, so
-``atan2(-0, -1)`` is ``+pi``. The exceptions that do follow C99 are the operations that act on the
-sign bit itself (unary negation, ``fabs``, ``copysign``, construction from a built-in ``-0.0``),
-and the rounding functions ``ceil``, ``floor``, ``trunc``, ``round``, ``rint``, ``nearbyint`` and
-the fraction of ``modf``, whose zero result carries the sign of the argument on the host and the
-device alike. ``signbit`` reports the high limb. Code that distinguishes ``-0`` from ``+0``
-anywhere else has to take the sign from the operands, before the arithmetic.
+function carries whichever sign its evaluation happens to leave. The exceptions that do follow C99
+are the operations that act on the sign bit itself (unary negation, ``fabs``, ``copysign``,
+construction from a built-in ``-0.0``), the rounding functions ``ceil``, ``floor``, ``trunc``,
+``round``, ``rint``, ``nearbyint`` and the fraction of ``modf``, whose zero result carries the sign
+of the argument on the host and the device alike, and ``fmax`` and ``fmin``, which order ``-0``
+below ``+0``. For ``fp32mp2`` they also include ``sin``,
+``tan`` and the sine of ``sincos``, ``sinpi`` and the sine of ``sincospi``, ``expm1``, ``log1p``,
+``sinh``, ``tanh``, ``asinh``, ``atanh``, ``erf`` and ``erfinv``, which return a zero argument
+unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
+and ``atan(-0)`` are ``-0``, and ``atan2`` reads the sign bit of a zero ``y``), ``sinpi`` at a
+nonzero integer, whose zero has the sign of the argument, and ``cospi``, which is ``+0`` at every
+half-integer. ``fp64mp2`` does the same for the functions it shares kernels with: ``sin``,
+``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``asin``, ``atan`` and ``atan2``.
+``signbit`` reports the high limb. Code that
+distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
+arithmetic.
 
 ``renormalize(x)`` restores the non-overlap invariant, ``|lo| <= ulp(hi)/2``, which only ``low``
 accuracy can leave broken; see :ref:`accuracy levels <libcudacxx-extended-api-fp-fpmp-accuracy>`
@@ -411,47 +436,66 @@ float-float arithmetic for ``fp32mp2``, with no FP64 operation anywhere, which i
 hardware where FP64 is rationed:
 
 - **Exponentials and logarithms** — ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``,
-  ``log10``, ``log1p``
-- **Powers, roots and distances** — ``pow``, ``cbrt``, ``rcbrt``, ``hypot``, ``rhypot``, alongside
-  the ``sqrt`` and ``rsqrt`` already named above
+  ``log10``, ``log1p`` (``expm1`` and ``log1p`` evaluate a Taylor series below ``2^-7`` in
+  ``fp32mp2_high``, which keeps them within ``2.4u²`` and ``1.8u²`` there, against ``4.4u²`` and
+  ``3.9u²`` at the other levels; the extra branch costs throughput on a GPU where a warp mixes
+  arguments on both sides of ``2^-7``)
+- **Powers and roots** — ``pow``, ``cbrt``, ``rcbrt``, alongside the ``sqrt`` and ``rsqrt``
+  already named above
+- **Distances and norms** — ``hypot``, ``rhypot``, ``norm3d``, ``norm4d``, ``rnorm3d``,
+  ``rnorm4d``, for ``fp64mp2`` as well, where they carry both limbs (``fp32mp2_high`` computes
+  the four norms through ``double``, within ``0.6u²``, where the pair kernel of the other levels,
+  with no FP64 operation, errs by up to ``5.1u²``, and ``8.1u²`` for the reciprocals)
 - **Trigonometric** — ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``,
-  ``atan2``, and the pi-scaled ``sinpi``, ``cospi``, ``sincospi``, which split the argument over
-  the limb pair rather than reducing it against a radian multiple of pi. The radian reduction is
-  exact (Payne-Hanek) from ``|x| >= 2^20`` on; below that a four-piece ``pi/2`` leaves the reduced
-  argument an absolute error of about ``n * 2^-100`` for ``n = round(2x/pi)``, so the near-zero
-  one of ``sin`` and ``cos`` loses relative accuracy within ``n * 2^-54`` of a multiple of
-  ``pi/2`` (a few u² at ``2^-40`` from a multiple near ``10^5``, 300 u² at ``2^-53`` from
-  ``161 pi/2``, up to ``10^6`` u² for the float pairs closest to a multiple near ``2^19``)
-- **Hyperbolic** — ``sinh``, ``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh`` (``sinh`` and ``cosh``
-  stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``)
-- **Error functions** — ``erf``, ``erfc``, ``erfcx``, ``erfinv``, ``erfcinv``
+  ``atan2``, and the pi-scaled ``sinpi``, ``cospi``, ``sincospi``, which split the argument over the
+  limb pair rather than reducing it against a radian multiple of pi. The radian reduction is exact
+  (Payne-Hanek) from ``|x| >= 2^20`` on; below that a four-piece ``pi/2`` leaves the reduced
+  argument an absolute error of about ``n * 2^-100`` for ``n = round(2x/pi)``, so the near-zero one
+  of ``sin`` and ``cos`` loses relative accuracy within ``n * 2^-54`` of a multiple of ``pi/2`` (a
+  few u² at ``2^-40`` from a multiple near ``10^5``, 300 u² at ``2^-53`` from ``161 pi/2``, up to
+  ``10^6`` u² for the float pairs closest to a multiple near ``2^19``). ``sin``, ``cos``, ``tan``,
+  ``sincos``, ``sinpi``, ``cospi`` and ``sincospi`` evaluate a longer kernel in ``fp32mp2_high``,
+  whose largest error for the sine and the cosine is about a quarter below that of the shorter
+  kernel of the other levels, and a third for ``sinpi`` and ``cospi``, whose shorter kernels are
+  polynomials in the fraction of ``x`` itself and never multiply it by pi. ``asin``, ``acos``, ``atan`` and ``atan2`` have two kernels: a
+  table-driven one in ``fp32mp2_low`` and the default level, and polynomial ones in
+  ``fp32mp2_high``, 1 to 1.5 bits more accurate for two to three times the instructions; the
+  special values are the same at every level
+- **Hyperbolic** — ``sinh``, ``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh`` (``sinh`` and
+  ``cosh`` stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``;
+  ``sinh``, ``tanh`` and ``atanh`` have a second ``fp32mp2`` kernel in ``fp32mp2_high``, with about
+  half the worst-case error of the faster one the other levels share)
+- **Error functions** — ``erf``, ``erfc``, ``erfcx``, ``erfinv``, ``erfcinv`` (``erfc`` and
+  ``erfcx`` have a more accurate and slower kernel in ``fp32mp2_high``, with about half the error
+  of the other levels for ``|x| >= 1/2``, and so does ``normcdf``)
 - **Rounding, magnitude and scaling** — ``ceil``, ``floor``, ``trunc``, ``round``, ``fabs``,
   ``ldexp``, ``scalbn``
-- **Minimum, maximum and remainder** — ``fmin``, ``fmax``, ``min``, ``max``, ``fmod``,
-  ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo`` reduce sparse pairs,
-  whose tail sits far below the head, exactly and return the nearest pair to the remainder, as
-  long as the divisor fits in 126 bits of the frame both operands are read in, which starts at
-  the lowest set bit of either one: in
-  ``fmod(2^100 + 2^-120, 2^100)`` the dividend's tail puts that bit at ``2^-120``, where the
-  divisor spans 221 bits and the call is past the limit; the other levels compute on the pair
-  rounded to 53 significant bits, as a ``double`` would. The ``fp64mp2`` ``remquo``, ``lrint``,
-  ``lround``, ``llrint`` and ``llround`` are ``double`` fallbacks on the high limb, not exact on
-  the pair)
+- **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
+  ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
+  reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to
+  the remainder, as long as the divisor fits in 126 bits of the frame both operands are read in,
+  which starts at the lowest set bit of either one: in ``fmod(2^100 + 2^-120, 2^100)`` the
+  dividend's tail puts that bit at ``2^-120``, where the divisor spans 221 bits and the call is
+  past the limit; the other levels compute on the pair rounded to 53 significant bits, as a
+  ``double`` would. The ``fp64mp2`` ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``
+  are ``double`` fallbacks on the pair rounded to ``double``, not exact on the pair)
 - **Probability** — ``normcdf``, ``normcdfinv``, and ``icdf`` for ``fp32mp2`` only, which turns a 32- or 64-bit
   uniform integer into a Gaussian variate. Taking an integer rather than a pair, it is the one
   function here that ADL cannot find, so it has to be written ``cuda::icdf(bits)``, and its
   accuracy level is a defaulted template parameter rather than a deduced one
-- **Special** — ``boys_f0``, the zeroth-order Boys function, for ``a >= 0``
+- **Special** — ``boys_f0``, the zeroth-order Boys function, for arguments ``a >= 0``. A negative
+  argument is outside the domain the kernels cover: they extrapolate there, with a relative error
+  of ``2e-13`` at ``-0.25`` that grows to ``4%`` at ``-8``, and return ``+inf`` below ``-94``
 
-The exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``, ``llround``,
-``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``fdim``, ``remquo`` and the
+In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
+``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
 classification predicates — are written directly on the two float limbs, with no FP64 anywhere:
 an exact operation is exact however it is written, and the limb pair is the cheapest place to
 write it. The remaining names are present with the same signatures, but implemented generically
-rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``, ``j1``, ``jn``, ``y0``, ``y1``, ``yn``,
-``cyl_bessel_i0`` and ``cyl_bessel_i1``, the vector norms ``norm3d``, ``norm4d``, ``rnorm3d`` and
-``rnorm4d``, and ``nextafter``; for the transcendentals among them that means evaluation through
-the backend covered in the next section.
+rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
+``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
+for the transcendentals among them that means evaluation through the backend covered in the next
+section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
 ``fpmp_signbit`` are always available, while the standard names ``isfinite``, ``isinf``, ``isnan``
@@ -474,13 +518,21 @@ Math function accuracy
 
 How much precision a math function actually delivers depends on the type. Every dedicated
 ``fp32mp2`` implementation is pure float-float with no FP64 operations, which is the point on
-FP64-throttled hardware, and ``fp32mp2`` is never limited by its backend: functions without a
+FP64-throttled hardware; the one exception is the four norms in ``fp32mp2_high``, which go through
+``double``. ``fp32mp2`` is never limited by its backend: functions without a
 dedicated implementation evaluate in ``double`` and split into the pair, and binary64 already
 carries more significand than a float pair holds.
 
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
-can express. Those functions need a binary128 backend to be evaluated in, and whether one is
-active is decided per compilation pass rather than by an option:
+can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
+double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms,
+cube roots and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with
+``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube exactly),
+measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
+alike, for results whose two limbs are normal numbers. The exact operations are exact without a
+backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
+pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
+default, whether one is active is decided per compilation pass:
 
 .. list-table::
    :widths: 34 22 22 22
@@ -493,20 +545,26 @@ active is decided per compilation pass rather than by an option:
 
    * - Exact operations and predicates
      - exact
-     - exact
-     - exact
+     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
+     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
 
-   * - Transcendentals with a binary128 backend
+   * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
+     - float-float; ``double`` for the four norms in ``fp32mp2_high``
+     - double-double
+     - double-double
+
+   * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``cbrt``,
+       ``rcbrt``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+     - float-float
+     - double-double
+     - double-double
+
+   * - Other transcendentals with a binary128 backend
      - float-float
      - binary128
      - binary64
 
    * - ``erf``, ``erfc``, ``normcdf``
-     - float-float
-     - binary64
-     - binary64
-
-   * - ``atan2``, on the device
      - float-float
      - binary64
      - binary64

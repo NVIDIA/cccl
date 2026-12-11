@@ -59,10 +59,10 @@ inline constexpr bool HasComma<L, R, cuda::std::void_t<decltype(cuda::std::declv
 
 // Comma operator is deleted for constant_wrapper operands
 static_assert(!HasComma<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<3>>);
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 static_assert(!HasComma<cuda::std::constant_wrapper<WithOps{6}>, cuda::std::constant_wrapper<WithOps{3}>>);
 static_assert(!HasComma<cuda::std::constant_wrapper<NoOps{}>, cuda::std::constant_wrapper<NoOps{}>>);
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 // Mixed operands - one constant_wrapper, one runtime type (uses built-in operator)
 static_assert(HasComma<cuda::std::constant_wrapper<42>, int>);

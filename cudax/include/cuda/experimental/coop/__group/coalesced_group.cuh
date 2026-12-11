@@ -32,9 +32,9 @@
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/forward.h>
-#include <cuda/std/__utility/move.h>
 #include <cuda/std/cstdint>
 
+#include <cuda/experimental/coop/__group/dispatch.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 #include <cuda/experimental/coop/__group/group_view.cuh>
 #include <cuda/experimental/coop/__group/mapping/mapping_result.cuh>
@@ -139,12 +139,19 @@ class coalesced_group
   _SynchronizerInstance __synchronizer_instance_{__mapping_result_.lane_mask()};
 
 public:
-  using unit_type                    = thread_level;
-  using level_type                   = warp_level;
-  using hierarchy_type               = _Hierarchy;
-  using __mapping_result_type        = _MappingResult;
-  using __synchronizer_instance_type = _SynchronizerInstance;
-  using arrival_token                = typename _SynchronizerInstance::arrival_token;
+  using unit_level                                 = thread_level;
+  using boundary_level                             = warp_level;
+  using hierarchy_type                             = _Hierarchy;
+  using __mapping_result_type _CCCL_NODEBUG        = _MappingResult;
+  using __synchronizer_instance_type _CCCL_NODEBUG = _SynchronizerInstance;
+  using arrival_token                              = _SynchronizerInstance::arrival_token;
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    constexpr auto __provides = _SynchronizerInstance::provides_arrive_wait();
+    static_assert(!__provides, "coalesced_group doesn't expect the synchronizer instance to provide arrive/wait apis");
+    return __provides;
+  }
 
   _CCCL_TEMPLATE(class _HierarchyLike)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>)
@@ -158,12 +165,16 @@ public:
   coalesced_group& operator=(const coalesced_group&) = delete;
   coalesced_group& operator=(coalesced_group&&)      = delete;
 
-  //! @brief Invokes the callable with a view specialized for this group's static unit count.
-  //! Counts that are only known at runtime remain dynamic.
   template <class _Fn>
-  _CCCL_DEVICE_API decltype(auto) with_static_unit_count(_Fn&& __fn) const
+  _CCCL_DEVICE_API decltype(auto) dispatch(const by_group_rank_t& __tag, _Fn&& __fn) const
   {
-    return ::cuda::experimental::coop::__with_static_unit_count(*this, ::cuda::std::forward<_Fn>(__fn));
+    return ::cuda::experimental::coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
+  }
+
+  template <class _Fn>
+  _CCCL_DEVICE_API decltype(auto) dispatch(const by_unit_count_t& __tag, _Fn&& __fn) const
+  {
+    return ::cuda::experimental::coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
   }
 
   [[nodiscard]] _CCCL_DEVICE_API const hierarchy_type& hierarchy() const _CCCL_LIFETIMEBOUND
@@ -186,63 +197,41 @@ public:
     return _MappingResult::is_always_contiguous();
   }
 
-  // todo(dabayer): Do we want to expose .arrive() and .wait()? Do we want to implement .sync() using them? Do we want
-  //                aligned/unaligned variants?
   _CCCL_DEVICE_API void sync() const
   {
     __synchronizer_instance_.do_sync(__hier_);
   }
 
-  _CCCL_DEVICE_API void sync_aligned() const
+  _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
     __synchronizer_instance_.do_sync_aligned(__hier_);
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive() const
-  {
-    return __synchronizer_instance_.do_arrive(__hier_);
-  }
-
-  [[nodiscard]] _CCCL_DEVICE_API arrival_token arrive_aligned() const
-  {
-    return __synchronizer_instance_.do_arrive_aligned(__hier_);
-  }
-
-  _CCCL_DEVICE_API void wait(arrival_token&& __tok) const
-  {
-    __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
-  }
-
-  _CCCL_DEVICE_API void wait_aligned(arrival_token&& __tok) const
-  {
-    __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
-  }
-
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_count(const _InLevel& __in_level)
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_count(const _InLevel&)
   {
-    if constexpr (::cuda::std::is_same_v<_InLevel, level_type>)
+    if constexpr (::cuda::std::is_same_v<_InLevel, boundary_level>)
     {
       return 1;
     }
     else
     {
-      return ::cuda::__static_count_query<level_type, _InLevel, _Hierarchy>();
+      return ::cuda::__static_count_query<boundary_level, _InLevel, _Hierarchy>();
     }
   }
 
   template <class _Tp, class _MappingResult, class _InLevel>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr _Tp
-  __count_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel& __in_level)
+  __count_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel&)
   {
-    if constexpr (::cuda::std::is_same_v<_InLevel, level_type>)
+    if constexpr (::cuda::std::is_same_v<_InLevel, boundary_level>)
     {
       return _Tp{1};
     }
     else
     {
-      return __count_query<level_type, _InLevel>::template __call<_Tp>(__hier);
+      return __count_query<boundary_level, _InLevel>::template __call<_Tp>(__hier);
     }
   }
 
@@ -270,15 +259,15 @@ public:
 
   template <class _Tp, class _MappingResult, class _InLevel>
   [[nodiscard]] _CCCL_DEVICE_API static _Tp
-  __rank_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel& __in_level)
+  __rank_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel&)
   {
-    if constexpr (::cuda::std::is_same_v<_InLevel, level_type>)
+    if constexpr (::cuda::std::is_same_v<_InLevel, boundary_level>)
     {
       return _Tp{0};
     }
     else
     {
-      return __rank_query<level_type, _InLevel>::template __call<_Tp>(__hier);
+      return __rank_query<boundary_level, _InLevel>::template __call<_Tp>(__hier);
     }
   }
 

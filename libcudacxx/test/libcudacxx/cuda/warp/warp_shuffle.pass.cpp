@@ -20,6 +20,8 @@
 #  include <cuda_fp4.h>
 #endif // _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <int Value>
@@ -203,7 +205,7 @@ TEST_DEVICE_FUNC void test_overloadings()
   }
 }
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   test_semantic<1>();
   test_semantic<2>();
@@ -248,6 +250,8 @@ __global__ void test_kernel()
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 32>>>();))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 32;), (test();))
   return 0;
 }

@@ -719,15 +719,13 @@ public:
     {
       if (start_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(start_event);
         };
       }
       if (end_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(end_event);
         };
       }
@@ -923,7 +921,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     static const auto conf_finalize = [] {
       int minGridSize = 0, blockSize = 0;
@@ -1088,7 +1086,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     // Create a tuple with all instances (eg. tuple<slice<double>, slice<int>>)
     auto arg_instances = get_arg_instances(deps, t);
@@ -1172,8 +1170,7 @@ public:
     auto host_func = [](void* untyped_args) {
       // The CUDA runtime calls this back, so an exception thrown by the user code must not leave
       // it.
-      ON_THROW(abort)
-      {
+      sump::abort->*[&] {
         auto p = static_cast<args_t*>(untyped_args);
 
         auto& data               = ::std::get<0>(*p);

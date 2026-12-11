@@ -31,6 +31,13 @@
 
 #  include <cuda/std/__cccl/prologue.h>
 
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#  ifdef empty_bases
+#    pragma push_macro("empty_bases")
+#    undef empty_bases
+#    define _LIBCUDACXX_POP_MACRO_empty_bases
+#  endif // defined(empty_bases)
+
 _CCCL_BEGIN_NAMESPACE_CUDA
 
 namespace __detail
@@ -178,7 +185,7 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto grid_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = __detail::__dimensions_handler<_Dims>::__translate(__dims);
+  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
   return hierarchy_level_desc<grid_level, decltype(__translated_dims)>(__translated_dims);
 }
 
@@ -203,7 +210,7 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto cluster_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = __detail::__dimensions_handler<_Dims>::__translate(__dims);
+  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
   return hierarchy_level_desc<cluster_level, decltype(__translated_dims)>(__translated_dims);
 }
 
@@ -228,10 +235,15 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto block_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = __detail::__dimensions_handler<_Dims>::__translate(__dims);
+  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
   return hierarchy_level_desc<block_level, decltype(__translated_dims)>(__translated_dims);
 }
 _CCCL_END_NAMESPACE_CUDA
+
+#  ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#    pragma pop_macro("empty_bases")
+#    undef _LIBCUDACXX_POP_MACRO_empty_bases
+#  endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #  include <cuda/std/__cccl/epilogue.h>
 

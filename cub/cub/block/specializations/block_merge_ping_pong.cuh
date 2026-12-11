@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,7 +17,7 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
-#include <cuda/std/__new/device_new.h> // IWYU pragma: keep
+#include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN

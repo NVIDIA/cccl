@@ -10,6 +10,7 @@
 #include <cuda/functional>
 #include <cuda/std/__format_>
 #include <cuda/std/algorithm>
+#include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>
@@ -38,6 +39,7 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
       return false;
     }
   }
+#ifndef TEST_FORMAT_LIMITED_ITERATOR_TESTING
   {
     constexpr auto n = 5;
     cuda::std::inplace_vector<CharT, 4096> out;
@@ -92,6 +94,7 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
       return false;
     }
   }
+#endif // !TEST_FORMAT_LIMITED_ITERATOR_TESTING
   return true;
 }
 

@@ -29,7 +29,6 @@
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__functional/operator_properties.h>
-#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/hierarchy>
 #include <cuda/std/__bit/countr.h>
@@ -45,6 +44,7 @@
 #include <cuda/experimental/coop/__algorithm/shuffle_down.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 #include <cuda/experimental/coop/__group/group_view.cuh>
+#include <cuda/experimental/coop/__group/tags.cuh>
 #include <cuda/experimental/coop/__group/this_group.cuh>
 
 #include <nv/target>
@@ -106,7 +106,7 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, ::cuda::std::size_t _N
   }
   else
   {
-    return (gpu_thread.is_root_rank(__group)) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
+    return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
   }
 }
 
@@ -139,22 +139,22 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
   if constexpr (_Broadcasted)
   {
     // Wait until all threads are done using the aliased CUB storage.
-    __group.sync_aligned();
+    __group.sync(aligned);
     if (gpu_thread.is_root_rank(__group))
     {
       __scratch.__bcast_ = __result;
     }
-    __group.sync_aligned();
+    __group.sync(aligned);
     const auto __broadcast_result = __scratch.__bcast_;
     // Every thread must finish reading shared scratch before another reduction
     // can reuse it, even though each thread returns its own local copy.
-    __group.sync_aligned();
+    __group.sync(aligned);
     return __broadcast_result;
   }
   else
   {
-    __group.sync_aligned();
-    return (gpu_thread.is_root_rank(__group)) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
+    __group.sync(aligned);
+    return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
   }
 }
 
@@ -210,16 +210,16 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
                    const auto __root_scratch = static_cast<_Scratch*>(::__cluster_map_shared_rank(&__scratch, 0));
                    auto& __partials_root     = __root_scratch->__root_.__partials_;
 
-                   __group.sync_aligned();
+                   __group.sync(aligned);
                    if (gpu_thread.is_root_rank(this_block{__group.hierarchy()}))
                    {
                      __partials_root[block.rank(__group)] = __partial;
                    }
-                   __group.sync_aligned();
+                   __group.sync(aligned);
 
                    if (warp.is_root_rank(__group))
                    {
-                     this_warp __warp{__group.hierarchy()};
+                     const this_warp __warp{__group.hierarchy()};
                      const auto __value = (gpu_thread.rank(__warp) < __nblocks_in_cluster)
                                           ? __scratch.__root_.__partials_[gpu_thread.rank(__warp)]
                                           : ::cuda::identity_element<_RedFn, _Tp>();
@@ -232,11 +232,11 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
                      {
                        __scratch.__root_.__bcast_ = __result;
                      }
-                     __group.sync_aligned();
+                     __group.sync(aligned);
                      __result = __root_scratch->__root_.__bcast_;
 
                      // Wait until all threads are done reading the result.
-                     __group.sync_aligned();
+                     __group.sync(aligned);
                    }
                  }))
 
@@ -246,8 +246,8 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
     }
     else
     {
-      __group.sync_aligned();
-      return (gpu_thread.is_root_rank(__group)) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
+      __group.sync(aligned);
+      return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
     }
   }
 }
@@ -269,7 +269,7 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
   constexpr auto __nclusters_in_grid =
     _GridExts::static_extent(0) * _GridExts::static_extent(1) * _GridExts::static_extent(2);
 
-  this_cluster __cluster{__group.hierarchy()};
+  const this_cluster __cluster{__group.hierarchy()};
   const auto __partial =
     ::cuda::experimental::coop::__reduce_impl(::cuda::std::false_type{}, __cluster, __thread_data, __red_fn);
 
@@ -277,12 +277,12 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
   {
     __reduce_grid_partials<_Tp, __nclusters_in_grid>[cluster.rank(__group)] = __partial.value();
   }
-  __group.sync_aligned();
+  __group.sync(aligned);
 
   ::cuda::std::optional<_Tp> __result;
   if (block.is_root_rank(__group))
   {
-    this_block __block{__group.hierarchy()};
+    const this_block __block{__group.hierarchy()};
 
     constexpr auto __npartials_per_thread = ::cuda::ceil_div(__nclusters_in_grid, gpu_thread.static_count(__block));
     _Tp __thread_partials[__npartials_per_thread];
@@ -307,31 +307,29 @@ template <bool _Broadcasted, class _Hierarchy, class _Tp, cuda::std::size_t _Np,
     {
       __reduce_grid_partials<_Tp, __nclusters_in_grid>[0] = *__result;
     }
-    __group.sync_aligned();
+    __group.sync(aligned);
     const auto __result2 = __reduce_grid_partials<_Tp, __nclusters_in_grid>[0];
 
     // Wait until all threads are done reading the result.
-    __group.sync_aligned();
+    __group.sync(aligned);
     return __result2;
   }
   else
   {
-    __group.sync_aligned();
+    __group.sync(aligned);
     return __result;
   }
 }
 
 _CCCL_TEMPLATE(bool _Broadcasted, class _Group, class _Tp, ::cuda::std::size_t _Np, class _RedFn)
-_CCCL_REQUIRES(::cuda::std::is_same_v<thread_level, typename _Group::unit_type>
-                 _CCCL_AND ::cuda::std::is_same_v<warp_level, typename _Group::level_type>)
+_CCCL_REQUIRES(::cuda::std::is_same_v<thread_level, typename _Group::unit_level>
+                 _CCCL_AND ::cuda::std::is_same_v<warp_level, typename _Group::boundary_level>)
 [[nodiscard]] _CCCL_DEVICE_API auto __reduce_impl(
   ::cuda::std::bool_constant<_Broadcasted>, const _Group& __group, _Tp (&__thread_data)[_Np], _RedFn __red_fn)
 {
-  using _MappingResult         = typename _Group::__mapping_result_type;
   const auto& __mapping_result = __group.__mapping_result();
 
   const auto __lane_mask = __mapping_result.lane_mask();
-  const auto __lane      = ::cuda::ptx::get_sreg_laneid();
   auto __result          = ::cub::ThreadReduce(__thread_data, __red_fn);
 
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -356,8 +354,8 @@ _CCCL_REQUIRES(::cuda::std::is_same_v<thread_level, typename _Group::unit_type>
 }
 
 _CCCL_TEMPLATE(bool _Broadcasted, class _Group, class _Tp, ::cuda::std::size_t _Np, class _RedFn)
-_CCCL_REQUIRES(::cuda::std::is_same_v<warp_level, typename _Group::unit_type>
-                 _CCCL_AND ::cuda::std::is_same_v<block_level, typename _Group::level_type>)
+_CCCL_REQUIRES(::cuda::std::is_same_v<warp_level, typename _Group::unit_level>
+                 _CCCL_AND ::cuda::std::is_same_v<block_level, typename _Group::boundary_level>)
 [[nodiscard]] _CCCL_DEVICE_API auto __reduce_impl(
   ::cuda::std::bool_constant<_Broadcasted>, const _Group& __group, _Tp (&__thread_data)[_Np], _RedFn __red_fn)
 {
@@ -391,7 +389,7 @@ _CCCL_REQUIRES(::cuda::std::is_same_v<warp_level, typename _Group::unit_type>
   };
   __shared__ _Scratch __scratch;
 
-  this_warp __warp{__group.hierarchy()};
+  const this_warp __warp{__group.hierarchy()};
   const auto __warp_rank_in_block = __warp.rank(block);
   const auto __warp_rank_in_group = warp.rank(__group);
   // This relies on contiguous mappings assigning unit ranks in ascending
@@ -410,7 +408,7 @@ _CCCL_REQUIRES(::cuda::std::is_same_v<warp_level, typename _Group::unit_type>
   {
     __values[__warp_rank_in_block] = __partial;
   }
-  __group.sync_aligned();
+  __group.sync(aligned);
 
   _Tp __result;
   if (warp.is_root_rank(__group))
@@ -427,16 +425,16 @@ _CCCL_REQUIRES(::cuda::std::is_same_v<warp_level, typename _Group::unit_type>
     {
       __values[__first_warp_rank] = __result;
     }
-    __group.sync_aligned();
+    __group.sync(aligned);
     const auto __broadcast_result = __values[__first_warp_rank];
     // Wait for every shared read before the next reduction can overwrite it.
-    __group.sync_aligned();
+    __group.sync(aligned);
     return __broadcast_result;
   }
   else
   {
-    __group.sync_aligned();
-    return (gpu_thread.is_root_rank(__group)) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
+    __group.sync(aligned);
+    return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
   }
 }
 

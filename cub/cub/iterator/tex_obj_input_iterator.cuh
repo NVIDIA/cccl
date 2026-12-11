@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,13 +21,14 @@
 
 #include <cub/detail/unit_word.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/iterator/detail/device_system_tag.h>
 #include <thrust/iterator/detail/iterator_facade_category.h> // IWYU pragma: keep
 #include <thrust/iterator/iterator_traversal_tags.h>
 
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/remove_cv.h>
 
 #include <nv/target>
@@ -151,7 +152,7 @@ public:
     this->ptr        = const_cast<::cuda::std::remove_cv_t<QualifiedT>*>(ptr);
     this->tex_offset = static_cast<difference_type>(tex_offset);
 
-    const cudaChannelFormatDesc channel_desc = cudaCreateChannelDesc<TextureWord>();
+    const cudaChannelFormatDesc channel_desc = ::cudaCreateChannelDesc<TextureWord>();
     cudaResourceDesc res_desc{};
     cudaTextureDesc tex_desc{};
     res_desc.resType                = cudaResourceTypeLinear;
@@ -159,13 +160,13 @@ public:
     res_desc.res.linear.desc        = channel_desc;
     res_desc.res.linear.sizeInBytes = bytes;
     tex_desc.readMode               = cudaReadModeElementType;
-    return CubDebug(cudaCreateTextureObject(&tex_obj, &res_desc, &tex_desc, nullptr));
+    return CubDebug(::cudaCreateTextureObject(&tex_obj, &res_desc, &tex_desc, nullptr));
   }
 
   /// Unbind this iterator from its texture reference
   _CCCL_HOST_API cudaError_t UnbindTexture()
   {
-    return CubDebug(cudaDestroyTextureObject(tex_obj));
+    return CubDebug(::cudaDestroyTextureObject(tex_obj));
   }
 #endif // _CCCL_HOSTED()
 
@@ -262,7 +263,9 @@ public:
 
 #if _CCCL_HOSTED()
   /// ostream operator
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const self_type& itr)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& itr)
   {
     os << "cub::TexObjInputIterator( ptr=" << itr.ptr << ", offset=" << itr.tex_offset << ", tex_obj=" << itr.tex_obj
        << " )";
@@ -284,7 +287,7 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < TEXTURE_MULTIPLE; ++i)
     {
-      words[i] = tex1Dfetch<TextureWord>(tex_obj, tex_idx_base + i);
+      words[i] = ::tex1Dfetch<TextureWord>(tex_obj, tex_idx_base + i);
     }
 
     // Load from words

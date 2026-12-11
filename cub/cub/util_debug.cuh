@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,6 +21,9 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <nv/target>
 
@@ -118,14 +121,14 @@ Debug(cudaError_t error, [[maybe_unused]] const char* filename, [[maybe_unused]]
   #ifndef CUB_RDC_ENABLED
   #define CUB_TEMP_DEVICE_CODE
   #else
-  #define CUB_TEMP_DEVICE_CODE last_error = cudaGetLastError()
+  #define CUB_TEMP_DEVICE_CODE last_error = ::cudaGetLastError()
   #endif
 
   cudaError_t last_error = cudaSuccess; // NOLINT(misc-const-correctness)
 
   NV_IF_ELSE_TARGET(
     NV_IS_HOST,
-    (last_error = cudaGetLastError();),
+    (last_error = ::cudaGetLastError();),
     (CUB_TEMP_DEVICE_CODE;)
   );
 

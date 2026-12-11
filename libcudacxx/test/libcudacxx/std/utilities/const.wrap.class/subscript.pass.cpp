@@ -166,7 +166,7 @@ static_assert(!HasSubscript<cuda::std::constant_wrapper<arr>, MoveOnly>);
 static_assert(HasNothrowSubscript<cuda::std::constant_wrapper<arr>, int>);
 static_assert(HasNothrowSubscript<cuda::std::constant_wrapper<arr>, cuda::std::constant_wrapper<1>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 static_assert(HasSubscript<cuda::std::constant_wrapper<NothrowSubscript{}>, int>);
 static_assert(HasNothrowSubscript<cuda::std::constant_wrapper<NothrowSubscript{}>, int>);
 
@@ -174,7 +174,7 @@ static_assert(HasSubscript<cuda::std::constant_wrapper<ThrowingSubscript{}>, int
 static_assert(!HasNothrowSubscript<cuda::std::constant_wrapper<ThrowingSubscript{}>, int>);
 static_assert(HasNothrowSubscript<cuda::std::constant_wrapper<ThrowingSubscript{}>, cuda::std::constant_wrapper<1>>,
               "the subscript expression is still nothrow because the constexpr path is taken");
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 template <class T>
 struct MustBeInt
@@ -214,7 +214,7 @@ TEST_FUNC constexpr bool test()
     static_assert(result == 2);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 #  if _CCCL_HAS_MULTIARG_OPERATOR_BRACKETS()
   {
@@ -322,7 +322,7 @@ TEST_FUNC constexpr bool test()
     assert(result == 42);
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // integral_constant
@@ -332,13 +332,13 @@ TEST_FUNC constexpr bool test()
     static_assert(result == 2);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   {
     using T = cuda::std::constant_wrapper<Poison{}>;
     [[maybe_unused]] cuda::std::same_as<cuda::std::constant_wrapper<MustBeInt<int>{}>> decltype(auto) result =
       TEST_SUBSCRIPT(T, cuda::std::cw<5>);
   }
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

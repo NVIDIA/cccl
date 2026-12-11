@@ -44,13 +44,14 @@
 #endif // CCCL_DISABLE_CTK_COMPATIBILITY_CHECK
 
 #if _CCCL_HAS_CTK()
-#  define _CCCL_CTK() (CUDART_VERSION / 1000, (CUDART_VERSION % 1000) / 10)
+#  define _CCCL_CTK(_QUERY, ...) \
+    _QUERY(_CCCL_CUDA_MAKE_VERSION, CUDART_VERSION / 1000, (CUDART_VERSION % 1000) / 10, __VA_ARGS__)
 #else // ^^^ has cuda toolkit ^^^ / vvv no cuda toolkit vvv
-#  define _CCCL_CTK() _CCCL_VERSION_INVALID()
+#  define _CCCL_CTK(...) 0
 #endif // ^^^ no cuda toolkit ^^^
 
-#define _CCCL_CTK_MAKE_VERSION(_MAJOR, _MINOR) ((_MAJOR) * 1000 + (_MINOR) * 10)
-#define _CCCL_CTK_BELOW(...)                   _CCCL_VERSION_COMPARE(_CCCL_CTK_, _CCCL_CTK, <, __VA_ARGS__)
-#define _CCCL_CTK_AT_LEAST(...)                _CCCL_VERSION_COMPARE(_CCCL_CTK_, _CCCL_CTK, >=, __VA_ARGS__)
+#define _CCCL_CTK_EQUAL(...)    _CCCL_VERSION_COMPARE(_CCCL_CTK, ==, __VA_ARGS__)
+#define _CCCL_CTK_BELOW(...)    _CCCL_VERSION_COMPARE(_CCCL_CTK, <, __VA_ARGS__)
+#define _CCCL_CTK_AT_LEAST(...) _CCCL_VERSION_COMPARE(_CCCL_CTK, >=, __VA_ARGS__)
 
 #endif // __CCCL_CUDA_TOOLKIT_H

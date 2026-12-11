@@ -16,7 +16,8 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "../atomics.types.operations.req/atomic_helpers.h"
 #include "concurrent_agents.h"

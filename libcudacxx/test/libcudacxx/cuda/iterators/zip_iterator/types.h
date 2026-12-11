@@ -10,7 +10,9 @@
 #ifndef TEST_CUDA_ITERATOR_ZIP_ITERATOR_H
 #define TEST_CUDA_ITERATOR_ZIP_ITERATOR_H
 
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
+#include <cuda/std/iterator>
 
 #include "test_iterators.h"
 #include "test_macros.h"

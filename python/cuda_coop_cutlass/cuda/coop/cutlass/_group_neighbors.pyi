@@ -10,40 +10,35 @@ CuTe register payloads returns ``ThreadData[Any]`` because the element type is
 known only during kernel tracing. Runtime checks validate boundary options.
 """
 
-from typing import Any, Literal, TypeAlias, overload
+from typing import Any, Literal, overload
 
 from typing_extensions import TypeVar
 
 from cutlass import Int32
 
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._temp_storage import TempStorage
+from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     ContextualInitialValue,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
-    TempStorageLike,
+    _RegisterPayload,
 )
 
 _T = TypeVar("_T", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 
 @overload
 def adjacent_difference(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     direction: Literal["left", "right"] = "left",
     valid_items: IntegerValue | None = None,
     tile_predecessor_item: ContextualInitialValue[_T] | None = None,
     tile_successor_item: ContextualInitialValue[_T] | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[_T]: ...
 @overload
 def adjacent_difference(
@@ -55,18 +50,18 @@ def adjacent_difference(
     valid_items: IntegerValue | None = None,
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]: ...
 @overload
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     mode: Literal["heads", "tails"] = "heads",
     tile_predecessor_item: ContextualInitialValue[_T] | None = None,
     tile_successor_item: ContextualInitialValue[_T] | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[Int32]: ...
 @overload
 def discontinuity(
@@ -77,18 +72,18 @@ def discontinuity(
     mode: Literal["heads", "tails"] = "heads",
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> ThreadData[Int32]: ...
 @overload
 def discontinuity(
     group: BlockGroup,
-    values: ReadableThreadDataLike[_T],
+    values: ThreadData[_T],
     /,
     *,
     mode: Literal["heads_and_tails"],
     tile_predecessor_item: ContextualInitialValue[_T] | None = None,
     tile_successor_item: ContextualInitialValue[_T] | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Int32], ThreadData[Int32]]: ...
 @overload
 def discontinuity(
@@ -99,5 +94,5 @@ def discontinuity(
     mode: Literal["heads_and_tails"],
     tile_predecessor_item: NumericScalar | None = None,
     tile_successor_item: NumericScalar | None = None,
-    temp_storage: TempStorageLike | None = None,
+    temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Int32], ThreadData[Int32]]: ...

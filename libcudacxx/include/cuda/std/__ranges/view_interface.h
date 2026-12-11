@@ -23,8 +23,7 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/derived_from.h>
 #include <cuda/std/__concepts/same_as.h>
-#include <cuda/std/__exception/exception_macros.h>
-#include <cuda/std/__host_stdlib/stdexcept> // IWYU pragma: keep
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/prev.h>
@@ -42,14 +41,11 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 
 #if _CCCL_HAS_CONCEPTS()
-template <class _Tp>
-concept __can_empty = requires(_Tp& __t) { ::cuda::std::ranges::empty(__t); };
+template <class _Rp>
+concept __can_empty = requires(_Rp& __t) { ::cuda::std::ranges::empty(__t); };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__can_empty_, requires(_Tp& __t)(typename(decltype(::cuda::std::ranges::empty(__t)))));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_empty = _CCCL_FRAGMENT(__can_empty_, _Tp);
+template <class _Rp>
+_CCCL_CONCEPT __can_empty = _CCCL_REQUIRES_EXPR((_Rp), _Rp& __t)(typename(decltype(::cuda::std::ranges::empty(__t))));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 #if _CCCL_HAS_CONCEPTS()
@@ -183,13 +179,13 @@ public:
   {
     if (__index >= ::cuda::std::ranges::distance(__derived()))
     {
-      _CCCL_THROW(::std::out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
+      _CCCL_THROW_STD(out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
     }
     if constexpr (is_signed_v<range_difference_t<_RARange>>)
     {
       if (__index < 0)
       {
-        _CCCL_THROW(::std::out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
+        _CCCL_THROW_STD(out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
       }
     }
     return ::cuda::std::ranges::begin(__derived())[__index];
@@ -201,13 +197,13 @@ public:
   {
     if (__index >= ::cuda::std::ranges::distance(__derived()))
     {
-      _CCCL_THROW(::std::out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
+      _CCCL_THROW_STD(out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
     }
     if constexpr (is_signed_v<range_difference_t<_RARange>>)
     {
       if (__index < 0)
       {
-        _CCCL_THROW(::std::out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
+        _CCCL_THROW_STD(out_of_range, "cuda::std::ranges::view_interface::at: out of bounds access");
       }
     }
     return ::cuda::std::ranges::begin(__derived())[__index];

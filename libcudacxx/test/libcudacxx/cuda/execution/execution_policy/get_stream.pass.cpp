@@ -16,6 +16,7 @@
 
 #include <cuda/functional>
 #include <cuda/memory_resource>
+#include <cuda/std/cassert>
 #include <cuda/std/execution>
 #include <cuda/std/memory>
 #include <cuda/std/type_traits>

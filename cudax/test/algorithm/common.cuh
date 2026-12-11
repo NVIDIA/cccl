@@ -12,12 +12,20 @@
 #define __ALGORITHM_COMMON__
 
 #include <cuda/algorithm>
-#include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/memory_resource.cuh>
+#include <cuda/experimental/stream.cuh>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 #include <testing.cuh>
 #include <utility.cuh>

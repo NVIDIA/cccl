@@ -42,6 +42,26 @@ _ITEMS = 2
 _TILE = _THREADS * _ITEMS
 
 
+def test_store_numpy_scalar_subclass():
+    class Sample(np.int32):
+        pass
+
+    sample = Sample(-17)
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        coop.store(coop.this_block(), destination, sample)
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    output = np.zeros(32, dtype=np.int32)
+    with device_array(output) as destination:
+        launch(destination)
+    np.testing.assert_array_equal(output, np.full_like(output, sample))
+
+
 @pytest.mark.parametrize("items_per_thread", (1, 4))
 @pytest.mark.parametrize("tiles", (1, 3), ids=("zero-trip", "sliding-window"))
 def test_returned_payload_helpers_aliases_and_register_exports(
@@ -221,6 +241,126 @@ def test_direct_layout_matches_independent_oracle(
     with device_array(source) as src, device_array(destination) as dst:
         launch(src, dst, items_per_thread)
     np.testing.assert_array_equal(destination, source)
+
+
+@pytest.mark.parametrize("items_per_thread", (1, 4))
+@pytest.mark.parametrize("operation", ("load", "store"))
+@pytest.mark.parametrize("nested", (False, True), ids=("2d", "nested"))
+def test_multimode_column_major_tensor_keeps_element_order(
+    nested, operation, items_per_thread
+):
+    """Match item k of the flat tile with CuTe's element k of the tensor.
+
+    The kernel computes element k's coordinate by hand. It reads the
+    multimode tensor at that coordinate, after the store for ``store``, and
+    writes the value to ``logical[k]``. The flat side of the copy goes to
+    ``destination``. The host compares both arrays with the input.
+    """
+
+    @cute.kernel
+    def kernel(
+        source: cute.Pointer,
+        destination: cute.Pointer,
+        logical: cute.Pointer,
+        items_per_thread: cutlass.Constexpr,
+    ):
+        thread = cute.arch.thread_idx()[0]
+        columns = 8 * items_per_thread
+        if cutlass.const_expr(nested):
+            layout = cute.make_layout(((2, 2), columns), stride=((1, 2), 4))
+        else:
+            layout = cute.make_layout((4, columns), stride=(1, 4))
+        flat = cute.make_layout(_THREADS * items_per_thread)
+        checks = cute.make_tensor(logical, flat)
+
+        def coordinate(index):
+            row, column = index % 4, index // 4
+            if cutlass.const_expr(nested):
+                return ((row % 2, row // 2), column)
+            return (row, column)
+
+        if cutlass.const_expr(operation == "load"):
+            tensor = cute.make_tensor(source, layout)
+            outputs = cute.make_tensor(destination, flat)
+            payload = coop.load(
+                coop.this_block(), tensor, items_per_thread=items_per_thread
+            )
+            for item in cutlass.range_constexpr(items_per_thread):
+                index = thread * items_per_thread + item
+                outputs[index] = payload[item]
+                checks[index] = tensor[coordinate(index)]
+        else:
+            inputs = cute.make_tensor(source, flat)
+            tensor = cute.make_tensor(destination, layout)
+            payload = coop.ThreadData(items_per_thread)
+            for item in cutlass.range_constexpr(items_per_thread):
+                payload[item] = inputs[thread * items_per_thread + item]
+            coop.store(coop.this_block(), tensor, payload)
+            cute.arch.sync_threads()
+            for item in cutlass.range_constexpr(items_per_thread):
+                index = thread * items_per_thread + item
+                checks[index] = tensor[coordinate(index)]
+
+    @cute.jit
+    def launch(
+        source: cute.Pointer,
+        destination: cute.Pointer,
+        logical: cute.Pointer,
+        items_per_thread: cutlass.Constexpr,
+    ):
+        kernel(source, destination, logical, items_per_thread).launch(
+            grid=1, block=_THREADS
+        )
+
+    source = values_for(np.int32, _THREADS * items_per_thread, shift=5)
+    destination = np.zeros_like(source)
+    logical = np.zeros_like(source)
+    with (
+        device_array(source) as src,
+        device_array(destination) as dst,
+        device_array(logical) as checks,
+    ):
+        launch(src, dst, checks, items_per_thread)
+    np.testing.assert_array_equal(destination, source)
+    np.testing.assert_array_equal(logical, source)
+
+
+def test_unsigned_row_major_tensor_in_address_order():
+    """Load and store a flat view using the original tensor's unsigned type."""
+
+    @cute.kernel
+    def kernel(memory: cute.Pointer, widened: cute.Pointer):
+        block = coop.this_block()
+        thread = cute.arch.thread_idx()[0]
+        row_major = cute.recast_tensor(
+            cute.make_tensor(memory, cute.make_layout((4, 8), stride=(8, 1))),
+            cutlass.Uint32,
+        )
+        flat = cute.make_tensor(
+            row_major.iterator, cute.make_layout(cute.size(row_major))
+        )
+        payload = coop.load(
+            block, flat, items_per_thread=1, dtype=row_major.element_type
+        )
+        output = cute.make_tensor(widened, cute.make_layout(_THREADS))
+        output[thread] = cutlass.Int64(payload[0])
+        block.sync()
+        value = cutlass.Uint32(0xFFFF_FFFF) - cutlass.Uint32(thread)
+        coop.store(block, flat, value, dtype=row_major.element_type)
+
+    @cute.jit
+    def launch(memory: cute.Pointer, widened: cute.Pointer):
+        kernel(memory, widened).launch(grid=1, block=_THREADS)
+
+    memory = values_for(np.uint32, _THREADS)
+    expected_load = memory.astype(np.int64)
+    widened = np.zeros_like(expected_load)
+    with device_array(memory) as buf, device_array(widened) as out:
+        launch(buf, out)
+    np.testing.assert_array_equal(widened, expected_load)
+    np.testing.assert_array_equal(
+        memory, np.iinfo(np.uint32).max - np.arange(_THREADS, dtype=np.uint32)
+    )
 
 
 @pytest.mark.parametrize("dtype", (np.uint8, np.uint16, np.uint32, np.uint64))

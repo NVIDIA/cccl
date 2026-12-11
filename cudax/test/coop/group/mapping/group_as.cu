@@ -16,6 +16,7 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/iterator>
+#include <cuda/std/limits>
 #include <cuda/std/numeric>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
@@ -105,16 +106,17 @@ struct ForwardCounts
     }
   };
 
-  int counts[3]{4, 12, 16};
+  // This non-static value is part of the runtime range.
+  int value[3]{4, 12, 16};
 
   __host__ __device__ constexpr iterator begin() const
   {
-    return {counts};
+    return {value};
   }
 
   __host__ __device__ constexpr iterator end() const
   {
-    return {counts + 3};
+    return {value + 3};
   }
 
   __host__ __device__ constexpr cuda::std::size_t size() const
@@ -134,6 +136,42 @@ static_assert([] {
 
 static_assert(cuda::std::ranges::forward_range<const ForwardCounts>);
 static_assert(!cuda::std::ranges::random_access_range<const ForwardCounts>);
+
+// A forward range that does not provide its size, so its elements can only be counted by iterating.
+struct UnsizedForwardCounts
+{
+  int counts[3]{4, 12, 16};
+
+  __host__ __device__ constexpr ForwardCounts::iterator begin() const
+  {
+    return {counts};
+  }
+
+  __host__ __device__ constexpr ForwardCounts::iterator end() const
+  {
+    return {counts + 3};
+  }
+};
+
+static_assert(cuda::std::ranges::forward_range<const UnsizedForwardCounts>);
+static_assert(!cuda::std::ranges::sized_range<const UnsizedForwardCounts>);
+
+// Any type with a static range member named value is a compile-time range, which does not require C++20.
+struct UnsizedForwardCountsWrapper
+{
+  static constexpr UnsizedForwardCounts value{};
+};
+
+template <class Element>
+struct CountsWithStaticValue : ForwardCounts
+{
+  static constexpr cuda::std::array<Element, 1> value{};
+};
+
+struct NarrowingCounts : cuda::std::integer_sequence<int, 4, 12>
+{
+  static constexpr int value[]{-1, 12};
+};
 
 namespace
 {
@@ -230,7 +268,7 @@ __device__ void test_range_input(Config config, Input&& input, const Range& coun
   using QualifiedMapping =
     cuda::std::conditional_t<cuda::std::ranges::range<const cuda::std::views::all_t<Input>>, const Mapping, Mapping>;
   QualifiedMapping mapping{cuda::std::forward<Input>(input)};
-  static_assert(cuda::std::is_same_v<cuda::std::remove_const_t<decltype(mapping)>, Mapping>);
+  static_assert(cuda::std::is_same_v<decltype(cudax::coop::group_as{cuda::std::forward<Input>(input)}), Mapping>);
 
   const cudax::coop::this_warp parent{config};
   const ThreadsInWarpMappingResult prev;
@@ -360,7 +398,7 @@ __device__ void test_static_group_as(Config config, Input input, cuda::std::inde
     return true;
   }());
 
-  static_assert(!Result::has_uniform_static_unit_count());
+  static_assert(Result::has_uniform_static_unit_count() == ((Counts == Result::static_unit_count(0)) && ...));
   static_assert(Result::is_always_exhaustive() == Exhaustive);
   static_assert(Result::is_always_contiguous());
 
@@ -436,6 +474,9 @@ __device__ void test_static_previous_mappings(Config config)
   static_assert(cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 12>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 13>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, -1, 12>&>);
+  static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<signed char, -1, 12>&>);
+  // The wrapper supplies the counts even when its base is a matching integer_sequence.
+  static_assert(!cuda::std::is_constructible_v<Split, NarrowingCounts>);
 
   // Threads excluded by the previous mapping must stay excluded.
   const auto partial =
@@ -495,14 +536,45 @@ __device__ void test_compile_time_ranges(Config config)
   using PartialPartition = cuda::std::index_sequence<4, 6, 8>;
 
   test_static_group_as<true>(config, cuda::std::integer_sequence<int, 4, 12, 16>{}, FullPartition{});
+  test_static_group_as<true>(config, cuda::std::integer_sequence<char, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, cuda::std::integer_sequence<unsigned short, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, FullPartition{}, FullPartition{});
   test_static_group_as<false>(config, cuda::std::integer_sequence<unsigned, 4, 6, 8>{}, PartialPartition{});
+  test_static_group_as<false>(
+    config, cuda::std::integer_sequence<bool, false, true>{}, cuda::std::index_sequence<0, 1>{});
+
+  constexpr auto large_count = cuda::std::numeric_limits<unsigned>::max();
+  using LargeCount           = cuda::std::integer_sequence<unsigned, large_count>;
+  static_assert(cuda::std::is_same_v<decltype(cudax::coop::group_as{LargeCount{}}),
+                                     cudax::coop::group_as<cuda::std::index_sequence<large_count>>>);
+
+  // Consecutive empty groups share a boundary. Check the group index on both sides and in an all-empty partition.
+  using WithEmptyGroups = cuda::std::index_sequence<0, 0, 7, 0, 0, 0, 25, 0>;
+  using EmptyPartition  = cuda::std::index_sequence<0, 0, 0>;
+  test_static_group_as<true>(config, WithEmptyGroups{}, WithEmptyGroups{});
+  test_static_group_as<false>(config, EmptyPartition{}, EmptyPartition{});
+
+  // The counts of a forward range without a size are found by iterating over it.
+  test_static_group_as<true>(config, UnsizedForwardCountsWrapper{}, FullPartition{});
+
+  // A range can also supply static counts. Its value type determines which guide applies.
+  using StaticCounts   = CountsWithStaticValue<int>;
+  using RuntimeCounts  = CountsWithStaticValue<void*>;
+  using StaticMapping  = cudax::coop::group_as<cuda::std::index_sequence<0>>;
+  using RuntimeMapping = cudax::coop::group_as<cuda::std::views::all_t<RuntimeCounts&>>;
+  static_assert(
+    cuda::std::is_same_v<decltype(cudax::coop::group_as{cuda::std::declval<StaticCounts&>()}), StaticMapping>);
+  static_assert(
+    cuda::std::is_same_v<decltype(cudax::coop::group_as{cuda::std::declval<const StaticCounts&>()}), StaticMapping>);
+  static_assert(cuda::std::is_same_v<decltype(cudax::coop::group_as{StaticCounts{}}), StaticMapping>);
+  static_assert(
+    cuda::std::is_same_v<decltype(cudax::coop::group_as{cuda::std::declval<RuntimeCounts&>()}), RuntimeMapping>);
 
 #if _CCCL_STD_VER >= 2020
   // Class-valued cw inputs include both arrays and a forward-only range.
   test_static_group_as<true>(config, cuda::std::cw<static_counts>, FullPartition{});
   test_static_group_as<true>(config, cuda::std::cw<ForwardCounts{}>, FullPartition{});
+  test_static_group_as<true>(config, cuda::std::cw<UnsizedForwardCounts{}>, FullPartition{});
   test_static_group_as<false>(config, cuda::std::cw<partial_static_counts>, PartialPartition{});
 #endif // _CCCL_STD_VER >= 2020
 }

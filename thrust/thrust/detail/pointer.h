@@ -26,7 +26,7 @@
 #include <thrust/iterator/iterator_traversal_tags.h>
 
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__iterator/iterator_traits.h> // IWYU pragma: keep
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/pointer_traits.h>
@@ -418,7 +418,7 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
   template <class T, enable_if_t<(is_void_v<element_type> || is_same_v<T, element_type>), int> = 0>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static pointer pointer_to(T& r) noexcept(noexcept(::cuda::std::addressof(r)))
   {
-    return static_cast<element_type*>(::cuda::std::addressof(r));
+    return pointer(static_cast<element_type*>(::cuda::std::addressof(r)));
   }
 
   //! @brief Retrieve the address of the element pointed at by an thrust pointer

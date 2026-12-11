@@ -12,12 +12,12 @@
 #include <cuda/mdspan>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include <nv/target>
 
-#include "test_macros.h"
 #include <dlpack/dlpack.h>
 
 template <size_t Rank>
