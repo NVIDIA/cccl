@@ -619,7 +619,7 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
   // Lookahead only runs on SM90+, which PDL needs as well.
   const auto policy         = lookahead_policy_or_skip<policy_selector_t>();
   const count_t batch_items = policy.tiles_per_batch * policy.tile_size();
-  const count_t capacity    = 5 * batch_items + 17;
+  const count_t capacity    = (5 * batch_items) + 17;
   const bool batched        = GENERATE(false, true);
   const count_t upper_bound = batched ? capacity : batch_items;
   const count_t num_items   = GENERATE_COPY(count_t{0}, count_t{1}, upper_bound);
@@ -666,7 +666,7 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
   constexpr large_count_t capacity = 1 << 20;
   const large_count_t upper_bound  = policy.tiles_per_batch * tile_items;
   const large_count_t num_items    = GENERATE_COPY(
-    large_count_t{0}, large_count_t{1}, tile_items - 1, tile_items, tile_items + 1, 1024 * tile_items + 17, capacity);
+    large_count_t{0}, large_count_t{1}, tile_items - 1, tile_items, tile_items + 1, (1024 * tile_items) + 17, capacity);
   CAPTURE(num_items);
 
   // Only the actual input range must be accessible, even when the declared upper bound is much larger.
@@ -713,7 +713,7 @@ CUB_TEST("DeviceScan lookahead ring buffers preserve noncommutative order",
   c2h::host_vector<value_t> host_input(num_items, thrust::no_init);
   for (large_count_t index = 0; index < num_items; ++index)
   {
-    host_input[index] = value_t{static_cast<word_t>(2 * (index % 3) + 1), static_cast<word_t>(index % 5)};
+    host_input[index] = value_t{static_cast<word_t>((2 * (index % 3)) + 1), static_cast<word_t>(index % 5)};
   }
   const c2h::device_vector<value_t> input = host_input;
   const c2h::device_vector<large_count_t> device_num_items(1, num_items);

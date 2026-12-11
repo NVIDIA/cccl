@@ -387,7 +387,7 @@ struct lookahead_scan_closure
     constexpr int batch_wait_delay_ns = 64; // TODO: make this tuning parameter
     while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.batch_idx) != required_batch)
     {
-      __cub_detail::always_delay<batch_wait_delay_ns>();
+      _CUB::detail::always_delay<batch_wait_delay_ns>();
     }
     // Only lookahead needs the preceding batches' prefix; load and reduce can start before it is published.
     // Slice is intentional, see SquadDesc::operator==().
@@ -395,7 +395,7 @@ struct lookahead_scan_closure
     {
       while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.incoming_prefix_ready) == 0)
       {
-        __cub_detail::always_delay<batch_wait_delay_ns>();
+        _CUB::detail::always_delay<batch_wait_delay_ns>();
       }
     }
   }
@@ -556,14 +556,14 @@ struct lookahead_scan_closure
         {
           break;
         }
-        __cub_detail::always_delay<64>();
+        _CUB::detail::always_delay<64>();
       }
       // Wait for the next slot's reuse cleanup before writing its prefix, then publish readiness with release.
-      const auto next_batch = global_tile_idx / policy.tiles_per_batch + 1;
+      const auto next_batch = (global_tile_idx / policy.tiles_per_batch) + 1;
       auto& next_buffer     = params.batchState->buffers[next_batch % policy.num_buffers];
       while (_CUB::detail::warpspeed::atomic_load_acquire(&next_buffer.batch_idx) != next_batch)
       {
-        __cub_detail::always_delay<64>();
+        _CUB::detail::always_delay<64>();
       }
       if constexpr (policy.tiles_per_batch == 1)
       {
@@ -739,19 +739,19 @@ struct lookahead_scan_closure
                     == static_cast<::cuda::std::uint32_t>(batch_tiles);
     }
     // All lanes in the final reader squad continue to clear the buffer; all other squads return.
-    if (!__any_sync(0xffffffffu, is_last_reader))
+    if (!::__any_sync(0xffffffffu, is_last_reader))
     {
       return;
     }
 
     // Share the leader's acquire with the clearing lanes, then gather their stores before release-publication.
-    __syncwarp();
+    ::__syncwarp();
     for (auto tile = static_cast<::cuda::std::uint32_t>(squad.threadRank()); tile < policy.tiles_per_batch;
          tile += static_cast<::cuda::std::uint32_t>(squadLookahead.threadCount()))
     {
-      params.ptrTileStates[slot * policy.tiles_per_batch + tile] = warpspeed::tile_state_t<AccumT>{};
+      params.ptrTileStates[(slot * policy.tiles_per_batch) + tile] = warpspeed::tile_state_t<AccumT>{};
     }
-    __syncwarp();
+    ::__syncwarp();
     if (squad.isLeaderThread())
     {
       _CUB::detail::warpspeed::atomic_store_relaxed(&buffer.lookaheads_completed, ::cuda::std::uint32_t{0});
@@ -1475,7 +1475,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_batch_lookahead_body(
   warpspeed::tile_state_t<AccumT>* tile_states, warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batch_state)
 {
   constexpr auto policy = _CUB::detail::current_policy<PolicySelector>().lookahead;
-  const auto index      = static_cast<::cuda::std::uint32_t>(blockDim.x * blockIdx.x + threadIdx.x);
+  const auto index      = static_cast<::cuda::std::uint32_t>((blockDim.x * blockIdx.x) + threadIdx.x);
   if (index == 0)
   {
     batch_state->next_tile_idx = 0;
@@ -1522,6 +1522,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(128) void DeviceScanLookaheadBatchInit
 #endif // _CCCL_CUDACC_AT_LEAST(12, 8)
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 template <typename PolicySelector>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL int get_device_scan_lookahead_batch_launch_bounds() noexcept
 {
