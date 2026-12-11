@@ -88,18 +88,20 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  *
  * Functions:
  * - __fp32mp2_from_double: Convert from double to fp32mp2 (hi, lo)
- * - __fp32mp2_{mid,low,high}_from_double: the same per accuracy level (high: exact on every input)
+ * - __fp32mp2_{mid,low,high}_from_double: the same per accuracy level
  * - __fp32mp2_from_int:   Convert from int32_t to fp32mp2
  * - __fp32mp2_from_uint:  Convert from uint32_t to fp32mp2
  * - __fp32mp2_from_ll:    Convert from int64_t to fp32mp2
  * - __fp32mp2_from_ull:   Convert from uint64_t to fp32mp2
  * - __fp32mp2_to_double:  Convert from fp32mp2 to double
- * - __fp32mp2_{mid,low,high}_to_double:  the same per accuracy level (high: correctly rounded on every pair)
+ * - __fp32mp2_{mid,low,high}_to_double:  the same per accuracy level
  * - __fp32mp2_to_float:   Convert from fp32mp2 to float
  * - __fp32mp2_to_int:     Convert from fp32mp2 to int32_t
  * - __fp32mp2_to_uint:    Convert from fp32mp2 to uint32_t
  * - __fp32mp2_to_ll:      Convert from fp32mp2 to int64_t
  * - __fp32mp2_to_ull:     Convert from fp32mp2 to uint64_t
+ *
+ * A level that has no conversion kernel of its own in the headers converts with the default one.
  */
 _CCCL_FPMP_BUILTIN_DECL void __fp32mp2_from_double(const double x, float* res_hi, float* res_lo) noexcept;
 _CCCL_FPMP_BUILTIN_DECL void __fp32mp2_mid_from_double(const double x, float* res_hi, float* res_lo) noexcept;

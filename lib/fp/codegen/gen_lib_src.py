@@ -149,25 +149,43 @@ def _definitions(spec: Wrappers, header: Path) -> tuple[list[str], list[str]]:
     text = wrapped_re.sub(lambda m: m.group(1) + re.sub(r"\s+", " ", m.group(2)), text)
 
     lines: list[str] = []
-    names: list[str] = []
+    # Each name with the kept conditions it is declared under.
+    names: dict[str, tuple[str, ...]] = {}
     not_understood: list[str] = []
     kept_conditions: list[bool] = []  # one per open #if: is it written out?
+    open_conditions: list[str] = []  # the directives of the ones written out
     for line in text.splitlines():
         if _IF_RE.match(line):
             kept_conditions.append(bool(guard_re.search(line)))
             if kept_conditions[-1]:
                 lines.append(line.strip())
+                open_conditions.append(line.strip())
         elif _ELIF_RE.match(line):
             if kept_conditions and kept_conditions[-1]:
                 lines.append(line.strip())
+                open_conditions[-1] += f", {line.strip()}"
         elif _ENDIF_RE.match(line):
             if kept_conditions and kept_conditions.pop():
                 lines.append("#endif")
+                open_conditions.pop()
         elif match := declaration_re.search(line):
             decorator, return_type, name, parameters = match.groups()
-            if name in names:  # declared twice, defined once
-                continue
-            names.append(name)
+            conditions = tuple(open_conditions)
+            if name in names:
+                # Declared twice under the same conditions: defined once. Under
+                # different ones the single definition would leave the builds
+                # that take the other declaration without the entry point.
+                if names[name] == conditions:
+                    continue
+                raise GeneratorError(
+                    f"{header}: {name} is declared under different conditions, "
+                    "and an entry point is defined once:\n  "
+                    + "\n  ".join(
+                        " / ".join(c) or "(no condition)"
+                        for c in (names[name], conditions)
+                    )
+                )
+            names[name] = conditions
             return_type = return_type.strip()
             parameters = re.sub(r"\(\s+", "(", f"({parameters.strip()})")
             lines += [
@@ -185,7 +203,7 @@ def _definitions(spec: Wrappers, header: Path) -> tuple[list[str], list[str]]:
             "the library would lack these entry points:\n  "
             + "\n  ".join(not_understood)
         )
-    return _strip_empty_guards(lines), names
+    return _strip_empty_guards(lines), list(names)
 
 
 _LICENSE = """\
@@ -314,7 +332,7 @@ def _fpmp_math_entry_points() -> set[str]:
     header = CCCL_INCLUDE_DIR / "cuda" / "__fp" / "fpmp_math_impl_lib.h"
     text = _COMMENT_RE.sub("", header.read_text())
     invocation_re = re.compile(
-        r"^_CCCL_FPMP_LIB_(\w+)\((\w+)(?:\s*,\s*(\w+))?\)\s*$", re.M
+        r"^[ \t]*_CCCL_FPMP_LIB_(\w+)\((\w+)(?:\s*,\s*(\w+))?\)\s*$", re.M
     )
     names = set()
     for signature, function, argument in invocation_re.findall(text):

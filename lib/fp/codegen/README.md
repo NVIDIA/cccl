@@ -37,10 +37,12 @@ the `<double>` one. `_fpmp_forward()` holds the exceptions. A condition on
 `_CCCL_FPMP_FP128_ENABLE` or `__CUDACC__` around a declaration is kept around
 its definition.
 
-The generator fails, and writes nothing, if a declaration is not understood or
-if `<cuda/__fp/fpmp_math_impl_lib.h>` calls a math entry point that
-`src/fpmp_lib.h` does not declare. Either way a program would not link against
-the library.
+The generator fails, and writes nothing, if a declaration is not understood, if
+`<cuda/__fp/fpmp_math_impl_lib.h>` calls a math entry point that
+`src/fpmp_lib.h` does not declare, or if an entry point is declared under two
+different kept conditions: it is defined once, so one of them would be left
+without a definition. In each case a program would not link against the
+library.
 
 ## Adding a library
 

@@ -174,7 +174,14 @@ endfunction()
 # OPTIONS is one command-line string, appended after every other flag of the
 #   target. It is passed on as written: a list would lose repeated entries.
 function(cccl_fp_add_custom_objects name)
-  cmake_parse_arguments(CFACO "" "COMPONENT;LANGUAGE;OPTIONS" "" ${ARGN})
+  # PARSE_ARGV: a semicolon in OPTIONS does not split the string.
+  cmake_parse_arguments(PARSE_ARGV 1 CFACO "" "COMPONENT;LANGUAGE;OPTIONS" "")
+  if (CFACO_UNPARSED_ARGUMENTS)
+    message(
+      FATAL_ERROR
+      "cccl_fp_add_custom_objects(${name}): unexpected arguments: ${CFACO_UNPARSED_ARGUMENTS}."
+    )
+  endif()
   if (NOT CFACO_COMPONENT)
     message(
       FATAL_ERROR
@@ -207,7 +214,10 @@ function(cccl_fp_add_custom_objects name)
   endif()
 
   if (CFACO_OPTIONS)
-    target_compile_options(${name} PRIVATE "SHELL:${CFACO_OPTIONS}")
+    # The options of a target are a list: an escaped semicolon stays in the
+    # string.
+    string(REPLACE ";" "\\;" options "${CFACO_OPTIONS}")
+    target_compile_options(${name} PRIVATE "SHELL:${options}")
   endif()
 endfunction()
 
@@ -217,8 +227,11 @@ if (CCCL_FP_ENABLE_HOST)
   # <cuda/fpmp> computes the fp64mp2 math functions in binary128 through
   # libquadmath on the hosts that have it, which it tells by this header. There
   # a program that links a host archive links libquadmath as well, and the
-  # shared library names it.
+  # shared library names it. The header is looked for at every configuration,
+  # not once per build tree: the compiler flags decide whether it is found, and
+  # the objects follow the flags.
   include(CheckIncludeFileCXX)
+  unset(CCCL_FP_HAS_QUADMATH_H CACHE)
   check_include_file_cxx(quadmath.h CCCL_FP_HAS_QUADMATH_H)
 
   foreach (component IN LISTS _cccl_fp_components)
@@ -282,7 +295,7 @@ endif()
 # Generating the sources and checking that the ones in src/ are up to date. See
 # codegen/README.md.
 if (CCCL_FP_ENABLE_CODEGEN)
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
   set(_cccl_fp_codegen "${CMAKE_CURRENT_LIST_DIR}/codegen/gen_lib_src.py")
 
   add_custom_target(

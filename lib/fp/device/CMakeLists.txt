@@ -6,6 +6,10 @@ enable_language(CUDA)
 # linker carries forward to any newer architecture, so one archive serves them
 # all and the entry points can be inlined into the caller at link time. PTX of
 # the first architecture is embedded as well, for a program linked without LTO.
+# Each image has what its architecture can do, so two groups of entry points
+# are missing from the default one: the fp64mp2 atomics need compute_90 in the
+# list, the binary128 conversions in device code a list of sm_100 and newer
+# only. See README.md.
 # nvcc rejects -dlto next to -gencode, hence the explicit code=lto_<arch> form
 # and no flags from CMAKE_CUDA_ARCHITECTURES.
 list(GET CCCL_FP_LTO_ARCH 0 _cccl_fp_lto_ptx_arch)

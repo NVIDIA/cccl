@@ -44,10 +44,22 @@ cmake --build build
 | `cccl.fpmp.host` | `libfpmp_host.a` | host code |
 | `cccl.fpmp.host.shared` | `libfpmp_host.so` | the same host code as a shared library (Linux only) |
 | `cccl.fpmp.static` | `libfpmp_static.a` | relocatable device code for `CMAKE_CUDA_ARCHITECTURES` |
-| `cccl.fpmp.lto` | `libfpmp_lto_cc<arch>.a` | LTO-IR for `CCCL_FP_LTO_ARCH` (default `80`), which the device linker carries forward to newer architectures |
+| `cccl.fpmp.lto` | `libfpmp_lto_cc<arch>.a` | LTO-IR for `CCCL_FP_LTO_ARCH` (default `80`), which the device linker carries forward to newer architectures, with the two exceptions below |
 
 `CCCL_FP_ENABLE_HOST` (default `ON`) and `CCCL_FP_ENABLE_DEVICE` (default `OFF`)
 select what is built. The device archives carry the host code as well.
+
+A device archive has what the architectures it was compiled for can do. Two
+groups of entry points need more than the default `compute_80` of the LTO
+archive. A program that calls one of them through an archive without it fails
+at the device link with an undefined reference:
+
+| Entry points | Requirement | LTO archive that has them |
+|---|---|---|
+| fp64mp2 `atomicAdd` and `atomicSub` | `sm_90` or newer | `-DCCCL_FP_LTO_ARCH="80;90"`, which serves the older architectures as before |
+| conversions between fp64mp2 and binary128 in device code | every architecture of the archive is `sm_100` or newer | `-DCCCL_FP_LTO_ARCH=100` |
+
+`libfpmp_static.a` follows `CMAKE_CUDA_ARCHITECTURES` in the same way.
 
 The host libraries need the math library, and on x86 hosts that have
 libquadmath also that one: there the fp64mp2 math functions compute in binary128
