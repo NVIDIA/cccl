@@ -174,6 +174,11 @@
       INTO fpmp2, which can drop precision at unintended conversions or introduce accidental
       round-trips / FP64 use (accuracy/perf) with no diagnostic; keep the default 1 unless the
       migration benefit outweighs that risk.
+    - CCCL_FPMP_IMPLICIT_CONSTANTS: When 1, a double the compiler knows the value of (a literal, a
+      constexpr constant) converts to fp32mp2 implicitly while CCCL_FPMP_EXPLICIT_CASTS stays 1, so
+      `fp32mp2 a = 0.1;` compiles and `fp32mp2 b = d;` with a run-time double d does not. Enforced
+      by the language in C++20; in C++17 only GCC and Clang report a run-time double, and only in
+      optimized host code. Default 0, because it changes overload resolution (see fpmp_common.h).
     - CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP*: When 1 (default), double-to-fpmp2 conversion uses integer
       bit manipulation instead of FP64 casts. Avoids the slow FP64 pipeline on GPUs with limited
       double-precision throughput (e.g. consumer GPUs with a 1:64 ratio). When 0, uses standard casts.
@@ -203,7 +208,7 @@
 */
 
 // The public API surface (the fpmp2_accuracy selector and the CCCL_FPMP_LIB /
-// CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS / CCCL_FPMP_OPTIMIZED_* knobs, plus
+// CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS / CCCL_FPMP_IMPLICIT_CONSTANTS / CCCL_FPMP_OPTIMIZED_* knobs, plus
 // their mapping to the internal switches) lives in fpmp_common.h; all
 // library-internal machinery (decorator/ABI/declaration macros, the fp128
 // plumbing, and the __fpmp_* helpers) lives in fpmp_impl.h.
@@ -645,6 +650,39 @@ public:
   _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2(double __d) noexcept
       : fpmp2(__split_double(__d))
   {}
+
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+  /*
+  // CCCL_FPMP_IMPLICIT_CONSTANTS: implicit conversion from a double constant.
+  //
+  // A template that only double matches, so that it sits beside the explicit constructor
+  // above instead of replacing it. Both are templates and both match a double exactly;
+  // the explicit one names double in its parameter and is the more specialized. So
+  // direct-initialization and static_cast select it and convert a run-time double as
+  // before, while copy-initialization, which ignores explicit constructors, finds only
+  // this one. Copy-list-initialization (`fp32mp2 a = {0.1};`) considers both, selects the
+  // explicit one and is ill-formed, as without the macro.
+  // How a run-time argument is rejected is described at _CCCL_FPMP_CONSTANT_CTOR in
+  // fpmp_impl.h.
+  */
+  _CCCL_TEMPLATE(typename _Tp, typename _Up = _FpType)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
+  _CCCL_HOST_DEVICE_API _CCCL_FPMP_CONSTANT_CTOR fpmp2(_Tp __d) noexcept
+      : fpmp2(__split_double(::cuda::__fpmp2_constant_double(__d)))
+  {}
+
+  // Assignment from a double, so that `x = d` compiles for a run-time double d as it does
+  // without the macro, where it goes through fp64mp2 and the narrowing assignment.
+  // Without this operator it would pick the constructor above, which rejects d. A
+  // template for the same reason as the constructor: a float or an integer must keep
+  // reaching its own conversion.
+  _CCCL_TEMPLATE(typename _Tp, typename _Up = _FpType)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
+  _CCCL_HOST_DEVICE_API constexpr fpmp2& operator=(_Tp __d) noexcept
+  {
+    return *this = __split_double(__d);
+  }
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
 //  __fpmp_fp128  operations, both directions restricted to FpType == double
 // declared wherever the 128-bit type can be named (_CCCL_FPMP_FP128_ENABLE), which is a
@@ -1365,7 +1403,25 @@ private:
   {
     _CCCL_IF_CONSTEVAL_DEFAULT
     {
-      return fpmp2{(_FpType) __d, (_FpType) (__d - (double) (_FpType) __d)};
+      // A double that does not round to a finite float gives the infinity or the NaN as the
+      // head and a +0 tail. Neither a cast of a finite double beyond the float range nor the
+      // difference of two infinities is a constant expression for every compiler, and the
+      // difference would make the tail an infinity or a NaN.
+      constexpr double __overflow = 0x1.ffffffp+127; // the least double that rounds to +inf
+      if (__d >= __overflow)
+      {
+        return fpmp2{::cuda::std::numeric_limits<_FpType>::infinity(), _FpType{0}};
+      }
+      if (__d <= -__overflow)
+      {
+        return fpmp2{-::cuda::std::numeric_limits<_FpType>::infinity(), _FpType{0}};
+      }
+      const _FpType __hi = (_FpType) __d;
+      if (__d != __d)
+      {
+        return fpmp2{__hi, _FpType{0}};
+      }
+      return fpmp2{__hi, (_FpType) (__d - (double) __hi)};
     }
     else
     {

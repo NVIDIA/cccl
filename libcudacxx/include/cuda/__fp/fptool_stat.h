@@ -963,6 +963,16 @@ public:
       : __stat_v_{__d}
   {}
 
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+  //! @brief Implicit conversion from a double constant under `CCCL_FPMP_IMPLICIT_CONSTANTS`, as
+  //! for `fpmp2`
+  _CCCL_TEMPLATE(class _Tp, class _Up = _FpType)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
+  _CCCL_HOST_DEVICE_API _CCCL_FPMP_CONSTANT_CTOR fpmp2_stat(_Tp __d) noexcept
+      : __stat_v_{::cuda::__fpmp2_constant_double(__d)}
+  {}
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
+
   //! @brief Assignment from a scalar, through the wrapped type's own assignment
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)

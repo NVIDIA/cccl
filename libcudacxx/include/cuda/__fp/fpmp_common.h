@@ -32,11 +32,12 @@
       - The public compile-mode / behavior knobs:
           * CCCL_FPMP_LIB / CCCL_FPMP_INLINE            (header-only vs library linkage)
           * CCCL_FPMP_EXPLICIT_CASTS                    (strict narrowing conversions)
+          * CCCL_FPMP_IMPLICIT_CONSTANTS                (implicit double constants -> fp32mp2)
           * CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP          (integer-only double -> fpmp2)
           * CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE          (integer-only fpmp2 -> double)
           * CCCL_FPMP_FP128_MATH_FALLBACK               (binary128 fp64mp2 math)
         together with their mapping to the internal switches (_CCCL_FPMP_USE_LIB,
-        _CCCL_FPMP_EXPLICIT, _CCCL_FPMP_USE_OPT_FROM_DOUBLE, _CCCL_FPMP_USE_OPT_TO_DOUBLE,
+        _CCCL_FPMP_EXPLICIT, _CCCL_FPMP_CONSTANT_CASTS, _CCCL_FPMP_USE_OPT_FROM_DOUBLE, _CCCL_FPMP_USE_OPT_TO_DOUBLE,
         _CCCL_FPMP_FP128_MATH_FALLBACK).
 
     All library-internal machinery (decorator/ABI/declaration macros, the fp128
@@ -109,6 +110,36 @@
 #  define _CCCL_FPMP_EXPLICIT explicit
 #else
 #  define _CCCL_FPMP_EXPLICIT
+#endif
+
+// CCCL_FPMP_IMPLICIT_CONSTANTS lets a double the compiler knows the value of convert to
+// fp32mp2 implicitly while CCCL_FPMP_EXPLICIT_CASTS stays 1, so that code ported from
+// double keeps its literals and constexpr constants:
+//   fp32mp2 a = 0.1;                // accepted
+//   fp32mp2 t[2] = {pi, 1.0 / 3.0}; // accepted, pi being a constexpr double
+//   fp32mp2 b = d;                  // rejected for a run-time double d: write fp32mp2(d)
+// The other narrowing conversions (fp64mp2, 64-bit integers, __float128) stay explicit.
+//
+// How strictly a run-time double is rejected depends on the dialect:
+//   - C++20: the converting constructor is consteval, so every such conversion is a
+//     compile error.
+//   - C++17: the language cannot tell a constant from a run-time value in a conversion.
+//     GCC and Clang report the conversion in optimized host code, which under nvcc covers
+//     __host__ __device__ functions when the host pass is optimized. Unoptimized builds,
+//     code compiled for the device only, and other compilers accept the conversion
+//     silently and convert through the same two-limb path as the cast.
+//
+// Default is 0, because the macro changes overload resolution: double becomes implicitly
+// convertible to fp32mp2, which can make a call ambiguous that resolved before, and
+// `x += d` compiles, as `x + d` does. It has no effect under CCCL_FPMP_EXPLICIT_CASTS=0,
+// where every conversion is implicit already.
+#ifndef CCCL_FPMP_IMPLICIT_CONSTANTS
+#  define CCCL_FPMP_IMPLICIT_CONSTANTS 0
+#endif
+#if CCCL_FPMP_IMPLICIT_CONSTANTS == 1 && CCCL_FPMP_EXPLICIT_CASTS == 1
+#  define _CCCL_FPMP_CONSTANT_CASTS 1
+#else
+#  define _CCCL_FPMP_CONSTANT_CASTS 0
 #endif
 
 // CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP / CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE: use integer

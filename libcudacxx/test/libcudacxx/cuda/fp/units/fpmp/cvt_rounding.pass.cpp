@@ -434,7 +434,8 @@ TEST_HOST_DEVICE_FUNC void test_routes_through_high()
 // casts at every level (lut.pass.cpp covers a table at the default level): a
 // double with a tail, one whose head rounds up (the tail is negative), a
 // negative one, and -0, whose tail is +0 here while the integer path of the
-// exact level makes it -0 at run time.
+// exact level makes it -0 at run time. A double that does not round to a finite
+// float gives the infinity or the NaN as the head and a +0 tail.
 template <typename MP2>
 TEST_HOST_DEVICE_FUNC constexpr bool constant_split(double x, float hi, float lo)
 {
@@ -448,6 +449,15 @@ TEST_HOST_DEVICE_FUNC void test_constant_evaluation()
   static_assert(constant_split<MP2>(1.0 + 0x1.8p-24, 0x1.000002p+0f, -0x1p-25f), "");
   static_assert(constant_split<MP2>(-(1.5 + 0x1p-40), -1.5f, -0x1p-40f), "");
   static_assert(constant_split<MP2>(-0.0, 0.0f, 0.0f), "");
+  constexpr float inf = ::cuda::std::numeric_limits<float>::infinity();
+  static_assert(constant_split<MP2>(::cuda::std::numeric_limits<double>::infinity(), inf, 0.0f), "");
+  static_assert(constant_split<MP2>(-::cuda::std::numeric_limits<double>::infinity(), -inf, 0.0f), "");
+  static_assert(constant_split<MP2>(::cuda::std::numeric_limits<double>::max(), inf, 0.0f), "");
+  static_assert(constant_split<MP2>(-1e300, -inf, 0.0f), "");
+  static_assert(constant_split<MP2>(0x1.ffffffp+127, inf, 0.0f), ""); // the float overflow threshold
+  static_assert(constant_split<MP2>(0x1.fffffe8p+127, 0x1.fffffep+127f, 0x1p+102f), ""); // below it
+  constexpr MP2 nan(::cuda::std::numeric_limits<double>::quiet_NaN());
+  static_assert(nan.hi() != nan.hi() && nan.lo() == 0.0f, "");
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST() // signbit is usable in a constant expression
   static_assert(::cuda::std::signbit(MP2(-0.0).hi()) && !::cuda::std::signbit(MP2(-0.0).lo()), "");
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
