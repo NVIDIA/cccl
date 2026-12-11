@@ -146,8 +146,8 @@ struct SyncHandler
   {
     NV_IF_TARGET(NV_PROVIDES_SM_90, ({
                    clusterInitSync<NumThreads>(sr, SkipSync{});
-                   __cluster_barrier_arrive_relaxed();
-                   __cluster_barrier_wait();
+                   ::__cluster_barrier_arrive_relaxed();
+                   ::__cluster_barrier_wait();
                  }))
   }
 };

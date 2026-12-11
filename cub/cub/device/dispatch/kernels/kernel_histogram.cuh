@@ -260,11 +260,11 @@ struct Transforms
         // The active scale representation is assigned below.
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
         ScaleT result;
+        // NOLINTBEGIN(cccl-avoid-adl)
         NV_IF_ELSE_TARGET(
           NV_PROVIDES_SM_80,
           (result.reciprocal =
              __hdiv(__float2bfloat16(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
-          // NOLINTBEGIN(cccl-avoid-adl)
           (result.reciprocal = __float2bfloat16(float_arg{
              static_cast<float>(num_levels - 1) / (__bfloat162float(max_level) - __bfloat162float(min_level))});))
         // NOLINTEND(cccl-avoid-adl)
@@ -294,12 +294,11 @@ struct Transforms
 #if _CCCL_HAS_NVBF16()
         if constexpr (::cuda::std::is_same_v<T, ::__nv_bfloat16>)
       {
-        NV_IF_ELSE_TARGET(
-          NV_PROVIDES_SM_80,
-          (return __hge(sample, min_level) && __hlt(sample, max_level);),
-          // NOLINTBEGIN(cccl-avoid-adl)
-          (return __bfloat162float(sample) >= __bfloat162float(min_level)
-                 && __bfloat162float(sample) < __bfloat162float(max_level);));
+        // NOLINTBEGIN(cccl-avoid-adl)
+        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
+                          (return __hge(sample, min_level) && __hlt(sample, max_level);),
+                          (return __bfloat162float(sample) >= __bfloat162float(min_level)
+                                 && __bfloat162float(sample) < __bfloat162float(max_level);));
         // NOLINTEND(cccl-avoid-adl)
       }
       else

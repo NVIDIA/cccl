@@ -487,12 +487,12 @@ device_batched_topk_kernel(
        // `load_align` alignment the gmem sources have (peak TMA throughput on Hopper). The layout reserves
        // `base_padding_bytes` for this.
        {
-         ::cuda::std::uint32_t smem32 = __cvta_generic_to_shared(key_slots);
+         ::cuda::std::uint32_t smem32 = ::__cvta_generic_to_shared(key_slots);
          constexpr auto alignment     = ::cuda::std::uint32_t{agent_t::slot_alignment};
          // With CUDA 13.5, the power-of-two mask in cuda::round_up slowed indexed cluster top-k on SM100 and SM120.
          smem32 = ::cuda::ceil_div(smem32, alignment) * alignment;
          asm("" : "+r"(smem32));
-         key_slots = static_cast<char*>(__cvta_shared_to_generic(smem32));
+         key_slots = static_cast<char*>(::__cvta_shared_to_generic(smem32));
        }
 
        agent_t agent(

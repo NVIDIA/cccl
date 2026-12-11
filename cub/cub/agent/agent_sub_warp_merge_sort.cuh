@@ -138,15 +138,17 @@ class AgentSubWarpSort
         // Need to explicitly cast to float for SM < 80.
         if constexpr (IsDescending)
         {
-          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                            (return __hgt(lhs, rhs);),
-                            (return __bfloat162float(lhs) > __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
+          // NOLINTBEGIN(cccl-avoid-adl)
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_80, (return __hgt(lhs, rhs);), (return __bfloat162float(lhs) > __bfloat162float(rhs);));
+          // NOLINTEND(cccl-avoid-adl)
         }
         else
         {
-          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                            (return __hlt(lhs, rhs);),
-                            (return __bfloat162float(lhs) < __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
+          // NOLINTBEGIN(cccl-avoid-adl)
+          NV_IF_ELSE_TARGET(
+            NV_PROVIDES_SM_80, (return __hlt(lhs, rhs);), (return __bfloat162float(lhs) < __bfloat162float(rhs);));
+          // NOLINTEND(cccl-avoid-adl)
         }
       }
       else
@@ -182,9 +184,10 @@ class AgentSubWarpSort
       if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
     {
       // Need to explicitly cast to float for SM < 80.
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                        (return __heq(lhs, rhs);),
-                        (return __bfloat162float(lhs) == __bfloat162float(rhs);)); // NOLINT(cccl-avoid-adl)
+      // NOLINTBEGIN(cccl-avoid-adl)
+      NV_IF_ELSE_TARGET(
+        NV_PROVIDES_SM_80, (return __heq(lhs, rhs);), (return __bfloat162float(lhs) == __bfloat162float(rhs);));
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVBF16()

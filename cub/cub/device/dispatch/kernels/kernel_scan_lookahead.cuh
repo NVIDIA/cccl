@@ -411,7 +411,7 @@ struct lookahead_scan_closure
     {
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_100,
-        (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
+        (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
         (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
     }
   }
@@ -1067,7 +1067,7 @@ struct lookahead_scan_closure
       tile_index_t first_tile;
       if constexpr (IsDeferred)
       {
-        __shared__ ::cuda::std::uint64_t s_first_tile;
+        __shared__::cuda::std::uint64_t s_first_tile;
         if (specialRegisters.threadIdxX == 0)
         {
           s_first_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(

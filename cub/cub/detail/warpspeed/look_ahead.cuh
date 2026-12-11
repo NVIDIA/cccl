@@ -352,7 +352,7 @@ template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, t
           if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
-            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+            const AccumT value   = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
             if constexpr (is_warp_redux_op_supported<ScanOpT, AccumT>)
             {
               // warp_redux always returns a value on SM80+

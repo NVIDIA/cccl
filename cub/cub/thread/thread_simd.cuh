@@ -110,7 +110,7 @@ struct SimdMin<__nv_bfloat162>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return __hmin2(a, b);),
+                      (return __hmin2(a, b);), // NOLINT(cccl-avoid-adl)
                       (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
@@ -178,7 +178,7 @@ struct SimdMax<__nv_bfloat162>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return __hmax2(a, b);), //
+                      (return __hmax2(a, b);), // NOLINT(cccl-avoid-adl)
                       (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
@@ -220,7 +220,7 @@ struct SimdSum<__nv_bfloat162>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return __hadd2(a, b);), //
+                      (return __hadd2(a, b);), // NOLINT(cccl-avoid-adl)
                       (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
@@ -316,7 +316,7 @@ struct SimdMul<__nv_bfloat162>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return __hmul2(a, b);),
+                      (return __hmul2(a, b);), // NOLINT(cccl-avoid-adl)
                       (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };

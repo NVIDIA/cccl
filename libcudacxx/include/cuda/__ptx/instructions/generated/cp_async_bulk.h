@@ -143,12 +143,12 @@ _CCCL_DEVICE_API void cp_async_bulk_ignore_oob(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.ignore_oob [%0], [%1], %2, %3, %4, [%5];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
-        "l"(__as_ptr_gmem(__srcMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
         "r"(__size),
         "r"(__ignoreBytesLeft),
         "r"(__ignoreBytesRight),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 920
