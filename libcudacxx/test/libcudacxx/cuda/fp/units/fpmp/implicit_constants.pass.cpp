@@ -93,6 +93,12 @@ TEST_HOST_DEVICE_FUNC constexpr ffloat returns_constant()
 }
 
 template <class ffloat>
+TEST_HOST_DEVICE_FUNC constexpr ffloat defaulted(ffloat x = 0.5)
+{
+  return x;
+}
+
+template <class ffloat>
 TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr()
 {
   // Both limbs are populated, exactly as by the cast.
@@ -108,11 +114,13 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr()
   static_assert(same(pi, ffloat(kPi)));
   static_assert(same(two_pi, ffloat(2.0 * kPi)));
 
-  // Arguments, return values and braced lists are copy-initialization as well.
+  // Arguments, default arguments, return values and braced lists are copy-initialization
+  // as well.
   static_assert(same(by_value<ffloat>(0.1), ffloat(0.1)));
+  static_assert(same(defaulted<ffloat>(), ffloat(0.5)));
   static_assert(same(returns_constant<ffloat>(), ffloat(0.1)));
-  constexpr ffloat table[2] = {0.1, 1.0 / 3.0};
-  static_assert(same(table[0], ffloat(0.1)) && same(table[1], ffloat(1.0 / 3.0)));
+  constexpr ffloat table[3] = {0.1, 1.0 / 3.0, -0.5};
+  static_assert(same(table[0], ffloat(0.1)) && same(table[1], ffloat(1.0 / 3.0)) && same(table[2], ffloat(-0.5)));
   constexpr pair_of<ffloat> p = {kPi, 0.25};
   static_assert(same(p.first, ffloat(kPi)) && same(p.second, ffloat(0.25)));
 
