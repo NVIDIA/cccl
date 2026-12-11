@@ -317,7 +317,7 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
       return;
     }
 
-    const auto __try_shared_mem_copy = [&]() {
+    const auto __try_shared_mem_copy = [&] {
       if constexpr (__max_rank >= 2 && __max_rank <= ::cuda::__max_shared_mem_kernel_rank
                     && ::cuda::__can_stage_in_shared_mem_v<_TpIn, _AccessorPolicyIn, _AccessorPolicyOut>)
       {

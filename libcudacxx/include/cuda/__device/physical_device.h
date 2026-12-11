@@ -227,7 +227,7 @@ public:
   //! @return A reference to the primary context for this device.
   [[nodiscard]] _CCCL_HOST_API ::CUcontext __primary_context()
   {
-    ::cuda::__call_once(__primary_ctx_once_flag_, [this]() {
+    ::cuda::__call_once(__primary_ctx_once_flag_, [this] {
       __primary_ctx_ = ::cuda::__driver::__primaryCtxRetain(__device_);
     });
 
@@ -236,7 +236,7 @@ public:
 
   [[nodiscard]] _CCCL_HOST_API ::cuda::std::string_view __name()
   {
-    ::cuda::__call_once(__name_once_flag_, [this]() {
+    ::cuda::__call_once(__name_once_flag_, [this] {
       this->__set_name();
     });
 
@@ -245,7 +245,7 @@ public:
 
   [[nodiscard]] _CCCL_HOST_API ::cuda::std::span<const device_ref> __peers()
   {
-    ::cuda::__call_once(__peers_once_flag_, [this]() {
+    ::cuda::__call_once(__peers_once_flag_, [this] {
       this->__set_peers();
     });
 
@@ -254,7 +254,7 @@ public:
 
   [[nodiscard]] _CCCL_HOST_API ::cuda::std::span<const __logical_device_ref> __locality_domains()
   {
-    ::cuda::__call_once(__locality_domains_once_flag_, [this]() {
+    ::cuda::__call_once(__locality_domains_once_flag_, [this] {
       this->__set_locality_domains();
     });
 
