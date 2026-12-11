@@ -32,6 +32,9 @@
 //    a level change out of it copies the pair, and fp32mp2_high built from
 //    the limbs of a pair converts it exactly.
 //
+//  In a constant expression the constructor from double uses the FP64 casts at
+//  every level; static_asserts check that it stays usable there.
+//
 //===----------------------------------------------------------------------===//
 
 // UNSUPPORTED: force-tile
@@ -427,6 +430,29 @@ TEST_HOST_DEVICE_FUNC void test_routes_through_high()
   assert(same_bits(static_cast<double>(cuda::fp32mp2_high{below_one.hi(), below_one.lo()}), 1.0 - 0x1p-53));
 }
 
+// The constructor from double in a constant expression, where it uses the FP64
+// casts at every level (lut.pass.cpp covers a table at the default level): a
+// double with a tail, one whose head rounds up (the tail is negative), a
+// negative one, and -0, whose tail is +0 here while the integer path of the
+// exact level makes it -0 at run time.
+template <typename MP2>
+TEST_HOST_DEVICE_FUNC constexpr bool constant_split(double x, float hi, float lo)
+{
+  return MP2(x).hi() == hi && MP2(x).lo() == lo;
+}
+
+template <typename MP2>
+TEST_HOST_DEVICE_FUNC void test_constant_evaluation()
+{
+  static_assert(constant_split<MP2>(1.0 + 0x1p-30, 1.0f, 0x1p-30f), "");
+  static_assert(constant_split<MP2>(1.0 + 0x1.8p-24, 0x1.000002p+0f, -0x1p-25f), "");
+  static_assert(constant_split<MP2>(-(1.5 + 0x1p-40), -1.5f, -0x1p-40f), "");
+  static_assert(constant_split<MP2>(-0.0, 0.0f, 0.0f), "");
+#if _CCCL_HAS_CONSTEXPR_BIT_CAST() // signbit is usable in a constant expression
+  static_assert(::cuda::std::signbit(MP2(-0.0).hi()) && !::cuda::std::signbit(MP2(-0.0).lo()), "");
+#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
+}
+
 template <typename MP2, bool Exact>
 TEST_HOST_DEVICE_FUNC void test_level()
 {
@@ -443,6 +469,9 @@ TEST_HOST_DEVICE_FUNC void test()
   test_level<cuda::fp32mp2_low, false>();
   test_routes_through_high<cuda::fp32mp2>();
   test_routes_through_high<cuda::fp32mp2_low>();
+  test_constant_evaluation<cuda::fp32mp2_high>();
+  test_constant_evaluation<cuda::fp32mp2>();
+  test_constant_evaluation<cuda::fp32mp2_low>();
 }
 
 int main(int, char**)

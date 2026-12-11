@@ -309,7 +309,10 @@ Converting to a ``double`` is ``double{fp32mp2_high{v.hi(), v.lo()}}``, which re
 without arithmetic. The limbs are written out because a level change out of ``low`` renormalizes
 with a ``float`` sum, and that turns an infinite head, or a pair right below the float overflow
 threshold such as ``{FLT_MAX, 2^103}``, into a pair that converts to NaN. The alternative is to
-define the two macros as 0, which selects the FP64 cast-based conversions everywhere.
+define the two macros as 0, which selects the FP64 cast-based conversions at every level. The
+macros act on the conversions that are compiled from the headers, which is the default. A build
+that links the precompiled library instead (``CCCL_FPMP_LIB=1``) calls the library's conversions,
+and that choice was made when the library was built.
 
 These corner results are those of the run-time conversions. In a constant expression the
 constructor from ``double`` uses the FP64 casts at every level: hi is the ``float`` nearest to the
