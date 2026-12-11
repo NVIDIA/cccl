@@ -97,7 +97,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 
   SECTION("Stream wait declared event")
   {
-    verify_dependency([&]() {
+    verify_dependency([&] {
       const cuda::event ev(waitee);
       waiter.wait(ev);
     });
@@ -105,7 +105,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 
   SECTION("Stream wait returned event")
   {
-    verify_dependency([&]() {
+    verify_dependency([&] {
       auto ev = waitee.record_event();
       waiter.wait(ev);
     });
@@ -113,7 +113,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 
   SECTION("Stream wait returned timed event")
   {
-    verify_dependency([&]() {
+    verify_dependency([&] {
       auto ev = waitee.record_timed_event();
       waiter.wait(ev);
     });
@@ -121,7 +121,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 
   SECTION("Stream wait stream")
   {
-    verify_dependency([&]() {
+    verify_dependency([&] {
       waiter.wait(waitee);
     });
   }
@@ -170,7 +170,7 @@ C2H_CCCLRT_TEST("Stream construction uses the explicit device", "[stream][multi_
   const cuda::device_ref current_device{0};
   cuda::device_ref explicit_device{1};
 
-  auto stream = [&]() {
+  auto stream = [&] {
     const cuda::__ensure_current_context guard(current_device);
     return cuda::stream{explicit_device};
   }();
