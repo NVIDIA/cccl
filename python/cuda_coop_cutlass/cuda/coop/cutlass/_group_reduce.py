@@ -203,7 +203,7 @@ def reduce(
     value : scalar, ThreadData, CuTe register tensor or TensorSSA
         One scalar per thread or a payload. Every item of a payload goes
         into the result. A register tensor or ``TensorSSA`` is read as a
-        payload. A scalar or an item has one of the ten element types
+        payload. A scalar or an item has one of the twelve element types
         listed under :ref:`ThreadData <coop-thread-data>`. A Python integer
         passed as the scalar is taken as ``Int32`` and a Python float as
         ``Float32``.

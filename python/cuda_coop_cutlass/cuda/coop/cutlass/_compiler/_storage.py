@@ -215,7 +215,7 @@ def reserve_temp_storage_tensor(
 
     import numpy as np
 
-    from cutlass import BFloat16, Float16, cute
+    from cutlass import cute
 
     from .._temp_storage import (
         _normalize_storage_alignment,
@@ -240,11 +240,7 @@ def reserve_temp_storage_tensor(
             "TempStorage.reserve dtype must be a compile-time scalar type."
         )
     value_type = canonical_dsl_type(dtype)
-    if dtype is np.float16 or dtype == np.dtype(np.float16):
-        value_type = Float16
-    if dtype in (Float16, BFloat16):
-        value_type = dtype
-    if value_type not in ALL_PROVIDER_TYPES | {Float16, BFloat16}:
+    if value_type not in ALL_PROVIDER_TYPES:
         raise TypeError(
             "TempStorage.reserve dtype must be a supported fixed-width "
             "integer or floating-point scalar type."
@@ -288,9 +284,7 @@ def _align_up(value: int, alignment: int) -> int:
 
 def release_temp_storage_tensor(temp_storage, dtype):
     """Expose the full allocation using deferred address and extent operands."""
-    import numpy as np
-
-    from cutlass import BFloat16, Float16, Uint8, cute
+    from cutlass import Uint8, cute
 
     from ._types import ALL_PROVIDER_TYPES, canonical_dsl_type
 
@@ -302,11 +296,7 @@ def release_temp_storage_tensor(temp_storage, dtype):
                 "TempStorage.release dtype must be a compile-time scalar type."
             )
         value_type = canonical_dsl_type(dtype)
-        if dtype is np.float16 or dtype == np.dtype(np.float16):
-            value_type = Float16
-        if dtype in (Float16, BFloat16):
-            value_type = dtype
-    if value_type not in ALL_PROVIDER_TYPES | {Float16, BFloat16}:
+    if value_type not in ALL_PROVIDER_TYPES:
         raise TypeError(
             "TempStorage.release dtype must be a supported numeric scalar type."
         )

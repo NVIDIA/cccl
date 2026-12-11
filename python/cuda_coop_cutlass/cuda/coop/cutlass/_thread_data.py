@@ -54,12 +54,15 @@ This kernel squares the items it loaded and sums the squares over the block:
   scan and ``exclusive_digit_prefix`` of ``radix_rank_keys``. ``store`` with
   a transpose algorithm leaves the items of its payload undefined.
 
-Items can be ``Int8`` to ``Int64``, ``Uint8`` to ``Uint64``, ``Float32`` or
-``Float64``. Some primitives accept fewer types, and their entries say
-which. CuTe reports unsigned integers behind a ``cute.Pointer`` argument as
-signed. For those integers, pass ``dtype`` to
-:func:`~cuda.coop.cutlass.load` and :func:`~cuda.coop.cutlass.store`, or
-pass a ``cute.recast_tensor`` view of the memory.
+Items can be ``Int8`` to ``Int64``, ``Uint8`` to ``Uint64``, ``Float16``,
+``BFloat16``, ``Float32`` or ``Float64``. Some primitives accept fewer
+types, and their entries say which. NumPy has no bfloat16 type; a
+``bfloat16`` scalar or dtype from the ``ml_dtypes`` package selects
+``BFloat16`` when that package is installed. CuTe reports unsigned
+integers behind a ``cute.Pointer`` argument as signed. For those integers,
+pass ``dtype`` to :func:`~cuda.coop.cutlass.load` and
+:func:`~cuda.coop.cutlass.store`, or pass a ``cute.recast_tensor`` view of
+the memory.
 
 :meth:`~cuda.coop.cutlass.ThreadData.from_fn` fills a payload from a Python
 function of the index. It replaces the loop in the kernel above:
@@ -517,7 +520,11 @@ def _is_ordinary_scalar_dtype(dtype: object) -> TypeGuard[type]:
         import numpy as np
     except ImportError:
         return False
-    return issubclass(dtype, (np.bool_, np.number))
+    if issubclass(dtype, (np.bool_, np.number)):
+        return True
+    from ._compiler._types import ORDINARY_PROVIDER_TYPES
+
+    return dtype in ORDINARY_PROVIDER_TYPES
 
 
 def _matching_cutlass_dsl_dtype(dtype: object) -> type[Numeric] | None:
@@ -536,12 +543,10 @@ def _matching_cutlass_dsl_dtype(dtype: object) -> type[Numeric] | None:
     canonical = canonical_dsl_type(scalar_dtype)
     if canonical in ALL_PROVIDER_TYPES:
         return canonical
-    from cutlass.base_dsl.typing import Boolean, Float16
+    from cutlass.base_dsl.typing import Boolean
 
     if scalar_dtype is bool or issubclass(scalar_dtype, np.bool_):
         return Boolean
-    if issubclass(scalar_dtype, np.float16):
-        return Float16
     return None
 
 
@@ -596,7 +601,11 @@ def _check_host_cast(
     elif dtype.is_integer:
         fits = dtype.min <= int(real) <= dtype.max
     else:
-        limit = float(np.finfo(dtype.numpy_dtype).max)
+        from ._compiler._types import FLOAT_LIMITS
+
+        limit = FLOAT_LIMITS.get(dtype)
+        if limit is None:
+            limit = float(np.finfo(dtype.numpy_dtype).max)
         fits = -limit <= real <= limit
     if not fits:
         message = (
@@ -963,8 +972,9 @@ class ThreadData:
         dtype : type, optional
             Element type. Each item is cast to it, which makes ``from_fn``
             the way to change a payload's element type. For signed and
-            unsigned 8-, 16-, 32-, and 64-bit integers, ``Float32``, and
-            ``Float64``, Python and NumPy numbers returned by ``fn`` must fit
+            unsigned 8-, 16-, 32-, and 64-bit integers, ``Float16``,
+            ``BFloat16``, ``Float32``, and ``Float64``, Python and NumPy
+            numbers returned by ``fn`` must fit
             the selected type after any truncation to integer, even when
             read from a payload with a different dtype. Other numeric
             types use their constructor's conversion rules.
@@ -1358,8 +1368,8 @@ class ThreadData:
         dtype : type, optional
             Element type of the result, given as a CUTLASS or NumPy type.
             Supported types are signed and unsigned 8-, 16-, 32-, and
-            64-bit integers, ``Float32``, and ``Float64``. Other output
-            types raise ``TypeError``.
+            64-bit integers, ``Float16``, ``BFloat16``, ``Float32``, and
+            ``Float64``. Other output types raise ``TypeError``.
             Left out, it is ``like.dtype`` when ``like`` is given and this
             payload's ``dtype`` otherwise. Items stored as Python or NumPy
             numbers must fit the output type even when the payload declares

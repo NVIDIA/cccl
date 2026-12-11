@@ -177,7 +177,7 @@ def test_query_registration_rolls_back(monkeypatch):
     def failure(**kwargs):
         raise ValueError("bad ffi")
 
-    monkeypatch.setattr(lowering, "ffi", failure)
+    monkeypatch.setattr(lowering, "provider_ffi", failure)
     request = lowering._NativeGroupRequest(
         this_thread(), "rank", result_type=cutlass.Uint32
     )
