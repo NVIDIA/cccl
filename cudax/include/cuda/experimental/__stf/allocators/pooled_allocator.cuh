@@ -290,21 +290,11 @@ public:
                        size_t block_size,
                        event_list& prereqs)
   {
-    // One pool set is shared by all logical data in a context. Task acquire()
-    // only holds per-logical-data mutexes, so submitters with distinct logical
-    // data reach this set concurrently. `mtx` covers the map lookup and
-    // insertion only; an unordered_map never invalidates references on
-    // insertion, so the bucket stays valid once `mtx` is released.
     const size_t padded_sz = next_power_of_two(block_size);
-    per_key_pools* pk      = nullptr;
-    {
-      const ::std::lock_guard<::std::mutex> guard(mtx);
-      pk = &map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
-    }
-
-    const ::std::lock_guard<::std::mutex> guard(pk->key_mtx);
+    per_key_pools& pk      = pools_of(memory_node, padded_sz);
+    const ::std::scoped_lock guard(pk.key_mtx);
     /* Try to find an existing allocation that has at least an available slot */
-    for (auto& pool : pk->pools)
+    for (auto& pool : pk.pools)
     {
       if (pool.available_cnt > 0)
       {
@@ -313,7 +303,7 @@ public:
     }
 
     /* There is no pool with an available slot so we need a new one */
-    return pk->pools
+    return pk.pools
       .emplace_back(
         ctx, root_allocator, prereqs, memory_node, padded_sz, config.get_max_entries_per_place(), config.get_max_ratio())
       .get_entry(prereqs);
@@ -321,26 +311,14 @@ public:
 
   void release_pool_entry(const data_place& memory_node, size_t block_size, const event_list& prereqs, void* ptr)
   {
-    per_key_pools* pk = nullptr;
+    per_key_pools& pk = pools_of(memory_node, next_power_of_two(block_size));
+    const ::std::scoped_lock guard(pk.key_mtx);
+    for (auto& pool : pk.pools)
     {
-      const ::std::lock_guard<::std::mutex> guard(mtx);
-      const auto it = map.find(::std::make_pair(to_index(memory_node), next_power_of_two(block_size)));
-      if (it != map.end())
+      if (pool.is_inside(ptr))
       {
-        pk = &it->second;
-      }
-    }
-
-    if (pk)
-    {
-      const ::std::lock_guard<::std::mutex> guard(pk->key_mtx);
-      for (auto& pool : pk->pools)
-      {
-        if (pool.is_inside(ptr))
-        {
-          pool.release_entry(prereqs, ptr);
-          return;
-        }
+        pool.release_entry(prereqs, ptr);
+        return;
       }
     }
 
@@ -358,7 +336,7 @@ public:
     // janitor idiom as cached_block_allocator::deinit.
     decltype(map) janitor;
     {
-      const ::std::lock_guard<::std::mutex> guard(mtx);
+      const ::std::scoped_lock guard(mtx);
       map.swap(janitor);
     }
     event_list res;
@@ -422,10 +400,6 @@ private:
   // serializes the operations on them
   struct per_key_pools
   {
-    per_key_pools()                                = default;
-    per_key_pools(const per_key_pools&)            = delete;
-    per_key_pools& operator=(const per_key_pools&) = delete;
-
     // Protects `pools` and the state of each pool. Taken without `mtx` held,
     // so creating a pool (a large backing allocation) only stalls allocations
     // of the same place and size.
@@ -443,6 +417,18 @@ private:
   // submission from multiple host threads. The pools of a bucket are protected
   // by its own `per_key_pools::key_mtx`.
   ::std::mutex mtx;
+
+  // The bucket of a (place, padded block size), created empty on first use.
+  // One pool set is shared by all logical data in a context. Task acquire()
+  // only holds per-logical-data mutexes, so submitters with distinct logical
+  // data get here concurrently. `mtx` covers the map lookup and insertion
+  // only; an unordered_map never invalidates references on insertion, so the
+  // bucket stays valid once `mtx` is released.
+  per_key_pools& pools_of(const data_place& memory_node, size_t padded_sz)
+  {
+    const ::std::scoped_lock guard(mtx);
+    return map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+  }
 
 private:
   pooled_allocator_config config = {

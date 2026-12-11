@@ -84,6 +84,7 @@ int main()
   };
 
   ::std::vector<::std::thread> threads;
+  threads.reserve(nthreads);
   for (size_t t = 0; t < nthreads; t++)
   {
     threads.emplace_back(worker, t);

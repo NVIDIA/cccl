@@ -37,8 +37,8 @@ using namespace cuda::experimental::stf;
 
 static __global__ void incr_kernel(slice<int> s)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
   for (int i = tid; i < static_cast<int>(s.size()); i += nthreads)
   {
     s(i) += 1;
@@ -127,6 +127,7 @@ static void run(alloc_kind kind)
   };
 
   ::std::vector<::std::thread> threads;
+  threads.reserve(nthreads);
   for (size_t t = 0; t < nthreads; t++)
   {
     threads.emplace_back(worker, t);

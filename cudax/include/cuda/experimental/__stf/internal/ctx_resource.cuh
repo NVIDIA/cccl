@@ -100,7 +100,7 @@ public:
   //! this type movable (it is returned by value from export_resources()).
   void add(::std::shared_ptr<ctx_resource> r)
   {
-    const ::std::lock_guard<::std::mutex> guard(*mtx);
+    const ::std::scoped_lock guard(*mtx);
     resources.push_back(mv(r));
   }
 
@@ -113,7 +113,7 @@ public:
   //! Release all resources asynchronously
   void release(cudaStream_t stream)
   {
-    const ::std::lock_guard<::std::mutex> guard(*mtx);
+    const ::std::scoped_lock guard(*mtx);
     _CCCL_ASSERT(!resources_released, "Resources have already been released on this context");
 
     // Resources released on the stream
