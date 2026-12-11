@@ -115,7 +115,7 @@ class AgentSubWarpSort
     {
 #if _CCCL_HAS_NVFP16()
       if constexpr (::cuda::std::is_same_v<T, __half>)
-      {
+      { // NOLINT(bugprone-branch-clone)
         // Need to explicitly cast to float for SM <= 52.
         if constexpr (IsDescending)
         {
@@ -170,7 +170,7 @@ class AgentSubWarpSort
   {
 #if _CCCL_HAS_NVFP16()
     if constexpr (::cuda::std::is_same_v<T, __half>)
-    {
+    { // NOLINT(bugprone-branch-clone)
       // Need to explicitly cast to float for SM <= 52.
       NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
                         (return __heq(lhs, rhs);), // NOLINT(cccl-avoid-adl)
