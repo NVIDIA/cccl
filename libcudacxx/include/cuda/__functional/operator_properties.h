@@ -43,21 +43,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * Associativity
  **********************************************************************************************************************/
 
-template <class _Op>
-[[nodiscard]] _CCCL_API constexpr bool __is_associative_static_assert()
-{
-  static_assert(::cuda::std::__always_false_v<_Op>,
-                "operator_properties is not specialized for this operator and type combination");
-  return false;
-}
-
 template <class _Op, class _Tp, class _Enable = void>
-inline constexpr bool __is_associative_v = ::cuda::__is_associative_static_assert<_Op>();
+inline constexpr bool __is_associative_v = false;
 
 // strictly speaking, plus (+) and multiply (*) are not associative because of overflow UB
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -69,9 +61,9 @@ inline constexpr bool __is_associative_v<::cuda::std::plus<>, _Tp> =
   __is_associative_v<::cuda::std::plus<_Tp>, _Tp, void>;
 
 template <class _Tp>
-inline constexpr bool __is_associative_v<::cuda::std::multiplies<_Tp>,
-                                         _Tp,
-                                         ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> = true;
+inline constexpr bool
+  __is_associative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
+    true;
 
 template <class _Tp>
 inline constexpr bool
@@ -84,7 +76,7 @@ inline constexpr bool __is_associative_v<::cuda::std::multiplies<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::bit_and<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::bit_and<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -93,7 +85,7 @@ inline constexpr bool __is_associative_v<::cuda::std::bit_and<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::bit_or<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::bit_or<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -102,7 +94,7 @@ inline constexpr bool __is_associative_v<::cuda::std::bit_or<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::bit_xor<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::bit_xor<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -129,8 +121,7 @@ inline constexpr bool __is_associative_v<::cuda::std::logical_or<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::minimum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
-    true;
+  __is_associative_v<::cuda::minimum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> = true;
 
 template <class _Tp>
 inline constexpr bool
@@ -141,8 +132,7 @@ inline constexpr bool __is_associative_v<::cuda::minimum<>, _Tp> = __is_associat
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::maximum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
-    true;
+  __is_associative_v<::cuda::maximum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> = true;
 
 template <class _Tp>
 inline constexpr bool
@@ -153,7 +143,7 @@ inline constexpr bool __is_associative_v<::cuda::maximum<>, _Tp> = __is_associat
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::minus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::minus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
@@ -166,7 +156,7 @@ inline constexpr bool __is_associative_v<::cuda::std::minus<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::divides<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::divides<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
@@ -180,7 +170,7 @@ inline constexpr bool __is_associative_v<::cuda::std::divides<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_associative_v<::cuda::std::modulus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_associative_v<::cuda::std::modulus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
@@ -194,20 +184,12 @@ inline constexpr bool is_associative_v = __is_associative_v<_Op, ::cuda::std::re
  * Commutativity
  **********************************************************************************************************************/
 
-template <class _Op>
-[[nodiscard]] _CCCL_API constexpr bool __is_commutative_static_assert()
-{
-  static_assert(::cuda::std::__always_false_v<_Op>,
-                "operator_properties is not specialized for this operator and type combination");
-  return false;
-}
-
 template <class _Op, class _Tp, class _Enable = void>
-inline constexpr bool __is_commutative_v = ::cuda::__is_commutative_static_assert<_Op>();
+inline constexpr bool __is_commutative_v = false;
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -219,9 +201,9 @@ inline constexpr bool __is_commutative_v<::cuda::std::plus<>, _Tp> =
   __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, void>;
 
 template <class _Tp>
-inline constexpr bool __is_commutative_v<::cuda::std::multiplies<_Tp>,
-                                         _Tp,
-                                         ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> = true;
+inline constexpr bool
+  __is_commutative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
+    true;
 
 template <class _Tp>
 inline constexpr bool
@@ -234,7 +216,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::multiplies<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::bit_and<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::bit_and<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -243,7 +225,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::bit_and<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::bit_or<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::bit_or<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -252,7 +234,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::bit_or<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::bit_xor<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::bit_xor<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -279,8 +261,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::logical_or<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::minimum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
-    true;
+  __is_commutative_v<::cuda::minimum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> = true;
 
 template <class _Tp>
 inline constexpr bool
@@ -291,8 +272,7 @@ inline constexpr bool __is_commutative_v<::cuda::minimum<>, _Tp> = __is_commutat
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::maximum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
-    true;
+  __is_commutative_v<::cuda::maximum<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> = true;
 
 template <class _Tp>
 inline constexpr bool
@@ -303,7 +283,7 @@ inline constexpr bool __is_commutative_v<::cuda::maximum<>, _Tp> = __is_commutat
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::minus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::minus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
@@ -316,7 +296,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::minus<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::divides<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::divides<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
@@ -330,7 +310,7 @@ inline constexpr bool __is_commutative_v<::cuda::std::divides<>, _Tp> =
 
 template <class _Tp>
 inline constexpr bool
-  __is_commutative_v<::cuda::std::modulus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_cv_integer_v<_Tp>>> =
+  __is_commutative_v<::cuda::std::modulus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::std::__cccl_is_integer_v<_Tp>>> =
     false;
 
 template <class _Tp>
