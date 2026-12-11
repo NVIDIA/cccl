@@ -434,38 +434,19 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
 _CCCL_END_NAMESPACE_CUDA_STD
 
 #if _CCCL_HOSTED()
-// Specialize `std::pointer_traits` for `thrust::pointer`, mirroring the
-// `cuda::std::pointer_traits` specialization above. The primary template
-// computes `rebind` by replacing the first template argument of the pointer
-// type, which would keep the original `Reference` type even though it depends
-// on the element type being replaced. Delegate to
-// `thrust::detail::rebind_pointer` instead, which rebinds the reference (and
-// derived) type together with the element type.
+
+_CCCL_BEGIN_NAMESPACE_STD
+
+// Specialize std::pointer_traits for thrust::pointer by inheriting from the
+// cuda::std::pointer_traits specialization above, so that rebind also rebinds
+// the reference type; the primary template only replaces the first template
+// argument and would keep the original Reference, dropping cv-qualifiers
+// added by the rebind.
 template <typename Element, typename Tag, typename Reference, typename Derived>
-struct std::pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
-{
-  using pointer         = THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>;
-  using element_type    = ::cuda::std::remove_pointer_t<typename pointer::raw_pointer>;
-  using difference_type = ::std::ptrdiff_t;
+struct pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
+    : ::cuda::std::pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
+{};
 
-  template <typename U>
-  using rebind = typename THRUST_NS_QUALIFIER::detail::rebind_pointer<pointer, U>::type;
+_CCCL_END_NAMESPACE_STD
 
-  // Thrust historically provided a non-standard pointer_to for pointer<void>
-  template <
-    class T,
-    ::cuda::std::enable_if_t<(::cuda::std::is_void_v<element_type> || ::cuda::std::is_same_v<T, element_type>), int> = 0>
-  [[nodiscard]] static pointer pointer_to(T& r) noexcept(noexcept(::cuda::std::addressof(r)))
-  {
-    return pointer(static_cast<element_type*>(::cuda::std::addressof(r)));
-  }
-
-  //! @brief Retrieve the address of the element pointed at by a thrust pointer
-  //! @param p A thrust::pointer
-  //! @return The raw pointer encapsulated by \p p
-  [[nodiscard]] static constexpr element_type* to_address(const pointer& p) noexcept
-  {
-    return p.get();
-  }
-};
 #endif // _CCCL_HOSTED()
