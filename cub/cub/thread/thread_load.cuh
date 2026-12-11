@@ -296,7 +296,7 @@ _CUB_LOAD_ALL(LOAD_LDG, global.nc)
 //! Define a 32 byte ThreadLoad specialization for LOAD_LDG. 32 byte accesses need the global state space, which only
 //! LOAD_LDG names, and sm_100 or newer, thus older architectures load the word with two 16 byte accesses
 template <>
-_CCCL_DEVICE _CCCL_FORCEINLINE ulonglong4_32a ThreadLoad<LOAD_LDG, ulonglong4_32a const*>(ulonglong4_32a const* ptr)
+_CCCL_DEVICE _CCCL_FORCEINLINE ulonglong4_32a ThreadLoad<LOAD_LDG, ulonglong4_32a const*>(ulonglong4_32a const* itr)
 {
   ulonglong4_32a retval;
   NV_IF_ELSE_TARGET(
@@ -304,9 +304,9 @@ _CCCL_DEVICE _CCCL_FORCEINLINE ulonglong4_32a ThreadLoad<LOAD_LDG, ulonglong4_32
     (asm volatile("ld.global.nc.v4.u64 {%0, %1, %2, %3}, [%4];" : "=l"(retval.x),
                   "=l"(retval.y),
                   "=l"(retval.z),
-                  "=l"(retval.w) : "l"(ptr));),
-    (asm volatile("ld.global.nc.v2.u64 {%0, %1}, [%2];" : "=l"(retval.x), "=l"(retval.y) : "l"(ptr));
-     asm volatile("ld.global.nc.v2.u64 {%0, %1}, [%2];" : "=l"(retval.z), "=l"(retval.w) : "l"(&ptr->z));))
+                  "=l"(retval.w) : "l"(itr));),
+    (asm volatile("ld.global.nc.v2.u64 {%0, %1}, [%2];" : "=l"(retval.x), "=l"(retval.y) : "l"(itr));
+     asm volatile("ld.global.nc.v2.u64 {%0, %1}, [%2];" : "=l"(retval.z), "=l"(retval.w) : "l"(&itr->z));))
   return retval;
 }
 #  endif // __cccl_ptx_isa >= 900
