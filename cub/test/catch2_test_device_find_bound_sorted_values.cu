@@ -166,7 +166,7 @@ CUB_TEST("DeviceFind::LowerBoundSortedValues almost tile-sized input sizes", "[f
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   const auto policy = cub::detail::find_bound_sorted_values::policy_selector_from_types<value_type, value_type>{}(cc);
-  const auto tile_size = std::size_t{static_cast<std::size_t>(policy.threads_per_block) * policy.items_per_thread};
+  const auto tile_size = static_cast<std::size_t>(policy.threads_per_block) * policy.items_per_thread;
   test_sorted<value_type>(lower_bound_sorted_values, std_lower_bound, tile_size - 1, 1);
   test_sorted<value_type>(lower_bound_sorted_values, std_lower_bound, tile_size, 1);
   test_sorted<value_type>(lower_bound_sorted_values, std_lower_bound, 1, tile_size - 1);
@@ -179,7 +179,7 @@ CUB_TEST("DeviceFind::UpperBoundSortedValues almost tile-sized input sizes", "[f
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   const auto policy = cub::detail::find_bound_sorted_values::policy_selector_from_types<value_type, value_type>{}(cc);
-  const auto tile_size = std::size_t{static_cast<std::size_t>(policy.threads_per_block) * policy.items_per_thread};
+  const auto tile_size = static_cast<std::size_t>(policy.threads_per_block) * policy.items_per_thread;
   test_sorted<value_type>(upper_bound_sorted_values, std_upper_bound, tile_size - 1, 1);
   test_sorted<value_type>(upper_bound_sorted_values, std_upper_bound, tile_size, 1);
   test_sorted<value_type>(upper_bound_sorted_values, std_upper_bound, 1, tile_size - 1);
