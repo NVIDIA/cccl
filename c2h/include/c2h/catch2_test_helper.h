@@ -107,7 +107,7 @@ template <typename T>
 
 [[nodiscard]] constexpr bool isnan(float1 val) noexcept
 {
-  return (cuda::std::isnan(val.x));
+  return cuda::std::isnan(val.x);
 }
 
 [[nodiscard]] constexpr bool isnan(float2 val) noexcept
@@ -127,7 +127,7 @@ template <typename T>
 
 [[nodiscard]] constexpr bool isnan(double1 val) noexcept
 {
-  return (cuda::std::isnan(val.x));
+  return cuda::std::isnan(val.x);
 }
 
 [[nodiscard]] constexpr bool isnan(double2 val) noexcept

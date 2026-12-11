@@ -502,11 +502,11 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT env<_Env0, _Env1>
   {
     if constexpr (__queryable_with<_Env0, _Query, _Args...>)
     {
-      return (__self.__env0_);
+      return (__self.__env0_); // NOLINT(readability-redundant-parentheses)
     }
     else if constexpr (__queryable_with<_Env1, _Query, _Args...>)
     {
-      return (__self.__env1_);
+      return (__self.__env1_); // NOLINT(readability-redundant-parentheses)
     }
   }
 
