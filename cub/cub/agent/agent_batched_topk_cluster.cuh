@@ -2352,7 +2352,7 @@ private:
     // selected_prefix` is the remainder it owns.
     const out_offset_t num_local_selected =
       (cluster_block_rank == layout.leader_rank)
-        ? static_cast<out_offset_t>(num_cluster_selected - static_cast<out_offset_t>(selected_prefix))
+        ? num_cluster_selected - static_cast<out_offset_t>(selected_prefix)
         : static_cast<out_offset_t>(num_local_selected_for_scan);
     // This CTA's front slots `[selected_prefix, selected_prefix + num_local_selected)` (the range its primed
     // `selected_offset_counter` walks) must stay within the selected region `[0, num_cluster_selected)`.

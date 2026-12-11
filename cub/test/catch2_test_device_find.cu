@@ -294,7 +294,7 @@ CUB_TEST("Device find_if works with non default constructible types", "[device][
       min_items,
       max_items,
     }));
-  const auto val_to_find = static_cast<int>(num_items - 1);
+  const auto val_to_find = num_items - 1;
 
   CAPTURE(num_items, val_to_find);
 
