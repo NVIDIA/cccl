@@ -1009,7 +1009,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
                                 kernel_source.lookahead_batch_state_size(policy.num_buffers)};
   void* allocations[2]{};
   if (const auto error =
-        CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
     return error;
   }
@@ -1040,7 +1040,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
     return error;
   }
 
-  constexpr int smem_size_1_stage = detail::scan::smem_for_stages(
+  constexpr int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
     policy,
     1,
     static_cast<int>(kernel_source.InputSize()),
@@ -1048,7 +1048,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
     static_cast<int>(kernel_source.OutputAlign()),
     static_cast<int>(kernel_source.AccumSize()),
     static_cast<int>(kernel_source.AccumAlign()));
-  check_lookahead_smem<smem_size_1_stage>();
+  _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
 
   int num_stages = 1;
   int smem_size  = smem_size_1_stage;
@@ -1056,7 +1056,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
     NV_IS_HOST, ({
       while (true)
       {
-        const int next_smem_size = detail::scan::smem_for_stages(
+        const int next_smem_size = _CUB::detail::scan::smem_for_stages(
           policy,
           num_stages + 1,
           static_cast<int>(kernel_source.InputSize()),
@@ -1077,7 +1077,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
       }
     }))
 
-  const int block_dim = detail::scan::num_total_threads(policy);
+  const int block_dim = _CUB::detail::scan::num_total_threads(policy);
   _CUB_LOG_KERNEL_LAUNCH("DeviceScanLookaheadBatchKernel", sm_count, 1, 1, block_dim, smem_size, stream, "");
   if (const auto error = CubDebug(
         launcher_factory(sm_count, block_dim, smem_size, stream, dependent_launch)
@@ -1088,12 +1088,12 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
                 batch_state,
                 ::cuda::std::move(scan_op),
                 init_value,
-                detail::make_num_items_kernel_arg(num_items),
+                _CUB::detail::make_num_items_kernel_arg(num_items),
                 num_stages)))
   {
     return error;
   }
-  return CubDebug(detail::DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 #else
   static_assert(sizeof(policy_getter) == 0,
                 "Implementation bug: Tuning policy selected lookahead, but supported PTX ISA is too low");
@@ -1411,8 +1411,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   KernelLauncherFactory launcher_factory)
 {
 #if __cccl_ptx_isa >= 860
-  using offset_t           = detail::num_items_offset_t<NumItemsT>;
-  const auto max_num_items = detail::num_items_upper_bound(num_items);
+  using offset_t           = _CUB::detail::num_items_offset_t<NumItemsT>;
+  const auto max_num_items = _CUB::detail::num_items_upper_bound(num_items);
   if (max_num_items == 0)
   {
     temp_storage_bytes = 1; // just fulfill the contract that CUB always requires some temporary storage
@@ -1441,7 +1441,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   {
     if (max_tiles > static_cast<::cuda::std::uint64_t>(lookahead_policy.tiles_per_batch))
     {
-      return invoke_batched_lookahead(
+      return _CUB::detail::scan::invoke_batched_lookahead(
         policy_getter,
         d_temp_storage,
         temp_storage_bytes,
@@ -1593,7 +1593,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
                   /* start_tile, unused */ 0,
                   ::cuda::std::move(scan_op),
                   init_value,
-                  detail::make_num_items_kernel_arg(num_items),
+                  _CUB::detail::make_num_items_kernel_arg(num_items),
                   num_stages)))
     {
       return error;
