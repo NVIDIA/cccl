@@ -1,25 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 
-#include "ptx_asm.h"
-#include "ptx_catalog.h"
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Decl.h>
-#include <clang/AST/DeclTemplate.h>
-#include <clang/AST/Expr.h>
 #include <clang/AST/Stmt.h>
 #include <clang/ASTMatchers/ASTMatchers.h>
 #include <clang/ASTMatchers/ASTMatchFinder.h>
 #include <clang/Tooling/CommonOptionsParser.h>
 #include <clang/Tooling/Tooling.h>
-#include <common/type_traits.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/StringExtras.h>
 #include <llvm/ADT/StringMap.h>
@@ -29,8 +22,11 @@
 #include <llvm/Support/Error.h>
 #include <llvm/Support/ErrorHandling.h>
 #include <llvm/Support/raw_ostream.h>
+//
+#include "ptx_asm.h"
+#include "ptx_catalog.h"
 
-namespace clang::ptx_catalog
+namespace clang::tidy::cccl::ptx_catalog
 {
 namespace
 {
@@ -95,7 +91,7 @@ class PtxCatalogCollector final : public MatchFinder::MatchCallback
   static constexpr StringRef FUNCTION_BIND{"f"};
 
 public:
-  llvm::StringMap<llvm::StringSet<>> instruction_to_functions;
+  llvm::StringMap<llvm::StringSet<>> instruction_to_functions{PTX_TO_FUNC().size()};
 
   [[nodiscard]] llvm::Error collect(tooling::CommonOptionsParser& parser)
   {
@@ -126,18 +122,20 @@ public:
     // Unfortunately we need to do some argument wrangling as libcu++ might be using nvcc as
     // the device compiler and so the command-line arguments are specific to it.
     tool.appendArgumentsAdjuster([](tooling::CommandLineArguments args, StringRef file) {
-      args.erase(std::remove(args.begin(), args.end(), "-G"), args.end());
+      llvm::erase(args, /*V=*/"-G");
 
-      const tooling::CommandLineArguments extra_args{
+      const auto extra_args = tooling::CommandLineArguments{
         // Need to parse -resource-dir from the compile_commands output for the file, otherwise clang
         // tooling cannot find builtin headers like stdarg.h
         "-resource-dir=" + GetResourcesPath(args.front()),
         "--cuda-device-only",
         "-nocudalib",
-        "-nocudainc",
+        // We need to force clang to include its CTK wrapper header, because it doesn't do it
+        // by default if it finds a CUDA install that is too new or too old.
         "-include",
         "__clang_cuda_runtime_wrapper.h",
         "-Wno-unused-command-line-argument",
+        "-Wno-unknown-cuda-version",
       };
 
       auto adj = tooling::getInsertArgumentAdjuster(extra_args, tooling::ArgumentInsertPosition::BEGIN);
@@ -156,8 +154,7 @@ public:
       this);
 
     auto source = CatalogSource{};
-
-    auto fact = tooling::newFrontendActionFactory(&finder, &source);
+    auto fact   = tooling::newFrontendActionFactory(&finder, &source);
 
     if (const auto status = tool.run(fact.get()); status != 0)
     {
@@ -169,8 +166,8 @@ public:
 
   void run(const MatchFinder::MatchResult& result) override
   {
-    const auto name  = result.Nodes.getNodeAs<FunctionDecl>(FUNCTION_BIND)->getName();
-    const auto* stmt = result.Nodes.getNodeAs<GCCAsmStmt>(ASM_BIND);
+    const auto name        = result.Nodes.getNodeAs<FunctionDecl>(FUNCTION_BIND)->getName();
+    const auto* const stmt = result.Nodes.getNodeAs<GCCAsmStmt>(ASM_BIND);
 
     // For get_sreg_* wrappers, the register operand determines the wrapper name.
     if (name.starts_with("get_sreg_"))
@@ -180,17 +177,20 @@ public:
 
     // For elect_sync, keep elect.sync and skip the helper instruction selp.b32.
     const auto family = name.split('_').first;
-    std::string match;
-    tidy::cccl::for_each_ptx_instruction(*stmt, [&](StringRef opcode) {
+    auto match        = std::string{};
+
+    for_each_ptx_instruction(*stmt, [&](StringRef opcode) {
       if (!opcode.starts_with(".pragma ") && opcode.split('.').first != family)
       {
         return;
       }
+
       if (!match.empty() && match != opcode)
       {
         llvm::reportFatalUsageError(
           "cuda::ptx::" + name + ": ambiguous PTX opcodes '" + match + "' and '" + opcode + "'");
       }
+
       match = opcode.str();
     });
 
@@ -203,51 +203,63 @@ public:
   }
 };
 
-[[nodiscard]] llvm::Expected<llvm::StringMap<llvm::SmallVector<llvm::StringRef>>>
-update_catalog(const std::unique_ptr<ParsedArgs>& args, const PtxCatalogCollector& discovered)
+[[nodiscard]] bool report_missing(
+  const llvm::StringMap<SmallVector<StringRef>>& from, const llvm::StringMap<SmallVector<StringRef>>& other, char sign)
 {
-  llvm::StringMap<llvm::SmallVector<StringRef>> catalog;
-  for (const auto& [instruction, functions] : discovered.instruction_to_functions)
+  static const auto NOT_FOUND = SmallVector<StringRef>{};
+  const auto lookup_inst      = [&](const auto& inst) -> const SmallVector<StringRef>& {
+    if (const auto it = other.find(inst); it != other.end())
+    {
+      return it->second;
+    }
+    return NOT_FOUND;
+  };
+  bool changed = false;
+
+  for (const auto& [instruction, names] : from)
+  {
+    auto&& known = lookup_inst(instruction);
+
+    for (const auto name : names)
+    {
+      if (!llvm::is_contained(known, name))
+      {
+        llvm::outs() << sign << ' ' << instruction << " -> cuda::ptx::" << name << '\n';
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+[[nodiscard]] Expected<llvm::StringMap<SmallVector<StringRef>>>
+update_catalog(const std::unique_ptr<ParsedArgs>& args, const llvm::StringMap<llvm::StringSet<>>& discovered)
+{
+  llvm::StringMap<SmallVector<StringRef>> catalog{discovered.size()};
+
+  for (const auto& [instruction, functions] : discovered)
   {
     auto names = llvm::to_vector(functions.keys());
 
     llvm::sort(names);
     catalog.try_emplace(instruction, std::move(names));
   }
-  if (args->options.mode != OutputMode::CHECK)
-  {
-    return catalog;
-  }
 
-  bool changed              = false;
-  const auto report_missing = [&](const auto& from, const auto& other, char sign) {
-    for (const auto& [instruction, names] : from)
+  if (args->options.mode == OutputMode::CHECK)
+  {
+    const auto& previous = PTX_TO_FUNC();
+    const auto added     = report_missing(catalog, previous, /*sign=*/'+');
+    const auto removed   = report_missing(previous, catalog, /*sign=*/'-');
+
+    if (added || removed)
     {
-      const auto known = other.lookup(instruction);
-      for (const auto name : names)
-      {
-        if (!llvm::is_contained(known, name))
-        {
-          llvm::outs() << sign << ' ' << instruction << " -> cuda::ptx::" << name << '\n';
-          changed = true;
-        }
-      }
+      return llvm::createStringError("PTX catalog needs regeneration");
     }
-  };
-
-  const auto& previous = tidy::cccl::PTX_TO_FUNC();
-
-  report_missing(catalog, previous, '+');
-  report_missing(previous, catalog, '-');
-
-  if (changed)
-  {
-    return llvm::createStringError("PTX catalog needs regeneration");
   }
   return catalog;
 }
 
-[[nodiscard]] llvm::Error write_output(StringRef output, const llvm::StringMap<llvm::SmallVector<StringRef>>& catalog)
+[[nodiscard]] llvm::Error write_output(StringRef output, const llvm::StringMap<SmallVector<StringRef>>& catalog)
 {
   return llvm::writeToOutput(output, [&](llvm::raw_ostream& stream) {
     stream << R"cpp(// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -293,21 +305,23 @@ namespace clang::tidy::cccl
   });
 }
 } // namespace
-} // namespace clang::ptx_catalog
+} // namespace clang::tidy::cccl::ptx_catalog
 
 int main(int argc, const char* argv[])
 {
+  using namespace clang::tidy::cccl::ptx_catalog;
+
   auto check      = llvm::ExitOnError{};
-  const auto args = clang::ptx_catalog::ParsedArgs::create(argc, argv);
-  auto discovered = clang::ptx_catalog::PtxCatalogCollector{};
+  const auto args = ParsedArgs::create(argc, argv);
+  auto discovered = PtxCatalogCollector{};
 
   check(discovered.collect(args->parser));
 
-  const auto catalog = check(update_catalog(args, discovered));
+  const auto catalog = check(update_catalog(args, discovered.instruction_to_functions));
 
-  if (args->options.mode == clang::ptx_catalog::OutputMode::OUTPUT)
+  if (args->options.mode == OutputMode::OUTPUT)
   {
-    check(clang::ptx_catalog::write_output(args->options.output, catalog));
+    check(write_output(args->options.output, catalog));
   }
   return EXIT_SUCCESS;
 }
