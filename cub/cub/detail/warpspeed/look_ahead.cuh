@@ -69,7 +69,7 @@ enum class scan_state : ::cuda::std::uint32_t
 
 // One ring buffer slot, with its current batch, finished lookahead count, and the prefix of all earlier batches.
 template <typename AccumT>
-struct lookahead_buffer_state
+struct lookahead_buffer_state // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   ::cuda::std::uint64_t batch_idx;
   ::cuda::std::uint32_t lookaheads_completed;
@@ -80,14 +80,14 @@ struct lookahead_buffer_state
 // Tickets are handed out monotonically. Each buffer can be recycled after every lookahead reader has finished,
 // independently of output stores that only use CTA-local resources.
 template <typename AccumT, int NumBuffers>
-struct lookahead_batch_state
+struct lookahead_batch_state // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   ::cuda::std::uint64_t next_tile_idx;
   lookahead_buffer_state<AccumT> buffers[NumBuffers];
 };
 
 template <typename AccumT>
-struct tile_state_unaligned_t
+struct tile_state_unaligned_t // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   scan_state state;
   AccumT value;
