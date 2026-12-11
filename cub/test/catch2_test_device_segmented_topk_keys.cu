@@ -1096,15 +1096,15 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
   constexpr cuda::std::int64_t num_segments = 2;
 
   // Fills the segments with `make_key(i)`, runs the cluster top-k and checks a sorted reference.
-  const auto check = [&](cuda::std::int64_t k, auto make_key) {
+  const auto check = [&](cuda::std::int64_t num_k, auto make_key) {
     c2h::device_vector<float> keys_in_buffer(num_segments * segment_size, thrust::no_init);
-    c2h::device_vector<float> keys_out_buffer(num_segments * k, thrust::no_init);
+    c2h::device_vector<float> keys_out_buffer(num_segments * num_k, thrust::no_init);
     thrust::tabulate(keys_in_buffer.begin(), keys_in_buffer.end(), make_key);
 
     auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
     auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
     auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-    auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+    auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), num_k);
 
     c2h::device_vector<float> expected_keys(keys_in_buffer);
 
@@ -1112,13 +1112,13 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
       d_keys_in,
       d_keys_out,
       cuda::args::immediate{segment_size, cuda::args::bounds<cuda::std::int64_t{1}, segment_size>()},
-      cuda::args::immediate{k, cuda::args::bounds<cuda::std::int64_t{1}, static_max_k>()},
+      cuda::args::immediate{num_k, cuda::args::bounds<cuda::std::int64_t{1}, static_max_k>()},
       cuda::args::immediate{num_segments},
       make_cluster_tune_env<determinism, tie_break>(selector{}));
 
     fixed_size_segmented_sort_keys(expected_keys, num_segments, segment_size, direction);
-    compact_sorted_keys_to_topk(expected_keys, segment_size, k);
-    fixed_size_segmented_sort_keys(keys_out_buffer, num_segments, k, direction);
+    compact_sorted_keys_to_topk(expected_keys, segment_size, num_k);
+    fixed_size_segmented_sort_keys(keys_out_buffer, num_segments, num_k, direction);
 
     REQUIRE(expected_keys == keys_out_buffer);
   };
