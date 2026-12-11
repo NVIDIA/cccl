@@ -1224,6 +1224,11 @@ private:
       {
         return __make_thrust_policy(9, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
       }
+      if ((cc == ::cuda::compute_capability{10, 0} || cc == ::cuda::compute_capability{10, 3}) && key_size == 1
+          && accum_size == 2)
+      {
+        return __make_thrust_policy(11, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
+      }
       if (((key_size == 2 || key_size == 4) && accum_size == 2)
           || (key_size == 4 && accum_size == 4 && accum_t == type_t::float32))
       {
