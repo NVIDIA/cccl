@@ -38,11 +38,13 @@ try
     return;
   }
 
-  thrust::device_vector<T> input = generate(elements);
-  thrust::device_vector<T> output(elements);
+  const bool unaligned = state.get_string("Aligned") == "no";
 
-  const T* d_input = thrust::raw_pointer_cast(input.data());
-  T* d_output      = thrust::raw_pointer_cast(output.data());
+  thrust::device_vector<T> input = generate(elements + unaligned);
+  thrust::device_vector<T> output(elements + unaligned, thrust::default_init);
+
+  const T* d_input = thrust::raw_pointer_cast(input.data()) + unaligned;
+  T* d_output      = thrust::raw_pointer_cast(output.data()) + unaligned;
 
   state.add_element_count(elements);
   state.add_global_memory_reads<T>(elements, "Size");
@@ -65,7 +67,7 @@ try
       d_output,
       op_t{},
       init_value_t{},
-      static_cast<offset_t>(input.size()),
+      static_cast<offset_t>(elements),
       env);
   });
 }
@@ -94,4 +96,5 @@ using value_types =
 NVBENCH_BENCH_TYPES(basic, NVBENCH_TYPE_AXES(value_types, scan_offset_types))
   .set_name("base")
   .set_type_axes_names({"T{ct}", "OffsetT{ct}"})
+  .add_string_axis("Aligned", {"yes", "no"})
   .add_int64_power_of_two_axis("Elements{io}", nvbench::range(16, 32, 4));
