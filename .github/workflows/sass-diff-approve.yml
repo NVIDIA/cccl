@@ -97,6 +97,13 @@ jobs:
 
             if (pr.head.sha !== sha) {
               core.info(`Ignore command: requested SHA ${sha} does not match PR head ${pr.head.sha}.`);
+              await github.rest.issues.createComment({
+                request: { retries: 0 },
+                ...context.repo,
+                issue_number: issue.number,
+                body: `Error: @${comment.user.login}, ${sha} is not the current PR head, so the command did nothing.`,
+              });
+              core.setFailed("The requested SHA is not the PR head.");
               return;
             }
 
