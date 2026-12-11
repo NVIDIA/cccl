@@ -27,6 +27,7 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/type_identity.h>
 
@@ -65,11 +66,14 @@ template <class _Tp>
 #endif // _CCCL_HAS_INT128()
 }
 
+// nvcc 13.0 and older cannot deduce the template arguments of counting_iterator if this uses conditional_t
+// NOLINTBEGIN(cccl-modernize-type-traits)
 template <class _Start>
-using _IotaDiffT _CCCL_NODEBUG = typename ::cuda::std::conditional_t<
+using _IotaDiffT _CCCL_NODEBUG = typename ::cuda::std::conditional<
   (!::cuda::std::integral<_Start> || sizeof(::cuda::std::iter_difference_t<_Start>) > sizeof(_Start)),
   ::cuda::std::type_identity<::cuda::std::iter_difference_t<_Start>>,
-  decltype(::cuda::__get_wider_signed<_Start>())>::type;
+  decltype(::cuda::__get_wider_signed<_Start>())>::type::type;
+// NOLINTEND(cccl-modernize-type-traits)
 
 #if _CCCL_HAS_CONCEPTS()
 template <::cuda::std::weakly_incrementable _Start, ::cuda::std::signed_integral _DiffT = _IotaDiffT<_Start>>

@@ -12,6 +12,7 @@
 
 #include <cuda/std/array>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 
 #include "compare_types.h"
 #include "test_macros.h"

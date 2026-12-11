@@ -14,13 +14,17 @@
 #include <cuda/std/type_traits>
 
 #include "MoveOnly.h"
-#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 
 #if TEST_HAS_EXCEPTIONS()
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
+
+#include <cuda/std/array>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 template <class T>
 TEST_FUNC constexpr void test_copy()

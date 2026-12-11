@@ -9,6 +9,8 @@
 #ifndef PLACEMENT_NEW_HPP
 #define PLACEMENT_NEW_HPP
 
+#include <cuda/__cccl_config>
+
 #include "test_macros.h"
 
 // CUDA always defines placement new/delete for device code.

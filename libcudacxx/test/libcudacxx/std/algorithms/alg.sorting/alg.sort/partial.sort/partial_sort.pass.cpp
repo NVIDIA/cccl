@@ -20,6 +20,8 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "MoveOnly.h"
 #include "test_iterators.h"
 #include "test_macros.h"

@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 #include "test_range.h"
 
 // The constraints we have in viewable_range are:

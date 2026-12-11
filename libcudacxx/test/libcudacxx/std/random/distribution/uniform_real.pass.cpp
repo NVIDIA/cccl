@@ -18,8 +18,8 @@
 // template<class RealType = double>
 // class uniform_real_distribution
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/cmath>
 #include <cuda/std/random>
 
 #include "random_utilities/test_distribution.h"

@@ -15,7 +15,10 @@
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "../helpers.h"
+#include "test_macros.h"
 
 struct clear
 {

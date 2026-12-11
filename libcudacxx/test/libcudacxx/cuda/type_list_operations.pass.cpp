@@ -12,10 +12,11 @@
 
 // Test that the type_list_operations header is self-contained.
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/pair.h>
-
-#include "test_macros.h"
+#include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 
 #if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_CUDA_COMPILER(CLANG)
 // These compilers have trouble making substitution failures during

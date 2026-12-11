@@ -20,6 +20,7 @@
 // %FILECHECK% PREFIX_COMBINE sm90-plus,nvvm,no_acquire
 // clang-format on
 
+#include <cuda/atomic>
 #include <cuda/std/cstdint>
 
 #include "atomic_codegen_helpers.h"

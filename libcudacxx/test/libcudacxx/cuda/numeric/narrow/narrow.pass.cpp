@@ -12,6 +12,8 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "cuda_fp_types.h"
 #include "test_macros.h"
 

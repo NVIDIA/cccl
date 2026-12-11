@@ -10,6 +10,8 @@
 
 #include <cuda/std/detail/__config>
 
+#include <cuda/std/array>
+
 // GCC -Warray-bounds false positive for high-rank (20+) __raw_tensor instantiations
 #if _CCCL_COMPILER(GCC)
 _CCCL_DIAG_PUSH
