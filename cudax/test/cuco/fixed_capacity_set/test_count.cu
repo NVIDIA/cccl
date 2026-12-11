@@ -42,7 +42,7 @@ C2H_TEST("fixed_capacity_set count", "[container]", key_types, cg_sizes, bucket_
     bucket_size>;
 
   constexpr int num_keys = 41;
-  test_context context;
+  const test_context context;
   set_type set{
     context.stream, context.mr, cuda::std::size_t{num_keys} * 2, cudax::cuco::empty_key{static_cast<key_type>(-1)}};
 
@@ -87,7 +87,7 @@ C2H_TEST("fixed_capacity_set count with heterogeneous keys", "[container][hetero
   using set_type = cudax::cuco::
     fixed_capacity_set<int, cuda::std::dynamic_extent, cuda::thread_scope_device, heterogeneous_equal, probing_type>;
   constexpr int num_keys = 37;
-  test_context context;
+  const test_context context;
   set_type set{context.stream, context.mr, cuda::std::size_t{100}, cudax::cuco::empty_key{-100}, {}, probing_type{}};
   const auto first   = cuda::counting_iterator<int>{0};
   const auto input   = cuda::transform_iterator{first, make_heterogeneous_key<insert_key>{0}};
