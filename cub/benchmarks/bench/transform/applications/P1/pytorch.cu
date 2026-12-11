@@ -52,10 +52,11 @@
 #include <functional>
 #include <new>
 
-#include <nvbench_helper.cuh>
+#include <math.h>
 
-#include "../../common.h"
+#include "../../common.h" // IWYU pragma: keep
 #include "bfloat16.h"
+#include <nvbench/nvbench.cuh>
 
 #if !TUNE_BASE
 #  include <cuda/__execution/tune.h>

@@ -12,4 +12,3 @@
 // %RANGE% TUNE_L2_WRITE_LATENCY_NS l2w 0:1200:5
 
 using rle_key_types = all_types;
-#include "base.cuh"

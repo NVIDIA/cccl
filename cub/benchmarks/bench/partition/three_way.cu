@@ -10,7 +10,7 @@
 
 #include <cstddef>
 
-#include <look_back_helper.cuh>
+#include <look_back_helper.cuh> // IWYU pragma: keep
 #include <nvbench_helper.cuh>
 
 #if !TUNE_BASE

@@ -5,4 +5,3 @@
 
 using value_types = all_types;
 using op_t        = max_t;
-#include "fixed_size_base.cuh"

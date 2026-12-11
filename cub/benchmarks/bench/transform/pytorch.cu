@@ -30,12 +30,13 @@
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 
-#include <cmath>
+#include <cmath> // IWYU pragma: keep
 #include <new>
 
-#include <nvbench_helper.cuh>
+#include <math.h>
 
 #include "common.h"
+#include <nvbench/nvbench.cuh>
 
 #ifdef TUNE_T
 using element_types = nvbench::type_list<TUNE_T>;

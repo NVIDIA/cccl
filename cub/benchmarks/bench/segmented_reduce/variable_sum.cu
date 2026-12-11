@@ -14,5 +14,3 @@
 #define TUNE_M_NOMINAL_4B_ITEMS_PER_THREAD 16
 
 using op_t = ::cuda::std::plus<>;
-
-#include "variable_base.cuh"

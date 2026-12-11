@@ -21,4 +21,3 @@
 #define USES_LOOKAHEAD() 0
 using op_t              = ::cuda::std::plus<>;
 using scan_offset_types = offset_types;
-#include "base.cuh"

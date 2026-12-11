@@ -12,4 +12,3 @@
 // %RANGE% TUNE_MAX_SEGMENTS_PER_BLOCK spb 1:512:511
 
 using op_t = ::cuda::std::plus<>;
-#include "base.cuh"

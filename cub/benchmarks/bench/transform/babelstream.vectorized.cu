@@ -10,5 +10,3 @@
 // %RANGE% TUNE_THREADS tpb 128:1024:128
 // %RANGE% TUNE_UNROLL_FACTOR unrl 1:4:1
 // %RANGE% TUNE_VEC_SIZE_POW2 vsp2 1:6:1
-
-#include "babelstream.h"
