@@ -90,12 +90,6 @@ template <bool _Bp, __cccl_enable_if_t<_Bp, int> = 0>
 inline constexpr int __cccl_requires = 0;
 #endif // !_CCCL_COMPILER(MSVC)
 
-template <class _Tp, class... _Args>
-extern _Tp __cccl_make_dependent;
-
-template <class _Impl, class... _Args>
-using __cccl_requires_expr_impl _CCCL_NODEBUG = decltype(::__cccl_make_dependent<_Impl, _Args...>);
-
 template <typename _Tp>
 _CCCL_API constexpr void __cccl_unused(_Tp&&) noexcept
 {}
@@ -317,23 +311,33 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
 
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
-// The name of the struct and the references to the template parameters are arguments of the implementation, so that
-// they are expanded once and not at each of their uses.
-#  define _CCCL_REQUIRES_EXPR(_TY, ...)                                        \
-    _CCCL_REQUIRES_EXPR_IMPL(                                                  \
-      _TY,                                                                     \
-      _CCCL_PP_CAT(__cccl_requires_expr_detail_, _CCCL_REQUIRES_EXPR_ID(_TY)), \
-      _CCCL_REQUIRES_EXPR_TPARAM_REFS _TY,                                     \
-      __VA_ARGS__)
-#  define _CCCL_REQUIRES_EXPR_IMPL(_TY, _NAME, _TPARAM_REFS, ...)                \
-    ::__cccl_requires_expr_impl<struct _NAME _TPARAM_REFS>::__cccl_is_satisfied( \
-      static_cast<::__cccl_tag<void _TPARAM_REFS>*>(nullptr), 0);                \
-    _CCCL_REQUIRES_EXPR_CHECK_NAME(_NAME)                                        \
-    struct _NAME                                                                 \
-    {                                                                            \
-      using __cccl_self_t _CCCL_NODEBUG = _NAME;                                 \
-      template <class _CCCL_REQUIRES_EXPR_TPARAM_DEFNS _TY>                      \
-      _CCCL_API inline static auto __cccl_well_formed(__VA_ARGS__) _CCCL_REQUIRES_EXPR_REQUIREMENTS_
+//! @brief Whether the requirements in `_Impl`, the helper struct of a `_CCCL_REQUIRES_EXPR`, hold for `_Args`
+template <class _Impl, class... _Args, class = decltype(&_Impl::template __cccl_well_formed<_Args...>)>
+_CCCL_API constexpr bool __cccl_requires_expr_test(::__cccl_tag<_Impl, _Args...>*, int) noexcept
+{
+  return true;
+}
+_CCCL_API constexpr bool __cccl_requires_expr_test(void*, long) noexcept
+{
+  return false;
+}
+
+// An expression can only name an entity before its declaration if that entity is a class, so every use declares a
+// helper struct. Its only member declares a function template with the requirements in its return type, in the
+// execution spaces of _CCCL_API, because NVRTC rejects a function without them. It has an empty body, because GCC 7
+// requires a definition of a function whose address is taken with a local type. The name of the struct is an argument
+// of the implementation, so that it is expanded once and not at each of its uses.
+#  define _CCCL_REQUIRES_EXPR(_TY, ...) \
+    _CCCL_REQUIRES_EXPR_IMPL(_TY, _CCCL_PP_CAT(__cccl_requires_expr_detail_, _CCCL_REQUIRES_EXPR_ID(_TY)), __VA_ARGS__)
+#  define _CCCL_REQUIRES_EXPR_IMPL(_TY, _NAME, ...)                                                    \
+    ::__cccl_requires_expr_test(                                                                       \
+      static_cast<::__cccl_tag<struct _NAME, void _CCCL_REQUIRES_EXPR_TPARAM_REFS _TY>*>(nullptr), 0); \
+    _CCCL_REQUIRES_EXPR_CHECK_NAME(_NAME)                                                              \
+    struct _NAME                                                                                       \
+    {                                                                                                  \
+      template <class _CCCL_REQUIRES_EXPR_TPARAM_DEFNS _TY>                                            \
+      /* NOLINTNEXTLINE(cccl-hide-from-abi) */                                                         \
+      _CCCL_TILE _CCCL_HOST_DEVICE static auto __cccl_well_formed(__VA_ARGS__) _CCCL_REQUIRES_EXPR_REQUIREMENTS_
 
 // Expands "T1, T2, variadic T3" to ", class T1, class T2, class... T3"
 #  define _CCCL_REQUIRES_EXPR_TPARAM_DEFNS(...) _CCCL_PP_FOR_EACH(_CCCL_REQUIRES_EXPR_TPARAM_DEFN, __VA_ARGS__)
@@ -393,17 +397,8 @@ namespace __cccl_unqualified_cuda_std = ::cuda::std; // NOLINT(misc-unused-alias
 
 #  define _CCCL_REQUIRES_EXPR_EAT_VARIADIC_variadic
 
-#  define _CCCL_REQUIRES_EXPR_REQUIREMENTS_(...)                                              \
-    ->decltype(_CCCL_PP_FOR_EACH(_CCCL_CONCEPT_REQUIREMENT_, __VA_ARGS__) void()) {}          \
-    template <class... _Args, class = decltype(&__cccl_self_t::__cccl_well_formed<_Args...>)> \
-    _CCCL_API static constexpr bool __cccl_is_satisfied(::__cccl_tag<_Args...>*, int)         \
-    {                                                                                         \
-      return true;                                                                            \
-    }                                                                                         \
-    _CCCL_API static constexpr bool __cccl_is_satisfied(void*, long)                          \
-    {                                                                                         \
-      return false;                                                                           \
-    }                                                                                         \
+#  define _CCCL_REQUIRES_EXPR_REQUIREMENTS_(...)                                     \
+    ->decltype(_CCCL_PP_FOR_EACH(_CCCL_CONCEPT_REQUIREMENT_, __VA_ARGS__) void()) {} \
     }
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
