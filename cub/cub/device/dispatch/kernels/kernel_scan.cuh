@@ -301,9 +301,9 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
       NV_PROVIDES_SM_90, ({
         auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
           d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
-        _CUB::detail::scan::device_scan_lookahead_body<
-          PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder, IsDeferred>(
-          scan_params, scan_op, init_value);
+        _CUB::detail::scan::
+          device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder, IsDeferred>(
+            scan_params, scan_op, init_value);
       }));
 #else
     static_assert(sizeof(d_in) == 0,
@@ -406,6 +406,12 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1)
         device_scan_batch_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
           scan_params, scan_op, init_value);
       }));
+  }
+  else
+  {
+    // This cannot be a static_assert: a multi-architecture build also instantiates this kernel for the architectures
+    // whose policy selects lookback, even though the dispatch never launches it there.
+    _CCCL_ASSERT(false, "DeviceScanLookaheadBatchKernel must only be launched with a lookahead policy");
   }
 #endif // _CCCL_CUDACC_AT_LEAST(12, 8)
 }
