@@ -72,11 +72,9 @@ namespace cuda::experimental::stf
 template <typename T, typename Mutex = ::std::mutex>
 class monitor
 {
-  // `monitor` when T can be copied (moved), which makes the two functions taking it the copy (move) operations.
-  // Otherwise a type nobody can name, and the class has no such operations.
+  // Stands for `monitor` in the signature of a copy or move constructor that T cannot support, which makes
+  // that function something else, and leaves the class without that constructor
   struct __disabled;
-  using __copy_source = ::std::conditional_t<::std::is_copy_constructible_v<T>, monitor, __disabled>;
-  using __move_source = ::std::conditional_t<::std::is_move_constructible_v<T>, monitor, __disabled>;
 
 public:
   _CCCL_HIDE_FROM_ABI monitor() = default;
@@ -87,32 +85,23 @@ public:
   {}
 
   //! Copies the payload of `other` with the mutex of `other` locked
-  _CCCL_HOST_API monitor(const __copy_source& other)
+  _CCCL_HOST_API monitor(const ::std::conditional_t<::std::is_copy_constructible_v<T>, monitor, __disabled>& other)
       : payload(other->*[](const T& p) {
         return p;
       })
   {}
 
-  //! Copies the payload of `other`. The two mutexes are locked one after the other, never together.
-  _CCCL_HOST_API monitor& operator=(const __copy_source& other)
-  {
-    T copy = other->*[](const T& p) {
-      return p;
-    };
-    swap(copy);
-    return *this;
-  }
-
   //! Moves the payload out of `other` with the mutex of `other` locked. The mutex itself stays where it is.
-  _CCCL_HOST_API monitor(__move_source&& other)
+  _CCCL_HOST_API monitor(::std::conditional_t<::std::is_move_constructible_v<T>, monitor, __disabled>&& other)
       : payload(other.release())
   {}
 
-  //! Moves the payload out of `other`. The two mutexes are locked one after the other, never together.
-  _CCCL_HOST_API monitor& operator=(__move_source&& other)
+  //! Copy and move assignment in one: `other` is built from the right-hand side by the copy or the move
+  //! constructor, which locks the source, and then its payload is swapped in with this mutex locked. The two
+  //! mutexes are never held together, and the old payload dies with `other`, outside any lock.
+  _CCCL_HOST_API monitor& operator=(monitor other)
   {
-    T moved = other.release();
-    swap(moved);
+    swap(other.payload);
     return *this;
   }
 
