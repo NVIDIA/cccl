@@ -11,9 +11,8 @@
 
 // <cuda/std/semaphore>
 
+#include <cuda/std/cstddef>
 #include <cuda/std/semaphore>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

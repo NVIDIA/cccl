@@ -45,3 +45,17 @@ benchmarks/ @nvidia/cccl-benchmark-codeowners
 README.md @nvidia/cccl-codeowners
 docs/ @nvidia/cccl-codeowners
 examples/ @nvidia/cccl-codeowners
+
+# Floating-point libraries (fpemu, fptool, fpmp): headers, tests, benchmarks, examples and docs
+# Keep this section last: the last matching pattern wins, so these entries take
+# precedence over the library, benchmark and docs owners above.
+**/fpemu @nvidia/cccl-math-codeowners
+**/fptool @nvidia/cccl-math-codeowners
+**/fpmp @nvidia/cccl-math-codeowners
+libcudacxx/include/cuda/__fp/ @nvidia/cccl-math-codeowners
+libcudacxx/test/libcudacxx/cuda/fp/ @nvidia/cccl-math-codeowners
+libcudacxx/benchmarks/fp/ @nvidia/cccl-math-codeowners
+libcudacxx/benchmarks/bench/fp/ @nvidia/cccl-math-codeowners
+docs/libcudacxx/extended_api/fp.rst @nvidia/cccl-math-codeowners
+docs/libcudacxx/extended_api/fp/ @nvidia/cccl-math-codeowners
+examples/cudax/fp/ @nvidia/cccl-math-codeowners

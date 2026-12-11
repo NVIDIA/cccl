@@ -18,7 +18,12 @@
 
 #include <cuda/memory_resource>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include "types.h"
 

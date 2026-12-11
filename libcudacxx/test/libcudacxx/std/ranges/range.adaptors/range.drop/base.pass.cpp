@@ -11,6 +11,7 @@
 // constexpr V base() const& requires copy_constructible<V> { return base_; }
 // constexpr V base() && { return cuda::std::move(base_); }
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "test_macros.h"

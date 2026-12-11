@@ -43,6 +43,7 @@
 //                const reverse_iterator<Iterator2>& y);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 
 #include "test_macros.h"

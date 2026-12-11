@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include <test_resources.h>
+#include <testing.cuh>
 
 #include "helper.h"
 

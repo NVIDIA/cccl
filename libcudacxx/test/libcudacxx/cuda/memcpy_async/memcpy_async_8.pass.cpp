@@ -13,6 +13,8 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/std/cstdint>
+
 #include "memcpy_async.h"
 
 int main(int argc, char** argv)

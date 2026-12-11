@@ -8,7 +8,6 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
