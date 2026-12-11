@@ -18,9 +18,8 @@
 #include <thrust/tabulate.h>
 
 #if _CCCL_HAS_NVFP16()
-#  include <cuda_fp16.h>
-
 #  include <cuda/std/__cmath/fma.h>
+#  include <cuda/std/__floating_point/nvfp16.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #endif // _CCCL_HAS_NVFP16()
 
@@ -51,8 +50,9 @@ struct compute_sequence_value
     {
       // Converting the index to half would overflow at 65520, even for a zero step.
       // Round the float FMA result to half; the float rounding can affect ties.
-      const float value = ::cuda::std::fma(::__half2float(step), static_cast<float>(i), ::__half2float(init));
-      return ::__float2half_rn(value);
+      const float value = ::cuda::std::fma(
+        ::cuda::std::__nvfp16_to_float(step), static_cast<float>(i), ::cuda::std::__nvfp16_to_float(init));
+      return ::cuda::std::__nvfp16_from_float<T>(value);
     }
 #endif // _CCCL_HAS_NVFP16()
     else
