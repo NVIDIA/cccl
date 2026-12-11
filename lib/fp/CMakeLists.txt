@@ -238,6 +238,19 @@ function(cccl_fp_add_custom_objects name)
   endif()
 endfunction()
 
+# Sets CCCL_FP_HAS_LIBQUADMATH to whether the toolchain can link libquadmath.
+# The check links a program, also where a toolchain file makes checks build a
+# static library: that one would pass without the library. The toolchain is
+# asked at every configuration, not once per build tree: the answer follows the
+# compiler flags.
+function(_cccl_fp_check_libquadmath)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_LIBRARIES quadmath)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
+  unset(CCCL_FP_HAS_LIBQUADMATH CACHE)
+  check_cxx_source_compiles("int main() { return 0; }" CCCL_FP_HAS_LIBQUADMATH)
+endfunction()
+
 cccl_fp_get_components(_cccl_fp_components)
 
 if (CCCL_FP_ENABLE_HOST)
@@ -247,16 +260,8 @@ if (CCCL_FP_ENABLE_HOST)
   # names it. Whether the objects use it is not known here: the include paths
   # of a target are complete only when the whole project is configured. So the
   # shared library is linked with libquadmath wherever the toolchain has one,
-  # and --as-needed keeps the name out of a library that does not use it. The
-  # toolchain is asked at every configuration, not once per build tree: the
-  # answer follows the compiler flags.
-  include(CheckCXXSourceCompiles)
-  include(CMakePushCheckState)
-  unset(CCCL_FP_HAS_LIBQUADMATH CACHE)
-  cmake_push_check_state()
-  set(CMAKE_REQUIRED_LIBRARIES quadmath)
-  check_cxx_source_compiles("int main() { return 0; }" CCCL_FP_HAS_LIBQUADMATH)
-  cmake_pop_check_state()
+  # and --as-needed keeps the name out of a library that does not use it.
+  _cccl_fp_check_libquadmath()
 
   foreach (component IN LISTS _cccl_fp_components)
     # One compilation serves the archive and the shared library. The entry
