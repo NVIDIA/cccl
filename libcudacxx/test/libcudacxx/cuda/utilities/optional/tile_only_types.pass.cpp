@@ -24,7 +24,6 @@
 template <class T>
 __tile__ void test()
 {
-#if _CCCL_TILE_COMPILATION()
   using optional = cuda::std::optional<T>;
   { // default construction
     optional default_constructed{};
@@ -136,15 +135,12 @@ __tile__ void test()
     assert(*lhs == 42);
     assert(*rhs == 1337);
   }
-#endif // _CCCL_TILE_COMPILATION()
 }
 
 __tile__ void test()
 {
-#if _CCCL_TILE_COMPILATION()
   test<tile_only_type>();
   test<tile_only_type&>();
-#endif // _CCCL_TILE_COMPILATION()
 }
 
 __tile_global__ void test_kernel()

@@ -91,7 +91,8 @@ TEST_FUNC void fp_test()
   assert((fptest_close_pct(cuda::std::midpoint(maxV * T(0.75), maxV * T(-0.5)), maxV * T(0.125), pct)));
   assert((fptest_close_pct(cuda::std::midpoint(maxV * T(-0.75), maxV * T(0.5)), maxV * T(-0.125), pct)));
 
-#if !TEST_CUDA_COMPILER(NVRTC) // missing nextafter
+// NVRTC misses nextafter, and tile code traps on it (nvbug6077402)
+#if !TEST_CUDA_COMPILER(NVRTC) && !defined(CCCL_FORCE_TILE_TESTS)
   //  Check two values "close to each other"
   T d1 = T(3.14);
   T d0 = cuda::std::nextafter(d1, T(2));
@@ -118,7 +119,7 @@ TEST_FUNC void fp_test()
   assert(res == d1 || res == d2);
   assert(d1 <= res);
   assert(res <= d2);
-#endif // !TEST_CUDA_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC) && !CCCL_FORCE_TILE_TESTS
 }
 
 int main(int, char**)

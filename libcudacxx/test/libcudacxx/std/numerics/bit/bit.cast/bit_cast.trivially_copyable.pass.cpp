@@ -86,6 +86,12 @@ TEST_FUNC bool tests()
     test_roundtrip_through_buffer(i);
   }
 
+  return true;
+}
+
+// CUDA extended types such as __half2 have host/device constructors, so this part is not tile code.
+TEST_HOST_DEVICE_FUNC bool test_cuda_extended_types()
+{
 #if _LIBCUDACXX_HAS_NVFP16()
   // cuda::std::complex<__half>
   for (const cuda::std::complex<__half>& i :
@@ -213,5 +219,6 @@ TEST_FUNC bool tests()
 int main(int, char**)
 {
   tests();
+  test_cuda_extended_types();
   return 0;
 }
