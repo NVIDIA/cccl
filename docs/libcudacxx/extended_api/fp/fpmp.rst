@@ -303,10 +303,13 @@ cases depend on the accuracy level of the type:
   from the cast's.
 
 Code that needs the exact corners in a ``fp32mp2`` or ``fp32mp2_low`` value can convert through
-``fp32mp2_high`` (``fp32mp2{fp32mp2_high{x}}``, ``double{fp32mp2_high{v}}``: a :ref:`change of
-accuracy level <libcudacxx-extended-api-fp-fpmp-level-change>` copies the pair, or renormalizes it
-exactly on the way out of ``low``), or define the two macros as 0 to select the FP64 cast-based
-conversions everywhere.
+``fp32mp2_high``. Converting from a ``double`` is ``fp32mp2{fp32mp2_high{x}}``, where the
+:ref:`change of accuracy level <libcudacxx-extended-api-fp-fpmp-level-change>` copies the pair.
+Converting to a ``double`` is ``double{fp32mp2_high{v.hi(), v.lo()}}``, which retags the limbs
+without arithmetic. The limbs are written out because a level change out of ``low`` renormalizes
+with a ``float`` sum, and that turns an infinite head, or a pair right below the float overflow
+threshold such as ``{FLT_MAX, 2^103}``, into a pair that converts to NaN. The alternative is to
+define the two macros as 0, which selects the FP64 cast-based conversions everywhere.
 
 Taken together that is the C++23 rule for extended floating-point types (P1467R9) — implicit
 where the conversion is value-preserving, written out where it is not — arrived at here from the

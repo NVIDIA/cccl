@@ -28,6 +28,9 @@
 //    -0 gives {-0, +0}, and a tail that is a float denormal can be one 2^-149
 //    off. The doubles from 8 below the float overflow threshold up to 2^128,
 //    where these levels give a tail that is not finite, are left out here.
+//    The exact corners are reachable from these levels through fp32mp2_high:
+//    a level change out of it copies the pair, and fp32mp2_high built from
+//    the limbs of a pair converts it exactly.
 //
 //===----------------------------------------------------------------------===//
 
@@ -359,6 +362,36 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
   }
 }
 
+// The routes through fp32mp2_high that the docs give for a value of the
+// default or the low level. double -> pair: the level change out of high
+// copies the pair. pair -> double: fp32mp2_high built from the limbs, which
+// involves no arithmetic. (A level change out of low renormalizes with a float
+// sum, which is not finite for an infinite head or right below the float
+// overflow threshold, so it is not the route there.)
+template <typename MP2>
+TEST_HOST_DEVICE_FUNC void test_routes_through_high()
+{
+  constexpr float flt_max = (::cuda::std::numeric_limits<float>::max)();
+  constexpr float inf     = ::cuda::std::numeric_limits<float>::infinity();
+  const double dbl_inf    = static_cast<double>(inf);
+  const double just_below = 3.40282356779733624e+38; // the double right below the threshold
+
+  const MP2 top{cuda::fp32mp2_high{just_below}};
+  assert(top.hi() == flt_max && top.lo() == 0x1p103f);
+  assert(static_cast<double>(cuda::fp32mp2_high{top.hi(), top.lo()}) == static_cast<double>(flt_max) + 0x1p103);
+
+  const MP2 over{cuda::fp32mp2_high{0x1.ffffffp+127}}; // the threshold
+  assert(over.hi() == inf && over.lo() == 0.0f);
+  assert(static_cast<double>(cuda::fp32mp2_high{over.hi(), over.lo()}) == dbl_inf);
+
+  const MP2 minus_inf{cuda::fp32mp2_high{-dbl_inf}};
+  assert(minus_inf.hi() == -inf && minus_inf.lo() == 0.0f);
+  assert(static_cast<double>(cuda::fp32mp2_high{minus_inf.hi(), minus_inf.lo()}) == -dbl_inf);
+
+  const MP2 below_one(1.0f, -0x1p-53f);
+  assert(same_bits(static_cast<double>(cuda::fp32mp2_high{below_one.hi(), below_one.lo()}), 1.0 - 0x1p-53));
+}
+
 template <typename MP2, bool Exact>
 TEST_HOST_DEVICE_FUNC void test_level()
 {
@@ -373,6 +406,8 @@ TEST_HOST_DEVICE_FUNC void test()
   test_level<cuda::fp32mp2_high, true>();
   test_level<cuda::fp32mp2, false>();
   test_level<cuda::fp32mp2_low, false>();
+  test_routes_through_high<cuda::fp32mp2>();
+  test_routes_through_high<cuda::fp32mp2_low>();
 }
 
 int main(int, char**)
