@@ -46,7 +46,7 @@ __device__ void test_take(Config config, const NonExhaustive&... non_exhaustive)
     {
       static_assert(cuda::std::is_constructible_v<Mapping, cuda::std::constant_wrapper<N>>);
 
-      coop::take mapping{cuda::std::cw<N>}; // NOLINT(misc-const-correctness)
+      [[maybe_unused]] coop::take mapping{cuda::std::cw<N>}; // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(mapping), Mapping>);
     }
 
@@ -100,7 +100,7 @@ __device__ void test_take(Config config, const NonExhaustive&... non_exhaustive)
     {
       static_assert(cuda::std::is_constructible_v<Mapping, cuda::std::uint32_t>);
 
-      coop::take mapping{n}; // NOLINT(misc-const-correctness)
+      [[maybe_unused]] coop::take mapping{n}; // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(mapping), Mapping>);
     }
 
