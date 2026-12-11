@@ -23,6 +23,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
@@ -116,7 +119,7 @@ TEST_HOST_DEVICE_FUNC void check_pi(double one, int iters, double tol)
   assert(::cuda::std::fabs((got - kPi) / kPi) <= tol);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   // Every input below is derived from this seed, and a literal seed would make
   // the whole computation a constant expression: the host compiler would then be
