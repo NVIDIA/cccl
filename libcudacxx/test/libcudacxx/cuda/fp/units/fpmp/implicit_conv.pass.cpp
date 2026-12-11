@@ -27,6 +27,8 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 using ffloat  = cuda::fp32mp2;

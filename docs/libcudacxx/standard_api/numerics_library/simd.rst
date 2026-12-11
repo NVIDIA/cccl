@@ -108,6 +108,11 @@ The table lists representative PTX instructions for functions in ``<cuda/simd>``
      - ``add.sat.u8x4``
      - ``SM107f`` or ``SM120f``
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
+     - Signed or unsigned 8-bit integers
+     - Use packed intrinsics for vectors with two or more byte elements.
+     -
+     - ``SM90`` or later.
+   * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
      - Unsigned 16-bit integers
      - Compute ``a + min(b, 65535 - a)`` in each lane
      -

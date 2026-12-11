@@ -17,6 +17,11 @@
 #  include <random>
 #endif // _CCCL_HOSTED()
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()

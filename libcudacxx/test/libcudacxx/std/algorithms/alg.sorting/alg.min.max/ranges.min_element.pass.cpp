@@ -23,6 +23,8 @@
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

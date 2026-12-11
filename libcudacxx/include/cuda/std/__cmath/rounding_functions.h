@@ -208,7 +208,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hceil(__x);),
+    (return hceil(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::ceil(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -305,7 +305,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hfloor(__x);),
+    (return hfloor(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::floor(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -988,7 +988,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hrint(__x);),
+    (return hrint(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::rint(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -1179,7 +1179,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return htrunc(__x);),
+    (return htrunc(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::trunc(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()

@@ -51,8 +51,11 @@
 // A specialization of mdspan is a trivially copyable type if its accessor_type, mapping_type, and data_handle_type are
 // trivially copyable types.
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

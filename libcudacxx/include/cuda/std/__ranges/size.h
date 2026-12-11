@@ -65,7 +65,7 @@ concept __member_size = __size_enabled<_Tp> && __workaround_52970<_Tp> && requir
 template <class _Tp>
 concept __unqualified_size =
   __size_enabled<_Tp> && !__member_size<_Tp> && __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) {
-    { _LIBCUDACXX_AUTO_CAST(size(__t)) } -> __integer_like;
+    { _LIBCUDACXX_AUTO_CAST(size(__t)) } -> __integer_like; // NOLINT(cccl-avoid-adl)
   };
 
 template <class _Tp>
@@ -86,7 +86,7 @@ _CCCL_CONCEPT __unqualified_size = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__size_enabled<_Tp>),
   requires(!__member_size<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
-  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(size(__t)));
+  _Satisfies(__integer_like) _LIBCUDACXX_AUTO_CAST(size(__t))); // NOLINT(cccl-avoid-adl)
 
 template <class _Tp>
 _CCCL_CONCEPT __difference = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
@@ -129,9 +129,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_size<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(size(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(size(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(size(__t));
+    return _LIBCUDACXX_AUTO_CAST(size(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   // [range.prim.size]: the `to-unsigned-like` case.

@@ -20,9 +20,12 @@
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include <ios>
 #include <sstream>
 #include <streambuf>
+#include <string>
 
 #include "literal.h"
 

@@ -20,6 +20,8 @@
 #  include <cuda_fp4.h>
 #endif // _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <int Value>
