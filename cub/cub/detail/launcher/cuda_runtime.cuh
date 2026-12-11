@@ -73,7 +73,7 @@ struct TripleChevronFactory
     template <class K, class... Args>
     [[nodiscard]] CUB_RUNTIME_FUNCTION ::cudaError_t doit(K kernel, Args const&... args) const
     {
-      if (const auto error = CubDebug(check_streams_device_is_current(inner.stream)))
+      if (const auto error = CubDebug(_CUB::detail::check_streams_device_is_current(inner.stream)))
       {
         return error;
       }

@@ -39,7 +39,8 @@ struct CudaDriverLauncher
   _CCCL_HIDE_FROM_ABI ::cudaError_t doit(::CUkernel kernel, Args const&... args) const
   {
     // CUstream and cudaStream_t are the same pointer type.
-    if (const auto error = CubDebug(check_streams_device_is_current(reinterpret_cast<::cudaStream_t>(stream))))
+    if (const auto error =
+          CubDebug(_CUB::detail::check_streams_device_is_current(reinterpret_cast<::cudaStream_t>(stream))))
     {
       return error;
     }
