@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/warp/warp_reduce.cuh>
+#include <cub/warp/warp_reduce.cuh> // IWYU pragma: keep
 #include <cub/warp/warp_reduce_batched.cuh>
 
 #include <cuda/cmath>
@@ -17,12 +17,12 @@
 #include <cstddef>
 #include <numeric>
 
-#include <test_util.h>
+#include <test_util.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/check_results.cuh>
-#include <c2h/custom_type.h>
+#include <c2h/custom_type.h> // IWYU pragma: keep
 #include <c2h/generator_common.h>
 #include <c2h/operator.cuh>
 

@@ -18,7 +18,7 @@ _CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 #include <cuda/iterator>
 #include <cuda/std/type_traits>
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>

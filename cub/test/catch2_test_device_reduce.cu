@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: BSD-3
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/detail/it_traits.cuh>
-#include <cub/detail/key_value_pair.cuh>
+#include <cub/detail/it_traits.cuh> // IWYU pragma: keep
+#include <cub/detail/key_value_pair.cuh> // IWYU pragma: keep
 #include <cub/device/device_reduce.cuh>
-#include <cub/device/dispatch/kernels/kernel_reduce.cuh>
+#include <cub/device/dispatch/kernels/kernel_reduce.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
-#include <thrust/sequence.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
 
 #include <cuda/cmath>
 #include <cuda/std/algorithm>
@@ -19,17 +19,17 @@
 #include <cuda/std/limits>
 #include <cuda/std/utility>
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_numeric_helpers.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Sum, device_sum);

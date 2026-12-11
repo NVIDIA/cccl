@@ -24,7 +24,7 @@
 #include <type_traits>
 
 #include "catch2_test_device_reduce.cuh"
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
 #include "thread_reduce/catch2_test_thread_reduce_helper.cuh"

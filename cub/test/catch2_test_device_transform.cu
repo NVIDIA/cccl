@@ -5,21 +5,22 @@
 
 #include <thrust/detail/config.h>
 
-#include <cub/device/device_for.cuh>
+#include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/thread/thread_store.cuh>
 
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/functional.h>
 #include <thrust/iterator/transform_output_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/reduce.h>
+#include <thrust/reduce.h> // IWYU pragma: keep
 #include <thrust/sequence.h>
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
-#include <thrust/system/cuda/execution_policy.h>
+#include <thrust/system/cuda/detail/core/triple_chevron_launch.h> // IWYU pragma: keep
+#include <thrust/system/cuda/execution_policy.h> // IWYU pragma: keep
 #include <thrust/zip_function.h>
 
 #include <cuda/__memory/aligned_ptr.h>
@@ -50,7 +51,7 @@
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/test_util_vec.h>
+#include <c2h/test_util_vec.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2

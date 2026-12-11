@@ -3,13 +3,17 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/single_pass_scan_operators.cuh> // IWYU pragma: keep
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/delay_constructor.cuh> // IWYU pragma: keep
 #include <cub/detail/detect_cuda_runtime.cuh>
-#include <cub/detail/input_value.cuh>
+#include <cub/detail/input_value.cuh> // IWYU pragma: keep
+#include <cub/detail/null_type.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
 #include <cub/device/device_select.cuh>
-#include <cub/device/dispatch/dispatch_scan.cuh>
-#include <cub/device/dispatch/kernels/kernel_scan.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/dispatch_scan.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/kernels/kernel_scan.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 
@@ -19,8 +23,8 @@
 
 #include <cuda/argument>
 #include <cuda/devices>
-#include <cuda/execution.determinism.h>
-#include <cuda/execution.require.h>
+#include <cuda/execution.determinism.h> // IWYU pragma: keep
+#include <cuda/execution.require.h> // IWYU pragma: keep
 #include <cuda/execution.tune.h>
 #include <cuda/execution>
 #include <cuda/iterator>
@@ -29,7 +33,7 @@
 #include <cuda/std/functional>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
 #include <cstdint>

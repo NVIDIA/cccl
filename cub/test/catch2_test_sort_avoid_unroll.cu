@@ -9,7 +9,6 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/tuning/tuning_merge.cuh>
 #include <cub/device/dispatch/tuning/tuning_merge_sort.cuh>
-#include <cub/thread/thread_sort.cuh>
 #include <cub/warp/warp_merge_sort.cuh>
 
 #include <cuda/std/type_traits>

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/util_device.cuh>
+
 #include <cstddef>
 #include <memory>
 #include <string>

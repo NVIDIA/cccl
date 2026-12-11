@@ -9,25 +9,25 @@
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/memory.h>
 
-#include <cuda/buffer>
+#include <cuda/buffer> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstddef>
 #include <cuda/std/functional>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 #include <functional>
 #include <numeric>
 
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/device_and_stream.h>
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceAdjacentDifference::SubtractLeft, adjacent_difference_subtract_left);

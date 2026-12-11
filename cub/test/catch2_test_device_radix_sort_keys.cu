@@ -7,10 +7,10 @@
 #include <cub/util_type.cuh>
 
 #include <thrust/memory.h>
-#include <thrust/scatter.h>
+#include <thrust/scatter.h> // IWYU pragma: keep
 #include <thrust/transform.h>
 
-#include <cuda/iterator>
+#include <cuda/iterator> // IWYU pragma: keep
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
@@ -26,7 +26,7 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2

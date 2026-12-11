@@ -4,7 +4,7 @@
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/__cccl_config>

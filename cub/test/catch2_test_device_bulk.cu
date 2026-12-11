@@ -10,7 +10,7 @@
 #include <thrust/memory.h>
 
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 

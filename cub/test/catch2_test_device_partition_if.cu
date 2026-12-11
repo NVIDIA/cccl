@@ -6,9 +6,9 @@
 #include <cub/device/device_partition.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/distance.h>
+#include <thrust/distance.h> // IWYU pragma: keep
 #include <thrust/memory.h>
-#include <thrust/partition.h>
+#include <thrust/partition.h> // IWYU pragma: keep
 #include <thrust/reverse.h>
 
 #include <cuda/cmath>
@@ -18,11 +18,11 @@
 #include <cuda/std/iterator>
 
 #include <algorithm>
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
 #include "catch2_large_problem_helper.cuh"
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
