@@ -13,6 +13,7 @@
 
 #include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__type_traits/is_comparable.h>
+#include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/memory>
 #include <cuda/std/type_traits>
@@ -20,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <memory>
 
@@ -287,6 +289,11 @@ TEST_CASE("TestPointerTraitsPointerTo", "[device_ptr]")
   const thrust::device_ptr<const int> pc = cuda::std::pointer_traits<thrust::device_ptr<const int>>::pointer_to(x);
   REQUIRE(pc.get() == &x);
 
+  // and so does an object that converts to `element_type&`
+  const cuda::std::reference_wrapper<int> ref{x};
+  const thrust::device_ptr<int> pr = cuda::std::pointer_traits<thrust::device_ptr<int>>::pointer_to(ref);
+  REQUIRE(pr.get() == &x);
+
   const thrust::device_ptr<void> pv = cuda::std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
   REQUIRE(pv.get() == static_cast<void*>(&x));
 
@@ -313,6 +320,10 @@ TEST_CASE("TestHostPointerTraits", "[device_ptr]")
 
   const thrust::device_ptr<const int> pc = std::pointer_traits<thrust::device_ptr<const int>>::pointer_to(x);
   REQUIRE(pc.get() == &x);
+
+  const std::reference_wrapper<int> ref{x};
+  const thrust::device_ptr<int> pr = host_traits::pointer_to(ref);
+  REQUIRE(pr.get() == &x);
 
   // the primary template of std::pointer_traits has no pointer_to for void
   const thrust::device_ptr<void> pv = std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
