@@ -51,12 +51,13 @@ template <class _Tp>
                 "Only floating-point types are supported");
   if constexpr (is_floating_point_v<_Tp>)
   {
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      return ::isfinite(__x);
+      _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+      {
+        return ::isfinite(__x);
+      }
     }
-#endif // !_CCCL_TILE_COMPILATION()
   }
   return !::cuda::std::isnan(__x) && !::cuda::std::isinf(__x);
 }
@@ -66,12 +67,13 @@ template <class _Tp>
 #ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
 #else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isfinite(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isfinite(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
 #  if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<float>) != __fp_exp_mask_of_v<float>;
 #  else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
@@ -83,15 +85,16 @@ template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isfinite_storage(double __x) noexcept
 {
   auto __storage = ::cuda::std::__fp_get_storage(__x);
-#if !_CCCL_TILE_COMPILATION() // asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    // See __isinf_storage
-    NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
-                   asm("mov.b64 %0, %0;" : "+l"(__storage));
-                 }();))
+    _CCCL_CUDA_TARGET_IF(SIMT) // asm statement is unsupported in tile code
+    {
+      // See __isinf_storage
+      NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
+                     asm("mov.b64 %0, %0;" : "+l"(__storage));
+                   }();))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return (__storage & __fp_exp_mask_of_v<double>) != __fp_exp_mask_of_v<double>;
 }
 
@@ -105,12 +108,13 @@ template <class _Tp>
 #ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
 #else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isfinite(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isfinite(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
 #  if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<double>) != __fp_exp_mask_of_v<double>;
 #  else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv

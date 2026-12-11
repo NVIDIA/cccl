@@ -152,19 +152,20 @@ template <class _Tp>
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr int __bit_ffs(const _Tp __value) noexcept
 {
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      ({
-                        if constexpr (sizeof(_Tp) <= sizeof(::cuda::std::uint64_t))
-                        {
-                          return ::cuda::__bit_ffs_impl_host(__value);
-                        }
-                      }),
-                      ({ return ::cuda::__bit_ffs_impl_device(__value); }))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
+    {
+      NV_IF_ELSE_TARGET(NV_IS_HOST,
+                        ({
+                          if constexpr (sizeof(_Tp) <= sizeof(::cuda::std::uint64_t))
+                          {
+                            return ::cuda::__bit_ffs_impl_host(__value);
+                          }
+                        }),
+                        ({ return ::cuda::__bit_ffs_impl_device(__value); }))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::__bit_ffs_impl_generic(__value);
 }
 
