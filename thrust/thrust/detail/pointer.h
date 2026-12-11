@@ -26,8 +26,8 @@
 #include <thrust/iterator/iterator_traversal_tags.h>
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__host_stdlib/iosfwd>
-#include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/__iterator/iterator_traits.h> // IWYU pragma: keep
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/pointer_traits.h>
@@ -433,20 +433,13 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
 
 _CCCL_END_NAMESPACE_CUDA_STD
 
-#if _CCCL_HOSTED()
-
+#if _CCCL_HAS_HOST_STD_LIB()
 _CCCL_BEGIN_NAMESPACE_STD
 
-// Specialize std::pointer_traits for thrust::pointer by inheriting from the
-// cuda::std::pointer_traits specialization above, so that rebind also rebinds
-// the reference type; the primary template only replaces the first template
-// argument and would keep the original Reference, dropping cv-qualifiers
-// added by the rebind.
 template <typename Element, typename Tag, typename Reference, typename Derived>
 struct pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
     : ::cuda::std::pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
 {};
 
 _CCCL_END_NAMESPACE_STD
-
-#endif // _CCCL_HOSTED()
+#endif // _CCCL_HAS_HOST_STD_LIB()

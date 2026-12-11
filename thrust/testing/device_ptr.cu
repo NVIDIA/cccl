@@ -309,6 +309,11 @@ TEST_CASE("TestHostPointerTraits", "[device_ptr]")
   // the primary template of std::pointer_traits has no pointer_to for void
   const thrust::device_ptr<void> pv = std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
   REQUIRE(pv.get() == static_cast<void*>(&x));
+
+  using tagged_ptr    = thrust::pointer<int, thrust::device_system_tag>;
+  const tagged_ptr tp = std::pointer_traits<tagged_ptr>::pointer_to(x);
+  REQUIRE(tp.get() == &x);
+  REQUIRE(std::pointer_traits<tagged_ptr>::to_address(tp) == &x);
 }
 
 // Verify that cuda::std::pointer_traits<device_ptr<T>>::rebind produces the
