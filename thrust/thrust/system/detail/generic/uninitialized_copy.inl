@@ -24,6 +24,7 @@
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -51,7 +52,7 @@ template <typename InputType, typename OutputType>
 struct uninitialized_copy_functor
 {
   template <typename Tuple>
-  _CCCL_HOST_DEVICE_API void operator()(Tuple t) const
+  _CCCL_HOST_DEVICE_API void operator()(Tuple t)
   {
     const InputType& in = ::cuda::std::get<0>(t);
     OutputType& out     = ::cuda::std::get<1>(t);
@@ -59,8 +60,14 @@ struct uninitialized_copy_functor
   } // end operator()()
 }; // end uninitialized_copy_functor
 
+// a single pass input range cannot be measured first and traversed again, so the output is constructed in a plain loop
+// while traversing the input once, which also keeps the input iterator out of zip_iterator, since its operators (like
+// those of std::istream_iterator) may only be host functions
+template <typename InputIterator>
+inline constexpr bool is_single_pass_v =
+  !::cuda::std::is_convertible_v<thrust::iterator_traversal_t<InputIterator>, thrust::forward_traversal_tag>;
+
 // non-trivial copy constructor path
-// a single pass input iterator (like std::istream_iterator) may only have host operators
 _CCCL_EXEC_CHECK_DISABLE
 template <typename ExecutionPolicy, typename InputIterator, typename ForwardIterator>
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
@@ -74,21 +81,20 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   using InputType  = thrust::detail::it_value_t<InputIterator>;
   using OutputType = thrust::detail::it_value_t<ForwardIterator>;
 
-  const detail::uninitialized_copy_functor<InputType, OutputType> f;
-
-  if constexpr (!::cuda::std::is_convertible_v<thrust::iterator_traversal_t<InputIterator>,
-                                               thrust::forward_traversal_tag>)
+  if constexpr (is_single_pass_v<InputIterator>)
   {
-    // a single pass input range cannot be measured first and traversed again, so construct while traversing it once
     for (; first != last; ++first, (void) ++result)
     {
       // unwrap proxy references, like thrust::for_each does for the forward path
-      f(thrust::raw_reference_cast(*thrust::make_zip_iterator(first, result)));
+      const InputType& in = thrust::raw_reference_cast(*first);
+      ::new (static_cast<void*>(::cuda::std::addressof(thrust::raw_reference_cast(*result)))) OutputType(in);
     }
     return result;
   }
   else
   {
+    const detail::uninitialized_copy_functor<InputType, OutputType> f;
+
     // zip up the iterators
     using IteratorTuple = ::cuda::std::tuple<InputIterator, ForwardIterator>;
     using ZipIterator   = thrust::zip_iterator<IteratorTuple>;
@@ -121,6 +127,7 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
 } // end uninitialized_copy()
 
 // non-trivial copy constructor path
+_CCCL_EXEC_CHECK_DISABLE
 template <typename ExecutionPolicy, typename InputIterator, typename Size, typename ForwardIterator>
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy_n(
   thrust::execution_policy<ExecutionPolicy>& exec,
@@ -129,23 +136,36 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy_n(
   ForwardIterator result,
   ::cuda::std::false_type) // ::cuda::std::is_trivially_copy_constructible
 {
-  // zip up the iterators
-  using IteratorTuple = ::cuda::std::tuple<InputIterator, ForwardIterator>;
-  using ZipIterator   = thrust::zip_iterator<IteratorTuple>;
-
-  const ZipIterator zipped_first = thrust::make_zip_iterator(first, result);
-
   // create a functor
   using InputType  = thrust::detail::it_value_t<InputIterator>;
   using OutputType = thrust::detail::it_value_t<ForwardIterator>;
 
-  const detail::uninitialized_copy_functor<InputType, OutputType> f;
+  if constexpr (is_single_pass_v<InputIterator>)
+  {
+    for (; n > 0; ++first, (void) ++result, --n)
+    {
+      // unwrap proxy references, like thrust::for_each_n does for the forward path
+      const InputType& in = thrust::raw_reference_cast(*first);
+      ::new (static_cast<void*>(::cuda::std::addressof(thrust::raw_reference_cast(*result)))) OutputType(in);
+    }
+    return result;
+  }
+  else
+  {
+    // zip up the iterators
+    using IteratorTuple = ::cuda::std::tuple<InputIterator, ForwardIterator>;
+    using ZipIterator   = thrust::zip_iterator<IteratorTuple>;
 
-  // do the for_each_n
-  const ZipIterator zipped_last = thrust::for_each_n(exec, zipped_first, n, f);
+    const ZipIterator zipped_first = thrust::make_zip_iterator(first, result);
 
-  // return the end of the output range
-  return ::cuda::std::get<1>(zipped_last.get_iterator_tuple());
+    const detail::uninitialized_copy_functor<InputType, OutputType> f;
+
+    // do the for_each_n
+    const ZipIterator zipped_last = thrust::for_each_n(exec, zipped_first, n, f);
+
+    // return the end of the output range
+    return ::cuda::std::get<1>(zipped_last.get_iterator_tuple());
+  }
 } // end uninitialized_copy_n()
 
 // trivial copy constructor path
@@ -161,6 +181,7 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy_n(
 } // end uninitialized_copy_n()
 } // namespace detail
 
+_CCCL_EXEC_CHECK_DISABLE
 template <typename ExecutionPolicy, typename InputIterator, typename ForwardIterator>
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
   thrust::execution_policy<ExecutionPolicy>& exec, InputIterator first, InputIterator last, ForwardIterator result)
@@ -171,6 +192,7 @@ _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy(
     exec, first, last, result, ResultTypeHasTrivialCopyConstructor());
 } // end uninitialized_copy()
 
+_CCCL_EXEC_CHECK_DISABLE
 template <typename ExecutionPolicy, typename InputIterator, typename Size, typename ForwardIterator>
 _CCCL_HOST_DEVICE_API ForwardIterator uninitialized_copy_n(
   thrust::execution_policy<ExecutionPolicy>& exec, InputIterator first, Size n, ForwardIterator result)
