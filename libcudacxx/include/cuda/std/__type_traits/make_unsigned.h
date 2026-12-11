@@ -40,9 +40,9 @@
        // && defined(_GLIBCXX_TYPE_TRAITS))
 
 // nvrtc doesn't handle enums properly, see nvbug 5554624
-#if _CCCL_COMPILER(NVRTC, <, 13, 3)
+#if _CCCL_CUDA_COMPILER(NVRTC, <, 13, 3)
 #  undef _CCCL_BUILTIN_MAKE_UNSIGNED
-#endif // _CCCL_COMPILER(NVRTC, <, 13, 3)
+#endif // _CCCL_CUDA_COMPILER(NVRTC, <, 13, 3)
 
 #ifndef _CCCL_BUILTIN_MAKE_UNSIGNED
 #  include <cuda/std/__type_traits/type_list.h>

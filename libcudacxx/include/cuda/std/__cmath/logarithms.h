@@ -111,7 +111,7 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_API _Tp log(_Tp __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hlog(__x);), ({
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hlog(__x);), ({ // NOLINT(cccl-avoid-adl)
                       float __vf      = ::cuda::std::__nvfp16_to_float(__x);
                       __vf            = ::cuda::std::logf(__vf);
                       auto __ret_repr = ::cuda::std::__fp_get_storage(__float2half_rn(__fp_adl_arg<float, _Tp>{__vf}));
@@ -134,7 +134,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hlog(__x);),
+    (return hlog(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::logf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -218,7 +218,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 {
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_53,
-    (return hlog10(__x);),
+    (return hlog10(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::log10f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -230,7 +230,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hlog10(__x);),
+    (return hlog10(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::log10f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -264,18 +264,18 @@ template <class _Tp>
   // NOLINTEND(bugprone-branch-clone)
   if (__fp == FP_INFINITE)
   {
-    return numeric_limits<int>::max();
+    return (numeric_limits<int>::max)();
   }
 
   constexpr auto __fmt = __fp_format_of_v<_Tp>;
   const int __exp      = ::cuda::std::__fp_get_exp(__x);
   if (__exp > __fp_exp_max_v<__fmt>)
   {
-    return numeric_limits<int>::max();
+    return (numeric_limits<int>::max)();
   }
   if (__exp < __fp_exp_min_v<__fmt>)
   {
-    return numeric_limits<int>::min();
+    return (numeric_limits<int>::min)();
   }
   return __exp;
 }
@@ -456,7 +456,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 {
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_53,
-    (return hlog2(__x);),
+    (return hlog2(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::log2f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -468,7 +468,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hlog2(__x);),
+    (return hlog2(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::log2f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()

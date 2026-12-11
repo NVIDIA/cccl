@@ -5,6 +5,13 @@
 # - Interface target providing compiler-specific options needed to build
 #   CCCL's tests, examples, etc. for the current CMAKE_CUDA_STANDARD.
 #   This includes warning flags and the like.
+#
+# cccl.compiler_interface.libcxx
+# - Only defined if CCCL_USE_LIBCXX is enabled. Interface target that selects
+#   libc++ as the standard library. It is part of cccl.compiler_interface.
+#   Dependencies that are compiled as part of the build link it directly:
+#   they need the same standard library as CCCL's targets, but not the
+#   warning flags.
 
 # sccache cannot handle the -Fd option generating pdb files
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
@@ -100,6 +107,7 @@ function(cccl_build_compiler_targets)
   set(cuda_compile_options)
   set(cxx_compile_options)
   set(cxx_compile_definitions)
+  set(cxx_extension_options)
 
   list(APPEND cuda_compile_options "-Xcudafe=--display_error_number")
   list(APPEND cuda_compile_options "-Wno-deprecated-gpu-targets")
@@ -107,6 +115,9 @@ function(cccl_build_compiler_targets)
   # constexpr, e.g. the operators of `cuda::std::complex<__half>`. Users do not see these warnings, because the headers
   # are system headers, which _CCCL_NO_SYSTEM_HEADER below disables.
   list(APPEND cuda_compile_options "--diag-suppress=3060,3206")
+  # libcu++ uses `static operator()` and `if consteval` before C++23 when the compiler supports them. Users do not see
+  # these warnings either, because the headers are system headers.
+  list(APPEND cuda_compile_options "--diag-suppress=342,3215")
   if (CCCL_ENABLE_WERROR)
     list(APPEND cuda_compile_options "-Xcudafe=--promote_warnings")
   endif()
@@ -129,11 +140,6 @@ function(cccl_build_compiler_targets)
   if (NOT CCCL_ENABLE_RTTI)
     list(APPEND cxx_compile_definitions "CCCL_DISABLE_RTTI")
   endif()
-
-  #  if (CCCL_USE_LIBCXX)
-  #    list(APPEND cxx_compile_options "-stdlib=libc++")
-  #    list(APPEND cxx_compile_definitions "_ALLOW_UNSUPPORTED_LIBCPP=1")
-  #  endif()
 
   if ("MSVC" STREQUAL "${CMAKE_CXX_COMPILER_ID}")
     list(APPEND cuda_compile_options "--use-local-env")
@@ -260,6 +266,23 @@ function(cccl_build_compiler_targets)
       "--diag_suppress=if_consteval_in_nonconstexpr_function"
       cxx_compile_options
     )
+    append_option_if_available(
+      "--diag_suppress=static_member_operator_not_allowed"
+      cxx_compile_options
+    )
+    append_option_if_available(
+      "--diag_suppress=if_consteval_nonstandard"
+      cxx_compile_options
+    )
+
+    # libcu++ uses features of later C++ standards when the compiler supports them as extensions. Users do not see
+    # these warnings, because the headers are system headers. Clang before 17 spells -Wc++23-extensions as
+    # -Wc++2b-extensions.
+    append_option_if_available("-Wno-c++20-extensions" cxx_extension_options)
+    append_option_if_available("-Wno-c++23-extensions" cxx_extension_options)
+    append_option_if_available("-Wno-c++2b-extensions" cxx_extension_options)
+    append_option_if_available("-Wno-c++26-extensions" cxx_extension_options)
+    list(APPEND cxx_compile_options ${cxx_extension_options})
   endif()
 
   if ("GNU" STREQUAL "${CMAKE_CXX_COMPILER_ID}")
@@ -284,4 +307,37 @@ function(cccl_build_compiler_targets)
       $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-Xclang=-fcuda-allow-variadic-functions>
       $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-Wno-unknown-cuda-version>
   )
+  foreach (cxx_option IN LISTS cxx_extension_options)
+    target_compile_options(
+      cccl.compiler_interface
+      INTERFACE $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:${cxx_option}>
+    )
+  endforeach()
+
+  if (CCCL_USE_LIBCXX)
+    add_library(cccl.compiler_interface.libcxx INTERFACE)
+    # The CUDA Toolkit headers reject libc++ on x86 unless `_ALLOW_UNSUPPORTED_LIBCPP` is defined.
+    target_compile_definitions(
+      cccl.compiler_interface.libcxx
+      INTERFACE _ALLOW_UNSUPPORTED_LIBCPP=1
+    )
+    target_compile_options(
+      cccl.compiler_interface.libcxx
+      INTERFACE
+        $<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-stdlib=libc++>
+        $<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-Wno-unused-command-line-argument>
+    )
+    # CMake links with the host compiler, also when nvcc is the CUDA compiler.
+    target_link_options(cccl.compiler_interface.libcxx INTERFACE -stdlib=libc++)
+    # The `libc++.so` in the library directory of clang is not the linker script that also links libc++abi, and CMake
+    # searches that directory before the system ones.
+    target_link_libraries(cccl.compiler_interface.libcxx INTERFACE c++abi)
+
+    target_link_libraries(
+      cccl.compiler_interface
+      INTERFACE cccl.compiler_interface.libcxx
+    )
+  endif()
 endfunction()

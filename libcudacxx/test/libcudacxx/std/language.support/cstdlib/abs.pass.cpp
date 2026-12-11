@@ -38,6 +38,13 @@ TEST_FUNC constexpr ILL abs_overload(ILL value)
   return cuda::std::llabs(value);
 }
 
+#if _CCCL_HAS_INT128()
+TEST_FUNC constexpr __int128_t abs_overload(__int128_t value)
+{
+  return cuda::std::abs(value);
+}
+#endif // _CCCL_HAS_INT128()
+
 template <class T>
 TEST_FUNC constexpr bool test_abs(T in, T ref, T zero_value)
 {
@@ -68,6 +75,9 @@ TEST_FUNC constexpr bool test(int zero_value)
   test_abs(zero_value);
   test_abs(static_cast<IL>(zero_value));
   test_abs(static_cast<ILL>(zero_value));
+#if _CCCL_HAS_INT128()
+  test_abs(static_cast<__int128_t>(zero_value));
+#endif // _CCCL_HAS_INT128()
   return true;
 }
 

@@ -12,8 +12,6 @@
 
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 // NOTE: On Windows the function `test_is_member_function<void()>` and
 // `test_is_member_function<void() noexcept> has the same mangled despite being
 // a distinct instantiation. This causes Clang to emit an error. However

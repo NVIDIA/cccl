@@ -68,7 +68,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
   // instructions. Clearing it in the high 32-bit half avoids that
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_100,
-    (return ::__hiloint2double(::__double2hiint(__x) & ::cuda::std::numeric_limits<int32_t>::max(),
+    (return ::__hiloint2double(::__double2hiint(__x) & (::cuda::std::numeric_limits<int32_t>::max)(),
                                ::__double2loint(__x));),
     (return ::cuda::std::__fp_from_storage<double>(
               ::cuda::std::__fp_get_storage(__x) & ::cuda::std::__fp_exp_mant_mask_of_v<double>);))
@@ -126,7 +126,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x);
+        return __habs(__x); // NOLINT(cccl-avoid-adl)
       }
     }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -135,7 +135,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x);
+        return __habs(__x); // NOLINT(cccl-avoid-adl)
       }
     }
 #endif // _LIBCUDACXX_HAS_NVBF16()

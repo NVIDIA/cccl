@@ -20,6 +20,7 @@
 //     using istream_type = basic_istream<charT,traits>;
 //     ...
 
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 

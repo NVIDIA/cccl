@@ -26,6 +26,10 @@
 #  include <cuda/std/compare>
 #endif // !_LIBCUDACXX_HAS_NO_SPACESHIP_OPERATOR
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+
 #include "../types.h"
 #include "test_iterators.h"
 #include "test_macros.h"
@@ -124,7 +128,7 @@ static_assert(cuda::std::random_access_iterator<LessThanIterator>);
 
 struct SmallerThanRange : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr SmallerThanRange(int (&b)[N])
       : IntBufferView(b)
@@ -145,7 +149,7 @@ static_assert(cuda::std::ranges::random_access_range<SmallerThanRange>);
 
 struct ForwardCommonView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ForwardCommonView(int (&b)[N])
       : IntBufferView(b)

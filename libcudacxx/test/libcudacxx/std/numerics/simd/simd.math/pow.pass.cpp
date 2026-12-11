@@ -21,6 +21,7 @@
 
 #include "../simd_test_utils.h"
 #include "math_test_utils.h"
+#include "test_macros.h"
 
 struct power_function
 {

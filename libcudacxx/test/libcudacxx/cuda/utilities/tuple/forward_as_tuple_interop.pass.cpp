@@ -15,7 +15,7 @@
 
 #include <nv/target>
 
-#include <tuple>
+#include <type_traits>
 
 constexpr bool test()
 {

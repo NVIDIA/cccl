@@ -89,78 +89,62 @@ concept __subrange_from_range_size =
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _From, class _To>
-_CCCL_CONCEPT_FRAGMENT(
-  __uses_nonqualification_pointer_conversion_,
-  requires()(requires(is_pointer_v<_From>),
-             requires(is_pointer_v<_To>),
-             requires(!convertible_to<remove_pointer_t<_From> (*)[], remove_pointer_t<_To> (*)[]>)));
+_CCCL_CONCEPT __uses_nonqualification_pointer_conversion = _CCCL_REQUIRES_EXPR((_From, _To))(
+  requires(is_pointer_v<_From>),
+  requires(is_pointer_v<_To>),
+  requires(!convertible_to<remove_pointer_t<_From> (*)[], remove_pointer_t<_To> (*)[]>));
 
 template <class _From, class _To>
-_CCCL_CONCEPT __uses_nonqualification_pointer_conversion =
-  _CCCL_FRAGMENT(__uses_nonqualification_pointer_conversion_, _From, _To);
-
-template <class _From, class _To>
-_CCCL_CONCEPT_FRAGMENT(__convertible_to_non_slicing_,
-                       requires()(requires(convertible_to<_From, _To>),
-                                  requires(!__uses_nonqualification_pointer_conversion<decay_t<_From>, decay_t<_To>>)));
-
-template <class _From, class _To>
-_CCCL_CONCEPT __convertible_to_non_slicing = _CCCL_FRAGMENT(__convertible_to_non_slicing_, _From, _To);
+_CCCL_CONCEPT __convertible_to_non_slicing = _CCCL_REQUIRES_EXPR(
+  (_From, _To))(requires(convertible_to<_From, _To>),
+                requires(!__uses_nonqualification_pointer_conversion<decay_t<_From>, decay_t<_To>>));
 
 template <class _Pair, class _Iter, class _Sent>
-_CCCL_CONCEPT_FRAGMENT(
-  __pair_like_convertible_from_,
-  requires()(requires(__pair_like<_Pair>),
-             requires(!range<_Pair>),
-             requires(constructible_from<_Pair, _Iter, _Sent>),
-             requires(__convertible_to_non_slicing<_Iter, tuple_element_t<0, _Pair>>),
-             requires(convertible_to<_Sent, tuple_element_t<1, _Pair>>)));
-
-template <class _Pair, class _Iter, class _Sent>
-_CCCL_CONCEPT __pair_like_convertible_from = _CCCL_FRAGMENT(__pair_like_convertible_from_, _Pair, _Iter, _Sent);
+_CCCL_CONCEPT __pair_like_convertible_from = _CCCL_REQUIRES_EXPR((_Pair, _Iter, _Sent))(
+  requires(__pair_like<_Pair>),
+  requires(!range<_Pair>),
+  requires(constructible_from<_Pair, _Iter, _Sent>),
+  requires(__convertible_to_non_slicing<_Iter, tuple_element_t<0, _Pair>>),
+  requires(convertible_to<_Sent, tuple_element_t<1, _Pair>>));
 
 // We have issues with MSVC and _StoreSize being unable to be properly determined in SFINAE, so we need to pull that out
 template <class _Iter, class _It, class _StoreSize>
-_CCCL_CONCEPT_FRAGMENT(__subrange_from_iter_sent_,
-                       requires()(requires(!_StoreSize::value), requires(__convertible_to_non_slicing<_It, _Iter>)));
+_CCCL_CONCEPT __subrange_from_iter_sent_impl = _CCCL_REQUIRES_EXPR(
+  (_Iter, _It, _StoreSize))(requires(!_StoreSize::value), requires(__convertible_to_non_slicing<_It, _Iter>));
 
 template <class _Iter, class _It, bool _StoreSize>
-_CCCL_CONCEPT __subrange_from_iter_sent =
-  _CCCL_FRAGMENT(__subrange_from_iter_sent_, _Iter, _It, bool_constant<_StoreSize>);
+_CCCL_CONCEPT __subrange_from_iter_sent = __subrange_from_iter_sent_impl<_Iter, _It, bool_constant<_StoreSize>>;
 
 template <class _Iter, class _Kind, class _It>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_iter_sent_size_,
-  requires()(requires(_Kind::value == subrange_kind::sized), requires(__convertible_to_non_slicing<_It, _Iter>)));
+_CCCL_CONCEPT __subrange_from_iter_sent_size_impl = _CCCL_REQUIRES_EXPR((_Iter, _Kind, _It))(
+  requires(_Kind::value == subrange_kind::sized), requires(__convertible_to_non_slicing<_It, _Iter>));
 
 template <class _Iter, subrange_kind _Kind, class _It>
 _CCCL_CONCEPT __subrange_from_iter_sent_size =
-  _CCCL_FRAGMENT(__subrange_from_iter_sent_size_, _Iter, integral_constant<subrange_kind, _Kind>, _It);
+  __subrange_from_iter_sent_size_impl<_Iter, integral_constant<subrange_kind, _Kind>, _It>;
 
 template <class _Iter, class _Sent, class _Kind, class _Range, class _StoreSize>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_range_,
-  requires()(requires(_StoreSize::value),
-             requires(__different_from<_Range, subrange<_Iter, _Sent, _Kind::value>>),
-             requires(borrowed_range<_Range>),
-             requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
-             requires(convertible_to<sentinel_t<_Range>, _Sent>)));
+_CCCL_CONCEPT __subrange_from_range_impl = _CCCL_REQUIRES_EXPR((_Iter, _Sent, _Kind, _Range, _StoreSize))(
+  requires(_StoreSize::value),
+  requires(__different_from<_Range, subrange<_Iter, _Sent, _Kind::value>>),
+  requires(borrowed_range<_Range>),
+  requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
+  requires(convertible_to<sentinel_t<_Range>, _Sent>));
 
 template <class _Iter, class _Sent, subrange_kind _Kind, class _Range, bool _StoreSize>
-_CCCL_CONCEPT __subrange_from_range = _CCCL_FRAGMENT(
-  __subrange_from_range_, _Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range, bool_constant<_StoreSize>);
+_CCCL_CONCEPT __subrange_from_range =
+  __subrange_from_range_impl<_Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range, bool_constant<_StoreSize>>;
 
 template <class _Iter, class _Sent, class _Kind, class _Range>
-_CCCL_CONCEPT_FRAGMENT(
-  __subrange_from_range_size_,
-  requires()(requires((_Kind::value == subrange_kind::sized)),
-             requires(borrowed_range<_Range>),
-             requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
-             requires(convertible_to<sentinel_t<_Range>, _Sent>)));
+_CCCL_CONCEPT __subrange_from_range_size_impl = _CCCL_REQUIRES_EXPR((_Iter, _Sent, _Kind, _Range))(
+  requires((_Kind::value == subrange_kind::sized)),
+  requires(borrowed_range<_Range>),
+  requires(__convertible_to_non_slicing<iterator_t<_Range>, _Iter>),
+  requires(convertible_to<sentinel_t<_Range>, _Sent>));
 
 template <class _Iter, class _Sent, subrange_kind _Kind, class _Range>
 _CCCL_CONCEPT __subrange_from_range_size =
-  _CCCL_FRAGMENT(__subrange_from_range_size_, _Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range);
+  __subrange_from_range_size_impl<_Iter, _Sent, integral_constant<subrange_kind, _Kind>, _Range>;
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 #if _CCCL_HAS_CONCEPTS()
@@ -415,7 +399,8 @@ template <class _Ip, class _Sp, subrange_kind _Kp>
 inline constexpr bool enable_borrowed_range<subrange<_Ip, _Sp, _Kp>> = true;
 
 template <class _Rp>
-using borrowed_subrange_t = enable_if_t<range<_Rp>, _If<borrowed_range<_Rp>, subrange<iterator_t<_Rp>>, dangling>>;
+using borrowed_subrange_t =
+  enable_if_t<range<_Rp>, conditional_t<borrowed_range<_Rp>, subrange<iterator_t<_Rp>>, dangling>>;
 
 _CCCL_END_NAMESPACE_CUDA_STD_RANGES
 

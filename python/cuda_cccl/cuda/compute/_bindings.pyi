@@ -4,10 +4,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import sys
 from enum import IntEnum
 from typing import Any, Optional
 
-from typing_extensions import Buffer
+if sys.version_info >= (3, 12):
+    from collections.abc import Buffer
+else:
+    from typing_extensions import Buffer
 
 class OpKind(IntEnum):
     _value_: int
@@ -135,6 +139,7 @@ def make_pointer_object(ptr: int | ctypes.c_void_p) -> Pointer: ...
 
 class IteratorState(Buffer):
     def __init__(self, arg): ...
+    def __buffer__(self, flags: int, /) -> memoryview: ...
     @property
     def size(self) -> int: ...
 

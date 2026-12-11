@@ -10,6 +10,7 @@
 #ifndef TEST_STD_CONTAINERS_VIEWS_MDSPAN_MINIMAL_ELEMENT_TYPE_H
 #define TEST_STD_CONTAINERS_VIEWS_MDSPAN_MINIMAL_ELEMENT_TYPE_H
 
+#include <cuda/std/cstddef>
 #include <cuda/std/utility>
 
 #include "CommonHelpers.h"

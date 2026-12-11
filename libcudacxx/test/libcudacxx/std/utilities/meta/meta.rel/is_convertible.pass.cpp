@@ -145,11 +145,11 @@ int main(int, char**)
 
   static_assert((cuda::std::is_convertible<Array, Array&&>::value));
   static_assert((cuda::std::is_convertible<Array, const Array&&>::value));
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // No idea why this fails under NVRTC.
   // TODO: File a compiler bug
   static_assert((cuda::std::is_convertible<Array, volatile Array&&>::value));
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   static_assert((cuda::std::is_convertible<Array, const volatile Array&&>::value));
   static_assert((cuda::std::is_convertible<const Array, const Array&&>::value));
   static_assert((!cuda::std::is_convertible<Array&, Array&&>::value));
@@ -190,10 +190,10 @@ int main(int, char**)
   static_assert((cuda::std::is_convertible<const Array&, const char*>::value));
 
   static_assert((cuda::std::is_convertible<Array, StringType>::value));
-#if !TEST_COMPILER(MSVC) && !TEST_COMPILER(NVRTC)
+#if !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVRTC)
   // TODO: Investigate why this is failing.
   static_assert((cuda::std::is_convertible<char (&)[], StringType>::value));
-#endif // !TEST_COMPILER(MSVC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVRTC)
 
   // char
   test_is_not_convertible<char, void>();

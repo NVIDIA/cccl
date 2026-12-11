@@ -23,11 +23,9 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/expected>
-#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "../../types.h"
 #include "test_macros.h"
 
 template <class T, class... Args>

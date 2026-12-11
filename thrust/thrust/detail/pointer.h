@@ -26,6 +26,7 @@
 #include <thrust/iterator/iterator_traversal_tags.h>
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__iterator/iterator_traits.h> // IWYU pragma: keep
 #include <cuda/std/__memory/addressof.h>
@@ -35,6 +36,7 @@
 #include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
+#include <cuda/std/__type_traits/nat.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/remove_pointer.h>
@@ -414,11 +416,18 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
   // Backwards compatibility with thrust::detail::pointer_traits
   using raw_pointer = typename pointer::raw_pointer;
 
+  // The standard signature, which accepts everything that converts to element_type&
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static pointer
+  pointer_to(conditional_t<is_void_v<element_type>, __nat, element_type>& r) noexcept
+  {
+    return pointer(::cuda::std::addressof(r));
+  }
+
   // Thrust historically provided a non-standard pointer_to for pointer<void>
-  template <class T, enable_if_t<(is_void_v<element_type> || is_same_v<T, element_type>), int> = 0>
+  template <class T, class E = element_type, enable_if_t<is_void_v<E>, int> = 0>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static pointer pointer_to(T& r) noexcept(noexcept(::cuda::std::addressof(r)))
   {
-    return static_cast<element_type*>(::cuda::std::addressof(r));
+    return pointer(static_cast<element_type*>(::cuda::std::addressof(r)));
   }
 
   //! @brief Retrieve the address of the element pointed at by an thrust pointer
@@ -431,3 +440,14 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <typename Element, typename Tag, typename Reference, typename Derived>
+struct pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
+    : ::cuda::std::pointer_traits<THRUST_NS_QUALIFIER::pointer<Element, Tag, Reference, Derived>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HAS_HOST_STD_LIB()

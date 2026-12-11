@@ -12,7 +12,10 @@ Param(
     [string]$CMAKE_OPTIONS = "",
     [Parameter(Mandatory = $false)]
     [Alias("enable-tile")]
-    [switch]$ENABLE_TILE = $false
+    [switch]$ENABLE_TILE = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("trace")]
+    [switch]$TRACE_COMPILES = $false
 )
 
 $ErrorActionPreference = "Stop"
@@ -121,6 +124,13 @@ if ($env:GITHUB_ACTIONS) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=ON" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=OFF"'
 } else {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=OFF" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=ON"'
+}
+
+if ($TRACE_COMPILES) {
+    # Replaces sccache, which does not cache a compile that writes a trace.
+    $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    $env:LIT_OPTS = "$env:LIT_OPTS -Dadditional_features=device-time-trace".Trim()
 }
 
 if (-not $env:CCCL_BUILD_INFIX) {
@@ -265,6 +275,13 @@ function build_preset {
     $test_result = $LastExitCode
 
     sccache --show-adv-stats --stats-format=json > "${sccache_json}"
+
+    if ($TRACE_COMPILES -and $env:GITHUB_ACTIONS) {
+        Write-Host "Packaging compile-time traces..."
+        Invoke-Checked {
+            & bash "ci/util/artifacts/upload_packed.sh" "zz_traces-$env:JOB_ID" 'build/.*\.json\.zst'
+        } "Packaging compile-time traces failed"
+    }
 
     & bash -c ". ./ci/pretty_printing.sh; end_group '$step' $test_result $duration"
 

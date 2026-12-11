@@ -19,7 +19,9 @@
 //                                  iterator_t<maybe-const<Const, Views>>> && ...);`
 
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 

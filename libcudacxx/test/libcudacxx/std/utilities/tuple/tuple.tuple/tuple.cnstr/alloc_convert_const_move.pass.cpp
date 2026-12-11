@@ -34,6 +34,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "copy_move_types.h"
 #include "test_allocator.h"
 #include "test_macros.h"

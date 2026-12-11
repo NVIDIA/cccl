@@ -22,7 +22,7 @@
 #  include <vector>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
-#include "test_macros.h"
+#include <nv/target>
 
 #if _CCCL_HAS_HOST_STD_LIB()
 static_assert(cuda::std::contiguous_iterator<std::vector<int>::iterator>);

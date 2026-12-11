@@ -21,7 +21,7 @@
 #include <cub/util_debug.cuh>
 #include <cub/util_namespace.cuh>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -31,7 +31,7 @@ CUB_NAMESPACE_BEGIN
 CUB_RUNTIME_FUNCTION inline int CurrentDevice()
 {
   int device = -1;
-  if (CubDebug(cudaGetDevice(&device)))
+  if (CubDebug(::cudaGetDevice(&device)))
   {
     return -1;
   }
@@ -54,10 +54,10 @@ public:
       : target_device_(target_device)
       , original_device_(target_device)
   {
-    static_cast<void>(CubDebug(cudaGetDevice(&original_device_)));
+    static_cast<void>(CubDebug(::cudaGetDevice(&original_device_)));
     if (original_device_ != target_device_)
     {
-      static_cast<void>(CubDebug(cudaSetDevice(target_device_)));
+      static_cast<void>(CubDebug(::cudaSetDevice(target_device_)));
     }
   }
 
@@ -67,7 +67,7 @@ public:
   {
     if (original_device_ != target_device_)
     {
-      static_cast<void>(CubDebug(cudaSetDevice(original_device_)));
+      static_cast<void>(CubDebug(::cudaSetDevice(original_device_)));
     }
   }
 };
@@ -76,4 +76,4 @@ public:
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

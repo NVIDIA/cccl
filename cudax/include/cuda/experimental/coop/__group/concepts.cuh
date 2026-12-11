@@ -30,6 +30,8 @@
 #include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/cstdint>
 
+#include <cuda/experimental/coop/__group/tags.cuh>
+
 #include <cuda/std/__cccl/prologue.h>
 
 #ifndef _CCCL_DOXYGEN_INVOKED
@@ -51,7 +53,7 @@ _CCCL_CONCEPT group = _CCCL_REQUIRES_EXPR((_Group), _Group&& __g, const _Group&&
 
   // Synchronization.
   _Same_as(void) __g.sync(),
-  _Same_as(void) __g.sync_aligned(),
+  _Same_as(void) __g.sync(aligned),
 
   // Properties.
   _Same_as(bool) _Group::is_always_contiguous(),

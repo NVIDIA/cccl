@@ -47,11 +47,11 @@ private:
 public:
   /// The policy for the active compiler pass
   using ActivePolicy =
-    typename ::cuda::std::_If<(CUB_PTX_ARCH < PolicyPtxVersion && have_previous_policy),
-                              detail::get_active_policy<PrevPolicyT>,
-                              ::cuda::std::type_identity<PolicyT>>::type;
+    typename ::cuda::std::conditional_t<(CUB_PTX_ARCH < PolicyPtxVersion && have_previous_policy),
+                                        detail::get_active_policy<PrevPolicyT>,
+                                        ::cuda::std::type_identity<PolicyT>>::type;
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   /// Specializes and dispatches op in accordance to the first policy in the chain of adequate PTX version
   template <typename FunctorT>
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static constexpr cudaError_t Invoke(int device_ptx_version, FunctorT& op)
@@ -74,13 +74,13 @@ public:
     return op.template Invoke<PolicyT>();
 #  endif
   }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 private:
   template <int, typename, typename>
   friend struct chained_policy; // let us call find_and_invoke_policy of other ChainedPolicy instantiations
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   template <int CcMult, int... CudaCcs, typename FunctorT>
   CUB_RUNTIME_FUNCTION
   _CCCL_FORCEINLINE static constexpr cudaError_t runtime_cc_to_compiletime(int device_ptx_version, FunctorT& op)
@@ -109,7 +109,7 @@ private:
       return op.template Invoke<PolicyT>();
     }
   }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 };
 } // namespace detail
 

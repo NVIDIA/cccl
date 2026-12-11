@@ -20,8 +20,8 @@ namespace random::detail
 template <typename T, T A, T C, T M, bool = (M == 0)>
 struct static_mod
 {
-  static const T q = M / A;
-  static const T r = M % A;
+  static constexpr T q = M / A;
+  static constexpr T r = M % A;
 
   _CCCL_HOST_DEVICE_API T operator()(T x) const
   {

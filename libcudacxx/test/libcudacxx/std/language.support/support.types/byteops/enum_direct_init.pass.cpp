@@ -8,8 +8,6 @@
 
 #include <cuda/std/cstddef>
 
-#include <test_macros.h>
-
 int main(int, char**)
 {
   constexpr cuda::std::byte b{42};

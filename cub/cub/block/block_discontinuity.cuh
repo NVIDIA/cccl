@@ -122,7 +122,7 @@ class BlockDiscontinuity
   }
 
   /// Specialization for when FlagOp has third index param
-  template <typename FlagOp, bool HasParam = BinaryOpHasIdxParam<T, FlagOp>::value>
+  template <typename FlagOp, bool HasParam = detail::binary_op_has_idx_param<T, FlagOp>::value>
   struct ApplyOp
   {
     // Apply flag operator

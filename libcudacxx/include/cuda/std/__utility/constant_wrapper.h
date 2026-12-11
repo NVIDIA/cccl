@@ -344,7 +344,7 @@ struct __cw_operators
     return {};
   }
 
-#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
+#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
   // EDG loses the pointee's cv-qualifiers when built-in operator->* uses a user-defined conversion. Apply the operator
   // to the stored pointer directly for runtime data-member pointers.
   _CCCL_TEMPLATE(class _Lp, class _Mp, class _Cp)
@@ -355,7 +355,7 @@ struct __cw_operators
   {
     return _Lp::value->*__pm;
   }
-#endif // _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
+#endif // _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
 };
 
 // MSVC rejects some constant invocations in partial specializations. Probe a default template argument instead.
