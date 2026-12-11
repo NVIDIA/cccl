@@ -84,6 +84,14 @@ host libraries and in `CMAKE_CUDA_FLAGS` for the device archives:
 cmake -S lib/fp -B build -DCMAKE_CXX_FLAGS=-DCCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP=0
 ```
 
+## Testing
+
+`libcudacxx.test.cmake.fp_lib`, a CTest of the libcu++ test suite, configures
+and builds this project as above with the compilers of that build, with the
+device archives where the CUDA compiler is nvcc. Where Python 3.10 is available
+it also runs `cccl.fp.test.codegen.diff`, the check that `src/fpmp_lib.cpp` is
+what the generator writes. In CI a change under `lib/fp` runs the libcu++ jobs.
+
 ## Other builds
 
 `cccl_fp_add_custom_objects(<name> COMPONENT fpmp [LANGUAGE <CXX|CUDA>] [OPTIONS <string>])`
