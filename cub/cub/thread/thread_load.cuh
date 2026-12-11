@@ -296,7 +296,7 @@ _CUB_LOAD_ALL(LOAD_LDG, global.nc)
 //! Define a 32 byte ThreadLoad specialization for LOAD_LDG. 32 byte accesses need the global state space, which only
 //! LOAD_LDG names, and sm_100 or newer, thus older architectures load the word with two 16 byte accesses
 template <>
-_CCCL_DEVICE _CCCL_FORCEINLINE ulonglong4_32a ThreadLoad<LOAD_LDG, ulonglong4_32a const*>(ulonglong4_32a const* itr)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE ulonglong4_32a ThreadLoad<LOAD_LDG, ulonglong4_32a const*>(ulonglong4_32a const* itr)
 {
   ulonglong4_32a retval;
   NV_IF_ELSE_TARGET(
