@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 
 #  include <cuda/std/cstdint>
 
@@ -193,5 +193,5 @@ _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 #endif // _CUDA_STD___SIMD_SPECIALIZATIONS_SIMD_INTRINSICS_H
