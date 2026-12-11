@@ -6,3 +6,5 @@
 #include <cub/thread/thread_operators.cuh>
 
 using op_t = cub::detail::arg_max;
+
+#include "variable_with_guarantee_base.cuh" // IWYU pragma: keep

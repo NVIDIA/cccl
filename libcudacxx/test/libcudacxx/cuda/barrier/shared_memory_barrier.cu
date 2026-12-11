@@ -8,16 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__driver/driver_api.h>
-#include <cuda/barrier>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
+#include <cuda/barrier> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/hierarchy>
-#include <cuda/launch>
+#include <cuda/hierarchy> // IWYU pragma: keep
+#include <cuda/launch> // IWYU pragma: keep
 #include <cuda/ptx> // IWYU pragma: keep
 #include <cuda/std/chrono>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <nv/target>
 
@@ -25,8 +25,8 @@
 
 #include <testing.cuh>
 
-#include "test_macros.h"
-#include <c2h/device_and_stream.h>
+#include "test_macros.h" // IWYU pragma: keep
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 

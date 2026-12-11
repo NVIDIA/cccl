@@ -8,6 +8,7 @@
 #include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
+#include <cub/device/dispatch/tuning/tuning_transform.cuh> // IWYU pragma: keep
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/thread/thread_store.cuh>
 
@@ -15,6 +16,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/functional.h>
+#include <thrust/iterator/detail/normal_iterator.h>
 #include <thrust/iterator/transform_output_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/reduce.h> // IWYU pragma: keep
@@ -26,6 +28,8 @@
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/cmath>
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>

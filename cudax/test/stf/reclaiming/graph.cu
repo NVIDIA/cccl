@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-#include <stdlib.h>
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 #if !_CCCL_COMPILER(MSVC)
 using namespace cuda::experimental::stf;

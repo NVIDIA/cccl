@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>

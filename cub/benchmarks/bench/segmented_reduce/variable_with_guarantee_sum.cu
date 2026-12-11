@@ -6,3 +6,5 @@
 #include <cuda/std/__functional/operations.h>
 
 using op_t = ::cuda::std::plus<>;
+
+#include "variable_with_guarantee_base.cuh" // IWYU pragma: keep

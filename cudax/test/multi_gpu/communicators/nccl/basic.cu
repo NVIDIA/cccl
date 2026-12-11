@@ -11,6 +11,7 @@
 #include <cuda/devices>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/utility>
 
 #include <cuda/experimental/mgmn/nccl_communicators>
 

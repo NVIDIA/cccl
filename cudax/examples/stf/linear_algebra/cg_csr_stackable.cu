@@ -20,7 +20,7 @@
 #include <cstdlib>
 #include <string>
 
-#include <stdlib.h>
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 

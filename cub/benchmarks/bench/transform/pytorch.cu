@@ -33,7 +33,7 @@
 #include <cmath> // IWYU pragma: keep
 #include <new>
 
-#include <math.h>
+#include <math.h> // NOLINT(modernize-deprecated-headers)
 
 #include "common.h"
 #include <nvbench/nvbench.cuh>

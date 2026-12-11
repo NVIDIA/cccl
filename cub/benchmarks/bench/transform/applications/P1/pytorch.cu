@@ -52,7 +52,7 @@
 #include <functional>
 #include <new>
 
-#include <math.h>
+#include <math.h> // NOLINT(modernize-deprecated-headers)
 
 #include "../../common.h" // IWYU pragma: keep
 #include "bfloat16.h"

@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-#include <stdlib.h>
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 #if !_CCCL_COMPILER(MSVC)
 #  include <unistd.h> // access(), unlink()
