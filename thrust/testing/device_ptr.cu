@@ -265,6 +265,12 @@ void test_to_address()
   first = cuda::std::to_address(vec.begin());
   last  = cuda::std::to_address(vec.end());
   REQUIRE(last - first == 3);
+
+  // The host standard library has to agree with cuda::std::pointer_traits
+  using host_traits = std::pointer_traits<typename Vector::iterator>;
+  first             = host_traits::to_address(vec.begin());
+  last              = host_traits::to_address(vec.end());
+  REQUIRE(last - first == 3);
 }
 DECLARE_VECTOR_UNITTEST(test_to_address);
 
@@ -282,6 +288,27 @@ TEST_CASE("TestPointerTraitsPointerTo", "[device_ptr]")
   using tagged_ptr    = thrust::pointer<int, thrust::device_system_tag>;
   const tagged_ptr tp = cuda::std::pointer_traits<tagged_ptr>::pointer_to(x);
   REQUIRE(tp.get() == &x);
+}
+
+// The host standard library uses std::pointer_traits, which has to agree with cuda::std::pointer_traits
+TEST_CASE("TestHostPointerTraits", "[device_ptr]")
+{
+  using host_traits = std::pointer_traits<thrust::device_ptr<int>>;
+  static_assert(cuda::std::is_same_v<host_traits::pointer, thrust::device_ptr<int>>);
+  static_assert(cuda::std::is_same_v<host_traits::element_type, int>);
+  static_assert(cuda::std::is_same_v<host_traits::difference_type, std::ptrdiff_t>);
+  static_assert(cuda::std::is_same_v<host_traits::rebind<const int>, thrust::device_ptr<const int>>);
+  static_assert(cuda::std::is_same_v<host_traits::rebind<void>, thrust::device_ptr<void>>);
+
+  int x = 42;
+
+  const thrust::device_ptr<int> p = host_traits::pointer_to(x);
+  REQUIRE(p.get() == &x);
+  REQUIRE(host_traits::to_address(p) == &x);
+
+  // the primary template of std::pointer_traits has no pointer_to for void
+  const thrust::device_ptr<void> pv = std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
+  REQUIRE(pv.get() == static_cast<void*>(&x));
 }
 
 // Verify that cuda::std::pointer_traits<device_ptr<T>>::rebind produces the
