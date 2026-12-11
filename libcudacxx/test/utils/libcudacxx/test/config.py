@@ -6,10 +6,8 @@
 #
 # ===----------------------------------------------------------------------===##
 
-import ctypes
 import os
 import platform
-import re
 import shlex
 import shutil
 import subprocess
@@ -17,6 +15,13 @@ import sys
 
 import libcudacxx.util
 from libcudacxx.compiler import CXXCompiler
+from libcudacxx.test.arch import (
+    analyze_arch_features,
+    detect_runtime_compute_capabilities,
+    format_arch_flags,
+    parse_compute_archs,
+    parse_runtime_compute_archs,
+)
 
 # The wildcard import is to support `eval(exec_str)` in
 # `Configuration.configure_executor()` below.
@@ -83,6 +88,7 @@ class Configuration(object):
         self.long_tests = None
         self.execute_external = False
         self.test_executable_mode = "normal"
+        self.arch_analysis = None
 
     def get_lit_conf(self, name, default=None):
         val = self.lit_config.params.get(name, None)
@@ -124,74 +130,39 @@ class Configuration(object):
         return check_value(conf_val, name)
 
     def get_compute_capabilities(self):
-        deduced_compute_archs = []
-        libnames = ("libcuda.so", "libcuda.dylib", "nvcuda.dll", "cuda.dll")
-        for libname in libnames:
-            try:
-                cuda = ctypes.CDLL(libname)
-            except OSError:
-                continue
-            else:
-                break
-        else:
-            raise OSError("could not load any of: " + " ".join(libnames))
-
         self.lit_config.note('compute_archs set to "native", computing available archs')
-        CUDA_SUCCESS = 0
-        nGpus = ctypes.c_int()
-        cc_major = ctypes.c_int()
-        cc_minor = ctypes.c_int()
-
-        result = ctypes.c_int()
-        device = ctypes.c_int()
-        error_str = ctypes.c_char_p()
-
-        result = cuda.cuInit(0)
-        if result != CUDA_SUCCESS:
-            cuda.cuGetErrorString(result, ctypes.byref(error_str))
-            self.lit_config.note(
-                "cuInit failed with error code %d: %s"
-                % (result, error_str.value.decode())
-            )
-            return "native"
-
-        result = cuda.cuDeviceGetCount(ctypes.byref(nGpus))
-        if result != CUDA_SUCCESS:
-            cuda.cuGetErrorString(result, ctypes.byref(error_str))
-            self.lit_config.note(
-                "cuDeviceGetCount failed with error code %d: %s"
-                % (result, error_str.value.decode())
-            )
-            return "native"
-        self.lit_config.note("Found %d device(s)." % nGpus.value)
-        for i in range(nGpus.value):
-            result = cuda.cuDeviceGet(ctypes.byref(device), i)
-            if result != CUDA_SUCCESS:
-                cuda.cuGetErrorString(result, ctypes.byref(error_str))
-                self.lit_config.note(
-                    "cuDeviceGet failed with error code %d: %s"
-                    % (result, error_str.value.decode())
-                )
-                return "native"
-            if (
-                cuda.cuDeviceComputeCapability(
-                    ctypes.byref(cc_major), ctypes.byref(cc_minor), device
-                )
-                == CUDA_SUCCESS
-            ):
-                self.lit_config.note(
-                    "Deduced compute capability of device %d to: %d%d"
-                    % (i + 1, cc_major.value, cc_minor.value)
-                )
-                deduced_compute_archs.append(cc_major.value * 10 + cc_minor.value)
-
-        self.lit_config.note(
-            "Deduced compute capabilities are: %s" % deduced_compute_archs
+        deduced_compute_archs = detect_runtime_compute_capabilities(
+            note_fn=self.lit_config.note
         )
-        deduced_comput_archs_str = ",".join(
-            [str(element) for element in deduced_compute_archs]
-        )
-        return deduced_comput_archs_str
+        if not deduced_compute_archs:
+            self.lit_config.fatal(
+                'compute_archs set to "native", but no CUDA device could be detected'
+            )
+            return ""
+        return ",".join(str(element) for element in deduced_compute_archs)
+
+    def _get_runtime_compute_archs(self, will_execute, detected_native_archs=None):
+        conf_val = self.get_lit_conf("runtime_compute_archs")
+        env_var = "LIBCUDACXX_RUNTIME_COMPUTE_ARCHS"
+        if env_var in os.environ and os.environ[env_var] is not None:
+            env_val = os.environ[env_var]
+            if conf_val is not None:
+                self.lit_config.warning(
+                    "Environment variable %s=%s is overriding explicit "
+                    "--param=runtime_compute_archs=%s" % (env_var, env_val, conf_val)
+                )
+            conf_val = env_val
+
+        if conf_val is not None and str(conf_val).strip() != "":
+            return parse_runtime_compute_archs(str(conf_val))
+
+        if detected_native_archs is not None:
+            return detected_native_archs
+
+        if not will_execute:
+            return None
+
+        return detect_runtime_compute_capabilities(note_fn=self.lit_config.note)
 
     def _get_nvcc_archs(self):
         if self.cxx.type != "nvcc":
@@ -756,84 +727,102 @@ class Configuration(object):
         ):
             self.config.available_features.add("fast-math")
             self.cxx.compile_flags += ["-DTEST_HAS_CUDA_FAST_MATH=1"]
-        compute_archs = self.get_lit_conf("compute_archs")
         if self.cxx.type == "nvrtcc":
             self.config.available_features.add("nvrtc")
         if self.cxx.type == "nvcc":
             self.cxx.compile_flags += ["--extended-lambda"]
-        real_arch_format = "-gencode=arch=compute_{0},code=sm_{0}"
-        virt_arch_format = "-gencode=arch=compute_{0},code=compute_{0}"
         if self.cxx.type == "clang":
-            real_arch_format = "--cuda-gpu-arch=sm_{0}"
-            virt_arch_format = "--cuda-gpu-arch=compute_{0}"
             self.cxx.compile_flags += ["-O1"]
-        pre_sm_32 = True
-        pre_sm_60 = True
-        pre_sm_70 = True
-        pre_sm_80 = True
-        pre_sm_90 = True
-        pre_sm_90a = True
-        if compute_archs and (
-            self.cxx.type == "nvcc"
-            or self.cxx.type == "clang"
-            or self.cxx.type == "nvrtcc"
-        ):
-            pre_sm_32 = False
-            pre_sm_60 = False
-            pre_sm_70 = False
-            pre_sm_80 = False
-            pre_sm_90 = False
-            pre_sm_90a = False
+        self.configure_cuda_architectures()
 
+    def configure_cuda_architectures(self):
+        compute_archs = self.get_lit_conf("compute_archs")
+        parsed_compile_archs = []
+        detected_native_archs = None
+        is_cuda_compiler = self.cxx.type in ("nvcc", "clang", "nvrtcc")
+
+        if compute_archs and is_cuda_compiler:
             self.lit_config.note("Compute Archs: %s" % compute_archs)
             if compute_archs == "native":
                 compute_archs = self.get_compute_capabilities()
+                detected_native_archs = parse_runtime_compute_archs(compute_archs)
             elif compute_archs == "all":
                 compute_archs = self.get_all_compute_capabilities()
             elif compute_archs == "all-major":
                 compute_archs = self.get_all_major_compute_capabilities()
 
-            compute_archs = sorted(set(re.split("\\s|;|,", compute_archs)))
-            arch_flags = []
-            for s in compute_archs:
-                # Split arch and mode i.e. 80-virtual -> 80, virtual
-                arch, *mode = re.split("-", s)
+            parsed_compile_archs = parse_compute_archs(compute_archs)
+            self.cxx.compile_flags += format_arch_flags(
+                parsed_compile_archs, self.cxx.type
+            )
 
-                # With Hopper there are new subarchitectures like 90a we need to handle those
-                subarchitecture = ""
-                if not arch.isnumeric():
-                    subarchitecture = arch[-1]
-                    arch = arch[:-1]
-                arch = int(arch)
-                if arch < 32:
-                    pre_sm_32 = True
-                if arch < 60:
-                    pre_sm_60 = True
-                if arch < 70:
-                    pre_sm_70 = True
-                if arch < 80:
-                    pre_sm_80 = True
-                if arch < 90:
-                    pre_sm_90 = True
-                if arch < 90 or (arch == 90 and subarchitecture < "a"):
-                    pre_sm_90a = True
-                arch = str(arch) + subarchitecture
-                arch_flags += [real_arch_format.format(arch)]
-                if mode.count("virtual"):
-                    arch_flags += [virt_arch_format.format(arch)]
-            self.cxx.compile_flags += sorted(arch_flags)
-        if pre_sm_32:
-            self.config.available_features.add("pre-sm-32")
-        if pre_sm_60:
-            self.config.available_features.add("pre-sm-60")
-        if pre_sm_70:
-            self.config.available_features.add("pre-sm-70")
-        if pre_sm_80:
-            self.config.available_features.add("pre-sm-80")
-        if pre_sm_90:
-            self.config.available_features.add("pre-sm-90")
-        if pre_sm_90a:
-            self.config.available_features.add("pre-sm-90a")
+        will_execute = (
+            not getattr(self.lit_config, "noExecute", False)
+            and self.test_executable_mode != "build"
+            and not isinstance(self.executor, NoopExecutor)
+        )
+        runtime_archs = (
+            self._get_runtime_compute_archs(
+                will_execute, detected_native_archs=detected_native_archs
+            )
+            if is_cuda_compiler
+            else None
+        )
+
+        analysis = analyze_arch_features(
+            parsed_compile_archs,
+            runtime_archs,
+            will_execute=will_execute,
+        )
+        self.arch_analysis = analysis
+
+        for feature in sorted(analysis.effective_pre_sm):
+            self.config.available_features.add(feature)
+        for feature in sorted(analysis.runtime_features):
+            self.config.available_features.add(feature)
+
+        if analysis.runtime_archs:
+            self.lit_config.note(
+                "Runtime Compute Archs: %s"
+                % ",".join(str(sm) for sm in analysis.runtime_archs)
+            )
+        if analysis.runtime_only_pre_sm:
+            self.lit_config.note(
+                "Runtime GPU SM %s is older than compile targets %s; "
+                "marking %s unsupported for execution"
+                % (
+                    list(analysis.runtime_archs),
+                    analysis.compile_arch_labels,
+                    sorted(analysis.runtime_only_pre_sm),
+                )
+            )
+        if analysis.has_compatible_target is False:
+            self.lit_config.warning(
+                "None of the compile targets %s are compatible with runtime GPU SM %s."
+                % (analysis.compile_arch_labels, list(analysis.runtime_archs))
+            )
+        if analysis.masked_pre_sm:
+            message = (
+                "Compile targets %s include older SM(s) than runtime GPU SM %s, "
+                "masking tests gated on %s as UNSUPPORTED even though the runtime "
+                "hardware supports them. Use target-matched architectures "
+                "(e.g., sm=gpu / -arch %d) to execute these tests."
+                % (
+                    analysis.compile_arch_labels,
+                    list(analysis.runtime_archs),
+                    sorted(analysis.masked_pre_sm),
+                    analysis.min_runtime_sm,
+                )
+            )
+            strict_coverage = self.get_lit_bool(
+                "strict_runtime_arch_coverage",
+                default=False,
+                env_var="LIBCUDACXX_STRICT_RUNTIME_ARCH_COVERAGE",
+            )
+            if strict_coverage:
+                self.lit_config.fatal(message)
+            else:
+                self.lit_config.warning(message)
 
     def configure_default_compile_flags(self):
         nvcc_host_compiler = self.get_lit_conf("nvcc_host_compiler")
