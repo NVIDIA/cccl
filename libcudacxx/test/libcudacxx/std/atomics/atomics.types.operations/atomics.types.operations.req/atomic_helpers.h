@@ -11,6 +11,7 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"

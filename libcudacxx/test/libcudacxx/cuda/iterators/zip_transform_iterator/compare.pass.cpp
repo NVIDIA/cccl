@@ -26,7 +26,11 @@
 #  include <cuda/std/compare>
 #endif // !_LIBCUDACXX_HAS_NO_SPACESHIP_OPERATOR
 
+#include <cuda/std/cassert>
+#include <cuda/std/functional>
+
 #include "test_iterators.h"
+#include "test_macros.h"
 #include "types.h"
 
 template <class Iter1, class Iter2>

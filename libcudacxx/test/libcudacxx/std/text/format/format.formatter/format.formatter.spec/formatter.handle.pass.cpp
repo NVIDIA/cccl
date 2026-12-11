@@ -21,9 +21,11 @@
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/memory>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
 #include "literal.h"
+#include "test_macros.h"
 
 enum class color
 {

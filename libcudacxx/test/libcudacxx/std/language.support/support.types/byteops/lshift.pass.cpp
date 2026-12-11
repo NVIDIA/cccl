@@ -8,8 +8,6 @@
 
 #include <cuda/std/cstddef>
 
-#include <test_macros.h>
-
 // template <class IntegerType>
 //    constexpr byte operator <<(byte b, IntegerType shift) noexcept;
 // These functions shall not participate in overload resolution unless

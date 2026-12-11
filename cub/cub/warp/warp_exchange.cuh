@@ -38,9 +38,9 @@ namespace detail
 {
 template <typename InputT, int ItemsPerThread, int LogicalWarpThreads, WarpExchangeAlgorithm Algorithm>
 using InternalWarpExchangeImpl =
-  ::cuda::std::_If<Algorithm == WARP_EXCHANGE_SMEM,
-                   WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
-                   WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
+  ::cuda::std::conditional_t<Algorithm == WARP_EXCHANGE_SMEM,
+                             WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
+                             WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
 } // namespace detail
 
 /**

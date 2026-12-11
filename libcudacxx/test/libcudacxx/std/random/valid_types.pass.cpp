@@ -22,8 +22,6 @@
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 // -----------------------------------------------------------------------------
 // IntType trait (__cccl_random_is_valid_inttype)
 // -----------------------------------------------------------------------------

@@ -14,6 +14,7 @@
 // Returns: extents().fwd-prod-of-extents(extents_type::rank()).
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 

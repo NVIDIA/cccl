@@ -27,6 +27,8 @@
 #include <cuda/std/functional>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "MoveOnly.h"
 #include "test_iterators.h"
 #include "test_macros.h"

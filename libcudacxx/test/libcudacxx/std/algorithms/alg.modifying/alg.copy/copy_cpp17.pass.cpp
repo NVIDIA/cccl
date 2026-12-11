@@ -13,10 +13,11 @@
 //   constexpr OutIter   // constexpr after C++17
 //   copy(InIter first, InIter last, OutIter result);
 
-#include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 
 #include "copy_common.h"
+#include "test_iterators.h"
+#include "test_macros.h"
 
 TEST_CONSTEXPR_CXX20 TEST_FUNC bool test()
 {

@@ -47,9 +47,13 @@
 //      -> mdspan<typename AccessorType::element_type, typename MappingType::extents_type,
 //                typename MappingType::layout_type, AccessorType>;
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 
 #include "../CustomTestLayouts.h"

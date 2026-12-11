@@ -17,10 +17,8 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/chrono>
-#include <cuda/std/type_traits>
 
 #include "test_comparisons.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {

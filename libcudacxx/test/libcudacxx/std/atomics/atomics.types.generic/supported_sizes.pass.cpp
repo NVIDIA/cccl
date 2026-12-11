@@ -17,6 +17,9 @@
 #include <cuda/atomic>
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

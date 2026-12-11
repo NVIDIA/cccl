@@ -13,11 +13,10 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
 #include <test_resources.h>
+#include <testing.cuh>
 
 #include "helper.h"
 #include "types.h"
