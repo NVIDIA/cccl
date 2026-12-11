@@ -57,7 +57,7 @@ at the device link with an undefined reference:
 
 | Entry points | Requirement | LTO archive that has them |
 |---|---|---|
-| fp64mp2 `atomicAdd` and `atomicSub` | `sm_90` or newer | `-DCCCL_FP_LTO_ARCH="80;90"`, which serves the older architectures as before |
+| fp64mp2 `atomicAdd` and `atomicSub` | `sm_90` or newer, and an archive built with nvcc of CUDA 12.4 or later (PTX ISA 8.4) | `-DCCCL_FP_LTO_ARCH="80;90"`, which serves the older architectures as before |
 | conversions between fp64mp2 and binary128 in device code | every architecture of the archive is `sm_100` or newer | `-DCCCL_FP_LTO_ARCH=100` |
 
 `libfpmp_static.a` follows `CMAKE_CUDA_ARCHITECTURES` in the same way.
@@ -70,8 +70,10 @@ that links `libfpmp_host.a` adds them: `-lfpmp_host -lquadmath -lm`.
 Every build of the library is compiled with `-ffp-contract=off`: its error-free
 transformations give wrong results if the compiler fuses a multiply and an add.
 The build adds the option for GCC and Clang, and hands it to the host compiler
-of nvcc except on Windows. With another compiler, put its equivalent in
-`CMAKE_CXX_FLAGS`.
+of nvcc except on Windows. Where the build does not add it, whoever builds the
+library passes the equivalent of the compiler: in `CMAKE_CXX_FLAGS` for the host
+libraries, and in `CMAKE_CUDA_FLAGS`, behind `-Xcompiler`, for the host code of
+the device archives on Windows.
 
 The macros of `<cuda/fpmp>` that select an implementation take effect where the
 entry points are compiled: `CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`,
@@ -96,8 +98,10 @@ what the generator writes. In CI a change under `lib/fp` runs the libcu++ jobs.
 
 `cccl_fp_add_custom_objects(<name> COMPONENT fpmp [LANGUAGE <CXX|CUDA>] [OPTIONS <string>])`
 creates an object library from the source of `libfpmp` with the settings every
-build needs, followed by the options of the caller. A project that needs a build
-none of the targets above covers adds this directory and calls it:
+build needs, followed by the options of the caller. Those come last, so they win
+over the settings of the build: they must not let the compiler fuse a multiply
+and an add again (`-ffp-contract=fast`). A project that needs a build none of
+the targets above covers adds this directory and calls it:
 
 ```cmake
 add_subdirectory(<cccl>/lib/fp fp)
