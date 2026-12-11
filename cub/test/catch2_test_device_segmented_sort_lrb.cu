@@ -422,9 +422,9 @@ struct window_boundary_offset_op
     }
     const std::int64_t pair_length = short_length + long_length;
     const std::int64_t last        = cluster == num_boundaries ? 5 : 4;
-    const std::int64_t position    = segment - (cluster * window - 2);
+    const std::int64_t position    = segment - ((cluster * window) - 2);
     const std::int64_t local       = position < last ? position : last;
-    return (cluster - 1) * 2 * pair_length + (local / 2) * pair_length + (local % 2) * short_length;
+    return ((cluster - 1) * 2 * pair_length) + ((local / 2) * pair_length) + ((local % 2) * short_length);
   }
 };
 
@@ -450,7 +450,7 @@ try
 
   constexpr std::int64_t window = std::numeric_limits<int>::max();
   constexpr window_boundary_offset_op offset_op{window, 9, 1 << 17};
-  constexpr std::int64_t num_segments = window_boundary_offset_op::num_boundaries * window + 2;
+  constexpr std::int64_t num_segments = (window_boundary_offset_op::num_boundaries * window) + 2;
   // The segment right behind num_segments has keys too. It must stay unsorted.
   constexpr std::int64_t num_sorted_items = offset_op(num_segments);
   constexpr std::int64_t num_items        = offset_op(num_segments + 1);

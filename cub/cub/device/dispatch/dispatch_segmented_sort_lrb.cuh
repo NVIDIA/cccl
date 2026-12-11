@@ -385,9 +385,9 @@ _CCCL_HOST_API cudaError_t dispatch(
       using kernels_t _CCCL_NODEBUG       = group_merge_sort_kernels_t<Key, PolicySelector>;
       using capacities_t _CCCL_NODEBUG    = typename kernels_t::template capacities_t<policy_getter_t>;
       // One invocation handles at most INT_MAX segments, like the other segmented dispatches.
-      constexpr auto max_num_segments_per_invocation =
-        static_cast<segmented_sort::global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
-      const auto window_size = [&](segmented_sort::global_segment_offset_t remaining) {
+      const auto window_size = [](segmented_sort::global_segment_offset_t remaining) {
+        constexpr auto max_num_segments_per_invocation =
+          static_cast<segmented_sort::global_segment_offset_t>((::cuda::std::numeric_limits<int>::max)());
         return static_cast<unsigned>((::cuda::std::min) (remaining, max_num_segments_per_invocation));
       };
       const auto partition =
