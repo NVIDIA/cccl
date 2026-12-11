@@ -283,6 +283,14 @@ The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implic
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
 
+A cast to an integer type truncates the value of the pair, ``hi + lo``, toward zero:
+``static_cast<int>(fp32mp2(33554431.5))`` is ``33554431``, although the high limb alone is
+``2^25``. A value outside the range of the integer type saturates to the nearest limit of the
+type, so a negative value converts to ``0`` in an unsigned type and an infinity to the largest
+or the smallest value of the type. A NaN converts to ``0``. Host and device code give the same
+result for every input. The built-in conversion from ``float`` or ``double`` promises less:
+it is undefined in C++ when the truncated value does not fit the integer type.
+
 The ``fp32mp2`` conversions to and from ``double`` run on integer and FP32 instructions by default
 (``CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`` and ``CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE``, on unless
 defined as 0), which keeps FP64 arithmetic off the path a kernel normally takes. Their corner

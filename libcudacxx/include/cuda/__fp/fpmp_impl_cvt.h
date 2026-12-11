@@ -32,6 +32,7 @@
 */
 
 #include <cuda/__fp/fpmp_impl.h>
+#include <cuda/std/__limits/numeric_limits.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -748,6 +749,27 @@ _CCCL_FPMP_CORE_API _FpType __fpmp2_to_float(const _FpType __x_hi, const _FpType
   return __x_hi + __x_lo;
 }
 
+// (hi, lo) -> integer conversions
+//
+// Each returns hi + lo truncated toward zero and saturated to the result type: a value beyond
+// the range of the type, an infinity included, gives the nearest limit of the type (0 for a
+// negative value and an unsigned type), and a NaN gives 0. Host and device agree, see
+// __fpmp_fp2int_rz.
+//
+// Small values, |hi| < 2^24 (float; 2^53 double): the limbs are added with rounding toward
+// zero, which keeps the integer part of the sum, and the saturating conversion does the rest.
+//
+// Large values: hi is an integer, so the integer part of hi + lo is hi plus the tail rounded
+// toward minus infinity for a positive value and toward plus infinity for a negative one
+// ({2^24, -0.75} is 2^24 - 1), and the sum is done in integers. The tail of a normalized pair
+// is at most half an ulp of hi, so only a head at the very limit of the type needs care:
+// {2^31, -1} is 2^31 - 1 and still an int32_t although its head alone is not. The signed
+// conversions add the magnitudes as unsigned integers, where that limit is representable, and
+// compare the sum with it; the unsigned ones take a head equal to 2^32 (2^64) apart.
+//
+// A head that is not finite decides the result alone: its tail carries no value, and after an
+// overflowing conversion from double it may be a NaN or an infinity of the other sign.
+
 // (hi, lo) -> int conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API int32_t __fpmp2_to_int(const _FpType __x_hi, const _FpType __x_lo) noexcept
@@ -762,35 +784,64 @@ _CCCL_FPMP_CORE_API int32_t __fpmp2_to_int(const _FpType __x_hi, const _FpType _
     _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
     return ::cuda::__fpmp_fp2int_rz(__res);
   }
-  else
+  const bool __neg = __x_hi < _FpType(0);
+  if (__abs_hi <= static_cast<_FpType>(0x1.0p31))
   {
-    // Large value: use integer addition to preserve exactness
-    int32_t __hi_int = ::cuda::__fpmp_fp2int_rz(__x_hi);
-    int32_t __lo_int = ::cuda::__fpmp_fp2int_rz(__x_lo);
-    return __hi_int + __lo_int;
+    // Large value within reach of the range: |hi| + floor(tail) as unsigned integers, the tail
+    // being lo with the sign of hi taken off
+    const _FpType __tail     = __neg ? -__x_lo : __x_lo;
+    const int32_t __tail_int = ::cuda::__fpmp_fp2int_rd(__tail);
+    const uint32_t __mag     = ::cuda::__fpmp_fp2uint_rz(__abs_hi) + static_cast<uint32_t>(__tail_int);
+    if (__mag < 0x80000000u)
+    {
+      return __neg ? -static_cast<int32_t>(__mag) : static_cast<int32_t>(__mag);
+    }
   }
+  else if (::cuda::__fpmp_internal_isnan(__x_hi))
+  {
+    return 0;
+  }
+  // Beyond the range, an infinity included
+  return __neg ? (::cuda::std::numeric_limits<int32_t>::min)() : (::cuda::std::numeric_limits<int32_t>::max)();
 } // __fpmp2_to_int
 
 // (hi, lo) -> uint conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API uint32_t __fpmp2_to_uint(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
+  _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
   // Check threshold BEFORE computing sum
   // 2^24 for float, 2^53 for double
   _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__x_hi < __threshold)
+  if (__abs_hi < __threshold)
   {
-    // Small value: use round-toward-zero addition
+    // Small value: use round-toward-zero addition. A negative sum saturates to 0.
     _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
     return ::cuda::__fpmp_fp2uint_rz(__res);
   }
-  else
+  if (!(__x_hi > _FpType(0)))
   {
-    // Large value: use integer addition to preserve exactness
-    uint32_t __hi_uint = ::cuda::__fpmp_fp2uint_rz(__x_hi);
-    int32_t __lo_int   = ::cuda::__fpmp_fp2int_rz(__x_lo);
-    return __hi_uint + __lo_int;
+    // A large negative value, -infinity included, and a NaN. Decided on the head alone: the
+    // tail of an infinite head may be a NaN.
+    return 0;
   }
+  const _FpType __limit = static_cast<_FpType>(0x1.0p32);
+  if (__x_hi <= __limit)
+  {
+    // Large value within reach of the range: hi + floor(lo)
+    const int32_t __lo_int = ::cuda::__fpmp_fp2int_rd(__x_lo);
+    if (__x_hi < __limit)
+    {
+      return ::cuda::__fpmp_fp2uint_rz(__x_hi) + static_cast<uint32_t>(__lo_int);
+    }
+    if (__lo_int < 0)
+    {
+      // 2^32 + floor(lo) is below 2^32: it is the tail, wrapped
+      return static_cast<uint32_t>(__lo_int);
+    }
+  }
+  // Beyond the range, +infinity included
+  return (::cuda::std::numeric_limits<uint32_t>::max)();
 } // __fpmp2_to_uint
 
 // (hi, lo) -> ll conversions
@@ -798,7 +849,7 @@ template <typename _FpType>
 _CCCL_FPMP_CORE_API int64_t __fpmp2_to_ll(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
   _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
-  // Check threshold BEFORE computing sum
+  // Check threshold BEFORE computing sum - for large values, addition loses precision
   // 2^24 for float, 2^53 for double
   _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
   if (__abs_hi < __threshold)
@@ -807,35 +858,64 @@ _CCCL_FPMP_CORE_API int64_t __fpmp2_to_ll(const _FpType __x_hi, const _FpType __
     _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
     return ::cuda::__fpmp_fp2ll_rz(__res);
   }
-  else
+  const bool __neg = __x_hi < _FpType(0);
+  if (__abs_hi <= static_cast<_FpType>(0x1.0p63))
   {
-    // Large value: use integer addition to preserve exactness
-    int64_t __hi_ll = ::cuda::__fpmp_fp2ll_rz(__x_hi);
-    int64_t __lo_ll = ::cuda::__fpmp_fp2ll_rz(__x_lo);
-    return __hi_ll + __lo_ll;
+    // Large value within reach of the range: |hi| + floor(tail) as unsigned integers, the tail
+    // being lo with the sign of hi taken off
+    const _FpType __tail     = __neg ? -__x_lo : __x_lo;
+    const int64_t __tail_int = ::cuda::__fpmp_fp2ll_rd(__tail);
+    const uint64_t __mag     = ::cuda::__fpmp_fp2ull_rz(__abs_hi) + static_cast<uint64_t>(__tail_int);
+    if (__mag < 0x8000000000000000ull)
+    {
+      return __neg ? -static_cast<int64_t>(__mag) : static_cast<int64_t>(__mag);
+    }
   }
+  else if (::cuda::__fpmp_internal_isnan(__x_hi))
+  {
+    return 0;
+  }
+  // Beyond the range, an infinity included
+  return __neg ? (::cuda::std::numeric_limits<int64_t>::min)() : (::cuda::std::numeric_limits<int64_t>::max)();
 } // __fpmp2_to_ll
 
 // (hi, lo) -> ull conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API uint64_t __fpmp2_to_ull(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
+  _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
   // Check threshold BEFORE computing sum
   // 2^24 for float, 2^53 for double
   _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__x_hi < __threshold)
+  if (__abs_hi < __threshold)
   {
-    // Small value: use round-toward-zero addition
+    // Small value: use round-toward-zero addition. A negative sum saturates to 0.
     _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
     return ::cuda::__fpmp_fp2ull_rz(__res);
   }
-  else
+  if (!(__x_hi > _FpType(0)))
   {
-    // Large value: use integer addition to preserve exactness
-    uint64_t __hi_ull = ::cuda::__fpmp_fp2ull_rz(__x_hi);
-    int64_t __lo_ll   = ::cuda::__fpmp_fp2ll_rz(__x_lo);
-    return __hi_ull + __lo_ll;
+    // A large negative value, -infinity included, and a NaN. Decided on the head alone: the
+    // tail of an infinite head may be a NaN.
+    return 0;
   }
+  const _FpType __limit = static_cast<_FpType>(0x1.0p64);
+  if (__x_hi <= __limit)
+  {
+    // Large value within reach of the range: hi + floor(lo)
+    const int64_t __lo_int = ::cuda::__fpmp_fp2ll_rd(__x_lo);
+    if (__x_hi < __limit)
+    {
+      return ::cuda::__fpmp_fp2ull_rz(__x_hi) + static_cast<uint64_t>(__lo_int);
+    }
+    if (__lo_int < 0)
+    {
+      // 2^64 + floor(lo) is below 2^64: it is the tail, wrapped
+      return static_cast<uint64_t>(__lo_int);
+    }
+  }
+  // Beyond the range, +infinity included
+  return (::cuda::std::numeric_limits<uint64_t>::max)();
 } // __fpmp2_to_ull
 
 // __fpmp_fp128 operations (only for FpType == double)
