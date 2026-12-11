@@ -219,12 +219,15 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_USE_BUILTIN_FMAX()
         if constexpr (is_floating_point_v<_Tp>)
         {
-// GCC builtins do not treat NaN properly
+          _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: Cannot invoke non-tile function '__builtin_fmaxf' from tile code
+          {
+            // GCC builtins do not treat NaN properly
 #  if _CCCL_COMPILER(GCC)
-          NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmax(__x, __y);))
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmax(__x, __y);))
 #  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-          return ::cuda::std::__with_builtin_fmax(__x, __y);
+            return ::cuda::std::__with_builtin_fmax(__x, __y);
 #  endif // !_CCCL_COMPILER(GCC)
+          }
         }
 #endif // _CCCL_USE_BUILTIN_FMAX
       }
@@ -372,12 +375,15 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_USE_BUILTIN_FMIN()
         if constexpr (is_floating_point_v<_Tp>)
         {
-          // GCC builtins do not treat NaN properly
+          _CCCL_CUDA_TARGET_IF(SIMT) // See fmax
+          {
+            // GCC builtins do not treat NaN properly
 #  if _CCCL_COMPILER(GCC)
-          NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmin(__x, __y);))
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmin(__x, __y);))
 #  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-          return ::cuda::std::__with_builtin_fmin(__x, __y);
+            return ::cuda::std::__with_builtin_fmin(__x, __y);
 #  endif // !_CCCL_COMPILER(GCC)
+          }
         }
 #endif // _CCCL_USE_BUILTIN_FMIN
       }
