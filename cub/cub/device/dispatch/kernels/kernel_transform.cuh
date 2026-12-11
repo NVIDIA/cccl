@@ -1049,10 +1049,10 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
     // .ignore_oob protects the first and last tiles from reading before/past the allocation. For all other tiles,
     // head_padding and tail_padding are always 0, so this degenerates to an ordinary full-tile bulk copy. This lets
     // every block, regardless of position in the grid, share the same single code path.
-    if (cuda::device::__block_elect_one())
+    if (::cuda::device::__block_elect_one())
     {
       _CCCL_IKET_RANGE_PUSH(BarrierSetup);
-      ptx::mbarrier_init(&bar, 1);
+      ::cuda::ptx::mbarrier_init(&bar, 1);
       _CCCL_IKET_RANGE_POP();
 
       char* smem                         = smem_base;
@@ -1069,7 +1069,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       _CCCL_IKET_RANGE_POP();
 
       _CCCL_IKET_RANGE_PUSH(ExpectTx);
-      ptx::mbarrier_arrive_expect_tx(ptx::sem_relaxed, ptx::scope_cta, ptx::space_shared, &bar, total_copied);
+      ::cuda::ptx::mbarrier_arrive_expect_tx(ptx::sem_relaxed, ptx::scope_cta, ptx::space_shared, &bar, total_copied);
       _CCCL_IKET_RANGE_POP();
 
       // Triggering the next kernel launch here led to slowdowns in the non .ignore_oob path (see comments there), but

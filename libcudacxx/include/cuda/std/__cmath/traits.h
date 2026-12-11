@@ -99,7 +99,7 @@ _CCCL_REQUIRES(__is_fp_v<_Tp>)
 #if _CCCL_HAS_NVBF16()
       if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
       {
-        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hgt(__x, __y);))
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hgt(__x, __y);)) // NOLINT(cccl-avoid-adl)
       }
 #endif // _CCCL_HAS_NVBF16()
     }
@@ -161,7 +161,7 @@ _CCCL_REQUIRES(__is_fp_v<_Tp>)
 #if _CCCL_HAS_NVBF16()
       if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
       {
-        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hge(__x, __y);))
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hge(__x, __y);)) // NOLINT(cccl-avoid-adl)
       }
 #endif // _CCCL_HAS_NVBF16()
     }
@@ -224,7 +224,7 @@ _CCCL_REQUIRES(__is_fp_v<_Tp>)
 #if _CCCL_HAS_NVBF16()
       if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
       {
-        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hlt(__x, __y);))
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hlt(__x, __y);)) // NOLINT(cccl-avoid-adl)
       }
 #endif // _CCCL_HAS_NVBF16()
     }
@@ -286,7 +286,7 @@ _CCCL_REQUIRES(__is_fp_v<_Tp>)
 #if _CCCL_HAS_NVBF16()
       if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
       {
-        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hle(__x, __y);))
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hle(__x, __y);)) // NOLINT(cccl-avoid-adl)
       }
 #endif // _CCCL_HAS_NVBF16()
     }
@@ -349,7 +349,7 @@ _CCCL_REQUIRES(__is_fp_v<_Tp>)
 #if _CCCL_HAS_NVBF16()
       if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
       {
-        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hne(__x, __y);))
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return __hne(__x, __y);)) // NOLINT(cccl-avoid-adl)
       }
 #endif // _CCCL_HAS_NVBF16()
     }

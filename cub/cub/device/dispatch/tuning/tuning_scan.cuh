@@ -1011,10 +1011,10 @@ struct policy_selector
     {
       // 256 / sizeof(InputValueT) items fit into 48KiB SMEM. We take the largest number of items up to that which
       // minimizes bank conflicts.
-      const int step =
-        bank_conflict_optimal_items(input_value_size, 2) - bank_conflict_optimal_items(input_value_size, 1);
-      lookahead_policy.items_per_thread =
-        bank_conflict_optimal_items(input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
+      const int step                    = _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 2)
+                                        - _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 1);
+      lookahead_policy.items_per_thread = _CUB::detail::scan::bank_conflict_optimal_items(
+        input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
     }
 
     return lookahead_policy;
