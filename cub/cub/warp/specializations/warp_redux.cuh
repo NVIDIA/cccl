@@ -345,7 +345,7 @@ warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reductio
   }
   else if constexpr (is_warp_redux_min_max_large_int_supported<ReductionOp, T>)
   {
-    NV_IF_TARGET(NV_PROVIDES_SM_80, (return cub::detail::warp_redux_min_max_large(input, mask, reduction_op);))
+    NV_IF_TARGET(NV_PROVIDES_SM_80, (return _CUB::detail::warp_redux_min_max_large(input, mask, reduction_op);))
   }
   else if constexpr (is_warp_redux_min_max_floating_point_supported<ReductionOp, T>)
   {

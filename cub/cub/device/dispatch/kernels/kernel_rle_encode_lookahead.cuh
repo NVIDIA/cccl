@@ -72,7 +72,7 @@ constexpr unsigned full_mask = 0xffffffffu;
 
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void wait_parity(::cuda::std::uint64_t* bar, unsigned parity)
 {
-  while (!ptx::mbarrier_try_wait_parity(bar, parity))
+  while (!::cuda::ptx::mbarrier_try_wait_parity(bar, parity))
   {
   }
 }
@@ -214,7 +214,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE int nth_set_bit(unsigned flag_mask, int rank)
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int half_width = 16; half_width >= 1; half_width /= 2)
   {
-    const int set_bits_in_low_half = __popc(flag_mask & ((1u << half_width) - 1u));
+    const int set_bits_in_low_half = ::__popc(flag_mask & ((1u << half_width) - 1u));
     if (rank >= set_bits_in_low_half)
     {
       rank -= set_bits_in_low_half;
@@ -261,7 +261,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile_keys(
     if (!keys_staged)
     {
       // vvv regressed case: no TMA; full now only means "tile_id_buf[slot] is valid" vvv
-      ptx::mbarrier_arrive(full_bar);
+      ::cuda::ptx::mbarrier_arrive(full_bar);
       // ^^^ regressed case ^^^
     }
     else
@@ -270,8 +270,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile_keys(
       const unsigned nbytes = static_cast<unsigned>((tile_len + (first_tile ? 0 : SlotPad)) * int{sizeof(KeyT)});
       const unsigned span_bytes =
         (nbytes + base_skip + (detail::bulk_copy_min_align - 1)) & ~unsigned{detail::bulk_copy_min_align - 1};
-      ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, full_bar, span_bytes);
-      ptx::cp_async_bulk_ignore_oob(
+      ::cuda::ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, full_bar, span_bytes);
+      ::cuda::ptx::cp_async_bulk_ignore_oob(
         ptx::space_shared,
         ptx::space_global,
         slot + (first_tile ? SlotPad : 0),
@@ -284,7 +284,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile_keys(
         full_bar);
     }
   }
-  __syncwarp();
+  ::__syncwarp();
 }
 
 // CLC is fast, so folding it into LOAD won't cost performance, and it saves us 32 threads
@@ -298,18 +298,18 @@ clc_next_tile_id(uint4& clc_resp, ::cuda::std::uint64_t& clc_bar, int pipeline_g
     // try_cancel wrote clc_resp via the async proxy
     // TODO(nan): possibly unnecessary; the mbarrier try_wait visibility guarantee is documented for cp.async.bulk
     // but not for CLC (doc gap) -- keep the defensive fence until the PTX docs or gonzalobg confirm
-    ptx::fence_proxy_async(ptx::space_shared);
+    ::cuda::ptx::fence_proxy_async(ptx::space_shared);
     const uint4 resp_snapshot = clc_resp;
-    ptx::fence_proxy_async(ptx::space_shared);
-    const bool canceled = ptx::clusterlaunchcontrol_query_cancel_is_canceled(resp_snapshot);
+    ::cuda::ptx::fence_proxy_async(ptx::space_shared);
+    const bool canceled = ::cuda::ptx::clusterlaunchcontrol_query_cancel_is_canceled(resp_snapshot);
     if (canceled)
     {
-      next = ptx::clusterlaunchcontrol_query_cancel_get_first_ctaid_x<int>(resp_snapshot);
-      ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, &clc_bar, 16);
-      ptx::clusterlaunchcontrol_try_cancel(&clc_resp, &clc_bar);
+      next = ::cuda::ptx::clusterlaunchcontrol_query_cancel_get_first_ctaid_x<int>(resp_snapshot);
+      ::cuda::ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, &clc_bar, 16);
+      ::cuda::ptx::clusterlaunchcontrol_try_cancel(&clc_resp, &clc_bar);
     }
   }
-  return __shfl_sync(full_mask, next, 0);
+  return ::__shfl_sync(full_mask, next, 0);
 }
 
 // calculate head_flags: each iter is 32 consecutive elements (lane L owns loc = warp_tile_offset + iter*32 + L)
@@ -348,7 +348,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned compute_head_flags(
     const int head            = (loc < tile_len) ? (is_global_first ? 1 : !(key == pred)) : 0;
 
     // gather the chunk's 32 head bits into one flag word; lane i keeps chunk i's word
-    const unsigned flags = __ballot_sync(full_mask, head);
+    const unsigned flags = ::__ballot_sync(full_mask, head);
     if (lane_id == iter)
     {
       my_flags = flags;
@@ -370,9 +370,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void reduce_and_publish_tile_state(
   static_assert(ComputeWarps <= 32, "ComputeWarps must be less than 32!");
   const bool active        = lane_id < ComputeWarps;
   const int warp_run_count = active ? slot_warp_run_counts[lane_id] : 0;
-  const int run_count      = __reduce_add_sync(full_mask, warp_run_count);
+  const int run_count      = ::__reduce_add_sync(full_mask, warp_run_count);
   // last head = the highest-index warp that has any run (its last_head is the tile's last head)
-  const unsigned warps_with_runs = __ballot_sync(full_mask, warp_run_count > 0);
+  const unsigned warps_with_runs = ::__ballot_sync(full_mask, warp_run_count > 0);
   // CRITICAL: publish as soon as possible, this is why we calculate head_flags first
   // headless tile deserves a special branch because it is very common when problem is sparse
   if (warps_with_runs)
@@ -396,8 +396,8 @@ stage_head_positions(unsigned my_flags, position_t* pos_dst, int warp_tile_offse
 {
   // we store run R at warp_tile_offset + (R ^ (R>>5)) to avoid bank conflicts for dense cases
   // (CRITICAL for MaxSeg=1,2,4)
-  const int word_run_count = __popc(my_flags); // this word's head count
-  typename WarpScan<int>::TempStorage warp_scan_storage;
+  const int word_run_count = ::__popc(my_flags); // this word's head count
+  WarpScan<int>::TempStorage warp_scan_storage;
   int runs_before_word;
   // runs_before_word is a running sum of run_count, so each lane know each chunk's base
   WarpScan<int>(warp_scan_storage).ExclusiveSum(word_run_count, runs_before_word);
@@ -407,8 +407,8 @@ stage_head_positions(unsigned my_flags, position_t* pos_dst, int warp_tile_offse
     unsigned pending_heads = my_flags; // this word's head mask; we need to "peel" it headbit by headbit
     for (int run_index = runs_before_word; pending_heads; ++run_index)
     {
-      const int head_offset = __ffs(static_cast<int>(pending_heads)) - 1; // offset (0..31) of the next head within the
-                                                                          // word
+      const int head_offset = ::__ffs(static_cast<int>(pending_heads)) - 1; // offset (0..31) of the next head within
+                                                                            // the word
       pos_dst[warp_tile_offset + _CUB::detail::rle::encode::swizzle_xor_stride32(run_index)] =
         static_cast<position_t>(word_pos + head_offset);
       pending_heads &= (pending_heads - 1); // clear the lowest set bit
@@ -436,20 +436,19 @@ struct head_flag_decode_t
   _CCCL_DEVICE_API _CCCL_FORCEINLINE head_flag_decode_t(const unsigned* slot_head_flags, int warp_tile_id, int lane_id)
       : lane_head_flag_word(slot_head_flags[(warp_tile_id * detail::warp_threads) + lane_id])
   {
-    lane_head_flag_word           = slot_head_flags[warp_tile_id * detail::warp_threads + lane_id];
-    const int lane_word_run_count = __popc(lane_head_flag_word);
-    typename WarpScan<int>::TempStorage warp_scan_storage;
+    const int lane_word_run_count = ::__popc(lane_head_flag_word);
+    WarpScan<int>::TempStorage warp_scan_storage;
     WarpScan<int>(warp_scan_storage).ExclusiveSum(lane_word_run_count, lane_runs_before_word);
     // lane i: # of runs starting in head_flag words [0, i), i.e. in elements [0, i*32)
     // lane i -> first head position in head flag words [i, 32)
     // if our own run_count is >0, the head is here!
     // empty should be +infinity, since we use min
-    lane_first_head_from_word = lane_word_run_count ? ((lane_id * 32) + __ffs(lane_head_flag_word) - 1) : 0x7fffffff;
+    lane_first_head_from_word = lane_word_run_count ? ((lane_id * 32) + ::__ffs(lane_head_flag_word) - 1) : 0x7fffffff;
     // if not, we loop to find the next head in flag word [i, 32). this is just a fold with min
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int offset = 1; offset < 32; offset <<= 1)
     {
-      const int shuffled_first_head = __shfl_down_sync(full_mask, lane_first_head_from_word, offset);
+      const int shuffled_first_head = ::__shfl_down_sync(full_mask, lane_first_head_from_word, offset);
       lane_first_head_from_word =
         (::cuda::std::min) (lane_first_head_from_word, (lane_id + offset < 32) ? shuffled_first_head : 0x7fffffff);
     }
@@ -469,7 +468,7 @@ struct head_flag_decode_t
       // propose candidate
       const int candidate_word_idx = flag_word_idx + step;
       // read the i'th row
-      const int candidate_runs_before = __shfl_sync(full_mask, lane_runs_before_word, candidate_word_idx);
+      const int candidate_runs_before = ::__shfl_sync(full_mask, lane_runs_before_word, candidate_word_idx);
       if (candidate_word_idx < ItemsPerThread && candidate_runs_before <= run_idx)
       {
         flag_word_idx = candidate_word_idx;
@@ -478,19 +477,19 @@ struct head_flag_decode_t
     // the lane now knows the index of the word containing its head
     // we need to convert it to the element position
     // where is my head in the word?
-    const int run_rank_in_word = run_idx - __shfl_sync(full_mask, lane_runs_before_word, flag_word_idx);
+    const int run_rank_in_word = run_idx - ::__shfl_sync(full_mask, lane_runs_before_word, flag_word_idx);
     // get the actual word
-    const unsigned flag_word = __shfl_sync(full_mask, lane_head_flag_word, flag_word_idx);
+    const unsigned flag_word = ::__shfl_sync(full_mask, lane_head_flag_word, flag_word_idx);
     // where's the first head in any word after mine?
-    const int first_head_after_word = __shfl_sync(full_mask, lane_first_head_from_word, (flag_word_idx + 1) & 31);
+    const int first_head_after_word = ::__shfl_sync(full_mask, lane_first_head_from_word, (flag_word_idx + 1) & 31);
     // how many heads my word has?
-    const int flag_word_run_count = __popc(flag_word);
+    const int flag_word_run_count = ::__popc(flag_word);
     // position of my head inside the word
     const int head_bit_in_word = _CUB::detail::rle::encode::nth_set_bit(
       flag_word, (run_rank_in_word < flag_word_run_count) ? run_rank_in_word : 0);
     const int head_pos_in_warp_tile = (flag_word_idx * 32) + head_bit_in_word;
     // where does my run end? try find the position of next head in word
-    const int next_head_in_word = (flag_word_idx * 32) + __ffs(flag_word & (~1u << head_bit_in_word)) - 1;
+    const int next_head_in_word = (flag_word_idx * 32) + ::__ffs(flag_word & (~1u << head_bit_in_word)) - 1;
     // does my word contain a head after mine? if not, next_head_in_word is garbage, and we use first_head_after_word
     const int next_head_pos = (run_rank_in_word + 1 < flag_word_run_count) ? next_head_in_word : first_head_after_word;
     // NOTE: for the last run head in warp tile, next_head_pos is garbage
@@ -538,7 +537,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
           }
         }
       }
-    } while (__any_sync(full_mask, !ready));
+    } while (::__any_sync(full_mask, !ready));
 
     constexpr int tile_size = _CUB::detail::current_policy<PolicySelector>().lookahead.tile_size();
     int lane_run_count = 0, lane_last_packed = -1;
@@ -556,10 +555,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
       }
     }
     // vote for the highest tile id with runs
-    const int last_packed = __reduce_max_sync(full_mask, lane_last_packed);
+    const int last_packed = ::__reduce_max_sync(full_mask, lane_last_packed);
 
     // reduce across the warp, then roll this window into the running prefix
-    const int window_run_count = __reduce_add_sync(full_mask, lane_run_count);
+    const int window_run_count = static_cast<int>(::__reduce_add_sync(full_mask, lane_run_count));
     // every folded tile is full, and run-less tiles publish open_len == tile_size, so the open length is the
     // last run-carrying tile's open_len plus tile_size for each tile after it
     const int window_open_length =
@@ -757,26 +756,26 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   {
     for (int slot_id = 0; slot_id < max_key_ring_stages; ++slot_id)
     {
-      ptx::mbarrier_init(&full[slot_id], 1);
-      ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
-      ptx::mbarrier_init(&prefixed[slot_id], 1);
-      ptx::mbarrier_init(&empty[slot_id], store_warps + 1); // store warps + the bookkeeper
+      ::cuda::ptx::mbarrier_init(&full[slot_id], 1);
+      ::cuda::ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
+      ::cuda::ptx::mbarrier_init(&prefixed[slot_id], 1);
+      ::cuda::ptx::mbarrier_init(&empty[slot_id], store_warps + 1); // store warps + the bookkeeper
       for (int cw = 0; cw < compute_warps; ++cw)
       {
-        ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], 1); // that compute warp's lane0
+        ::cuda::ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], 1); // that compute warp's lane0
       }
     }
     for (int p = 0; p < max_pos_ring_stages; ++p)
     {
-      ptx::mbarrier_init(&pos_buf_free[p], store_warps);
+      ::cuda::ptx::mbarrier_init(&pos_buf_free[p], store_warps);
     }
 
-    ptx::mbarrier_init(&clc_bar, 1); // 1 arrival
+    ::cuda::ptx::mbarrier_init(&clc_bar, 1); // 1 arrival
   }
   // normal smem writes (e.g. mbarrier_init) go through the generic proxy
   // the TMA operations access shared memory through the async proxy. these are separate visibility domains,
   // so the init writes are not automatically visible to TMA.
-  ptx::fence_proxy_async(ptx::space_shared);
+  ::cuda::ptx::fence_proxy_async(ptx::space_shared);
   __syncthreads();
 
   constexpr warpspeed::SquadDesc squadLoad{0, 1};
@@ -796,8 +795,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
         if (lane_id == 0)
         {
           // 16 is the try_cancel byte tx
-          ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, &clc_bar, 16);
-          ptx::clusterlaunchcontrol_try_cancel(&clc_resp, &clc_bar);
+          ::cuda::ptx::mbarrier_arrive_expect_tx(ptx::sem_release, ptx::scope_cta, ptx::space_shared, &clc_bar, 16);
+          ::cuda::ptx::clusterlaunchcontrol_try_cancel(&clc_resp, &clc_bar);
         }
         ring_cursor_t key_ring;
         for (int pipeline_gen = 0;; ++pipeline_gen, key_ring.advance(key_ring_stages))
@@ -816,9 +815,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           {
             if (lane_id == 0)
             {
-              ptx::mbarrier_arrive(&full[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&full[slot_id]);
             }
-            __syncwarp();
+            ::__syncwarp();
             break;
           }
           // over-fetch one 16B chunk to the left, so that we get last tiles last key
@@ -859,8 +858,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             if (lane_id == 0)
             {
               // STORE waits computed + its warp-tile's staged_warp_tile, so arrive both
-              ptx::mbarrier_arrive(&computed[slot_id]);
-              ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]);
+              ::cuda::ptx::mbarrier_arrive(&computed[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]);
             }
             break;
           }
@@ -886,9 +885,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               key_buf, warp_tile_offset, tile_len, tile_id, lane_id, 0);
             // ^^^ regressed case ^^^
           }
-          local_run_count = __reduce_add_sync(full_mask, __popc(my_flags));
+          local_run_count = static_cast<int>(::__reduce_add_sync(full_mask, ::__popc(my_flags)));
           // each lane in a warp now has a mask that tells which chunk is non empty
-          const unsigned nonempty_chunk_mask = __ballot_sync(full_mask, my_flags != 0u);
+          const unsigned nonempty_chunk_mask = ::__ballot_sync(full_mask, my_flags != 0u);
           // if warptile is non empty (has heads), we get the location of warps first head and last head
           if (nonempty_chunk_mask)
           {
@@ -897,8 +896,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             // measured alternative: letting lanes first_chunk/last_chunk store the heads directly (skipping both
             // shuffles) regresses ~1%: the conditional stores plus the extra __syncwarp needed before the computed
             // arrive cost more than the two shuffles
-            const unsigned first_chunk_mask = __shfl_sync(full_mask, my_flags, first_chunk);
-            const unsigned last_chunk_mask  = __shfl_sync(full_mask, my_flags, last_chunk);
+            const unsigned first_chunk_mask = ::__shfl_sync(full_mask, my_flags, first_chunk);
+            const unsigned last_chunk_mask  = ::__shfl_sync(full_mask, my_flags, last_chunk);
             _CCCL_ASSERT((first_chunk_mask != 0u) && (last_chunk_mask != 0u), "nonempty chunk with an empty mask");
             warp_first_head = warp_tile_offset + (first_chunk * 32) + ::cuda::std::countr_zero(first_chunk_mask);
             warp_last_head  = warp_tile_offset + (last_chunk * 32) + 31 - ::cuda::std::countl_zero(last_chunk_mask);
@@ -909,7 +908,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             warp_run_counts[slot_id][compute_warp_id]  = local_run_count;
             warp_first_heads[slot_id][compute_warp_id] = warp_first_head;
             warp_last_heads[slot_id][compute_warp_id]  = warp_last_head;
-            ptx::mbarrier_arrive(&computed[slot_id]); // each compute warp arrives
+            ::cuda::ptx::mbarrier_arrive(&computed[slot_id]); // each compute warp arrives
           }
           // warp 0 waits all compute warp arrivals so that every warp's results are visible
           // then collect results from all warptiles and publish the tile run count and tile open len
@@ -939,10 +938,11 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             _CUB::detail::rle::encode::stage_head_positions<items_per_thread>(
               my_flags, pos_dst, warp_tile_offset, lane_id);
           } // stage flags
-          __syncwarp();
+          ::__syncwarp();
           if (lane_id == 0)
           {
-            ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]); // this warp-tile's positions ready
+            ::cuda::ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]); // this warp-tile's positions
+                                                                                       // ready
           }
         }
       }
@@ -964,7 +964,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           {
             if (lane_id == 0)
             {
-              ptx::mbarrier_arrive(&prefixed[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&prefixed[slot_id]);
             }
             break;
           }
@@ -981,7 +981,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             poll_dense_mode,
             curr_prefix_run_count,
             curr_prefix_open_length);
-          __syncwarp();
+          ::__syncwarp();
 
           // hand the prefix to the STORE warps and the bookkeeper
           if (lane_id == 0)
@@ -989,7 +989,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             prefix_packed[slot_id] = prefix_t::pack(curr_prefix_run_count, curr_prefix_open_length);
             // CRITICAL: POLL doesn't participate in empty. This arrive gates STORE -> empty -> LOAD's
             // rewrite of the slot, so all reads of slot_id must precede it. Same chain bounds full's phase.
-            ptx::mbarrier_arrive(&prefixed[slot_id]); // prefix ready, store may proceed
+            ::cuda::ptx::mbarrier_arrive(&prefixed[slot_id]); // prefix ready, store may proceed
           }
         }
       }
@@ -1010,7 +1010,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           {
             if (lane_id == 0)
             {
-              ptx::mbarrier_arrive(&empty[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&empty[slot_id]);
             }
             break;
           }
@@ -1022,7 +1022,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const position_t* run_positions = pos_buf + (static_cast<size_t>(pos_ring.slot) * tile_size);
           const int warp_tile_id          = store_warp_idx;
           const int warp_tile_run_count   = warp_run_counts[slot_id][warp_tile_id];
-          const int runs_before_warp_tile = __shfl_sync(full_mask, lane_runs_before_warp_tile, warp_tile_id);
+          const int runs_before_warp_tile = ::__shfl_sync(full_mask, lane_runs_before_warp_tile, warp_tile_id);
           // if the compute warp decided to skip staging for this warp tile, the positions were never staged:
           // decode them from the head flags and buffer intermediate results in register
           // At run_count == 0 COMPUTE stages nothing but we fall through to the staged drain; safe only
@@ -1056,10 +1056,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               buf_run_length[it] = run.next_head_pos - run.head_pos_in_warp_tile;
             }
 
-            __syncwarp();
+            ::__syncwarp();
             if (lane_id == 0 && pos_ring_stages < key_ring_stages)
             {
-              ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
+              ::cuda::ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
             }
 
             // wait for prefixed (3/3)
@@ -1082,10 +1082,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 d_counts[global_run_idx] = buf_run_length[it];
               }
             }
-            __syncwarp();
+            ::__syncwarp();
             if (lane_id == 0)
             {
-              ptx::mbarrier_arrive(&empty[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&empty[slot_id]);
             }
             continue;
           } // reg buf
@@ -1162,15 +1162,15 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
             // ^^^ regressed case ^^^
           }
-          __syncwarp();
+          ::__syncwarp();
           if (lane_id == 0)
           {
             if (pos_ring_stages < key_ring_stages)
             {
-              ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
+              ::cuda::ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
             }
             // store done, load may proceed!
-            ptx::mbarrier_arrive(&empty[slot_id]);
+            ::cuda::ptx::mbarrier_arrive(&empty[slot_id]);
           }
         }
       }
@@ -1187,7 +1187,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           {
             if (lane_id == 0)
             {
-              ptx::mbarrier_arrive(&empty[slot_id]);
+              ::cuda::ptx::mbarrier_arrive(&empty[slot_id]);
             }
             break;
           }
@@ -1198,8 +1198,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const auto [lane_warp_tile_run_count, lane_runs_before_warp_tile] =
             _CUB::detail::rle::encode::scan_warp_tile_run_counts<compute_warps>(warp_run_counts[slot_id], lane_id);
           const int tile_total_runs =
-            __shfl_sync(full_mask, lane_runs_before_warp_tile + lane_warp_tile_run_count, compute_warps - 1);
-          const unsigned nonempty_warp_tiles_mask = __ballot_sync(full_mask, lane_warp_tile_run_count > 0);
+            ::__shfl_sync(full_mask, lane_runs_before_warp_tile + lane_warp_tile_run_count, compute_warps - 1);
+          const unsigned nonempty_warp_tiles_mask = ::__ballot_sync(full_mask, lane_warp_tile_run_count > 0);
           // every count this warp closes gets its key written too: a run's key is its LAST element,
           // which lives in the closing tile's keys (position -1 reads the over-fetched boundary element)
           const KeyT* bk_tile_keys = keys_staged ? tile_buf + (static_cast<size_t>(slot_id) * slot_stride) + slot_pad
@@ -1220,7 +1220,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               curr_prefix_run_count + lane_runs_before_warp_tile + lane_warp_tile_run_count - 1;
             if (later_nonempty_warp_tiles)
             {
-              const int next_nonempty_warp_tile = lane_id + 1 + __ffs(later_nonempty_warp_tiles) - 1;
+              const int next_nonempty_warp_tile = lane_id + 1 + ::__ffs(later_nonempty_warp_tiles) - 1;
               const int close_pos               = warp_first_heads[slot_id][next_nonempty_warp_tile];
               d_unique[last_run_global_idx]     = bk_tile_keys[close_pos - 1 + bk_key_skip];
               d_counts[last_run_global_idx]     = close_pos - warp_last_heads[slot_id][lane_id];
@@ -1233,12 +1233,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
             // else: this run is open in this tile, now this became a job for the next tile (see below)
           }
-          __syncwarp();
+          ::__syncwarp();
           // now we need to finish last tile's open run
           if (lane_id == 0)
           {
             const bool any_head  = (nonempty_warp_tiles_mask != 0);
-            const int first_head = any_head ? warp_first_heads[slot_id][__ffs(nonempty_warp_tiles_mask) - 1] : -1;
+            const int first_head = any_head ? warp_first_heads[slot_id][::__ffs(nonempty_warp_tiles_mask) - 1] : -1;
             // if our tile has a head, i.e. it stops here
             if (any_head && curr_prefix_run_count > 0)
             {
@@ -1257,7 +1257,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             {
               *d_num_runs = (NumRunsT) (curr_prefix_run_count + tile_total_runs);
             }
-            ptx::mbarrier_arrive(&empty[slot_id]); // bookkeeping done, slot may recycle
+            ::cuda::ptx::mbarrier_arrive(&empty[slot_id]); // bookkeeping done, slot may recycle
           }
         }
       }

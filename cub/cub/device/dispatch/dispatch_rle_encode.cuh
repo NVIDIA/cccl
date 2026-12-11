@@ -279,7 +279,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
       temp_storage_bytes = 1; // just fulfill the contract that CUB always requires some temporary storage
       return cudaSuccess;
     }
-    return CubDebug(cudaMemsetAsync(
+    return CubDebug(::cudaMemsetAsync(
       THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_num_runs_out), 0, sizeof(num_runs_t), stream));
   }
 
@@ -358,7 +358,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -390,7 +390,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
