@@ -87,7 +87,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(RleNonTrivialRunsAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case RleNonTrivialRunsAlgorithm::lookback:
       return "RleNonTrivialRunsAlgorithm::lookback";

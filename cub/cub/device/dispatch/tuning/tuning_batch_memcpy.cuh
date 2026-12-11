@@ -147,7 +147,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(BatchedCopyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case BatchedCopyAlgorithm::lookback:
       return "BatchedCopyAlgorithm::lookback";

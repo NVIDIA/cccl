@@ -82,7 +82,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ThreeWayPartitionAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case ThreeWayPartitionAlgorithm::lookback:
       return "ThreeWayPartitionAlgorithm::lookback";
