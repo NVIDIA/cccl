@@ -59,6 +59,9 @@ using span_alias = cuda::std::span<int, 4>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   int storage[3]                             = {-7, 0, 42};
   int wide_storage[4]                        = {-31, 17, 8, -64};
   const int const_storage[2]                 = {5, -9};

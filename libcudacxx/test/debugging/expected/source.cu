@@ -72,6 +72,9 @@ using expected_alias = cuda::std::expected<int, error_info>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::expected<int, int> value_int_val{42};
   inspect_value_int(value_int_val);
 

@@ -41,6 +41,9 @@
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   // Allocate test data with mutable backing (required by annotated_ptr)
   int streaming_data  = 42;
   int persisting_data = 100;
