@@ -81,7 +81,7 @@ __copy_from_unsigned_storage(const _SimdStorageU32& __tmp) noexcept
 //----------------------------------------------------------------------------------------------------------------------
 // device-only functions
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 
 template <size_t _Np>
 [[nodiscard]] _CCCL_DEVICE_API constexpr __array_u32_t<_Np>
@@ -236,7 +236,7 @@ __vmax_8bit_x4(const __array_u32_t<_Np>& __lhs_u, const __array_u32_t<_Np>& __rh
 }
 
 #  endif // _CCCL_HAS_SIMD_8BIT()
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 

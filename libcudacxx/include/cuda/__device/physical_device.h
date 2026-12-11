@@ -211,7 +211,8 @@ class __physical_device
   }
 
 public:
-  _CCCL_HIDE_FROM_ABI __physical_device() = default;
+  // User-provided so nvcc does not deduce this constructor as __tile__.
+  _CCCL_HOST_API __physical_device() {}
 
   _CCCL_HOST_API ~__physical_device()
   {
