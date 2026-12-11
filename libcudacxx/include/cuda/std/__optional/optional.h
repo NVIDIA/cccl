@@ -120,9 +120,9 @@ public:
   _CCCL_HIDE_FROM_ABI constexpr optional(optional&&)      = default;
   _CCCL_API constexpr optional(nullopt_t) noexcept {}
 
-  _CCCL_TEMPLATE(class _In_place_t, class... _Args)
-  _CCCL_REQUIRES(is_same_v<_In_place_t, in_place_t> _CCCL_AND is_constructible_v<value_type, _Args...>)
-  _CCCL_API constexpr explicit optional(_In_place_t, _Args&&... __args)
+  _CCCL_TEMPLATE(class _InPlaceT, class... _Args)
+  _CCCL_REQUIRES(is_same_v<_InPlaceT, in_place_t> _CCCL_AND is_constructible_v<value_type, _Args...>)
+  _CCCL_API constexpr explicit optional(_InPlaceT, _Args&&... __args)
       : __base(in_place_t{}, ::cuda::std::forward<_Args>(__args)...)
   {}
 

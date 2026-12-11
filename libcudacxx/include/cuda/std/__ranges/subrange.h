@@ -263,8 +263,8 @@ public:
     return __begin_ == __end_;
   }
 
-  _CCCL_TEMPLATE(subrange_kind _Kind_ = _Kind)
-  _CCCL_REQUIRES((_Kind_ == subrange_kind::sized))
+  _CCCL_TEMPLATE(subrange_kind _SubrangeKind = _Kind)
+  _CCCL_REQUIRES((_SubrangeKind == subrange_kind::sized))
   _CCCL_API constexpr make_unsigned_t<iter_difference_t<_Iter>> size() const
   {
     if constexpr (_StoreSize)
