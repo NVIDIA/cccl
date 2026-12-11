@@ -148,16 +148,16 @@ template <typename It>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_iterator_info() -> iterator_info
 {
   using vt = it_value_t<It>;
-  iterator_info info{static_cast<int>(size_of<vt>),
-                     static_cast<int>(align_of<vt>),
+  iterator_info info{int{size_of<vt>},
+                     int{align_of<vt>},
                      ::cuda::is_trivially_copyable_v<vt>,
                      THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
   if constexpr (::cuda::__iter_can_unwrap<It>)
   {
     using mt                                      = ::cuda::__unwrapped_iter_value_t<It>;
     info.can_unwrap_to_contiguous                 = true;
-    info.unwrapped_value_size                     = static_cast<int>(size_of<mt>);
-    info.unwrapped_value_alignment                = static_cast<int>(align_of<mt>);
+    info.unwrapped_value_size                     = int{size_of<mt>};
+    info.unwrapped_value_alignment                = int{align_of<mt>};
     info.unwrapped_value_is_trivially_relocatable = ::cuda::is_trivially_copyable_v<mt>;
   }
   return info;
