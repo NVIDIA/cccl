@@ -714,7 +714,7 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
   _CCCL_DEVICE_API void operator()(AlignedPtr aligned_ptr) const
   {
     using T         = typename AlignedPtr::value_type;
-    const char* src = aligned_ptr.__ptr_ + offset * sizeof(T);
+    const char* src = aligned_ptr.__ptr_ + (offset * sizeof(T));
     char* dst       = smem;
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(src), "");
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(dst), "");
@@ -732,8 +732,8 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
       ::cuda::device::__bulk_load_unaligned_ignore_oob(dst, src, unsigned{sizeof(T)} * valid_items, head_padding, &bar);
     total_copied += bytes_to_copy;
 
-    smem += TilePadding + int{sizeof(T)} * tile_size;
-    _CCCL_ASSERT(bytes_to_copy <= unsigned{sizeof(T)} * tile_size + BulkCopyAlignment, "");
+    smem += TilePadding + (int{sizeof(T)} * tile_size);
+    _CCCL_ASSERT(bytes_to_copy <= (unsigned{sizeof(T)} * tile_size) + BulkCopyAlignment, "");
   }
 };
 #endif // __cccl_ptx_isa >= 920
