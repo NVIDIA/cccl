@@ -18,7 +18,10 @@
 
 #include <cuda/barrier>
 #include <cuda/ptx>
+#include <cuda/std/cassert>
 #include <cuda/std/utility> // cuda::std::move
+
+#include <nv/target>
 
 namespace ptx = cuda::ptx;
 

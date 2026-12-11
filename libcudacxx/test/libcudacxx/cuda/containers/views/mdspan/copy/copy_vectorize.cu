@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/mdspan>
+
 #include "copy_common.cuh"
 
 // All layouts in this file have 48 contiguous elements that should coalesce into a (48):(1) layout

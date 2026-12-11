@@ -25,11 +25,9 @@
 #include <cuda/memory_pool>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr short size = 1000;
 

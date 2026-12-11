@@ -13,8 +13,6 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   using M = cuda::std::monostate;

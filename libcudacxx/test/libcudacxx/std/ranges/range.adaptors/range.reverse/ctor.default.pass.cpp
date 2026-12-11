@@ -13,6 +13,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
+#include "test_iterators.h"
+#include "test_macros.h"
 #include "types.h"
 
 enum CtorKind

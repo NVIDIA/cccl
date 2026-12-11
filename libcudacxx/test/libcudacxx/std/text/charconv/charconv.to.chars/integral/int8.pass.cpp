@@ -12,6 +12,7 @@
 // error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
 
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/charconv>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>

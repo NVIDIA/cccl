@@ -30,15 +30,13 @@
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
-#include <testing.cuh>
-#include <utility.cuh>
+#include <cstdint>
 
-#include "test_macros.h"
+#include <testing.cuh>
 
 inline constexpr int size = 1000;
 

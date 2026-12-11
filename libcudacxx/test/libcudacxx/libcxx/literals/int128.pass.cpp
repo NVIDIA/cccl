@@ -11,6 +11,7 @@
 #include <cuda/std/cassert>
 
 #include "literal.h"
+#include "test_macros.h"
 
 // nvcc complains about the i128 literal constants being too large
 _CCCL_DIAG_SUPPRESS_NVCC(23)

@@ -13,8 +13,9 @@
 #include <cuda/std/expected>
 #include <cuda/std/initializer_list>
 
+#include <nv/target>
+
 #include "host_device_types.h"
-#include "test_macros.h"
 
 void test()
 {
