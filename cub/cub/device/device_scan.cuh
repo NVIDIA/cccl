@@ -118,10 +118,6 @@ CUB_NAMESPACE_BEGIN
 //! Scans with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph.
 //!
-//! On SM90 and newer GPUs, eligible scans with deferred problem sizes use the WarpSpeed look-ahead algorithm.
-//! Older GPUs and policies that select decoupled look-back continue to use the look-back implementation. A custom
-//! tuning policy selects the algorithm and must provide valid tuning parameters for that algorithm.
-//!
 //! The :ref:`determinism guarantees <cccl-determinism>` below apply unchanged to a deferred problem size. Note that
 //! reproducibility is promised across launches of the *same* configuration: for a non-associative operator such as
 //! floating-point addition, a scan with a deferred problem size need not produce the same result as a scan with an

@@ -1635,7 +1635,7 @@ struct policy_selector
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
-    // Try lookahead first for eligible immediate and deferred counts, then fall back to lookback.
+    // Try lookahead first, then fall back to lookback.
     // For stable reduction order (fp + plus), lookahead can only be used on sm_90+. Older arches fall back to classic
     // lookback stable reduction order implementation below.
     if (!require_stable_reduction_order || cc >= ::cuda::compute_capability{9, 0})
