@@ -178,7 +178,7 @@ struct DeviceScanKernelSource
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_batch_state_size(int num_buffers)
   {
     return sizeof(warpspeed::lookahead_batch_state<AccumT, 1>)
-         + static_cast<::cuda::std::size_t>(num_buffers - 1) * sizeof(warpspeed::lookahead_buffer_state<AccumT>);
+         + (static_cast<::cuda::std::size_t>(num_buffers - 1) * sizeof(warpspeed::lookahead_buffer_state<AccumT>));
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_size()
