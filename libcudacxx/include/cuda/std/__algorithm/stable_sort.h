@@ -194,7 +194,7 @@ _CCCL_API void __stable_sort_move(
     case 1:
       ::cuda::std::__construct_at(__first2, _Ops::__iter_move(__first1));
       return;
-    case 2:
+    case 2: {
       __destruct_n __d(0);
       unique_ptr<value_type, __destruct_n&> __h2(__first2, __d);
       if (__comp(*--__last1, *__first1))
@@ -213,6 +213,9 @@ _CCCL_API void __stable_sort_move(
       }
       __h2.release();
       return;
+    }
+    default:
+      break;
   }
   if (__len <= 8)
   {
@@ -255,6 +258,8 @@ _CCCL_API void __stable_sort(
         _IterOps<_AlgPolicy>::iter_swap(__first, __last);
       }
       return;
+    default:
+      break;
   }
   if (__len <= static_cast<difference_type>(::cuda::std::__stable_sort_switch<value_type>()))
   {
