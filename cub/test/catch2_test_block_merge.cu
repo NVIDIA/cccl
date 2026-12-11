@@ -328,6 +328,7 @@ static void check_runs(
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
   REQUIRE(expected == d_output);
+  REQUIRE(boundaries == d_boundaries);
   const c2h::host_vector<int> expected_spaces(max_runs, 1);
   REQUIRE(expected_spaces == shared_results);
   if (global_input)

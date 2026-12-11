@@ -33,10 +33,11 @@
 #include <cuda/std/__numeric/midpoint.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_const.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_copy_assignable.h>
-#include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_trivially_destructible.h>
 #include <cuda/std/__type_traits/remove_const.h>
 
 CUB_NAMESPACE_BEGIN
@@ -266,8 +267,10 @@ template <typename KeyT, int BlockThreads, int ItemsPerThread, bool UseWarpPairs
 struct block_merge_policy
 {
   static_assert(::cuda::std::is_default_constructible_v<KeyT>, "BlockMerge keys must be default-constructible");
-  static_assert(::cuda::std::is_copy_constructible_v<KeyT>, "BlockMerge keys must be copy-constructible");
+  static_assert(::cuda::std::is_convertible_v<const KeyT&, KeyT>,
+                "BlockMerge keys must be implicitly copy-constructible");
   static_assert(::cuda::std::is_copy_assignable_v<KeyT>, "BlockMerge keys must be copy-assignable");
+  static_assert(::cuda::std::is_trivially_destructible_v<KeyT>, "BlockMerge keys must be trivially destructible");
 
   using key_t _CCCL_NODEBUG    = KeyT;
   using layout_t _CCCL_NODEBUG = _CUB::detail::block_merge_layout<BlockThreads, ItemsPerThread, UseWarpPairs>;
@@ -311,7 +314,10 @@ struct block_merge_policy
   template <int Items>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void store(KeyT* keys, const block_merge_window window, KeyT (&out)[Items])
   {
-    _CUB::StoreDirectBlocked(0, keys + window.begin, out, window.end - window.begin);
+    if (window.begin < window.end)
+    {
+      _CUB::StoreDirectBlocked(0, keys + window.begin, out, window.end - window.begin);
+    }
   }
 };
 } // namespace detail
@@ -327,7 +333,7 @@ struct block_merge_policy
 //! needs one extra initialized key at ``keys[offsets[num_runs]]`` for cursor refills. Global input and const shared
 //! input are copied into ``TempStorage`` before merging and remain unchanged; those inputs need only the valid keys. A
 //! null input pointer is permitted only when the valid key count is zero. The offsets may be in shared or global memory
-//! and remain unchanged.
+//! and remain unchanged. Input keys, offsets, per-thread output arrays, and TempStorage must occupy disjoint storage.
 //!
 //! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes input
 //! and offsets and synchronizes any writes performed by the block before calling the collective. Offsets contain
@@ -341,8 +347,9 @@ struct block_merge_policy
 //! until the input or temporary storage containing it is reused. A block barrier is required before reusing either.
 //!
 //! TempStorage includes one input staging tile for both strategies. The ping-pong strategy also includes a second tile
-//! for merge output. Keys must be default-constructible, copy-constructible, copy-assignable, and comparable by a
-//! strict weak ordering. Assertions validate the run boundaries and sorted order before merging.
+//! for merge output. Keys must be default-constructible, implicitly copy-constructible, copy-assignable, trivially
+//! destructible, and comparable by a strict weak ordering. Temporary keys need no destructor cleanup before storage
+//! reuse. Assertions validate the run boundaries and sorted order before merging.
 //!
 //! Examples
 //! ++++++++
@@ -500,7 +507,7 @@ public:
 
   //! @brief Returns consecutive output keys per thread, value-initializing unused register entries.
   //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
-  //! @param[in] offsets Run boundaries in shared or global memory.
+  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output, and TempStorage.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[out] out Per-thread blocked output.
   //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
@@ -525,7 +532,7 @@ public:
 
   //! @brief Returns the shared buffer containing the merged live prefix.
   //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
-  //! @param[in] offsets Run boundaries in shared or global memory.
+  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output, and TempStorage.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
   //! @return A pointer into keys or TempStorage, valid until those allocations are reused.

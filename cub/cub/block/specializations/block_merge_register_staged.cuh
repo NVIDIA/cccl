@@ -103,7 +103,8 @@ class block_merge_register_staged
       {
         if (item < count)
         {
-          staged[item] = cursor.next();
+          const key_t key = cursor.next();
+          staged[item]    = key;
         }
       }
     }
@@ -134,7 +135,8 @@ class block_merge_register_staged
         const int rank = window.begin + item;
         if (rank >= position && rank < stop)
         {
-          out[item] = cursor.next();
+          const key_t key = cursor.next();
+          out[item]       = key;
         }
       }
       position = stop;
@@ -162,7 +164,8 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
     {
-      out[item] = key_t{};
+      const key_t empty{};
+      out[item] = empty;
     }
 
     const int effective      = layout_t::effective_runs(runs);
