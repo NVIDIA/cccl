@@ -29,7 +29,6 @@
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -811,17 +810,6 @@ private:
     }
   }
 
-  template <typename OutputT>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool
-  IsSameSingleItem(const T (&input_items)[ItemsPerThread], const OutputT (&output_items)[ItemsPerThread])
-  {
-    if constexpr (::cuda::std::is_same_v<T, OutputT>)
-    {
-      return input_items == output_items;
-    }
-    return false;
-  }
-
 public:
   //! @name Collective constructors
   //! @{
@@ -902,10 +890,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      if (!IsSameSingleItem(input_items, output_items))
-      {
-        output_items[0] = input_items[0];
-      }
+      output_items[0] = input_items[0];
     }
     else
     {
@@ -986,10 +971,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      if (!IsSameSingleItem(input_items, output_items))
-      {
-        output_items[0] = input_items[0];
-      }
+      output_items[0] = input_items[0];
     }
     else
     {
@@ -1070,16 +1052,14 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      if (!IsSameSingleItem(input_items, output_items))
+      if constexpr (WarpTimeSlicing)
       {
-        if constexpr (WarpTimeSlicing)
-        {
-          output_items[0] = input_items[0];
-        }
-        else
-        {
-          _CUB::detail::uninitialized_copy_single(output_items, input_items[0]);
-        }
+        output_items[0] = input_items[0];
+      }
+      else
+      {
+        auto val = input_items[0];
+        _CUB::detail::uninitialized_copy_single(output_items, val);
       }
     }
     else
@@ -1164,10 +1144,7 @@ public:
   {
     if constexpr (ItemsPerThread == 1)
     {
-      if (!IsSameSingleItem(input_items, output_items))
-      {
-        output_items[0] = input_items[0];
-      }
+      output_items[0] = input_items[0];
     }
     else
     {
