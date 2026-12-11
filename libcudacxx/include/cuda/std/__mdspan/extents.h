@@ -262,7 +262,11 @@ public:
   // access functions
   [[nodiscard]] _CCCL_API static constexpr _TStatic __static_value([[maybe_unused]] size_t __i) noexcept
   {
-    _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+    if constexpr (__size_ != 0)
+    {
+      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+    }
+
     if constexpr (__size_dynamic_ == __size_ && __size_ != 0)
     {
       return _DynTag;
