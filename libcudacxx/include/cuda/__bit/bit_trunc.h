@@ -157,12 +157,12 @@ _CCCL_API constexpr _Tp bit_trunc(const _Tp __v, const int __n) noexcept
 {
   _CCCL_ASSERT(__n >= 0, "__n must be nonnegative");
 
-  // When __n is a constant, use the fallback path.
-  if (!_CCCL_IS_CONSTANT_P(__n))
+  // When __n is a constant, use the fallback path. _CCCL_IS_CONSTANT_P decays a function pointer, which tile rejects.
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: function-to-pointer decay is unsupported in tile code
     {
-      _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
+      if (!_CCCL_IS_CONSTANT_P(__n))
       {
         NV_IF_TARGET(NV_IS_HOST, (return ::cuda::__bit_trunc_impl_host(__v, __n);))
         NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::__bit_trunc_impl_sm70(__v, __n);))
