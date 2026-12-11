@@ -414,7 +414,8 @@ high limb for its low limb, as ``atan2`` does for its operands at every level. T
 ``fp64mp2_low`` functions ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``,
 ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan`` and ``atan2``
 renormalize every argument that is not normalized, so an overlap of any size leaves their
-accuracy as it is. The other ``fp64mp2`` functions add the
+accuracy as it is. A pair of finite limbs that sum to an infinity is left as it is at both
+``low`` types. The other ``fp64mp2`` functions add the
 limbs of their argument, except for those named next. ``rhypot``,
 ``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb``, and the
 ``fp64mp2`` ``cbrt``, ``rcbrt`` and ``hypot`` read a ``low`` operand whose low limb is the larger

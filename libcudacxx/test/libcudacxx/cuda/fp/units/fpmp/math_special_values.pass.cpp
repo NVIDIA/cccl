@@ -927,6 +927,30 @@ TEST_HOST_DEVICE_FUNC void test_llrint_ends()
   assert(llrint(T(-0x1.fffffep62f, -0x1p38f)) == llmin + p38);
 }
 
+// ---- low-accuracy arguments whose limbs sum to an infinity ---------------------------
+//
+// The functions that renormalize an argument of fpmp2_accuracy::low leave a pair of finite limbs
+// that sum to an infinity as it is: the low limb of the renormalized pair would be NaN. (max, half
+// an ulp of max) is such a pair, and it is normalized. The limbs of (max, 2^-18 max) overlap.
+
+template <class T, class F>
+TEST_HOST_DEVICE_FUNC void test_low_limb_sum_overflows()
+{
+  using nl           = cuda::std::numeric_limits<F>;
+  const F maxn       = (cuda::std::numeric_limits<F>::max)();
+  const F half_ulp   = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits - 1);
+  const T top[]      = {T(maxn, half_ulp), T(maxn, maxn * F(0x1p-18f))};
+  const int top_size = 2;
+  for (int i = 0; i < top_size; ++i)
+  {
+    const T x = top[i];
+    assert(is_pos_inf(exp(x)) && is_pos_inf(exp2(x)) && is_pos_inf(exp10(x)) && is_pos_inf(expm1(x)));
+    assert(exp(x).lo() == 0 && exp2(x).lo() == 0 && exp10(x).lo() == 0 && expm1(x).lo() == 0);
+    assert(is_zero(exp(-x)) && is_zero(exp2(-x)) && is_zero(exp10(-x)) && is_minus_one(expm1(-x)));
+    assert(is_finite(log(x)) && is_finite(log2(x)) && is_finite(log10(x)) && is_finite(log1p(x)));
+  }
+}
+
 // ---- modf and the classification predicates on loose pairs --------------------
 
 TEST_HOST_DEVICE_FUNC void test_modf_and_classify()
@@ -1149,9 +1173,13 @@ int main(int, char**)
   test_erfc_ends<cuda::fp32mp2_high>();
   test_loose_zero_high_limb();
   test_log1p_top<cuda::fp32mp2, float>();
+  test_log1p_top<cuda::fp32mp2_low, float>();
   test_log1p_top<cuda::fp32mp2_high, float>();
   test_log1p_top<cuda::fp64mp2, double>();
+  test_log1p_top<cuda::fp64mp2_low, double>();
   test_log1p_top<cuda::fp64mp2_high, double>();
+  test_low_limb_sum_overflows<cuda::fp32mp2_low, float>();
+  test_low_limb_sum_overflows<cuda::fp64mp2_low, double>();
   test_llrint_ends();
   test_modf_and_classify();
   test_ldexp_frexp<cuda::fp32mp2>();
