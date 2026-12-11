@@ -482,7 +482,7 @@ private:
         block_scan_aug_t scanner(temp_storage.reused.scan_aug);
         if (chunk_id == 0)
         {
-          const auto augmented_init_value = [&]() {
+          const auto augmented_init_value = [&] {
             if constexpr (has_init)
             {
               return augmented_value_t{initial_value, false};

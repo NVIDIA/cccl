@@ -439,7 +439,7 @@ private:
       if (static_cast<bool>(unchecked_values_for_current_dup_key_begin)
           || static_cast<bool>(unchecked_values_for_current_dup_key_end))
       {
-        []() {}(); // no-op lambda
+        [] {}(); // no-op lambda
       }
 
       // Validate all output values for the current key by determining the input key indices and computing the matching

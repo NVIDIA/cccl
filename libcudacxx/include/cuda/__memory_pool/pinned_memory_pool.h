@@ -203,7 +203,7 @@ static_assert(::cuda::mr::resource_with<pinned_memory_pool, ::cuda::mr::host_acc
 [[nodiscard]] _CCCL_HOST_API inline pinned_memory_pool_ref& pinned_default_memory_pool()
 {
 #    if _CCCL_CTK_AT_LEAST(13, 0)
-  static pinned_memory_pool_ref __default_pool{[]() {
+  static pinned_memory_pool_ref __default_pool{[] {
     ::cudaMemPool_t __pool = ::cuda::__get_default_memory_pool(
       ::CUmemLocation{::CU_MEM_LOCATION_TYPE_HOST, 0}, ::CU_MEM_ALLOCATION_TYPE_PINNED);
     // TODO should we be more careful with setting access from all devices?

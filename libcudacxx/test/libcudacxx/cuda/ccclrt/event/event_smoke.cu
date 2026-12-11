@@ -40,7 +40,7 @@ void test_event_uses_explicit_device_when_current_device_differs()
   const cuda::stream explicit_device_stream{explicit_device};
   REQUIRE(explicit_device_stream.device() == explicit_device);
 
-  Event ev = [&]() {
+  Event ev = [&] {
     const cuda::__ensure_current_context guard(current_device);
     return Event(explicit_device);
   }();
@@ -159,7 +159,7 @@ C2H_CCCLRT_TEST("can wait on an event from another device", "[event][multi_gpu]"
   cuda::atomic<int> gate = 0;
   bool waiter_ran        = false;
 
-  cuda::host_launch(event_stream, [&gate]() {
+  cuda::host_launch(event_stream, [&gate] {
     while (gate != 1)
     {
     }
@@ -169,7 +169,7 @@ C2H_CCCLRT_TEST("can wait on an event from another device", "[event][multi_gpu]"
   {
     const cuda::__ensure_current_context guard(event_device);
     waiter_stream.wait(ev);
-    cuda::host_launch(waiter_stream, [&waiter_ran]() {
+    cuda::host_launch(waiter_stream, [&waiter_ran] {
       waiter_ran = true;
     });
   }

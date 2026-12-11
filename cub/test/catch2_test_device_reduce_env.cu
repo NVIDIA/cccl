@@ -637,7 +637,7 @@ CUB_TEST("Device reduce uses environment", "[reduce][device]", CUB_SMALL, requir
   using output_it_t = ::cuda::std::decay_t<decltype(d_out.begin())>;
 
   // To check if a given algorithm implementation is used, we check if associated kernels are invoked.
-  auto kernels = [&]() {
+  auto kernels = [&] {
     if constexpr (std::is_same_v<determinism_t, cuda::execution::determinism::run_to_run_t>)
     {
       REQUIRE(
@@ -808,7 +808,7 @@ CUB_TEST("Device sum uses environment", "[reduce][device]", CUB_SMALL, requireme
   size_t expected_bytes_allocated{};
 
   // To check if a given algorithm implementation is used, we check if associated kernels are invoked.
-  auto kernels = [&]() {
+  auto kernels = [&] {
     if constexpr (std::is_same_v<determinism_t, cuda::execution::determinism::run_to_run_t>)
     {
       REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(nullptr, expected_bytes_allocated, d_in, d_out.begin(), num_items));
