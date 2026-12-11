@@ -34,6 +34,7 @@
 
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
@@ -42,6 +43,7 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_reference.h>
+#include <cuda/std/__utility/forward.h>
 
 #if __cpp_lib_format >= 201907L
 #  include <cuda/std/__concepts/same_as.h>
@@ -510,6 +512,24 @@ LoadDirectStripedVectorized(int linear_tid, const InputT* block_src_ptr, T (&dst
 
 namespace detail
 {
+template <typename It, typename Offset, typename Out, typename Op>
+_CCCL_CONCEPT can_load_transform_directly = _CCCL_REQUIRES_EXPR(
+  (It, Offset, Out, Op), It& it, Offset&& i, Out& out, Op& op)((out = op(it[::cuda::std::forward<Offset>(i)])));
+
+// Keep a valid proxy overload. Materialize the input only when direct assignment is ill-formed.
+template <typename It, typename Offset, typename Out, typename Op>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_item(It& it, Offset&& i, Out& out, Op& op)
+{
+  if constexpr (can_load_transform_directly<It, Offset, Out, Op>)
+  {
+    out = op(it[::cuda::std::forward<Offset>(i)]);
+  }
+  else
+  {
+    out = op(static_cast<const it_value_t<It>&>(it[::cuda::std::forward<Offset>(i)]));
+  }
+}
+
 template <int ThreadsPerBlock, typename T, int ItemsPerThread, typename RandomAccessIterator, typename TransformOpT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_direct_striped(
   int linear_tid, RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], TransformOpT transform_op)
@@ -517,8 +537,11 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_direct_striped(
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int i = 0; i < ItemsPerThread; i++)
   {
-    dst_items[i] =
-      transform_op(block_src_it[linear_tid + (i * ThreadsPerBlock)]); // NOLINT(bugprone-misplaced-widening-cast)
+    _CUB::detail::load_transform_item(
+      block_src_it,
+      linear_tid + (i * ThreadsPerBlock),
+      dst_items[i],
+      transform_op); // NOLINT(bugprone-misplaced-widening-cast)
   }
 }
 } // namespace detail

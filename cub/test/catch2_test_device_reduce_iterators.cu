@@ -5,9 +5,13 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/memory.h>
 
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 #include <cuda/iterator>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 
 #include <cstddef>
@@ -21,12 +25,87 @@
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Sum, device_sum);
+DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::TransformReduce, device_transform_reduce);
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
 // List of types to test
 using custom_t           = c2h::custom_type_t<c2h::accumulateable_t, c2h::equal_comparable_t>;
 using iterator_type_list = c2h::type_list<type_pair<custom_t>, type_pair<std::int64_t>>;
+
+struct float_convertible
+{
+  float value;
+
+  __host__ __device__ operator float() const
+  {
+    return value;
+  }
+};
+
+CUB_TEST("Device reduce reads proxy references before applying the transform", "[reduce][device]", CUB_SMALL)
+{
+  const int num_items = GENERATE(17, 8193);
+  c2h::device_vector<float_convertible> input(num_items, float_convertible{3.0f});
+  c2h::device_vector<float> output(1);
+  auto d_out      = thrust::raw_pointer_cast(output.data());
+  const float sum = 3.0f * static_cast<float>(num_items);
+
+  SECTION("identity")
+  {
+    device_reduce(input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, 1.0f);
+    REQUIRE(output[0] == 1.0f + sum);
+  }
+
+  SECTION("gpu-to-gpu")
+  {
+    auto env = cuda::std::execution::env{
+      c2h::default_stream_ref(), cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)};
+    device_reduce(input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, 1.0f, env);
+    REQUIRE(output[0] == 1.0f + sum);
+  }
+
+  SECTION("negate")
+  {
+    device_transform_reduce(
+      input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, cuda::std::negate<float>{}, 1.0f);
+    REQUIRE(output[0] == 1.0f - sum);
+  }
+}
+
+struct index_category_iterator
+    : thrust::iterator_adaptor<index_category_iterator,
+                               const int*,
+                               int,
+                               thrust::device_system_tag,
+                               thrust::random_access_traversal_tag,
+                               const int&,
+                               std::ptrdiff_t>
+{
+  using iterator_adaptor::iterator_adaptor;
+  using iterator_adaptor::operator[];
+  __host__ __device__ const int& operator[](int&) const = delete;
+};
+
+CUB_TEST("Device reduce preserves the subscript expression for scalar input", "[reduce][device]", CUB_SMALL)
+{
+  const int n = GENERATE(17, 8193);
+  c2h::device_vector<int> input(n, 3);
+  c2h::device_vector<int> output(1);
+  device_sum(index_category_iterator{thrust::raw_pointer_cast(input.data())}, output.begin(), n);
+  REQUIRE(output[0] == 3 * n);
+}
+
+CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CUB_SMALL)
+{
+  const int num_items = GENERATE(17, 8193);
+  c2h::device_vector<int> input(2 * num_items, 3);
+  c2h::device_vector<int> output(1);
+  const volatile int* ptr = thrust::raw_pointer_cast(input.data());
+
+  device_reduce(cuda::make_strided_iterator(ptr, 2), output.data(), num_items, cuda::std::plus<int>{}, 1);
+  REQUIRE(output[0] == 1 + 3 * num_items);
+}
 
 /**
  * @brief Helper function to test large problem sizes, including problems requiring 64-bit offset

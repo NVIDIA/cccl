@@ -123,7 +123,7 @@ TEST_CASE("TestReduceLargeInput", "[reduce]")
 }
 #endif
 
-#if _CCCL_HAS_NVFP16()
+#if _CCCL_HAS_NVFP16() && !defined(__CUDA_NO_HALF_CONVERSIONS__)
 TEST_CASE("TestReduceHalfProxyToFloat", "[reduce]")
 {
   thrust::device_vector<__half> input(8193, __float2half_rn(1.0f));
@@ -131,4 +131,4 @@ TEST_CASE("TestReduceHalfProxyToFloat", "[reduce]")
   REQUIRE(thrust::reduce(input.begin(), input.end(), 0.0f) == 8193.0f);
   REQUIRE(thrust::reduce(input.rbegin(), input.rend(), 0.0f) == 8193.0f);
 }
-#endif // _CCCL_HAS_NVFP16()
+#endif // _CCCL_HAS_NVFP16() && !defined(__CUDA_NO_HALF_CONVERSIONS__)

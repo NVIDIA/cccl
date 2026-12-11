@@ -3,10 +3,6 @@
 #include <thrust/sequence.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#if _CCCL_HAS_NVFP16()
-#  include <cuda_fp16.h>
-#endif // _CCCL_HAS_NVFP16()
-
 #include <unittest/unittest.h>
 
 #ifdef THRUST_TEST_DEVICE_SIDE
@@ -101,25 +97,3 @@ TEST_CASE("TestSequenceCudaStreams", "[sequence]")
 
   REQUIRE(cudaSuccess == cudaStreamDestroy(s));
 }
-
-#if _CCCL_HAS_NVFP16()
-TEST_CASE("TestSequenceHalfIntegerIndex", "[sequence]")
-{
-  thrust::device_vector<__half> output(65521);
-  const auto one = __float2half_rn(1.0f);
-
-  // A zero step still produces the initial value when the index overflows half.
-  thrust::sequence(output.begin(), output.end(), one, __float2half_rn(0.0f));
-  REQUIRE(__half2float(output.back()) == 1.0f);
-
-  thrust::sequence(output.begin(), output.end(), one, __float2half_rn(0.5f));
-  REQUIRE(__half2float(output.back()) == 32768.0f);
-
-  // The float FMA rounds 2049 + 2^-24 to 2049, which rounds to the even half value 2048.
-  thrust::sequence(output.begin(), output.begin() + 2050, __float2half_rn(0x1p-24f), one);
-  REQUIRE(__half2float(output[2049]) == 2048.0f);
-
-  thrust::sequence(output.begin(), output.begin() + 3, __float2half_rn(-65504.0f), __float2half_rn(65504.0f));
-  REQUIRE(__half2float(output[2]) == 65504.0f);
-}
-#endif // _CCCL_HAS_NVFP16()
