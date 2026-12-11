@@ -15,6 +15,7 @@
 //
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>

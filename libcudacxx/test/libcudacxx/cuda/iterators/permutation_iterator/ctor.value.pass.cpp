@@ -11,6 +11,7 @@
 // constexpr permutation_iterator(I x, iter_difference_t<I> n);
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_iterators.h"
 #include "test_macros.h"

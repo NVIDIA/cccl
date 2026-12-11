@@ -15,6 +15,11 @@
 
 // Remove after bump to version 4
 #include <cuda/barrier>
+#include <cuda/std/cassert>
+#include <cuda/std/climits>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 #include <cuda_pipeline.h>
 

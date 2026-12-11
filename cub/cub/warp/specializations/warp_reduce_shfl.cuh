@@ -293,11 +293,11 @@ struct WarpReduceShfl
 
     if constexpr (is_warp_vote_any_op<ReductionOp, T>)
     {
-      return __any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
+      return ::__any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
     }
     else if constexpr (is_warp_vote_all_op<ReductionOp, T>)
     {
-      return __all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
+      return ::__all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
     }
     else
     {
@@ -335,7 +335,7 @@ struct WarpReduceShfl
   SegmentedReduce(const T input, const FlagT flag, ReductionOp reduction_op)
   {
     // Get the start flags for each thread in the warp.
-    unsigned warp_flags = __ballot_sync(member_mask, flag);
+    unsigned warp_flags = ::__ballot_sync(member_mask, flag);
     // Convert to tail-segmented
     warp_flags >>= HeadSegmented;
     // Mask out the bits below the current thread
@@ -354,7 +354,7 @@ struct WarpReduceShfl
       // The lowest set bit in warp_flags marks the tail of this lane's segment
       // XOR sets all bits through that tail. lane_mask removes the bits below this lane
       const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
-      const auto value_mask   = __ballot_sync(0xFFFFFFFF, input);
+      const auto value_mask   = ::__ballot_sync(0xFFFFFFFF, input);
 
       if constexpr (is_warp_vote_any_op<ReductionOp, T>)
       {

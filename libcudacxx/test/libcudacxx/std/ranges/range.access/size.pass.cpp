@@ -10,6 +10,7 @@
 // cuda::std::ranges::size
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"

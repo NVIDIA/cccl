@@ -13,7 +13,6 @@
 #include <cuda/std/ranges>
 
 #include "../types.h"
-#include "test_macros.h"
 
 static_assert(cuda::std::ranges::bidirectional_range<cuda::std::ranges::transform_view<BidirectionalView, PlusOne>>);
 static_assert(!cuda::std::ranges::bidirectional_range<cuda::std::ranges::transform_view<ForwardView, PlusOne>>);

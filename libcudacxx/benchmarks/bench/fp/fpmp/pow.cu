@@ -10,7 +10,10 @@
 
 // fpmp powers, cube roots and distances (sqrt and rsqrt are in arith.cu).
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP2(
   pow, (cuda::pow(a, b)), (::pow(a, b)), (fpb::logr(0.01, 100.0)), (fpb::lin(-10.0, 10.0)), (fpb::perf(0.8f, 7e-7f)))

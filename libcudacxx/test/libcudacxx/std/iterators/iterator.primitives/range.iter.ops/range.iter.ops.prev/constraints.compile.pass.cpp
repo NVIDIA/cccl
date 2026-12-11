@@ -17,6 +17,7 @@
 #include <cuda/std/utility>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 #if TEST_STD_VER > 2017
 template <class... Args>

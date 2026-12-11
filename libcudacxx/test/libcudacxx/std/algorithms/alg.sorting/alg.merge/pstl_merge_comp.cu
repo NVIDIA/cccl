@@ -29,11 +29,9 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/iterator>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr int size1 = 100;
 inline constexpr int size2 = 50;

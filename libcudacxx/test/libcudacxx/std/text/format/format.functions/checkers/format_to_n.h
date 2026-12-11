@@ -10,6 +10,7 @@
 #include <cuda/functional>
 #include <cuda/std/__format_>
 #include <cuda/std/algorithm>
+#include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>

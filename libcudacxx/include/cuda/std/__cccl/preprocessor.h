@@ -59,13 +59,20 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCL_PP_EVAL2_(_Xp, _ARGS) _Xp _ARGS
 #define _CCCL_PP_EVAL2(_Xp, ...)    _CCCL_PP_EVAL2_(_Xp, (__VA_ARGS__))
 
-#define _CCCL_PP_CHECK(...)              _CCCL_PP_EXPAND(_CCCL_PP_CHECK_N(__VA_ARGS__, 0, ))
+#define _CCCL_PP_CHECK(...)              _CCCL_PP_CHECK_N(__VA_ARGS__, 0, )
 #define _CCCL_PP_CHECK_N(_Xp, _Num, ...) _Num
 #define _CCCL_PP_PROBE(_Xp)              _Xp, 1,
-#define _CCCL_PP_PROBE_N(_Xp, _Num)      _Xp, _Num,
 
 #define _CCCL_PP_IS_PAREN(_Xp)       _CCCL_PP_CHECK(_CCCL_PP_IS_PAREN_PROBE _Xp)
-#define _CCCL_PP_IS_PAREN_PROBE(...) _CCCL_PP_PROBE(~)
+#define _CCCL_PP_IS_PAREN_PROBE(...) ~, 1,
+
+// _CCCL_PP_IF_PAREN(ARGUMENT, THEN, ELSE)
+//
+// Expands to THEN if ARGUMENT starts with a parenthesized group and to ELSE otherwise.
+#define _CCCL_PP_IF_PAREN(_Xp, _THEN, _ELSE) _CCCL_PP_IF_PAREN_EXPAND(_CCCL_PP_IF_PAREN_PROBE _Xp, _THEN, _ELSE, )
+#define _CCCL_PP_IF_PAREN_PROBE(...)         ~, ~
+#define _CCCL_PP_IF_PAREN_EXPAND(...)        _CCCL_PP_IF_PAREN_PICK(__VA_ARGS__)
+#define _CCCL_PP_IF_PAREN_PICK(_1, _2, _VALUE, ...) _VALUE
 
 #define _CCCL_PP_IIF(_BIT)         _CCCL_PP_CAT_(_CCCL_PP_IIF_, _BIT)
 #define _CCCL_PP_IIF_0(_TRUE, ...) __VA_ARGS__
@@ -84,56 +91,88 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 #define _CCCL_PP_RBRACE()       }
 #define _CCCL_PP_COMMA_IIF(_Xp) _CCCL_PP_IIF(_Xp)(_CCCL_PP_COMMA, _CCCL_PP_EMPTY)()
 
-#define _CCCL_PP_CASE(_ARG) _CCCL_PP_PROBE_N(~, _ARG)
-#define _CCCL_PP_SWITCH(_PREFIX, ...) \
-  _CCCL_PP_CAT(_PREFIX##_CASE_, _CCCP_PP_CASE_LABEL_(_PREFIX, __VA_ARGS__))(__VA_ARGS__)
-#define _CCCL_PP_SWITCH2(_PREFIX, ...) \
-  _CCCL_PP_CAT(_PREFIX##_CASE_, _CCCP_PP_CASE_LABEL_(_PREFIX, __VA_ARGS__))(__VA_ARGS__)
-#define _CCCP_PP_CASE_LABEL_(_PREFIX, ...) \
-  _CCCL_PP_EVAL(_CCCL_PP_CHECK, _CCCL_PP_CAT(_PREFIX##_SWITCH_, _CCCL_PP_FIRST(__VA_ARGS__)), _CCCL_SWITCH_DEFAULT, )
+// _CCCL_PP_SWITCH(PREFIX, ARGUMENTS...)
+//
+// Expands to PREFIX_CASE_LABEL(ARGUMENTS...). LABEL is the one of PREFIX_SWITCH_NAME, defined as
+// _CCCL_PP_CASE(LABEL), where NAME is the first token of the arguments, and _CCCL_SWITCH_DEFAULT without such a macro.
+// A case that switches itself must use _CCCL_PP_SWITCH2.
+#define _CCCL_PP_CASE(_LABEL)          ~, _LABEL,
+#define _CCCL_PP_SWITCH(_PREFIX, ...)  _CCCL_PP_SWITCH_PROBE(_PREFIX, __VA_ARGS__, )(__VA_ARGS__)
+#define _CCCL_PP_SWITCH2(_PREFIX, ...) _CCCL_PP_SWITCH_PROBE(_PREFIX, __VA_ARGS__, )(__VA_ARGS__)
+#define _CCCL_PP_SWITCH_PROBE(_PREFIX, _FIRST, ...) \
+  _CCCL_PP_SWITCH_EXPAND(_PREFIX, _PREFIX##_SWITCH_##_FIRST, _CCCL_SWITCH_DEFAULT, )
+// Expanding the probe as an argument splits a case into `~` and its label.
+#define _CCCL_PP_SWITCH_EXPAND(_PREFIX, ...)                _CCCL_PP_SWITCH_LABEL(_PREFIX, __VA_ARGS__)
+#define _CCCL_PP_SWITCH_LABEL(_PREFIX, _PROBE, _LABEL, ...) _PREFIX##_CASE_##_LABEL
 
-#define _CCCL_PP_FOR_EACH(_Mp, ...)                  _CCCL_PP_FOR_EACH_N(_CCCL_PP_COUNT(__VA_ARGS__), _Mp, __VA_ARGS__)
-#define _CCCL_PP_FOR_EACH_N(_Np, _Mp, ...)           _CCCL_PP_CAT2(_CCCL_PP_FOR_EACH_, _Np)(_Mp, __VA_ARGS__)
-#define _CCCL_PP_FOR_EACH_1(_Mp, _1)                 _Mp(_1)
-#define _CCCL_PP_FOR_EACH_2(_Mp, _1, _2)             _Mp(_1) _Mp(_2)
-#define _CCCL_PP_FOR_EACH_3(_Mp, _1, _2, _3)         _Mp(_1) _Mp(_2) _Mp(_3)
-#define _CCCL_PP_FOR_EACH_4(_Mp, _1, _2, _3, _4)     _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4)
-#define _CCCL_PP_FOR_EACH_5(_Mp, _1, _2, _3, _4, _5) _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5)
+// _CCCL_PP_SELECT_8(MORE, ELEMENTS..., ENTRY_8, ENTRY_7, ..., ENTRY_1, )
+//
+// Expands to the value of ENTRY_<number of elements> for at most 8 elements and to MORE otherwise. Every entry must
+// expand to `), VALUE, (`: with more than 8 elements the selected argument is an element, which stays inside the
+// parentheses, while an entry leaves them. Short lists are by far the most common, so they take this short path and
+// only longer lists pay for a fallback.
+#define _CCCL_PP_SELECT_8(_MORE, _1, _2, _3, _4, _5, _6, _7, _8, _Np, ...) _CCCL_PP_SELECT_8_PICK((_Np), _MORE, )
+#define _CCCL_PP_SELECT_8_PICK(_ELEMENT, _VALUE, ...)                      _VALUE
+
+// _CCCL_PP_FOR_EACH(MACRO, ELEMENTS...)
+//
+// Expands to: MACRO(ELEMENT_1) MACRO(ELEMENT_2) ... MACRO(ELEMENT_N)
+// At most 8 elements select their expansion directly. More elements are expanded 8 at a time, up to 32 elements.
+//
+// The elements are expanded once before they are split: a macro unpacks a parenthesized list that it received as an
+// argument with `_CCCL_PP_EXPAND _LIST`.
+#define _CCCL_PP_FOR_EACH_1(_Mp, _1)                         _Mp(_1)
+#define _CCCL_PP_FOR_EACH_2(_Mp, _1, _2)                     _Mp(_1) _Mp(_2)
+#define _CCCL_PP_FOR_EACH_3(_Mp, _1, _2, _3)                 _Mp(_1) _Mp(_2) _Mp(_3)
+#define _CCCL_PP_FOR_EACH_4(_Mp, _1, _2, _3, _4)             _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4)
+#define _CCCL_PP_FOR_EACH_5(_Mp, _1, _2, _3, _4, _5)         _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5)
 #define _CCCL_PP_FOR_EACH_6(_Mp, _1, _2, _3, _4, _5, _6)     _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6)
 #define _CCCL_PP_FOR_EACH_7(_Mp, _1, _2, _3, _4, _5, _6, _7) _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7)
 #define _CCCL_PP_FOR_EACH_8(_Mp, _1, _2, _3, _4, _5, _6, _7, _8) \
   _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)
-#define _CCCL_PP_FOR_EACH_9(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9)
-#define _CCCL_PP_FOR_EACH_10(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10)
-#define _CCCL_PP_FOR_EACH_11(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11)
-#define _CCCL_PP_FOR_EACH_12(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12)
-#define _CCCL_PP_FOR_EACH_13(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13)
-#define _CCCL_PP_FOR_EACH_14(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14)
-#define _CCCL_PP_FOR_EACH_15(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15)                    \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15)
-#define _CCCL_PP_FOR_EACH_16(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16)               \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16)
-#define _CCCL_PP_FOR_EACH_17(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17)          \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17)
-#define _CCCL_PP_FOR_EACH_18(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18)     \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18)
-#define _CCCL_PP_FOR_EACH_19(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19) \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14)  \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18) _Mp(_19)
-#define _CCCL_PP_FOR_EACH_20(                                                                                          \
-  _Mp, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20)                      \
-  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8) _Mp(_9) _Mp(_10) _Mp(_11) _Mp(_12) _Mp(_13) _Mp(_14) \
-    _Mp(_15) _Mp(_16) _Mp(_17) _Mp(_18) _Mp(_19) _Mp(_20)
+
+#define _CCCL_PP_FOR_EACH_IS_1 ), _CCCL_PP_FOR_EACH_1, (
+#define _CCCL_PP_FOR_EACH_IS_2 ), _CCCL_PP_FOR_EACH_2, (
+#define _CCCL_PP_FOR_EACH_IS_3 ), _CCCL_PP_FOR_EACH_3, (
+#define _CCCL_PP_FOR_EACH_IS_4 ), _CCCL_PP_FOR_EACH_4, (
+#define _CCCL_PP_FOR_EACH_IS_5 ), _CCCL_PP_FOR_EACH_5, (
+#define _CCCL_PP_FOR_EACH_IS_6 ), _CCCL_PP_FOR_EACH_6, (
+#define _CCCL_PP_FOR_EACH_IS_7 ), _CCCL_PP_FOR_EACH_7, (
+#define _CCCL_PP_FOR_EACH_IS_8 ), _CCCL_PP_FOR_EACH_8, (
+
+#define _CCCL_PP_FOR_EACH(_Mp, ...) \
+  _CCCL_PP_SELECT_8(                \
+    _CCCL_PP_FOR_EACH_MORE,         \
+    __VA_ARGS__,                    \
+    _CCCL_PP_FOR_EACH_IS_8,         \
+    _CCCL_PP_FOR_EACH_IS_7,         \
+    _CCCL_PP_FOR_EACH_IS_6,         \
+    _CCCL_PP_FOR_EACH_IS_5,         \
+    _CCCL_PP_FOR_EACH_IS_4,         \
+    _CCCL_PP_FOR_EACH_IS_3,         \
+    _CCCL_PP_FOR_EACH_IS_2,         \
+    _CCCL_PP_FOR_EACH_IS_1, )(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_SELECT(_MORE, ...) \
+  _CCCL_PP_SELECT_8(                         \
+    _MORE,                                   \
+    __VA_ARGS__,                             \
+    _CCCL_PP_FOR_EACH_IS_8,                  \
+    _CCCL_PP_FOR_EACH_IS_7,                  \
+    _CCCL_PP_FOR_EACH_IS_6,                  \
+    _CCCL_PP_FOR_EACH_IS_5,                  \
+    _CCCL_PP_FOR_EACH_IS_4,                  \
+    _CCCL_PP_FOR_EACH_IS_3,                  \
+    _CCCL_PP_FOR_EACH_IS_2,                  \
+    _CCCL_PP_FOR_EACH_IS_1, )
+#define _CCCL_PP_FOR_EACH_MORE(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)        \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_MORE2, __VA_ARGS__)(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_MORE2(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)         \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_MORE3, __VA_ARGS__)(_Mp, __VA_ARGS__)
+#define _CCCL_PP_FOR_EACH_MORE3(_Mp, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _Mp(_1) _Mp(_2) _Mp(_3) _Mp(_4) _Mp(_5) _Mp(_6) _Mp(_7) _Mp(_8)         \
+    _CCCL_PP_FOR_EACH_SELECT(_CCCL_PP_FOR_EACH_TOO_MANY_ELEMENTS, __VA_ARGS__)(_Mp, __VA_ARGS__)
 
 #define _CCCL_PP_PROBE_EMPTY_PROBE__CCCL_PP_PROBE_EMPTY _CCCL_PP_PROBE(~)
 
@@ -146,8 +185,10 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
 
 ///////////////////////////////////////////////////////////////////////////////
 
-// Count the number of arguments. There must be at least one argument and fewer
-// than 126 arguments.
+// _CCCL_PP_COUNT(ARGUMENTS...)
+//
+// Expands to the number of arguments. There must be at least one argument and fewer than 126 arguments.
+// At most 8 arguments select their count directly. More arguments are counted by _CCCL_PP_COUNT_WIDE.
 // clang-format off
 #define _CCCL_PP_COUNT_IMPL(                                                                      \
   _125, _124, _123, _122, _121, _120, _119, _118, _117, _116, _115, _114, _113, _112, _111, _110, \
@@ -159,8 +200,9 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
   _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14,                 \
   _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1, _0, ...) _0
 
-#define _CCCL_PP_COUNT(...)                                                         \
-  _CCCL_PP_EXPAND(_CCCL_PP_COUNT_IMPL( __VA_ARGS__,                                 \
+// Pasting an empty argument onto the arguments keeps them from being expanded once more than those of a short list.
+#define _CCCL_PP_COUNT_WIDE(_EMPTY, ...)                                              \
+  _CCCL_PP_COUNT_IMPL(_EMPTY##__VA_ARGS__,                                            \
     125, 124, 123, 122, 121, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111, 110, \
     109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94,       \
     93, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78,                 \
@@ -168,1203 +210,202 @@ CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
     61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46,                 \
     45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30,                 \
     29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14,                 \
-    13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0))
+    13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
 // clang-format on
+
+#define _CCCL_PP_COUNT_IS_1 ), 1 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_2 ), 2 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_3 ), 3 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_4 ), 4 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_5 ), 5 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_6 ), 6 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_7 ), 7 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT_IS_8 ), 8 _CCCL_PP_EAT, (
+#define _CCCL_PP_COUNT(...) \
+  _CCCL_PP_SELECT_8(        \
+    _CCCL_PP_COUNT_WIDE,    \
+    __VA_ARGS__,            \
+    _CCCL_PP_COUNT_IS_8,    \
+    _CCCL_PP_COUNT_IS_7,    \
+    _CCCL_PP_COUNT_IS_6,    \
+    _CCCL_PP_COUNT_IS_5,    \
+    _CCCL_PP_COUNT_IS_4,    \
+    _CCCL_PP_COUNT_IS_3,    \
+    _CCCL_PP_COUNT_IS_2,    \
+    _CCCL_PP_COUNT_IS_1, )(, __VA_ARGS__)
 
 ///////////////////////////////////////////////////////////////////////////////
 
-#define _CCCL_PP_INC(_X) _CCCL_PP_INC_IMPL0(_X)
+// _CCCL_PP_REPEAT(COUNT, MACRO)
+//
+// Expands to: MACRO(0) MACRO(1) ... MACRO(COUNT - 1)
+// COUNT is at most 32
+#define _CCCL_PP_REPEAT(_N, _M) _CCCL_PP_CAT(_CCCL_PP_REPEAT, _N)(_M)
 
-#define _CCCL_PP_INC_IMPL0(_X) _CCCL_PP_CAT(_CCCL_PP_INC_IMPL_TAG, _X)
-
-#define _CCCL_PP_INC_IMPL_TAG0   1
-#define _CCCL_PP_INC_IMPL_TAG1   2
-#define _CCCL_PP_INC_IMPL_TAG2   3
-#define _CCCL_PP_INC_IMPL_TAG3   4
-#define _CCCL_PP_INC_IMPL_TAG4   5
-#define _CCCL_PP_INC_IMPL_TAG5   6
-#define _CCCL_PP_INC_IMPL_TAG6   7
-#define _CCCL_PP_INC_IMPL_TAG7   8
-#define _CCCL_PP_INC_IMPL_TAG8   9
-#define _CCCL_PP_INC_IMPL_TAG9   10
-#define _CCCL_PP_INC_IMPL_TAG10  11
-#define _CCCL_PP_INC_IMPL_TAG11  12
-#define _CCCL_PP_INC_IMPL_TAG12  13
-#define _CCCL_PP_INC_IMPL_TAG13  14
-#define _CCCL_PP_INC_IMPL_TAG14  15
-#define _CCCL_PP_INC_IMPL_TAG15  16
-#define _CCCL_PP_INC_IMPL_TAG16  17
-#define _CCCL_PP_INC_IMPL_TAG17  18
-#define _CCCL_PP_INC_IMPL_TAG18  19
-#define _CCCL_PP_INC_IMPL_TAG19  20
-#define _CCCL_PP_INC_IMPL_TAG20  21
-#define _CCCL_PP_INC_IMPL_TAG21  22
-#define _CCCL_PP_INC_IMPL_TAG22  23
-#define _CCCL_PP_INC_IMPL_TAG23  24
-#define _CCCL_PP_INC_IMPL_TAG24  25
-#define _CCCL_PP_INC_IMPL_TAG25  26
-#define _CCCL_PP_INC_IMPL_TAG26  27
-#define _CCCL_PP_INC_IMPL_TAG27  28
-#define _CCCL_PP_INC_IMPL_TAG28  29
-#define _CCCL_PP_INC_IMPL_TAG29  30
-#define _CCCL_PP_INC_IMPL_TAG30  31
-#define _CCCL_PP_INC_IMPL_TAG31  32
-#define _CCCL_PP_INC_IMPL_TAG32  33
-#define _CCCL_PP_INC_IMPL_TAG33  34
-#define _CCCL_PP_INC_IMPL_TAG34  35
-#define _CCCL_PP_INC_IMPL_TAG35  36
-#define _CCCL_PP_INC_IMPL_TAG36  37
-#define _CCCL_PP_INC_IMPL_TAG37  38
-#define _CCCL_PP_INC_IMPL_TAG38  39
-#define _CCCL_PP_INC_IMPL_TAG39  40
-#define _CCCL_PP_INC_IMPL_TAG40  41
-#define _CCCL_PP_INC_IMPL_TAG41  42
-#define _CCCL_PP_INC_IMPL_TAG42  43
-#define _CCCL_PP_INC_IMPL_TAG43  44
-#define _CCCL_PP_INC_IMPL_TAG44  45
-#define _CCCL_PP_INC_IMPL_TAG45  46
-#define _CCCL_PP_INC_IMPL_TAG46  47
-#define _CCCL_PP_INC_IMPL_TAG47  48
-#define _CCCL_PP_INC_IMPL_TAG48  49
-#define _CCCL_PP_INC_IMPL_TAG49  50
-#define _CCCL_PP_INC_IMPL_TAG50  51
-#define _CCCL_PP_INC_IMPL_TAG51  52
-#define _CCCL_PP_INC_IMPL_TAG52  53
-#define _CCCL_PP_INC_IMPL_TAG53  54
-#define _CCCL_PP_INC_IMPL_TAG54  55
-#define _CCCL_PP_INC_IMPL_TAG55  56
-#define _CCCL_PP_INC_IMPL_TAG56  57
-#define _CCCL_PP_INC_IMPL_TAG57  58
-#define _CCCL_PP_INC_IMPL_TAG58  59
-#define _CCCL_PP_INC_IMPL_TAG59  60
-#define _CCCL_PP_INC_IMPL_TAG60  61
-#define _CCCL_PP_INC_IMPL_TAG61  62
-#define _CCCL_PP_INC_IMPL_TAG62  63
-#define _CCCL_PP_INC_IMPL_TAG63  64
-#define _CCCL_PP_INC_IMPL_TAG64  65
-#define _CCCL_PP_INC_IMPL_TAG65  66
-#define _CCCL_PP_INC_IMPL_TAG66  67
-#define _CCCL_PP_INC_IMPL_TAG67  68
-#define _CCCL_PP_INC_IMPL_TAG68  69
-#define _CCCL_PP_INC_IMPL_TAG69  70
-#define _CCCL_PP_INC_IMPL_TAG70  71
-#define _CCCL_PP_INC_IMPL_TAG71  72
-#define _CCCL_PP_INC_IMPL_TAG72  73
-#define _CCCL_PP_INC_IMPL_TAG73  74
-#define _CCCL_PP_INC_IMPL_TAG74  75
-#define _CCCL_PP_INC_IMPL_TAG75  76
-#define _CCCL_PP_INC_IMPL_TAG76  77
-#define _CCCL_PP_INC_IMPL_TAG77  78
-#define _CCCL_PP_INC_IMPL_TAG78  79
-#define _CCCL_PP_INC_IMPL_TAG79  80
-#define _CCCL_PP_INC_IMPL_TAG80  81
-#define _CCCL_PP_INC_IMPL_TAG81  82
-#define _CCCL_PP_INC_IMPL_TAG82  83
-#define _CCCL_PP_INC_IMPL_TAG83  84
-#define _CCCL_PP_INC_IMPL_TAG84  85
-#define _CCCL_PP_INC_IMPL_TAG85  86
-#define _CCCL_PP_INC_IMPL_TAG86  87
-#define _CCCL_PP_INC_IMPL_TAG87  88
-#define _CCCL_PP_INC_IMPL_TAG88  89
-#define _CCCL_PP_INC_IMPL_TAG89  90
-#define _CCCL_PP_INC_IMPL_TAG90  91
-#define _CCCL_PP_INC_IMPL_TAG91  92
-#define _CCCL_PP_INC_IMPL_TAG92  93
-#define _CCCL_PP_INC_IMPL_TAG93  94
-#define _CCCL_PP_INC_IMPL_TAG94  95
-#define _CCCL_PP_INC_IMPL_TAG95  96
-#define _CCCL_PP_INC_IMPL_TAG96  97
-#define _CCCL_PP_INC_IMPL_TAG97  98
-#define _CCCL_PP_INC_IMPL_TAG98  99
-#define _CCCL_PP_INC_IMPL_TAG99  100
-#define _CCCL_PP_INC_IMPL_TAG100 101
-#define _CCCL_PP_INC_IMPL_TAG101 102
-#define _CCCL_PP_INC_IMPL_TAG102 103
-#define _CCCL_PP_INC_IMPL_TAG103 104
-#define _CCCL_PP_INC_IMPL_TAG104 105
-#define _CCCL_PP_INC_IMPL_TAG105 106
-#define _CCCL_PP_INC_IMPL_TAG106 107
-#define _CCCL_PP_INC_IMPL_TAG107 108
-#define _CCCL_PP_INC_IMPL_TAG108 109
-#define _CCCL_PP_INC_IMPL_TAG109 110
-#define _CCCL_PP_INC_IMPL_TAG110 111
-#define _CCCL_PP_INC_IMPL_TAG111 112
-#define _CCCL_PP_INC_IMPL_TAG112 113
-#define _CCCL_PP_INC_IMPL_TAG113 114
-#define _CCCL_PP_INC_IMPL_TAG114 115
-#define _CCCL_PP_INC_IMPL_TAG115 116
-#define _CCCL_PP_INC_IMPL_TAG116 117
-#define _CCCL_PP_INC_IMPL_TAG117 118
-#define _CCCL_PP_INC_IMPL_TAG118 119
-#define _CCCL_PP_INC_IMPL_TAG119 120
-#define _CCCL_PP_INC_IMPL_TAG120 121
-#define _CCCL_PP_INC_IMPL_TAG121 122
-#define _CCCL_PP_INC_IMPL_TAG122 123
-#define _CCCL_PP_INC_IMPL_TAG123 124
-#define _CCCL_PP_INC_IMPL_TAG124 125
-#define _CCCL_PP_INC_IMPL_TAG125 126
-#define _CCCL_PP_INC_IMPL_TAG126 127
-#define _CCCL_PP_INC_IMPL_TAG127 128
-#define _CCCL_PP_INC_IMPL_TAG128 129
-#define _CCCL_PP_INC_IMPL_TAG129 130
-#define _CCCL_PP_INC_IMPL_TAG130 131
-#define _CCCL_PP_INC_IMPL_TAG131 132
-#define _CCCL_PP_INC_IMPL_TAG132 133
-#define _CCCL_PP_INC_IMPL_TAG133 134
-#define _CCCL_PP_INC_IMPL_TAG134 135
-#define _CCCL_PP_INC_IMPL_TAG135 136
-#define _CCCL_PP_INC_IMPL_TAG136 137
-#define _CCCL_PP_INC_IMPL_TAG137 138
-#define _CCCL_PP_INC_IMPL_TAG138 139
-#define _CCCL_PP_INC_IMPL_TAG139 140
-#define _CCCL_PP_INC_IMPL_TAG140 141
-#define _CCCL_PP_INC_IMPL_TAG141 142
-#define _CCCL_PP_INC_IMPL_TAG142 143
-#define _CCCL_PP_INC_IMPL_TAG143 144
-#define _CCCL_PP_INC_IMPL_TAG144 145
-#define _CCCL_PP_INC_IMPL_TAG145 146
-#define _CCCL_PP_INC_IMPL_TAG146 147
-#define _CCCL_PP_INC_IMPL_TAG147 148
-#define _CCCL_PP_INC_IMPL_TAG148 149
-#define _CCCL_PP_INC_IMPL_TAG149 150
-#define _CCCL_PP_INC_IMPL_TAG150 151
-#define _CCCL_PP_INC_IMPL_TAG151 152
-#define _CCCL_PP_INC_IMPL_TAG152 153
-#define _CCCL_PP_INC_IMPL_TAG153 154
-#define _CCCL_PP_INC_IMPL_TAG154 155
-#define _CCCL_PP_INC_IMPL_TAG155 156
-#define _CCCL_PP_INC_IMPL_TAG156 157
-#define _CCCL_PP_INC_IMPL_TAG157 158
-#define _CCCL_PP_INC_IMPL_TAG158 159
-#define _CCCL_PP_INC_IMPL_TAG159 160
-#define _CCCL_PP_INC_IMPL_TAG160 161
-#define _CCCL_PP_INC_IMPL_TAG161 162
-#define _CCCL_PP_INC_IMPL_TAG162 163
-#define _CCCL_PP_INC_IMPL_TAG163 164
-#define _CCCL_PP_INC_IMPL_TAG164 165
-#define _CCCL_PP_INC_IMPL_TAG165 166
-#define _CCCL_PP_INC_IMPL_TAG166 167
-#define _CCCL_PP_INC_IMPL_TAG167 168
-#define _CCCL_PP_INC_IMPL_TAG168 169
-#define _CCCL_PP_INC_IMPL_TAG169 170
-#define _CCCL_PP_INC_IMPL_TAG170 171
-#define _CCCL_PP_INC_IMPL_TAG171 172
-#define _CCCL_PP_INC_IMPL_TAG172 173
-#define _CCCL_PP_INC_IMPL_TAG173 174
-#define _CCCL_PP_INC_IMPL_TAG174 175
-#define _CCCL_PP_INC_IMPL_TAG175 176
-#define _CCCL_PP_INC_IMPL_TAG176 177
-#define _CCCL_PP_INC_IMPL_TAG177 178
-#define _CCCL_PP_INC_IMPL_TAG178 179
-#define _CCCL_PP_INC_IMPL_TAG179 180
-#define _CCCL_PP_INC_IMPL_TAG180 181
-#define _CCCL_PP_INC_IMPL_TAG181 182
-#define _CCCL_PP_INC_IMPL_TAG182 183
-#define _CCCL_PP_INC_IMPL_TAG183 184
-#define _CCCL_PP_INC_IMPL_TAG184 185
-#define _CCCL_PP_INC_IMPL_TAG185 186
-#define _CCCL_PP_INC_IMPL_TAG186 187
-#define _CCCL_PP_INC_IMPL_TAG187 188
-#define _CCCL_PP_INC_IMPL_TAG188 189
-#define _CCCL_PP_INC_IMPL_TAG189 190
-#define _CCCL_PP_INC_IMPL_TAG190 191
-#define _CCCL_PP_INC_IMPL_TAG191 192
-#define _CCCL_PP_INC_IMPL_TAG192 193
-#define _CCCL_PP_INC_IMPL_TAG193 194
-#define _CCCL_PP_INC_IMPL_TAG194 195
-#define _CCCL_PP_INC_IMPL_TAG195 196
-#define _CCCL_PP_INC_IMPL_TAG196 197
-#define _CCCL_PP_INC_IMPL_TAG197 198
-#define _CCCL_PP_INC_IMPL_TAG198 199
-#define _CCCL_PP_INC_IMPL_TAG199 200
-#define _CCCL_PP_INC_IMPL_TAG200 201
-#define _CCCL_PP_INC_IMPL_TAG201 202
-#define _CCCL_PP_INC_IMPL_TAG202 203
-#define _CCCL_PP_INC_IMPL_TAG203 204
-#define _CCCL_PP_INC_IMPL_TAG204 205
-#define _CCCL_PP_INC_IMPL_TAG205 206
-#define _CCCL_PP_INC_IMPL_TAG206 207
-#define _CCCL_PP_INC_IMPL_TAG207 208
-#define _CCCL_PP_INC_IMPL_TAG208 209
-#define _CCCL_PP_INC_IMPL_TAG209 210
-#define _CCCL_PP_INC_IMPL_TAG210 211
-#define _CCCL_PP_INC_IMPL_TAG211 212
-#define _CCCL_PP_INC_IMPL_TAG212 213
-#define _CCCL_PP_INC_IMPL_TAG213 214
-#define _CCCL_PP_INC_IMPL_TAG214 215
-#define _CCCL_PP_INC_IMPL_TAG215 216
-#define _CCCL_PP_INC_IMPL_TAG216 217
-#define _CCCL_PP_INC_IMPL_TAG217 218
-#define _CCCL_PP_INC_IMPL_TAG218 219
-#define _CCCL_PP_INC_IMPL_TAG219 220
-#define _CCCL_PP_INC_IMPL_TAG220 221
-#define _CCCL_PP_INC_IMPL_TAG221 222
-#define _CCCL_PP_INC_IMPL_TAG222 223
-#define _CCCL_PP_INC_IMPL_TAG223 224
-#define _CCCL_PP_INC_IMPL_TAG224 225
-#define _CCCL_PP_INC_IMPL_TAG225 226
-#define _CCCL_PP_INC_IMPL_TAG226 227
-#define _CCCL_PP_INC_IMPL_TAG227 228
-#define _CCCL_PP_INC_IMPL_TAG228 229
-#define _CCCL_PP_INC_IMPL_TAG229 230
-#define _CCCL_PP_INC_IMPL_TAG230 231
-#define _CCCL_PP_INC_IMPL_TAG231 232
-#define _CCCL_PP_INC_IMPL_TAG232 233
-#define _CCCL_PP_INC_IMPL_TAG233 234
-#define _CCCL_PP_INC_IMPL_TAG234 235
-#define _CCCL_PP_INC_IMPL_TAG235 236
-#define _CCCL_PP_INC_IMPL_TAG236 237
-#define _CCCL_PP_INC_IMPL_TAG237 238
-#define _CCCL_PP_INC_IMPL_TAG238 239
-#define _CCCL_PP_INC_IMPL_TAG239 240
-#define _CCCL_PP_INC_IMPL_TAG240 241
-#define _CCCL_PP_INC_IMPL_TAG241 242
-#define _CCCL_PP_INC_IMPL_TAG242 243
-#define _CCCL_PP_INC_IMPL_TAG243 244
-#define _CCCL_PP_INC_IMPL_TAG244 245
-#define _CCCL_PP_INC_IMPL_TAG245 246
-#define _CCCL_PP_INC_IMPL_TAG246 247
-#define _CCCL_PP_INC_IMPL_TAG247 248
-#define _CCCL_PP_INC_IMPL_TAG248 249
-#define _CCCL_PP_INC_IMPL_TAG249 250
-#define _CCCL_PP_INC_IMPL_TAG250 251
-#define _CCCL_PP_INC_IMPL_TAG251 252
-#define _CCCL_PP_INC_IMPL_TAG252 253
-#define _CCCL_PP_INC_IMPL_TAG253 254
-#define _CCCL_PP_INC_IMPL_TAG254 255
-#define _CCCL_PP_INC_IMPL_TAG255 256
-#define _CCCL_PP_INC_IMPL_TAG256 257
-
-#define _CCCL_PP_DEC(_X) _CCCL_PP_DEC_IMPL0(_X)
-
-#define _CCCL_PP_DEC_IMPL0(_X) _CCCL_PP_CAT(_CCCL_PP_DEC_IMPL_TAG, _X)
-
-#define _CCCL_PP_DEC_IMPL_TAG0   ~##~ // This will generate a syntax error
-#define _CCCL_PP_DEC_IMPL_TAG1   0
-#define _CCCL_PP_DEC_IMPL_TAG2   1
-#define _CCCL_PP_DEC_IMPL_TAG3   2
-#define _CCCL_PP_DEC_IMPL_TAG4   3
-#define _CCCL_PP_DEC_IMPL_TAG5   4
-#define _CCCL_PP_DEC_IMPL_TAG6   5
-#define _CCCL_PP_DEC_IMPL_TAG7   6
-#define _CCCL_PP_DEC_IMPL_TAG8   7
-#define _CCCL_PP_DEC_IMPL_TAG9   8
-#define _CCCL_PP_DEC_IMPL_TAG10  9
-#define _CCCL_PP_DEC_IMPL_TAG11  10
-#define _CCCL_PP_DEC_IMPL_TAG12  11
-#define _CCCL_PP_DEC_IMPL_TAG13  12
-#define _CCCL_PP_DEC_IMPL_TAG14  13
-#define _CCCL_PP_DEC_IMPL_TAG15  14
-#define _CCCL_PP_DEC_IMPL_TAG16  15
-#define _CCCL_PP_DEC_IMPL_TAG17  16
-#define _CCCL_PP_DEC_IMPL_TAG18  17
-#define _CCCL_PP_DEC_IMPL_TAG19  18
-#define _CCCL_PP_DEC_IMPL_TAG20  19
-#define _CCCL_PP_DEC_IMPL_TAG21  20
-#define _CCCL_PP_DEC_IMPL_TAG22  21
-#define _CCCL_PP_DEC_IMPL_TAG23  22
-#define _CCCL_PP_DEC_IMPL_TAG24  23
-#define _CCCL_PP_DEC_IMPL_TAG25  24
-#define _CCCL_PP_DEC_IMPL_TAG26  25
-#define _CCCL_PP_DEC_IMPL_TAG27  26
-#define _CCCL_PP_DEC_IMPL_TAG28  27
-#define _CCCL_PP_DEC_IMPL_TAG29  28
-#define _CCCL_PP_DEC_IMPL_TAG30  29
-#define _CCCL_PP_DEC_IMPL_TAG31  30
-#define _CCCL_PP_DEC_IMPL_TAG32  31
-#define _CCCL_PP_DEC_IMPL_TAG33  32
-#define _CCCL_PP_DEC_IMPL_TAG34  33
-#define _CCCL_PP_DEC_IMPL_TAG35  34
-#define _CCCL_PP_DEC_IMPL_TAG36  35
-#define _CCCL_PP_DEC_IMPL_TAG37  36
-#define _CCCL_PP_DEC_IMPL_TAG38  37
-#define _CCCL_PP_DEC_IMPL_TAG39  38
-#define _CCCL_PP_DEC_IMPL_TAG40  39
-#define _CCCL_PP_DEC_IMPL_TAG41  40
-#define _CCCL_PP_DEC_IMPL_TAG42  41
-#define _CCCL_PP_DEC_IMPL_TAG43  42
-#define _CCCL_PP_DEC_IMPL_TAG44  43
-#define _CCCL_PP_DEC_IMPL_TAG45  44
-#define _CCCL_PP_DEC_IMPL_TAG46  45
-#define _CCCL_PP_DEC_IMPL_TAG47  46
-#define _CCCL_PP_DEC_IMPL_TAG48  47
-#define _CCCL_PP_DEC_IMPL_TAG49  48
-#define _CCCL_PP_DEC_IMPL_TAG50  49
-#define _CCCL_PP_DEC_IMPL_TAG51  50
-#define _CCCL_PP_DEC_IMPL_TAG52  51
-#define _CCCL_PP_DEC_IMPL_TAG53  52
-#define _CCCL_PP_DEC_IMPL_TAG54  53
-#define _CCCL_PP_DEC_IMPL_TAG55  54
-#define _CCCL_PP_DEC_IMPL_TAG56  55
-#define _CCCL_PP_DEC_IMPL_TAG57  56
-#define _CCCL_PP_DEC_IMPL_TAG58  57
-#define _CCCL_PP_DEC_IMPL_TAG59  58
-#define _CCCL_PP_DEC_IMPL_TAG60  59
-#define _CCCL_PP_DEC_IMPL_TAG61  60
-#define _CCCL_PP_DEC_IMPL_TAG62  61
-#define _CCCL_PP_DEC_IMPL_TAG63  62
-#define _CCCL_PP_DEC_IMPL_TAG64  63
-#define _CCCL_PP_DEC_IMPL_TAG65  64
-#define _CCCL_PP_DEC_IMPL_TAG66  65
-#define _CCCL_PP_DEC_IMPL_TAG67  66
-#define _CCCL_PP_DEC_IMPL_TAG68  67
-#define _CCCL_PP_DEC_IMPL_TAG69  68
-#define _CCCL_PP_DEC_IMPL_TAG70  69
-#define _CCCL_PP_DEC_IMPL_TAG71  70
-#define _CCCL_PP_DEC_IMPL_TAG72  71
-#define _CCCL_PP_DEC_IMPL_TAG73  72
-#define _CCCL_PP_DEC_IMPL_TAG74  73
-#define _CCCL_PP_DEC_IMPL_TAG75  74
-#define _CCCL_PP_DEC_IMPL_TAG76  75
-#define _CCCL_PP_DEC_IMPL_TAG77  76
-#define _CCCL_PP_DEC_IMPL_TAG78  77
-#define _CCCL_PP_DEC_IMPL_TAG79  78
-#define _CCCL_PP_DEC_IMPL_TAG80  79
-#define _CCCL_PP_DEC_IMPL_TAG81  80
-#define _CCCL_PP_DEC_IMPL_TAG82  81
-#define _CCCL_PP_DEC_IMPL_TAG83  82
-#define _CCCL_PP_DEC_IMPL_TAG84  83
-#define _CCCL_PP_DEC_IMPL_TAG85  84
-#define _CCCL_PP_DEC_IMPL_TAG86  85
-#define _CCCL_PP_DEC_IMPL_TAG87  86
-#define _CCCL_PP_DEC_IMPL_TAG88  87
-#define _CCCL_PP_DEC_IMPL_TAG89  88
-#define _CCCL_PP_DEC_IMPL_TAG90  89
-#define _CCCL_PP_DEC_IMPL_TAG91  90
-#define _CCCL_PP_DEC_IMPL_TAG92  91
-#define _CCCL_PP_DEC_IMPL_TAG93  92
-#define _CCCL_PP_DEC_IMPL_TAG94  93
-#define _CCCL_PP_DEC_IMPL_TAG95  94
-#define _CCCL_PP_DEC_IMPL_TAG96  95
-#define _CCCL_PP_DEC_IMPL_TAG97  96
-#define _CCCL_PP_DEC_IMPL_TAG98  97
-#define _CCCL_PP_DEC_IMPL_TAG99  98
-#define _CCCL_PP_DEC_IMPL_TAG100 99
-#define _CCCL_PP_DEC_IMPL_TAG101 100
-#define _CCCL_PP_DEC_IMPL_TAG102 101
-#define _CCCL_PP_DEC_IMPL_TAG103 102
-#define _CCCL_PP_DEC_IMPL_TAG104 103
-#define _CCCL_PP_DEC_IMPL_TAG105 104
-#define _CCCL_PP_DEC_IMPL_TAG106 105
-#define _CCCL_PP_DEC_IMPL_TAG107 106
-#define _CCCL_PP_DEC_IMPL_TAG108 107
-#define _CCCL_PP_DEC_IMPL_TAG109 108
-#define _CCCL_PP_DEC_IMPL_TAG110 109
-#define _CCCL_PP_DEC_IMPL_TAG111 110
-#define _CCCL_PP_DEC_IMPL_TAG112 111
-#define _CCCL_PP_DEC_IMPL_TAG113 112
-#define _CCCL_PP_DEC_IMPL_TAG114 113
-#define _CCCL_PP_DEC_IMPL_TAG115 114
-#define _CCCL_PP_DEC_IMPL_TAG116 115
-#define _CCCL_PP_DEC_IMPL_TAG117 116
-#define _CCCL_PP_DEC_IMPL_TAG118 117
-#define _CCCL_PP_DEC_IMPL_TAG119 118
-#define _CCCL_PP_DEC_IMPL_TAG120 119
-#define _CCCL_PP_DEC_IMPL_TAG121 120
-#define _CCCL_PP_DEC_IMPL_TAG122 121
-#define _CCCL_PP_DEC_IMPL_TAG123 122
-#define _CCCL_PP_DEC_IMPL_TAG124 123
-#define _CCCL_PP_DEC_IMPL_TAG125 124
-#define _CCCL_PP_DEC_IMPL_TAG126 125
-#define _CCCL_PP_DEC_IMPL_TAG127 126
-#define _CCCL_PP_DEC_IMPL_TAG128 127
-#define _CCCL_PP_DEC_IMPL_TAG129 128
-#define _CCCL_PP_DEC_IMPL_TAG130 129
-#define _CCCL_PP_DEC_IMPL_TAG131 130
-#define _CCCL_PP_DEC_IMPL_TAG132 131
-#define _CCCL_PP_DEC_IMPL_TAG133 132
-#define _CCCL_PP_DEC_IMPL_TAG134 133
-#define _CCCL_PP_DEC_IMPL_TAG135 134
-#define _CCCL_PP_DEC_IMPL_TAG136 135
-#define _CCCL_PP_DEC_IMPL_TAG137 136
-#define _CCCL_PP_DEC_IMPL_TAG138 137
-#define _CCCL_PP_DEC_IMPL_TAG139 138
-#define _CCCL_PP_DEC_IMPL_TAG140 139
-#define _CCCL_PP_DEC_IMPL_TAG141 140
-#define _CCCL_PP_DEC_IMPL_TAG142 141
-#define _CCCL_PP_DEC_IMPL_TAG143 142
-#define _CCCL_PP_DEC_IMPL_TAG144 143
-#define _CCCL_PP_DEC_IMPL_TAG145 144
-#define _CCCL_PP_DEC_IMPL_TAG146 145
-#define _CCCL_PP_DEC_IMPL_TAG147 146
-#define _CCCL_PP_DEC_IMPL_TAG148 147
-#define _CCCL_PP_DEC_IMPL_TAG149 148
-#define _CCCL_PP_DEC_IMPL_TAG150 149
-#define _CCCL_PP_DEC_IMPL_TAG151 150
-#define _CCCL_PP_DEC_IMPL_TAG152 151
-#define _CCCL_PP_DEC_IMPL_TAG153 152
-#define _CCCL_PP_DEC_IMPL_TAG154 153
-#define _CCCL_PP_DEC_IMPL_TAG155 154
-#define _CCCL_PP_DEC_IMPL_TAG156 155
-#define _CCCL_PP_DEC_IMPL_TAG157 156
-#define _CCCL_PP_DEC_IMPL_TAG158 157
-#define _CCCL_PP_DEC_IMPL_TAG159 158
-#define _CCCL_PP_DEC_IMPL_TAG160 159
-#define _CCCL_PP_DEC_IMPL_TAG161 160
-#define _CCCL_PP_DEC_IMPL_TAG162 161
-#define _CCCL_PP_DEC_IMPL_TAG163 162
-#define _CCCL_PP_DEC_IMPL_TAG164 163
-#define _CCCL_PP_DEC_IMPL_TAG165 164
-#define _CCCL_PP_DEC_IMPL_TAG166 165
-#define _CCCL_PP_DEC_IMPL_TAG167 166
-#define _CCCL_PP_DEC_IMPL_TAG168 167
-#define _CCCL_PP_DEC_IMPL_TAG169 168
-#define _CCCL_PP_DEC_IMPL_TAG170 169
-#define _CCCL_PP_DEC_IMPL_TAG171 170
-#define _CCCL_PP_DEC_IMPL_TAG172 171
-#define _CCCL_PP_DEC_IMPL_TAG173 172
-#define _CCCL_PP_DEC_IMPL_TAG174 173
-#define _CCCL_PP_DEC_IMPL_TAG175 174
-#define _CCCL_PP_DEC_IMPL_TAG176 175
-#define _CCCL_PP_DEC_IMPL_TAG177 176
-#define _CCCL_PP_DEC_IMPL_TAG178 177
-#define _CCCL_PP_DEC_IMPL_TAG179 178
-#define _CCCL_PP_DEC_IMPL_TAG180 179
-#define _CCCL_PP_DEC_IMPL_TAG181 180
-#define _CCCL_PP_DEC_IMPL_TAG182 181
-#define _CCCL_PP_DEC_IMPL_TAG183 182
-#define _CCCL_PP_DEC_IMPL_TAG184 183
-#define _CCCL_PP_DEC_IMPL_TAG185 184
-#define _CCCL_PP_DEC_IMPL_TAG186 185
-#define _CCCL_PP_DEC_IMPL_TAG187 186
-#define _CCCL_PP_DEC_IMPL_TAG188 187
-#define _CCCL_PP_DEC_IMPL_TAG189 188
-#define _CCCL_PP_DEC_IMPL_TAG190 189
-#define _CCCL_PP_DEC_IMPL_TAG191 190
-#define _CCCL_PP_DEC_IMPL_TAG192 191
-#define _CCCL_PP_DEC_IMPL_TAG193 192
-#define _CCCL_PP_DEC_IMPL_TAG194 193
-#define _CCCL_PP_DEC_IMPL_TAG195 194
-#define _CCCL_PP_DEC_IMPL_TAG196 195
-#define _CCCL_PP_DEC_IMPL_TAG197 196
-#define _CCCL_PP_DEC_IMPL_TAG198 197
-#define _CCCL_PP_DEC_IMPL_TAG199 198
-#define _CCCL_PP_DEC_IMPL_TAG200 199
-#define _CCCL_PP_DEC_IMPL_TAG201 200
-#define _CCCL_PP_DEC_IMPL_TAG202 201
-#define _CCCL_PP_DEC_IMPL_TAG203 202
-#define _CCCL_PP_DEC_IMPL_TAG204 203
-#define _CCCL_PP_DEC_IMPL_TAG205 204
-#define _CCCL_PP_DEC_IMPL_TAG206 205
-#define _CCCL_PP_DEC_IMPL_TAG207 206
-#define _CCCL_PP_DEC_IMPL_TAG208 207
-#define _CCCL_PP_DEC_IMPL_TAG209 208
-#define _CCCL_PP_DEC_IMPL_TAG210 209
-#define _CCCL_PP_DEC_IMPL_TAG211 210
-#define _CCCL_PP_DEC_IMPL_TAG212 211
-#define _CCCL_PP_DEC_IMPL_TAG213 212
-#define _CCCL_PP_DEC_IMPL_TAG214 213
-#define _CCCL_PP_DEC_IMPL_TAG215 214
-#define _CCCL_PP_DEC_IMPL_TAG216 215
-#define _CCCL_PP_DEC_IMPL_TAG217 216
-#define _CCCL_PP_DEC_IMPL_TAG218 217
-#define _CCCL_PP_DEC_IMPL_TAG219 218
-#define _CCCL_PP_DEC_IMPL_TAG220 219
-#define _CCCL_PP_DEC_IMPL_TAG221 220
-#define _CCCL_PP_DEC_IMPL_TAG222 221
-#define _CCCL_PP_DEC_IMPL_TAG223 222
-#define _CCCL_PP_DEC_IMPL_TAG224 223
-#define _CCCL_PP_DEC_IMPL_TAG225 224
-#define _CCCL_PP_DEC_IMPL_TAG226 225
-#define _CCCL_PP_DEC_IMPL_TAG227 226
-#define _CCCL_PP_DEC_IMPL_TAG228 227
-#define _CCCL_PP_DEC_IMPL_TAG229 228
-#define _CCCL_PP_DEC_IMPL_TAG230 229
-#define _CCCL_PP_DEC_IMPL_TAG231 230
-#define _CCCL_PP_DEC_IMPL_TAG232 231
-#define _CCCL_PP_DEC_IMPL_TAG233 232
-#define _CCCL_PP_DEC_IMPL_TAG234 233
-#define _CCCL_PP_DEC_IMPL_TAG235 234
-#define _CCCL_PP_DEC_IMPL_TAG236 235
-#define _CCCL_PP_DEC_IMPL_TAG237 236
-#define _CCCL_PP_DEC_IMPL_TAG238 237
-#define _CCCL_PP_DEC_IMPL_TAG239 238
-#define _CCCL_PP_DEC_IMPL_TAG240 239
-#define _CCCL_PP_DEC_IMPL_TAG241 240
-#define _CCCL_PP_DEC_IMPL_TAG242 241
-#define _CCCL_PP_DEC_IMPL_TAG243 242
-#define _CCCL_PP_DEC_IMPL_TAG244 243
-#define _CCCL_PP_DEC_IMPL_TAG245 244
-#define _CCCL_PP_DEC_IMPL_TAG246 245
-#define _CCCL_PP_DEC_IMPL_TAG247 246
-#define _CCCL_PP_DEC_IMPL_TAG248 247
-#define _CCCL_PP_DEC_IMPL_TAG249 248
-#define _CCCL_PP_DEC_IMPL_TAG250 249
-#define _CCCL_PP_DEC_IMPL_TAG251 250
-#define _CCCL_PP_DEC_IMPL_TAG252 251
-#define _CCCL_PP_DEC_IMPL_TAG253 252
-#define _CCCL_PP_DEC_IMPL_TAG254 253
-#define _CCCL_PP_DEC_IMPL_TAG255 254
-#define _CCCL_PP_DEC_IMPL_TAG256 255
-#define _CCCL_PP_DEC_IMPL_TAG257 256
+#define _CCCL_PP_REPEAT0(_M)
+#define _CCCL_PP_REPEAT1(_M)  _CCCL_PP_REPEAT0(_M) _M(0)
+#define _CCCL_PP_REPEAT2(_M)  _CCCL_PP_REPEAT1(_M) _M(1)
+#define _CCCL_PP_REPEAT3(_M)  _CCCL_PP_REPEAT2(_M) _M(2)
+#define _CCCL_PP_REPEAT4(_M)  _CCCL_PP_REPEAT3(_M) _M(3)
+#define _CCCL_PP_REPEAT5(_M)  _CCCL_PP_REPEAT4(_M) _M(4)
+#define _CCCL_PP_REPEAT6(_M)  _CCCL_PP_REPEAT5(_M) _M(5)
+#define _CCCL_PP_REPEAT7(_M)  _CCCL_PP_REPEAT6(_M) _M(6)
+#define _CCCL_PP_REPEAT8(_M)  _CCCL_PP_REPEAT7(_M) _M(7)
+#define _CCCL_PP_REPEAT9(_M)  _CCCL_PP_REPEAT8(_M) _M(8)
+#define _CCCL_PP_REPEAT10(_M) _CCCL_PP_REPEAT9(_M) _M(9)
+#define _CCCL_PP_REPEAT11(_M) _CCCL_PP_REPEAT10(_M) _M(10)
+#define _CCCL_PP_REPEAT12(_M) _CCCL_PP_REPEAT11(_M) _M(11)
+#define _CCCL_PP_REPEAT13(_M) _CCCL_PP_REPEAT12(_M) _M(12)
+#define _CCCL_PP_REPEAT14(_M) _CCCL_PP_REPEAT13(_M) _M(13)
+#define _CCCL_PP_REPEAT15(_M) _CCCL_PP_REPEAT14(_M) _M(14)
+#define _CCCL_PP_REPEAT16(_M) _CCCL_PP_REPEAT15(_M) _M(15)
+#define _CCCL_PP_REPEAT17(_M) _CCCL_PP_REPEAT16(_M) _M(16)
+#define _CCCL_PP_REPEAT18(_M) _CCCL_PP_REPEAT17(_M) _M(17)
+#define _CCCL_PP_REPEAT19(_M) _CCCL_PP_REPEAT18(_M) _M(18)
+#define _CCCL_PP_REPEAT20(_M) _CCCL_PP_REPEAT19(_M) _M(19)
+#define _CCCL_PP_REPEAT21(_M) _CCCL_PP_REPEAT20(_M) _M(20)
+#define _CCCL_PP_REPEAT22(_M) _CCCL_PP_REPEAT21(_M) _M(21)
+#define _CCCL_PP_REPEAT23(_M) _CCCL_PP_REPEAT22(_M) _M(22)
+#define _CCCL_PP_REPEAT24(_M) _CCCL_PP_REPEAT23(_M) _M(23)
+#define _CCCL_PP_REPEAT25(_M) _CCCL_PP_REPEAT24(_M) _M(24)
+#define _CCCL_PP_REPEAT26(_M) _CCCL_PP_REPEAT25(_M) _M(25)
+#define _CCCL_PP_REPEAT27(_M) _CCCL_PP_REPEAT26(_M) _M(26)
+#define _CCCL_PP_REPEAT28(_M) _CCCL_PP_REPEAT27(_M) _M(27)
+#define _CCCL_PP_REPEAT29(_M) _CCCL_PP_REPEAT28(_M) _M(28)
+#define _CCCL_PP_REPEAT30(_M) _CCCL_PP_REPEAT29(_M) _M(29)
+#define _CCCL_PP_REPEAT31(_M) _CCCL_PP_REPEAT30(_M) _M(30)
+#define _CCCL_PP_REPEAT32(_M) _CCCL_PP_REPEAT31(_M) _M(31)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// _CCCL_PP_REPEAT(COUNT, MACRO, STATE, INCREMENT)
+// _CCCL_PP_REPEAT_REVERSE(COUNT, MACRO)
 //
-// Expands to: MACRO(STATE) MACRO(INCREMENT(STATE)) ... MACRO(INCREMENT(INCREMENT(INCREMENT(...))))
-// STATE defaults to 0, INCREMENT defaults to _CCCL_PP_INC
-#define _CCCL_PP_REPEAT_AUX1(_N, _M)         _CCCL_PP_CAT(_CCCL_PP_REPEAT, _N)(_M, 0, _CCCL_PP_INC)
-#define _CCCL_PP_REPEAT_AUX2(_N, _M, _S)     _CCCL_PP_CAT(_CCCL_PP_REPEAT, _N)(_M, _S, _CCCL_PP_INC)
-#define _CCCL_PP_REPEAT_AUX3(_N, _M, _S, _F) _CCCL_PP_CAT(_CCCL_PP_REPEAT, _N)(_M, _S, _F)
+// Expands to: MACRO(COUNT - 1) ... MACRO(1) MACRO(0)
+// COUNT is at most 32. To repeat in reverse itself, MACRO must use _CCCL_PP_REPEAT_REVERSE_NESTED with a count of at
+// most its argument.
+#define _CCCL_PP_REPEAT_REVERSE(_N, _M)        _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE, _N)(_M)
+#define _CCCL_PP_REPEAT_REVERSE_NESTED(_N, _M) _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE, _N)(_M)
 
-#define _CCCL_PP_REPEAT_AUX(_C, _N, ...) _CCCL_PP_CAT(_CCCL_PP_REPEAT_AUX, _C)(_N, __VA_ARGS__)
-#define _CCCL_PP_REPEAT(_N, ...)         _CCCL_PP_REPEAT_AUX(_CCCL_PP_COUNT(__VA_ARGS__), _N, __VA_ARGS__)
+#define _CCCL_PP_REPEAT_REVERSE0(_M)
+#define _CCCL_PP_REPEAT_REVERSE1(_M)  _M(0) _CCCL_PP_REPEAT_REVERSE0(_M)
+#define _CCCL_PP_REPEAT_REVERSE2(_M)  _M(1) _CCCL_PP_REPEAT_REVERSE1(_M)
+#define _CCCL_PP_REPEAT_REVERSE3(_M)  _M(2) _CCCL_PP_REPEAT_REVERSE2(_M)
+#define _CCCL_PP_REPEAT_REVERSE4(_M)  _M(3) _CCCL_PP_REPEAT_REVERSE3(_M)
+#define _CCCL_PP_REPEAT_REVERSE5(_M)  _M(4) _CCCL_PP_REPEAT_REVERSE4(_M)
+#define _CCCL_PP_REPEAT_REVERSE6(_M)  _M(5) _CCCL_PP_REPEAT_REVERSE5(_M)
+#define _CCCL_PP_REPEAT_REVERSE7(_M)  _M(6) _CCCL_PP_REPEAT_REVERSE6(_M)
+#define _CCCL_PP_REPEAT_REVERSE8(_M)  _M(7) _CCCL_PP_REPEAT_REVERSE7(_M)
+#define _CCCL_PP_REPEAT_REVERSE9(_M)  _M(8) _CCCL_PP_REPEAT_REVERSE8(_M)
+#define _CCCL_PP_REPEAT_REVERSE10(_M) _M(9) _CCCL_PP_REPEAT_REVERSE9(_M)
+#define _CCCL_PP_REPEAT_REVERSE11(_M) _M(10) _CCCL_PP_REPEAT_REVERSE10(_M)
+#define _CCCL_PP_REPEAT_REVERSE12(_M) _M(11) _CCCL_PP_REPEAT_REVERSE11(_M)
+#define _CCCL_PP_REPEAT_REVERSE13(_M) _M(12) _CCCL_PP_REPEAT_REVERSE12(_M)
+#define _CCCL_PP_REPEAT_REVERSE14(_M) _M(13) _CCCL_PP_REPEAT_REVERSE13(_M)
+#define _CCCL_PP_REPEAT_REVERSE15(_M) _M(14) _CCCL_PP_REPEAT_REVERSE14(_M)
+#define _CCCL_PP_REPEAT_REVERSE16(_M) _M(15) _CCCL_PP_REPEAT_REVERSE15(_M)
+#define _CCCL_PP_REPEAT_REVERSE17(_M) _M(16) _CCCL_PP_REPEAT_REVERSE16(_M)
+#define _CCCL_PP_REPEAT_REVERSE18(_M) _M(17) _CCCL_PP_REPEAT_REVERSE17(_M)
+#define _CCCL_PP_REPEAT_REVERSE19(_M) _M(18) _CCCL_PP_REPEAT_REVERSE18(_M)
+#define _CCCL_PP_REPEAT_REVERSE20(_M) _M(19) _CCCL_PP_REPEAT_REVERSE19(_M)
+#define _CCCL_PP_REPEAT_REVERSE21(_M) _M(20) _CCCL_PP_REPEAT_REVERSE20(_M)
+#define _CCCL_PP_REPEAT_REVERSE22(_M) _M(21) _CCCL_PP_REPEAT_REVERSE21(_M)
+#define _CCCL_PP_REPEAT_REVERSE23(_M) _M(22) _CCCL_PP_REPEAT_REVERSE22(_M)
+#define _CCCL_PP_REPEAT_REVERSE24(_M) _M(23) _CCCL_PP_REPEAT_REVERSE23(_M)
+#define _CCCL_PP_REPEAT_REVERSE25(_M) _M(24) _CCCL_PP_REPEAT_REVERSE24(_M)
+#define _CCCL_PP_REPEAT_REVERSE26(_M) _M(25) _CCCL_PP_REPEAT_REVERSE25(_M)
+#define _CCCL_PP_REPEAT_REVERSE27(_M) _M(26) _CCCL_PP_REPEAT_REVERSE26(_M)
+#define _CCCL_PP_REPEAT_REVERSE28(_M) _M(27) _CCCL_PP_REPEAT_REVERSE27(_M)
+#define _CCCL_PP_REPEAT_REVERSE29(_M) _M(28) _CCCL_PP_REPEAT_REVERSE28(_M)
+#define _CCCL_PP_REPEAT_REVERSE30(_M) _M(29) _CCCL_PP_REPEAT_REVERSE29(_M)
+#define _CCCL_PP_REPEAT_REVERSE31(_M) _M(30) _CCCL_PP_REPEAT_REVERSE30(_M)
+#define _CCCL_PP_REPEAT_REVERSE32(_M) _M(31) _CCCL_PP_REPEAT_REVERSE31(_M)
 
-#define _CCCL_PP_REPEAT0(_M, _S, _F)
-#define _CCCL_PP_REPEAT1(_M, _S, _F)   _M(_S)
-#define _CCCL_PP_REPEAT2(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT1(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT3(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT2(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT4(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT3(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT5(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT4(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT6(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT5(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT7(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT6(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT8(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT7(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT9(_M, _S, _F)   _M(_S) _CCCL_PP_REPEAT8(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT10(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT9(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT11(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT10(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT12(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT11(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT13(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT12(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT14(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT13(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT15(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT14(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT16(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT15(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT17(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT16(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT18(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT17(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT19(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT18(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT20(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT19(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT21(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT20(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT22(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT21(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT23(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT22(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT24(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT23(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT25(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT24(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT26(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT25(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT27(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT26(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT28(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT27(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT29(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT28(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT30(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT29(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT31(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT30(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT32(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT31(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT33(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT32(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT34(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT33(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT35(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT34(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT36(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT35(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT37(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT36(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT38(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT37(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT39(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT38(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT40(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT39(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT41(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT40(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT42(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT41(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT43(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT42(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT44(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT43(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT45(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT44(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT46(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT45(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT47(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT46(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT48(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT47(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT49(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT48(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT50(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT49(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT51(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT50(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT52(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT51(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT53(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT52(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT54(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT53(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT55(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT54(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT56(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT55(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT57(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT56(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT58(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT57(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT59(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT58(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT60(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT59(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT61(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT60(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT62(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT61(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT63(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT62(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT64(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT63(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT65(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT64(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT66(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT65(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT67(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT66(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT68(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT67(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT69(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT68(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT70(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT69(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT71(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT70(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT72(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT71(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT73(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT72(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT74(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT73(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT75(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT74(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT76(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT75(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT77(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT76(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT78(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT77(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT79(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT78(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT80(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT79(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT81(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT80(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT82(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT81(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT83(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT82(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT84(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT83(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT85(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT84(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT86(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT85(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT87(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT86(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT88(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT87(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT89(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT88(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT90(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT89(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT91(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT90(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT92(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT91(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT93(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT92(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT94(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT93(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT95(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT94(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT96(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT95(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT97(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT96(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT98(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT97(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT99(_M, _S, _F)  _M(_S) _CCCL_PP_REPEAT98(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT100(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT99(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT101(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT100(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT102(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT101(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT103(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT102(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT104(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT103(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT105(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT104(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT106(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT105(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT107(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT106(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT108(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT107(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT109(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT108(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT110(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT109(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT111(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT110(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT112(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT111(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT113(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT112(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT114(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT113(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT115(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT114(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT116(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT115(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT117(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT116(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT118(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT117(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT119(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT118(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT120(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT119(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT121(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT120(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT122(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT121(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT123(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT122(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT124(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT123(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT125(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT124(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT126(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT125(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT127(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT126(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT128(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT127(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT129(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT128(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT130(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT129(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT131(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT130(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT132(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT131(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT133(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT132(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT134(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT133(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT135(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT134(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT136(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT135(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT137(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT136(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT138(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT137(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT139(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT138(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT140(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT139(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT141(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT140(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT142(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT141(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT143(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT142(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT144(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT143(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT145(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT144(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT146(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT145(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT147(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT146(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT148(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT147(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT149(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT148(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT150(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT149(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT151(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT150(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT152(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT151(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT153(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT152(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT154(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT153(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT155(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT154(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT156(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT155(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT157(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT156(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT158(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT157(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT159(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT158(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT160(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT159(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT161(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT160(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT162(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT161(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT163(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT162(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT164(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT163(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT165(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT164(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT166(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT165(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT167(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT166(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT168(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT167(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT169(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT168(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT170(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT169(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT171(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT170(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT172(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT171(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT173(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT172(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT174(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT173(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT175(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT174(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT176(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT175(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT177(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT176(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT178(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT177(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT179(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT178(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT180(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT179(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT181(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT180(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT182(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT181(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT183(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT182(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT184(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT183(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT185(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT184(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT186(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT185(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT187(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT186(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT188(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT187(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT189(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT188(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT190(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT189(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT191(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT190(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT192(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT191(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT193(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT192(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT194(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT193(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT195(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT194(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT196(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT195(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT197(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT196(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT198(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT197(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT199(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT198(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT200(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT199(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT201(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT200(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT202(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT201(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT203(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT202(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT204(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT203(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT205(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT204(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT206(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT205(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT207(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT206(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT208(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT207(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT209(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT208(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT210(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT209(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT211(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT210(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT212(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT211(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT213(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT212(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT214(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT213(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT215(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT214(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT216(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT215(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT217(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT216(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT218(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT217(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT219(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT218(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT220(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT219(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT221(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT220(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT222(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT221(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT223(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT222(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT224(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT223(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT225(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT224(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT226(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT225(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT227(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT226(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT228(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT227(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT229(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT228(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT230(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT229(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT231(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT230(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT232(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT231(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT233(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT232(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT234(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT233(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT235(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT234(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT236(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT235(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT237(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT236(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT238(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT237(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT239(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT238(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT240(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT239(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT241(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT240(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT242(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT241(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT243(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT242(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT244(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT243(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT245(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT244(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT246(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT245(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT247(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT246(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT248(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT247(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT249(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT248(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT250(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT249(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT251(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT250(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT252(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT251(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT253(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT252(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT254(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT253(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT255(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT254(_M, _F(_S), _F)
-#define _CCCL_PP_REPEAT256(_M, _S, _F) _M(_S) _CCCL_PP_REPEAT255(_M, _F(_S), _F)
-
-////////////////////////////////////////////////////////////////////////////////
-
-// _CCCL_PP_REPEAT_REVERSE(COUNT, MACRO, STATE, INCREMENT)
+// _CCCL_PP_SPLICE_WITH(SEPARATOR, ELEMENTS...)
 //
-// Expands to: MACRO(INCREMENT(INCREMENT(INCREMENT(...)))) ... MACRO(INCREMENT(STATE)) MACRO(STATE)
-// STATE defaults to 0, INCREMENT defaults to _CCCL_PP_INC
-#define _CCCL_PP_REPEAT_REVERSE_AUX1(_N, _M)         _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE, _N)(_M, 0, _CCCL_PP_INC)
-#define _CCCL_PP_REPEAT_REVERSE_AUX2(_N, _M, _S)     _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE, _N)(_M, _S, _CCCL_PP_INC)
-#define _CCCL_PP_REPEAT_REVERSE_AUX3(_N, _M, _S, _F) _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE, _N)(_M, _S, _F)
-
-#define _CCCL_PP_REPEAT_REVERSE_AUX(_C, _N, ...) _CCCL_PP_CAT(_CCCL_PP_REPEAT_REVERSE_AUX, _C)(_N, __VA_ARGS__)
-#define _CCCL_PP_REPEAT_REVERSE(_N, ...) _CCCL_PP_REPEAT_REVERSE_AUX(_CCCL_PP_COUNT(__VA_ARGS__), _N, __VA_ARGS__)
-
-#define _CCCL_PP_REPEAT_REVERSE0(_M, _S, _F)
-#define _CCCL_PP_REPEAT_REVERSE1(_M, _S, _F)   _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE2(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE1(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE3(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE2(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE4(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE3(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE5(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE4(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE6(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE5(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE7(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE6(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE8(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE7(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE9(_M, _S, _F)   _CCCL_PP_REPEAT_REVERSE8(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE10(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE9(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE11(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE10(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE12(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE11(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE13(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE12(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE14(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE13(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE15(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE14(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE16(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE15(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE17(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE16(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE18(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE17(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE19(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE18(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE20(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE19(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE21(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE20(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE22(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE21(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE23(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE22(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE24(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE23(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE25(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE24(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE26(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE25(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE27(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE26(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE28(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE27(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE29(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE28(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE30(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE29(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE31(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE30(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE32(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE31(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE33(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE32(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE34(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE33(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE35(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE34(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE36(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE35(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE37(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE36(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE38(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE37(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE39(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE38(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE40(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE39(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE41(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE40(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE42(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE41(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE43(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE42(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE44(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE43(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE45(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE44(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE46(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE45(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE47(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE46(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE48(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE47(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE49(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE48(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE50(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE49(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE51(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE50(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE52(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE51(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE53(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE52(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE54(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE53(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE55(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE54(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE56(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE55(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE57(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE56(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE58(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE57(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE59(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE58(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE60(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE59(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE61(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE60(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE62(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE61(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE63(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE62(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE64(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE63(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE65(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE64(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE66(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE65(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE67(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE66(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE68(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE67(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE69(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE68(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE70(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE69(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE71(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE70(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE72(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE71(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE73(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE72(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE74(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE73(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE75(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE74(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE76(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE75(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE77(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE76(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE78(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE77(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE79(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE78(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE80(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE79(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE81(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE80(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE82(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE81(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE83(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE82(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE84(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE83(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE85(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE84(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE86(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE85(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE87(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE86(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE88(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE87(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE89(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE88(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE90(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE89(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE91(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE90(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE92(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE91(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE93(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE92(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE94(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE93(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE95(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE94(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE96(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE95(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE97(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE96(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE98(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE97(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE99(_M, _S, _F)  _CCCL_PP_REPEAT_REVERSE98(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE100(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE99(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE101(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE100(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE102(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE101(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE103(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE102(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE104(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE103(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE105(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE104(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE106(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE105(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE107(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE106(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE108(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE107(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE109(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE108(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE110(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE109(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE111(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE110(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE112(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE111(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE113(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE112(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE114(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE113(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE115(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE114(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE116(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE115(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE117(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE116(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE118(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE117(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE119(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE118(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE120(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE119(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE121(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE120(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE122(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE121(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE123(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE122(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE124(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE123(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE125(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE124(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE126(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE125(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE127(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE126(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE128(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE127(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE129(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE128(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE130(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE129(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE131(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE130(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE132(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE131(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE133(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE132(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE134(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE133(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE135(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE134(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE136(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE135(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE137(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE136(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE138(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE137(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE139(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE138(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE140(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE139(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE141(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE140(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE142(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE141(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE143(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE142(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE144(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE143(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE145(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE144(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE146(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE145(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE147(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE146(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE148(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE147(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE149(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE148(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE150(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE149(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE151(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE150(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE152(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE151(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE153(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE152(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE154(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE153(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE155(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE154(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE156(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE155(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE157(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE156(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE158(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE157(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE159(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE158(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE160(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE159(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE161(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE160(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE162(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE161(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE163(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE162(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE164(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE163(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE165(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE164(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE166(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE165(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE167(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE166(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE168(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE167(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE169(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE168(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE170(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE169(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE171(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE170(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE172(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE171(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE173(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE172(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE174(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE173(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE175(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE174(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE176(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE175(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE177(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE176(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE178(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE177(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE179(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE178(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE180(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE179(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE181(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE180(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE182(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE181(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE183(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE182(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE184(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE183(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE185(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE184(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE186(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE185(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE187(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE186(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE188(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE187(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE189(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE188(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE190(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE189(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE191(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE190(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE192(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE191(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE193(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE192(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE194(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE193(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE195(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE194(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE196(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE195(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE197(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE196(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE198(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE197(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE199(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE198(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE200(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE199(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE201(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE200(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE202(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE201(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE203(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE202(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE204(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE203(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE205(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE204(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE206(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE205(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE207(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE206(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE208(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE207(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE209(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE208(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE210(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE209(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE211(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE210(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE212(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE211(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE213(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE212(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE214(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE213(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE215(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE214(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE216(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE215(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE217(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE216(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE218(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE217(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE219(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE218(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE220(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE219(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE221(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE220(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE222(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE221(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE223(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE222(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE224(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE223(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE225(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE224(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE226(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE225(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE227(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE226(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE228(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE227(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE229(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE228(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE230(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE229(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE231(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE230(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE232(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE231(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE233(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE232(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE234(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE233(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE235(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE234(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE236(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE235(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE237(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE236(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE238(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE237(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE239(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE238(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE240(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE239(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE241(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE240(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE242(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE241(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE243(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE242(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE244(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE243(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE245(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE244(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE246(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE245(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE247(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE246(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE248(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE247(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE249(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE248(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE250(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE249(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE251(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE250(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE252(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE251(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE253(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE252(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE254(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE253(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE255(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE254(_M, _F(_S), _F) _M(_S)
-#define _CCCL_PP_REPEAT_REVERSE256(_M, _S, _F) _CCCL_PP_REPEAT_REVERSE255(_M, _F(_S), _F) _M(_S)
-
-#define _CCCL_PP_SPLICE_WITH_IMPL1(_SEP, _P1) _P1
-#define _CCCL_PP_SPLICE_WITH_IMPL2(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL1(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL3(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL2(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL4(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL3(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL5(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL4(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL6(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL5(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL7(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL6(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL8(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL7(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL9(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL8(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL10(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL9(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL11(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL10(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL12(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL11(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL13(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL12(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL14(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL13(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL15(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL14(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL16(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL15(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL17(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL16(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL18(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL17(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL19(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL18(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL20(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL19(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL21(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL20(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL22(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL21(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL23(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL22(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL24(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL23(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL25(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL24(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL26(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL25(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL27(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL26(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL28(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL27(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL29(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL28(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL30(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL29(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL31(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL30(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL32(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL31(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL33(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL32(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL34(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL33(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL35(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL34(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL36(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL35(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL37(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL36(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL38(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL37(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL39(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL38(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL40(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL39(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL41(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL40(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL42(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL41(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL43(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL42(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL44(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL43(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL45(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL44(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL46(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL45(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL47(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL46(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL48(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL47(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL49(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL48(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL50(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL49(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL51(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL50(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL52(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL51(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL53(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL52(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL54(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL53(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL55(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL54(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL56(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL55(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL57(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL56(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL58(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL57(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL59(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL58(_SEP, __VA_ARGS__))
-#define _CCCL_PP_SPLICE_WITH_IMPL60(_SEP, _P1, ...) \
-  _CCCL_PP_CAT(_P1##_SEP, _CCCL_PP_SPLICE_WITH_IMPL59(_SEP, __VA_ARGS__))
-
-#define _CCCL_PP_SPLICE_WITH_IMPL_DISPATCH(_NUM) _CCCL_PP_SPLICE_WITH_IMPL##_NUM
-
-// Splices a pack of arguments into a single token, separated by _SEP
+// Splices the elements into a single token, separated by SEPARATOR
 // E.g., _CCCL_PP_SPLICE_WITH(_, A, B, C) will evaluate to A_B_C
+// At most 8 elements select their expansion directly, at most 64 elements can be spliced.
+#define _CCCL_PP_SPLICE_WITH_1(_SEP, _1)                     _1
+#define _CCCL_PP_SPLICE_WITH_2(_SEP, _1, _2)                 _1##_SEP##_2
+#define _CCCL_PP_SPLICE_WITH_3(_SEP, _1, _2, _3)             _1##_SEP##_2##_SEP##_3
+#define _CCCL_PP_SPLICE_WITH_4(_SEP, _1, _2, _3, _4)         _1##_SEP##_2##_SEP##_3##_SEP##_4
+#define _CCCL_PP_SPLICE_WITH_5(_SEP, _1, _2, _3, _4, _5)     _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5
+#define _CCCL_PP_SPLICE_WITH_6(_SEP, _1, _2, _3, _4, _5, _6) _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6
+#define _CCCL_PP_SPLICE_WITH_7(_SEP, _1, _2, _3, _4, _5, _6, _7) \
+  _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7
+#define _CCCL_PP_SPLICE_WITH_8(_SEP, _1, _2, _3, _4, _5, _6, _7, _8) \
+  _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8
+
+#define _CCCL_PP_SPLICE_WITH_IS_1 ), _CCCL_PP_SPLICE_WITH_1, (
+#define _CCCL_PP_SPLICE_WITH_IS_2 ), _CCCL_PP_SPLICE_WITH_2, (
+#define _CCCL_PP_SPLICE_WITH_IS_3 ), _CCCL_PP_SPLICE_WITH_3, (
+#define _CCCL_PP_SPLICE_WITH_IS_4 ), _CCCL_PP_SPLICE_WITH_4, (
+#define _CCCL_PP_SPLICE_WITH_IS_5 ), _CCCL_PP_SPLICE_WITH_5, (
+#define _CCCL_PP_SPLICE_WITH_IS_6 ), _CCCL_PP_SPLICE_WITH_6, (
+#define _CCCL_PP_SPLICE_WITH_IS_7 ), _CCCL_PP_SPLICE_WITH_7, (
+#define _CCCL_PP_SPLICE_WITH_IS_8 ), _CCCL_PP_SPLICE_WITH_8, (
+
+#define _CCCL_PP_SPLICE_WITH_SELECT(_MORE, ...) \
+  _CCCL_PP_SELECT_8(                            \
+    _MORE,                                      \
+    __VA_ARGS__,                                \
+    _CCCL_PP_SPLICE_WITH_IS_8,                  \
+    _CCCL_PP_SPLICE_WITH_IS_7,                  \
+    _CCCL_PP_SPLICE_WITH_IS_6,                  \
+    _CCCL_PP_SPLICE_WITH_IS_5,                  \
+    _CCCL_PP_SPLICE_WITH_IS_4,                  \
+    _CCCL_PP_SPLICE_WITH_IS_3,                  \
+    _CCCL_PP_SPLICE_WITH_IS_2,                  \
+    _CCCL_PP_SPLICE_WITH_IS_1, )
 #define _CCCL_PP_SPLICE_WITH(_SEP, ...) \
-  _CCCL_PP_EXPAND(_CCCL_PP_EVAL(_CCCL_PP_SPLICE_WITH_IMPL_DISPATCH, _CCCL_PP_COUNT(__VA_ARGS__))(_SEP, __VA_ARGS__))
+  _CCCL_PP_SELECT_8(                    \
+    _CCCL_PP_SPLICE_WITH_MORE,          \
+    __VA_ARGS__,                        \
+    _CCCL_PP_SPLICE_WITH_IS_8,          \
+    _CCCL_PP_SPLICE_WITH_IS_7,          \
+    _CCCL_PP_SPLICE_WITH_IS_6,          \
+    _CCCL_PP_SPLICE_WITH_IS_5,          \
+    _CCCL_PP_SPLICE_WITH_IS_4,          \
+    _CCCL_PP_SPLICE_WITH_IS_3,          \
+    _CCCL_PP_SPLICE_WITH_IS_2,          \
+    _CCCL_PP_SPLICE_WITH_IS_1, )(_SEP, __VA_ARGS__)
+// More than 8 elements: the first 8 are spliced into the first element of a list that is 7 elements shorter. `~`
+// stands for that element where the list is only counted. Lists of 9 to 15 elements are the common ones among the
+// long lists, so the first level spells out the table.
+#define _CCCL_PP_SPLICE_WITH_MORE(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SELECT_8(                                                         \
+    _CCCL_PP_SPLICE_WITH_MORE2,                                              \
+    ~,                                                                       \
+    __VA_ARGS__,                                                             \
+    _CCCL_PP_SPLICE_WITH_IS_8,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_7,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_6,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_5,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_4,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_3,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_2,                                               \
+    _CCCL_PP_SPLICE_WITH_IS_1, )(                                            \
+    _SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE2(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE3, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE3(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE4, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE4(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE5, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE5(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE6, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE6(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE7, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE7(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...) \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_MORE8, ~, __VA_ARGS__)     \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
+#define _CCCL_PP_SPLICE_WITH_MORE8(_SEP, _1, _2, _3, _4, _5, _6, _7, _8, ...)         \
+  _CCCL_PP_SPLICE_WITH_SELECT(_CCCL_PP_SPLICE_WITH_TOO_MANY_ELEMENTS, ~, __VA_ARGS__) \
+  (_SEP, _1##_SEP##_2##_SEP##_3##_SEP##_4##_SEP##_5##_SEP##_6##_SEP##_7##_SEP##_8, __VA_ARGS__)
 
 #endif // __CCCL_PREPROCESSOR_H

@@ -60,13 +60,14 @@ namespace cuda::experimental::places
 /* Get the unique ID associated with a context (overloaded) */
 _CCCL_HOST_API inline unsigned long long get_cuda_context_id(CUcontext ctx)
 {
-  return cuda_try<cuCtxGetId>(ctx);
+  return ::cuda::experimental::places::cuda_try<cuCtxGetId>(ctx);
 }
 
 /* Get the unique ID associated with a green context (overloaded) */
 _CCCL_HOST_API inline unsigned long long get_cuda_context_id(CUgreenCtx gctx)
 {
-  return get_cuda_context_id(cuda_try<cuCtxFromGreenCtx>(gctx));
+  return ::cuda::experimental::places::get_cuda_context_id(
+    ::cuda::experimental::places::cuda_try<cuCtxFromGreenCtx>(gctx));
 }
 
 /**
@@ -80,7 +81,7 @@ class green_ctx_data_place_impl : public data_place_interface
 {
 public:
   _CCCL_HOST_API explicit green_ctx_data_place_impl(green_ctx_view view)
-      : view_(mv(view))
+      : view_(::cuda::experimental::places::mv(view))
   {}
 
   _CCCL_HOST_API bool is_resolved() const override
@@ -96,12 +97,12 @@ public:
   _CCCL_HOST_API ::std::string to_string() const override
   {
     return "green_ctx(dev=" + ::std::to_string(view_.devid)
-         + ", ctx=" + ::std::to_string(get_cuda_context_id(view_.g_ctx)) + ")";
+         + ", ctx=" + ::std::to_string(::cuda::experimental::places::get_cuda_context_id(view_.g_ctx)) + ")";
   }
 
   _CCCL_HOST_API size_t hash() const override
   {
-    return hash_all(view_.g_ctx, view_.devid);
+    return ::cuda::experimental::places::hash_all(view_.g_ctx, view_.devid);
   }
 
   _CCCL_HOST_API int cmp(const data_place_interface& other) const override
@@ -135,14 +136,16 @@ public:
     location.id             = view_.devid;
     const CUmemoryPool pool = ::cuda::__get_default_memory_pool(location, ::CU_MEM_ALLOCATION_TYPE_PINNED);
     CUdeviceptr ptr         = 0;
-    cuda_try(cuMemAllocFromPoolAsync(&ptr, static_cast<size_t>(size), pool, reinterpret_cast<CUstream>(stream)));
+    ::cuda::experimental::places::cuda_try(
+      ::cuMemAllocFromPoolAsync(&ptr, static_cast<size_t>(size), pool, reinterpret_cast<CUstream>(stream)));
     return reinterpret_cast<void*>(ptr); // NOLINT(performance-no-int-to-ptr)
   }
 
   _CCCL_HOST_API void deallocate(void* ptr, size_t /*size*/, cudaStream_t stream) const override
   {
     const ::cuda::__ensure_current_context __ctx{::cuda::device_ref{view_.devid}};
-    cuda_try(cuMemFreeAsync(reinterpret_cast<CUdeviceptr>(ptr), reinterpret_cast<CUstream>(stream)));
+    ::cuda::experimental::places::cuda_try(
+      ::cuMemFreeAsync(reinterpret_cast<CUdeviceptr>(ptr), reinterpret_cast<CUstream>(stream)));
   }
 
   _CCCL_HOST_API bool allocation_is_stream_ordered() const override
@@ -156,7 +159,7 @@ public:
     prop.type                = CU_MEM_ALLOCATION_TYPE_PINNED;
     prop.location.type       = CU_MEM_LOCATION_TYPE_DEVICE;
     prop.location.id         = view_.devid;
-    return cuMemCreate(handle, size, &prop, 0);
+    return ::cuMemCreate(handle, size, &prop, 0);
   }
 
   ::std::shared_ptr<void> get_affine_exec_impl() const override;
@@ -183,41 +186,44 @@ class green_context_helper
 {
 public:
   /* Create green contexts with sm_count SMs per context on a specific device (current device by default) */
-  _CCCL_HOST_API green_context_helper(int sm_count, int devid = cuda_try<cudaGetDevice>())
+  _CCCL_HOST_API green_context_helper(int sm_count, int devid = ::cuda::experimental::places::cuda_try<cudaGetDevice>())
       : devid(devid)
       , numsm(sm_count)
   {
     assert(devid >= 0);
-    const int old_device = cuda_try<cudaGetDevice>();
+    const int old_device = ::cuda::experimental::places::cuda_try<cudaGetDevice>();
     // Change device only if necessary.
     if (devid != old_device)
     {
-      cuda_try(cudaSetDevice(devid));
+      ::cuda::experimental::places::cuda_try(::cudaSetDevice(devid));
     }
 
     /* Make sure we aren't requesting more SMs than the GPU has available */
-    const int max_SMs = cuda_try<cudaDeviceGetAttribute>(cudaDevAttrMultiProcessorCount, devid);
+    const int max_SMs =
+      ::cuda::experimental::places::cuda_try<cudaDeviceGetAttribute>(cudaDevAttrMultiProcessorCount, devid);
     assert(max_SMs >= int(numsm));
 
     /* Determine the device's resources */
-    const CUdevice device = cuda_try<cuDeviceGet>(devid);
+    const CUdevice device = ::cuda::experimental::places::cuda_try<cuDeviceGet>(devid);
 
     /* Retain the primary ctx in order to get a set of SM resources for that device */
     CUdevResource input;
-    CUcontext primaryCtx = cuda_try<cuDevicePrimaryCtxRetain>(device);
-    const auto status    = cuCtxGetDevResource(primaryCtx, &input, CU_DEV_RESOURCE_TYPE_SM);
+    CUcontext primaryCtx = ::cuda::experimental::places::cuda_try<cuDevicePrimaryCtxRetain>(device);
+    const auto status    = ::cuCtxGetDevResource(primaryCtx, &input, CU_DEV_RESOURCE_TYPE_SM);
     cuDevicePrimaryCtxRelease(device);
     // Release the retained context before reporting a resource-query failure.
-    cuda_try(status);
+    ::cuda::experimental::places::cuda_try(status);
 
     // First we query how many groups should be created
     unsigned int nbGroups;
-    cuda_try(cuDevSmResourceSplitByCount(nullptr, &nbGroups, &input, nullptr, 0, sm_count));
+    ::cuda::experimental::places::cuda_try(
+      ::cuDevSmResourceSplitByCount(nullptr, &nbGroups, &input, nullptr, 0, sm_count));
 
     // Split the resources as requested
     assert(nbGroups >= 1);
     resources.resize(nbGroups);
-    cuda_try(cuDevSmResourceSplitByCount(resources.data(), &nbGroups, &input, &remainder, 0, sm_count));
+    ::cuda::experimental::places::cuda_try(
+      ::cuDevSmResourceSplitByCount(resources.data(), &nbGroups, &input, &remainder, 0, sm_count));
 
     /* Create a green context for each group */
     ctxs.resize(nbGroups);
@@ -233,9 +239,11 @@ public:
         /* The generated resource descriptor is necessary for the creation of green contexts via the
          * cuGreenCtxCreate API. The API expects nbResources == 1, as there is only one type of resource and
          * merging the same types of resource is currently not supported. */
-        CUdevResourceDesc localdesc = cuda_try<cuDevResourceGenerateDesc>(&resources[i], 1);
+        CUdevResourceDesc localdesc =
+          ::cuda::experimental::places::cuda_try<cuDevResourceGenerateDesc>(&resources[i], 1);
         // Create a green context
-        ctxs[i] = cuda_try<cuGreenCtxCreate>(localdesc, device, CU_GREEN_CTX_DEFAULT_STREAM);
+        ctxs[i] =
+          ::cuda::experimental::places::cuda_try<cuGreenCtxCreate>(localdesc, device, CU_GREEN_CTX_DEFAULT_STREAM);
 
         pools.emplace_back(exec_place::impl::pool_size);
       }
@@ -302,9 +310,11 @@ private:
  */
 _CCCL_HOST_API inline exec_place exec_place::green_ctx(const green_ctx_view& gc_view, bool use_green_ctx_data_place)
 {
-  CUcontext ctx     = cuda_try<cuCtxFromGreenCtx>(gc_view.g_ctx);
-  data_place affine = use_green_ctx_data_place ? make_green_ctx_data_place(gc_view) : data_place::device(gc_view.devid);
-  return exec_place(::std::make_shared<exec_place_cuda_ctx_impl>(ctx, gc_view.devid, gc_view.pool, mv(affine)));
+  CUcontext ctx     = ::cuda::experimental::places::cuda_try<cuCtxFromGreenCtx>(gc_view.g_ctx);
+  data_place affine = use_green_ctx_data_place ? ::cuda::experimental::places::make_green_ctx_data_place(gc_view)
+                                               : data_place::device(gc_view.devid);
+  return exec_place(::std::make_shared<exec_place_cuda_ctx_impl>(
+    ctx, gc_view.devid, gc_view.pool, ::cuda::experimental::places::mv(affine)));
 }
 
 _CCCL_HOST_API inline ::std::shared_ptr<void> green_ctx_data_place_impl::get_affine_exec_impl() const
@@ -314,7 +324,7 @@ _CCCL_HOST_API inline ::std::shared_ptr<void> green_ctx_data_place_impl::get_aff
 
 _CCCL_HOST_API inline data_place data_place::green_ctx(const green_ctx_view& gc_view)
 {
-  return make_green_ctx_data_place(gc_view);
+  return ::cuda::experimental::places::make_green_ctx_data_place(gc_view);
 }
 
 #  ifdef UNITTESTED_FILE
@@ -365,7 +375,8 @@ UNITTEST("green_ctx place equals the cuda_context place wrapping the same partit
   // (cuCtxFromGreenCtx returns the same handle on every call), so both
   // construction routes must yield equal places.
   auto p_green = exec_place::green_ctx(view);
-  auto p_ctx   = exec_place::cuda_context(cuda_try<cuCtxFromGreenCtx>(view.g_ctx), view.devid);
+  auto p_ctx =
+    exec_place::cuda_context(::cuda::experimental::places::cuda_try<cuCtxFromGreenCtx>(view.g_ctx), view.devid);
 
   EXPECT(p_green == p_ctx);
   EXPECT(!(p_green != p_ctx));
@@ -698,7 +709,7 @@ UNITTEST("green context data_place allocate/deallocate preserve the current devi
 {
   // The leak is only observable when the place's device differs from the
   // calling thread's current device, so this needs two GPUs.
-  const int ndevs = cuda_try<cudaGetDeviceCount>();
+  const int ndevs = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevs < 2)
   {
     return;
@@ -706,10 +717,10 @@ UNITTEST("green context data_place allocate/deallocate preserve the current devi
 
   // Leave the device we entered with, not device 0, so later tests do not
   // inherit changed state (the helper constructor itself switches devices).
-  const int entry_dev = cuda_try<cudaGetDevice>();
+  const int entry_dev = ::cuda::experimental::places::cuda_try<cudaGetDevice>();
   SCOPE(exit)
   {
-    cuda_try(cudaSetDevice(entry_dev));
+    ::cuda::experimental::places::cuda_try(::cudaSetDevice(entry_dev));
   };
 
   green_context_helper gc_helper(8, 0);
@@ -720,13 +731,13 @@ UNITTEST("green context data_place allocate/deallocate preserve the current devi
 
   const auto dp = data_place::green_ctx(gc_helper.get_view(0));
 
-  cuda_try(cudaSetDevice(1));
+  ::cuda::experimental::places::cuda_try(::cudaSetDevice(1));
 
   void* const ptr = dp.allocate(1024 * 1024);
-  EXPECT(cuda_try<cudaGetDevice>() == 1);
+  EXPECT(::cuda::experimental::places::cuda_try<cudaGetDevice>() == 1);
 
   dp.deallocate(ptr, 1024 * 1024);
-  EXPECT(cuda_try<cudaGetDevice>() == 1);
+  EXPECT(::cuda::experimental::places::cuda_try<cudaGetDevice>() == 1);
 };
 #  endif // UNITTESTED_FILE
 } // end namespace cuda::experimental::places

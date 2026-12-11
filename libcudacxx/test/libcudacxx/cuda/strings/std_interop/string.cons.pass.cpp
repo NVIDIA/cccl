@@ -18,6 +18,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/utility>
 
+#include <nv/target>
+
 #include <string>
 
 #include "literal.h"

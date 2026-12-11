@@ -17,12 +17,13 @@
 //   variant_alternative_t<I, variant<Types...>>& emplace(initializer_list<U> il,Args&&... args);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/initializer_list>
 // #include <cuda/std/string>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
 #include "archetypes.h"
-#include "test_convertible.h"
 #include "test_macros.h"
 
 struct InitList

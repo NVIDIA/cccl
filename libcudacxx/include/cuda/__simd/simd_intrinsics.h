@@ -35,15 +35,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_u16x2(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-#  if _CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vaddus2(__lhs, __rhs);)
-#  elif _CCCL_HAS_SIMD_SAT_PTX()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.u16x2 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#  endif // _CCCL_HAS_SIMD_SAT_INTRINSICS() || _CCCL_HAS_SIMD_SAT_PTX()
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
   // In each lane, ~lhs is the largest value that can be added to lhs without overflow
   NV_IF_TARGET(NV_PROVIDES_SM_90, (return ::__vadd2(__lhs, ::__vminu2(~__lhs, __rhs));))
   _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_u16x2: Unsupported architecture");
@@ -53,13 +51,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vadd_sat_s16x2(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.s16x2 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
   NV_IF_TARGET(NV_PROVIDES_SM_90, (return ::__vaddss2(__lhs, __rhs);))
   _CCCL_VERIFY(false, "cuda::simd::__vadd_sat_s16x2: Unsupported architecture");
   return ::cuda::std::uint32_t{};
@@ -68,26 +66,26 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
 __vadd_sat_u8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
 {
-#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
   return ::__vaddus4(__lhs, __rhs);
 }
 
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
 __vadd_sat_s8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
 {
-#  if _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("add.sat.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
   })
-#  endif // _CCCL_HAS_SIMD_SAT_PTX() && !_CCCL_HAS_SIMD_SAT_INTRINSICS()
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
   return ::__vaddss4(__lhs, __rhs);
 }
 
@@ -354,7 +352,7 @@ __vsad_8bit_x4(::cuda::std::uint32_t __lhs, ::cuda::std::uint32_t __rhs, ::cuda:
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vmax_relu_s8x4(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("max.relu.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -366,7 +364,7 @@ __vsad_8bit_x4(::cuda::std::uint32_t __lhs, ::cuda::std::uint32_t __rhs, ::cuda:
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __vmin_relu_s8x4(
   [[maybe_unused]] const ::cuda::std::uint32_t __lhs, [[maybe_unused]] const ::cuda::std::uint32_t __rhs) noexcept
 {
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     ::cuda::std::uint32_t __result{};
     asm("min.relu.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;

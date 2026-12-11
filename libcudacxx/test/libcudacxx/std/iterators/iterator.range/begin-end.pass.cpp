@@ -47,6 +47,10 @@
 #  include <utility>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 // cuda::std::array is explicitly allowed to be initialized with A a = { init-list };.
 // Disable the missing braces warning for this reason.
 TEST_DIAG_SUPPRESS_GCC("-Wmissing-braces")

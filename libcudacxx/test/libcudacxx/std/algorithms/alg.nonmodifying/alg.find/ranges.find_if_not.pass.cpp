@@ -27,13 +27,14 @@
 #include "almost_satisfies_types.h"
 #include "boolean_testable.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 struct Predicate
 {
   TEST_HOST_DEVICE_FUNC bool operator()(int);
 };
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class It, class Sent = It>
 concept HasFindIfNotIt = requires(It it, Sent sent) { cuda::std::ranges::find_if_not(it, sent, Predicate{}); };
 #else
@@ -58,7 +59,7 @@ static_assert(!HasFindIfNotIt<cpp20_input_iterator<int*>, InputRangeNotSentinelE
 static_assert(!HasFindIfNotIt<int*, int>);
 static_assert(!HasFindIfNotIt<int, int*>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class Pred>
 concept HasFindIfNotPred = requires(int* it, Pred pred) { cuda::std::ranges::find_if_not(it, it, pred); };
 #else
@@ -75,7 +76,7 @@ inline constexpr bool
 static_assert(!HasFindIfNotPred<IndirectUnaryPredicateNotCopyConstructible>);
 static_assert(!HasFindIfNotPred<IndirectUnaryPredicateNotPredicate>);
 
-#if _TEST_STD_VER > 2017
+#if TEST_STD_VER >= 2020
 template <class R>
 concept HasFindIfNotR = requires(R r) { cuda::std::ranges::find_if_not(r, Predicate{}); };
 #else

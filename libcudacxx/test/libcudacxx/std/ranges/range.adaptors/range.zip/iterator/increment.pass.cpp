@@ -18,6 +18,7 @@
 #include <cuda/std/tuple>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 
 struct InputRange : IntBufferView
