@@ -435,7 +435,7 @@ void TestAlgorithmSpecialisation()
       FAIL("Mismatch at #" << i << ": CPU item: " << host_golden[i].first << ", GPU: " << h_decoded_out[i] << "\n");
       cmp_eq = false;
     }
-    if (TestRelativeOffsets)
+    if constexpr (TestRelativeOffsets)
     {
       if (host_golden[i].second != h_relative_offsets[i])
       {

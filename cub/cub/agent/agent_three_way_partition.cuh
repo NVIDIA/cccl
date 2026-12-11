@@ -424,13 +424,10 @@ struct AgentThreeWayPartition
     BlockScanT(temp_storage.scan_storage.scan)
       .ExclusiveSum(items_selection_flags, items_selection_indices, num_items_selected);
 
-    if (threadIdx.x == 0)
+    // Update tile status if this is not the last tile
+    if (threadIdx.x == 0 && !IsLastTile)
     {
-      // Update tile status if this is not the last tile
-      if (!IsLastTile)
-      {
-        tile_state.SetInclusive(0, num_items_selected);
-      }
+      tile_state.SetInclusive(0, num_items_selected);
     }
 
     // Discount any out-of-bounds selections

@@ -924,14 +924,11 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           // (otherwise, it is cheaper to recalculate positions from head_flags directly)
           // Paired with STORE's predicate; they intentionally disagree at run_count == 0 (see there).
           const bool stage_flags = (local_run_count < staging_threshold);
-          if (pos_ring_stages < key_ring_stages)
+          if (pos_ring_stages < key_ring_stages && pipeline_gen >= pos_ring_stages)
           {
             // the pos slot is shared by pipeline_gens g, g+pos_ring_stages, ...
             // need to wait for it to be cleared by STORE
-            if (pipeline_gen >= pos_ring_stages)
-            {
-              _CUB::detail::rle::encode::wait_parity(&pos_buf_free[pos_ring.slot], pos_ring.parity ^ 1u);
-            }
+            _CUB::detail::rle::encode::wait_parity(&pos_buf_free[pos_ring.slot], pos_ring.parity ^ 1u);
           }
           if (stage_flags)
           {
@@ -1060,12 +1057,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
 
             __syncwarp();
-            if (lane_id == 0)
+            if (lane_id == 0 && pos_ring_stages < key_ring_stages)
             {
-              if (pos_ring_stages < key_ring_stages)
-              {
-                ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
-              }
+              ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
             }
 
             // wait for prefixed (3/3)

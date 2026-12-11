@@ -548,16 +548,13 @@ struct policy_selector
       }
     }
 
-    if (cc >= ::cuda::compute_capability{9, 0})
+    // only tuned for float, fall through for other types
+    if (cc >= ::cuda::compute_capability{9, 0} && accum_t == type_t::float32)
     {
-      // only tuned for float, fall through for other types
-      if (accum_t == type_t::float32)
-      {
-        // ipt_13.tpb_224  1.107188  1.009709  1.097114  1.316820
-        const auto scaled = _CUB::detail::scale_mem_bound(224, 13, accum_size);
-        return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-                {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
-      }
+      // ipt_13.tpb_224  1.107188  1.009709  1.097114  1.316820
+      const auto scaled = _CUB::detail::scale_mem_bound(224, 13, accum_size);
+      return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+              {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
     }
 
     if (cc >= ::cuda::compute_capability{8, 6})
