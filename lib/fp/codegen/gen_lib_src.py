@@ -74,6 +74,8 @@ class Wrappers:
     # Regular expression of the preprocessor conditions of the header that are
     # kept around the definitions. Any other condition is dropped.
     kept_guards: str = r"(?!)"
+    # Text placed before the includes.
+    before_includes: str = ""
     # Text placed between the includes and the namespace.
     preamble: str = ""
     # The entry points that the headers of CCCL call. Every one of them must be
@@ -246,6 +248,8 @@ def generate(spec: Wrappers) -> tuple[str, str]:
             )
 
     text = _banner(header)
+    if spec.before_includes:
+        text += "\n" + spec.before_includes
     text += "\n" + "".join(f"#include {include}\n" for include in spec.includes)
     if spec.preamble:
         text += "\n" + spec.preamble
@@ -283,6 +287,18 @@ _FPMP_OPTIONAL_HIGH_KERNELS = (
 # Functions whose low level is the default code: only their high level has a
 # kernel of its own.
 _FPMP_LOW_IS_DEFAULT = ("from_double", "to_double", "fmod", "remainder", "remquo")
+
+
+# The macros that make <cuda/fpmp> call the entry points. The source of the
+# library must not see them: with them every entry point calls itself.
+_FPMP_BEFORE_INCLUDES = """\
+// This source defines the entry points and is never a caller of them. A project
+// that compiles its own code with CCCL_FPMP_LIB=1 can pass the macro on to the
+// build of the library, where every entry point would then call itself.
+#undef CCCL_FPMP_LIB
+#undef CCCL_FPMP_INLINE
+#undef _CCCL_FPMP_USE_LIB
+"""
 
 
 def _fpmp_preamble() -> str:
@@ -358,6 +374,7 @@ FPMP = Wrappers(
     # from_quad and to_quad and the fp64mp2 functions that need binary128, and
     # the atomics, which exist in device code only.
     kept_guards=r"_CCCL_FPMP_FP128_ENABLE|__CUDACC__",
+    before_includes=_FPMP_BEFORE_INCLUDES,
     preamble=_fpmp_preamble(),
     expected=_fpmp_math_entry_points,
 )

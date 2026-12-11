@@ -71,7 +71,7 @@ A library for another component, `<cuda/fpemu>` for example, needs:
    )
    ```
 
-   `kept_guards`, `preamble` and `expected` are optional; see the comments of
-   `Wrappers`.
+   `kept_guards`, `before_includes`, `preamble` and `expected` are optional;
+   see the comments of `Wrappers`.
 3. `fpemu` in `cccl_fp_get_components()` of `lib/fp/CMakeLists.txt`, which adds
    the targets `cccl.fpemu.host`, `cccl.fpemu.static` and `cccl.fpemu.lto`.

@@ -36,7 +36,7 @@ option(
 )
 option(
   CCCL_FP_ENABLE_DEVICE
-  "Build the device archives of the fp libraries (requires a CUDA compiler)."
+  "Build the device archives of the fp libraries (requires nvcc)."
   OFF
 )
 option(
@@ -125,7 +125,9 @@ endfunction()
 # What every build of the library of <component> needs, whatever its kind: the
 # macro that turns the headers into definitions of the entry points, the
 # include paths, and no fusing of a multiply and an add by the host compiler,
-# which the error-free transformations do not survive.
+# which the error-free transformations do not survive. The option against it
+# is added for GCC and Clang, and handed to the host compiler of nvcc except on
+# Windows. With another compiler the flags of the caller carry its equivalent.
 function(_cccl_fp_configure_target target component)
   set(fp_dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
   string(TOUPPER "${component}" component_upper)
@@ -157,6 +159,17 @@ function(_cccl_fp_configure_target target component)
   )
 endfunction()
 
+# The sources are compiled as CUDA by nvcc only: the device builds use its
+# options, and no other CUDA compiler is told not to fuse a multiply and an add.
+function(_cccl_fp_require_nvcc what)
+  if (NOT CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+    message(
+      FATAL_ERROR
+      "${what} needs nvcc as the CUDA compiler; CMAKE_CUDA_COMPILER is ${CMAKE_CUDA_COMPILER} (${CMAKE_CUDA_COMPILER_ID})."
+    )
+  endif()
+endfunction()
+
 # cccl_fp_add_custom_objects(
 #   <name> COMPONENT <component> [LANGUAGE <CXX|CUDA>] [OPTIONS <string>]
 # )
@@ -168,9 +181,12 @@ endfunction()
 # $<TARGET_OBJECTS:<name>> is the result.
 #
 # COMPONENT is one of cccl_fp_get_components(): fpmp.
-# LANGUAGE defaults to CXX. With CUDA the language must already be enabled, and
-#   the sources are compiled as CUDA in the calling directory, so that directory
-#   cannot also compile them as CXX.
+# LANGUAGE defaults to CXX. With CUDA the language must already be enabled and
+#   its compiler be nvcc, and the sources are compiled as CUDA in the calling
+#   directory, so that directory cannot also compile them as CXX. The
+#   architecture and the kind of device code come from OPTIONS: objects that
+#   are linked with the device code that calls the entry points need
+#   relocatable device code, -rdc=true.
 # OPTIONS is one command-line string, appended after every other flag of the
 #   target. It is passed on as written: a list would lose repeated entries.
 function(cccl_fp_add_custom_objects name)
@@ -204,6 +220,7 @@ function(cccl_fp_add_custom_objects name)
         "cccl_fp_add_custom_objects(${name} LANGUAGE CUDA) needs enable_language(CUDA)."
       )
     endif()
+    _cccl_fp_require_nvcc("cccl_fp_add_custom_objects(${name} LANGUAGE CUDA)")
     set_source_files_properties(${sources} PROPERTIES LANGUAGE CUDA)
     set_target_properties(${name} PROPERTIES CUDA_ARCHITECTURES OFF)
   elseif (NOT CFACO_LANGUAGE STREQUAL "CXX")
@@ -225,23 +242,33 @@ cccl_fp_get_components(_cccl_fp_components)
 
 if (CCCL_FP_ENABLE_HOST)
   # <cuda/fpmp> computes the fp64mp2 math functions in binary128 through
-  # libquadmath on the hosts that have it, which it tells by this header. There
-  # a program that links a host archive links libquadmath as well, and the
-  # shared library names it. The header is looked for at every configuration,
-  # not once per build tree: the compiler flags decide whether it is found, and
-  # the objects follow the flags.
-  include(CheckIncludeFileCXX)
-  unset(CCCL_FP_HAS_QUADMATH_H CACHE)
-  check_include_file_cxx(quadmath.h CCCL_FP_HAS_QUADMATH_H)
+  # libquadmath where the compiler finds <quadmath.h>. There a program that
+  # links a host archive links libquadmath as well, and the shared library
+  # names it. Whether the objects use it is not known here: the include paths
+  # of a target are complete only when the whole project is configured. So the
+  # shared library is linked with libquadmath wherever the toolchain has one,
+  # and --as-needed keeps the name out of a library that does not use it. The
+  # toolchain is asked at every configuration, not once per build tree: the
+  # answer follows the compiler flags.
+  include(CheckCXXSourceCompiles)
+  include(CMakePushCheckState)
+  unset(CCCL_FP_HAS_LIBQUADMATH CACHE)
+  cmake_push_check_state()
+  set(CMAKE_REQUIRED_LIBRARIES quadmath)
+  check_cxx_source_compiles("int main() { return 0; }" CCCL_FP_HAS_LIBQUADMATH)
+  cmake_pop_check_state()
 
   foreach (component IN LISTS _cccl_fp_components)
-    # One compilation serves the archive and the shared library.
+    # One compilation serves the archive and the shared library. The entry
+    # points are the interface of the library: they keep the default symbol
+    # visibility in a project that hides the symbols of its own code, where the
+    # shared library would otherwise export nothing.
     cccl_fp_get_sources(${component} _cccl_fp_sources)
     add_library(cccl.${component}.host.objects OBJECT ${_cccl_fp_sources})
     _cccl_fp_configure_target(cccl.${component}.host.objects ${component})
     set_target_properties(
       cccl.${component}.host.objects
-      PROPERTIES POSITION_INDEPENDENT_CODE ON
+      PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET default
     )
 
     add_library(
@@ -273,13 +300,14 @@ if (CCCL_FP_ENABLE_HOST)
           LIBRARY_OUTPUT_DIRECTORY "${CCCL_FP_BINARY_DIR}/lib"
       )
       # The library records what it uses and nothing else: not the C++ runtime
-      # that the compiler driver adds to the link.
+      # that the compiler driver adds to the link, and libquadmath only if the
+      # objects call it.
       target_link_options(
         cccl.${component}.host.shared
         PRIVATE LINKER:--as-needed
       )
       target_link_libraries(cccl.${component}.host.shared PRIVATE m)
-      if (CCCL_FP_HAS_QUADMATH_H)
+      if (CCCL_FP_HAS_LIBQUADMATH)
         target_link_libraries(cccl.${component}.host.shared PRIVATE quadmath)
       endif()
     endif()

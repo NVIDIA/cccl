@@ -13,6 +13,13 @@
 //
 // clang-format off
 
+// This source defines the entry points and is never a caller of them. A project
+// that compiles its own code with CCCL_FPMP_LIB=1 can pass the macro on to the
+// build of the library, where every entry point would then call itself.
+#undef CCCL_FPMP_LIB
+#undef CCCL_FPMP_INLINE
+#undef _CCCL_FPMP_USE_LIB
+
 #include <cuda/fpmp>
 #include <fpmp_lib.h>
 

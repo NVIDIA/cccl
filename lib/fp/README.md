@@ -44,10 +44,11 @@ cmake --build build
 | `cccl.fpmp.host` | `libfpmp_host.a` | host code |
 | `cccl.fpmp.host.shared` | `libfpmp_host.so` | the same host code as a shared library (Linux only) |
 | `cccl.fpmp.static` | `libfpmp_static.a` | relocatable device code for `CMAKE_CUDA_ARCHITECTURES` |
-| `cccl.fpmp.lto` | `libfpmp_lto_cc<arch>.a` | LTO-IR for `CCCL_FP_LTO_ARCH` (default `80`), which the device linker carries forward to newer architectures, with the two exceptions below |
+| `cccl.fpmp.lto` | `libfpmp_lto_cc<arch>.a` | LTO-IR for `CCCL_FP_LTO_ARCH` (default `80`), which the device linker carries forward to newer architectures, with the two exceptions below; PTX of the same architectures, for a program linked without `-dlto` |
 
 `CCCL_FP_ENABLE_HOST` (default `ON`) and `CCCL_FP_ENABLE_DEVICE` (default `OFF`)
-select what is built. The device archives carry the host code as well.
+select what is built. The device archives carry the host code as well. They are
+built with nvcc: the configuration stops if the CUDA compiler is another one.
 
 A device archive has what the architectures it was compiled for can do. Two
 groups of entry points need more than the default `compute_80` of the LTO
@@ -68,6 +69,20 @@ that links `libfpmp_host.a` adds them: `-lfpmp_host -lquadmath -lm`.
 
 Every build of the library is compiled with `-ffp-contract=off`: its error-free
 transformations give wrong results if the compiler fuses a multiply and an add.
+The build adds the option for GCC and Clang, and hands it to the host compiler
+of nvcc except on Windows. With another compiler, put its equivalent in
+`CMAKE_CXX_FLAGS`.
+
+The macros of `<cuda/fpmp>` that select an implementation take effect where the
+entry points are compiled: `CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`,
+`CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE` and `CCCL_FPMP_FP128_MATH_FALLBACK`. A
+program in library mode gets what the library was built with, so a value other
+than the default goes to the build of the library, in `CMAKE_CXX_FLAGS` for the
+host libraries and in `CMAKE_CUDA_FLAGS` for the device archives:
+
+```bash
+cmake -S lib/fp -B build -DCMAKE_CXX_FLAGS=-DCCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP=0
+```
 
 ## Other builds
 
@@ -80,4 +95,14 @@ none of the targets above covers adds this directory and calls it:
 add_subdirectory(<cccl>/lib/fp fp)
 cccl_fp_add_custom_objects(my_objects COMPONENT fpmp OPTIONS "<compiler options>")
 # $<TARGET_OBJECTS:my_objects> are the objects
+```
+
+With `LANGUAGE CUDA` the source is compiled by nvcc, and the calling project
+enables the language first. The architecture and the kind of device code are the
+caller's as well. Objects that are linked with the device code that calls the
+entry points need relocatable device code:
+
+```cmake
+enable_language(CUDA)
+cccl_fp_add_custom_objects(my_device_objects COMPONENT fpmp LANGUAGE CUDA OPTIONS "-arch=sm_90 -rdc=true")
 ```
