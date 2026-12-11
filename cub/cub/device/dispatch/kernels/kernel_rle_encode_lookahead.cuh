@@ -276,7 +276,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile_keys(
         ptx::space_global,
         slot + (first_tile ? SlotPad : 0),
         ::cuda::ptr_rebind<KeyT>(
-          ::cuda::ptr_rebind<char>(d_keys + static_cast<size_t>(tile_id) * TileSize - (first_tile ? 0 : SlotPad))
+          ::cuda::ptr_rebind<char>(d_keys + (static_cast<size_t>(tile_id) * TileSize) - (first_tile ? 0 : SlotPad))
           - base_skip),
         span_bytes,
         first_tile ? base_skip : 0u,
@@ -324,7 +324,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned compute_head_flags(
   for (int iter = 0; iter < ItemsPerThread; ++iter)
   {
     // each iteration handles one 32-element chunk of the warp tile; lane i compares element i of the chunk
-    const int loc = warp_tile_offset + iter * detail::warp_threads + lane_id;
+    const int loc = warp_tile_offset + (iter * detail::warp_threads) + lane_id;
     int key_idx;
     int pred_idx;
     if constexpr (KeysStaged)
@@ -403,7 +403,7 @@ stage_head_positions(unsigned my_flags, position_t* pos_dst, int warp_tile_offse
   WarpScan<int>(warp_scan_storage).ExclusiveSum(word_run_count, runs_before_word);
   if (lane_id < ItemsPerThread)
   {
-    const int word_pos = warp_tile_offset + lane_id * detail::warp_threads; // element position of bit 0 of this word
+    const int word_pos = warp_tile_offset + (lane_id * detail::warp_threads); // element position of bit 0 of this word
     unsigned pending_heads = my_flags; // this word's head mask; we need to "peel" it headbit by headbit
     for (int run_index = runs_before_word; pending_heads; ++run_index)
     {
@@ -434,6 +434,7 @@ struct head_flag_decode_t
   int lane_first_head_from_word;
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE head_flag_decode_t(const unsigned* slot_head_flags, int warp_tile_id, int lane_id)
+      : lane_head_flag_word(slot_head_flags[(warp_tile_id * detail::warp_threads) + lane_id])
   {
     lane_head_flag_word           = slot_head_flags[warp_tile_id * detail::warp_threads + lane_id];
     const int lane_word_run_count = __popc(lane_head_flag_word);
@@ -443,7 +444,7 @@ struct head_flag_decode_t
     // lane i -> first head position in head flag words [i, 32)
     // if our own run_count is >0, the head is here!
     // empty should be +infinity, since we use min
-    lane_first_head_from_word = lane_word_run_count ? (lane_id * 32 + __ffs(lane_head_flag_word) - 1) : 0x7fffffff;
+    lane_first_head_from_word = lane_word_run_count ? ((lane_id * 32) + __ffs(lane_head_flag_word) - 1) : 0x7fffffff;
     // if not, we loop to find the next head in flag word [i, 32). this is just a fold with min
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int offset = 1; offset < 32; offset <<= 1)
@@ -487,9 +488,9 @@ struct head_flag_decode_t
     // position of my head inside the word
     const int head_bit_in_word = _CUB::detail::rle::encode::nth_set_bit(
       flag_word, (run_rank_in_word < flag_word_run_count) ? run_rank_in_word : 0);
-    const int head_pos_in_warp_tile = flag_word_idx * 32 + head_bit_in_word;
+    const int head_pos_in_warp_tile = (flag_word_idx * 32) + head_bit_in_word;
     // where does my run end? try find the position of next head in word
-    const int next_head_in_word = flag_word_idx * 32 + __ffs(flag_word & (~1u << head_bit_in_word)) - 1;
+    const int next_head_in_word = (flag_word_idx * 32) + __ffs(flag_word & (~1u << head_bit_in_word)) - 1;
     // does my word contain a head after mine? if not, next_head_in_word is garbage, and we use first_head_after_word
     const int next_head_pos = (run_rank_in_word + 1 < flag_word_run_count) ? next_head_in_word : first_head_after_word;
     // NOTE: for the last run head in warp tile, next_head_pos is garbage
@@ -530,7 +531,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
         if (i < lane_tile_count && packed_words[i].published_tag() != tile_published)
         {
           packed_words[i] = _CUB::detail::rle::encode::load_state(
-            tile_partial_states, first_unseen_tile_id + (i * detail::warp_threads + lane_id));
+            tile_partial_states, first_unseen_tile_id + ((i * detail::warp_threads) + lane_id));
           if (packed_words[i].published_tag() != tile_published)
           {
             ready = false;
@@ -550,7 +551,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
         // aggregate run_count per lane, this is fine since run_count is commutative
         lane_run_count += packed_words[i].run_count();
         // nominate the highest tile id with runs, carrying its open_len in the low bits
-        const int packed = ((i * detail::warp_threads + lane_id) << 16) | packed_words[i].open_len();
+        const int packed = (((i * detail::warp_threads) + lane_id) << 16) | packed_words[i].open_len();
         lane_last_packed = (packed_words[i].run_count() > 0) ? packed : lane_last_packed;
       }
     }
@@ -564,7 +565,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
     const int window_open_length =
       (last_packed < 0)
         ? window_size * tile_size
-        : (last_packed & 0xffff) + (window_size - 1 - (last_packed >> 16)) * tile_size;
+        : (last_packed & 0xffff) + ((window_size - 1 - (last_packed >> 16)) * tile_size);
     // dense_mode is true if the window has more than dense_mode_runs_per_tile runs per tile
     dense_mode = window_run_count
                > window_size * _CUB::detail::current_policy<PolicySelector>().lookahead.dense_mode_runs_per_tile;
@@ -712,7 +713,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
 
   // STORE --pos_buf_free--> COMPUTE staging (this is because we have the case where pos_ring_stages < key_ring_stages);
   // if it is mapped 1:1, then this would have been protected by empty / fall as well, but here we need an extra barrier
-  __shared__ ::cuda::std::uint64_t pos_buf_free[max_pos_ring_stages];
+  __shared__::cuda::std::uint64_t pos_buf_free[max_pos_ring_stages];
   // barrier dependency graph, per key-ring slot; A = arrives, W = waits (arrival counts in the init loop below)
   //
   // spine:  LOAD --> {COMPUTE, POLL} --> {STORE, BOOKKEEPER} --> LOAD  (slot recycles)
@@ -726,16 +727,16 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   // pos_buf_free                      W                  A                       staging gate, pos ring is shallower
   // empty                  W                              A             A        POLL never waits on empty: it is
   //                                                                              transitively gated by LOAD's next full
-  __shared__ ::cuda::std::uint64_t full[max_key_ring_stages];
-  __shared__ ::cuda::std::uint64_t computed[max_key_ring_stages], prefixed[max_key_ring_stages],
+  __shared__::cuda::std::uint64_t full[max_key_ring_stages];
+  __shared__::cuda::std::uint64_t computed[max_key_ring_stages], prefixed[max_key_ring_stages],
     empty[max_key_ring_stages];
   // COMPUTE warp w --staged_warp_tile[w]--> STORE: we arrive per warp tile handoff
   // i.e. store warps start working to drain a warp-tile as soon as ITS positions are staged
-  __shared__ ::cuda::std::uint64_t staged_warp_tile[max_key_ring_stages][compute_warps];
+  __shared__::cuda::std::uint64_t staged_warp_tile[max_key_ring_stages][compute_warps];
 
   // try_cancel writes a 16-byte response into clc_resp + completes clc_bar's tx.
   __shared__ __align__(16) uint4 clc_resp;
-  __shared__ ::cuda::std::uint64_t clc_bar;
+  __shared__::cuda::std::uint64_t clc_bar;
   static_assert(
     sizeof(tile_id_buf) + sizeof(warp_run_counts) + sizeof(head_flag_buf) + sizeof(warp_first_heads)
         + sizeof(warp_last_heads) + sizeof(prefix_packed) + sizeof(pos_buf_free) + sizeof(full) + sizeof(computed)
@@ -824,9 +825,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           // tile 0 has no predecessor and skips the over-fetch
           const bool first_tile = (tile_id == 0);
           const int tile_len    = static_cast<int>(
-            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - static_cast<OffT>(tile_id) * tile_size));
+            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - (static_cast<OffT>(tile_id) * tile_size)));
           _CUB::detail::rle::encode::load_tile_keys<tile_size, slot_pad>(
-            tile_buf + static_cast<size_t>(slot_id) * slot_stride,
+            tile_buf + (static_cast<size_t>(slot_id) * slot_stride),
             d_keys,
             tile_id,
             tile_len,
@@ -865,20 +866,22 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           }
           // slot is ready!
           const int tile_len = static_cast<int>(
-            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - static_cast<OffT>(tile_id) * tile_size));
-          int local_run_count = 0, warp_first_head = -1, warp_last_head = -1;
-          position_t* const pos_dst = pos_buf + static_cast<size_t>(pos_ring.slot) * tile_size;
+            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - (static_cast<OffT>(tile_id) * tile_size)));
+          int local_run_count       = 0;
+          int warp_first_head       = -1;
+          int warp_last_head        = -1;
+          position_t* const pos_dst = pos_buf + (static_cast<size_t>(pos_ring.slot) * tile_size);
           unsigned my_flags;
           if (keys_staged)
           {
-            const KeyT* key_buf = tile_buf + static_cast<size_t>(slot_id) * slot_stride + slot_pad;
+            const KeyT* key_buf = tile_buf + (static_cast<size_t>(slot_id) * slot_stride) + slot_pad;
             my_flags            = _CUB::detail::rle::encode::compute_head_flags<items_per_thread, true>(
               key_buf, warp_tile_offset, tile_len, tile_id, lane_id, skip_elems);
           }
           else
           {
             // vvv regressed case: we load compute flags straight from global vvv
-            const KeyT* key_buf = d_keys + static_cast<size_t>(tile_id) * tile_size;
+            const KeyT* key_buf = d_keys + (static_cast<size_t>(tile_id) * tile_size);
             my_flags            = _CUB::detail::rle::encode::compute_head_flags<items_per_thread, false>(
               key_buf, warp_tile_offset, tile_len, tile_id, lane_id, 0);
             // ^^^ regressed case ^^^
@@ -897,8 +900,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             const unsigned first_chunk_mask = __shfl_sync(full_mask, my_flags, first_chunk);
             const unsigned last_chunk_mask  = __shfl_sync(full_mask, my_flags, last_chunk);
             _CCCL_ASSERT((first_chunk_mask != 0u) && (last_chunk_mask != 0u), "nonempty chunk with an empty mask");
-            warp_first_head = warp_tile_offset + first_chunk * 32 + (__ffs(first_chunk_mask) - 1);
-            warp_last_head  = warp_tile_offset + last_chunk * 32 + 31 - ::cuda::std::countl_zero(last_chunk_mask);
+            warp_first_head = warp_tile_offset + (first_chunk * 32) + ::cuda::std::countr_zero(first_chunk_mask);
+            warp_last_head  = warp_tile_offset + (last_chunk * 32) + 31 - ::cuda::std::countl_zero(last_chunk_mask);
           }
           // now, we calculate warptile aggregates
           if (lane_id == 0)
@@ -932,7 +935,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           }
           if (stage_flags)
           {
-            head_flag_buf[slot_id][compute_warp_id * detail::warp_threads + lane_id] = my_flags;
+            head_flag_buf[slot_id][(compute_warp_id * detail::warp_threads) + lane_id] = my_flags;
           }
           else
           {
@@ -1019,7 +1022,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const auto [lane_warp_tile_run_count, lane_runs_before_warp_tile] =
             _CUB::detail::rle::encode::scan_warp_tile_run_counts<compute_warps>(warp_run_counts[slot_id], lane_id);
           // staged positions
-          const position_t* run_positions = pos_buf + static_cast<size_t>(pos_ring.slot) * tile_size;
+          const position_t* run_positions = pos_buf + (static_cast<size_t>(pos_ring.slot) * tile_size);
           const int warp_tile_id          = store_warp_idx;
           const int warp_tile_run_count   = warp_run_counts[slot_id][warp_tile_id];
           const int runs_before_warp_tile = __shfl_sync(full_mask, lane_runs_before_warp_tile, warp_tile_id);
@@ -1038,7 +1041,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             const int num_rounds       = ::cuda::ceil_div(warp_tile_run_count, detail::warp_threads);
             _CCCL_ASSERT(num_rounds <= decode_items_per_thread, "register buffer must cover all decoding rounds");
             const head_flag_decode_t<items_per_thread> dec(head_flag_buf[slot_id], warp_tile_id, lane_id);
-            const KeyT* tile_keys = tile_buf + static_cast<size_t>(slot_id) * slot_stride + slot_pad;
+            const KeyT* tile_keys = tile_buf + (static_cast<size_t>(slot_id) * slot_stride) + slot_pad;
             _CCCL_PRAGMA_UNROLL_FULL()
             for (int it = 0; it < decode_items_per_thread; ++it)
             {
@@ -1046,7 +1049,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               {
                 break;
               }
-              const int run_idx    = it * detail::warp_threads + lane_id;
+              const int run_idx    = (it * detail::warp_threads) + lane_id;
               const run_span_t run = dec.decode_run(run_idx);
               // the run's key is its LAST element (the one before the next run's head). The clamp keeps the
               // gather in bounds when next_head_pos is garbage (the warp tile's last run); that run's key and
@@ -1075,7 +1078,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               {
                 break;
               }
-              const int run_idx         = it * detail::warp_threads + lane_id;
+              const int run_idx         = (it * detail::warp_threads) + lane_id;
               const OffT global_run_idx = global_runs_before_warp_tile + run_idx;
               if (run_idx + 1 < warp_tile_run_count)
               {
@@ -1109,7 +1112,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const int full_runs = warp_tile_run_count - 1;
           if (keys_staged)
           {
-            const KeyT* tile_keys = tile_buf + static_cast<size_t>(slot_id) * slot_stride + slot_pad;
+            const KeyT* tile_keys = tile_buf + (static_cast<size_t>(slot_id) * slot_stride) + slot_pad;
             int chunk_base        = 0;
             _CCCL_PRAGMA_UNROLL(2)
             for (; chunk_base + detail::warp_threads <= full_runs; chunk_base += detail::warp_threads)
@@ -1138,7 +1141,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           else
           {
             // vvv regressed case vvv
-            const KeyT* tile_keys = d_keys + static_cast<size_t>(tile_id) * tile_size;
+            const KeyT* tile_keys = d_keys + (static_cast<size_t>(tile_id) * tile_size);
             int chunk_base        = 0;
             _CCCL_PRAGMA_UNROLL(2)
             for (; chunk_base + detail::warp_threads <= full_runs; chunk_base += detail::warp_threads)
@@ -1195,7 +1198,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             break;
           }
           const int tile_len = static_cast<int>(
-            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - static_cast<OffT>(tile_id) * tile_size));
+            (::cuda::std::min) (static_cast<OffT>(tile_size), num_items - (static_cast<OffT>(tile_id) * tile_size)));
           const bool is_last_tile = (tile_id == num_tiles - 1);
           // same scan as the store warps (lane i = warp-tile i)
           const auto [lane_warp_tile_run_count, lane_runs_before_warp_tile] =
@@ -1205,8 +1208,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const unsigned nonempty_warp_tiles_mask = __ballot_sync(full_mask, lane_warp_tile_run_count > 0);
           // every count this warp closes gets its key written too: a run's key is its LAST element,
           // which lives in the closing tile's keys (position -1 reads the over-fetched boundary element)
-          const KeyT* bk_tile_keys = keys_staged ? tile_buf + static_cast<size_t>(slot_id) * slot_stride + slot_pad
-                                                 : d_keys + static_cast<size_t>(tile_id) * tile_size;
+          const KeyT* bk_tile_keys = keys_staged ? tile_buf + (static_cast<size_t>(slot_id) * slot_stride) + slot_pad
+                                                 : d_keys + (static_cast<size_t>(tile_id) * tile_size);
           const int bk_key_skip    = keys_staged ? skip_elems : 0;
           // wait for prefixed
           _CUB::detail::rle::encode::wait_parity(&prefixed[slot_id], key_ring.parity);
@@ -1270,7 +1273,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
 template <class PolicySelector, class StateT>
 _CCCL_KERNEL_ATTRIBUTES void DeviceRleEncodeLookaheadInitKernel(StateT* states, ::cuda::std::int64_t n_states)
 {
-  const ::cuda::std::int64_t i = (::cuda::std::int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+  const ::cuda::std::int64_t i = ((::cuda::std::int64_t) blockIdx.x * blockDim.x) + threadIdx.x;
   if (i < n_states)
   {
     states[i] = StateT{};
