@@ -212,12 +212,9 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceThreeWayPartitionInitKernel(
   tile_state.InitializeStatus(num_tiles);
 
   // Initialize d_num_selected_out
-  if (blockIdx.x == 0)
+  if (blockIdx.x == 0 && threadIdx.x < 2)
   {
-    if (threadIdx.x < 2)
-    {
-      d_num_selected_out[threadIdx.x] = 0;
-    }
+    d_num_selected_out[threadIdx.x] = 0;
   }
 }
 } // namespace detail::three_way_partition
