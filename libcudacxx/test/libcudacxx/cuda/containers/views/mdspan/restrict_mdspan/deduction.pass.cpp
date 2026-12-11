@@ -48,8 +48,12 @@
 //                typename MappingType::layout_type, AccessorType>;
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 
 #include "../CustomTestAccessors.h"

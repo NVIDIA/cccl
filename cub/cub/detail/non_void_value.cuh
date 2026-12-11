@@ -40,10 +40,10 @@ struct non_void_value_impl<It, FallbackT, false>
   // we consider thrust::discard_iterator's value_type (`any_assign`) as `void` as well, so users can switch from
   // cub::DiscardInputIterator to thrust::discard_iterator.
   using type _CCCL_NODEBUG =
-    ::cuda::std::_If<::cuda::std::is_void_v<it_value_t<It>>
-                       || ::cuda::std::is_same_v<it_value_t<It>, THRUST_NS_QUALIFIER::detail::any_assign>,
-                     FallbackT,
-                     it_value_t<It>>;
+    ::cuda::std::conditional_t<::cuda::std::is_void_v<it_value_t<It>>
+                                 || ::cuda::std::is_same_v<it_value_t<It>, THRUST_NS_QUALIFIER::detail::any_assign>,
+                               FallbackT,
+                               it_value_t<It>>;
 };
 
 /**

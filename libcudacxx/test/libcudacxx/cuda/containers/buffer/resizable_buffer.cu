@@ -23,6 +23,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include <testing.cuh>
+
 #include "helper.h"
 
 using buffer_t = cuda::__resizable_buffer<int, cuda::mr::device_accessible>;

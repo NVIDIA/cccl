@@ -13,6 +13,7 @@
 // Test that the type_list header is self-contained.
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/type_identity.h>
+#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

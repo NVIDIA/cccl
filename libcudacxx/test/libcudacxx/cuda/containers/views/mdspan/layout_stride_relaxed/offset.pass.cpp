@@ -18,7 +18,9 @@
 // maps to a position other than the beginning of the underlying storage.
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include "test_macros.h"

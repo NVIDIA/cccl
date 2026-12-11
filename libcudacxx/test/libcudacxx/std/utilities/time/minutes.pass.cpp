@@ -12,6 +12,7 @@
 
 #include <cuda/std/chrono>
 #include <cuda/std/limits>
+#include <cuda/std/ratio>
 #include <cuda/std/type_traits>
 
 int main(int, char**)

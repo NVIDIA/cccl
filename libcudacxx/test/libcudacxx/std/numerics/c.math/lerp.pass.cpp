@@ -19,7 +19,6 @@
 #include <cuda/std/type_traits>
 
 #include "cuda_fp_types.h"
-#include "fp_compare.h"
 #include "test_macros.h"
 
 template <typename T>

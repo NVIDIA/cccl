@@ -9,7 +9,10 @@
 
 #define _CCCL_DISABLE_MDSPAN_ACCESSOR_DETECT_INVALIDITY
 #include <cuda/mdspan>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

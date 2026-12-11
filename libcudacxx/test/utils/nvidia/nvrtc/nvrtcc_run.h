@@ -8,6 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cstddef>
+#include <cstdio>
+#include <fstream>
+#include <ios>
+#include <iterator>
+#include <regex>
+#include <string>
+#include <vector>
+
 #include <cuda.h>
 #include <cuda_runtime.h>
 #include <nvrtc.h>

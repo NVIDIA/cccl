@@ -154,8 +154,10 @@ class WarpScan
 
   /// Internal specialization.
   /// Use SHFL-based scan if LogicalWarpThreads is a power-of-two
-  using InternalWarpScan = ::cuda::std::
-    _If<IS_POW_OF_TWO, detail::WarpScanShfl<T, LogicalWarpThreads>, detail::WarpScanSmem<T, LogicalWarpThreads>>;
+  using InternalWarpScan =
+    ::cuda::std::conditional_t<IS_POW_OF_TWO,
+                               detail::WarpScanShfl<T, LogicalWarpThreads>,
+                               detail::WarpScanSmem<T, LogicalWarpThreads>>;
 
   /// Shared memory storage layout type for WarpScan
   using _TempStorage _CCCL_NODEBUG = typename InternalWarpScan::TempStorage;

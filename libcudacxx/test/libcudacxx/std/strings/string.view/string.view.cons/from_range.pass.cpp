@@ -21,8 +21,11 @@
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "literal.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 #include "test_range.h"
 
 template <class CharT>

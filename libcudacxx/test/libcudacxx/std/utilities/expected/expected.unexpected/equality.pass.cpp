@@ -15,9 +15,7 @@
 // Returns: x.error() == y.error().
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/expected>
-#include <cuda/std/utility>
 
 #include "test_macros.h"
 

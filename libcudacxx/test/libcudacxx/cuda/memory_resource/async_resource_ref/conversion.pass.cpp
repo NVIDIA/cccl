@@ -20,6 +20,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 #include "types.h"
 
 template <class PropA, class PropB>

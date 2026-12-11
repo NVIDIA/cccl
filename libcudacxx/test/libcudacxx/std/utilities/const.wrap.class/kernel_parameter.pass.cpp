@@ -17,7 +17,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
+#include <nv/target>
 
 template <class Lhs, class Rhs>
 __global__ void test_kernel(Lhs lhs, Rhs rhs)

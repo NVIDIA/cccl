@@ -16,6 +16,7 @@
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
