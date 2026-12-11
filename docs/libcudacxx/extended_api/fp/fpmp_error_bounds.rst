@@ -404,16 +404,19 @@ constants of the next operation by about ``k``. The ``fp32mp2_low`` functions ``
 ``log``, ``log2``, ``log10``, ``log1p``, ``sinh``, ``tanh``, ``asinh``, ``acosh`` and ``atanh``
 renormalize an argument with ``|lo| > 2^-20·|hi|`` themselves, because their kernels take the
 size of the argument, and with it the domain test, from the high limb, which a cancellation can
-leave at zero: ``(2^24, 0.25) - 2^24`` is ``(0, 0.25)``. ``exp``, ``exp2``, ``exp10`` and ``cosh``
-need no such step: they take the size of the argument and the multiple of their reduction from
-the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``, ``sincos``,
-``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument with a zero
-high limb for its low limb, as ``atan2`` does for its operands at every level. The
-``fp64mp2_low`` functions with a double-double kernel that reads the high limb, ``expm1``,
-``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``,
-``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
-overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
-limbs of their argument, except for those named next. ``rhypot``,
+leave at zero: ``(2^24, 0.25) - 2^24`` is ``(0, 0.25)``. ``cosh`` renormalizes such an argument
+too, because its reduction subtracts a multiple of its step from the high limb, which is exact
+only where that limb is close to the value: ``(2^25, 2 - 2^25)`` is ``2``. ``exp``, ``exp2`` and
+``exp10`` need no such step: they take the size of the argument and the multiple of their
+reduction from the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``,
+``sincos``, ``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument
+with a zero high limb for its low limb, as ``atan2`` does for its operands at every level. The
+``fp64mp2_low`` functions ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``,
+``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``, ``sinh``, ``cosh``, ``tanh``,
+``asinh``, ``acosh`` and ``atanh`` renormalize every argument that is not normalized, so an
+overlap of any size leaves their accuracy as it is. A pair of finite limbs that sum to an
+infinity is left as it is at both ``low`` types. The other ``fp64mp2`` functions add the limbs
+of their argument, except for those named next. ``rhypot``,
 ``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb``, and the
 ``fp64mp2`` ``cbrt``, ``rcbrt`` and ``hypot`` read a ``low`` operand whose low limb is the larger
 one in magnitude with its limbs exchanged. That covers a zero high limb, a high limb far below

@@ -355,6 +355,40 @@ TEST_HOST_DEVICE_FUNC void test_exp_hyperbolic_edges()
 #endif // !TEST_HAS_CUDA_FAST_MATH
 }
 
+// At fpmp2_accuracy::low, arguments at the top of the range. (max, half an ulp of max) and
+// (max, 2^-18 max) are finite limbs that sum to an infinity, which the renormalization of the
+// argument leaves as they are. The limbs of (max, -17.5 ulp(max)) sum to max - 17.5 ulp(max),
+// which rounds to max - 17 ulp(max), but a two-sum that recovers max from that and
+// -17.5 ulp(max) rounds it to an infinity.
+
+template <class T, class F>
+TEST_HOST_DEVICE_FUNC void test_low_hyperbolic_top()
+{
+  using nl         = cuda::std::numeric_limits<F>;
+  const F maxn     = (cuda::std::numeric_limits<F>::max)();
+  const F ulp      = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits);
+  const T top[]    = {T(maxn, F(0.5) * ulp), T(maxn, maxn * F(0x1p-18f))};
+  const T top_last = T(maxn);
+  for (int i = 0; i < 2; ++i)
+  {
+    const T x = top[i];
+    assert(is_pos_inf(sinh(x)) && is_neg_inf(sinh(-x)) && is_pos_inf(cosh(x)) && is_pos_inf(cosh(-x)));
+    assert(tanh(x) == T(1.0f) && tanh(-x) == T(-1.0f));
+    assert(is_finite(asinh(x)) && is_finite(asinh(-x)) && is_finite(acosh(x)));
+    assert(asinh(x) >= asinh(top_last) && acosh(x) >= acosh(top_last));
+  }
+  const T tie[]      = {T(maxn, F(-17.5) * ulp), T(F(-17.5) * ulp, maxn)};
+  const T tie_normal = T(maxn - F(17) * ulp, F(-0.5) * ulp);
+  for (int i = 0; i < 2; ++i)
+  {
+    const T x = tie[i];
+    assert(is_pos_inf(sinh(x)) && is_neg_inf(sinh(-x)) && is_pos_inf(cosh(x)) && is_pos_inf(cosh(-x)));
+    assert(tanh(x) == T(1.0f) && tanh(-x) == T(-1.0f));
+    assert(same_limbs(asinh(x), asinh(tie_normal)) && same_limbs(asinh(-x), asinh(-tie_normal)));
+    assert(same_limbs(acosh(x), acosh(tie_normal)));
+  }
+}
+
 // ---- inverse trigonometric and the quadrants of atan2 ---------------------------
 
 TEST_HOST_DEVICE_FUNC void test_inverse_trig()
@@ -1110,6 +1144,8 @@ int main(int, char**)
   test_exp_hyperbolic_edges<cuda::fp32mp2>();
   test_exp_hyperbolic_edges<cuda::fp32mp2_low>();
   test_exp_hyperbolic_edges<cuda::fp32mp2_high>();
+  test_low_hyperbolic_top<cuda::fp32mp2_low, float>();
+  test_low_hyperbolic_top<cuda::fp64mp2_low, double>();
   test_inverse_trig();
   test_trig();
   test_trig_zero<cuda::fp32mp2>();
