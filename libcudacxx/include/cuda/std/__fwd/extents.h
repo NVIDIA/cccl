@@ -81,7 +81,7 @@ struct __make_dextents<_IndexType, 5>
 
 // [mdspan.extents.dextents], alias template
 template <class _IndexType, size_t _Rank>
-using dextents = typename __make_dextents<_IndexType, _Rank>::type;
+using dextents = typename __make_dextents<_IndexType, _Rank>::type; // NOLINT(cccl-modernize-type-traits)
 
 template <size_t _Rank, class _IndexType = size_t>
 using dims = dextents<_IndexType, _Rank>;

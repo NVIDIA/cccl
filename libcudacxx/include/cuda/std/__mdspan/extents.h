@@ -61,6 +61,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <class _IndexType, size_t _Rank>
 struct __make_dextents<_IndexType, _Rank>
 {
+  // NOLINTNEXTLINE(cccl-modernize-type-traits)
   using type _CCCL_NODEBUG = typename __make_dextents<_IndexType, _Rank, make_index_sequence<_Rank>>::type;
 };
 
