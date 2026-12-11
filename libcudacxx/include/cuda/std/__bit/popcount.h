@@ -82,7 +82,7 @@ template <typename _Tp>
   }
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename _Tp>
 [[nodiscard]] _CCCL_HOST_API int __cccl_popcount_impl_host(_Tp __v) noexcept
 {
@@ -109,7 +109,7 @@ template <typename _Tp>
   return ::cuda::std::__cccl_popcount_impl_constexpr(__v);
 #    endif // ^^^ other ^^^
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  if _CCCL_CUDA_COMPILATION()
 template <typename _Tp>
@@ -155,7 +155,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 #else // ^^^ _CCCL_BUILTIN_POPCOUNTG ^^^ / vvv !_CCCL_BUILTIN_POPCOUNTG vvv
   if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
   {
-    using _Sp = _If<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+    using _Sp = conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
     __count   = ::cuda::std::__cccl_popcount_impl(static_cast<_Sp>(__v));
   }
   else

@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__type_traits/is_arithmetic.h>
+#include <cuda/type_traits>
 
 #include "test_macros.h"
 

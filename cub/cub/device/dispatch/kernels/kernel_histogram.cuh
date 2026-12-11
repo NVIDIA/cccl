@@ -25,12 +25,13 @@
 
 #include <cuda/__numeric/sub_overflow.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__numeric/reduce.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_pointer.h>
@@ -42,6 +43,11 @@
 #include <nv/target>
 
 CUB_NAMESPACE_BEGIN
+
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its declaration
+#endif // ARM64 Clang
+
 namespace detail::histogram
 {
 template <typename LevelT, typename OffsetT, typename SampleT>
@@ -76,9 +82,9 @@ struct Transforms
       // Wrap the native input pointer with CacheModifiedInputIterator
       // or Directly use the supplied input iterator type
       using WrappedLevelIteratorT =
-        ::cuda::std::_If<::cuda::std::is_pointer_v<LevelIteratorT>,
-                         CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
-                         LevelIteratorT>;
+        ::cuda::std::conditional_t<::cuda::std::is_pointer_v<LevelIteratorT>,
+                                   CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
+                                   LevelIteratorT>;
 
       const WrappedLevelIteratorT wrapped_levels(d_levels);
 
@@ -111,11 +117,11 @@ struct Transforms
     // rule: 2^l * 2^r = 2^(l + r) to determine a sufficiently large type to hold the
     // multiplication result.
     // If CommonT used to be a 128-bit wide integral type already, we use CommonT's arithmetic
-    using IntArithmeticT = ::cuda::std::_If< //
+    using IntArithmeticT = ::cuda::std::conditional_t< //
       sizeof(SampleT) + sizeof(CommonT) <= sizeof(uint32_t), //
       uint32_t, //
 #if _CCCL_HAS_INT128()
-      ::cuda::std::_If< //
+      ::cuda::std::conditional_t< //
         (::cuda::std::is_same_v<CommonT, __int128_t> || //
          ::cuda::std::is_same_v<CommonT, __uint128_t>), //
         CommonT, //
@@ -130,9 +136,9 @@ struct Transforms
     template <typename T>
     using is_integral_excl_int128 =
 #if _CCCL_HAS_INT128()
-      ::cuda::std::_If<::cuda::std::is_same_v<T, __int128_t> || ::cuda::std::is_same_v<T, __uint128_t>,
-                       ::cuda::std::false_type,
-                       ::cuda::std::is_integral<T>>;
+      ::cuda::std::conditional_t<::cuda::std::is_same_v<T, __int128_t> || ::cuda::std::is_same_v<T, __uint128_t>,
+                                 ::cuda::std::false_type,
+                                 ::cuda::std::is_integral<T>>;
 #else // ^^^ _CCCL_HAS_INT128() ^^^ / vvv !_CCCL_HAS_INT128() vvv
       ::cuda::std::is_integral<T>;
 #endif // !_CCCL_HAS_INT128()
@@ -223,63 +229,78 @@ struct Transforms
       return result;
     }
 
+    // __half and __nv_bfloat16 are handled here and not by overloads, because <cuda_fp16.h> and <cuda_bf16.h> may not
+    // be included yet. Their functions are called unqualified so that lookup happens when T is known. A conversion
+    // from float has no argument of such a type, so __fp_adl_arg makes it visible to that lookup.
     template <typename T>
     _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE ScaleT ComputeScale(int num_levels, T max_level, T min_level)
     {
-      return this->ComputeScale(num_levels, max_level, min_level, ::cuda::std::is_floating_point<T>{});
-    }
-
 #if _CCCL_HAS_NVFP16()
-    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE ScaleT ComputeScale(int num_levels, __half max_level, __half min_level)
-    {
-      // The active scale representation is assigned below.
-      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-      ScaleT result;
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
-                        (result.reciprocal = __hdiv(__float2half(num_levels - 1), __hsub(max_level, min_level));),
-                        (result.reciprocal = __float2half(
-                           static_cast<float>(num_levels - 1) / (__half2float(max_level) - __half2float(min_level)));))
-      return result;
-    }
+      if constexpr (::cuda::std::is_same_v<T, __half>)
+      {
+        using float_arg = ::cuda::std::__fp_adl_arg<float, T>;
+        // The active scale representation is assigned below.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+        ScaleT result;
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_53,
+          (result.reciprocal =
+             // NOLINTNEXTLINE(cccl-avoid-adl)
+           __hdiv(__float2half(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
+          (result.reciprocal = __float2half(
+             float_arg{static_cast<float>(num_levels - 1) / (__half2float(max_level) - __half2float(min_level))});))
+        return result;
+      }
+      else
 #endif // _CCCL_HAS_NVFP16()
-
 #if _CCCL_HAS_NVBF16()
-    _CCCL_HOST_DEVICE_API
-    _CCCL_FORCEINLINE ScaleT ComputeScale(int num_levels, __nv_bfloat16 max_level, __nv_bfloat16 min_level)
-    {
-      // The active scale representation is assigned below.
-      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-      ScaleT result;
-      NV_IF_ELSE_TARGET(
-        NV_PROVIDES_SM_80,
-        (result.reciprocal = __hdiv(__float2bfloat16(num_levels - 1), __hsub(max_level, min_level));),
-        (result.reciprocal = __float2bfloat16(
-           static_cast<float>(num_levels - 1) / (__bfloat162float(max_level) - __bfloat162float(min_level)));))
-      return result;
-    }
+        if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
+      {
+        using float_arg = ::cuda::std::__fp_adl_arg<float, T>;
+        // The active scale representation is assigned below.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+        ScaleT result;
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_80,
+          (result.reciprocal =
+             __hdiv(__float2bfloat16(float_arg{static_cast<float>(num_levels - 1)}), __hsub(max_level, min_level));),
+          // NOLINTBEGIN(cccl-avoid-adl)
+          (result.reciprocal = __float2bfloat16(float_arg{
+             static_cast<float>(num_levels - 1) / (__bfloat162float(max_level) - __bfloat162float(min_level))});))
+        // NOLINTEND(cccl-avoid-adl)
+        return result;
+      }
+      else
 #endif // _CCCL_HAS_NVBF16()
+      {
+        return this->ComputeScale(num_levels, max_level, min_level, ::cuda::std::is_floating_point<T>{});
+      }
+    }
 
     template <typename T>
-    [[nodiscard]] _CCCL_HOST_DEVICE_API
-      _CCCL_FORCEINLINE int SampleIsValid(T sample, T max_level, T min_level) const noexcept
+    [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int
+    SampleIsValid(T sample, T max_level, T min_level) const noexcept
     {
 #if _CCCL_HAS_NVFP16()
       if constexpr (::cuda::std::is_same_v<T, ::__half>)
       { // NOLINT(bugprone-branch-clone)
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
-                          (return ::__hge(sample, min_level) && ::__hlt(sample, max_level);),
-                          (return ::__half2float(sample) >= ::__half2float(min_level)
-                                 && ::__half2float(sample) < ::__half2float(max_level);));
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_53,
+          (return __hge(sample, min_level) && __hlt(sample, max_level);), // NOLINT(cccl-avoid-adl)
+          (return __half2float(sample) >= __half2float(min_level) && __half2float(sample) < __half2float(max_level);));
       }
       else
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
         if constexpr (::cuda::std::is_same_v<T, ::__nv_bfloat16>)
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                          (return ::__hge(sample, min_level) && ::__hlt(sample, max_level);),
-                          (return ::__bfloat162float(sample) >= ::__bfloat162float(min_level)
-                                 && ::__bfloat162float(sample) < ::__bfloat162float(max_level);));
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_80,
+          (return __hge(sample, min_level) && __hlt(sample, max_level);),
+          // NOLINTBEGIN(cccl-avoid-adl)
+          (return __bfloat162float(sample) >= __bfloat162float(min_level)
+                 && __bfloat162float(sample) < __bfloat162float(max_level);));
+        // NOLINTEND(cccl-avoid-adl)
       }
       else
 #endif // _CCCL_HAS_NVBF16()
@@ -303,9 +324,8 @@ struct Transforms
       {
         NV_IF_ELSE_TARGET(
           NV_PROVIDES_SM_53,
-          (return static_cast<int>(::__hmul(::__hsub(sample, min_level), scale.reciprocal));),
-          (return static_cast<int>(
-                    (::__half2float(sample) - ::__half2float(min_level)) * ::__half2float(scale.reciprocal));));
+          (return static_cast<int>(__hmul(__hsub(sample, min_level), scale.reciprocal));), // NOLINT(cccl-avoid-adl)
+          (return static_cast<int>((__half2float(sample) - __half2float(min_level)) * __half2float(scale.reciprocal));));
       }
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
@@ -313,7 +333,8 @@ struct Transforms
       {
         // Compute in float on all architectures: bfloat16 cannot represent all bin indices beyond 256.
         return static_cast<int>(
-          (::__bfloat162float(sample) - ::__bfloat162float(min_level)) * ::__bfloat162float(scale.reciprocal));
+          // NOLINTNEXTLINE(cccl-avoid-adl)
+          (__bfloat162float(sample) - __bfloat162float(min_level)) * __bfloat162float(scale.reciprocal));
       }
 #endif // _CCCL_HAS_NVBF16()
       else if constexpr (::cuda::std::is_floating_point_v<T>)

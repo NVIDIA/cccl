@@ -9,6 +9,8 @@
 #ifndef COUNTER_H
 #define COUNTER_H
 
+#include <cuda/std/cstddef>
+
 #include <functional> // for std::hash
 
 #include "test_macros.h"

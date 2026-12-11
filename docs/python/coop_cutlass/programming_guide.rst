@@ -111,10 +111,12 @@ Where a tensor keeps its values decides how a primitive reaches them:
      - :func:`~cuda.coop.cutlass.load` and
        :func:`~cuda.coop.cutlass.store`
    * - A CuTe register tensor, made with ``cute.make_rmem_tensor``
-     - :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` and
+     - Passing the tensor where the primitive reads a payload, or
+       :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` and
        :meth:`~cuda.coop.cutlass.ThreadData.to_register_tensor`
    * - A ``TensorSSA``, such as the result of ``tensor.load()``
-     - :meth:`~cuda.coop.cutlass.ThreadData.from_vector` and
+     - Passing the value where the primitive reads a payload, or
+       :meth:`~cuda.coop.cutlass.ThreadData.from_vector` and
        :meth:`~cuda.coop.cutlass.ThreadData.to_tensor_ssa`
 
 ``load`` takes its source, and ``store`` its destination, as a CuTe pointer
@@ -127,8 +129,9 @@ register tensor is rejected there when the kernel is compiled. The entry
 for :func:`~cuda.coop.cutlass.load` lists every form and says when the size
 of the memory is checked.
 
-Values that are already in registers become a :term:`payload` through the
-conversions of :ref:`ThreadData <coop-thread-data>`. Each conversion copies.
+Passing a register tensor or ``TensorSSA`` to a primitive copies its items
+into a :term:`payload`. The conversions of :ref:`ThreadData
+<coop-thread-data>` copy as well.
 
 :doc:`Advanced topics <advanced>` covers kernels that run native CuTe code
 next to the primitives:

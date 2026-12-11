@@ -109,7 +109,7 @@ cuda_kernel_limits_result compute_kernel_limits(const Fun&& f, size_t shared_mem
     static const int sm_count = cuda_try<cudaDeviceGetAttribute>(cudaDevAttrMultiProcessorCount, 0);
 
     // TODO there could be more than 1 block per SM, but we do not know the actual block sizes for now ...
-    res.min_grid_size = ::cuda::std::min(res.min_grid_size, sm_count);
+    res.min_grid_size = (::cuda::std::min) (res.min_grid_size, sm_count);
   }
 
   res.max_block_size = occupancy_res.block_size;

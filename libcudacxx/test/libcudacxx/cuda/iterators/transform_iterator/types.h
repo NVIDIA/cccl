@@ -11,6 +11,7 @@
 #ifndef TEST_CUDA_TRANSFORM_ITERATOR_TYPES_H
 #define TEST_CUDA_TRANSFORM_ITERATOR_TYPES_H
 
+#include <cuda/std/cstdint>
 #include <cuda/std/utility>
 
 #include "test_macros.h"

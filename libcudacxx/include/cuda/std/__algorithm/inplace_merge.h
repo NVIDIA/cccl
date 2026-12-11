@@ -225,7 +225,7 @@ _CCCL_API void __inplace_merge(
     difference_type __len22 = __len2 - __len21; // distance(__m2, __last)
     // [__first, __m1) [__m1, __middle) [__middle, __m2) [__m2, __last)
     // swap middle two partitions
-    __middle = ::cuda::std::__rotate<_AlgPolicy>(__m1, __middle, __m2).first;
+    __middle = ::cuda::std::__rotate<_AlgPolicy>(__m1, __middle, __m2).in1;
     // __len12 and __len21 now have swapped meanings
     // merge smaller range with recursive call and larger with tail recursion elimination
     if (__len11 + __len21 < __len12 + __len22)
@@ -255,7 +255,7 @@ _CCCL_API void __inplace_merge(
   using difference_type              = typename iterator_traits<_BidirectionalIterator>::difference_type;
   difference_type __len1             = _IterOps<_AlgPolicy>::distance(__first, __middle);
   difference_type __len2             = _IterOps<_AlgPolicy>::distance(__middle, __last);
-  difference_type __buf_size         = ::cuda::std::min(__len1, __len2);
+  difference_type __buf_size         = (::cuda::std::min) (__len1, __len2);
   pair<value_type*, ptrdiff_t> __buf = ::cuda::std::get_temporary_buffer<value_type>(__buf_size);
   unique_ptr<value_type, __return_temporary_buffer> __unique_buf(__buf.first);
   return ::cuda::std::__inplace_merge<_AlgPolicy>(

@@ -9,8 +9,6 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 // If we're just building the test and not executing it, it should pass.
 // UNSUPPORTED: no_execute
 

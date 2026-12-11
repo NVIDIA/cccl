@@ -68,7 +68,56 @@ _CCCL_DEVICE_API void __block_sync()
 template <class _Level>
 struct level_synchronizer::__synchronizer_instance
 {
+  using arrival_token _CCCL_NODEBUG = void;
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return false;
+  }
+
+  template <bool _Aligned>
+  _CCCL_DEVICE_API static void __sync_impl()
+  {
+    if constexpr (::cuda::std::is_same_v<_Level, warp_level>)
+    {
+      ::__syncwarp();
+    }
+    else if constexpr (::cuda::std::is_same_v<_Level, block_level>)
+    {
+      ::cuda::experimental::coop::__block_sync<_Aligned>();
+    }
+    else
+    {
+      static_assert(::cuda::std::is_same_v<_Level, thread_level>, "Unsupported level");
+    }
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
+  {
+    __sync_impl<false>();
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_sync_aligned(const _Hierarchy&) const
+  {
+    __sync_impl<true>();
+  }
+
+  template <class _MappingResult, class _Hierarchy>
+  _CCCL_DEVICE_API void deinit(const _MappingResult&, const _Hierarchy&)
+  {}
+};
+
+template <>
+struct level_synchronizer::__synchronizer_instance<cluster_level>
+{
   using arrival_token _CCCL_NODEBUG = __dummy_arrival_token<__synchronizer_instance>;
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return true;
+  }
 
   template <class _Hierarchy>
   _CCCL_DEVICE_API void do_sync(const _Hierarchy& __hier) const
@@ -85,24 +134,14 @@ struct level_synchronizer::__synchronizer_instance
   template <class _Hierarchy>
   _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy&) const
   {
-    NV_IF_TARGET(NV_PROVIDES_SM_90, ({
-                   if constexpr (::cuda::std::is_same_v<_Level, cluster_level>)
-                   {
-                     ::__cluster_barrier_arrive();
-                   }
-                 }))
+    NV_IF_TARGET(NV_PROVIDES_SM_90, ({ ::__cluster_barrier_arrive(); }))
     return arrival_token{};
   }
 
   template <class _Hierarchy>
   _CCCL_DEVICE_API arrival_token do_arrive_aligned(const _Hierarchy&) const
   {
-    NV_IF_TARGET(NV_PROVIDES_SM_90, ({
-                   if constexpr (::cuda::std::is_same_v<_Level, cluster_level>)
-                   {
-                     asm volatile("barrier.cluster.arrive.aligned;" ::: "memory");
-                   }
-                 }))
+    NV_IF_TARGET(NV_PROVIDES_SM_90, ({ asm volatile("barrier.cluster.arrive.aligned;" ::: "memory"); }))
     return arrival_token{};
   }
 
@@ -111,32 +150,18 @@ struct level_synchronizer::__synchronizer_instance
   {
     _CCCL_ASSERT(__tok.__is_valid(), "invalid arrival token passed to wait");
 
-    if constexpr (::cuda::std::is_same_v<_Level, warp_level>)
-    {
-      ::__syncwarp();
-    }
-    else if constexpr (::cuda::std::is_same_v<_Level, block_level> || ::cuda::std::is_same_v<_Level, cluster_level>)
-    {
-      NV_IF_TARGET(NV_PROVIDES_SM_90, ({
-                     if constexpr (::cuda::std::is_same_v<_Level, cluster_level>)
-                     {
-                       if constexpr (_Aligned)
-                       {
-                         asm volatile("barrier.cluster.wait.aligned;" ::: "memory");
-                       }
-                       else
-                       {
-                         ::__cluster_barrier_wait();
-                       }
-                       return;
-                     }
-                   }))
-      ::cuda::experimental::coop::__block_sync<_Aligned>();
-    }
-    else
-    {
-      static_assert(::cuda::std::is_same_v<_Level, thread_level>, "Unsupported level");
-    }
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                      ({
+                        if constexpr (_Aligned)
+                        {
+                          asm volatile("barrier.cluster.wait.aligned;" ::: "memory");
+                        }
+                        else
+                        {
+                          ::__cluster_barrier_wait();
+                        }
+                      }),
+                      ({ ::cuda::experimental::coop::__block_sync<_Aligned>(); }))
   }
 
   template <class _Hierarchy>
@@ -179,6 +204,11 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
   static constexpr ::cuda::std::uint32_t __phase_bit = 0x8000'0000u;
 
   __grid_workspace* __grid_workspace_ptr_ = ::cuda::experimental::coop::__get_grid_barrier_ptr();
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+  {
+    return true;
+  }
 
   _CCCL_DEVICE_API ::cuda::std::uint32_t* __get_grid_barrier_ptr() const
   {

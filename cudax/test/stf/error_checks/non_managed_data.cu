@@ -19,6 +19,8 @@
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
 #include <csignal>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace cuda::experimental::stf;
 

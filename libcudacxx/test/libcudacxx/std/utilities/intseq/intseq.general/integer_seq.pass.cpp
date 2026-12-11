@@ -12,6 +12,7 @@
 // class make_integer_sequence
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>

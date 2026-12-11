@@ -20,6 +20,10 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
+#include <cstddef>
+
 #include "types.h"
 
 using ref = cuda::mr::synchronous_resource_ref<cuda::mr::host_accessible,

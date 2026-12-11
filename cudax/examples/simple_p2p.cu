@@ -32,16 +32,23 @@
 
 #include <cuda/algorithm>
 #include <cuda/devices>
+#include <cuda/hierarchy>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/chrono>
+#include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/memory_resource.cuh>
+#include <cuda/experimental/stream.cuh>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
+#include <vector>
 
 namespace cudax = cuda::experimental;
 

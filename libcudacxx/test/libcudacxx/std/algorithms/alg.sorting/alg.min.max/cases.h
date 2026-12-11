@@ -13,6 +13,8 @@
 #ifndef MINMAX_TEST_CASES_H
 #define MINMAX_TEST_CASES_H
 
+#include <cuda/std/cstddef>
+
 constexpr size_t num_elements = 1000;
 
 #define INPUT_DATA                                                                                                      \

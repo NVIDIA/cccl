@@ -22,6 +22,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/ptx_version.cuh>
 #include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
 
 #if _CCCL_CUB_HAS_TILE_TRANSFORM()

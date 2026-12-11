@@ -11,6 +11,10 @@
 #include <cuda/experimental/__stf/stream/interfaces/hashtable_linearprobing.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+
 using namespace cuda::experimental::stf;
 
 // Insert the key/values in kvs into the hashtable

@@ -12,6 +12,9 @@
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
+// UNSUPPORTED: device-time-trace && msvc
+// error: static assertion failed: cicc spells __stringof<42>() differently with --fdevice-time-trace
+
 // <cuda/std/__utility/typeid.h>
 
 // template <auto _Vp>
@@ -20,6 +23,8 @@
 #include <cuda/std/__utility/typeid.h>
 #include <cuda/std/cassert>
 #include <cuda/std/string_view>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

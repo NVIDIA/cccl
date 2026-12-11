@@ -45,14 +45,14 @@ struct LargeSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   LargeSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {
@@ -71,14 +71,14 @@ struct SmallSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   SmallSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {

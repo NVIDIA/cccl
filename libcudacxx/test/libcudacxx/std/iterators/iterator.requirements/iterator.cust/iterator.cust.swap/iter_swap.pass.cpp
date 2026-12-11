@@ -17,6 +17,7 @@
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/iterator>
+#include <cuda/std/type_traits>
 
 #include "../unqualified_lookup_wrapper.h"
 #include "test_iterators.h"

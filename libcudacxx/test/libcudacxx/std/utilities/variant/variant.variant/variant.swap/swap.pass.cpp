@@ -16,11 +16,12 @@
 // void swap(variant& rhs) noexcept(see below)
 
 #include <cuda/std/cassert>
+
+#include <nv/target>
 // #include <cuda/std/string>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
-#include "test_convertible.h"
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

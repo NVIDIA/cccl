@@ -91,8 +91,7 @@ The implementation exploits CUDA SIMD instructions for the following element typ
 
 CUDA SIMD Extensions
 --------------------
-The following examples show representative PTX for functions in ``<cuda/simd>``.
-The linked function pages give the machine instructions for each target.
+The table lists representative PTX instructions for functions in ``<cuda/simd>``.
 
 .. list-table:: Device instructions for CUDA SIMD extensions
    :header-rows: 1
@@ -101,13 +100,28 @@ The linked function pages give the machine instructions for each target.
    * - Function
      - Elements
      - Operations
-     - PTX instruction
+     - PTX example
      - Conditions
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
      - 8-bit or 16-bit integers
-     - Add four pairs of bytes or two pairs of halfwords with saturation.
+     - Add four byte pairs or two halfword pairs with saturation
      - ``add.sat.u8x4``
-     - ``SM120`` family feature.
+     - ``SM107f`` or ``SM120f``
+   * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
+     - Signed or unsigned 8-bit integers
+     - Use packed intrinsics for vectors with two or more byte elements.
+     -
+     - ``SM90`` or later.
+   * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
+     - Unsigned 16-bit integers
+     - Compute ``a + min(b, 65535 - a)`` in each lane
+     -
+     - Three instructions on ``SM90`` and ``SM100``
+   * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
+     - Signed 16-bit integers
+     - Use ``__vaddss2`` to add two halfword pairs with signed saturation
+     -
+     - Six instructions on ``SM90`` and ``SM100``
    * - :ref:`dot <libcudacxx-extended-api-simd-dot>`
      - 8-bit × 8-bit integers
      - Add four products to a 32-bit accumulator.

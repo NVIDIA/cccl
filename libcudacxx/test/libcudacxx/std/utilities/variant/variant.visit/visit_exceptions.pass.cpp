@@ -14,10 +14,10 @@
 // constexpr see below visit(Visitor&& vis, Variants&&... vars);
 
 #include <cuda/std/cassert>
+
+#include <nv/target>
 // #include <cuda/std/memory>
 // #include <cuda/std/string>
-#include <cuda/std/type_traits>
-#include <cuda/std/utility>
 #include <cuda/std/variant>
 
 #include "test_macros.h"

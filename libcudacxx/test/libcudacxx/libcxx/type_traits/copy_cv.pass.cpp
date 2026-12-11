@@ -12,8 +12,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 using cuda::std::__copy_cv_t;
 using cuda::std::is_same;
 

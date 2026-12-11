@@ -36,25 +36,25 @@ struct __get_complex_impl
   template <size_t _Index>
   [[nodiscard]] static _CCCL_API constexpr _Tp& get(complex<_Tp>& __z) noexcept
   {
-    return (_Index == 0) ? __z.__re_ : __z.__im_;
+    return (_Index == 0) ? __z.__parts_.__re_ : __z.__parts_.__im_;
   }
 
   template <size_t _Index>
   [[nodiscard]] static _CCCL_API constexpr _Tp&& get(complex<_Tp>&& __z) noexcept
   {
-    return ::cuda::std::move((_Index == 0) ? __z.__re_ : __z.__im_);
+    return ::cuda::std::move((_Index == 0) ? __z.__parts_.__re_ : __z.__parts_.__im_);
   }
 
   template <size_t _Index>
   [[nodiscard]] static _CCCL_API constexpr const _Tp& get(const complex<_Tp>& __z) noexcept
   {
-    return (_Index == 0) ? __z.__re_ : __z.__im_;
+    return (_Index == 0) ? __z.__parts_.__re_ : __z.__parts_.__im_;
   }
 
   template <size_t _Index>
   [[nodiscard]] static _CCCL_API constexpr const _Tp&& get(const complex<_Tp>&& __z) noexcept
   {
-    return ::cuda::std::move((_Index == 0) ? __z.__re_ : __z.__im_);
+    return ::cuda::std::move((_Index == 0) ? __z.__parts_.__re_ : __z.__parts_.__im_);
   }
 };
 

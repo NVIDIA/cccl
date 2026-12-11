@@ -19,8 +19,6 @@
 // #include <cuda/std/string>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 struct Empty
 {};
 

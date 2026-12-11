@@ -120,7 +120,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(__s = __plus(__s, __one); return;)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(__s = __plus(__s, __one); return;)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -140,7 +140,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(__s = __plus(__s, __minus_one); return;)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(__s = __plus(__s, __minus_one); return;)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -161,7 +161,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(return __plus(__bitwise_not(__s), __one);)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return __plus(__bitwise_not(__s), __one);)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -187,8 +187,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                                                 ::cuda::std::simd::__vadd_8bit_x4(__lhs_u, __rhs_u));)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vadd_8bit_x4(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -212,8 +212,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                                                 ::cuda::std::simd::__vsub_8bit_x4(__lhs_u, __rhs_u));)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vsub_8bit_x4(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -241,8 +241,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                                                 ::cuda::std::simd::__vmin_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vmin_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -268,8 +268,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                                                 ::cuda::std::simd::__vmax_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vmax_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }

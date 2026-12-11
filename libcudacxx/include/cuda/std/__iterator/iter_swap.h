@@ -45,13 +45,13 @@ void iter_swap(_I1, _I2) = delete;
 template <class _T1, class _T2>
 _CCCL_CONCEPT __unqualified_iter_swap = _CCCL_REQUIRES_EXPR((_T1, _T2), _T1&& __x, _T2&& __y)(
   requires(__class_or_enum<remove_cvref_t<_T1>> || __class_or_enum<remove_cvref_t<_T2>>),
-  ((void) iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y))));
+  ((void) iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y)))); // NOLINT(cccl-avoid-adl)
 
 #if _CCCL_HAS_NOEXCEPT_MANGLING() // older GCC cannot use noexcept inside a requires clause
 template <class _T1, class _T2>
 _CCCL_CONCEPT __noexcept_unqualified_iter_swap = _CCCL_REQUIRES_EXPR((_T1, _T2), _T1&& __x, _T2&& __y)(
   requires(__unqualified_iter_swap<_T1, _T2>),
-  noexcept(iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y))));
+  noexcept(iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y)))); // NOLINT(cccl-avoid-adl)
 #else // ^^^ _CCCL_HAS_NOEXCEPT_MANGLING() ^^^ / vvv !_CCCL_HAS_NOEXCEPT_MANGLING() vvv
 template <class _T1, class _T2, bool = __unqualified_iter_swap<_T1, _T2>>
 inline constexpr bool __noexcept_unqualified_iter_swap = false;
@@ -119,7 +119,7 @@ struct __fn
   _CCCL_API constexpr void
   _CCCL_STATIC_CALL_OPERATOR(_T1&& __x, _T2&& __y) noexcept(__noexcept_unqualified_iter_swap<_T1, _T2>)
   {
-    (void) iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y));
+    (void) iter_swap(::cuda::std::forward<_T1>(__x), ::cuda::std::forward<_T2>(__y)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_TEMPLATE(class _T1, class _T2)
@@ -161,19 +161,14 @@ concept indirectly_swappable =
     ::cuda::std::ranges::iter_swap(__i2, __i1);
   };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv _CCCL_HAS_CONCEPTS() vvv
-template <class _I1, class _I2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_swappable_,
-  requires(const _I1 __i1, const _I2 __i2)(
-    requires(indirectly_readable<_I1>),
-    requires(indirectly_readable<_I2>),
-    (::cuda::std::ranges::iter_swap(__i1, __i1)),
-    (::cuda::std::ranges::iter_swap(__i2, __i2)),
-    (::cuda::std::ranges::iter_swap(__i1, __i2)),
-    (::cuda::std::ranges::iter_swap(__i2, __i1))));
-
 template <class _I1, class _I2 = _I1>
-_CCCL_CONCEPT indirectly_swappable = _CCCL_FRAGMENT(__indirectly_swappable_, _I1, _I2);
+_CCCL_CONCEPT indirectly_swappable = _CCCL_REQUIRES_EXPR((_I1, _I2), const _I1 __i1, const _I2 __i2)(
+  requires(indirectly_readable<_I1>),
+  requires(indirectly_readable<_I2>),
+  (::cuda::std::ranges::iter_swap(__i1, __i1)),
+  (::cuda::std::ranges::iter_swap(__i2, __i2)),
+  (::cuda::std::ranges::iter_swap(__i1, __i2)),
+  (::cuda::std::ranges::iter_swap(__i2, __i1)));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 template <class _I1, class _I2 = _I1, class = void>

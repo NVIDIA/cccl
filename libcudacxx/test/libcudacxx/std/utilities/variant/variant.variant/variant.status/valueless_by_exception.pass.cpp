@@ -19,10 +19,10 @@
 #ifdef _LIBCUDACXX_HAS_STRING
 #  include <cuda/std/string>
 #endif // _LIBCUDACXX_HAS_STRING
-#include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
-#include "archetypes.h"
+#include <nv/target>
+
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

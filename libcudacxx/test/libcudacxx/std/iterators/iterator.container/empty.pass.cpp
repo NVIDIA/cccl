@@ -19,6 +19,8 @@
 #ifdef _LIBCUDACXX_HAS_LIST
 #  include <cuda/std/list>
 #endif
+
+#include <cuda/std/cstddef>
 #include <cuda/std/initializer_list>
 #include <cuda/std/string_view>
 

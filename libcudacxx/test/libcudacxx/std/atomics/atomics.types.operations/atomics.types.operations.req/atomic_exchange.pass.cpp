@@ -25,7 +25,8 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "atomic_helpers.h"
 #include "cuda_space_selector.h"

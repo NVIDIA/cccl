@@ -16,7 +16,6 @@
 // [simd.iterator], non-const to const iterator conversion for __simd_iterator.
 
 #include <cuda/std/cassert>
-#include <cuda/std/iterator>
 #include <cuda/std/simd>
 
 #include "../simd_test_utils.h"

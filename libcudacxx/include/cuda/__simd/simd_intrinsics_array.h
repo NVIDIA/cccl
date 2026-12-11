@@ -21,14 +21,15 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU() \
-  || _CCCL_HAS_SIMD_ADD_MIN_MAX()
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 
 #  include <cuda/__simd/simd_intrinsics.h>
+#  include <cuda/std/__cccl/cuda_capabilities.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__simd/specializations/simd_intrinsics_array.h>
 #  include <cuda/std/__type_traits/is_integral.h>
 #  include <cuda/std/__type_traits/is_unsigned.h>
+#  include <cuda/std/cstdint>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -37,7 +38,50 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 //----------------------------------------------------------------------------------------------------------------------
 // device-only functions
 
+// NVVM 7 (compute_90) emits extra PTX byte permutations for memcpy-based packing and unpacking.
+// Explicit shifts avoid them.
+template <typename _Storage>
+[[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__simd_storage_u32_t<_Storage>
+__pack_bytes(const _Storage& __storage) noexcept
+{
+  static_assert(sizeof(typename _Storage::value_type) == 1);
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::cuda::std::simd::__to_unsigned_storage(__storage);)
+
+  ::cuda::std::simd::__simd_storage_u32_t<_Storage> __words{};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < sizeof(__storage.__data); ++__i)
+  {
+    const ::cuda::std::uint32_t __byte = static_cast<::cuda::std::uint8_t>(__storage.__data[__i]);
+    __words[__i / 4] |= __byte << (8 * (__i % 4));
+  }
+  return __words;
+}
+
+template <typename _Storage>
+[[nodiscard]] _CCCL_DEVICE_API _Storage
+__unpack_bytes(const ::cuda::std::simd::__simd_storage_u32_t<_Storage>& __words) noexcept
+{
+  using _Tp _CCCL_NODEBUG = typename _Storage::value_type;
+  static_assert(sizeof(_Tp) == 1);
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__words);)
+
+  _Storage __result{};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < sizeof(__result.__data); ++__i)
+  {
+    __result.__data[__i] = static_cast<_Tp>(__words[__i / 4] >> (8 * (__i % 4)));
+  }
+  return __result;
+}
+
+[[nodiscard]] _CCCL_DEVICE_API constexpr bool __use_packed_saturation(::cuda::std::size_t __size) noexcept
+{
 #  if _CCCL_HAS_SIMD_SAT()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return true;)
+#  endif // _CCCL_HAS_SIMD_SAT()
+  // For a single lane the scalar fallback needs fewer instructions.
+  return __size > 1;
+}
 
 template <typename _Tp, ::cuda::std::size_t _Np>
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vadd_sat_16bit_x2(
@@ -78,8 +122,6 @@ template <typename _Tp, ::cuda::std::size_t _Np>
   }
   return __result_u;
 }
-
-#  endif // _CCCL_HAS_SIMD_SAT()
 
 #  if _CCCL_HAS_SIMD_IDOT()
 
@@ -196,9 +238,7 @@ template <typename _Tp, typename _Up, typename _AccumT, ::cuda::std::size_t _N16
 
 template <typename _Tp, ::cuda::std::size_t _Np>
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vabsdiff_8bit_x4(
-  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u,
-  const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u,
-  const ::cuda::std::simd::__array_u32_t<_Np>& __c_u) noexcept
+  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u, const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u) noexcept
 {
   ::cuda::std::simd::__array_u32_t<_Np> __result_u;
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -206,11 +246,11 @@ template <typename _Tp, ::cuda::std::size_t _Np>
   {
     if constexpr (::cuda::std::is_unsigned_v<_Tp>)
     {
-      __result_u[__i] = ::cuda::simd::__vabsdiff_u8x4(__lhs_u[__i], __rhs_u[__i], __c_u[__i]);
+      __result_u[__i] = ::cuda::simd::__vabsdiff_u8x4(__lhs_u[__i], __rhs_u[__i]);
     }
     else
     {
-      __result_u[__i] = ::cuda::simd::__vabsdiff_s8x4(__lhs_u[__i], __rhs_u[__i], __c_u[__i]);
+      __result_u[__i] = ::cuda::simd::__vabsdiff_s8x4(__lhs_u[__i], __rhs_u[__i]);
     }
   }
   return __result_u;
@@ -468,6 +508,5 @@ _CCCL_END_NAMESPACE_CUDA_SIMD
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_SIMD_SAT() || _CCCL_HAS_SIMD_VABSDIFF() || _CCCL_HAS_SIMD_IDOT() || _CCCL_HAS_SIMD_MIN_MAX_RELU() ||
-       // _CCCL_HAS_SIMD_ADD_MIN_MAX()
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
 #endif // _CUDA___SIMD_SIMD_INTRINSICS_ARRAY_H
