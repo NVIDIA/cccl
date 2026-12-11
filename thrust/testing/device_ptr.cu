@@ -3,6 +3,7 @@
 #include <thrust/detail/type_traits/pointer_traits.h>
 #include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
+#include <thrust/iterator/detail/normal_iterator.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/memory.h>
 #include <thrust/system/cpp/pointer.h>
@@ -322,6 +323,20 @@ TEST_CASE("TestHostPointerTraits", "[device_ptr]")
   REQUIRE(tp.get() == &x);
   REQUIRE(std::pointer_traits<tagged_ptr>::to_address(tp) == &x);
 }
+
+// The pointer traits of a normal_iterator take the difference_type of the iterator, which is not ptrdiff_t for every
+// fancy pointer
+struct short_difference_ptr
+{
+  using iterator_category = std::random_access_iterator_tag;
+  using value_type        = int;
+  using difference_type   = short;
+  using pointer           = int*;
+  using reference         = int&;
+};
+using short_difference_iterator = thrust::detail::normal_iterator<short_difference_ptr>;
+static_assert(cuda::std::is_same_v<cuda::std::pointer_traits<short_difference_iterator>::difference_type, short>);
+static_assert(cuda::std::is_same_v<std::pointer_traits<short_difference_iterator>::difference_type, short>);
 
 // Verify that cuda::std::pointer_traits<device_ptr<T>>::rebind produces the
 // correct pointer type, not a nested struct. This is required for
