@@ -45,18 +45,16 @@ template <typename _Storage>
 __pack_bytes(const _Storage& __storage) noexcept
 {
   static_assert(sizeof(typename _Storage::value_type) == 1);
-  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
-    (return ::cuda::std::simd::__to_unsigned_storage(__storage);), //
-    ({
-      ::cuda::std::simd::__simd_storage_u32_t<_Storage> __words{};
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (::cuda::std::size_t __i = 0; __i < sizeof(__storage.__data); ++__i)
-      {
-        const ::cuda::std::uint32_t __byte = static_cast<::cuda::std::uint8_t>(__storage.__data[__i]);
-        __words[__i / 4] |= __byte << (8 * (__i % 4));
-      }
-      return __words;
-    }))
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::cuda::std::simd::__to_unsigned_storage(__storage);)
+
+  ::cuda::std::simd::__simd_storage_u32_t<_Storage> __words{};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < sizeof(__storage.__data); ++__i)
+  {
+    const ::cuda::std::uint32_t __byte = static_cast<::cuda::std::uint8_t>(__storage.__data[__i]);
+    __words[__i / 4] |= __byte << (8 * (__i % 4));
+  }
+  return __words;
 }
 
 template <typename _Storage>
@@ -65,17 +63,15 @@ __unpack_bytes(const ::cuda::std::simd::__simd_storage_u32_t<_Storage>& __words)
 {
   using _Tp _CCCL_NODEBUG = typename _Storage::value_type;
   static_assert(sizeof(_Tp) == 1);
-  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
-    (return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__words);), //
-    ({
-      _Storage __result{};
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (::cuda::std::size_t __i = 0; __i < sizeof(__result.__data); ++__i)
-      {
-        __result.__data[__i] = static_cast<_Tp>(__words[__i / 4] >> (8 * (__i % 4)));
-      }
-      return __result;
-    }))
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__words);)
+
+  _Storage __result{};
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < sizeof(__result.__data); ++__i)
+  {
+    __result.__data[__i] = static_cast<_Tp>(__words[__i / 4] >> (8 * (__i % 4)));
+  }
+  return __result;
 }
 
 [[nodiscard]] _CCCL_DEVICE_API constexpr bool __use_packed_saturation(::cuda::std::size_t __size) noexcept
