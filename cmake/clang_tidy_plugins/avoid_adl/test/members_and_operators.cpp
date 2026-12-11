@@ -17,9 +17,14 @@ struct base
   void member();
   static void static_member();
   static void (*pointer)();
+  static void generic(int);
   template <class T>
   static void generic(T);
+  template <class T>
+  static void (*pointer_template)();
 };
+
+static int argument() { return 0; }
 
 template <class T>
 struct box
@@ -90,8 +95,18 @@ struct local_pointer
   }
 };
 
-void qualified_static_pointer()
+void qualified_static_calls()
 {
+  other_ns::base::generic(other_ns::argument());
+  // CHECK-MESSAGES: :[[@LINE-1]]:27: warning: {{.*}} [cccl-avoid-adl]
+  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
+  // CHECK-FIXES: FileOffset: [[#CALL:]]
+  // CHECK-FIXES: Replacements:
+  // CHECK-FIXES-NEXT: - FilePath:
+  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
+  // CHECK-FIXES-NEXT: Length: 0
+  // CHECK-FIXES-NEXT: ReplacementText: '::'
+  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::base::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
@@ -191,6 +206,26 @@ struct callable_fields
   }
 };
 }
+
+namespace cuda
+{
+template <class T>
+void qualified_static_overloads(T value)
+{
+  other_ns::base::generic(value);
+  (cub::inherited_members::generic<T>)(value);
+  other_ns::base::pointer_template<T>();
+  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
+  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
+  // CHECK-FIXES: FileOffset: [[#CALL:]]
+  // CHECK-FIXES: Replacements:
+  // CHECK-FIXES-NEXT: - FilePath:
+  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
+  // CHECK-FIXES-NEXT: Length: 0
+  // CHECK-FIXES-NEXT: ReplacementText: '::'
+  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
+}
+} // namespace cuda
 
 namespace other_ns
 {

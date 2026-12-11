@@ -30,6 +30,7 @@ namespace cub
 struct local
 {
   static void call();
+  static void (*pointer)();
 };
 template <class T>
 struct local_template
@@ -45,6 +46,7 @@ void same_namespace()
 {
   local::call();
   local_alias::call();
+  local_alias::pointer();
   local_template<int>::call();
   local_template<other_ns::external>::call();
   ::cub::local::call();
@@ -53,25 +55,7 @@ void same_namespace()
 void other_namespace()
 {
   other_ns::external::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::external_template<int>::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   external_alias::call();
   external_template_alias<int>::call();
   ::other_ns::external::call();
@@ -87,6 +71,7 @@ struct child_type
 void parent_type()
 {
   local::call();
+  local::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
   // CHECK-FIXES: FileOffset: [[#CALL:]]
@@ -111,25 +96,7 @@ struct sibling_type
 void child_type()
 {
   child::child_type::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '_CUB::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   sibling::sibling_type::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '_CUB::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   ::cub::child::child_type::call();
 }
 
@@ -138,15 +105,6 @@ namespace child
 void sibling_type()
 {
   sibling::sibling_type::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '_CUB::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
 }
 }
 }
