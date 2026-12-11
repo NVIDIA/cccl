@@ -65,8 +65,9 @@ enum class scan_state : ::cuda::std::uint32_t
   tile_aggregate = 1,
 };
 
+// All callers assign state before reading it. Preserve trivial default construction.
 template <typename AccumT>
-struct tile_state_unaligned_t
+struct tile_state_unaligned_t // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   scan_state state;
   AccumT value;
