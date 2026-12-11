@@ -30,7 +30,7 @@
 // push_graph scope, and the existing pop_prologue tests use real logical_data;
 // so the combination "tokens inside push_graph" is only exercised here.
 
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include <cuda_runtime.h>
