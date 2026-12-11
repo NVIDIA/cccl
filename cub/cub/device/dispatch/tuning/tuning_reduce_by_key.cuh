@@ -81,7 +81,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ReduceByKeyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case ReduceByKeyAlgorithm::lookback:
       return "ReduceByKeyAlgorithm::lookback";
