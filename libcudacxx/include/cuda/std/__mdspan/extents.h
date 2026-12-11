@@ -58,16 +58,50 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-template <class _IndexType, size_t... _Is>
-struct __make_dextents<_IndexType, index_sequence<_Is...>>
+// Specialize common dynamic extent counts.
+template <class _IndexType>
+struct __make_dextents<_IndexType, 0>
 {
-  using type _CCCL_NODEBUG = extents<_IndexType, (static_cast<void>(_Is), dynamic_extent)...>;
+  using type _CCCL_NODEBUG = extents<_IndexType>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 1>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 2>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 3>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 4>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
+};
+template <class _IndexType>
+struct __make_dextents<_IndexType, 5>
+{
+  using type _CCCL_NODEBUG =
+    extents<_IndexType, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent, dynamic_extent>;
 };
 
+// Generic path.
 template <class _IndexType, size_t _Rank>
-struct __make_dextents<_IndexType, integral_constant<size_t, _Rank>>
+struct __make_dextents<_IndexType, _Rank>
 {
-  using type _CCCL_NODEBUG = __make_dextents_t<_IndexType, make_index_sequence<_Rank>>;
+  using type _CCCL_NODEBUG = typename __make_dextents<_IndexType, _Rank, make_index_sequence<_Rank>>::type;
+};
+
+template <class _IndexType, size_t _Rank, size_t... _Is>
+struct __make_dextents<_IndexType, _Rank, index_sequence<_Is...>>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, (static_cast<void>(_Is), dynamic_extent)...>;
 };
 
 namespace __mdspan_detail
@@ -177,7 +211,13 @@ private:
   static constexpr size_t __size_dynamic_ = __count_dynamic_v<_TStatic, _DynTag, _Values...>;
   using _DynamicValues _CCCL_NODEBUG      = __possibly_empty_array<_TDynamic, __size_dynamic_>;
 
-  // static mapping of indices to the position in the dynamic values array
+  [[nodiscard]] _CCCL_API static constexpr auto __make_dynamic_indices() noexcept
+  {
+    size_t __dynamic = 0;
+    return __possibly_empty_array<size_t, __size_>{((_Values == _DynTag) ? __dynamic++ : __dynamic)...};
+  }
+
+  // Map an axis to its position in the dynamic values array.
   [[nodiscard]] _CCCL_API static constexpr size_t __dynamic_index([[maybe_unused]] size_t __i) noexcept
   {
     if constexpr (__size_dynamic_ == 1)
@@ -186,9 +226,27 @@ private:
     }
     else
     {
-      size_t __dynamic = 0;
-      const __possibly_empty_array<size_t, __size_> __map{((_Values == _DynTag) ? __dynamic++ : __dynamic)...};
-      return __map[__i];
+      // If the last axis maps to itself, every preceding axis is dynamic and the map is the identity.
+      // Checking its last entry lets nvcc eliminate the local array even when __i is a runtime index.
+      _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+      {
+        NV_IF_TARGET(NV_IS_DEVICE, ({
+                       // Can't be constexpr, nvcc can duplicate callers with constant axes if it folds this table in
+                       // the front end.
+                       const auto __map = __make_dynamic_indices();
+                       return __map[__size_ - 1] == __size_ - 1 ? __i : __map[__i];
+                     }))
+      }
+
+      constexpr auto __map = __make_dynamic_indices();
+      if constexpr (__map[__size_ - 1] == __size_ - 1)
+      {
+        return __i;
+      }
+      else
+      {
+        return __map[__i];
+      }
     }
   }
 
@@ -210,7 +268,7 @@ public:
     {
       for (size_t __i = 0; __i != _Size; __i++)
       {
-        (*static_cast<_DynamicValues*>(this))[__i] = static_cast<_TDynamic>(__vals[__i]);
+        static_cast<_DynamicValues&>(*this)[__i] = static_cast<_TDynamic>(__vals[__i]);
       }
     }
     else
@@ -220,7 +278,7 @@ public:
         _TStatic __static_val = __static_value(__i);
         if (__static_val == _DynTag)
         {
-          (*static_cast<_DynamicValues*>(this))[__dynamic++] = static_cast<_TDynamic>(__vals[__i]);
+          static_cast<_DynamicValues&>(*this)[__dynamic++] = static_cast<_TDynamic>(__vals[__i]);
         }
         else
         {
@@ -250,7 +308,7 @@ public:
       _TStatic __static_val = __static_value(__i);
       if (__static_val == _DynTag)
       {
-        (*static_cast<_DynamicValues*>(this))[__dynamic++] = __values[__i];
+        static_cast<_DynamicValues&>(*this)[__dynamic++] = __values[__i];
       }
       else
       {
@@ -262,19 +320,30 @@ public:
   // access functions
   [[nodiscard]] _CCCL_API static constexpr _TStatic __static_value([[maybe_unused]] size_t __i) noexcept
   {
-    if constexpr (__size_ != 0)
+    if constexpr (__size_ == 0)
     {
-      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
-    }
-
-    if constexpr (__size_dynamic_ == __size_ && __size_ != 0)
-    {
-      return _DynTag;
+      _CCCL_ASSERT(false, "extents access: rank is zero");
+      return _TStatic{};
     }
     else
     {
-      constexpr __possibly_empty_array<_TStatic, __size_> __values{_Values...};
-      return __values[__i];
+      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+      if constexpr (__size_dynamic_ == __size_)
+      {
+        return _DynTag;
+      }
+      else
+      {
+        constexpr __possibly_empty_array<_TStatic, __size_> __values{_Values...};
+        if constexpr (__size_ == 2)
+        {
+          return __i == 0 ? __values[0] : __values[1];
+        }
+        else
+        {
+          return __values[__i];
+        }
+      }
     }
   }
 
@@ -284,16 +353,11 @@ public:
     {
       return static_cast<_TDynamic>(__static_value(__i));
     }
-    else if constexpr (__size_dynamic_ == __size_)
-    {
-      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
-      return (*static_cast<const _DynamicValues*>(this))[__i];
-    }
     else
     {
       const _TStatic __static_val = __static_value(__i);
       return __static_val == _DynTag
-             ? (*static_cast<const _DynamicValues*>(this))[__dynamic_index(__i)]
+             ? static_cast<const _DynamicValues&>(*this)[__dynamic_index(__i)]
              : static_cast<_TDynamic>(__static_val);
     }
   }
