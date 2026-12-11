@@ -17,6 +17,7 @@
 #include <cuda/std/__format_>
 #include <cuda/std/__string_>
 #include <cuda/std/cstddef>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

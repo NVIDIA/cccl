@@ -15,9 +15,9 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
-#include "types.h"
 
 TEST_HOST_DEVICE_FUNC constexpr bool test()
 {

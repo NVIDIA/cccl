@@ -18,6 +18,9 @@
 #ifdef _LIBCUDACXX_HAS_STRING
 #  include <cuda/std/string>
 #endif
+
+#include <cuda/std/__iterator/wrap_iter.h>
+#include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 

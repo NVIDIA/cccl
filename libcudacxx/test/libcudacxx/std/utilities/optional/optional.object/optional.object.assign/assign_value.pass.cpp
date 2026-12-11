@@ -15,6 +15,8 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "archetypes.h"
 #include "MoveOnly.h"
 #include "test_macros.h"

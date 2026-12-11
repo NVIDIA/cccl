@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Allow nested NVTX ranges for this algorithm
-// #include "insert_nested_NVTX_range_guard.h"
+#include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/detail/mdspan_utils.cuh>
 

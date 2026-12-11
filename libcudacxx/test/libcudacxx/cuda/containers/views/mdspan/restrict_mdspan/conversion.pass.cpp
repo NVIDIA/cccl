@@ -38,8 +38,10 @@
 //   || !is_convertible_v<const OtherAccessor&, accessor_type>
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "../CustomTestAccessors.h"

@@ -13,6 +13,7 @@
 //     noexcept(noexcept(ranges::iter_move(i.current)))
 //     requires input_iterator<I>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

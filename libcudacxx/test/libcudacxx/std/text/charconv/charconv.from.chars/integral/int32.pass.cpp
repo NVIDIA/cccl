@@ -14,6 +14,7 @@
 // CONSTEXPR_STEPS: 15000000
 
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/charconv>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>

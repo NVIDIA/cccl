@@ -187,9 +187,9 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   const _Tp __integral_part = ::cuda::std::trunc(__x);
   *__y                      = __integral_part;
-  return __heq(__integral_part, __x)
+  return __heq(__integral_part, __x) // NOLINT(cccl-avoid-adl)
          ? ::cuda::std::copysign(::cuda::std::__nvfp16_from_float<_Tp>(0.0f), __x)
-         : __hsub(__x, __integral_part);
+         : __hsub(__x, __integral_part); // NOLINT(cccl-avoid-adl)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 

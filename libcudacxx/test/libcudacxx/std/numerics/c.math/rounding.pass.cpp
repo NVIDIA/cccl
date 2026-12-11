@@ -18,12 +18,13 @@
 #include <cuda/std/type_traits>
 
 #include "comparison.h"
-#include "fp_compare.h"
 #include "test_macros.h"
 
 #if _CCCL_HOSTED()
 #  include <fenv.h>
 #endif // _CCCL_HOSTED()
+
+#include <nv/target>
 
 TEST_DIAG_SUPPRESS_MSVC(4244) // conversion from 'double' to 'float', possible loss of data
 TEST_DIAG_SUPPRESS_MSVC(4305) // 'argument': truncation from 'T' to 'float'

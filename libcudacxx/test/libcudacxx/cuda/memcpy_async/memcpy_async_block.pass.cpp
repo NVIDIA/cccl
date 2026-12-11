@@ -22,6 +22,10 @@
 // XFAIL: clang-19 && !nvcc
 
 #include <cuda/barrier>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"

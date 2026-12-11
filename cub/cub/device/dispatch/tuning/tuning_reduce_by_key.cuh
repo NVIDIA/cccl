@@ -1120,6 +1120,17 @@ private:
       {
         return __make_thrust_policy(9, BLOCK_LOAD_DIRECT, LOAD_LDG);
       }
+      // The SM100 tuning below always sleeps for the L2 write latency, which regresses small inputs (see #3942).
+      // no_delay only sleeps for grids of 500 or more blocks.
+      if (key_size == 4 && accum_size == 4)
+      {
+        return {224,
+                14,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_SCAN_WARP_SCANS,
+                {LookbackDelayAlgorithm::no_delay, 0, 1005}};
+      }
       // otherwise, fall through to the SM100 tunings
     }
 

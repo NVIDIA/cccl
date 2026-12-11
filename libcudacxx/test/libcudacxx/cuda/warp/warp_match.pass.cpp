@@ -18,6 +18,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/warp>
 
+#include <nv/target>
+
 #include "clear_padding_test_helpers.h"
 #include "test_macros.h"
 

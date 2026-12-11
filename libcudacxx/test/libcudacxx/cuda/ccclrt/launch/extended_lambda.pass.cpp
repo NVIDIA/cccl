@@ -15,8 +15,12 @@
 // error: indirect call is unsupported in tile code
 
 #include <cuda/devices>
+#include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/cassert>
 #include <cuda/stream>
+
+#include <nv/target>
 
 #include "../common/utility.cuh"
 #include "test_macros.h"

@@ -46,6 +46,10 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <nv/target>
+
+#include <cmath>
+
 #include "test_macros.h"
 
 using base_t     = cuda::fp32mp2;

@@ -28,7 +28,6 @@
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr int size = 1000;
 
