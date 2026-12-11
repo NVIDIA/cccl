@@ -677,6 +677,21 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
   {}
 };
 
+// the type of the elements an output iterator writes to memory: the value type of the pointer the iterator adapts if it
+// can be unwrapped (e.g. a transform_output_iterator), otherwise the iterator's value type
+// The parentheses around the default argument are necessary, see aligned_unwrapped_ptr.
+template <typename It, bool = (::cuda::__iter_can_unwrap<It>)>
+struct output_memory_value
+{
+  using type = it_value_t<It>;
+};
+
+template <typename It>
+struct output_memory_value<It, true>
+{
+  using type = ::cuda::__unwrapped_iter_value_t<It>;
+};
+
 // TODO(bgruber): In C++20, we should just pass TransformPolicy by value.
 // note: there is no PDL in this kernel since PDL is not supported below Hopper and this kernel is intended for Ampere
 template <int ThreadsPerBlock,
@@ -1266,8 +1281,10 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   out += offset;
 
   // determine if we can vectorize storing
-  using output_t         = it_value_t<RandomAccessIteratorOut>;
-  constexpr int out_size = int{size_of<output_t>};
+  // an output iterator that adapts a pointer (e.g. a transform_output_iterator) is stored through that pointer
+  constexpr bool out_unwrappable = ::cuda::__iter_can_unwrap<RandomAccessIteratorOut>;
+  using output_t                 = typename output_memory_value<RandomAccessIteratorOut>::type;
+  constexpr int out_size         = int{size_of<output_t>};
   static_assert(
     StoreVecSize == 0
       || (::cuda::is_power_of_two(StoreVecSize) && (StoreVecSize == 1 || StoreVecSize * out_size <= 16)),
@@ -1281,15 +1298,18 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   // 4. size is power-of-2 and <= 16 bytes
   constexpr bool vectorize_eligible =
     store_vec_size > 1 && ::cuda::std::is_same_v<Predicate, ::cuda::always_true>
-    && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<RandomAccessIteratorOut>
+    && (THRUST_NS_QUALIFIER::is_contiguous_iterator_v<RandomAccessIteratorOut> || out_unwrappable)
     && ::cuda::is_trivially_copyable_v<output_t> && ::cuda::is_power_of_two(out_size)
     && (... && ::cuda::is_power_of_two(int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)}));
+
+  // the memory the output is written to
+  [[maybe_unused]] auto out_ptr = ::cuda::__unwrap_iterator_adaptor(out);
 
   [[maybe_unused]] bool can_vectorize = false;
   if constexpr (vectorize_eligible)
   {
     can_vectorize =
-      ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out)
+      ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out_ptr)
       && (...
           && (aligned_ptrs.__head_padding_
                 % (int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)} * store_vec_size)
@@ -1323,7 +1343,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       // store_vec_size: element count for vectorized store. default = 16 / sizeof(output). must be pow2
       // Shrinking store_vec_size narrows the store but also reduces register pressure
       using store_t      = decltype(_CUB::detail::transform::load_store_type<store_vec_size * out_size>());
-      auto* out_vec      = reinterpret_cast<store_t*>(out);
+      auto* out_vec      = reinterpret_cast<store_t*>(out_ptr);
       const int num_vecs = valid_items / store_vec_size;
       for (auto v = static_cast<int>(threadIdx.x); v < num_vecs; v += ThreadsPerBlock)
       {
@@ -1337,10 +1357,13 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
         using res_array_t = output_t[store_vec_size];
         ::cuda::__uninitialized<res_array_t, sizeof(output_t) * store_vec_size> res;
+        // the iterator to write the results through, e.g. a transform_output_iterator rebuilt over the registers
+        auto out_view = out;
+        ::cuda::__rebind_iterator_adaptor(out_view, res.data());
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)
         {
-          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
+          out_view[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
         }
         out_vec[v] = *reinterpret_cast<const store_t*>(res.data());
       }

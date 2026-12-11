@@ -430,7 +430,7 @@ struct policy_selector
         // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
         auto async           = TransformAsyncCopyPolicy{128};
         async.unroll_factor  = 4;
-        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.unwrapped_value_type_size());
         return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
       }
     }
@@ -505,7 +505,7 @@ struct policy_selector
       // GCC 7 cannot constant-evaluate the policy when this conditional is inlined into the braced initializer
       const int default_async_block_size = (cc < ::cuda::compute_capability{10, 0}) ? 256 : 128;
       auto async                         = TransformAsyncCopyPolicy{default_async_block_size};
-      async.store_vec_size               = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+      async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.unwrapped_value_type_size());
 
       // try to pick a bulk copy tuning, and override the async copy policy
       const auto tuned_bulk_copy = find_bulk_copy_tuning(cc);
