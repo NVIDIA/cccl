@@ -9,7 +9,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from breathe.directives.item import _DoxygenBaseItemDirective
-from breathe.renderer.filter import AttributeAccessor, Node
+from breathe.renderer.filter import extend_member_with_compound
+from docutils.parsers.rst.directives import unchanged_required
 from sphinx.application import Sphinx
 from sphinx.util import logging
 
@@ -21,9 +22,17 @@ class DoxygenFunctionById(_DoxygenBaseItemDirective):
 
     kind = "function"
 
-    def create_finder_filter(self, namespace, name):
-        node = Node()
-        return (node.node_type == "member") & (AttributeAccessor(node, "refid") == name)
+    option_spec = {**_DoxygenBaseItemDirective.option_spec, "refid": unchanged_required}
+
+    def finder_filter(self, namespace, name, project_info, index, matches):
+        for member, compound in index.members[name]:
+            if compound.name == namespace and member.refid == self.options["refid"]:
+                matches.append(
+                    extend_member_with_compound(
+                        self.dox_parser, project_info, member, compound, index.root
+                    )
+                )
+                return
 
 
 # Symbols whose Doxygen XML produces C++ declarations that breathe/Sphinx
@@ -789,7 +798,8 @@ def generate_member_api_page(
         for member_id in overload_refids:
             content.extend(
                 [
-                    f".. cccl-doxygenfunction:: {member_id}",
+                    f".. cccl-doxygenfunction:: {qualified_name}",
+                    f"   :refid: {member_id}",
                     f"   :project: {project_name}",
                     "",
                 ]
@@ -1468,7 +1478,7 @@ def generate_api_docs(app, config):
             if name in items["deduction_guides"]:
                 content += "\nDeduction guides\n----------------\n\n"
                 for guide_id in items["deduction_guides"][name]:
-                    content += f".. cccl-doxygenfunction:: {guide_id}\n   :project: {project_name}\n\n"
+                    content += f".. cccl-doxygenfunction:: {name}\n   :refid: {guide_id}\n   :project: {project_name}\n\n"
             output_file = api_dir / f"{refid}.rst"
 
             # Write the individual class page
