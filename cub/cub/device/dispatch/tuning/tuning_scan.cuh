@@ -151,6 +151,38 @@ struct ScanLookbackPolicy
 #endif // _CCCL_HOSTED()
 };
 
+//! How shared memory loads and stores to and from registers are performed.
+enum class __smem_access
+{
+  items, //!< Each thread accesses its items one by one
+  //! Each thread accesses 4 byte words. If the items of all threads start at 4 byte boundaries, the words are accessed
+  //! directly. Otherwise, loads behave like for \c words_and_shift and stores like for \c items. Only items of 1 and 2
+  //! bytes support this, others use \c items.
+  words_if_aligned,
+  //! Each thread loads aligned 4 byte words and shifts its items into place, wherever they start. Stores behave like
+  //! for \c words_if_aligned. Only items of 1 and 2 bytes support this, others use \c items.
+  words_and_shift,
+};
+
+#if _CCCL_HOSTED()
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, __smem_access access)
+{
+  switch (access)
+  {
+    case __smem_access::items:
+      return os << "__smem_access::items";
+    case __smem_access::words_if_aligned:
+      return os << "__smem_access::words_if_aligned";
+    case __smem_access::words_and_shift:
+      return os << "__smem_access::words_and_shift";
+    default:
+      return os << "<unknown __smem_access: " << static_cast<int>(access) << ">";
+  }
+}
+#endif // _CCCL_HOSTED()
+
 //! The tuning policy for the lookahead scan algorithm in @ref DeviceScan.
 // block_idx_stages is [[deprecated]] below, which also makes the compiler-generated copy/move constructors of this
 // struct (used wherever a ScanLookaheadPolicy is copied or returned by value) trigger -Wdeprecated-declarations, so
@@ -175,6 +207,10 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
+  // Experimental, not part of the public API yet
+  __smem_access __smem_load  = __smem_access::items; // Internal for now: How input is loaded from shared memory
+  __smem_access __smem_store = __smem_access::items; // Internal for now: How output is stored to shared memory
+
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
     return items_per_thread * reduce_and_scan_warps * cub::detail::warp_threads;
@@ -185,7 +221,8 @@ struct ScanLookaheadPolicy
   {
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
-        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages;
+        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
+        && lhs.__smem_load == rhs.__smem_load && lhs.__smem_store == rhs.__smem_store;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -202,7 +239,8 @@ struct ScanLookaheadPolicy
     return os
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
-        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages << " }";
+        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
+        << ", .__smem_load = " << p.__smem_load << ", .__smem_store = " << p.__smem_store << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -1641,6 +1679,22 @@ struct policy_selector
         // once nvhpc can properly inline a function again.
         lookahead_policy_opt->reduce_and_scan_warps = 2;
 #endif // _CCCL_COMPILER(NVHPC)
+
+        // 2 byte items unpack from and pack into words at no extra cost. 1 byte items only unpack for free if the
+        // operator does not need them sign or zero extended, and packing them costs more than storing them one by one.
+        // Without a branch on the alignment, the 1 byte kernels keep all their items in registers.
+        if (input_value_size == 2)
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words_if_aligned;
+        }
+        else if (input_value_size == 1 && operation_t == op_kind_t::plus)
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words_and_shift;
+        }
+        if (output_value_size == 2)
+        {
+          lookahead_policy_opt->__smem_store = __smem_access::words_if_aligned;
+        }
 
         return {ScanAlgorithm::lookahead, get_lookback_scan_policy(cc).lookback, *lookahead_policy_opt};
       }

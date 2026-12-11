@@ -1189,7 +1189,8 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
              ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }");
   REQUIRE(to_string(p1_la)
           == "ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
-             ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1 }");
+             ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1, .__smem_load = "
+             "__smem_access::items, .__smem_store = __smem_access::items }");
   REQUIRE(
     to_string(p1)
     == "ScanPolicy { .algorithm = ScanAlgorithm::lookback"
@@ -1199,6 +1200,7 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
        ", .lookback_delay = LookbackDelayPolicy { .kind = LookbackDelayAlgorithm::fixed_delay"
        ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }"
        ", .lookahead = ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
-       ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1 } }");
+       ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1"
+       ", .__smem_load = __smem_access::items, .__smem_store = __smem_access::items } }");
 }
 #endif // _CCCL_COMPILER(GCC, >=, 8)

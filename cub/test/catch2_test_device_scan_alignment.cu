@@ -64,6 +64,11 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
 
   REQUIRE_THAT_QUIET(out_result_vec, Equals(expected_result));
 
+  // the elements before and after the output must not be overwritten
+  if (offset > 0)
+  {
+    REQUIRE(out_result[offset - 1] == out_sentinel_value);
+  }
   const output_t out_sentinel = out_result[offset + num_items]; // NOLINT(bugprone-misplaced-widening-cast)
   REQUIRE(out_sentinel == out_sentinel_value);
 }
