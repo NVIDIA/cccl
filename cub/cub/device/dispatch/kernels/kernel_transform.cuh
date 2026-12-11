@@ -844,6 +844,7 @@ struct ublkcp_load_in_vec_op
     // natural alignment on bigger types (e.g. 32 bytes). If input is narrower, we will waste a few (0-16)
     // registers
     constexpr ::cuda::std::size_t in_vec_align = (::cuda::std::max) (alignof(T), alignof(int4));
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     ::cuda::__uninitialized<T[StoreVecSize], in_vec_align> in_vec;
     constexpr int in_vec_bytes = int{sizeof(T)} * StoreVecSize;
     // since store_vec_size is pow2, sizeof(T) is pow2, in_vec_bytes must be pow2
@@ -1220,6 +1221,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         // must fully unroll to make sure register index is static
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
         using res_array_t = output_t[store_vec_size];
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
         ::cuda::__uninitialized<res_array_t, sizeof(output_t) * store_vec_size> res;
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)
