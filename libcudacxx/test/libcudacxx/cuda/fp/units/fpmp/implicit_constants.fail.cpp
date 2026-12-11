@@ -13,16 +13,17 @@
 
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_FPMP_IMPLICIT_CONSTANTS=1
 
-// UNSUPPORTED: c++17
-// C++17 has no consteval: a run-time double is reported only by GCC and Clang in
-// optimized host code, which a test that must fail to compile cannot rely on.
+// UNSUPPORTED: c++17, libcpp-no-consteval
+// Without consteval a run-time double is reported only by GCC and Clang in optimized
+// host code, which a test that must fail to compile cannot rely on.
 
 #include <cuda/fpmp>
 
 #include "test_macros.h"
 
 #if !defined(__cpp_consteval)
-// A C++20 compiler without consteval behaves as in C++17, so there is nothing to check.
+// The test suite cannot read the feature macros of MSVC, so libcpp-no-consteval is never
+// set for it. An MSVC without consteval has nothing to check.
 #  error "no consteval: a run-time double cannot be rejected by the language"
 #endif // !__cpp_consteval
 
