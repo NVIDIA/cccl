@@ -125,12 +125,14 @@ struct __atomic_pointer
 };
 
 template <typename _Tp, thread_scope _Sco = thread_scope_system>
-using __atomic_impl _CCCL_NODEBUG = _If<
-  is_pointer_v<_Tp>,
-  __atomic_pointer<_Tp, __scope_to_tag<_Sco>>,
-  _If<__atomic_is_floating_point_v<_Tp>,
-      __atomic_arithmetic<_Tp, __scope_to_tag<_Sco>>,
-      _If<is_integral_v<_Tp>, __atomic_bitwise<_Tp, __scope_to_tag<_Sco>>, __atomic_common<_Tp, __scope_to_tag<_Sco>>>>>;
+using __atomic_impl _CCCL_NODEBUG =
+  conditional_t<is_pointer_v<_Tp>,
+                __atomic_pointer<_Tp, __scope_to_tag<_Sco>>,
+                conditional_t<__atomic_is_floating_point_v<_Tp>,
+                              __atomic_arithmetic<_Tp, __scope_to_tag<_Sco>>,
+                              conditional_t<is_integral_v<_Tp>,
+                                            __atomic_bitwise<_Tp, __scope_to_tag<_Sco>>,
+                                            __atomic_common<_Tp, __scope_to_tag<_Sco>>>>>;
 
 #undef _LIBCUDACXX_ATOMIC_MUTATING_CONSTRAINT
 

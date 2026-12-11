@@ -10,10 +10,15 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/atomic>
 #include <cuda/barrier>
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "large_type.h"
+#include "test_macros.h"
 
 template <class T,
           template <typename, typename> class SourceSelector,

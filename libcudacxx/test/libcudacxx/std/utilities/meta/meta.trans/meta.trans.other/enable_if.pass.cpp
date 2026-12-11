@@ -12,8 +12,6 @@
 
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::is_same_v<void, cuda::std::enable_if<true>::type>);

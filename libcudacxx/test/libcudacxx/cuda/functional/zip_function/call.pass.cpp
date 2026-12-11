@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/functional>
+#include <cuda/std/cassert>
 #include <cuda/std/tuple>
 #include <cuda/std/utility>
 

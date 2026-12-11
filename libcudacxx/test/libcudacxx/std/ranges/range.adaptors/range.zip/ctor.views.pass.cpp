@@ -9,6 +9,7 @@
 
 // constexpr explicit zip_view(Views...)
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
 

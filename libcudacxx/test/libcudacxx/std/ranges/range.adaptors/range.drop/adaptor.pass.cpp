@@ -16,6 +16,7 @@
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
 #include <cuda/std/string_view>

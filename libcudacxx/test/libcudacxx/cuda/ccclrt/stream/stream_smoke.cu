@@ -8,15 +8,21 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/atomic>
 #include <cuda/devices>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <functional>
+#include <iterator>
 
+#include <cuda.h>
 #include <testing.cuh>
+#include <utility.cuh>
 
+#include "test_macros.h"
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 

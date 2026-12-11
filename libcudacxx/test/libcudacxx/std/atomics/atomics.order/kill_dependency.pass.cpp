@@ -19,8 +19,6 @@
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   assert(cuda::std::kill_dependency(5) == 5);

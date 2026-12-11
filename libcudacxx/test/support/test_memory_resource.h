@@ -12,11 +12,9 @@
 #include <cuda/std/cassert>
 
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
-#include <type_traits>
 
 #include "controlled_allocators.h"
 #include "test_macros.h"
