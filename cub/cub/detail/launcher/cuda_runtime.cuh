@@ -69,12 +69,13 @@ struct TripleChevronFactory
     dim3 block,
     ::cuda::std::size_t shared_mem,
     ::cudaStream_t stream,
-    bool dependent_launch = false,
-    dim3 cluster_dim      = dim3{0, 0, 0}) const
+    bool dependent_launch      = false,
+    dim3 cluster_dim           = dim3{0, 0, 0},
+    int shared_memory_carveout = -1) const
   {
     __assert_pdl_allowed(dependent_launch);
     return THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
-      grid, block, shared_mem, stream, dependent_launch, cluster_dim);
+      grid, block, shared_mem, stream, dependent_launch, cluster_dim, shared_memory_carveout);
   }
 
   template <class T = void>

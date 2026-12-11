@@ -29,6 +29,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/require.h>
+#include <cuda/__execution/shared_memory_carveout.h>
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -130,6 +131,21 @@ private:
     return "cub::DeviceMergeSort";
   }
 
+  struct carveout_launcher_factory : detail::TripleChevronFactory
+  {
+    int carveout;
+
+    CUB_RUNTIME_FUNCTION explicit carveout_launcher_factory(int value)
+        : carveout(value)
+    {}
+
+    CUB_RUNTIME_FUNCTION auto
+    operator()(dim3 grid, dim3 block, size_t shared_mem, cudaStream_t stream, bool dependent_launch = false) const
+    {
+      return detail::TripleChevronFactory{}(grid, block, shared_mem, stream, dependent_launch, dim3{0, 0, 0}, carveout);
+    }
+  };
+
   // TODO(bgruber): I would ideally like to have the logic of extracting the policy selector from the tuning environment
   // inside the dispatch function, but this will not work with CCCL.C, which needs to pass a stateful policy selector.
   // Refactor this once we have a host code JIT compiler.
@@ -139,7 +155,8 @@ private:
             typename ValueIteratorT,
             typename NumItemsT,
             typename CompareOpT,
-            typename TuningEnvT>
+            typename TuningEnvT,
+            typename EnvT>
   CUB_RUNTIME_FUNCTION static auto select_tuning_and_dispatch(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -150,22 +167,55 @@ private:
     NumItemsT num_items,
     CompareOpT compare_op,
     cudaStream_t stream,
-    TuningEnvT)
+    TuningEnvT,
+    const EnvT& env)
   {
     using default_policy_selector_t = detail::merge_sort::policy_selector_from_types<KeyIteratorT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, MergeSortPolicy, default_policy_selector_t>;
-    return _CUB::detail::merge_sort::dispatch(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_input_keys,
-      d_input_values,
-      d_output_keys,
-      d_output_values,
-      num_items,
-      compare_op,
-      stream,
-      policy_selector_t{});
+    using query_t = ::cuda::execution::__get_shared_memory_carveout_t;
+
+    if constexpr (::cuda::std::execution::__queryable_with<EnvT, query_t>)
+    {
+      const int carveout = query_t{}(env);
+
+      using kernel_source_t = detail::merge_sort::DeviceMergeSortKernelSource<
+        policy_selector_t,
+        KeyInputIteratorT,
+        ValueInputIteratorT,
+        KeyIteratorT,
+        ValueIteratorT,
+        NumItemsT,
+        CompareOpT>;
+
+      return _CUB::detail::merge_sort::dispatch(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_input_keys,
+        d_input_values,
+        d_output_keys,
+        d_output_values,
+        num_items,
+        compare_op,
+        stream,
+        policy_selector_t{},
+        kernel_source_t{},
+        carveout_launcher_factory{carveout});
+    }
+    else
+    {
+      return _CUB::detail::merge_sort::dispatch(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_input_keys,
+        d_input_values,
+        d_output_keys,
+        d_output_values,
+        num_items,
+        compare_op,
+        stream,
+        policy_selector_t{});
+    }
   }
 
   // Internal version without NVTX range
@@ -193,7 +243,8 @@ private:
           static_cast<offset_t>(num_items),
           compare_op,
           stream,
-          tuning_env);
+          tuning_env,
+          env);
       });
   }
 
@@ -325,6 +376,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - SortPairs is not guaranteed to be stable.
   //!
@@ -392,7 +448,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -548,7 +605,8 @@ public:
           static_cast<offset_t>(num_items),
           compare_op,
           stream,
-          tuning_env);
+          tuning_env,
+          env);
       });
   }
 
@@ -562,6 +620,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - SortPairsCopy is not guaranteed to be stable.
   //! - Input arrays ``d_input_keys`` and ``d_input_values`` are not modified.
@@ -651,7 +714,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -680,7 +744,8 @@ private:
           static_cast<offset_t>(num_items),
           compare_op,
           stream,
-          tuning_env);
+          tuning_env,
+          env);
       });
   }
 
@@ -798,6 +863,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - SortKeys is not guaranteed to be stable.
   //!
@@ -855,7 +925,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -885,7 +956,8 @@ private:
           static_cast<offset_t>(num_items),
           compare_op,
           stream,
-          tuning_env);
+          tuning_env,
+          env);
       });
   }
 
@@ -1023,6 +1095,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - SortKeysCopy is not guaranteed to be stable.
   //! - Input array ``d_input_keys`` is not modified.
@@ -1096,7 +1173,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -1229,6 +1307,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - StableSortPairs preserves the relative ordering of equivalent elements.
   //!
@@ -1296,7 +1379,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -1416,6 +1500,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - StableSortKeys preserves the relative ordering of equivalent elements.
   //!
@@ -1473,7 +1562,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 
@@ -1610,6 +1700,11 @@ public:
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! - StableSortKeysCopy preserves the relative ordering of equivalent elements.
   //! - Input array ``d_input_keys`` is not modified.
@@ -1683,7 +1778,8 @@ public:
         static_cast<offset_t>(num_items),
         compare_op,
         stream,
-        tuning_env);
+        tuning_env,
+        env);
     });
   }
 };
