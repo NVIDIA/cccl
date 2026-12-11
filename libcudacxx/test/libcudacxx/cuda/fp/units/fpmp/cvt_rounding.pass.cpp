@@ -55,10 +55,25 @@ TEST_HOST_DEVICE_FUNC bool same_bits(double a, double b)
   return ::cuda::std::bit_cast<::cuda::std::uint64_t>(a) == ::cuda::std::bit_cast<::cuda::std::uint64_t>(b);
 }
 
+// The constructor from double is constexpr: it calls the conversion kernels at
+// run time and uses plain FP64 casts during constant evaluation. A compiler
+// without __builtin_is_constant_evaluated (GCC 7 and 8) cannot tell the two
+// apart and takes the casts at run time as well, at every level. The casts give
+// the value of the exact level's pair for a double that rounds to a finite
+// float, a +0 tail for a zero, and a tail that is not finite from the float
+// overflow threshold on, for the infinities and for NaN. Those corners are
+// checked only where the constructor reaches the kernels.
+#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+constexpr bool ctor_calls_kernels = true;
+#else // ^^^ _CCCL_BUILTIN_IS_CONSTANT_EVALUATED ^^^ / vvv !_CCCL_BUILTIN_IS_CONSTANT_EVALUATED vvv
+constexpr bool ctor_calls_kernels = false;
+#endif // ^^^ !_CCCL_BUILTIN_IS_CONSTANT_EVALUATED ^^^
+
 // The integer double -> fp32mp2 path of the exact level gives a zero tail the
 // sign of the head. The cast-based path (CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP=0)
-// leaves that sign to the FP64 subtraction, so it is not checked there.
-constexpr bool integer_from_double = CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP == 1;
+// and the constructor's casts leave that sign to the FP64 subtraction, so it
+// is not checked there.
+constexpr bool integer_from_double = CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP == 1 && ctor_calls_kernels;
 
 // --use_fast_math flushes float denormals to zero in device code (FTZ), in the
 // conversions and in the casts they are checked against, so the denormal
@@ -206,17 +221,13 @@ template <typename MP2, bool Exact>
 TEST_HOST_DEVICE_FUNC void test_from_double_corners()
 {
   constexpr float flt_max  = (::cuda::std::numeric_limits<float>::max)();
-  constexpr float inf      = ::cuda::std::numeric_limits<float>::infinity();
-  const double way_above   = 3.5e38; // beyond 2^128
   const double dbl_flt_max = static_cast<double>(flt_max);
 
-  // From 8 doubles below the threshold up to 2^128: finite right below the
-  // threshold and {+-inf, +-0} from it on in the exact level (the fast levels
-  // have a tail that is not finite there).
+  // The 8 doubles right below the threshold: a finite pair in the exact level
+  // (the fast levels have a tail that is not finite there).
   if constexpr (Exact)
   {
     const double just_below = 3.40282356779733624e+38; // the double right below the threshold
-    const double threshold  = 0x1.ffffffp+127; // 2^128 - 2^103: rounds to even, i.e. to 2^128
 
     const MP2 a(just_below);
     assert(a.hi() == flt_max);
@@ -226,35 +237,50 @@ TEST_HOST_DEVICE_FUNC void test_from_double_corners()
     const MP2 b(-just_below);
     assert(b.hi() == -flt_max);
     assert(b.lo() == -0x1p103f);
-
-    const MP2 c(threshold);
-    assert(c.hi() == inf && c.lo() == 0.0f);
-
-    const MP2 c2(-0x1.fffffff8p+127); // between the threshold and 2^128
-    assert(c2.hi() == -inf && c2.lo() == 0.0f);
-    if constexpr (integer_from_double)
-    {
-      assert(::cuda::std::signbit(c2.lo()));
-    }
   }
 
-  const MP2 d(way_above);
-  assert(d.hi() == inf && d.lo() == 0.0f);
+  // The results that are not finite: {+-inf, +-0} from the threshold on in the
+  // exact level (the fast levels have a tail that is not finite up to 2^128),
+  // and in every level {+-inf, 0} from 2^128 on and for the infinities and
+  // {NaN, 0} for NaN. They come from the kernels, see ctor_calls_kernels.
+  if constexpr (ctor_calls_kernels)
+  {
+    constexpr float inf    = ::cuda::std::numeric_limits<float>::infinity();
+    const double way_above = 3.5e38; // beyond 2^128
 
-  const MP2 e(-way_above);
-  assert(e.hi() == -inf && e.lo() == 0.0f);
+    if constexpr (Exact)
+    {
+      const double threshold = 0x1.ffffffp+127; // 2^128 - 2^103: rounds to even, i.e. to 2^128
+
+      const MP2 c(threshold);
+      assert(c.hi() == inf && c.lo() == 0.0f);
+
+      const MP2 c2(-0x1.fffffff8p+127); // between the threshold and 2^128
+      assert(c2.hi() == -inf && c2.lo() == 0.0f);
+      if constexpr (integer_from_double)
+      {
+        assert(::cuda::std::signbit(c2.lo()));
+      }
+    }
+
+    const MP2 d(way_above);
+    assert(d.hi() == inf && d.lo() == 0.0f);
+
+    const MP2 e(-way_above);
+    assert(e.hi() == -inf && e.lo() == 0.0f);
+
+    const MP2 g(static_cast<double>(inf));
+    assert(g.hi() == inf && g.lo() == 0.0f);
+
+    const MP2 h(static_cast<double>(-inf));
+    assert(h.hi() == -inf && h.lo() == 0.0f);
+
+    const MP2 n(::cuda::std::numeric_limits<double>::quiet_NaN());
+    assert(n.hi() != n.hi() && n.lo() == 0.0f);
+  }
 
   const MP2 f(dbl_flt_max);
   assert(f.hi() == flt_max && f.lo() == 0.0f);
-
-  const MP2 g(static_cast<double>(inf));
-  assert(g.hi() == inf && g.lo() == 0.0f);
-
-  const MP2 h(static_cast<double>(-inf));
-  assert(h.hi() == -inf && h.lo() == 0.0f);
-
-  const MP2 n(::cuda::std::numeric_limits<double>::quiet_NaN());
-  assert(n.hi() != n.hi() && n.lo() == 0.0f);
 
   const MP2 z(-0.0);
   assert(z.hi() == 0.0f && ::cuda::std::signbit(z.hi()) && z.lo() == 0.0f);
@@ -376,16 +402,25 @@ TEST_HOST_DEVICE_FUNC void test_routes_through_high()
   const double dbl_inf    = static_cast<double>(inf);
   const double just_below = 3.40282356779733624e+38; // the double right below the threshold
 
+  // double -> pair through the level change
   const MP2 top{cuda::fp32mp2_high{just_below}};
   assert(top.hi() == flt_max && top.lo() == 0x1p103f);
+  if constexpr (ctor_calls_kernels) // the infinite pairs come from the kernels
+  {
+    const MP2 over{cuda::fp32mp2_high{0x1.ffffffp+127}}; // the threshold
+    assert(over.hi() == inf && over.lo() == 0.0f);
+
+    const MP2 from_minus_inf{cuda::fp32mp2_high{-dbl_inf}};
+    assert(from_minus_inf.hi() == -inf && from_minus_inf.lo() == 0.0f);
+  }
+
+  // pair -> double from the limbs
   assert(static_cast<double>(cuda::fp32mp2_high{top.hi(), top.lo()}) == static_cast<double>(flt_max) + 0x1p103);
 
-  const MP2 over{cuda::fp32mp2_high{0x1.ffffffp+127}}; // the threshold
-  assert(over.hi() == inf && over.lo() == 0.0f);
-  assert(static_cast<double>(cuda::fp32mp2_high{over.hi(), over.lo()}) == dbl_inf);
+  const MP2 plus_inf(inf, 0.0f);
+  assert(static_cast<double>(cuda::fp32mp2_high{plus_inf.hi(), plus_inf.lo()}) == dbl_inf);
 
-  const MP2 minus_inf{cuda::fp32mp2_high{-dbl_inf}};
-  assert(minus_inf.hi() == -inf && minus_inf.lo() == 0.0f);
+  const MP2 minus_inf(-inf, 0.0f);
   assert(static_cast<double>(cuda::fp32mp2_high{minus_inf.hi(), minus_inf.lo()}) == -dbl_inf);
 
   const MP2 below_one(1.0f, -0x1p-53f);

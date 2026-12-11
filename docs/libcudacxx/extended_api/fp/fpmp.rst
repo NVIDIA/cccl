@@ -311,6 +311,14 @@ with a ``float`` sum, and that turns an infinite head, or a pair right below the
 threshold such as ``{FLT_MAX, 2^103}``, into a pair that converts to NaN. The alternative is to
 define the two macros as 0, which selects the FP64 cast-based conversions everywhere.
 
+These corner results are those of the run-time conversions. In a constant expression the
+constructor from ``double`` uses the FP64 casts at every level: hi is the ``float`` nearest to the
+argument and lo the ``float`` nearest to what is left. For a ``double`` that rounds to a finite
+``float`` that is the value the exact level gives, with a ``+0`` tail where the tail is a zero.
+From the float overflow threshold on and for NaN the tail is not finite, and an infinity gives a
+NaN tail or is rejected as a constant expression. A host compiler that cannot detect constant
+evaluation (GCC before 9) uses the casts at run time as well.
+
 Taken together that is the C++23 rule for extended floating-point types (P1467R9) — implicit
 where the conversion is value-preserving, written out where it is not — arrived at here from the
 IEEE-754 ``float``-to-``double`` analogy rather than from the paper. ``fp32mp2`` stands to
