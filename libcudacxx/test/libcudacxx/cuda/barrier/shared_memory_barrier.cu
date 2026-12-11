@@ -8,11 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__driver/driver_api.h>
 #include <cuda/barrier>
 #include <cuda/devices>
 #include <cuda/hierarchy>
 #include <cuda/launch>
-#include <cuda/ptx>
+#include <cuda/ptx> // IWYU pragma: keep
 #include <cuda/std/chrono>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>

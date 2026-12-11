@@ -24,7 +24,7 @@
 
 #include "test_macros.h"
 #include "utility.cuh"
-#include <c2h/catch2_test_helper.h>
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 
 TEST_FUNC constexpr bool operator==(const dim3& lhs, const dim3& rhs) noexcept
 {

@@ -12,16 +12,15 @@
 // void shift_right(const Policy& policy, InputIterator first, InputIterator last, iter_difference_t<InputIterator> n);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_iterators.h"
 #include "test_pstl.h"

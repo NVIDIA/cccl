@@ -11,16 +11,15 @@
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
 
 #include <cuda/buffer>
-#include <cuda/memory_resource>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <testing.cuh>
 
 #include "helper.h"
-#include "types.h"
 
 C2H_CCCLRT_TEST("cuda::buffer iterators", "[container][buffer]", test_types)
 {

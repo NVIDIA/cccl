@@ -7,16 +7,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
-#include <cuda/atomic>
+#include <cuda/atomic> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/launch>
+#include <cuda/launch> // IWYU pragma: keep
 #include <cuda/memory>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cooperative_groups.h>
-#include <testing.cuh>
+#include <testing.cuh> // IWYU pragma: keep
 
-#include "test_macros.h"
+#include "test_macros.h" // IWYU pragma: keep
 
 #if !_CCCL_CUDA_COMPILER(CLANG)
 

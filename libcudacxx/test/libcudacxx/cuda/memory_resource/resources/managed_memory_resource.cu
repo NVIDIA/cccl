@@ -17,7 +17,6 @@
 #include <stdexcept>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "pool_availability.cuh"
 
