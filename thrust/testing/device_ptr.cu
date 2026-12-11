@@ -282,6 +282,10 @@ TEST_CASE("TestPointerTraitsPointerTo", "[device_ptr]")
   const thrust::device_ptr<int> p = cuda::std::pointer_traits<thrust::device_ptr<int>>::pointer_to(x);
   REQUIRE(p.get() == &x);
 
+  // a pointer to const accepts a mutable object, as `pointer_to(element_type&)` does
+  const thrust::device_ptr<const int> pc = cuda::std::pointer_traits<thrust::device_ptr<const int>>::pointer_to(x);
+  REQUIRE(pc.get() == &x);
+
   const thrust::device_ptr<void> pv = cuda::std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);
   REQUIRE(pv.get() == static_cast<void*>(&x));
 
@@ -305,6 +309,9 @@ TEST_CASE("TestHostPointerTraits", "[device_ptr]")
   const thrust::device_ptr<int> p = host_traits::pointer_to(x);
   REQUIRE(p.get() == &x);
   REQUIRE(host_traits::to_address(p) == &x);
+
+  const thrust::device_ptr<const int> pc = std::pointer_traits<thrust::device_ptr<const int>>::pointer_to(x);
+  REQUIRE(pc.get() == &x);
 
   // the primary template of std::pointer_traits has no pointer_to for void
   const thrust::device_ptr<void> pv = std::pointer_traits<thrust::device_ptr<void>>::pointer_to(x);

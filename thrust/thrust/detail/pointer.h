@@ -33,6 +33,7 @@
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
@@ -415,8 +416,9 @@ struct pointer_traits<Pointer, void_t<typename Pointer::raw_pointer>>
   // Backwards compatibility with thrust::detail::pointer_traits
   using raw_pointer = typename pointer::raw_pointer;
 
-  // Thrust historically provided a non-standard pointer_to for pointer<void>
-  template <class T, enable_if_t<(is_void_v<element_type> || is_same_v<T, element_type>), int> = 0>
+  // Thrust historically provided a non-standard pointer_to for pointer<void>. Any other element_type accepts what
+  // binds to element_type&, as the standard signature does
+  template <class T, enable_if_t<(is_void_v<element_type> || is_convertible_v<T*, element_type*>), int> = 0>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static pointer pointer_to(T& r) noexcept(noexcept(::cuda::std::addressof(r)))
   {
     return pointer(static_cast<element_type*>(::cuda::std::addressof(r)));
