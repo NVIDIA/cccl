@@ -939,13 +939,15 @@ public:
   // through a standard conversion (double -> float, long long -> double) and drop the low
   // limb of a source that needs both. The sources `fpmp2` takes by a fixed parameter type
   // have a constructor of the same shape below, so that a class type converting to one of
-  // them constructs the wrapper wherever it constructs `fpmp2`.
+  // them constructs the wrapper wherever it constructs `fpmp2`. The wrapped value is
+  // initialized with parentheses, as the constraints test it: braces would reject a source
+  // that reaches a constructor of `fpmp2` through a narrowing conversion.
 
   //! @brief Implicit conversion from a scalar that `fpmp2` converts from implicitly
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, base_type>)
   _CCCL_HOST_DEVICE_API constexpr fpmp2_stat(_Tp __v) noexcept
-      : __stat_v_{__v}
+      : __stat_v_(__v)
   {}
 
   //! @brief Explicit conversion from a scalar that `fpmp2` is constructible from only explicitly
@@ -953,7 +955,7 @@ public:
   _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND(!::cuda::std::is_convertible_v<_Tp, base_type>)
                    _CCCL_AND ::cuda::std::is_constructible_v<base_type, _Tp>)
   _CCCL_HOST_DEVICE_API constexpr explicit fpmp2_stat(_Tp __v) noexcept
-      : __stat_v_{__v}
+      : __stat_v_(__v)
   {}
 
   //! @brief Construct a double-float from a double, splitting it into the two limbs
