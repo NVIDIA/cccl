@@ -14,8 +14,6 @@
 
 #include <cuda/std/iterator>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   int array[] = {1, 2, 3};

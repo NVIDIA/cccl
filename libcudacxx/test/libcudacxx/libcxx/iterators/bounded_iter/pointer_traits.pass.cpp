@@ -13,7 +13,6 @@
 // cuda::std::pointer_traits specialization
 
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 

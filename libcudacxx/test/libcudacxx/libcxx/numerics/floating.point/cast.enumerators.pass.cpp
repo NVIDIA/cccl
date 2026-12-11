@@ -14,7 +14,6 @@
 #include <cuda/std/__floating_point/cast.h>
 
 #include "cuda_fp_types.h"
-#include "test_macros.h"
 
 #if _CCCL_HAS_NVFP8()
 static_assert(_CCCL_NV_NOSAT == __NV_NOSAT);

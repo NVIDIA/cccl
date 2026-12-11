@@ -21,6 +21,10 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
+#include <cstring>
+
 #include "test_macros.h"
 
 /*

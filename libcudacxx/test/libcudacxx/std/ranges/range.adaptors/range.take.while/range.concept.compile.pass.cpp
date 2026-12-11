@@ -17,6 +17,7 @@
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class It>
 using Range = cuda::std::ranges::subrange<It, sentinel_wrapper<It>>;

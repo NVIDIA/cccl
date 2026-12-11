@@ -11,8 +11,9 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 
-#include "test_macros.h"
+#include <nv/target>
 
 struct host_bijection
 {

@@ -15,6 +15,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/ranges>
+#include <cuda/std/utility>
 
 #include "test_iterators.h"
 #include "test_macros.h"

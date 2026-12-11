@@ -28,7 +28,8 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include <cmpxchg_loop.h>
 

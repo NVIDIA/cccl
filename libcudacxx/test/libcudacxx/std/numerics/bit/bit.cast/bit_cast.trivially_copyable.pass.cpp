@@ -20,6 +20,7 @@
 
 #include "bit_cast_test_helpers.h"
 #include "cuda_fp_types.h"
+#include "test_macros.h"
 
 struct TrivialPod
 {
