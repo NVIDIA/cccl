@@ -323,7 +323,7 @@ struct CommandLineArgs
           (unsigned long long) device_total_physmem / 1024 / 1024,
           device_giga_bandwidth,
           memoryClockRate,
-          (deviceProp.ECCEnabled) ? "on" : "off");
+          deviceProp.ECCEnabled ? "on" : "off");
         fflush(stdout);
       }
 

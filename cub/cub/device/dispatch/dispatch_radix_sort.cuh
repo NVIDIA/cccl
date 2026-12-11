@@ -943,7 +943,7 @@ private:
       spine_length * sizeof(OffsetT),
 
       // bytes needed for 3rd keys buffer
-      (is_overwrite_okay) ? 0 : num_items * kernel_source.KeySize(),
+      is_overwrite_okay ? 0 : num_items * kernel_source.KeySize(),
 
       // bytes needed for 3rd values buffer
       (is_overwrite_okay || KEYS_ONLY) ? 0 : num_items * kernel_source.ValueSize(),
@@ -975,13 +975,13 @@ private:
 
     DoubleBuffer<KeyT> d_keys_remaining_passes(
       (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : static_cast<KeyT*>(allocations[1]),
-      (is_overwrite_okay) ? d_keys.Current()
+      is_overwrite_okay   ? d_keys.Current()
       : is_num_passes_odd ? static_cast<KeyT*>(allocations[1])
                           : d_keys.Alternate());
 
     DoubleBuffer<ValueT> d_values_remaining_passes(
       (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : static_cast<ValueT*>(allocations[2]),
-      (is_overwrite_okay) ? d_values.Current()
+      is_overwrite_okay   ? d_values.Current()
       : is_num_passes_odd ? static_cast<ValueT*>(allocations[2])
                           : d_values.Alternate());
 
@@ -1638,7 +1638,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       spine_length * sizeof(OffsetT),
 
       // bytes needed for 3rd keys buffer
-      (can_overwrite_source_buffer) ? 0 : num_items * kernel_source.KeySize(),
+      can_overwrite_source_buffer ? 0 : num_items * kernel_source.KeySize(),
 
       // bytes needed for 3rd values buffer
       (can_overwrite_source_buffer || keys_only) ? 0 : num_items * kernel_source.ValueSize(),
@@ -1670,15 +1670,15 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
     DoubleBuffer<KeyT> d_keys_remaining_passes(
       (can_overwrite_source_buffer || is_num_passes_odd) ? d_keys.Alternate() : static_cast<KeyT*>(allocations[1]),
-      (can_overwrite_source_buffer) ? d_keys.Current()
-      : is_num_passes_odd           ? static_cast<KeyT*>(allocations[1])
-                                    : d_keys.Alternate());
+      can_overwrite_source_buffer ? d_keys.Current()
+      : is_num_passes_odd         ? static_cast<KeyT*>(allocations[1])
+                                  : d_keys.Alternate());
 
     DoubleBuffer<ValueT> d_values_remaining_passes(
       (can_overwrite_source_buffer || is_num_passes_odd) ? d_values.Alternate() : static_cast<ValueT*>(allocations[2]),
-      (can_overwrite_source_buffer) ? d_values.Current()
-      : is_num_passes_odd           ? static_cast<ValueT*>(allocations[2])
-                                    : d_values.Alternate());
+      can_overwrite_source_buffer ? d_values.Current()
+      : is_num_passes_odd         ? static_cast<ValueT*>(allocations[2])
+                                  : d_values.Alternate());
 
     // Run first pass, consuming from the input's current buffers
     int current_bit = begin_bit;

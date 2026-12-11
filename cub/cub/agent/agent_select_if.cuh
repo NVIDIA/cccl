@@ -816,7 +816,7 @@ struct AgentSelectIf
       const int local_selection_idx = selection_indices[ITEM] - num_selections_prefix;
       const int local_rejection_idx = item_idx - local_selection_idx;
       const int local_scatter_offset =
-        (selection_flags[ITEM]) ? tile_num_rejections + local_selection_idx : local_rejection_idx;
+        selection_flags[ITEM] ? tile_num_rejections + local_selection_idx : local_rejection_idx;
 
       temp_storage.raw_exchange.Alias()[local_scatter_offset] = items[ITEM];
     }
