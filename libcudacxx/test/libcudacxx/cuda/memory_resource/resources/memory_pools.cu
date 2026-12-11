@@ -56,8 +56,8 @@ template void pool_static_asserts<cuda::pinned_memory_pool>();
 template void pool_static_asserts<cuda::device_memory_pool>();
 
 #if _CCCL_CTK_AT_LEAST(13, 0)
-static_assert(cuda::std::is_default_constructible<cuda::managed_memory_pool>::value);
-static_assert(cuda::std::is_default_constructible<cuda::pinned_memory_pool>::value);
+static_assert(cuda::std::is_default_constructible_v<cuda::managed_memory_pool>);
+static_assert(cuda::std::is_default_constructible_v<cuda::pinned_memory_pool>);
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 static_assert(!cuda::std::is_default_constructible_v<cuda::device_memory_pool>);
 
