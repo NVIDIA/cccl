@@ -1,7 +1,6 @@
 name: Build and Test Windows ARM64 Python Wheels
 
 on:
-  pull_request:
   workflow_call:
     inputs:
       gpu-runner:
@@ -20,8 +19,6 @@ defaults:
 
 jobs:
   build-wheel:
-    # Upstream PRs run this workflow through the copy-pr-bot CI entry point.
-    if: github.event_name != 'pull_request' || github.event.repository.fork
     name: Build and smoke-test (Python ${{ matrix.python-version }})
     runs-on: windows-11-arm
     timeout-minutes: 90
