@@ -1,0 +1,216 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. BroadcastReduce rights reserved.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include <cub/warp/warp_reduce.cuh>
+#include <cub/warp/warp_reduce_broadcast.cuh>
+
+#include <thrust/memory.h>
+
+#include <cuda/functional>
+#include <cuda/std/array>
+#include <cuda/std/bit>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+
+#include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/custom_type.h>
+#include <c2h/operator.cuh>
+
+constexpr int block_threads = 64;
+
+template <typename T, int Width, typename Cases>
+__global__ void
+warp_reduce_broadcast_test_kernel(typename Cases::results_t* results, typename Cases::results_t* reference, Cases cases)
+{
+  using Reference       = cub::WarpReduce<T, Width>;
+  using BroadcastReduce = cub::WarpReduceBroadcast<T, Width>;
+  __shared__ typename Reference::TempStorage owner_storage[block_threads / Width];
+  __shared__ typename BroadcastReduce::TempStorage broadcast_storage[block_threads / Width];
+
+  const int tid   = static_cast<int>(threadIdx.x);
+  const int group = tid / Width;
+  // half of the groups are not active
+  if ((tid / Width) % 2 == 1)
+  {
+    const auto ref_result = cases(Reference{owner_storage[group]}, tid, tid % Width);
+    if (tid % Width == 0)
+    {
+      reference[group] = ref_result;
+    }
+    results[tid] = cases(BroadcastReduce{broadcast_storage[group]}, tid, tid % Width);
+  }
+}
+
+template <typename T, int Width, typename Cases>
+void check_results(Cases cases)
+{
+  using results_t = typename Cases::results_t;
+  c2h::device_vector<results_t> results(block_threads);
+  c2h::device_vector<results_t> reference(block_threads / Width);
+  warp_reduce_broadcast_test_kernel<T, Width>
+    <<<1, block_threads>>>(thrust::raw_pointer_cast(results.data()), thrust::raw_pointer_cast(reference.data()), cases);
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<results_t> actual   = results;
+  const c2h::host_vector<results_t> expected = reference;
+  for (int tid = 0; tid < block_threads; ++tid)
+  {
+    // half of the groups are not active
+    if ((tid / Width) % 2 == 1)
+    {
+      CAPTURE(Width, tid);
+      REQUIRE(actual[tid] == expected[tid / Width]);
+    }
+  }
+}
+
+struct boolean_cases
+{
+  using results_t = cuda::std::array<bool, 2>;
+
+  template <typename BroadcastReduce>
+  __device__ results_t operator()(BroadcastReduce reduce, int tid, int lane) const
+  {
+    const bool flag = tid < 32 && lane == 0;
+    return {reduce.BroadcastReduce(flag, cuda::std::logical_or<>{}), //
+            reduce.BroadcastReduce(!flag, cuda::std::logical_and<>{})};
+  }
+};
+
+template <typename T>
+struct integer_cases
+{
+  using results_t = cuda::std::array<T, 6>;
+
+  template <typename BroadcastReduce>
+  __device__ results_t operator()(BroadcastReduce reduce, int tid, int) const
+  {
+    const T value   = static_cast<T>(tid % 6 + 1);
+    const T items[] = {value, T{1}};
+    return {reduce.Sum(value), //
+            reduce.Min(value),
+            reduce.Max(value),
+            reduce.Sum(items),
+            reduce.Min(items),
+            reduce.Max(items)};
+  }
+};
+
+template <typename T, int Width>
+struct floating_point_cases
+{
+  using bits_t    = cuda::std::array<unsigned char, sizeof(T)>;
+  using results_t = cuda::std::array<bits_t, 3>;
+
+  template <typename BroadcastReduce>
+  __device__ results_t operator()(BroadcastReduce reduce, int tid, int lane) const
+  {
+    const T finite   = static_cast<float>(tid);
+    const T inputs[] = {cuda::std::numeric_limits<T>::max(), finite, cuda::std::numeric_limits<T>::lowest(), T{-0.f}};
+    const T value    = Width > 1 && lane == 0 ? cuda::std::numeric_limits<T>::quiet_NaN() : finite;
+    // bit_cast is needed to distinguish +-0
+    return {cuda::std::bit_cast<bits_t>(reduce.Sum(inputs[lane % 4])),
+            cuda::std::bit_cast<bits_t>(reduce.Min(value)),
+            cuda::std::bit_cast<bits_t>(reduce.Max(value))};
+  }
+};
+
+//----------------------------------------------------------------------------------------------------------------------
+// Custom commutative operator
+
+using custom_t =
+  c2h::custom_type_t<c2h::accumulateable_t, c2h::equal_comparable_t, c2h::lexicographical_less_comparable_t>;
+
+template <>
+inline constexpr bool cuda::is_commutative_v<custom_plus, custom_t> = true;
+
+struct custom_operator_cases
+{
+  using results_t = cuda::std::array<custom_t, 2>;
+
+  template <typename BroadcastReduce>
+  __device__ results_t operator()(BroadcastReduce reduce, int tid, int) const
+  {
+    custom_t value{};
+    value.key = static_cast<unsigned>(tid);
+    value.val = value.key + 1;
+    const custom_t items[]{value, value};
+    return {reduce.BroadcastReduce(value, custom_plus{}), reduce.BroadcastReduce(items, custom_plus{})};
+  }
+};
+
+/***********************************************************************************************************************
+ * Logical Warp Sizes and Types
+ **********************************************************************************************************************/
+
+using logical_warp_sizes = c2h::enum_type_list<int, 1, 8, 16, 32>;
+
+using integer_types = c2h::type_list<
+  uint8_t,
+  int16_t,
+  uint16_t,
+  int32_t,
+  uint32_t,
+  int64_t,
+  uint64_t
+#if TEST_INT128()
+  ,
+  __int128_t,
+  __uint128_t
+#endif
+  >;
+
+using floating_point_types =
+  c2h::type_list<float,
+                 double
+#if TEST_HALF_T()
+                 ,
+                 __half
+#endif
+#if TEST_BF_T()
+                 ,
+                 __nv_bfloat16
+#endif
+                 >;
+
+/***********************************************************************************************************************
+ * Test cases
+ **********************************************************************************************************************/
+
+CUB_TEST("WarpReduceBroadcast boolean", "[warp][reduce][broadcast]", CUB_SMALL, logical_warp_sizes)
+{
+  constexpr int width = c2h::get<0, TestType>::value;
+  check_results<bool, width>(boolean_cases{});
+}
+
+CUB_TEST("WarpReduceBroadcast integer sum, min, and max",
+         "[warp][reduce][broadcast]",
+         CUB_SMALL,
+         integer_types,
+         logical_warp_sizes)
+{
+  using T             = c2h::get<0, TestType>;
+  constexpr int width = c2h::get<1, TestType>::value;
+  check_results<T, width>(integer_cases<T>{});
+}
+
+CUB_TEST("WarpReduceBroadcast floating-point sum, min, and max",
+         "[warp][reduce][broadcast]",
+         CUB_SMALL,
+         floating_point_types,
+         logical_warp_sizes)
+{
+  using T             = c2h::get<0, TestType>;
+  constexpr int width = c2h::get<1, TestType>::value;
+  check_results<T, width>(floating_point_cases<T, width>{});
+}
+
+CUB_TEST(
+  "WarpReduceBroadcast with a commutative custom operator", "[warp][reduce][broadcast]", CUB_SMALL, logical_warp_sizes)
+{
+  constexpr int width = c2h::get<0, TestType>::value;
+  check_results<custom_t, width>(custom_operator_cases{});
+}
