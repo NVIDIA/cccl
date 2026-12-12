@@ -876,26 +876,82 @@ TEST_HOST_DEVICE_FUNC void test_log1p_top()
 // -2^63 + lo and 2^63 - |lo| are in range although their high limb is not below 2^63, and
 // so is a pair below 2^63 whose rounding carries into the high limb.
 
+template <class T, class F>
 TEST_HOST_DEVICE_FUNC void test_llrint_ends()
 {
-  using T               = cuda::fp32mp2;
   const long long llmax = (cuda::std::numeric_limits<long long>::max)();
   const long long llmin = (cuda::std::numeric_limits<long long>::min)();
-  const long long p38   = 1LL << 38;
+  // half an ulp of the limb below 2^63
+  const long long half = 1LL << (62 - cuda::std::numeric_limits<F>::digits);
+  const F fhalf        = static_cast<F>(half);
+  const F p63          = F(0x1p63);
+  const F below        = p63 - F(2) * fhalf;
 
-  assert(llrint(T(-0x1p63f)) == llmin && llround(T(-0x1p63f)) == llmin);
-  assert(llrint(T(-0x1p63f, 1.0f)) == llmin + 1 && llround(T(-0x1p63f, 1.0f)) == llmin + 1);
-  assert(llrint(T(-0x1p63f, 0x1p38f)) == llmin + p38 && llround(T(-0x1p63f, 0x1p38f)) == llmin + p38);
-  assert(llrint(T(0x1p63f, -1.0f)) == llmax && llround(T(0x1p63f, -1.0f)) == llmax);
-  assert(llrint(T(0x1p63f, -0x1p38f)) == llmax - p38 + 1 && llround(T(0x1p63f, -0x1p38f)) == llmax - p38 + 1);
+  assert(llrint(T(-p63)) == llmin && llround(T(-p63)) == llmin);
+  assert(llrint(T(-p63, F(1))) == llmin + 1 && llround(T(-p63, F(1))) == llmin + 1);
+  assert(llrint(T(-p63, fhalf)) == llmin + half && llround(T(-p63, fhalf)) == llmin + half);
+  assert(llrint(T(p63, F(-1))) == llmax && llround(T(p63, F(-1))) == llmax);
+  assert(llrint(T(p63, -fhalf)) == llmax - half + 1 && llround(T(p63, -fhalf)) == llmax - half + 1);
   // ties: to even for llrint, away from zero for llround
-  assert(llrint(T(-0x1p63f, 0.5f)) == llmin && llround(T(-0x1p63f, 0.5f)) == llmin);
-  assert(llrint(T(-0x1p63f, 1.5f)) == llmin + 2 && llround(T(-0x1p63f, 1.5f)) == llmin + 1);
-  assert(llrint(T(0x1p63f, -1.5f)) == llmax - 1 && llround(T(0x1p63f, -1.5f)) == llmax);
-  // the rounded pair is renormalized to (2^63, -2^38)
-  assert(llrint(T(0x1.fffffep62f, 0x1p38f)) == llmax - p38 + 1);
-  assert(llround(T(0x1.fffffep62f, 0x1p38f)) == llmax - p38 + 1);
-  assert(llrint(T(-0x1.fffffep62f, -0x1p38f)) == llmin + p38);
+  assert(llrint(T(-p63, F(0.5))) == llmin && llround(T(-p63, F(0.5))) == llmin);
+  assert(llrint(T(-p63, F(1.5))) == llmin + 2 && llround(T(-p63, F(1.5))) == llmin + 1);
+  assert(llrint(T(p63, F(-1.5))) == llmax - 1 && llround(T(p63, F(-1.5))) == llmax);
+  // the rounded pair is renormalized to (2^63, -half)
+  assert(llrint(T(below, fhalf)) == llmax - half + 1);
+  assert(llround(T(below, fhalf)) == llmax - half + 1);
+  assert(llrint(T(-below, -fhalf)) == llmin + half);
+  // out of range either way: the scalar function's value on the high limb
+  assert(llrint(T(p63)) == ::cuda::std::llrint(0x1p63));
+  assert(llround(T(-p63, F(-1))) == ::cuda::std::llround(-0x1p63));
+  assert(llrint(T(p63, F(-0.25))) == ::cuda::std::llrint(0x1p63));
+
+  // lrint and lround at the ends of a 32-bit long: exact inside it. A value outside it gives the
+  // platform's lrint and lround of the same double, which is the value itself where long has 64 bits.
+  // The differences are exact pairs of either limb type.
+  const T p31(F(0x1p31));
+  const T m31(F(-0x1p31));
+  const T one(F(1));
+  const T tie(F(0.5));
+  assert(lrint(p31 - one) == 0x7fffffffL && lround(p31 - one) == 0x7fffffffL);
+  assert(lrint(m31) == -0x7fffffffL - 1 && lround(m31) == -0x7fffffffL - 1);
+  assert(lrint(m31 - tie) == -0x7fffffffL - 1 && lround(m31 + tie) == -0x7fffffffL - 1);
+  assert(lrint(p31) == ::cuda::std::lrint(0x1p31) && lround(p31) == ::cuda::std::lround(0x1p31));
+  assert(lrint(p31 - tie) == ::cuda::std::lrint(0x1p31 - 0.5));
+  assert(lround(p31 - tie) == ::cuda::std::lround(0x1p31 - 0.5));
+  assert(lround(m31 - tie) == ::cuda::std::lround(-0x1p31 - 0.5));
+  assert(lrint(m31 - one) == ::cuda::std::lrint(-0x1p31 - 1.0));
+}
+
+// ---- the integer roundings of fp64mp2 read both limbs ---------------------------
+//
+// Each of these pairs rounds to another integer once it is rounded to a double.
+
+TEST_HOST_DEVICE_FUNC void test_integer_rounding_fp64mp2()
+{
+  using T             = cuda::fp64mp2;
+  const long long p53 = 1LL << 53;
+  const long long p62 = 1LL << 62;
+
+  // the low limb decides which side of a half the value is on
+  assert(llrint(T(0.5, 0x1p-60)) == 1 && llround(T(0.5, 0x1p-60)) == 1);
+  assert(llrint(T(0.5, -0x1p-60)) == 0 && llround(T(0.5, -0x1p-60)) == 0);
+  assert(llrint(T(-0.5, 0x1p-60)) == 0 && llround(T(-0.5, 0x1p-60)) == 0);
+  assert(llrint(T(-0.5, -0x1p-60)) == -1 && llround(T(-0.5, -0x1p-60)) == -1);
+  assert(llrint(T(2.5, 0x1p-60)) == 3 && llrint(T(2.5, -0x1p-60)) == 2 && llrint(T(2.5)) == 2);
+  assert(lrint(T(2.5, 0x1p-60)) == 3 && lround(T(2.5, -0x1p-60)) == 2 && lround(T(2.5)) == 3);
+  // an integer of more than 53 bits is returned as it is
+  assert(llrint(T(0x1p53, 1.0)) == p53 + 1 && llround(T(0x1p53, 1.0)) == p53 + 1);
+  assert(llrint(T(-0x1p53, -1.0)) == -p53 - 1 && llround(T(-0x1p53, -1.0)) == -p53 - 1);
+  assert(llrint(T(0x1p62, 3.0)) == p62 + 3 && llround(T(0x1p62, -3.0)) == p62 - 3);
+  // and the fraction is the low limb's: ties to even for llrint, away from zero for llround
+  assert(llrint(T(0x1p62, 0.5)) == p62 && llround(T(0x1p62, 0.5)) == p62 + 1);
+  assert(llrint(T(0x1p62, 1.5)) == p62 + 2 && llround(T(0x1p62, 1.5)) == p62 + 2);
+  assert(llrint(T(0x1p62, -0.5)) == p62 && llround(T(0x1p62, -0.5)) == p62);
+  assert(llrint(T(-0x1p62, -0.5)) == -p62 && llround(T(-0x1p62, -0.5)) == -p62 - 1);
+  assert(llrint(T(0x1p62, 0.75)) == p62 + 1 && llround(T(0x1p62, 0.25)) == p62);
+#if LONG_MAX > 0x7fffffffL
+  assert(lrint(T(0x1p53, 1.0)) == p53 + 1 && lround(T(0x1p62, 0.5)) == p62 + 1);
+#endif
 }
 
 // ---- modf and the classification predicates on loose pairs --------------------
@@ -1123,7 +1179,9 @@ int main(int, char**)
   test_log1p_top<cuda::fp32mp2_high, float>();
   test_log1p_top<cuda::fp64mp2, double>();
   test_log1p_top<cuda::fp64mp2_high, double>();
-  test_llrint_ends();
+  test_llrint_ends<cuda::fp32mp2, float>();
+  test_llrint_ends<cuda::fp64mp2, double>();
+  test_integer_rounding_fp64mp2();
   test_modf_and_classify();
   test_ldexp_frexp<cuda::fp32mp2>();
   test_ldexp_frexp<cuda::fp32mp2_low>();

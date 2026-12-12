@@ -1505,20 +1505,22 @@ __fpmp2_nearbyint(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi,
  * points inward, -2^63 + lo and 2^63 - |lo|: the sum is then formed from
  * the end of the range, since 2^63 itself does not convert.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API bool
-__internal_fpmp2_integral_to_llong(const float __r_hi, const float __r_lo, long long int* __res) noexcept
+__internal_fpmp2_integral_to_llong(const _FpType __r_hi, const _FpType __r_lo, long long int* __res) noexcept
 {
-  if (::cuda::__fpmp_internal_fabs(__r_hi) < 0x1p63f)
+  constexpr _FpType __two63 = _FpType(0x1p63);
+  if (::cuda::__fpmp_internal_fabs(__r_hi) < __two63)
   {
     *__res = static_cast<long long int>(__r_hi) + static_cast<long long int>(__r_lo);
     return true;
   }
-  if (__r_hi == -0x1p63f && __r_lo >= 0.0f)
+  if (__r_hi == -__two63 && __r_lo >= _FpType(0))
   {
     *__res = (::cuda::std::numeric_limits<long long int>::min)() + static_cast<long long int>(__r_lo);
     return true;
   }
-  if (__r_hi == 0x1p63f && __r_lo < 0.0f)
+  if (__r_hi == __two63 && __r_lo < _FpType(0))
   {
     *__res = (::cuda::std::numeric_limits<long long int>::max)() + (static_cast<long long int>(__r_lo) + 1);
     return true;
@@ -1528,21 +1530,23 @@ __internal_fpmp2_integral_to_llong(const float __r_hi, const float __r_lo, long 
 
 /*
  * --------------------------------------------------------------------
- * Round to long long llrint(x) (fp32mp2) - exact on the limb pair
+ * Round to long long llrint(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
  * The exact rint of the pair, converted by the helper above, which also
  * takes the pairs at +-2^63 that are in range through their low limb.
  * NaN, infinities and values outside the type go to the platform's own
  * scalar function on the high limb, so those inputs keep the sentinel it
- * reports (the only path through a double, and it never computes).
+ * reports (for fp32mp2 the only path through a double, and it never
+ * computes).
  */
-_CCCL_FPMP_CORE_API long long int __internal_fpmp2_llrint(const float __x_hi, const float __x_lo) noexcept
+template <typename _FpType>
+_CCCL_FPMP_CORE_API long long int __fpmp2_llrint(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  if (::cuda::__fpmp_internal_fabs(__x_hi) <= 0x1p63f
-      && ::cuda::__fpmp_internal_fabs(__x_lo) < ::cuda::std::__fp_inf<float>())
+  if (::cuda::__fpmp_internal_fabs(__x_hi) <= _FpType(0x1p63)
+      && ::cuda::__fpmp_internal_fabs(__x_lo) < ::cuda::std::__fp_inf<_FpType>())
   {
-    float __r_hi, __r_lo;
-    ::cuda::__fpmp2_rint<float>(__x_hi, __x_lo, &__r_hi, &__r_lo);
+    _FpType __r_hi, __r_lo;
+    ::cuda::__fpmp2_rint<_FpType>(__x_hi, __x_lo, &__r_hi, &__r_lo);
     long long int __res;
     if (::cuda::__internal_fpmp2_integral_to_llong(__r_hi, __r_lo, &__res))
     {
@@ -1553,18 +1557,6 @@ _CCCL_FPMP_CORE_API long long int __internal_fpmp2_llrint(const float __x_hi, co
 }
 
 /*
- * --------------------------------------------------------------------
- * Round to long long llrint(x) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API long long int __internal_fpmp2_llrint(const double __x_hi, const double __x_lo) noexcept
-{
-  return ::cuda::std::llrint(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-}
-
-_CCCL_FPMP_MATH_DISPATCH_1A_RETLL(llrint)
-
-/*
  * ====================================================================
  * llround(x) - round to nearest long long, ties away from zero
  * ====================================================================
@@ -1572,20 +1564,21 @@ _CCCL_FPMP_MATH_DISPATCH_1A_RETLL(llrint)
 
 /*
  * --------------------------------------------------------------------
- * Round to long long llround(x) (fp32mp2) - exact on the limb pair
+ * Round to long long llround(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
  * The exact round of the pair, converted as in llrint: the pairs at
  * +-2^63 that are in range through their low limb included, NaN,
  * infinities and values outside the type left to the platform's own
  * scalar function on the high limb.
  */
-_CCCL_FPMP_CORE_API long long int __internal_fpmp2_llround(const float __x_hi, const float __x_lo) noexcept
+template <typename _FpType>
+_CCCL_FPMP_CORE_API long long int __fpmp2_llround(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  if (::cuda::__fpmp_internal_fabs(__x_hi) <= 0x1p63f
-      && ::cuda::__fpmp_internal_fabs(__x_lo) < ::cuda::std::__fp_inf<float>())
+  if (::cuda::__fpmp_internal_fabs(__x_hi) <= _FpType(0x1p63)
+      && ::cuda::__fpmp_internal_fabs(__x_lo) < ::cuda::std::__fp_inf<_FpType>())
   {
-    float __r_hi, __r_lo;
-    ::cuda::__fpmp2_round<float>(__x_hi, __x_lo, &__r_hi, &__r_lo);
+    _FpType __r_hi, __r_lo;
+    ::cuda::__fpmp2_round<_FpType>(__x_hi, __x_lo, &__r_hi, &__r_lo);
     long long int __res;
     if (::cuda::__internal_fpmp2_integral_to_llong(__r_hi, __r_lo, &__res))
     {
@@ -1596,18 +1589,6 @@ _CCCL_FPMP_CORE_API long long int __internal_fpmp2_llround(const float __x_hi, c
 }
 
 /*
- * --------------------------------------------------------------------
- * Round to long long llround(x) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API long long int __internal_fpmp2_llround(const double __x_hi, const double __x_lo) noexcept
-{
-  return ::cuda::std::llround(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-}
-
-_CCCL_FPMP_MATH_DISPATCH_1A_RETLL(llround)
-
-/*
  * ====================================================================
  * lrint(x) - round to nearest long, ties to even
  * ====================================================================
@@ -1615,25 +1596,26 @@ _CCCL_FPMP_MATH_DISPATCH_1A_RETLL(llround)
 
 /*
  * --------------------------------------------------------------------
- * Round to long lrint(x) (fp32mp2) - exact on the limb pair
+ * Round to long lrint(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
+ * The llrint of the pair.  Where long is narrower than long long, a
+ * value outside long goes to the platform's own lrint on the pair
+ * rounded to a double, so it keeps the value the platform reports.
  */
-_CCCL_FPMP_CORE_API long int __internal_fpmp2_lrint(const float __x_hi, const float __x_lo) noexcept
+template <typename _FpType>
+_CCCL_FPMP_CORE_API long int __fpmp2_lrint(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  return static_cast<long int>(::cuda::__internal_fpmp2_llrint(__x_hi, __x_lo));
+  const long long int __res = ::cuda::__fpmp2_llrint<_FpType>(__x_hi, __x_lo);
+  if constexpr (sizeof(long int) < sizeof(long long int))
+  {
+    if (__res < (::cuda::std::numeric_limits<long int>::min)()
+        || __res > (::cuda::std::numeric_limits<long int>::max)())
+    {
+      return ::cuda::std::lrint(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
+    }
+  }
+  return static_cast<long int>(__res);
 }
-
-/*
- * --------------------------------------------------------------------
- * Round to long lrint(x) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API long int __internal_fpmp2_lrint(const double __x_hi, const double __x_lo) noexcept
-{
-  return ::cuda::std::lrint(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-}
-
-_CCCL_FPMP_MATH_DISPATCH_1A_RETL(lrint)
 
 /*
  * ====================================================================
@@ -1643,25 +1625,25 @@ _CCCL_FPMP_MATH_DISPATCH_1A_RETL(lrint)
 
 /*
  * --------------------------------------------------------------------
- * Round to long lround(x) (fp32mp2) - exact on the limb pair
+ * Round to long lround(x) (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
+ * The llround of the pair; a value outside a long narrower than long
+ * long goes to the platform's own lround, as in lrint.
  */
-_CCCL_FPMP_CORE_API long int __internal_fpmp2_lround(const float __x_hi, const float __x_lo) noexcept
+template <typename _FpType>
+_CCCL_FPMP_CORE_API long int __fpmp2_lround(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  return static_cast<long int>(::cuda::__internal_fpmp2_llround(__x_hi, __x_lo));
+  const long long int __res = ::cuda::__fpmp2_llround<_FpType>(__x_hi, __x_lo);
+  if constexpr (sizeof(long int) < sizeof(long long int))
+  {
+    if (__res < (::cuda::std::numeric_limits<long int>::min)()
+        || __res > (::cuda::std::numeric_limits<long int>::max)())
+    {
+      return ::cuda::std::lround(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
+    }
+  }
+  return static_cast<long int>(__res);
 }
-
-/*
- * --------------------------------------------------------------------
- * Round to long lround(x) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API long int __internal_fpmp2_lround(const double __x_hi, const double __x_lo) noexcept
-{
-  return ::cuda::std::lround(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-}
-
-_CCCL_FPMP_MATH_DISPATCH_1A_RETL(lround)
 
 /*
  * ====================================================================
