@@ -52,7 +52,7 @@ namespace cuda::experimental::stf
  * const size_t n = v->*[](const auto& vec) { return vec.size(); };
  * @endcode
  *
- * A function that accepts a `const T` only reads. With a mutex that has `lock_shared()`, such as
+ * A function that takes the payload as `const` only reads. With a mutex that has `lock_shared()`, such as
  * `std::shared_mutex`, it gets a shared lock: readers run together, writers run alone.
  *
  * @code
@@ -107,19 +107,21 @@ public:
 
   //! Calls `f(payload)` with the mutex locked and returns its result. The parameter of `f` picks the lock:
   //!
-  //! - `f` accepts a `const T` (`[](const T&)`, `[](T)`): read access. The lock is shared if `Mutex` has
-  //!   `lock_shared()` (for instance `std::shared_mutex`), so readers run together and only writers wait.
-  //! - `f` needs a `T&`: write access, with the mutex locked exclusively.
+  //! - `f` accepts a temporary `T` (`[](const T&)`, `[](const auto&)`, `[](T)`): it cannot change the payload,
+  //!   so this is read access. The lock is shared if `Mutex` has `lock_shared()` (for instance
+  //!   `std::shared_mutex`), so readers run together and only writers wait.
+  //! - `f` needs a `T&` (`[](T&)`, `[](auto&)`): write access, with the mutex locked exclusively.
   //!
-  //! A generic `f` (`[](auto&)`, `[](const auto&)`) cannot be asked what it accepts without compiling its
-  //! body, so it always gets write access here. To read with one, go through a const monitor.
+  //! The question is asked with a temporary because a `[](auto&)` that writes turns it down without its body
+  //! being compiled against a `const T`. A forwarding `[](auto&&)` also accepts a temporary, so it reads and gets
+  //! a `const T&`: write with `auto&`.
   //!
   //! A reference returned by `f` is passed through as a reference, and outlives the lock: return one only to
   //! something that is safe to use unlocked.
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f)
   {
-    if constexpr (monitor::__reads<F>(0))
+    if constexpr (::std::is_invocable_v<F, T>)
     {
       return ::std::as_const(*this)->*::std::forward<F>(f);
     }
@@ -130,7 +132,7 @@ public:
     }
   }
 
-  //! Read access through a const monitor: `f` gets a `const T&`, generic or not, under the read lock
+  //! Read access through a const monitor: `f` gets a `const T&` under the read lock
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f) const
   {
@@ -154,21 +156,6 @@ public:
   }
 
 private:
-  // Whether F asks for read access. Only a single, non-template `operator()` can be asked (preferred overload):
-  // it has an address, and its parameter type is settled. Anything else counts as a writer.
-  template <typename F>
-  [[nodiscard]] _CCCL_HOST_API static constexpr auto __reads(int)
-    -> decltype(&::std::remove_reference_t<F>::operator(), bool())
-  {
-    return ::std::is_invocable_v<F, const T&>;
-  }
-
-  template <typename F>
-  [[nodiscard]] _CCCL_HOST_API static constexpr bool __reads(long)
-  {
-    return false;
-  }
-
   // The lock for read access: shared when the mutex can do that (preferred overload), exclusive otherwise
   template <typename M>
   [[nodiscard]] _CCCL_HOST_API static auto __read_lock(M& m, int) -> decltype(m.lock_shared(), ::std::shared_lock<M>(m))
@@ -259,37 +246,48 @@ UNITTEST("monitor picks the lock from the parameter of the function")
   EXPECT(exclusive == 1);
   EXPECT(shared == 2);
 
-  // Generic: write, even if it would accept a const T. Asking would compile the body of this one with a
-  // const int and fail.
+  // auto&: write. Its body would not compile with a const int, and is never asked to.
   m->*[](auto& i) {
     i = 3;
   };
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 2);
+
+  // const auto&: read
   const int generic = m->*[](const auto& i) {
     return i;
   };
   EXPECT(generic == 3);
-  EXPECT(exclusive == 3);
-  EXPECT(shared == 2);
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 3);
 
-  // A const monitor reads, generic or not
-  const int through_const = ::std::as_const(m)->*[](const auto& i) {
+  // auto&&: read, with a const int&
+  const bool got_const = m->*[](auto&& i) {
+    return ::std::is_const_v<::std::remove_reference_t<decltype(i)>>;
+  };
+  EXPECT(got_const);
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 4);
+
+  // A const monitor reads whatever the function
+  const int through_const = ::std::as_const(m)->*[](auto& i) {
     return i;
   };
   EXPECT(through_const == 3);
-  EXPECT(exclusive == 3);
-  EXPECT(shared == 3);
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 5);
 
   // Copying reads the source
   const monitor<int, __ut_monitor_shared_mutex> copy(m);
-  EXPECT(exclusive == 3);
-  EXPECT(shared == 4);
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 6);
 
   // release and swap write
   int other = 4;
   m.swap(other);
   EXPECT(m.release() == 4);
-  EXPECT(exclusive == 5);
-  EXPECT(shared == 4);
+  EXPECT(exclusive == 4);
+  EXPECT(shared == 6);
 };
 
 UNITTEST("monitor lets two readers in together")
