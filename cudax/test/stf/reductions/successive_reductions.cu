@@ -11,7 +11,6 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <memory>
 
 using namespace cuda::experimental::stf;
@@ -27,7 +26,7 @@ __global__ void set_value(T* addr, T val)
 template <typename T>
 __global__ void check_value_and_reset(T* addr, T val, T reset_val)
 {
-  assert(*addr == val);
+  _CCCL_ASSERT(*addr == val, "unexpected reduction result");
   *addr = reset_val;
 }
 

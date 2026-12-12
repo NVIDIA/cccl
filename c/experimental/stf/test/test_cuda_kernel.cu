@@ -81,9 +81,13 @@ C2H_TEST("axpy with stf cuda_kernel", "[cuda_kernel]")
 
   stf_ctx_finalize(ctx);
 
+  size_t mismatches = 0;
   for (size_t i = 0; i < N; i++)
   {
-    assert(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
-    assert(fabs(X[i] - X0(i)) < 0.0001);
+    if (fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) >= 0.0001 || fabs(X[i] - X0(i)) >= 0.0001)
+    {
+      mismatches++;
+    }
   }
+  REQUIRE(mismatches == 0);
 }

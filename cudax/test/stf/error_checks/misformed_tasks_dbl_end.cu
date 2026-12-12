@@ -73,8 +73,6 @@ int main()
   t.end();
   should_abort = true;
   t.end();
-
-  assert(0 && "This should not be reached");
   return EXIT_FAILURE;
 #endif
 }

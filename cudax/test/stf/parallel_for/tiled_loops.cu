@@ -16,7 +16,6 @@
 #include <cuda/experimental/__places/partitions/tiled_partition.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <cstdio>
 
@@ -66,8 +65,10 @@ int main()
     };
   }
 
-  bool checked   = false;
-  bool* pchecked = &checked;
+  bool checked    = false;
+  bool* pchecked  = &checked;
+  bool mismatch   = false;
+  bool* pmismatch = &mismatch;
 
   /* Check the result on the host */
   ctx.parallel_for(exec_place::host(), ly.shape(), ly.read())->*[=](size_t pos, slice<const double> sy) {
@@ -76,13 +77,14 @@ int main()
     if (expected != value)
     {
       printf("POS %zu -> %d (expected %d)\n", pos, value, expected);
+      *pmismatch = true;
     }
-    assert(expected == value);
     *pchecked = true;
   };
 
   ctx.finalize();
 
   // Ensure verification code did occur
-  assert(checked);
+  EXPECT(checked);
+  EXPECT(!mismatch);
 }

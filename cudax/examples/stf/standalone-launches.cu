@@ -16,7 +16,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <tuple>
 #include <vector>
@@ -78,7 +77,7 @@ int main()
 
   for (size_t ind = 0; ind < N; ind++)
   {
-    assert(Y[ind] == 2 * X[ind]);
-    assert(Z[ind] == 3 * Y[ind]);
+    EXPECT(Y[ind] == 2 * X[ind]);
+    EXPECT(Z[ind] == 3 * Y[ind]);
   }
 }

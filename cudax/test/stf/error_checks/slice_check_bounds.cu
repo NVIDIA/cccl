@@ -78,8 +78,6 @@ int main()
   };
 
   ctx.finalize();
-
-  assert(0 && "This should not be reached");
   return EXIT_FAILURE;
 #endif
 }

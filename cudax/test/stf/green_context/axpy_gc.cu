@@ -10,7 +10,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <vector>
 
@@ -37,7 +36,7 @@ void debug_info(cudaStream_t stream, CUgreenCtx g_ctx)
   // Get the green context associated to that CUDA stream
   CUgreenCtx stream_cugc;
   cuda_safe_call(cuStreamGetGreenCtx(CUstream(stream), &stream_cugc));
-  assert(stream_cugc != nullptr);
+  EXPECT(stream_cugc != nullptr);
 
   CUcontext stream_green_primary;
   CUcontext place_green_primary;

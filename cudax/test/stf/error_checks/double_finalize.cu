@@ -75,8 +75,6 @@ int main()
   should_abort = true;
   // We cannot call sync twice
   ctx.finalize();
-
-  assert(0 && "This should not be reached");
   return EXIT_FAILURE;
 #endif
 }

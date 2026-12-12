@@ -16,7 +16,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <cstdio>
 #include <fstream>
@@ -73,7 +72,7 @@ logical_slice LITERAL(Ctx& ctx, size_t n, int, std::string out_symbol = "undefin
 template <typename Ctx>
 logical_slice OR(Ctx& ctx, logical_slice x, logical_slice y, std::string out_symbol = "undefined")
 {
-  assert(x.shape().size() == y.shape().size());
+  EXPECT(x.shape().size() == y.shape().size());
 
   auto z = ctx.logical_data(x.shape());
   z.set_symbol(out_symbol);
@@ -90,7 +89,7 @@ logical_slice OR(Ctx& ctx, logical_slice x, logical_slice y, std::string out_sym
 template <typename Ctx>
 logical_slice AND(Ctx& ctx, logical_slice x, logical_slice y, std::string out_symbol = "undefined")
 {
-  assert(x.shape().size() == y.shape().size());
+  EXPECT(x.shape().size() == y.shape().size());
 
   auto z = ctx.logical_data(x.shape());
   z.set_symbol(out_symbol);

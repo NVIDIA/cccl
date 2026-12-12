@@ -11,7 +11,6 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <memory>
 
@@ -40,7 +39,7 @@ int main()
 
     // Check that we have the expected value, and reset it so that we can perform another reduction
     ctx.parallel_for(var_handle.shape(), var_handle.rw())->*[=] _CCCL_DEVICE(size_t ind, auto d_var) {
-      assert(d_var(0) == (N * (N - 1)) / 2);
+      _CCCL_ASSERT(d_var(0) == (N * (N - 1)) / 2, "unexpected reduction result");
       d_var(0) = 0;
     };
   }

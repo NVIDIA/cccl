@@ -65,8 +65,6 @@ int main()
 
   int X[128];
   lX = ctx.logical_data(X, data_place::managed());
-
-  assert(0 && "This should not be reached");
   return EXIT_FAILURE;
 #endif
 }

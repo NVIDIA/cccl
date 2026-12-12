@@ -11,7 +11,6 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cstdio>
 #include <memory>
 
@@ -24,7 +23,7 @@ __global__ void add(int* ptr, int value)
 
 __global__ void check_val(const int* ptr, int expected)
 {
-  assert(*ptr == expected);
+  _CCCL_ASSERT(*ptr == expected, "unexpected value");
 }
 
 /*
