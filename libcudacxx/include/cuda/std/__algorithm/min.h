@@ -20,11 +20,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__algorithm/comp.h>
-#include <cuda/std/__algorithm/comp_ref_type.h>
-#include <cuda/std/__algorithm/min_element.h>
-#include <cuda/std/initializer_list>
-
 #include <cuda/std/__cccl/prologue.h>
 
 // <windows.h> defines `min` and `max` as function-like macros.
@@ -55,18 +50,6 @@ template <class _Tp>
 min(const _Tp& __a _CCCL_LIFETIMEBOUND, const _Tp& __b _CCCL_LIFETIMEBOUND)
 {
   return __b < __a ? __b : __a;
-}
-
-template <class _Tp, class _Compare>
-[[nodiscard]] _CCCL_API constexpr _Tp min(initializer_list<_Tp> __t, _Compare __comp)
-{
-  return *::cuda::std::__min_element<__comp_ref_type<_Compare>>(__t.begin(), __t.end(), __comp);
-}
-
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp min(initializer_list<_Tp> __t)
-{
-  return *::cuda::std::min_element(__t.begin(), __t.end(), __less{});
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

@@ -41,6 +41,7 @@
 #include <cuda/__ptx/instructions/clusterlaunchcontrol.h> // IWYU pragma: keep
 #include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/max_initializer_list.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -344,7 +345,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refNextBlockIdxW = phaseNextBlockIdxW.acquireRef();
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_100,
-      (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
+      (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
       (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
   }
 

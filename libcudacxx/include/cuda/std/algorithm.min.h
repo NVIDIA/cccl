@@ -23,6 +23,7 @@
 
 // IWYU pragma: begin_exports
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__algorithm/min_initializer_list.h>
 // IWYU pragma: end_exports
 
 #endif // _CUDA_STD_ALGORITHM_ALGORITHM_MIN_H

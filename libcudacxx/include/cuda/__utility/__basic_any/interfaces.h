@@ -25,7 +25,7 @@
 #include <cuda/__utility/__basic_any/overrides.h>
 #include <cuda/__utility/inherit.h>
 #include <cuda/std/__algorithm/find.h>
-#include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/max_initializer_list.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__type_traits/is_class.h>

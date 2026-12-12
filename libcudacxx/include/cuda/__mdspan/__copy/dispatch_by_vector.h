@@ -53,9 +53,8 @@ template <typename _SrcExtentT,
 __vector_size_bytes(const __raw_tensor<_SrcExtentT, _SrcStrideT, _TpSrc, _MaxRank>& __src,
                     const __raw_tensor<_DstExtentT, _DstStrideT, _TpDst, _MaxRank>& __dst)
 {
-  return (::cuda::std::min) ({::cuda::__max_alignment(__src),
-                              ::cuda::__max_alignment(__dst),
-                              ::cuda::__max_gpu_arch_vector_size()});
+  return (::cuda::std::min) ((::cuda::std::min) (::cuda::__max_alignment(__src), ::cuda::__max_alignment(__dst)),
+                             ::cuda::__max_gpu_arch_vector_size());
 }
 
 template <int _VectorSize>
