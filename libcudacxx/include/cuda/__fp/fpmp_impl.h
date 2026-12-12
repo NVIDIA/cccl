@@ -485,13 +485,16 @@ inline constexpr bool __fpmp2_is_lossless_fp_v =
 #if _CCCL_FPMP_CONSTANT_CASTS == 1
 /*
 // CCCL_FPMP_IMPLICIT_CONSTANTS (see fpmp_common.h): the implicit double -> fp32mp2
-// constructors accept constants only. Where consteval exists they are consteval.
+// constructors accept constants only. Where consteval exists they are consteval, except
+// under nvcc and NVRTC before 13.3: nvcc 12.9 to 13.2 evaluate a consteval constructor
+// inside an unevaluated operand, so is_convertible_v<double, fp32mp2> fails to compile.
 // Elsewhere they are force-inlined constexpr constructors that pass their argument
 // through __fpmp2_constant_double, which calls a function declared with the error
 // attribute unless __builtin_constant_p holds. For a constant, optimization removes
 // the call with its branch, so the check runs only in optimized GCC or Clang host code.
 */
-#  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L
+#  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L && !_CCCL_CUDA_COMPILER(NVCC, <, 13, 3) \
+    && !_CCCL_CUDA_COMPILER(NVRTC, <, 13, 3)
 #    define _CCCL_FPMP_CONSTANT_CTOR consteval
 #  else // ^^^ consteval ^^^ / vvv no consteval vvv
 #    define _CCCL_FPMP_CONSTANT_CTOR _CCCL_FORCEINLINE constexpr

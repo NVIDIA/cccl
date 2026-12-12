@@ -407,8 +407,11 @@ run-time ``double`` is rejected depends on the dialect:
   rejected as well. The conversion is always evaluated by the compiler, so its value is that of the
   cast in a constant expression, described above. nvcc 13.4 rejects a run-time ``double`` passed
   as a function argument too, but its message points at an unrelated line of a CCCL header. In an
-  initialization or a ``return`` statement it names the statement.
-- C++17, and a C++20 compiler without ``consteval``, cannot tell a constant from a run-time value
+  initialization or a ``return`` statement it names the statement. nvcc and NVRTC before CUDA
+  13.3 do not get the ``consteval`` constructor: nvcc 12.9 to 13.2 evaluate it inside an
+  unevaluated operand, so ``cuda::std::is_convertible_v<double, fp32mp2>`` would not compile.
+- C++17, a C++20 compiler without ``consteval``, and nvcc or NVRTC before CUDA 13.3 cannot tell a
+  constant from a run-time value
   in a conversion. GCC and Clang report a run-time ``double`` in optimized host code, which under
   nvcc includes ``__host__ __device__`` functions when the host pass is optimized (``-O1`` and
   up). An unoptimized build, a function compiled for the device only, and any other compiler
