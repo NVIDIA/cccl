@@ -40,8 +40,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD
 template <typename _Tp, __simd_size_type _Np>
 struct __fixed_size_operations
 {
-  using _SimdStorage = __simd_storage<_Tp, __fixed_size<_Np>>;
-  using _MaskStorage = __mask_storage<sizeof(_Tp), __fixed_size<_Np>>;
+  using _SimdStorage _CCCL_NODEBUG = __simd_storage<_Tp, __fixed_size<_Np>>;
+  using _MaskStorage _CCCL_NODEBUG = __mask_storage<sizeof(_Tp), __fixed_size<_Np>>;
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _SimdStorage __broadcast(const _Tp __v) noexcept
   {

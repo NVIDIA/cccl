@@ -38,6 +38,7 @@
 #include <cuda/std/__simd/flag.h>
 #include <cuda/std/__simd/iterator.h>
 #include <cuda/std/__simd/permute_dynamic.h>
+#include <cuda/std/__simd/specializations/fixed_size_cast.h>
 #include <cuda/std/__simd/specializations/fixed_size_float_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_integral_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_vec.h> // IWYU pragma: keep
@@ -283,13 +284,13 @@ public:
   // NOLINTEND(bugprone-forwarding-reference-overload)
 
   template <typename _Up>
-  static inline constexpr bool __can_implicitly_convert_v =
+  static constexpr bool __can_implicitly_convert_v =
     convertible_to<_Up, value_type> //
     && !__is_vec_ctor_explicit<_Up, value_type> //
     && !__is_complex_real_type_v<value_type, _Up>;
 
   template <typename _Up>
-  static inline constexpr bool __can_explicitly_convert_v =
+  static constexpr bool __can_explicitly_convert_v =
     __explicitly_convertible_to<_Up, value_type> //
     && !__can_implicitly_convert_v<_Up> //
     && !__is_complex_real_type_v<value_type, _Up>;
@@ -298,13 +299,8 @@ public:
   _CCCL_TEMPLATE(typename _Up, typename _UAbi)
   _CCCL_REQUIRES((__simd_size_v<_Up, _UAbi> == __size) _CCCL_AND(__can_explicitly_convert_v<_Up>))
   _CCCL_HOST_DEVICE_API constexpr explicit basic_vec(const basic_vec<_Up, _UAbi>& __v) noexcept
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (__simd_size_type __i = 0; __i < __size; ++__i)
-    {
-      __s_.__set(__i, static_cast<value_type>(__v[__i]));
-    }
-  }
+      : __s_{::cuda::std::simd::__cast<value_type>(__v.__s_)}
+  {}
 
   // [simd.ctor] converting constructor from basic_vec<U, UAbi> (implicit overload)
 
@@ -312,13 +308,8 @@ public:
   _CCCL_TEMPLATE(typename _Up, typename _UAbi)
   _CCCL_REQUIRES((__simd_size_v<_Up, _UAbi> == __size) _CCCL_AND(__can_implicitly_convert_v<_Up>))
   _CCCL_HOST_DEVICE_API constexpr basic_vec(const basic_vec<_Up, _UAbi>& __v) noexcept
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (__simd_size_type __i = 0; __i < __size; ++__i)
-    {
-      __s_.__set(__i, static_cast<value_type>(__v[__i]));
-    }
-  }
+      : __s_{::cuda::std::simd::__cast<value_type>(__v.__s_)}
+  {}
 
   // [simd.ctor] generator constructor
   // The generator constraint excludes copy and move construction.
