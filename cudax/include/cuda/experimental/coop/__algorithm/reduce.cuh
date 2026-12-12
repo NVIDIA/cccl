@@ -28,6 +28,9 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__coop/__group/group_view.h>
+#include <cuda/__coop/__group/tags.h>
+#include <cuda/__coop/__group/this_group.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/hierarchy>
@@ -43,9 +46,6 @@
 #include <cuda/experimental/__utility/result_policy.cuh>
 #include <cuda/experimental/coop/__algorithm/shuffle_down.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
-#include <cuda/experimental/coop/__group/group_view.cuh>
-#include <cuda/experimental/coop/__group/tags.cuh>
-#include <cuda/experimental/coop/__group/this_group.cuh>
 
 #include <nv/target>
 
