@@ -16,6 +16,8 @@
 #include <cuda/memory>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_GLOBAL_VARIABLE int scalar_object             = 42;

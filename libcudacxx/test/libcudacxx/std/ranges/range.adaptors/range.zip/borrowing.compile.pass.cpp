@@ -12,7 +12,6 @@
 //      (enable_borrowed_range<Views> && ...);
 
 #include <cuda/std/ranges>
-#include <cuda/std/tuple>
 
 #include "test_macros.h"
 

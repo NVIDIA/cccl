@@ -16,6 +16,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 
+#include <nv/target>
+
 #include "count_new.h"
 #include "test_macros.h"
 

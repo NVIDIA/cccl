@@ -16,12 +16,9 @@
 #include <cuda/std/cassert>
 // #include <cuda/std/memory>
 // #include <cuda/std/string>
-#include <cuda/std/type_traits>
-#include <cuda/std/utility>
 #include <cuda/std/variant>
 
 #include "test_macros.h"
-#include "variant_test_helpers.h"
 
 // See https://llvm.org/PR31916
 TEST_FUNC void test_caller_accepts_nonconst()

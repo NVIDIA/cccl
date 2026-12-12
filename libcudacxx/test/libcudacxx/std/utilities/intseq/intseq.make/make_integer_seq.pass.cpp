@@ -16,8 +16,6 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::is_same<cuda::std::make_integer_sequence<int, 0>, cuda::std::integer_sequence<int>>::value);

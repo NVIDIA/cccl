@@ -354,7 +354,7 @@ struct WarpReduceShfl
       // The lowest set bit in warp_flags marks the tail of this lane's segment
       // XOR sets all bits through that tail. lane_mask removes the bits below this lane
       const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
-      const auto value_mask   = __ballot_sync(0xFFFFFFFF, input);
+      const auto value_mask   = ::__ballot_sync(0xFFFFFFFF, input);
 
       if constexpr (is_warp_vote_any_op<ReductionOp, T>)
       {

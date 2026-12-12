@@ -9,14 +9,14 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
-#include <thrust/iterator/zip_iterator.h>
 
 #include <cuda/functional>
 #include <cuda/iterator>
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 #include <nvbench_helper.cuh>
 

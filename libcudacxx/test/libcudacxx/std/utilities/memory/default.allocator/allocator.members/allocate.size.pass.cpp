@@ -19,6 +19,8 @@
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if TEST_HAS_EXCEPTIONS()

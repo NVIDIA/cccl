@@ -25,7 +25,6 @@
 #include <cuda/std/iterator>
 
 #include "MoveOnly.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {
