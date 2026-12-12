@@ -18,7 +18,6 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -75,7 +74,5 @@ int main()
   should_abort = true;
 
   ctx.finalize();
-
-  assert(0 && "This should not be reached");
   return EXIT_FAILURE;
 }

@@ -21,8 +21,6 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
-#include <cassert>
-
 using namespace cuda::experimental::stf;
 
 __global__ void fill_kernel(int* ptr, int n, int val)
@@ -62,9 +60,9 @@ int main()
 
   ctx.finalize();
 
-  for ([[maybe_unused]] const int v : host_data)
+  for (const int v : host_data)
   {
-    assert(v == 42);
+    EXPECT(v == 42);
   }
 #endif // !_CCCL_CTK_BELOW(13, 0)
 }

@@ -16,7 +16,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <tuple>
 
@@ -46,9 +45,8 @@ struct foo
 
   void ensure(context& ctx, int val) const
   {
-    std::ignore = val;
     ctx.parallel_for(l.shape(), l.read())->*[=] _CCCL_DEVICE(size_t i, auto dl) {
-      assert(dl(i) == val);
+      _CCCL_ASSERT(dl(i) == val, "unexpected value");
     };
   }
 

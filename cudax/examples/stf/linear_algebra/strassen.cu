@@ -18,7 +18,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -181,10 +180,10 @@ void COPY_MATRIX(context& ctx, logical_data<slice<T, 2>>& dst, logical_data<slic
     int ld_dst = d_src.stride(1);
 
     auto m = d_src.extent(0);
-    assert(m == d_dst.extent(0));
+    EXPECT(m == d_dst.extent(0));
 
     auto n = d_src.extent(1);
-    assert(n == d_dst.extent(1));
+    EXPECT(n == d_dst.extent(1));
 
     const T* addr_src = d_src.data_handle();
     T* addr_dst       = d_dst.data_handle();
@@ -201,11 +200,11 @@ void MULT_REC_NAIVE(context& ctx, logical_matrix& A, logical_matrix& B, logical_
 
   size_t N = get_m(A);
 
-  assert(get_m(A) == get_n(A));
-  assert(get_m(B) == get_n(B));
-  assert(get_m(C) == get_n(C));
+  EXPECT(get_m(A) == get_n(A));
+  EXPECT(get_m(B) == get_n(B));
+  EXPECT(get_m(C) == get_n(C));
 
-  assert(N % 2 == 0);
+  EXPECT((N % 2) == 0);
 
   size_t half_N = N / 2;
 
@@ -261,7 +260,7 @@ void MULT_STRASSEN(context& ctx, logical_matrix& A, logical_matrix& B, logical_m
    *
    */
   size_t N = get_m(A);
-  assert(N % 2 == 0);
+  EXPECT((N % 2) == 0);
   size_t half_N = N / 2;
 
   logical_matrix subA[2][2], subB[2][2], subC[2][2];
@@ -273,9 +272,9 @@ void MULT_STRASSEN(context& ctx, logical_matrix& A, logical_matrix& B, logical_m
   auto M6 = ctx.logical_data(shape_of<slice<double, 2>>(half_N, half_N));
   auto M7 = ctx.logical_data(shape_of<slice<double, 2>>(half_N, half_N));
 
-  assert(get_m(A) == get_n(A));
-  assert(get_m(B) == get_n(B));
-  assert(get_m(C) == get_n(C));
+  EXPECT(get_m(A) == get_n(A));
+  EXPECT(get_m(B) == get_n(B));
+  EXPECT(get_m(C) == get_n(C));
 
   // These are TMP data which don't have a valid copy yet
   for (int col = 0; col < 2; col++)

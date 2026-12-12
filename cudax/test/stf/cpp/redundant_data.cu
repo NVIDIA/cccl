@@ -16,7 +16,6 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cstddef>
 
 using namespace cuda::experimental::stf;
@@ -70,9 +69,9 @@ void run(double (&X)[N], double (&Y)[N])
 
   // After sync, we can inspect the returned values.
   // First two vectors are different
-  assert(ret1 > 0);
+  EXPECT(ret1 > 0);
   // Other two vectors are equal
-  assert(ret2 == 0);
+  EXPECT(ret2 == 0);
 }
 
 int main()

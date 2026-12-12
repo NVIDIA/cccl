@@ -17,7 +17,6 @@
  */
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -82,15 +81,15 @@ public:
     n  = NCOLS;
     nb = BLOCKSIZE_COLS;
 
-    assert(m % mb == 0);
-    assert(n % nb == 0);
+    EXPECT((m % mb) == 0);
+    EXPECT((n % nb) == 0);
 
     size_t s = m * n * sizeof(T);
     // cuda_try(cudaMallocHost(&h_array, m*n*sizeof(T)));
     // fprintf(stderr, "Allocating %ld x %ld x %ld = %ld bytes (%f GB) on host for %s\n", m, n, sizeof(T), s,
     //        s / (1024.0 * 1024.0 * 1024.0), _symbol);
     h_array = (T*) malloc(s);
-    assert(h_array);
+    EXPECT(h_array != nullptr);
     cuda_try(cudaHostRegister(h_array, s, cudaHostRegisterPortable));
     // cuda_try(cudaMalloc(&d_array, m*n*sizeof(T)));
 
@@ -131,7 +130,7 @@ public:
       }
     }
 
-    assert(grid_p * grid_q == ndevs);
+    EXPECT((grid_p * grid_q) == ndevs);
 
     // std::cout << "FOUND " << ndevs << " DEVICES "
     //          << "p=" << grid_p << " q=" << grid_q << '\n';
@@ -286,7 +285,7 @@ void DTRTRI(cublasFillMode_t uplo, cublasDiagType_t diag, matrix<double>& A, int
   // Preallocate a buffer used by CUSOLVER
   size_t workspaceInBytesOnDevice, workspaceInBytesOnHost;
   int64_t m_a00 = A.mb;
-  assert(A.mb == A.nb);
+  EXPECT(A.mb == A.nb);
 
   cuda_try(cusolverDnXtrtri_bufferSize(
     get_cusolver_handle(),
@@ -550,7 +549,7 @@ cusolverStatus_t cusolverDnDlacpy(
 // Pretend there is a CUBLAS interface for DLAAUM
 void cublasDnDlaaum_bufferSize(cublasHandle_t /*unused*/, int m, int n, size_t* Workspace_size)
 {
-  assert(Workspace_size);
+  EXPECT(Workspace_size != nullptr);
   *Workspace_size = m * n * sizeof(double);
 }
 
@@ -575,7 +574,7 @@ void cublasDnDlaaum(
   // We use a full copy of A !
   // fprintf(stderr, "GOT Workspace_size %ld ... expected %d\n", Workspace_size, m * n * sizeof(double));
   std::ignore = Workspace_size;
-  assert(Workspace_size >= m * n * sizeof(double));
+  EXPECT(Workspace_size >= m * n * sizeof(double));
 
   double* B = Workspace_d;
   int ldB   = m;
@@ -839,11 +838,11 @@ void PDPOTRF(matrix<double>& A)
   ctx.get_dot()->set_current_color("yellow");
 #endif
 
-  assert(A.m == A.n);
-  assert(A.mt == A.nt);
+  EXPECT(A.m == A.n);
+  EXPECT(A.mt == A.nt);
 
   int NBLOCKS = A.mt;
-  assert(A.mb == A.nb);
+  EXPECT(A.mb == A.nb);
 
   for (int K = 0; K < NBLOCKS; K++)
   {
@@ -1007,7 +1006,7 @@ void PDGEMM(cublasOperation_t transa,
         //================================
         if (transb == CUBLAS_OP_N)
         {
-          assert(A.nt == B.mt);
+          EXPECT(A.nt == B.mt);
           for (size_t k = 0; k < A.nt; k++)
           {
             double zbeta = k == 0 ? beta : 1.0;
@@ -1063,7 +1062,7 @@ void PDTRTRI(matrix<double>& A, cublasFillMode_t uplo, cublasDiagType_t diag)
 {
   nvtx_range r("PDTRTRI");
 
-  assert(uplo == CUBLAS_FILL_MODE_LOWER);
+  EXPECT(uplo == CUBLAS_FILL_MODE_LOWER);
 
   for (size_t k = 0; k < A.nt; k++)
   {
@@ -1099,7 +1098,7 @@ void PDTRTRI(matrix<double>& A, cublasFillMode_t uplo, cublasDiagType_t diag)
 void PDLAUUM(matrix<double>& A, cublasFillMode_t uplo)
 {
   nvtx_range r("PDLAUUM");
-  assert(uplo == CUBLAS_FILL_MODE_LOWER);
+  EXPECT(uplo == CUBLAS_FILL_MODE_LOWER);
 
   for (size_t k = 0; k < A.mt; k++)
   {
@@ -1684,7 +1683,7 @@ int main(int argc, char** argv)
     NB = atoi(argv[2]);
   }
 
-  assert(N % NB == 0);
+  EXPECT((N % NB) == 0);
 
   run(N, NB);
 }

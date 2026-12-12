@@ -16,7 +16,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 
@@ -71,9 +70,9 @@ int main()
   for (size_t ind = 0; ind < N; ind++)
   {
     // Y should be Y0 + NITER alpha X0
-    assert(fabs(Y[ind] - (Y0(ind) + (NITER * alpha * X0(ind)))) < 0.0001);
+    EXPECT(fabs(Y[ind] - (Y0(ind) + (NITER * alpha * X0(ind)))) < 0.0001);
 
     // X should be X0
-    assert(fabs(X[ind] - X0(ind)) < 0.0001);
+    EXPECT(fabs(X[ind] - X0(ind)) < 0.0001);
   }
 }

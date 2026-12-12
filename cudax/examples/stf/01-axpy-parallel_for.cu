@@ -17,7 +17,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 
@@ -60,7 +59,7 @@ int main()
 
   for (size_t i = 0; i < N; i++)
   {
-    assert(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
-    assert(fabs(X[i] - X0(i)) < 0.0001);
+    EXPECT(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
+    EXPECT(fabs(X[i] - X0(i)) < 0.0001);
   }
 }

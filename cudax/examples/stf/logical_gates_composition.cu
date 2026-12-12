@@ -15,7 +15,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <string>
 
@@ -24,7 +23,7 @@ using namespace cuda::experimental::stf;
 // z = AND(x,y)
 logical_data<slice<int>> AND(context& ctx, logical_data<slice<int>> x, logical_data<slice<int>> y)
 {
-  assert(x.shape().size() == y.shape().size());
+  EXPECT(x.shape().size() == y.shape().size());
 
   auto z = ctx.logical_data(x.shape());
 

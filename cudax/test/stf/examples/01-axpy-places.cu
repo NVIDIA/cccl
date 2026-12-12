@@ -19,7 +19,6 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -86,7 +85,7 @@ void run()
   t->*[&](auto, auto sX, auto sY) {
     const size_t grid_size = t.grid_dims().size();
 
-    assert(N % grid_size == 0);
+    EXPECT((N % grid_size) == 0);
 
     for (size_t i = 0; i < grid_size; i++)
     {

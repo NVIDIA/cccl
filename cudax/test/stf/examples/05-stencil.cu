@@ -10,7 +10,6 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -187,7 +186,7 @@ void update_outer_interfaces(data_block<T>& bn, data_block<T>& left, data_block<
 template <typename T>
 void copy_array(data_block<T>& bn, data_block<T>& bn1)
 {
-  assert(bn.get_preferred_devid() == bn1.get_preferred_devid());
+  EXPECT(bn.get_preferred_devid() == bn1.get_preferred_devid());
   copy_task<T>(
     bn.get_block_size() + (2 * bn.get_ghost_size()), bn1.get_handle(), 0, bn.get_handle(), 0, bn.get_preferred_devid());
 }
