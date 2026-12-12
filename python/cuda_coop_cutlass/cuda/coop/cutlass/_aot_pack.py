@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import sys
 import tempfile
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -381,6 +382,18 @@ def record(
         raise CaptureError(f"Conflicting artifacts for AOT bundle {key}")
 
 
+def _consumer_linker_version() -> tuple[int, int]:
+    if sys.platform == "win32":
+        from ._compiler._nvjitlink import load_nvjitlink
+
+        _, version = load_nvjitlink()
+        return version
+
+    from cutlass import CUDA_VERSION
+
+    return CUDA_VERSION.major, CUDA_VERSION.minor
+
+
 def lookup(
     key: str, arch: str, expressions: tuple[str, ...]
 ) -> tuple[bytes, dict[str, ScratchLayout], tuple[int, int]] | None:
@@ -398,18 +411,16 @@ def lookup(
         if info.arch != arch or set(expressions) != layouts.keys():
             raise PackIntegrityError(f"Inconsistent metadata for bundle {key}")
         try:
-            from cutlass import CUDA_VERSION
-
-            major, minor = CUDA_VERSION.major, CUDA_VERSION.minor
-        except (ImportError, AttributeError) as exc:
-            reason = f"cannot determine the CuTe toolchain version: {exc}"
+            major, minor = _consumer_linker_version()
+        except (ImportError, AttributeError, OSError, RuntimeError) as exc:
+            reason = f"cannot determine the device linker version: {exc}"
         else:
             producer_major, producer_minor = info.producer_version
             if major == producer_major and minor >= producer_minor:
                 return blob, layouts, info.producer_version
             reason = (
                 f"producer NVRTC {producer_major}.{producer_minor} and "
-                f"consumer CuTe toolchain {major}.{minor} are incompatible"
+                f"consumer device linker {major}.{minor} are incompatible"
             )
     if mode == "required":
         raise PackMissError(f"Required AOT bundle {key} ({arch}): {reason}")

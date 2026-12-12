@@ -6,7 +6,6 @@
 
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import cutlass
 import pytest
@@ -61,13 +60,14 @@ def test_capture_cached_provider_and_handle_changed_specialization(
 
     monkeypatch.setattr(_nvrtc, "resolve_compile_context", forbid_jit)
     with aot.use(pack, mode="required") as info:
-        # This resolver test compares bytes without linking. Model a CuTe
-        # consumer matching the compiler that produced the captured artifact.
+        # This resolver test compares bytes without linking. Model a device
+        # linker matching the compiler that produced the captured artifact.
         assert info is not None
         (entry,) = info.entries
-        major, minor = entry.producer_version
         monkeypatch.setattr(
-            cutlass, "CUDA_VERSION", SimpleNamespace(major=major, minor=minor)
+            _aot_pack,
+            "_consumer_linker_version",
+            lambda: entry.producer_version,
         )
         assert compile_provider(1).read_bytes() == original
         # Even though the JIT cache now contains value(2), the pack does not.
