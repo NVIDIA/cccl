@@ -46,13 +46,13 @@ template <typename _To, typename _From, __simd_size_type _Np>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_storage<_To, __fixed_size<_Np>>
 __cast_lanes(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
-  __simd_storage<_To, __fixed_size<_Np>> __out{};
+  __simd_storage<_To, __fixed_size<_Np>> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
   for (__simd_size_type __i = 0; __i < _Np; ++__i)
   {
-    __out.__set(__i, static_cast<_To>(__src.__get(__i)));
+    __result.__set(__i, static_cast<_To>(__src.__get(__i)));
   }
-  return __out;
+  return __result;
 }
 
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
@@ -63,16 +63,16 @@ template <typename _To, typename _From, __simd_size_type _Np>
 __cast_narrow_iu16x2_to_i8x4(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
   using _Storage _CCCL_NODEBUG = __simd_storage<_To, __fixed_size<_Np>>;
-  const auto __in              = ::cuda::std::simd::__to_unsigned_storage(__src);
-  __simd_storage_u32_t<_Storage> __out{};
+  const auto __src_words       = ::cuda::std::simd::__to_unsigned_storage(__src);
+  __simd_storage_u32_t<_Storage> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
-  for (size_t __i = 0; __i < __out.size(); ++__i)
+  for (size_t __i = 0; __i < __result.size(); ++__i)
   {
     const auto __next = (2 * __i) + 1;
-    const auto __hi   = __next < __in.size() ? __in[__next] : 0u;
-    __out[__i]        = ::__byte_perm(__in[2 * __i], __hi, 0x6420);
+    const auto __hi   = __next < __src_words.size() ? __src_words[__next] : 0u;
+    __result[__i]     = ::__byte_perm(__src_words[2 * __i], __hi, 0x6420);
   }
-  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__out);
+  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__result);
 }
 
 // Pack the low halfword of each input. Wider lanes contribute their low 32-bit word.
@@ -81,27 +81,27 @@ template <typename _To, typename _From, __simd_size_type _Np>
 __cast_narrow_iu32_to_i16x2(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
   using _Storage _CCCL_NODEBUG = __simd_storage<_To, __fixed_size<_Np>>;
-  __simd_storage_u32_t<_Storage> __out{};
+  __simd_storage_u32_t<_Storage> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
-  for (size_t __i = 0; __i < __out.size(); ++__i)
+  for (size_t __i = 0; __i < __result.size(); ++__i)
   {
     const auto __next = (2 * __i) + 1;
     const auto __lo   = static_cast<uint32_t>(__src.__data[2 * __i]);
     const auto __hi   = __next < _Np ? static_cast<uint32_t>(__src.__data[__next]) : 0u;
-    __out[__i]        = ::__byte_perm(__lo, __hi, 0x5410);
+    __result[__i]     = ::__byte_perm(__lo, __hi, 0x5410);
   }
-  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__out);
+  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__result);
 }
 
 template <typename _To, typename _From, __simd_size_type _Np>
 [[nodiscard]] _CCCL_DEVICE_API __simd_storage<_To, __fixed_size<_Np>>
 __cast_narrow(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
-  if constexpr (sizeof(_From) == 2 && sizeof(_To) == 1)
+  if constexpr (sizeof(_From) == sizeof(uint16_t) && sizeof(_To) == sizeof(uint8_t))
   {
     return ::cuda::std::simd::__cast_narrow_iu16x2_to_i8x4<_To>(__src);
   }
-  else if constexpr (sizeof(_To) == 2)
+  else if constexpr (sizeof(_To) == sizeof(uint16_t))
   {
     return ::cuda::std::simd::__cast_narrow_iu32_to_i16x2<_To>(__src);
   }
@@ -111,7 +111,8 @@ __cast_narrow(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
   }
 }
 
-// PTX prmt can replicate a byte's sign bit. Expose the equivalent scalar value so nvcc can fold the inline PTX.
+// __byte_perm only copies bytes. PTX prmt also lets a selector replicate a source byte's sign bit.
+// Expose the equivalent scalar value so nvcc can fold the inline PTX.
 [[nodiscard]] _CCCL_DEVICE_API inline uint32_t
 __cast_sign_extend_bytes(uint32_t __word, uint32_t __selector, [[maybe_unused]] uint32_t __expected) noexcept
 {
@@ -128,18 +129,19 @@ template <typename _To, typename _From, __simd_size_type _Np>
 __cast_widen_i8x4_to_i16x2(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
   using _Storage _CCCL_NODEBUG = __simd_storage<_To, __fixed_size<_Np>>;
-  const auto __in              = ::cuda::std::simd::__to_unsigned_storage(__src);
-  __simd_storage_u32_t<_Storage> __out{};
+  const auto __src_words       = ::cuda::std::simd::__to_unsigned_storage(__src);
+  __simd_storage_u32_t<_Storage> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
-  for (size_t __i = 0; __i < __out.size(); ++__i)
+  for (size_t __i = 0; __i < __result.size(); ++__i)
   {
-    const auto __next = (2 * __i) + 1;
-    const auto __lo   = static_cast<uint16_t>(__src.__data[2 * __i]);
-    const auto __hi   = __next < _Np ? static_cast<uint32_t>(__src.__data[__next]) : 0u;
-    __out[__i] =
-      ::cuda::std::simd::__cast_sign_extend_bytes(__in[__i / 2], __i % 2 == 0 ? 0x9180 : 0xb3a2, __lo | (__hi << 16));
+    const auto __next     = (2 * __i) + 1;
+    const auto __lo       = static_cast<uint16_t>(__src.__data[2 * __i]);
+    const auto __hi       = __next < _Np ? static_cast<uint32_t>(__src.__data[__next]) : 0u;
+    const auto __selector = __i % 2 == 0 ? 0x9180u : 0xB3A2u;
+    const auto __expected = __lo | (__hi << 16);
+    __result[__i]         = ::cuda::std::simd::__cast_sign_extend_bytes(__src_words[__i / 2], __selector, __expected);
   }
-  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__out);
+  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__result);
 }
 
 template <typename _To, typename _From, __simd_size_type _Np>
@@ -147,14 +149,14 @@ template <typename _To, typename _From, __simd_size_type _Np>
 __cast_widen_u8x4_to_u16x2(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
   using _Storage _CCCL_NODEBUG = __simd_storage<_To, __fixed_size<_Np>>;
-  const auto __in              = ::cuda::std::simd::__to_unsigned_storage(__src);
-  __simd_storage_u32_t<_Storage> __out{};
+  const auto __src_words       = ::cuda::std::simd::__to_unsigned_storage(__src);
+  __simd_storage_u32_t<_Storage> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
-  for (size_t __i = 0; __i < __out.size(); ++__i)
+  for (size_t __i = 0; __i < __result.size(); ++__i)
   {
-    __out[__i] = ::__byte_perm(__in[__i / 2], 0u, __i % 2 == 0 ? 0x4140 : 0x4342);
+    __result[__i] = ::__byte_perm(__src_words[__i / 2], 0u, __i % 2 == 0 ? 0x4140 : 0x4342);
   }
-  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__out);
+  return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(__result);
 }
 
 // Advance all four selectors to the byte or halfword to extend. Selectors 4..7 all read zero.
@@ -188,30 +190,30 @@ __cast_widen_lanes(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexce
 {
   static_assert(::cuda::std::in_range<uint32_t>(_Np), "SIMD size must fit in uint32_t");
   constexpr uint32_t __lanes_per_word = sizeof(uint32_t) / sizeof(_From);
-  const auto __in                     = ::cuda::std::simd::__to_unsigned_storage(__src);
-  __simd_storage<_To, __fixed_size<_Np>> __out{};
+  const auto __src_words              = ::cuda::std::simd::__to_unsigned_storage(__src);
+  __simd_storage<_To, __fixed_size<_Np>> __result{};
   _CCCL_PRAGMA_UNROLL_FULL()
   for (uint32_t __i = 0; __i < _Np; ++__i)
   {
-    const auto __word = __in[__i / __lanes_per_word];
+    const auto __word = __src_words[__i / __lanes_per_word];
     const auto __lane = __i % __lanes_per_word;
     if constexpr (is_signed_v<_From>)
     {
-      __out.__data[__i] = static_cast<_To>(_Widen(__word, __lane, __src.__data[__i]));
+      __result.__data[__i] = static_cast<_To>(_Widen(__word, __lane, __src.__data[__i]));
     }
     else
     {
-      __out.__data[__i] = static_cast<_To>(_Widen(__word, __lane));
+      __result.__data[__i] = static_cast<_To>(_Widen(__word, __lane));
     }
   }
-  return __out;
+  return __result;
 }
 
 template <typename _To, typename _From, __simd_size_type _Np>
 [[nodiscard]] _CCCL_DEVICE_API __simd_storage<_To, __fixed_size<_Np>>
 __cast_widen(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
 {
-  if constexpr (sizeof(_To) == 2)
+  if constexpr (sizeof(_To) == sizeof(uint16_t))
   {
     if constexpr (is_signed_v<_From>)
     {
@@ -222,19 +224,19 @@ __cast_widen(const __simd_storage<_From, __fixed_size<_Np>>& __src) noexcept
       return ::cuda::std::simd::__cast_widen_u8x4_to_u16x2<_To>(__src);
     }
   }
-  else if constexpr (sizeof(_From) == 1 && is_signed_v<_From>)
+  else if constexpr (sizeof(_From) == sizeof(uint8_t) && is_signed_v<_From>)
   {
     return ::cuda::std::simd::__cast_widen_lanes<_To, __cast_widen_i8x4_to_i32>(__src);
   }
-  else if constexpr (sizeof(_From) == 2 && is_signed_v<_From>)
+  else if constexpr (sizeof(_From) == sizeof(uint16_t) && is_signed_v<_From>)
   {
     return ::cuda::std::simd::__cast_widen_lanes<_To, __cast_widen_i16x2_to_i32>(__src);
   }
-  else if constexpr (sizeof(_From) == 1 && sizeof(_To) == 4)
+  else if constexpr (sizeof(_From) == sizeof(uint8_t) && sizeof(_To) == sizeof(uint32_t))
   {
     return ::cuda::std::simd::__cast_widen_lanes<_To, __cast_widen_u8x4_to_u32>(__src);
   }
-  else if constexpr (sizeof(_From) == 2 && sizeof(_To) == 4)
+  else if constexpr (sizeof(_From) == sizeof(uint16_t) && sizeof(_To) == sizeof(uint32_t))
   {
     return ::cuda::std::simd::__cast_widen_lanes<_To, __cast_widen_u16x2_to_u32>(__src);
   }
