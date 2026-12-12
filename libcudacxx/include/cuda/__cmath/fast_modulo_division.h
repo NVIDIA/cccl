@@ -121,7 +121,6 @@ public:
       _CCCL_ASSERT(__dividend >= 0, "dividend must be non-negative");
     }
     using __common_t       = ::cuda::std::common_type_t<_Tp, _Lhs>;
-    using __ucommon_t      = ::cuda::std::make_unsigned_t<__common_t>;
     using __unsigned_lhs_t = ::cuda::std::make_unsigned_t<_Lhs>;
     const auto __div       = __divisor1.__divisor; // cannot use structure binding because of clang-14
     const auto __mul       = __divisor1.__multiplier;
@@ -131,7 +130,7 @@ public:
     {
       if (__mul == 0) // divisor is a power of two
       {
-        return static_cast<__common_t>(static_cast<__ucommon_t>(__udividend) >> __shift_);
+        return static_cast<__common_t>(static_cast<__unsigned_t>(__udividend) >> __shift_);
       }
       // if dividend is a signed type, overflow is not possible
       if (is_signed_v<_Lhs> || __udividend != (::cuda::std::numeric_limits<__unsigned_lhs_t>::max)()) // avoid overflow
@@ -143,7 +142,10 @@ public:
     {
       return static_cast<__common_t>(__dividend);
     }
-    const auto __higher_bits = ::cuda::mul_hi(static_cast<__ucommon_t>(__udividend), static_cast<__ucommon_t>(__mul));
+    // The multiplier and the shift are computed for the width of _Tp, so the multiply-high must run at that width, not
+    // in the common type, which is int when both types are narrower than int. The dividend fits in __unsigned_t because
+    // it is non-negative and max(_Lhs) <= max(_Tp).
+    const auto __higher_bits = ::cuda::mul_hi(static_cast<__unsigned_t>(__udividend), static_cast<__unsigned_t>(__mul));
     const auto __quotient    = static_cast<__common_t>(__higher_bits >> __shift_);
     _CCCL_ASSERT(__quotient == static_cast<__common_t>(__dividend / __div), "wrong __quotient");
     return __quotient;

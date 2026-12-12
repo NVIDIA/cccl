@@ -96,6 +96,30 @@ TEST_HOST_DEVICE_FUNC void test_boundary_divisors(value_t value)
   }
 }
 
+// every non-negative dividend, for dividend and divisor types whose common type is int
+template <typename value_t, typename divisor_t>
+TEST_HOST_DEVICE_FUNC void test_all_small_dividends()
+{
+  constexpr int max_value = cuda::std::numeric_limits<value_t>::max();
+  for (int value = 0; value <= max_value; ++value)
+  {
+    test_boundary_divisors<value_t, divisor_t>(static_cast<value_t>(value));
+  }
+}
+
+TEST_HOST_DEVICE_FUNC void test_mixed_small_types()
+{
+  assert(uint8_t{200} / cuda::fast_mod_div<uint16_t>{3} == 66);
+  assert(uint8_t{200} % cuda::fast_mod_div<uint16_t>{3} == 2);
+  assert(int8_t{100} / cuda::fast_mod_div<int16_t>{10} == 10);
+  assert(int8_t{100} % cuda::fast_mod_div<int16_t>{10} == 0);
+  test_all_small_dividends<uint8_t, uint16_t>();
+  test_all_small_dividends<int8_t, int16_t>();
+  test_all_small_dividends<uint8_t, int16_t>();
+  test_all_small_dividends<int8_t, uint16_t>();
+  test_all_small_dividends<int8_t, uint8_t>();
+}
+
 struct PositiveDistribution
 {
   cuda::std::minstd_rand0 rng;
@@ -173,6 +197,9 @@ TEST_HOST_DEVICE_FUNC bool test()
   test<uint64_t, uint64_t>();
   //
   test<int16_t, int>();
+  test<int8_t, int16_t>();
+  test<uint8_t, uint16_t>();
+  test<int8_t, uint8_t>();
   test<int8_t, unsigned>();
   test<uint8_t, unsigned>();
   test<int, unsigned>();
@@ -185,6 +212,7 @@ TEST_HOST_DEVICE_FUNC bool test()
   test<int64_t, __uint128_t>();
 #endif // _CCCL_HAS_INT128()
 
+  test_mixed_small_types();
   test_cpp_semantic();
   test_divisor_is_never_one();
 
