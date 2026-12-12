@@ -66,7 +66,7 @@ template <typename K, typename V>
 inline constexpr bool has_16bit_member_v<KeyValuePair<K, V>> = is_16bit_integer_v<K> || is_16bit_integer_v<V>;
 
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
-template <typename T, int LogicalWarpThreads>
+template <typename T, int LogicalWarpThreads, bool Broadcast = false>
 struct WarpReduceShfl
 {
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= warp_threads,
@@ -273,13 +273,21 @@ struct WarpReduceShfl
     }
   }
 
-  // Unrolls the reduction steps when all lanes are valid: no range check, only lane 0 holds the result
-  template <typename ReductionOp>
+  // Unroll the reduction for a full power-of-two group. XOR exchanges give every lane the aggregate.
+  template <bool UseXor, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void FullShuffleReduce(T& input, ReductionOp reduction_op)
   {
     ::cuda::static_for<steps>([&](const int step) {
-      const T tmp = ::cuda::device::warp_shuffle_down<LogicalWarpThreads>(input, 1u << step, member_mask).data;
-      input       = reduction_op(input, tmp);
+      if constexpr (UseXor)
+      {
+        const T peer = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(input, 1u << step, member_mask).data;
+        input        = reduction_op(input, peer);
+      }
+      else
+      {
+        const T peer = ::cuda::device::warp_shuffle_down<LogicalWarpThreads>(input, 1u << step, member_mask).data;
+        input        = reduction_op(input, peer);
+      }
     });
   }
 
@@ -291,7 +299,11 @@ struct WarpReduceShfl
     // Dispatch to more efficient intrinsics when applicable
     [[maybe_unused]] const int last_lane = AllValidLanes ? LogicalWarpThreads - 1 : valid_items - 1;
 
-    if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+    if constexpr (LogicalWarpThreads == 1)
+    {
+      return input;
+    }
+    else if constexpr (is_warp_vote_any_op<ReductionOp, T>)
     {
       return ::__any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
     }
@@ -315,14 +327,20 @@ struct WarpReduceShfl
         }
       }
       // All logical lanes being valid does not fill the shuffle width for a non-power-of-two group.
-      if constexpr (is_power_of_two && AllValidLanes && ::cuda::is_trivially_copyable_v<T>)
+      constexpr bool full_shuffle = is_power_of_two && AllValidLanes && ::cuda::is_trivially_copyable_v<T>;
+      constexpr bool use_xor      = Broadcast && full_shuffle && ;
+      if constexpr (full_shuffle)
       {
-        FullShuffleReduce(reduce_value, reduction_op);
+        FullShuffleReduce<use_xor>(reduce_value, reduction_op);
       }
       else
       {
         // Keep the last_lane clamp: invalid lanes may not exist in an incomplete physical warp.
         ShuffleReduce(reduce_value, reduction_op, last_lane);
+      }
+      if constexpr (Broadcast && !use_xor)
+      {
+        return _CUB::ShuffleIndex<shuffle_threads>(reduce_value, 0, member_mask);
       }
       return reduce_value;
     }
