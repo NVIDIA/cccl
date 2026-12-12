@@ -1222,9 +1222,9 @@ __internal_fpmp2_round_product(const _FpType __a, const _FpType __b, _FpType* __
 // x = k c + phi for c = __c0 + __c1 + __c2 and k = round(x / c): returns k and phi as a pair.
 // __c0 is short enough (9 bits for |k| < 2^15 and float limbs, 34 bits for |k| < 2^18 and
 // double) that k __c0 and x_hi - k __c0 are exact.
-// k is taken from x_hi + x_lo, which is x_hi for a normalized pair: a pair of low-accuracy
-// arithmetic whose high limb does not carry the value ((2^24, 0.25) - 2^24 is (0, 0.25)) is
-// then reduced like any other.
+// k is taken from x_hi + x_lo, which is x_hi for a normalized pair. x_hi - k __c0 is exact only
+// for a high limb that is close to the value, so a pair of low-accuracy arithmetic whose high
+// limb does not carry the value ((2^25, 2 - 2^25) is 2) has to be renormalized by the caller.
 template <typename _FpType>
 [[nodiscard]] _CCCL_FPMP_CORE_API int __internal_fpmp2_exp_reduce(
   const _FpType __x_hi,
