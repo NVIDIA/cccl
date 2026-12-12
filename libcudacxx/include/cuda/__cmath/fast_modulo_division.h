@@ -226,7 +226,7 @@ div(_Tp __dividend, fast_mod_div<_Lhs, _DivisorIsNeverOne> __divisor) noexcept
 {
   const auto __quotient  = __dividend / __divisor;
   const auto __remainder = __dividend - (__quotient * __divisor);
-  return {__quotient, __remainder};
+  return {static_cast<_Tp>(__quotient), static_cast<_Lhs>(__remainder)};
 }
 
 _CCCL_END_NAMESPACE_CUDA
