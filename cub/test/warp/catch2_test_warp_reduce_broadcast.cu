@@ -1,6 +1,7 @@
-// SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. BroadcastReduce rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/util_type.cuh>
 #include <cub/warp/warp_reduce.cuh>
 #include <cub/warp/warp_reduce_broadcast.cuh>
 
@@ -47,15 +48,18 @@ template <typename T, int Width, typename Cases>
 void check_results(Cases cases)
 {
   using results_t = typename Cases::results_t;
-  c2h::device_vector<results_t> results(block_threads);
-  c2h::device_vector<results_t> reference(block_threads / Width);
+  // NVCC 12.0 crashes when it compiles device value-initialization for arrays of 128-bit integers.
+  c2h::host_vector<results_t> actual(block_threads);
+  c2h::host_vector<results_t> expected(block_threads / Width);
+  c2h::device_vector<results_t> results   = actual;
+  c2h::device_vector<results_t> reference = expected;
   warp_reduce_broadcast_test_kernel<T, Width>
     <<<1, block_threads>>>(thrust::raw_pointer_cast(results.data()), thrust::raw_pointer_cast(reference.data()), cases);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  const c2h::host_vector<results_t> actual   = results;
-  const c2h::host_vector<results_t> expected = reference;
+  actual   = results;
+  expected = reference;
   for (int tid = 0; tid < block_threads; ++tid)
   {
     // half of the groups are not active
@@ -75,8 +79,8 @@ struct boolean_cases
   __device__ results_t operator()(BroadcastReduce reduce, int tid, int lane) const
   {
     const bool flag = tid < 32 && lane == 0;
-    return {reduce.BroadcastReduce(flag, cuda::std::logical_or<>{}), //
-            reduce.BroadcastReduce(!flag, cuda::std::logical_and<>{})};
+    return {reduce.Reduce(flag, cuda::std::logical_or<>{}), //
+            reduce.Reduce(!flag, cuda::std::logical_and<>{})};
   }
 };
 
@@ -88,7 +92,7 @@ struct integer_cases
   template <typename BroadcastReduce>
   __device__ results_t operator()(BroadcastReduce reduce, int tid, int) const
   {
-    const T value   = static_cast<T>(tid % 6 + 1);
+    const T value   = static_cast<T>((tid % 6) + 1);
     const T items[] = {value, T{1}};
     return {reduce.Sum(value), //
             reduce.Min(value),
@@ -102,7 +106,7 @@ struct integer_cases
 template <typename T, int Width>
 struct floating_point_cases
 {
-  using bits_t    = cuda::std::array<unsigned char, sizeof(T)>;
+  using bits_t    = typename cub::Traits<T>::UnsignedBits;
   using results_t = cuda::std::array<bits_t, 3>;
 
   template <typename BroadcastReduce>
@@ -138,7 +142,7 @@ struct custom_operator_cases
     value.key = static_cast<unsigned>(tid);
     value.val = value.key + 1;
     const custom_t items[]{value, value};
-    return {reduce.BroadcastReduce(value, custom_plus{}), reduce.BroadcastReduce(items, custom_plus{})};
+    return {reduce.Reduce(value, custom_plus{}), reduce.Reduce(items, custom_plus{})};
   }
 };
 

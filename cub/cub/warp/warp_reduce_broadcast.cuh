@@ -81,7 +81,7 @@ class WarpReduceBroadcast
 
 public:
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= detail::warp_threads
-                  && cuda::is_power_of_two(LogicalWarpThreads),
+                  && ::cuda::is_power_of_two(LogicalWarpThreads),
                 "LogicalWarpThreads must be a power of two in the range [1, 32]");
 
   using TempStorage = Uninitialized<NullType>;

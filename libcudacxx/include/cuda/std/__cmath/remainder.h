@@ -230,9 +230,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  ifdef _CCCL_BUILTIN_REMAINDERF128
   return _CCCL_BUILTIN_REMAINDERF128(__x, __y);
 #  else // ^^^ _CCCL_BUILTIN_REMAINDERF128 ^^^ / vvv !_CCCL_BUILTIN_REMAINDERF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_remainder(__x, __y);)
-  int __quotient;
-  return ::cuda::std::__remquo_fp128_impl(__x, __y, &__quotient);
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_remainder(__x, __y);),
+                                   (int __quotient; return ::cuda::std::__remquo_fp128_impl(__x, __y, &__quotient);))
 #  endif // ^^^ !_CCCL_BUILTIN_REMAINDERF128 ^^^
 }
 #endif // _CCCL_HAS_FLOAT128()
