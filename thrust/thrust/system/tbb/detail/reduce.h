@@ -23,6 +23,7 @@
 #include <thrust/system/tbb/detail/execution_policy.h>
 
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__optional/optional.h>
 
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_reduce.h>
@@ -36,23 +37,18 @@ template <typename RandomAccessIterator, typename OutputType, typename BinaryFun
 struct body
 {
   RandomAccessIterator first;
-  OutputType sum;
-  bool first_call; // TBB can invoke operator() multiple times on the same body
+  // empty until the body reduces its first range, so OutputType does not need a default constructor
+  ::cuda::std::optional<OutputType> sum;
   thrust::detail::wrapped_function<BinaryFunction, OutputType> binary_op;
 
-  // note: we only initialize sum with init to avoid calling OutputType's default constructor
-  _CCCL_HOST_API body(RandomAccessIterator first, OutputType init, BinaryFunction binary_op)
+  _CCCL_HOST_API body(RandomAccessIterator first, BinaryFunction binary_op)
       : first(first)
-      , sum(init)
-      , first_call(true)
       , binary_op{binary_op}
   {}
 
-  // note: we only initialize sum with b.sum to avoid calling OutputType's default constructor
+  // TBB can run the splitting constructor while b is reducing a range, so it must not read b.sum
   _CCCL_HOST_API body(body& b, ::tbb::split)
       : first(b.first)
-      , sum(b.sum)
-      , first_call(true)
       , binary_op{b.binary_op}
   {}
 
@@ -77,22 +73,21 @@ struct body
       temp = binary_op(temp, *iter);
     }
 
-    if (first_call)
+    // TBB can invoke operator() multiple times on the same body
+    if (sum)
     {
-      // first time body has been invoked
-      first_call = false;
-      sum        = temp;
+      *sum = binary_op(*sum, temp);
     }
     else
     {
-      // body has been previously invoked, accumulate temp into sum
-      sum = binary_op(sum, temp);
+      sum.emplace(temp);
     }
   } // end operator()()
 
   _CCCL_HOST_API void join(body& b)
   {
-    sum = binary_op(sum, b.sum);
+    _CCCL_ASSERT(sum && b.sum, "both bodies have reduced a range before they are joined");
+    *sum = binary_op(*sum, *b.sum);
   }
 }; // end body
 } // namespace reduce_detail
@@ -111,9 +106,9 @@ _CCCL_HOST_API OutputType reduce(
   }
 
   using Body = typename reduce_detail::body<InputIterator, OutputType, BinaryFunction>;
-  Body reduce_body(begin, init, binary_op);
+  Body reduce_body(begin, binary_op);
   ::tbb::parallel_reduce(::tbb::blocked_range<Size>(0, n), reduce_body);
-  return binary_op(init, reduce_body.sum);
+  return binary_op(init, *reduce_body.sum);
 }
 } // end namespace system::tbb::detail
 THRUST_NAMESPACE_END
