@@ -117,10 +117,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // External configuration macros
 */
 
-// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS /
+// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS / CCCL_FPMP_IMPLICIT_CONSTANTS /
 // CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP / CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE are
 // defined in the user-facing entry point <cuda/__fp/fpmp.h>, which also maps them
-// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT,
+// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT, _CCCL_FPMP_CONSTANT_CASTS,
 // _CCCL_FPMP_USE_OPT_FROM_DOUBLE, _CCCL_FPMP_USE_OPT_TO_DOUBLE) used below. The
 // standalone libcufp build TU includes this header directly and drives the mode
 // via _CCCL_FPMP_BUILD_LIB, so it does not need the public knobs.
@@ -481,6 +481,46 @@ inline constexpr bool __fpmp2_is_supported_fp_v = __fpmp2_is_fp32_v<_Tp> || __fp
 template <typename _Tp, typename _Fp>
 inline constexpr bool __fpmp2_is_lossless_fp_v =
   ::cuda::std::is_same_v<_Tp, _Fp> || (__fpmp2_is_fp32_v<_Tp> && __fpmp2_is_fp64_v<_Fp>);
+
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+/*
+// CCCL_FPMP_IMPLICIT_CONSTANTS (see fpmp_common.h): the implicit double -> fp32mp2
+// constructors accept constants only. Where consteval exists they are consteval.
+// Elsewhere they are force-inlined constexpr constructors that pass their argument
+// through __fpmp2_constant_double, which calls a function declared with the error
+// attribute unless __builtin_constant_p holds. For a constant, optimization removes
+// the call with its branch, so the check runs only in optimized GCC or Clang host code.
+*/
+#  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L
+#    define _CCCL_FPMP_CONSTANT_CTOR consteval
+#  else // ^^^ consteval ^^^ / vvv no consteval vvv
+#    define _CCCL_FPMP_CONSTANT_CTOR _CCCL_FORCEINLINE constexpr
+#    if defined(__OPTIMIZE__) && _CCCL_HOST_COMPILATION() && (_CCCL_COMPILER(GCC) || _CCCL_COMPILER(CLANG)) \
+      && _CCCL_HAS_ATTRIBUTE(__error__) && defined(_CCCL_BUILTIN_CONSTANT_P)
+#      define _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+_CCCL_HOST_DEVICE_API void __fpmp2_implicit_conversion_of_run_time_double() noexcept
+  __attribute__((__error__("implicit conversion of a run-time double to fp32mp2: write the cast, fp32mp2(d)")));
+#    endif // diagnosable
+#  endif // ^^^ no consteval ^^^
+
+// Returns __d. Without consteval, reports a __d the compiler does not know where it can.
+// Constant evaluation is skipped: there the value is known by definition, and
+// __builtin_constant_p is not required to say so about a function parameter. A compiler
+// that cannot tell constant evaluation apart skips the check altogether.
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr double __fpmp2_constant_double(double __d) noexcept
+{
+#  ifdef _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    if (!_CCCL_BUILTIN_CONSTANT_P(__d))
+    {
+      ::cuda::__fpmp2_implicit_conversion_of_run_time_double();
+    }
+  }
+#  endif // _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  return __d;
+}
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
 // Significand bits of one limb, counting the implicit leading bit.
 template <typename _Fp>
