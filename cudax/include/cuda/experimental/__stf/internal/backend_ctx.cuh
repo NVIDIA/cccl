@@ -181,10 +181,20 @@ protected:
     virtual ~impl()
     {
       // Make sure everything is clean before leaving that context
-      _CCCL_ASSERT(dangling_events.size() == 0, "");
+      _CCCL_ASSERT((dangling_events->*
+                    [](const event_list& dangling) {
+                      return dangling.size();
+                    })
+                     == 0,
+                   "");
 
       // Otherwise there are tasks which were not completed
-      _CCCL_ASSERT(leaves.size() == 0, "");
+      _CCCL_ASSERT((leaves.tasks->*
+                    [](const leaf_tasks::map_t& m) {
+                      return m.size();
+                    })
+                     == 0,
+                   "");
 
 #ifndef NDEBUG
       _CCCL_ASSERT(total_task_cnt == total_finished_task_cnt, "Not all tasks were finished.");
@@ -482,9 +492,9 @@ protected:
     // Instead of storing tasks, we store a map of id to event lists
     class leaf_tasks
     {
+    public:
       using map_t = ::std::unordered_map<int /* task_id */, event_list>;
 
-    public:
       /* Add one task to the leaf tasks */
       void add(const task& t)
       {
@@ -503,15 +513,6 @@ protected:
         };
       }
 
-      /* Remove all leaf tasks, and return them */
-      map_t take()
-      {
-        map_t all;
-        tasks.swap(all);
-        return all;
-      }
-
-    private:
       monitor<map_t> tasks;
     };
 
@@ -528,21 +529,26 @@ protected:
         dot.add_fence_vertex(fence_unique_id);
       }
 
-      // Sync with the events of all leaf tasks, which are no longer leaves after that
-      for (auto& [t_id, t_done_prereqs] : leaves.take())
-      {
-        // Add the events associated with the termination of that leaf tasks to the list of events
-        prereqs.merge(mv(t_done_prereqs));
-
-        // Add an edge between that leaf task and the fence node in the DOT output
-        if (dot_is_tracing)
+      leaves.tasks->*[&](leaf_tasks::map_t& tasks) {
+        // Sync with the events of all leaf tasks
+        for (auto& [t_id, t_done_prereqs] : tasks)
         {
-          dot.add_edge(t_id, fence_unique_id, reserved::edge_type::fence);
-        }
-      }
+          // Add the events associated with the termination of that leaf tasks to the list of events
+          prereqs.merge(mv(t_done_prereqs));
 
-      /* Erase start events if any */
-      start_events.clear();
+          // Add an edge between that leaf task and the fence node in the DOT output
+          if (dot_is_tracing)
+          {
+            dot.add_edge(t_id, fence_unique_id, reserved::edge_type::fence);
+          }
+        }
+
+        /* Remove all leaf tasks */
+        tasks.clear();
+
+        /* Erase start events if any */
+        start_events.clear();
+      };
 
       // Wait for all pending get() operations associated to frozen logical data
       pending_freeze->*[&](pending_freeze_t& pending) {

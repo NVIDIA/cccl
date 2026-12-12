@@ -53,7 +53,7 @@ namespace cuda::experimental::stf
  * @endcode
  *
  * A function that accepts a `const T` only reads. With a mutex that has `lock_shared()`, such as
- * `::std::shared_mutex`, it gets a shared lock: readers run together, writers run alone.
+ * `std::shared_mutex`, it gets a shared lock: readers run together, writers run alone.
  *
  * @code
  * monitor<::std::vector<int>, ::std::shared_mutex> v;
@@ -108,7 +108,7 @@ public:
   //! Calls `f(payload)` with the mutex locked and returns its result. The parameter of `f` picks the lock:
   //!
   //! - `f` accepts a `const T` (`[](const T&)`, `[](T)`): read access. The lock is shared if `Mutex` has
-  //!   `lock_shared()` (for instance `::std::shared_mutex`), so readers run together and only writers wait.
+  //!   `lock_shared()` (for instance `std::shared_mutex`), so readers run together and only writers wait.
   //! - `f` needs a `T&`: write access, with the mutex locked exclusively.
   //!
   //! A generic `f` (`[](auto&)`, `[](const auto&)`) cannot be asked what it accepts without compiling its

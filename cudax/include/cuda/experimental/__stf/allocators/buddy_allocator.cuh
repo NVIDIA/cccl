@@ -245,6 +245,11 @@ class buddy_allocator : public block_allocator_interface
 {
 public:
   _CCCL_HIDE_FROM_ABI buddy_allocator() = default;
+
+  // A copy would duplicate the free lists of buffers it does not own
+  buddy_allocator(const buddy_allocator&)            = delete;
+  buddy_allocator& operator=(const buddy_allocator&) = delete;
+
   _CCCL_HOST_API buddy_allocator(block_allocator_untyped root_allocator_)
       : root_allocator(::cuda::experimental::stf::mv(root_allocator_))
   {}

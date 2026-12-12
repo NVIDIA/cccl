@@ -63,6 +63,10 @@ public:
       : root_allocator(mv(root_allocator_))
   {}
 
+  // A copy would duplicate the cache entries of buffers it does not own
+  cached_block_allocator(const cached_block_allocator&)            = delete;
+  cached_block_allocator& operator=(const cached_block_allocator&) = delete;
+
   /**
    * @brief Allocates a memory block.
    *
@@ -222,6 +226,10 @@ public:
   cached_block_allocator_fifo(block_allocator_untyped root_allocator_)
       : root_allocator(mv(root_allocator_))
   {}
+
+  // A copy would duplicate the cache entries of buffers it does not own
+  cached_block_allocator_fifo(const cached_block_allocator_fifo&)            = delete;
+  cached_block_allocator_fifo& operator=(const cached_block_allocator_fifo&) = delete;
 
   /**
    * @brief Allocates a memory block.
