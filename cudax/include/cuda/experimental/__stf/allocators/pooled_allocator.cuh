@@ -38,12 +38,12 @@
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/monitor.cuh>
 #include <cuda/experimental/__stf/utility/pretty_print.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdlib>
 #include <list>
-#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -291,70 +291,80 @@ public:
                        event_list& prereqs)
   {
     const size_t padded_sz = next_power_of_two(block_size);
-    per_key_pools& pk      = pools_of(memory_node, padded_sz);
-    const ::std::scoped_lock guard(pk.key_mtx);
-    /* Try to find an existing allocation that has at least an available slot */
-    for (auto& pool : pk.pools)
-    {
-      if (pool.available_cnt > 0)
+    return pools_of(memory_node, padded_sz)->*[&](pools_t& pools) {
+      /* Try to find an existing allocation that has at least an available slot */
+      for (auto& pool : pools)
       {
-        return pool.get_entry(prereqs);
+        if (pool.available_cnt > 0)
+        {
+          return pool.get_entry(prereqs);
+        }
       }
-    }
 
-    /* There is no pool with an available slot so we need a new one */
-    return pk.pools
-      .emplace_back(
-        ctx, root_allocator, prereqs, memory_node, padded_sz, config.get_max_entries_per_place(), config.get_max_ratio())
-      .get_entry(prereqs);
+      /* There is no pool with an available slot so we need a new one */
+      return pools
+        .emplace_back(
+          ctx,
+          root_allocator,
+          prereqs,
+          memory_node,
+          padded_sz,
+          config.get_max_entries_per_place(),
+          config.get_max_ratio())
+        .get_entry(prereqs);
+    };
   }
 
   void release_pool_entry(const data_place& memory_node, size_t block_size, const event_list& prereqs, void* ptr)
   {
-    per_key_pools& pk = pools_of(memory_node, next_power_of_two(block_size));
-    const ::std::scoped_lock guard(pk.key_mtx);
-    for (auto& pool : pk.pools)
-    {
-      if (pool.is_inside(ptr))
+    const bool released = pools_of(memory_node, next_power_of_two(block_size))->*[&](pools_t& pools) {
+      for (auto& pool : pools)
       {
-        pool.release_entry(prereqs, ptr);
-        return;
+        if (pool.is_inside(ptr))
+        {
+          pool.release_entry(prereqs, ptr);
+          return true;
+        }
       }
-    }
+      return false;
+    };
 
-    // Only STF's own bookkeeping releases pointers here, so this is an internal invariant. Kept as a
-    // report and abort rather than _CCCL_VERIFY so the offending pointer stays in the message.
-    fprintf(stderr, "Error: pointer %p was released, but does not belong to a known pool.\n", ptr);
-    abort();
+    if (!released)
+    {
+      // Only STF's own bookkeeping releases pointers here, so this is an internal invariant. Kept as a
+      // report and abort rather than _CCCL_VERIFY so the offending pointer stays in the message.
+      fprintf(stderr, "Error: pointer %p was released, but does not belong to a known pool.\n", ptr);
+      abort();
+    }
   }
 
   event_list deinit_pools(backend_ctx_untyped& ctx)
   {
     // Runs at context finalize, and requires that no allocation or release is
-    // in flight: the pools are destroyed when it returns. Swap the map out
-    // under the lock so unpopulate's deallocations run outside it -- same
-    // janitor idiom as cached_block_allocator::deinit.
-    decltype(map) janitor;
-    {
-      const ::std::scoped_lock guard(mtx);
-      map.swap(janitor);
-    }
+    // in flight: the pools are destroyed when it returns. Swap the map out so
+    // unpopulate's deallocations run outside its lock -- same janitor idiom as
+    // cached_block_allocator::deinit.
+    buckets_t janitor;
+    buckets.swap(janitor);
+
     event_list res;
     for (auto& entry : janitor)
     {
-      for (block_data_pool& p : entry.second.pools)
-      {
-        event_list per_place_res;
-
-        for (auto& m : p.entries)
+      entry.second->*[&](pools_t& pools) {
+        for (block_data_pool& p : pools)
         {
-          per_place_res.merge(mv(m.prereqs));
+          event_list per_place_res;
+
+          for (auto& m : p.entries)
+          {
+            per_place_res.merge(mv(m.prereqs));
+          }
+
+          p.unpopulate(ctx, per_place_res);
+
+          res.merge(per_place_res);
         }
-
-        p.unpopulate(ctx, per_place_res);
-
-        res.merge(per_place_res);
-      }
+      };
     }
 
     return res;
@@ -396,38 +406,28 @@ private:
     return powerOfTwo;
   }
 
-  // All the pools of one (place, padded block size), with the mutex that
-  // serializes the operations on them
-  struct per_key_pools
-  {
-    // Protects `pools` and the state of each pool. Taken without `mtx` held,
-    // so creating a pool (a large backing allocation) only stalls allocations
-    // of the same place and size.
-    ::std::mutex key_mtx;
-    ::std::list<block_data_pool> pools;
-  };
+  // All the pools of one (place, padded block size). Each such bucket has its own monitor, taken without the
+  // one of the map held, so creating a pool (a large backing allocation) only stalls allocations of the same
+  // place and size.
+  using pools_t = ::std::list<block_data_pool>;
 
   // For each (memory node, padded block size), the pools of blocks of that size
-  ::std::unordered_map<::std::pair<size_t, size_t>,
-                       per_key_pools,
-                       ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>
-    map;
-
-  // Protects the lookups and insertions in `map` against concurrent task
-  // submission from multiple host threads. The pools of a bucket are protected
-  // by its own `per_key_pools::key_mtx`.
-  ::std::mutex mtx;
+  using buckets_t = ::std::unordered_map<::std::pair<size_t, size_t>,
+                                         monitor<pools_t>,
+                                         ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>;
+  monitor<buckets_t> buckets;
 
   // The bucket of a (place, padded block size), created empty on first use.
   // One pool set is shared by all logical data in a context. Task acquire()
   // only holds per-logical-data mutexes, so submitters with distinct logical
-  // data get here concurrently. `mtx` covers the map lookup and insertion
-  // only; an unordered_map never invalidates references on insertion, so the
-  // bucket stays valid once `mtx` is released.
-  per_key_pools& pools_of(const data_place& memory_node, size_t padded_sz)
+  // data get here concurrently. The monitor of the map covers the lookup and
+  // the insertion only; an unordered_map never invalidates references on
+  // insertion, so the bucket stays valid once that lock is released.
+  monitor<pools_t>& pools_of(const data_place& memory_node, size_t padded_sz)
   {
-    const ::std::scoped_lock guard(mtx);
-    return map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+    return buckets->*[&](buckets_t& m) -> monitor<pools_t>& {
+      return m.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+    };
   }
 
 private:

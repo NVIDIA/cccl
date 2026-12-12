@@ -101,7 +101,7 @@ public:
   //! mutexes are never held together, and the old payload dies with `other`, outside any lock.
   _CCCL_HOST_API monitor& operator=(monitor other)
   {
-    swap(other.payload);
+    this->swap(other.payload);
     return *this;
   }
 

@@ -59,12 +59,12 @@
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/monitor.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
 #include <cstdlib>
 #include <functional>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -284,8 +284,10 @@ protected:
     // We need logical_data_untyped_impl to be defined to print this
     void print_logical_data_summary() const;
 
-    ::std::unordered_map<int, reserved::logical_data_untyped_impl&> logical_data_ids;
-    mutable ::std::mutex logical_data_ids_mutex;
+    // The logical data of this context, by unique id. `previous_logical_data_stats` is also only used from within
+    // this monitor.
+    using logical_data_ids_t = ::std::unordered_map<int, reserved::logical_data_untyped_impl&>;
+    monitor<logical_data_ids_t> logical_data_ids;
 
     /**
      * @brief Add an allocator to the vector of allocators which will be
@@ -454,14 +456,15 @@ protected:
 
     void add_dangling_events(backend_ctx_untyped& bctx, const event_list& lst)
     {
-      auto guard = ::std::scoped_lock(dangling_events_mutex);
-      dangling_events.merge(lst);
-      /* If the number of dangling events gets too high, we try to optimize
-       * the list to avoid keeping events alive for no reason. */
-      if (dangling_events.size() > 16)
-      {
-        dangling_events.optimize(bctx);
-      }
+      dangling_events->*[&](event_list& dangling) {
+        dangling.merge(lst);
+        /* If the number of dangling events gets too high, we try to optimize
+         * the list to avoid keeping events alive for no reason. */
+        if (dangling.size() > 16)
+        {
+          dangling.optimize(bctx);
+        }
+      };
     }
 
     // Some asynchronous operations cannot be waited on when they occur.
@@ -469,62 +472,47 @@ protected:
     // asynchronous operations are not completed immediately (write back
     // copies, deallocations, ...). A fence can be used to wait on these
     // "dangling" events.
-    event_list dangling_events;
-    mutable ::std::mutex dangling_events_mutex;
+    monitor<event_list> dangling_events;
 
+    // To synchronize with all work submitted in this context, we need to
+    // synchronize will all "leaf tasks". Leaf tasks are task that have no
+    // outgoing dependencies. Leaf tasks will eventually depend on tasks which
+    // are not leaf, so it is sufficient to wait for leaf tasks.
+    //
+    // Instead of storing tasks, we store a map of id to event lists
     class leaf_tasks
     {
+      using map_t = ::std::unordered_map<int /* task_id */, event_list>;
+
     public:
       /* Add one task to the leaf tasks */
       void add(const task& t)
       {
-        // this will create a new key in the map
-        leaf_tasks_mutex.lock();
-        event_list& done_prereqs = leaf_tasks[t.get_unique_id()];
-        leaf_tasks_mutex.unlock();
-
-        // XXX we need a copy method for event_list
-        done_prereqs.merge(t.get_done_prereqs());
+        tasks->*[&](map_t& m) {
+          // this will create a new key in the map
+          // XXX we need a copy method for event_list
+          m[t.get_unique_id()].merge(t.get_done_prereqs());
+        };
       }
 
       /* Remove one task (if it is still a leaf task, otherwise do nothing) */
       void remove(int task_id)
       {
-        // Erase that leaf task if it is found, or do nothing
-        auto guard = ::std::scoped_lock(leaf_tasks_mutex);
-        leaf_tasks.erase(task_id);
+        tasks->*[&](map_t& m) {
+          m.erase(task_id);
+        };
       }
 
-      const auto& get_leaf_tasks() const
+      /* Remove all leaf tasks, and return them */
+      map_t take()
       {
-        return leaf_tasks;
+        map_t all;
+        tasks.swap(all);
+        return all;
       }
-
-      auto& get_leaf_tasks()
-      {
-        return leaf_tasks;
-      }
-
-      size_t size() const
-      {
-        return leaf_tasks.size();
-      }
-
-      void clear()
-      {
-        leaf_tasks.clear();
-      }
-
-      ::std::mutex leaf_tasks_mutex;
 
     private:
-      // To synchronize with all work submitted in this context, we need to
-      // synchronize will all "leaf tasks". Leaf tasks are task that have no
-      // outgoing dependencies. Leaf tasks will eventually depend on tasks which
-      // are not leaf, so it is sufficient to wait for leaf tasks.
-      //
-      // Instead of storing tasks, we store a map of id to event lists
-      ::std::unordered_map<int /* task_id */, event_list> leaf_tasks;
+      monitor<map_t> tasks;
     };
 
     // Insert a fence with all pending asynchronous operations on the current context
@@ -540,36 +528,25 @@ protected:
         dot.add_fence_vertex(fence_unique_id);
       }
 
+      // Sync with the events of all leaf tasks, which are no longer leaves after that
+      for (auto& [t_id, t_done_prereqs] : leaves.take())
       {
-        auto guard = ::std::scoped_lock(leaves.leaf_tasks_mutex);
+        // Add the events associated with the termination of that leaf tasks to the list of events
+        prereqs.merge(mv(t_done_prereqs));
 
-        // Sync with the events of all leaf tasks
-        for (auto& [t_id, t_done_prereqs] : leaves.get_leaf_tasks())
+        // Add an edge between that leaf task and the fence node in the DOT output
+        if (dot_is_tracing)
         {
-          // Add the events associated with the termination of that leaf tasks to the list of events
-          prereqs.merge(mv(t_done_prereqs));
-
-          // Add an edge between that leaf task and the fence node in the DOT output
-          if (dot_is_tracing)
-          {
-            dot.add_edge(t_id, fence_unique_id, reserved::edge_type::fence);
-          }
+          dot.add_edge(t_id, fence_unique_id, reserved::edge_type::fence);
         }
-
-        /* Remove all leaf tasks */
-        leaves.clear();
-
-        /* Erase start events if any */
-        start_events.clear();
-
-        _CCCL_ASSERT(leaves.get_leaf_tasks().size() == 0, "");
       }
 
-      {
-        // Wait for all pending get() operations associated to frozen logical data
-        auto guard = ::std::scoped_lock(pending_freeze_mutex);
+      /* Erase start events if any */
+      start_events.clear();
 
-        for (auto& [fake_t_id, get_prereqs] : pending_freeze)
+      // Wait for all pending get() operations associated to frozen logical data
+      pending_freeze->*[&](pending_freeze_t& pending) {
+        for (auto& [fake_t_id, get_prereqs] : pending)
         {
           // Depend on the get() operation
           prereqs.merge(mv(get_prereqs));
@@ -581,37 +558,33 @@ protected:
           }
         }
 
-        pending_freeze.clear();
-      }
+        pending.clear();
+      };
 
       // Sync with events which have not been synchronized with, and which are
       // not "reachable". For example if some async operations occurred in a data
       // handle destructor there could be some remaining events to sync with to
       // make sure data were properly deallocated.
-      auto guard = ::std::scoped_lock(dangling_events_mutex);
-      if (dangling_events.size() > 0)
-      {
-        prereqs.merge(mv(dangling_events));
+      dangling_events->*[&](event_list& dangling) {
+        if (dangling.size() > 0)
+        {
+          prereqs.merge(mv(dangling));
 
-        // We consider that dangling events have been sync'ed with, so there is
-        // no need to keep track of them.
-        dangling_events.clear();
-      }
-
-      _CCCL_ASSERT(dangling_events.size() == 0, "");
+          // We consider that dangling events have been sync'ed with, so there is
+          // no need to keep track of them.
+          dangling.clear();
+        }
+      };
 
       return prereqs;
     }
 
     void add_pending_freeze(const task& fake_t, const event_list& events)
     {
-      auto guard = ::std::scoped_lock(pending_freeze_mutex);
-
-      // This creates an entry if necessary (there can be multiple gets)
-      event_list& prereqs = pending_freeze[fake_t.get_unique_id()];
-
-      // Add these events to the stored list
-      prereqs.merge(events);
+      pending_freeze->*[&](pending_freeze_t& pending) {
+        // This creates an entry if necessary (there can be multiple gets), and adds these events to the stored list
+        pending[fake_t.get_unique_id()].merge(events);
+      };
     }
 
     // When we unfreeze a logical data, there is no need to automatically sync
@@ -619,8 +592,9 @@ protected:
     // sync'ed with
     void remove_pending_freeze(const task& fake_t)
     {
-      auto guard = ::std::scoped_lock(pending_freeze_mutex);
-      pending_freeze.erase(fake_t.get_unique_id());
+      pending_freeze->*[&](pending_freeze_t& pending) {
+        pending.erase(fake_t.get_unique_id());
+      };
     }
 
     leaf_tasks leaves;
@@ -636,14 +610,14 @@ protected:
     // frozen_logical_data, we keep track of the events. The freeze operation
     // is identified by the id of the "fake" task, and this map should be
     // cleaned when unfreezing which means it has been synchronized with.
-    ::std::unordered_map<int /* fake_task_id */, event_list> pending_freeze;
-    ::std::mutex pending_freeze_mutex;
+    using pending_freeze_t = ::std::unordered_map<int /* fake_task_id */, event_list>;
+    monitor<pending_freeze_t> pending_freeze;
 
   private:
     // Resources associated to the context (e.g. allocator resources, host
-    // callbacks argument buffers)
-    ctx_resource_set ctx_resources;
-    ::std::mutex ctx_resources_mutex;
+    // callbacks argument buffers). Tasks submitted from several threads and
+    // logical data destroyed on any thread add resources.
+    monitor<ctx_resource_set> ctx_resources;
 
   public:
     // Release context resources using the provided stream. A release that fails (the stream cannot
@@ -657,17 +631,21 @@ protected:
       for (;;)
       {
         ctx_resource_set pending;
-        {
-          auto guard = ::std::scoped_lock(ctx_resources_mutex);
-          if (ctx_resources.empty())
+        const bool released = ctx_resources->*[&](ctx_resource_set& set) {
+          if (set.empty())
           {
             // Nothing to release: this only marks the set of the context as released
             sump::abort->*[&] {
-              ctx_resources.release(stream);
+              set.release(stream);
             };
-            return;
+            return true;
           }
-          pending = ctx_resources.export_resources();
+          pending = set.export_resources();
+          return false;
+        };
+        if (released)
+        {
+          return;
         }
 
         sump::abort->*[&] {
@@ -685,16 +663,17 @@ protected:
                     "this context finalizes asynchronously and cannot hold a resource whose release must wait "
                     "for its work to complete");
       }
-      // Tasks submitted from several threads and logical data destroyed on any thread add resources
-      auto guard = ::std::scoped_lock(ctx_resources_mutex);
-      ctx_resources.add(mv(resource));
+      ctx_resources->*[&](ctx_resource_set& set) {
+        set.add(mv(resource));
+      };
     }
 
     // Export the blocking resources only, for the context this one depends on
     ctx_resource_set export_blocking_resources()
     {
-      auto guard = ::std::scoped_lock(ctx_resources_mutex);
-      return ctx_resources.export_blocking_resources();
+      return ctx_resources->*[](ctx_resource_set& set) {
+        return set.export_blocking_resources();
+      };
     }
 
     // Whether finalize() waits for the work of the context to complete. A context bound to a
@@ -728,15 +707,17 @@ protected:
     // Export all resources by moving them to a new ctx_resource_set
     ctx_resource_set export_resources()
     {
-      auto guard = ::std::scoped_lock(ctx_resources_mutex);
-      return ctx_resources.export_resources();
+      return ctx_resources->*[](ctx_resource_set& set) {
+        return set.export_resources();
+      };
     }
 
     // Import all resources from another ctx_resource_set
     void import_resources(ctx_resource_set&& other)
     {
-      auto guard = ::std::scoped_lock(ctx_resources_mutex);
-      ctx_resources.import_resources(mv(other));
+      ctx_resources->*[&](ctx_resource_set& set) {
+        set.import_resources(mv(other));
+      };
     }
   };
 

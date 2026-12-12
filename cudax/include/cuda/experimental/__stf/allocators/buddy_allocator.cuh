@@ -38,9 +38,9 @@
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/monitor.cuh>
 #include <cuda/experimental/__stf/utility/pretty_print.cuh>
 
-#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -253,91 +253,92 @@ private:
   // Per data place buffer and its corresponding metadata
   struct per_place
   {
-    // Serializes the lazy creation of this place's backing buffer and all
-    // operations on its buddy metadata. Taken without `mtx` held, so the root
-    // allocation of one place does not stall allocations on other places.
-    ::std::mutex place_mtx;
     void* base         = nullptr;
     size_t buffer_size = 0;
-    // Engaged under `place_mtx` once the backing buffer exists
+    // Engaged once the backing buffer exists
     ::cuda::std::optional<reserved::buddy_allocator_metadata> metadata;
   };
+
+  // Each place has its own monitor, taken without the one of the map held, so the root allocation of one place
+  // does not stall allocations on other places.
+  using places_t = ::std::unordered_map<data_place, monitor<per_place>, hash<data_place>>;
 
   // The entry of a place, created empty on first use. A single allocator
   // instance is shared by all logical data in a context. Task acquire() only
   // holds per-logical-data mutexes, so submitters with distinct logical data
-  // get here concurrently. `mtx` covers the map lookup and insertion only; an
-  // unordered_map never invalidates references on insertion, so the entry
-  // stays valid once `mtx` is released.
-  _CCCL_HOST_API per_place& place_of(const data_place& memory_node)
+  // get here concurrently. The monitor of the map covers the lookup and the
+  // insertion only; an unordered_map never invalidates references on
+  // insertion, so the entry stays valid once that lock is released.
+  _CCCL_HOST_API monitor<per_place>& place_of(const data_place& memory_node)
   {
-    const ::std::scoped_lock guard(mtx);
-    return map.try_emplace(memory_node).first->second;
+    return places->*[&](places_t& m) -> monitor<per_place>& {
+      return m.try_emplace(memory_node).first->second;
+    };
   }
 
 public:
   _CCCL_HOST_API void*
   allocate(backend_ctx_untyped& ctx, const data_place& memory_node, ::std::ptrdiff_t& s, event_list& prereqs) override
   {
-    per_place& m = place_of(memory_node);
-    const ::std::scoped_lock guard(m.place_mtx);
-    if (!m.metadata)
-    {
-      // There is currently no buffer associated to this place, create one lazily
-      ::std::ptrdiff_t sz = 128 * 1024 * 1024; // TODO
-      auto& a             = root_allocator ? root_allocator : ctx.get_uncached_allocator();
-      m.base              = a.allocate(ctx, memory_node, sz, prereqs);
-      m.buffer_size       = static_cast<size_t>(sz);
-      m.metadata.emplace(m.buffer_size, prereqs);
-    }
+    return place_of(memory_node)->*[&](per_place& m) {
+      if (!m.metadata)
+      {
+        // There is currently no buffer associated to this place, create one lazily
+        ::std::ptrdiff_t sz = 128 * 1024 * 1024; // TODO
+        auto& a             = root_allocator ? root_allocator : ctx.get_uncached_allocator();
+        m.base              = a.allocate(ctx, memory_node, sz, prereqs);
+        m.buffer_size       = static_cast<size_t>(sz);
+        m.metadata.emplace(m.buffer_size, prereqs);
+      }
 
-    const ::std::ptrdiff_t offset = m.metadata->allocate(s, prereqs);
-    assert(offset != -1);
-    return static_cast<char*>(m.base) + offset;
+      const ::std::ptrdiff_t offset = m.metadata->allocate(s, prereqs);
+      assert(offset != -1);
+      return static_cast<char*>(m.base) + offset;
+    };
   }
 
   _CCCL_HOST_API void
   deallocate(backend_ctx_untyped&, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
-    per_place& m = place_of(memory_node);
-    const ::std::scoped_lock guard(m.place_mtx);
-    // The pointer came from allocate(), so the place has its buffer
-    assert(m.metadata);
-    const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m.base);
+    place_of(memory_node)->*[&](per_place& m) {
+      // The pointer came from allocate(), so the place has its buffer
+      assert(m.metadata);
+      const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m.base);
 
-    m.metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
+      m.metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
+    };
   }
 
   _CCCL_HOST_API event_list deinit(backend_ctx_untyped& ctx) override
   {
     // deinit runs at context finalize, and requires that no allocation or
     // deallocation is in flight: the places are destroyed when it returns.
-    // Swap the map out under the lock so the buffer deallocations run outside
-    // it -- same janitor idiom as block_data_pool_set::deinit_pools.
-    decltype(map) janitor;
-    {
-      const ::std::scoped_lock guard(mtx);
-      map.swap(janitor);
-    }
+    // Swap the map out so the buffer deallocations run outside its lock --
+    // same janitor idiom as block_data_pool_set::deinit_pools.
+    places_t janitor;
+    places.swap(janitor);
+
     event_list result;
     // For every place in the map
-    for (auto& [memory_node, pp] : janitor)
+    for (auto& [memory_node, place] : janitor)
     {
-      if (!pp.metadata)
-      {
-        continue; // the root allocation of this place failed, there is no buffer
-      }
+      place->*[&, &node = memory_node](per_place& pp) {
+        if (!pp.metadata)
+        {
+          return; // the root allocation of this place failed, there is no buffer
+        }
 
-      event_list local_prereqs;
+        event_list local_prereqs;
 
-      // Deinitialize the metadata of the buddy allocator for this place
-      pp.metadata->deinit(local_prereqs);
+        // Deinitialize the metadata of the buddy allocator for this place
+        pp.metadata->deinit(local_prereqs);
 
-      // Deallocate the underlying buffer for this buddy allocator
-      auto& a = root_allocator ? root_allocator : ctx.get_uncached_allocator();
-      a.deallocate(ctx, memory_node, local_prereqs, pp.base, pp.buffer_size);
+        // Deallocate the underlying buffer for this buddy allocator
+        auto& a = root_allocator ? root_allocator : ctx.get_uncached_allocator();
+        a.deallocate(ctx, node, local_prereqs, pp.base, pp.buffer_size);
 
-      result.merge(local_prereqs);
+        result.merge(local_prereqs);
+      };
     }
     return result;
   }
@@ -353,14 +354,9 @@ public:
   }
 
 private:
-  ::std::unordered_map<data_place, per_place, hash<data_place>> map;
+  monitor<places_t> places;
 
   block_allocator_untyped root_allocator;
-
-  // Protects the lookups and insertions in `map` against concurrent task
-  // submission from multiple host threads. The buffer and the buddy free lists
-  // of a place are protected by its own `per_place::place_mtx`.
-  ::std::mutex mtx;
 };
 
 #ifdef UNITTESTED_FILE
