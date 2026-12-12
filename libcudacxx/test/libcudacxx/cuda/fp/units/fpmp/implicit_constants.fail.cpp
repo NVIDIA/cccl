@@ -13,10 +13,10 @@
 
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_FPMP_IMPLICIT_CONSTANTS=1
 
-// UNSUPPORTED: c++17, libcpp-no-consteval, nvcc-12, nvcc-13.0, nvcc-13.1, nvcc-13.2
+// UNSUPPORTED: c++17, libcpp-no-consteval, nvcc-12, nvcc-13.0, nvcc-13.1, nvcc-13.2, msvc
 // Without consteval a run-time double is reported only by GCC and Clang in optimized
 // host code, which a test that must fail to compile cannot rely on. nvcc before 13.3
-// does not get the consteval constructor.
+// and MSVC do not get the consteval constructor.
 
 #include <cuda/fpmp>
 

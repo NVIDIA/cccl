@@ -122,7 +122,8 @@
 //
 // How strictly a run-time double is rejected depends on the dialect:
 //   - C++20: the converting constructor is consteval, so every such conversion is a
-//     compile error. Not under nvcc and NVRTC before 13.3, which take the C++17 path.
+//     compile error. Not under nvcc and NVRTC before 13.3 or with MSVC, which take the
+//     C++17 path.
 //   - C++17: the language cannot tell a constant from a run-time value in a conversion.
 //     GCC and Clang report the conversion in optimized host code, which under nvcc covers
 //     __host__ __device__ functions when the host pass is optimized. Unoptimized builds,
