@@ -455,3 +455,52 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     REQUIRE(h_expected == h_output);
   }
 }
+
+CUB_TEST("Deterministic Device reduce sum handles zeros and infinities",
+         "[reduce][deterministic]",
+         CUB_SMALL,
+         float_type_list)
+{
+  using type = typename c2h::get<0, TestType>;
+
+  const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  const type inf = cuda::std::numeric_limits<type>::infinity();
+
+  auto sum = [&](const c2h::host_vector<type>& h_input) {
+    c2h::device_vector<type> d_input = h_input;
+    c2h::device_vector<type> d_output(1);
+
+    auto error = cub::DeviceReduce::Sum(d_input.begin(), d_output.begin(), static_cast<int>(h_input.size()), env);
+    REQUIRE(error == cudaSuccess);
+
+    const c2h::host_vector<type> h_output = d_output;
+    return h_output[0];
+  };
+
+  // A sum of zeros must be exactly zero. The binned representation of zero
+  // used to leak bin residues into the result (a single zero summed to a
+  // small negative value instead of zero).
+  SECTION("all zeros")
+  {
+    for (const int num_items : {1, 1000, 1 << 20})
+    {
+      REQUIRE(sum(c2h::host_vector<type>(num_items)) == type{});
+    }
+  }
+
+  // Infinities used to turn into NaN inside the reproducible accumulator.
+  SECTION("positive infinity")
+  {
+    REQUIRE(sum(c2h::host_vector<type>{type{1}, inf}) == inf);
+  }
+
+  SECTION("negative infinity")
+  {
+    REQUIRE(sum(c2h::host_vector<type>{type{1}, -inf}) == -inf);
+  }
+
+  SECTION("opposite infinities")
+  {
+    REQUIRE(cuda::std::isnan(sum(c2h::host_vector<type>{inf, -inf})));
+  }
+}
