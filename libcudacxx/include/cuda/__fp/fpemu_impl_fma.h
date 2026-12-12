@@ -164,8 +164,10 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   // Normalize mantissa_r
   // use reinterpret_cast to avoid slowdown from bit_cast
   uint64_t* __m = reinterpret_cast<uint64_t*>(&__mantissa_r);
-  int __nzeros  = (__m[1] == 0) ? (::cuda::std::countl_zero((uint64_t) (__m[0] + 64)))
-                                : (::cuda::std::countl_zero((uint64_t) (__m[1] << 1)));
+  // __nzeros is the 128-bit leading zero count minus one: countl_zero(__m[1] << 1) for a nonzero upper word,
+  // (64 + countl_zero(__m[0])) - 1 when the upper word is zero
+  int __nzeros = (__m[1] == 0) ? (::cuda::std::countl_zero((uint64_t) __m[0]) + 63)
+                               : (::cuda::std::countl_zero((uint64_t) (__m[1] << 1)));
 
   // Shift mantissa_r
   __mantissa_r = (__nzeros == 0) ? (__mantissa_r >> 1) : (__mantissa_r << (__nzeros - 1));
