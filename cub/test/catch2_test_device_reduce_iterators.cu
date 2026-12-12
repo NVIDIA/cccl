@@ -104,7 +104,7 @@ CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CU
   const volatile int* ptr = thrust::raw_pointer_cast(input.data());
 
   device_reduce(cuda::make_strided_iterator(ptr, 2), output.data(), num_items, cuda::std::plus<int>{}, 1);
-  REQUIRE(output[0] == 1 + 3 * num_items);
+  REQUIRE(output[0] == 1 + (3 * num_items));
 }
 
 /**

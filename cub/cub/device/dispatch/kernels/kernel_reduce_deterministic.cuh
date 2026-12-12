@@ -413,7 +413,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int i = static_cast<int>(threadIdx.x); i < num_items; i += threads_per_block)
   {
-    accumulate_transformed(thread_aggregate, d_in, i, transform_op);
+    _CUB::detail::reduce::accumulate_transformed(thread_aggregate, d_in, i, transform_op);
   }
 
   AccumT block_aggregate = block_reduce_t(temp_storage).Reduce(thread_aggregate, reduction_op, num_items);
@@ -492,7 +492,7 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int i = static_cast<int>(threadIdx.x); i < num_items; i += threads_per_block)
   {
-    accumulate_transformed(thread_aggregate, d_in, i, transform_op);
+    _CUB::detail::reduce::accumulate_transformed(thread_aggregate, d_in, i, transform_op);
   }
 
   AccumT block_aggregate = block_reduce_t(temp_storage).Reduce(thread_aggregate, reduction_op, num_items);

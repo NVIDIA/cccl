@@ -1,6 +1,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/host_vector.h>
+#include <thrust/iterator/permutation_iterator.h>
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 
@@ -130,5 +131,10 @@ TEST_CASE("TestReduceHalfProxyToFloat", "[reduce]")
 
   REQUIRE(thrust::reduce(input.begin(), input.end(), 0.0f) == 8193.0f);
   REQUIRE(thrust::reduce(input.rbegin(), input.rend(), 0.0f) == 8193.0f);
+
+  input[5] = __float2half_rn(0.5f);
+  thrust::device_vector<int> indices{1, 3, 5};
+  const auto first = thrust::make_permutation_iterator(input.begin(), indices.begin());
+  REQUIRE(thrust::reduce(first, first + 3, 0.0f) == 2.5f);
 }
 #endif // _CCCL_HAS_NVFP16() && !defined(__CUDA_NO_HALF_CONVERSIONS__)
