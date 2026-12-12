@@ -39,7 +39,7 @@ class IteratorBase:
     # - children property to return tuple of child iterators for dependency tracking
     #
     # Examples of such "compound" iterators include TransformIterator,
-    # PermutationIterator, ReverseIterator and ZipIterator.
+    # PermutationIterator, ReverseIterator, StridedIterator and ZipIterator.
     #
     # The base class provides public cached accessors:
     #
