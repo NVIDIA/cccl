@@ -57,6 +57,11 @@ if (
   list(FILTER test_srcs EXCLUDE REGEX "test_nvtx*")
 endif()
 
+# Only nvcc turns the deduced return type of a __device__ function into void in host code.
+if (NOT "NVIDIA" STREQUAL "${CMAKE_CUDA_COMPILER_ID}")
+  list(FILTER test_srcs EXCLUDE REGEX "transform_void_value_type_fail")
+endif()
+
 ## _cub_is_catch2_test
 #
 # If the test_src contains the substring "catch2_test_", `result_var` will
@@ -329,12 +334,8 @@ function(
     endif()
 
     if (is_fail_test)
-      cccl_add_executable(
-        ${test_target}
-        SOURCES "${test_src}"
-        NO_CLANG_TIDY
-        NO_METATARGETS
-      )
+      add_library(${test_target} OBJECT "${test_src}")
+      cccl_configure_target(${test_target})
     else()
       cccl_add_executable(
         ${test_target}
@@ -405,9 +406,6 @@ function(
       )
     endif()
   endif() # Not catch2 test
-
-  # Disable build caching for compile tests
-  set_tests_properties(${test_target} PROPERTIES ENVIRONMENT SCCACHE_NO_CACHE=1)
 
   # Ensure that we test with assertions enabled
   target_compile_definitions(${test_target} PRIVATE CCCL_ENABLE_ASSERTIONS)
