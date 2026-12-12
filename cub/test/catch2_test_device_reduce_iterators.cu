@@ -9,6 +9,7 @@
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/memory.h>
 
+#include <cuda/argument>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.require.h>
 #include <cuda/iterator>
@@ -43,7 +44,13 @@ struct float_convertible
     return value;
   }
 
-  // Neither overload should participate in the internal accumulation for cuda::std::plus<float>.
+  // These overloads must not participate in CUB's internal loads or accumulation.
+  template <typename It, typename Offset>
+  friend __device__ void load_transform_item(It&, Offset&&, float& item, cuda::std::identity&)
+  {
+    item = 42.0f;
+  }
+
   template <typename Accum, typename It>
   friend __device__ void accumulate_transformed(Accum& sum, It&, int&, cuda::std::identity&)
   {
@@ -77,6 +84,10 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
       c2h::default_stream_ref(), cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)};
     device_reduce(input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, 1.0f, env);
     REQUIRE(output[0] == 1.0f + sum);
+
+    c2h::device_vector<std::int64_t> count(1, num_items);
+    device_reduce(input.rbegin(), d_out, cuda::args::deferred{count.begin()}, cuda::std::plus<float>{}, 2.0f, env);
+    REQUIRE(output[0] == 2.0f + sum);
   }
 
   SECTION("negate")
@@ -172,8 +183,12 @@ CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CU
   c2h::device_vector<int> output(1);
   const volatile int* ptr = thrust::raw_pointer_cast(input.data());
 
-  device_reduce(cuda::make_strided_iterator(ptr, 2), output.data(), num_items, cuda::std::plus<int>{}, 1);
+  const auto first = cuda::make_strided_iterator(ptr, 2);
+  device_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, 1);
   REQUIRE(output[0] == 1 + (3 * num_items));
+
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, cuda::std::negate<int>{}, 1);
+  REQUIRE(output[0] == 1 - (3 * num_items));
 }
 
 /**

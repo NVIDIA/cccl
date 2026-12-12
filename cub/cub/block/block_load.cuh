@@ -40,6 +40,8 @@
 #include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__memory/pointer_traits.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_reference.h>
@@ -512,6 +514,10 @@ LoadDirectStripedVectorized(int linear_tid, const InputT* block_src_ptr, T (&dst
 
 namespace detail
 {
+// Bind by reference to avoid slicing. Only copy inputs that cannot bind, such as volatile references.
+template <typename T, typename Ref>
+using load_item_t = ::cuda::std::conditional_t<::cuda::std::is_constructible_v<const T&, Ref>, const T&, T>;
+
 template <typename It, typename Offset, typename Out, typename Op>
 _CCCL_CONCEPT can_load_transform_directly = _CCCL_REQUIRES_EXPR(
   (It, Offset, Out, Op), It& it, Offset&& i, Out& out, Op& op)((out = op(it[::cuda::std::forward<Offset>(i)])));
@@ -526,7 +532,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_item(It& it, Offset&& i, 
   }
   else
   {
-    out = op(static_cast<const it_value_t<It>&>(it[::cuda::std::forward<Offset>(i)]));
+    using item_t = load_item_t<it_value_t<It>, decltype(it[::cuda::std::forward<Offset>(i)])>;
+    out          = op(static_cast<item_t>(it[::cuda::std::forward<Offset>(i)]));
   }
 }
 
