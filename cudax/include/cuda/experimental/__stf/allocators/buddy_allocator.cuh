@@ -318,10 +318,9 @@ public:
   {
     // deinit runs at context finalize, and requires that no allocation or
     // deallocation is in flight: the places are destroyed when it returns.
-    // Swap the map out so the buffer deallocations run outside its lock --
+    // Take the map out so the buffer deallocations run outside its lock --
     // same janitor idiom as block_data_pool_set::deinit_pools.
-    places_t janitor;
-    places.swap(janitor);
+    places_t janitor = places.release();
 
     event_list result;
     // For every place in the map

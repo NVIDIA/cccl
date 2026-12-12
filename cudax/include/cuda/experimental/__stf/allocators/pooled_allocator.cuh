@@ -341,11 +341,10 @@ public:
   event_list deinit_pools(backend_ctx_untyped& ctx)
   {
     // Runs at context finalize, and requires that no allocation or release is
-    // in flight: the pools are destroyed when it returns. Swap the map out so
+    // in flight: the pools are destroyed when it returns. Take the map out so
     // unpopulate's deallocations run outside its lock -- same janitor idiom as
     // cached_block_allocator::deinit.
-    buckets_t janitor;
-    buckets.swap(janitor);
+    buckets_t janitor = buckets.release();
 
     event_list res;
     for (auto& entry : janitor)

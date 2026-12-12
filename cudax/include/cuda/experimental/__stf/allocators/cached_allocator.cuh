@@ -129,8 +129,7 @@ public:
    */
   event_list deinit(backend_ctx_untyped& ctx) override
   {
-    free_cache_t free_cache_janitor;
-    free_cache.swap(free_cache_janitor);
+    free_cache_t free_cache_janitor = free_cache.release();
 
     event_list result;
     for (auto& entry : free_cache_janitor)
@@ -322,8 +321,7 @@ public:
    */
   event_list deinit(backend_ctx_untyped& ctx) override
   {
-    cache_t janitor;
-    cache.swap(janitor);
+    cache_t janitor = cache.release();
 
     event_list result;
     for (auto& [where, size_map] : janitor.free)
