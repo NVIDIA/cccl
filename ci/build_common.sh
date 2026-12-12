@@ -22,6 +22,8 @@ PEDANTIC=${PEDANTIC:-} # Enable strict warnings. Default: on in CI, off locally.
 CONFIGURE_ONLY=false
 TRACE_COMPILES=false
 CTEST_PARALLEL_LEVEL=1
+NUM_SHARDS=1 # Number of jobs that share the build and the tests.
+SHARD=1 # The part that this job builds and tests, from 1 to NUM_SHARDS.
 
 # Check if the correct number of arguments has been provided
 function usage {
@@ -39,6 +41,8 @@ function usage {
     echo "  -enable-tile: Enable tile support"
     echo "  -trace: Write a compile-time trace of each nvcc compile to <object>.json.zst"
     echo "  --test-par: CTest parallel level (Defaults to 1)"
+    echo "  -num-shards: Number of shards that share the build and the tests (Defaults to 1)"
+    echo "  -shard: The shard to build and test, from 1 to -num-shards (Defaults to 1)"
     echo "  -pedantic/--pedantic: Enable strict warnings-as-errors and expose CCCL header warnings (default in CI)"
     echo "  -cmake-options: Additional options to pass to CMake"
     echo
@@ -86,6 +90,8 @@ while [[ "${#args[@]}" -ne 0 ]]; do
     -enable-tile) GLOBAL_CMAKE_OPTIONS+=("-DCCCL_ENABLE_TILE=ON"); args=("${args[@]:1}");;
     -trace) TRACE_COMPILES=true; args=("${args[@]:1}");;
     --test-par) CTEST_PARALLEL_LEVEL="${args[1]}"; args=("${args[@]:2}");;
+    -num-shards) NUM_SHARDS="${args[1]}"; args=("${args[@]:2}");;
+    -shard) SHARD="${args[1]}"; args=("${args[@]:2}");;
     -pedantic | --pedantic) PEDANTIC=1; args=("${args[@]:1}");;
     -disable-benchmarks) export DISABLE_CUB_BENCHMARKS=1; args=("${args[@]:1}");;
     -cmake-options)
@@ -141,12 +147,20 @@ if [[ -n "${CUDA_ARCHS}" ]]; then
     GLOBAL_CMAKE_OPTIONS+=("-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHS}")
 fi
 
+# TEMP: cold-build trial. Build without sccache.
+# With DISABLE_SCCACHE set, the container's shell startup files do not set the variables again.
+export DISABLE_SCCACHE=1
+unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_CUDA_COMPILER_LAUNCHER
+
 if $TRACE_COMPILES; then
     # Replaces sccache, which does not cache a compile that writes a trace.
     export CMAKE_CUDA_COMPILER_LAUNCHER="$PWD/util/trace_nvcc.sh"
     # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
     export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dadditional_features=device-time-trace"
 fi
+
+# CMake splits the lists of tests. Always set, so that a build tree does not keep the shard of an earlier run.
+GLOBAL_CMAKE_OPTIONS+=("-DCCCL_NUM_SHARDS=${NUM_SHARDS}" "-DCCCL_SHARD=${SHARD}")
 
 # Default to pedantic mode in CI
 if [[ -z "${PEDANTIC}" && -n "${GITHUB_ACTIONS:-}" ]]; then

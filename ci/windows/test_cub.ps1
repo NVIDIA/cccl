@@ -24,7 +24,12 @@ Param(
     [string]$CMAKE_OPTIONS = "",
     [Parameter(Mandatory = $false)]
     [Alias("enable-tile")]
-    [switch]$ENABLE_TILE = $false
+    [switch]$ENABLE_TILE = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("num-shards")]
+    [int]$NUM_SHARDS = 1,
+    [Parameter(Mandatory = $false)]
+    [int]$SHARD = 1
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,7 +40,7 @@ If($CURRENT_PATH -ne "ci") {
     pushd "$PSScriptRoot/.."
 }
 
-Import-Module -Name "$PSScriptRoot/build_common.psm1" -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE)
+Import-Module -Name "$PSScriptRoot/build_common.psm1" -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE, $false, $NUM_SHARDS, $SHARD)
 
 $PRESET = "cub"
 $artifactTag = ""
