@@ -24,6 +24,7 @@
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/rounding_functions.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -191,6 +192,18 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
          : __hsub(__x, __integral_part); // NOLINT(cccl-avoid-adl)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
+
+#if _CCCL_HAS_FLOAT128()
+[[nodiscard]] _CCCL_API inline __float128 modf(__float128 __x, __float128* __y) noexcept
+{
+  // __builtin_modff128 is not used because it takes a _Float128*, which __float128* does not convert to in C++
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::__nv_fp128_modf(__x, __y);)
+  const __float128 __integral_part = ::cuda::std::trunc(__x);
+  *__y                             = __integral_part;
+  // x - trunc(x) is exact. Integral values and infinities return a zero with the sign of the argument
+  return (__integral_part == __x) ? ::cuda::std::copysign(__float128(0), __x) : __x - __integral_part;
+}
+#endif // _CCCL_HAS_FLOAT128()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

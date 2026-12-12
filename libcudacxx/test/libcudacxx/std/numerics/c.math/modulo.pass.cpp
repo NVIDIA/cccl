@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -191,40 +194,91 @@ TEST_FUNC void test_fmod(T val)
 }
 
 template <typename T>
+TEST_FUNC void test_modf_case(T x, T expected_integral, T expected_fractional)
+{
+  T integral   = T(42.0);
+  T fractional = cuda::std::modf(x, &integral);
+  assert(eq(integral, expected_integral));
+  assert(eq(fractional, expected_fractional));
+  // both parts have the sign of the argument, also when they are zero
+  assert(cuda::std::signbit(integral) == cuda::std::signbit(x));
+  assert(cuda::std::signbit(fractional) == cuda::std::signbit(x));
+
+  integral   = T(42.0);
+  fractional = cuda::std::modf(-x, &integral);
+  assert(eq(integral, -expected_integral));
+  assert(eq(fractional, -expected_fractional));
+  assert(cuda::std::signbit(integral) != cuda::std::signbit(x));
+  assert(cuda::std::signbit(fractional) != cuda::std::signbit(x));
+}
+
+template <typename T>
 TEST_FUNC void test_modf(T val)
 {
   static_assert(cuda::std::is_same_v<decltype(cuda::std::modf(T{}, static_cast<T*>(nullptr))), T>);
   {
-    // If num is ±0, ±0 is returned, and ±0 is stored in *iptr
-    T integral = cuda::std::numeric_limits<T>::infinity();
-    assert(eq(cuda::std::modf(val, &integral), val));
-    assert(eq(integral, val));
-
-    integral = cuda::std::numeric_limits<T>::infinity();
-    assert(eq(cuda::std::modf(-val, &integral), -val));
-    assert(eq(integral, -val));
-
-    // If num is ±∞, ±0 is returned, and ±∞ is stored in *iptr.
-    integral = T(-1.0);
-    assert(eq(cuda::std::modf(cuda::std::numeric_limits<T>::infinity(), &integral), val));
-    assert(eq(integral, cuda::std::numeric_limits<T>::infinity()));
+    test_modf_case(val, val, val);
+    const T inf = cuda::std::numeric_limits<T>::infinity();
+    test_modf_case(inf, inf, val);
 
     // If num is NaN, NaN is returned, and NaN is stored in *iptr.
-    integral = T(-1.0);
+    T integral = T(-1.0);
     assert(cuda::std::isnan(cuda::std::modf(cuda::std::numeric_limits<T>::quiet_NaN(), &integral)));
+    assert(cuda::std::isnan(integral));
+
+    integral = T(-1.0);
+    assert(cuda::std::isnan(cuda::std::modf(-cuda::std::numeric_limits<T>::quiet_NaN(), &integral)));
     assert(cuda::std::isnan(integral));
 
     integral = T(-1.0);
     assert(cuda::std::isnan(cuda::std::modf(cuda::std::numeric_limits<T>::signaling_NaN(), &integral)));
     assert(cuda::std::isnan(integral));
 
-    // some random value
-    integral         = cuda::std::numeric_limits<T>::infinity();
-    const T x        = T(12.3456789);
-    const T expected = x - T(12.0);
-    assert(is_about(cuda::std::modf(x, &integral), expected));
-    assert(eq(integral, T(12.0)));
+    test_modf_case(T(0.75), val, T(0.75));
+    test_modf_case(T(1.0), T(1.0), val);
+    test_modf_case(T(2.75), T(2.0), T(0.75));
+    test_modf_case(T(12.375), T(12.0), T(0.375));
+    const T x = T(12.3456789);
+    test_modf_case(x, T(12.0), x - T(12.0));
   }
+
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // fractional bits that double can not hold next to the integral part
+    const T two_m100 = T(1.0) / (T(1ull << 50) * T(1ull << 50)); // 2^-100
+    test_modf_case(T(1.0) + two_m100, T(1.0), two_m100);
+    test_modf_case(T(3.0) + two_m100 / T(1024), T(3.0), two_m100 / T(1024));
+
+    // the largest value below one
+    const T below_one = T(1.0) - two_m100 / T(8192); // 1 - 2^-113
+    assert(below_one < T(1.0));
+    test_modf_case(below_one, val, below_one);
+
+    // binary128 keeps fractional bits well beyond the 64-bit integer range
+    const T two_65 = T(1ull << 63) * T(4);
+    test_modf_case(two_65 + T(0.5), two_65, T(0.5));
+    test_modf_case(two_65 + T(1.0) + two_m100 * T(1ull << 55), two_65 + T(1.0), two_m100 * T(1ull << 55));
+
+    // the largest exponent that still has a fractional bit
+    const T two_111 = T(1ull << 63) * T(1ull << 48);
+    test_modf_case(two_111 + T(0.5), two_111, T(0.5));
+    test_modf_case(two_111 + two_111 - T(0.5), two_111 + two_111 - T(1.0), T(0.5));
+
+    // from 2^112 on every value is integral
+    const T two_112 = two_111 + two_111;
+    test_modf_case(two_112, two_112, val);
+    test_modf_case(two_112 + T(1.0), two_112 + T(1.0), val);
+    test_modf_case(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<T>::max(), val);
+
+    // tiny and subnormal values are purely fractional
+    const T min_val = cuda::std::numeric_limits<T>::min();
+    const T denorm  = cuda::std::numeric_limits<T>::denorm_min();
+    test_modf_case(min_val, val, min_val);
+    test_modf_case(min_val - denorm, val, min_val - denorm);
+    test_modf_case(denorm, val, denorm);
+  }
+#endif // _CCCL_HAS_FLOAT128()
 
   if constexpr (cuda::std::is_same_v<T, float>)
   {
@@ -309,7 +363,7 @@ TEST_FUNC void test(const float val)
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
-  test<long double>();
+  test<long double>(static_cast<long double>(val));
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if !_CCCL_TILE_COMPILATION()
@@ -319,6 +373,9 @@ TEST_FUNC void test(const float val)
 #  if _LIBCUDACXX_HAS_NVBF16()
   test<__nv_bfloat16>(val);
 #  endif // _LIBCUDACXX_HAS_NVBF16()
+#  if _CCCL_HAS_FLOAT128()
+  test_modf<__float128>(val);
+#  endif // _CCCL_HAS_FLOAT128()
 #endif // !_CCCL_TILE_COMPILATION()
 
   test<unsigned short>(static_cast<unsigned short>(val));
