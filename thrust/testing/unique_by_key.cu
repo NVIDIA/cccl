@@ -7,6 +7,7 @@
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/discard_iterator.h>
 #include <thrust/iterator/retag.h>
+#include <thrust/iterator/transform_output_iterator.h>
 #include <thrust/unique.h>
 
 #include <cuda/std/cstddef>
@@ -523,3 +524,39 @@ TEST_CASE("TestKeysWithoutEqualityOperator", "[unique_by_key]")
   REQUIRE(unique_data_h[1].b == 3);
 }
 #endif // !defined(__GNUC__) || __GNUC__ != 6
+
+struct twice_as_int
+{
+  _CCCL_HOST_DEVICE int operator()(double d) const
+  {
+    return static_cast<int>(d * 2);
+  }
+};
+
+template <template <typename...> class Vector>
+void unique_by_key_copy_into_transform_output()
+{
+  const Vector<int> keys{1, 1, 2, 3, 3};
+  const Vector<double> values{1.5, 9.0, 2.5, 3.5, 9.0};
+  Vector<int> keys_out(3);
+  Vector<int> values_out(3);
+
+  // the values must reach the output iterator as double, not converted to its value_type (int) first
+  thrust::unique_by_key_copy(
+    keys.begin(),
+    keys.end(),
+    values.begin(),
+    keys_out.begin(),
+    thrust::make_transform_output_iterator(values_out.begin(), twice_as_int{}));
+
+  const Vector<int> expected_keys{1, 2, 3};
+  const Vector<int> expected_values{3, 5, 7};
+  REQUIRE(keys_out == expected_keys);
+  REQUIRE(values_out == expected_values);
+}
+
+TEST_CASE("TestUniqueByKeyCopyKeepsTheInputValueType", "[unique_by_key]")
+{
+  unique_by_key_copy_into_transform_output<thrust::host_vector>();
+  unique_by_key_copy_into_transform_output<thrust::device_vector>();
+}
