@@ -65,6 +65,8 @@ __device__ void test_synchronizer_instance(
   static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
 
   static_assert(SynchronizerInstance::provides_arrive_wait());
+  static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only(hierarchy))>);
+  static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only_aligned(hierarchy))>);
   using ArrivalToken = typename SynchronizerInstance::arrival_token;
 
   // Test arrival_token type.

@@ -86,6 +86,10 @@ _CCCL_CONCEPT can_arrive =
   _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.arrive(cuda::std::declval<Args>()...));
 
 template <class Group, class... Args>
+_CCCL_CONCEPT can_arrive_only = _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(
+  _Same_as(void) group.arrive_only(cuda::std::declval<Args>()...));
+
+template <class Group, class... Args>
 _CCCL_CONCEPT can_wait =
   _CCCL_REQUIRES_EXPR((Group, variadic Args), const Group& group)(group.wait(cuda::std::declval<Args>()...));
 
@@ -99,6 +103,8 @@ __device__ void check_arrive_wait(const Group&)
   static_assert(cuda::std::is_void_v<Token> == !Expected);
   static_assert(can_arrive<Group> == Expected);
   static_assert(can_arrive<Group, Aligned> == Expected);
+  static_assert(can_arrive_only<Group> == Expected);
+  static_assert(can_arrive_only<Group, Aligned> == Expected);
   static_assert(can_wait<Group, Token> == Expected);
   static_assert(can_wait<Group, Aligned, Token> == Expected);
   static_assert(!can_wait<Group, Token, Aligned>);

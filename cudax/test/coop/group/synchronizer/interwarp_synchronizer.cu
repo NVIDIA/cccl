@@ -157,6 +157,8 @@ __device__ void test_interwarp_synchronizer(Config config)
       static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
 
       static_assert(SynchronizerInstance::provides_arrive_wait());
+      static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only(hierarchy))>);
+      static_assert(cuda::std::is_void_v<decltype(synchronizer_instance.do_arrive_only_aligned(hierarchy))>);
       using ArrivalToken = typename SynchronizerInstance::arrival_token;
 
       // Test arrival_token type.
@@ -366,7 +368,19 @@ struct packed_barrier_ids_kernel
       const auto operands = cuda::std::bit_cast<cuda::std::array<unsigned, 2>>(partial->__synchronizer_instance());
       CHECK(operands[0] == 7);
       CHECK(operands[1] == 64);
-      partial->sync();
+      if (cuda::warp.rank(block) == 0)
+      {
+        partial->arrive_only();
+      }
+      else
+      {
+        partial->sync();
+      }
+    }
+    block.sync();
+    if (partial)
+    {
+      partial->arrive_only(cudax::coop::aligned);
     }
     block.sync();
 

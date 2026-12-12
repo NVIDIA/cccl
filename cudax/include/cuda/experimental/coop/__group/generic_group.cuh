@@ -201,6 +201,20 @@ public:
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  _CCCL_DEVICE_API void arrive_only() const
+  {
+    __synchronizer_instance_.do_arrive_only(__hier_);
+  }
+
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
+  _CCCL_DEVICE_API void arrive_only(const aligned_t&) const
+  {
+    __synchronizer_instance_.do_arrive_only_aligned(__hier_);
+  }
+
+  _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
+  _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive() const
   {
     return __synchronizer_instance_.do_arrive(__hier_);

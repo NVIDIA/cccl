@@ -118,6 +118,18 @@ struct __barrier_synchronizer_instance
   }
 
   template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only(const _Hierarchy&) const
+  {
+    (void) __barrier_->arrive();
+  }
+
+  template <class _Hierarchy>
+  _CCCL_DEVICE_API void do_arrive_only_aligned(const _Hierarchy&) const
+  {
+    (void) __barrier_->arrive();
+  }
+
+  template <class _Hierarchy>
   _CCCL_DEVICE_API arrival_token do_arrive(const _Hierarchy&) const
   {
     return __barrier_->arrive();

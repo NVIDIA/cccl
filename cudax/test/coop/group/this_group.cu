@@ -20,6 +20,8 @@
 
 #include <cuda/experimental/coop/group>
 
+#include <nv/target>
+
 #include "group_testing.cuh"
 
 namespace
@@ -40,8 +42,8 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
   static_assert(cuda::std::is_same_v<Level, typename Group::unit_level>);
   static_assert(cuda::std::is_same_v<Level, typename Group::boundary_level>);
 
-  check_arrive_wait<cuda::std::is_same_v<Level, cuda::cluster_level> || cuda::std::is_same_v<Level, cuda::grid_level>>(
-    group);
+  check_arrive_wait<cuda::std::is_same_v<Level, cuda::block_level> || cuda::std::is_same_v<Level, cuda::cluster_level>
+                    || cuda::std::is_same_v<Level, cuda::grid_level>>(group);
   using ArrivalToken = typename Group::arrival_token;
 
   // Test that the group can be queried for it's hierarchy.
