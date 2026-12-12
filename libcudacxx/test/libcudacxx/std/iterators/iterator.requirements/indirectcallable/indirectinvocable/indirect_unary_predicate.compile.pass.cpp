@@ -72,14 +72,14 @@ struct BadPredicate3
 };
 static_assert(!cuda::std::indirect_unary_predicate<BadPredicate3, It>);
 
-// Should fail when the predicate can't be called with cuda::std::iter_common_reference_t<It>
-struct BadPredicate4
+// Should work even when the callable can't be called with iter_common_reference_t, since P2997R1
+struct GoodPredicate4
 {
   template <class T>
   TEST_FUNC bool operator()(T const&) const;
   bool operator()(cuda::std::iter_common_reference_t<It>) const = delete;
 };
-static_assert(!cuda::std::indirect_unary_predicate<BadPredicate4, It>);
+static_assert(cuda::std::indirect_unary_predicate<GoodPredicate4, It>);
 
 int main(int, char**)
 {
