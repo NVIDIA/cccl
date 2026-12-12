@@ -23,8 +23,11 @@
 
 #include <cuda/__barrier/async_contract_fulfillment.h>
 #include <cuda/__memcpy_async/completion_mechanism.h>
+#include <cuda/__memcpy_async/dispatch_memcpy_async.h>
+#include <cuda/__memcpy_async/is_local_smem_barrier.h>
 #include <cuda/__memcpy_async/memcpy_async_barrier.h>
 #include <cuda/__memcpy_async/memcpy_completion.h>
+#include <cuda/__memcpy_async/try_get_barrier_handle.h>
 #include <cuda/__memory/aligned_size.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__atomic/order.h>
@@ -184,6 +187,12 @@ public:
   _CCCL_HOST_DEVICE_API inline bool __is_active() const
   {
     return __active;
+  }
+
+  //! Returns the barrier that the producers of the current head stage arrive on in `producer_commit()`.
+  _CCCL_HOST_DEVICE_API inline barrier<_Scope>& __produced_barrier()
+  {
+    return __shared_state_get_stage(__head)->__produced;
   }
 
   _CCCL_HOST_DEVICE_API inline void producer_acquire()
@@ -547,10 +556,23 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
 
   // 1. Set the completion mechanisms that can be used.
   //
-  //    Do not (yet) allow async_bulk_group completion. Do not allow
-  //    mbarrier_complete_tx completion, even though it may be possible if
-  //    the pipeline has stage barriers in shared memory.
+  //    Do not (yet) allow async_bulk_group completion. Allow mbarrier_complete_tx completion if the pipeline has
+  //    block-scope stage barriers in local shared memory. In that case, the bulk copy is bound to the barrier that the
+  //    producers of the current stage arrive on in producer_commit(), so the stage only completes once all
+  //    producers have arrived and all bytes have been transferred.
   ::cuda::std::uint32_t __allowed_completions = ::cuda::std::uint32_t(__completion_mechanism::__async_group);
+  ::cuda::std::uint64_t* __bh                 = nullptr;
+#if __cccl_ptx_isa >= 800
+  if constexpr (_Scope == thread_scope_block)
+  {
+    NV_IF_TARGET(
+      NV_PROVIDES_SM_90,
+      (auto& __stage_barrier = __pipeline.__produced_barrier(); if (::cuda::__is_local_smem_barrier(__stage_barrier)) {
+        __bh = ::cuda::__try_get_barrier_handle(__stage_barrier);
+        __allowed_completions |= ::cuda::std::uint32_t(__completion_mechanism::__mbarrier_complete_tx);
+      }))
+  }
+#endif // __cccl_ptx_isa >= 800
 
   // Alignment: Use the maximum of the alignment of _Tp and that of a possible cuda::aligned_size_t.
   constexpr auto __align = (::cuda::std::max) (alignof(_Tp), __get_size_align_v<_Size>);
@@ -561,7 +583,8 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
   char const* __src_char = reinterpret_cast<char const*>(__source);
 
   // 2. Issue actual copy instructions.
-  auto __cm = ::cuda::__dispatch_memcpy_async<__align>(__group, __dest_char, __src_char, __size, __allowed_completions);
+  auto __cm =
+    ::cuda::__dispatch_memcpy_async<__align>(__group, __dest_char, __src_char, __size, __allowed_completions, __bh);
 
   // 3. No need to synchronize with copy instructions.
   return __memcpy_completion_impl::__defer(__cm, __group, __size, __pipeline);
