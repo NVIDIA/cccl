@@ -117,11 +117,17 @@ public:
   //! being compiled against a `const T`. A forwarding `[](auto&&)` also accepts a temporary, so it reads and gets
   //! a `const T&`: write with `auto&`.
   //!
+  //! An `f` that cannot be called with the payload itself is rejected: one with the wrong parameter type, and
+  //! one that could only be called by moving the payload away (`[](T&&)`, or `[](T)` when `T` does not copy).
+  //!
   //! A reference returned by `f` is passed through as a reference, and outlives the lock: return one only to
   //! something that is safe to use unlocked.
   template <typename F>
   _CCCL_HOST_API decltype(auto) operator->*(F&& f)
   {
+    static_assert(::std::is_invocable_v<F, T&>,
+                  "monitor: the function must take the payload as T& (to write), or as const T& or T (to read). "
+                  "To take the payload away, use release().");
     if constexpr (::std::is_invocable_v<F, T>)
     {
       return ::std::as_const(*this)->*::std::forward<F>(f);
@@ -270,25 +276,33 @@ UNITTEST("monitor picks the lock from the parameter of the function")
   EXPECT(exclusive == 2);
   EXPECT(shared == 4);
 
+  // auto: read, the copy is made under the lock
+  const int generic_by_value = m->*[](auto i) {
+    return i;
+  };
+  EXPECT(generic_by_value == 3);
+  EXPECT(exclusive == 2);
+  EXPECT(shared == 5);
+
   // A const monitor reads whatever the function
   const int through_const = ::std::as_const(m)->*[](auto& i) {
     return i;
   };
   EXPECT(through_const == 3);
   EXPECT(exclusive == 2);
-  EXPECT(shared == 5);
+  EXPECT(shared == 6);
 
   // Copying reads the source
   const monitor<int, __ut_monitor_shared_mutex> copy(m);
   EXPECT(exclusive == 2);
-  EXPECT(shared == 6);
+  EXPECT(shared == 7);
 
   // release and swap write
   int other = 4;
   m.swap(other);
   EXPECT(m.release() == 4);
   EXPECT(exclusive == 4);
-  EXPECT(shared == 6);
+  EXPECT(shared == 7);
 };
 
 UNITTEST("monitor lets two readers in together")
