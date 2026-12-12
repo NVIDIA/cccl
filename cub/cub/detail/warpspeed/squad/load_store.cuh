@@ -28,7 +28,9 @@
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/byte.h>
+#include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/climits>
 #include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
@@ -156,9 +158,34 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void threadLoadSmemWords(AccumT (&outReg)[Ele
   }
 }
 
+template <typename SmemT, int ElemPerThread>
+inline constexpr bool can_access_smem_in_4b_words =
+  ::cuda::is_trivially_copyable_v<SmemT> && ::cuda::std::is_default_constructible_v<SmemT>
+  && (sizeof(SmemT) == 1 || sizeof(SmemT) == 2);
+
+template <typename T>
+struct smem_4b_word_items
+{
+  T items[sizeof(::cuda::std::uint32_t) / sizeof(T)];
+};
+
 //! @brief Loads the items of a thread in a blocked arrangement from shared memory
 template <typename InputT, typename AccumT, int ElemPerThread>
 _CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread], const InputT* smemBuf)
+{
+  _CCCL_IKET_RANGE_PUSH(LoadSmem);
+  for (int i = 0; i < ElemPerThread; ++i)
+  {
+    const int elem_idx = (squad.threadRank() * ElemPerThread) + i;
+    outReg[i]          = smemBuf[elem_idx];
+  }
+  _CCCL_IKET_RANGE_POP();
+}
+
+// loads the items of each thread as 4-byte words, allowing unaligned SMEM data at a non-multiple-of-4 byte size
+template <typename InputT, typename AccumT, int ElemPerThread>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void
+squadLoadSmemUnalignedWords(Squad squad, AccumT (&outReg)[ElemPerThread], const InputT* smemBuf)
 {
   _CCCL_IKET_RANGE_PUSH(LoadSmem);
   if constexpr (is_word_item<InputT>)
@@ -167,10 +194,35 @@ _CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread]
   }
   else
   {
-    for (int i = 0; i < ElemPerThread; ++i)
+    using word_t                        = ::cuda::std::uint32_t;
+    static constexpr int bytesPerThread = ElemPerThread * static_cast<int>(sizeof(InputT));
+    static constexpr int elemPerWord    = static_cast<int>(sizeof(word_t) / sizeof(InputT));
+    static constexpr int numWords       = bytesPerThread / static_cast<int>(sizeof(word_t));
+
+    const auto* ptrBytes = reinterpret_cast<const unsigned char*>(smemBuf) + (squad.threadRank() * bytesPerThread);
+    const auto misalignment =
+      static_cast<word_t>(reinterpret_cast<::cuda::std::uintptr_t>(ptrBytes) % sizeof(word_t)); // in bytes
+    const auto* ptrWords = reinterpret_cast<const word_t*>(ptrBytes - misalignment);
+
+    word_t lo = ptrWords[0];
+    for (int w = 0; w < numWords; ++w)
     {
-      const int elem_idx = (squad.threadRank() * ElemPerThread) + i;
-      outReg[i]          = smemBuf[elem_idx];
+      // If the thread's bytes end at a word boundary, this loads a word behind them, which we do not use. For the last
+      // thread, that word lies in the 16 bytes of padding behind the tile.
+      const word_t hi = ptrWords[w + 1];
+      // the next 4 bytes of this thread's items
+      const auto unpacked =
+        ::cuda::std::bit_cast<smem_4b_word_items<InputT>>(__funnelshift_r(lo, hi, misalignment * CHAR_BIT));
+      for (int k = 0; k < elemPerWord; ++k)
+      {
+        outReg[(w * elemPerWord) + k] = unpacked.items[k];
+      }
+      lo = hi;
+    }
+    // at most 3 bytes are left
+    for (int i = numWords * elemPerWord; i < ElemPerThread; ++i)
+    {
+      outReg[i] = smemBuf[(squad.threadRank() * ElemPerThread) + i];
     }
   }
   _CCCL_IKET_RANGE_POP();

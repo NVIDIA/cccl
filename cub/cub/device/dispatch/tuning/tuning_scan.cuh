@@ -151,6 +151,30 @@ struct ScanLookbackPolicy
 #endif // _CCCL_HOSTED()
 };
 
+//! How the items of a tile are loaded from shared memory to registers.
+enum class __smem_access
+{
+  items, //!< Each thread loads its items one by one
+  words, //!< Each thread loads 4 byte words and shifts its items into place. Only for items of 1 and 2 bytes
+};
+
+#if _CCCL_HOSTED()
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, __smem_access access)
+{
+  switch (access)
+  {
+    case __smem_access::items:
+      return os << "__smem_access::items";
+    case __smem_access::words:
+      return os << "__smem_access::words";
+    default:
+      return os << "<unknown __smem_access: " << static_cast<int>(access) << ">";
+  }
+}
+#endif // _CCCL_HOSTED()
+
 //! The tuning policy for the lookahead scan algorithm in @ref DeviceScan.
 // block_idx_stages is [[deprecated]] below, which also makes the compiler-generated copy/move constructors of this
 // struct (used wherever a ScanLookaheadPolicy is copied or returned by value) trigger -Wdeprecated-declarations, so
@@ -175,6 +199,8 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
+  __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
+
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
     return items_per_thread * reduce_and_scan_warps * cub::detail::warp_threads;
@@ -185,7 +211,8 @@ struct ScanLookaheadPolicy
   {
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
-        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages;
+        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
+        && lhs.__smem_load == rhs.__smem_load;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -202,7 +229,8 @@ struct ScanLookaheadPolicy
     return os
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
-        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages << " }";
+        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
+        << ", .__smem_load = " << p.__smem_load << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -1641,6 +1669,13 @@ struct policy_selector
         // once nvhpc can properly inline a function again.
         lookahead_policy_opt->reduce_and_scan_warps = 2;
 #endif // _CCCL_COMPILER(NVHPC)
+
+        // 2 byte items unpack from words at no extra cost. 1 byte items only do if the operator does not need them
+        // sign or zero extended.
+        if (input_value_size == 2 || (input_value_size == 1 && operation_t == op_kind_t::plus))
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words;
+        }
 
         return {ScanAlgorithm::lookahead, get_lookback_scan_policy(cc).lookback, *lookahead_policy_opt};
       }
