@@ -1,3 +1,11 @@
+#include <cuda/__cccl_config>
+
+// Use the RDC variant to test half without converting constructors. Older toolkits (e.g. CUDA 12.2)
+// do not support this configuration in C++20.
+#if _CCCL_HAS_RDC() && _CCCL_CTK_AT_LEAST(13, 0) && !defined(__CUDA_NO_HALF_CONVERSIONS__)
+#  define __CUDA_NO_HALF_CONVERSIONS__ 1
+#endif
+
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
@@ -103,6 +111,19 @@ TEST_CASE("TestSequenceCudaStreams", "[sequence]")
 }
 
 #if _CCCL_HAS_NVFP16()
+TEST_CASE("TestSequenceHalfDefaults", "[sequence]")
+{
+  __half host[3]{};
+  thrust::sequence(host, host + 3);
+  REQUIRE(__half2float(host[0]) == 0.0f);
+  REQUIRE(__half2float(host[2]) == 2.0f);
+
+  thrust::device_vector<__half> output(3);
+  thrust::sequence(output.begin(), output.end(), __float2half_rn(-0.5f));
+  REQUIRE(__half2float(output.front()) == -0.5f);
+  REQUIRE(__half2float(output.back()) == 1.5f);
+}
+
 TEST_CASE("TestSequenceHalfIntegerIndex", "[sequence]")
 {
   thrust::device_vector<__half> output(65521);

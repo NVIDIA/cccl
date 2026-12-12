@@ -18,8 +18,8 @@
 #include <thrust/tabulate.h>
 
 #if _CCCL_HAS_NVFP16()
-#  include <cuda/std/__cmath/fma.h>
 #  include <cuda/std/__floating_point/cast.h>
+#  include <cuda/std/__floating_point/constants.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #endif // _CCCL_HAS_NVFP16()
 
@@ -39,6 +39,22 @@ struct compute_sequence_value
   T step;
 
   _CCCL_EXEC_CHECK_DISABLE
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr T default_step()
+  {
+#if _CCCL_HAS_NVFP16()
+    if constexpr (::cuda::std::is_same_v<T, __half>)
+    {
+      // T{1} is unavailable when __CUDA_NO_HALF_CONVERSIONS__ is defined.
+      return ::cuda::std::__fp_one<T>();
+    }
+    else
+#endif // _CCCL_HAS_NVFP16()
+    {
+      return T{1};
+    }
+  }
+
+  _CCCL_EXEC_CHECK_DISABLE
   _CCCL_HOST_DEVICE_API T operator()(std::size_t i) const
   {
     if constexpr (::cuda::std::is_arithmetic_v<T>)
@@ -48,9 +64,10 @@ struct compute_sequence_value
 #if _CCCL_HAS_NVFP16()
     else if constexpr (::cuda::std::is_same_v<T, __half>)
     {
-      // A float can lose an index above 2^24 or round a result to the midpoint between two half values.
-      const double value = ::cuda::std::fma(
-        ::cuda::std::__fp_cast<double>(step), static_cast<double>(i), ::cuda::std::__fp_cast<double>(init));
+      // All finite half values are multiples of 2^-24. A product small enough to
+      // yield a finite half result after adding init is exactly representable in double.
+      const double value =
+        ::cuda::std::__fp_cast<double>(step) * static_cast<double>(i) + ::cuda::std::__fp_cast<double>(init);
       return ::cuda::std::__fp_cast<T>(value);
     }
 #endif // _CCCL_HAS_NVFP16()
@@ -68,7 +85,7 @@ _CCCL_HOST_DEVICE_API void sequence(
   ForwardIterator first,
   ForwardIterator last,
   T init = T{},
-  T step = T{1})
+  T step = detail::compute_sequence_value<T>::default_step())
 {
   thrust::tabulate(
     exec, first, last, detail::compute_sequence_value<T>{::cuda::std::move(init), ::cuda::std::move(step)});
