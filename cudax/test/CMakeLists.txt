@@ -138,6 +138,7 @@ cudax_add_catch2_test(test_target library
 cudax_add_catch2_test(test_target algorithm
     algorithm/fill.cu
     algorithm/copy.cu
+    algorithm/any_and_all_of.cu
 )
 
 cudax_add_catch2_test(test_target hierarchy.implicit_hierarchy
