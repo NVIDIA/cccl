@@ -31,8 +31,8 @@
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__memory/is_valid_alignment.h> // IWYU pragma: keep
-#include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__algorithm/max_initializer_list.h>
+#include <cuda/std/__algorithm/min_initializer_list.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/algorithm>
 #include <cuda/std/__host_stdlib/new>

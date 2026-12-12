@@ -530,7 +530,7 @@ struct policy_selector
       int max_alignment = alignment;
       for (const auto& input : inputs)
       {
-        max_alignment = (::cuda::std::max) ({max_alignment, input.unwrapped_value_type_alignment()});
+        max_alignment = (::cuda::std::max) (max_alignment, input.unwrapped_value_type_alignment());
       }
 
       bool tile_sizes_retain_alignment = true;

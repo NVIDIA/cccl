@@ -18,9 +18,9 @@
 #endif // no system header
 #include <thrust/detail/execution_policy.h>
 
-#include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__utility/pair.h>
+#include <cuda/std/algorithm.max.h>
+#include <cuda/std/algorithm.min.h>
 
 THRUST_NAMESPACE_BEGIN
 

@@ -40,6 +40,7 @@
 #include <cuda/__ptx/instructions/prefetch.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/max_initializer_list.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cccl/ptx_isa.h>
 #include <cuda/std/__cstddef/types.h>
