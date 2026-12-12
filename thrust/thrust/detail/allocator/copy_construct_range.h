@@ -16,6 +16,7 @@
 #include <thrust/detail/allocator/allocator_system.h>
 #include <thrust/detail/copy.h>
 #include <thrust/detail/execution_policy.h>
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/zip_iterator.h>
@@ -26,7 +27,8 @@
 #include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/is_convertible.h>
-#include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
+#include <cuda/std/__type_traits/is_trivially_assignable.h>
+#include <cuda/std/__type_traits/is_trivially_constructible.h>
 #include <cuda/std/tuple>
 
 THRUST_NAMESPACE_BEGIN
@@ -49,17 +51,18 @@ struct copy_construct_with_allocator
 
 // we need to use ::cuda::std::allocator_traits<Allocator>::construct() to
 // copy construct a T if either:
-// 1. Allocator has a 2-argument construct() member or
-// 2. T has a non-trivial copy constructor
-template <typename Allocator, typename T>
+// 1. Allocator has a 3-argument construct() member or
+// 2. constructing or assigning a T from an Input is not trivial (so that assignment cannot replace construction)
+template <typename Allocator, typename T, typename Input>
 inline constexpr bool needs_copy_construct_via_allocator =
-  ::cuda::std::__has_construct<Allocator, T*, T> || !::cuda::std::is_trivially_copy_constructible_v<T>;
+  ::cuda::std::__has_construct<Allocator, T*, Input>
+  || !(::cuda::std::is_trivially_constructible_v<T, Input> && ::cuda::std::is_trivially_assignable_v<T&, Input>);
 
 // we know that std::allocator::construct's only effect is to call T's
-// copy constructor, so we needn't consider or use its construct() member for copy construction
-template <typename U, typename T>
-inline constexpr bool needs_copy_construct_via_allocator<std::allocator<U>, T> =
-  !::cuda::std::is_trivially_copy_constructible_v<T>;
+// constructor, so we needn't consider or use its construct() member for copy construction
+template <typename U, typename T, typename Input>
+inline constexpr bool needs_copy_construct_via_allocator<std::allocator<U>, T, Input> =
+  !(::cuda::std::is_trivially_constructible_v<T, Input> && ::cuda::std::is_trivially_assignable_v<T&, Input>);
 
 // XXX it's regrettable that this implementation is copied almost
 //     exactly from system::detail::generic::uninitialized_copy
@@ -151,8 +154,10 @@ template <typename System, typename Allocator, typename InputIterator, typename 
 _CCCL_HOST_DEVICE_API Pointer copy_construct_range(
   thrust::execution_policy<System>& from_system, Allocator& a, InputIterator first, InputIterator last, Pointer result)
 {
-  if constexpr (needs_copy_construct_via_allocator<Allocator,
-                                                   typename ::cuda::std::pointer_traits<Pointer>::element_type>)
+  if constexpr (needs_copy_construct_via_allocator<
+                  Allocator,
+                  typename ::cuda::std::pointer_traits<Pointer>::element_type,
+                  thrust::detail::raw_reference_t<::cuda::std::iter_reference_t<InputIterator>>>)
   {
     return uninitialized_copy_with_allocator(a, from_system, allocator_system<Allocator>::get(a), first, last, result);
   }
@@ -167,8 +172,10 @@ template <typename System, typename Allocator, typename InputIterator, typename 
 _CCCL_HOST_DEVICE_API Pointer copy_construct_range_n(
   thrust::execution_policy<System>& from_system, Allocator& a, InputIterator first, Size n, Pointer result)
 {
-  if constexpr (needs_copy_construct_via_allocator<Allocator,
-                                                   typename ::cuda::std::pointer_traits<Pointer>::element_type>)
+  if constexpr (needs_copy_construct_via_allocator<
+                  Allocator,
+                  typename ::cuda::std::pointer_traits<Pointer>::element_type,
+                  thrust::detail::raw_reference_t<::cuda::std::iter_reference_t<InputIterator>>>)
   {
     return uninitialized_copy_with_allocator_n(a, from_system, allocator_system<Allocator>::get(a), first, n, result);
   }

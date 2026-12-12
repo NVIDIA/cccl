@@ -218,8 +218,10 @@ struct uninitialized_fill_functor
   T exemplar;
 
   // explicit declaration is needed to avoid an exec check warning
+  // direct-initializes the exemplar, so that a T with an explicit constructor from the fill value works too
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_HOST_DEVICE_API uninitialized_fill_functor(const T& x)
+  template <typename U>
+  _CCCL_HOST_DEVICE_API explicit uninitialized_fill_functor(const U& x)
       : exemplar(x)
   {}
 

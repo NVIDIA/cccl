@@ -5,8 +5,11 @@
 #include <thrust/device_malloc.h>
 #include <thrust/device_malloc_allocator.h>
 #include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
 #include <thrust/uninitialized_fill.h>
+
+#include <cuda/std/utility>
 
 #include "copy_construct_test.h"
 #include <unittest/unittest.h>
@@ -124,4 +127,57 @@ TEST_CASE("TestUninitializedFillNNonPOD", "[uninitialized_fill_n]")
   }
 
   thrust::device_free(v);
+}
+
+// https://github.com/NVIDIA/cccl/issues/723
+TEST_CASE("TestUninitializedFillNNotAssignable", "[uninitialized_fill_n]")
+{
+  using T = cuda::std::pair<const int, float>;
+  const T exemplar{7, 1.5f};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill_n(storage.begin(), 3, exemplar);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.first == 7);
+    REQUIRE(x.second == 1.5f);
+  }
+}
+
+TEST_CASE("TestUninitializedFillNDoesNotAssign", "[uninitialized_fill_n]")
+{
+  using T = AssignmentTest;
+  const T exemplar{7};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill_n(storage.begin(), 3, exemplar);
+  for (const T& x : storage)
+  {
+    REQUIRE_FALSE(x.assigned);
+    REQUIRE(x.value == 7);
+  }
+}
+
+TEST_CASE("TestUninitializedFillNConstructsFromTheValueType", "[uninitialized_fill_n]")
+{
+  using T = ConstructFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill_n(storage.begin(), 3, 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
+}
+
+TEST_CASE("TestUninitializedFillNExplicitConstructor", "[uninitialized_fill_n]")
+{
+  using T = ExplicitFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill_n(storage.begin(), 3, 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
 }
