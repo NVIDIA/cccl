@@ -9,9 +9,9 @@ import os
 import subprocess
 import sys
 
-import cutlass
 import pytest
 
+from cuda.coop.cutlass import _aot_pack
 from cuda.coop.cutlass._compiler import _nvrtc
 from tests.support.paths import PACKAGE_ROOT, TESTS_ROOT
 
@@ -39,11 +39,11 @@ def test_relocated_pack_launches_without_provider_compilation(
     tmp_path, script, capture_args, replay_args
 ):
     major, minor = _nvrtc.resolve_compile_context(()).nvrtc_version
-    consumer = cutlass.CUDA_VERSION
-    if consumer.major != major or consumer.minor < minor:
+    consumer_major, consumer_minor = _aot_pack._consumer_linker_version()
+    if consumer_major != major or consumer_minor < minor:
         pytest.skip(
             f"Provider NVRTC {major}.{minor} is incompatible with "
-            f"the CuTe {consumer.major}.{consumer.minor} device linker"
+            f"the {consumer_major}.{consumer_minor} device linker"
         )
     workload = ["--", sys.executable, str(script)]
 
