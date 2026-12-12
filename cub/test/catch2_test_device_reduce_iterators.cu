@@ -6,6 +6,7 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/iterator/iterator_adaptor.h>
+#include <thrust/iterator/transform_iterator.h>
 #include <thrust/memory.h>
 
 #include <cuda/execution.determinism.h>
@@ -58,7 +59,7 @@ struct float_convertible
 
 CUB_TEST("Device reduce reads proxy references before applying the transform", "[reduce][device]", CUB_SMALL)
 {
-  const int num_items = GENERATE(17, 8193);
+  const int num_items = GENERATE(17, 1025, 8193);
   c2h::device_vector<float_convertible> input(num_items, float_convertible{3.0f});
   c2h::device_vector<float> output(1);
   auto d_out      = thrust::raw_pointer_cast(output.data());
@@ -86,6 +87,60 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
   }
 }
 
+struct base_value
+{
+  __host__ __device__ virtual int get() const
+  {
+    return 4;
+  }
+};
+
+struct derived_value final : base_value
+{
+  __host__ __device__ int get() const override
+  {
+    return 7;
+  }
+};
+
+struct value_proxy
+{
+  derived_value value;
+
+  __host__ __device__ operator const base_value&() const
+  {
+    return value;
+  }
+};
+
+struct make_value_proxy
+{
+  __host__ __device__ value_proxy operator()(int) const
+  {
+    return {};
+  }
+};
+
+struct read_value
+{
+  __host__ __device__ int operator()(const base_value& value) const
+  {
+    return value.get();
+  }
+};
+
+CUB_TEST("Device transform reduce avoids slicing proxy references in a partial tile", "[reduce][device]", CUB_SMALL)
+{
+  // Construct the derived object on the device and borrow it through a base reference.
+  using iterator = thrust::transform_iterator<make_value_proxy, cuda::counting_iterator<int>, value_proxy, base_value>;
+  const iterator first{cuda::counting_iterator<int>{0}, make_value_proxy{}};
+  const int num_items = GENERATE(17, 257, 1025, 8193);
+  c2h::device_vector<int> output(1);
+
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_value{}, 0);
+  REQUIRE(output[0] == 7 * num_items);
+}
+
 struct index_category_iterator
     : thrust::iterator_adaptor<index_category_iterator,
                                const int*,
@@ -102,7 +157,7 @@ struct index_category_iterator
 
 CUB_TEST("Device reduce preserves the subscript expression for scalar input", "[reduce][device]", CUB_SMALL)
 {
-  const int n = GENERATE(17, 8193);
+  const int n = GENERATE(17, 1025, 8193);
   c2h::device_vector<int> input(n, 3);
   c2h::device_vector<int> output(1);
   device_sum(index_category_iterator{thrust::raw_pointer_cast(input.data())}, output.begin(), n);
@@ -111,7 +166,7 @@ CUB_TEST("Device reduce preserves the subscript expression for scalar input", "[
 
 CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CUB_SMALL)
 {
-  const int num_items = GENERATE(17, 8193);
+  const int num_items = GENERATE(17, 1025, 8193);
   c2h::device_vector<int> input(2 * num_items, 3);
   input[1] = 100; // The stride must skip this element.
   c2h::device_vector<int> output(1);

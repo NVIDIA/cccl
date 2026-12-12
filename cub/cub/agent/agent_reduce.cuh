@@ -38,6 +38,7 @@
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_void.h>
 
 CUB_NAMESPACE_BEGIN
@@ -346,12 +347,19 @@ struct AgentReduceImpl
       thread_offset += NumThreads;
     }
 
-    // Continue reading items (block-striped)
+    // Bind by reference to avoid slicing. Only materialize inputs that cannot bind (e.g. volatile references).
+    using item_t = ::cuda::std::conditional_t<
+      ::cuda::std::is_constructible_v<const InputT&, decltype(d_in[block_offset + thread_offset])>,
+      const InputT&,
+      InputT>;
+    const auto consume = [&](const InputT& item) {
+      thread_aggregate = reduction_op(thread_aggregate, transform_op(item));
+    };
+
+    // Consume the reference before any temporary proxy that owns it is destroyed.
     while (thread_offset < valid_items)
     {
-      const InputT item(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
-
-      thread_aggregate = reduction_op(thread_aggregate, transform_op(item));
+      consume(static_cast<item_t>(d_in[block_offset + thread_offset])); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
   }
