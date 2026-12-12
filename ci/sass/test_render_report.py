@@ -718,5 +718,16 @@ def test_the_comment_stays_under_the_github_limit() -> None:
     assert "Summary of Differences" in text
 
 
+def test_the_approval_command_names_the_head_commit() -> None:
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    changed = [_comparison([_target("cub.bench.scan.base", diff=DIFF)])]
+    assert render(changed, sha).endswith(f"\n```\n/sass diff ok {sha}\n```\n")
+    # A local run has no pull request to approve.
+    assert "/sass diff ok" not in render(changed)
+
+    unchanged = [_comparison([_target("cub.bench.scan.base", changed=False)])]
+    assert "/sass diff ok" not in render(unchanged, sha)
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

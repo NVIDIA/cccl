@@ -36,6 +36,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      statuses: write
     outputs:
       base_sha: ${{ steps.export-pr-info.outputs.base_sha }}
       merge_base_sha: ${{ steps.export-pr-info.outputs.merge_base_sha }}
@@ -173,6 +174,15 @@ jobs:
             echo "sass_enabled=${sass_enabled}"
             echo "sass_matrix=${sass_matrix_json}"
           } >> "${GITHUB_OUTPUT}"
+      # Branch protection requires the SASS approval status on every PR head commit.
+      - name: Report that this commit needs no SASS approval
+        if: steps.build-sass-matrix.outputs.sass_enabled != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --silent "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f context='SASS approval' -f state=success \
+            -f description='No SASS comparison for this commit'
       - name: Build workflow
         # Skip building the matrix when disabled, but still gather PR info for downstream jobs
         if: steps.export-flags.outputs.matrix_enabled == 'true'
@@ -506,9 +516,8 @@ jobs:
     permissions:
       actions: read
       pull-requests: write
+      statuses: write
     runs-on: ubuntu-slim
-    outputs:
-      outcome: ${{ steps.compose.outputs.outcome }}
     steps:
       - name: Checkout the SASS scripts
         uses: actions/checkout@v6
@@ -567,9 +576,7 @@ jobs:
             inputs+=(--input "${entry}")
           done
 
-          python3 ci/sass/render_report.py "${inputs[@]}" --output "${comment_path}"
-
-          echo "<!-- sass-diff-GITHUB_SHA:${GITHUB_SHA} -->" >> "${comment_path}"
+          python3 ci/sass/render_report.py "${inputs[@]}" --head-sha "${GITHUB_SHA}" --output "${comment_path}"
 
           cat "${comment_path}" >> "${GITHUB_STEP_SUMMARY}"
           echo "SASS outcome: ${outcome}."
@@ -579,6 +586,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Comment on PR
+        id: comment
         if: ${{ steps.compose.outputs.outcome == 'CHANGE' }}
         uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db  # v2.9.2
         with:
@@ -599,45 +607,23 @@ jobs:
           hide: true
           hide_classify: "OUTDATED"
 
-  # Keep the report intact when a comment triggers an approval retry.
-  sass-approval:
-    # sass-diff-approve.yml locates this job by name.
-    name: Require SASS approval
-    if: needs.build-workflow.outputs.sass_enabled == 'true'
-    needs: [build-workflow, sass-results]
-    permissions:
-      actions: read
-    runs-on: ubuntu-slim
-    env:
-      PR_NUMBER: ${{ needs.build-workflow.outputs.pr_number }}
-    steps:
-      - name: Require SASS approval
-        if: needs.sass-results.outputs.outcome == 'CHANGE'
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
-        with:
-          script: |
-            const name = `sass-approval-pr-${process.env.PR_NUMBER}-${context.sha}`;
-            core.info(`Find approval artifact ${name}.`);
-
-            const { data: { artifacts } } = await github.rest.actions.listArtifactsForRepo({
-              ...context.repo,
-              name,
-              per_page: 1,
-            });
-
-            // The mere existence of the artifact is taken as proof that the approval comment was accepted.
-            // We could do further verification here (like checking that the artifact was in fact uploaded
-            // by our workflow) but this seems overly defensive.
-            //
-            // We also don't care whether the artifact has expired or not. An approval given 10 days
-            // ago--so long as the branch didn't change--should still count as an approval today.
-
-            if (artifacts.length === 0) {
-              core.setFailed(`SASS changes require approval with /sass diff ok ${context.sha}`);
-              return;
-            }
-
-            core.info(`Found approval artifact ${artifacts[0].id}.`);
+      # sass-diff-approve.yml sets a pending status to success when a reviewer approves.
+      - name: Set the SASS approval status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.compose.outputs.outcome }}
+          COMMENT_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ needs.build-workflow.outputs.pr_number }}#issuecomment-${{ steps.comment.outputs.created_comment_id }}
+        run: |
+          if [[ "${OUTCOME}" == "CHANGE" ]]; then
+            gh api --silent "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+              -f context='SASS approval' -f state=pending \
+              -f description='Waiting for /sass diff ok from someone with write access who is not the author' \
+              -f target_url="${COMMENT_URL}"
+          else
+            gh api --silent "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+              -f context='SASS approval' -f state=success \
+              -f description='No SASS change'
+          fi
 
   # Check all other job statuses. This job gates branch protection checks.
   ci:
@@ -659,7 +645,6 @@ jobs:
       - dispatch-bench
       - dispatch-sass-diff
       - sass-results
-      - sass-approval
     runs-on: ubuntu-slim
     steps:
       - name: Check results
@@ -699,12 +684,10 @@ jobs:
 
           if [[ "${{ needs.build-workflow.outputs.sass_enabled }}" == "true" ]]; then
             # sass-results can only succeed after dispatch-sass-diff succeeds.
-            check_result "sass-results"  "success" "${{needs.sass-results.result}}"
-            check_result "sass-approval" "success" "${{needs.sass-approval.result}}"
+            check_result "sass-results" "success" "${{needs.sass-results.result}}"
           else
             check_result "dispatch-sass-diff" "skipped" "${{needs.dispatch-sass-diff.result}}"
             check_result "sass-results"       "skipped" "${{needs.sass-results.result}}"
-            check_result "sass-approval"      "skipped" "${{needs.sass-approval.result}}"
           fi
 
           if [[ "${{ needs.build-workflow.outputs.matrix_enabled }}" == "false" ]]; then
