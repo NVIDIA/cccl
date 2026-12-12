@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class SV>
 TEST_FUNC constexpr void test_find_last_of(const SV& sv, typename SV::value_type c, typename SV::size_type x)

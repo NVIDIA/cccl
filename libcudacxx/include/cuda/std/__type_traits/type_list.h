@@ -45,6 +45,10 @@
 #  endif
 #endif
 
+#if _CCCL_META_UNROLL_LIMIT > 32
+#  error "_CCCL_META_UNROLL_LIMIT must be at most 32, where the tables of _CCCL_PP_REPEAT end."
+#endif // _CCCL_META_UNROLL_LIMIT > 32
+
 #include <cuda/std/__cccl/prologue.h>
 
 #if _CCCL_HAS_BUILTIN(__type_pack_element)

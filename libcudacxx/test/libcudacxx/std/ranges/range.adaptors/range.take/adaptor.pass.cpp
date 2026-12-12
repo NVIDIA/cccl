@@ -14,6 +14,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
 #include <cuda/std/string_view>
@@ -21,6 +22,7 @@
 
 #include "../../range.factories/range.iota.view/types.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class View, class T>
 _CCCL_CONCEPT CanBePiped =

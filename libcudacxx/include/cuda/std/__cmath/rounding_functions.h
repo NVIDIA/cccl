@@ -67,9 +67,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 
 // rint of __float128 is shared by llrint, lrint, nearbyint and rint, so it is defined ahead of all of them
-#  if _CCCL_CHECK_BUILTIN(builtin_rintf128)
+// clang < 19 lowers the f128 rounding builtins to the long double calls (e.g. rintl), which is wrong for __float128
+#  if _CCCL_CHECK_BUILTIN(builtin_rintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_RINTF128(...) __builtin_rintf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_rintf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_rintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 
 // nvcc doesn't implement __builtin_rintf128 on device
 #  if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
@@ -142,9 +143,9 @@ template <class _Integer>
 
 #if _CCCL_HAS_FLOAT128()
 // Unlike __builtin_fabsf128, older gcc (e.g. gcc-7) lacks the f128 rounding builtins, so rely on __has_builtin only
-#  if _CCCL_CHECK_BUILTIN(builtin_ceilf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_ceilf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_CEILF128(...) __builtin_ceilf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_ceilf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_ceilf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_ceilf128 on device
@@ -207,7 +208,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hceil(__x);),
+    (return hceil(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::ceil(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -240,9 +241,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_floor)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_floorf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_floorf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_FLOORF128(...) __builtin_floorf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_floorf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_floorf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_floorf128 on device
@@ -304,7 +305,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hfloor(__x);),
+    (return hfloor(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::floor(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -672,9 +673,9 @@ _CCCL_API inline long lround(_Integer __x) noexcept
 #  define _CCCL_BUILTIN_NEARBYINTL(...) __builtin_nearbyintl(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(builtin_nearbyint)
 
-#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128)
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #  define _CCCL_BUILTIN_NEARBYINTF128(...) __builtin_nearbyintf128(__VA_ARGS__)
-#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_nearbyintf128) && !_CCCL_COMPILER(CLANG, <, 19)
 
 // nvcc doesn't implement __builtin_nearbyintf128 on device
 #if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
@@ -847,7 +848,86 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
+#if _CCCL_HAS_FLOAT128()
+#  if _CCCL_CHECK_BUILTIN(builtin_nextafterf128)
+#    define _CCCL_BUILTIN_NEXTAFTERF128(...) __builtin_nextafterf128(__VA_ARGS__)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_nextafterf128)
+
+// clang-cuda can not call into the host math library on device
+#  if _CCCL_CUDA_COMPILER(CLANG)
+#    undef _CCCL_BUILTIN_NEXTAFTERF128
+#  endif // _CCCL_CUDA_COMPILER(CLANG)
+
+// nvcc doesn't implement __builtin_nextafterf128 on device
+#  if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+#    undef _CCCL_BUILTIN_NEXTAFTERF128
+#  endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+
+// Portable nextafter of __float128, used on device, where there is no intrinsic, and on hosts without the builtin
+[[nodiscard]] _CCCL_API inline __float128 __nextafter_fp128_impl(__float128 __x, __float128 __y) noexcept
+{
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<__float128>;
+  constexpr __storage_t __sign    = __fp_sign_mask_of_v<__float128>;
+  constexpr __storage_t __exp     = __fp_exp_mask_of_v<__float128>;
+
+  // A sign-masked encoding greater than infinity represents a NaN.
+  const __storage_t __x_abs = ::cuda::std::__fp_get_storage(__x) & ~__sign;
+  const __storage_t __y_abs = ::cuda::std::__fp_get_storage(__y) & ~__sign;
+  if (__x_abs > __exp || __y_abs > __exp)
+  {
+    // returns a NaN, and raises FE_INVALID for a signaling one
+    return __x + __y;
+  }
+  if (__x == __y)
+  {
+    // returning y gives nextafter(0, -0) the sign of y
+    return __y;
+  }
+
+  __storage_t __bits = ::cuda::std::__fp_get_storage(__x);
+  if (__x == __float128(0))
+  {
+    // the smallest subnormal with the sign of y
+    __bits = (::cuda::std::__fp_get_storage(__y) & __sign) | 1;
+  }
+  else if ((__x < __y) == (__x > __float128(0)))
+  {
+    // moving away from zero increments the magnitude, which carries into the exponent and steps max to infinity
+    ++__bits;
+  }
+  else
+  {
+    // moving towards zero decrements the magnitude
+    --__bits;
+  }
+  return ::cuda::std::__fp_from_storage<__float128>(__bits);
+}
+
+// A template, so that only __float128 arguments match it exactly. A plain overload would also be reachable through
+// implicit conversions and make calls like nextafter(__half, __nv_bfloat16) ambiguous
+template <class _Tp, enable_if_t<is_same_v<_Tp, __float128>, int> = 0>
+[[nodiscard]] _CCCL_API __float128 nextafter(_Tp __x, _Tp __y) noexcept
+{
+#  ifdef _CCCL_BUILTIN_NEXTAFTERF128
+  return _CCCL_BUILTIN_NEXTAFTERF128(__x, __y);
+#  else // ^^^ _CCCL_BUILTIN_NEXTAFTERF128 ^^^ / vvv !_CCCL_BUILTIN_NEXTAFTERF128 vvv
+  return ::cuda::std::__nextafter_fp128_impl(__x, __y);
+#  endif // ^^^ !_CCCL_BUILTIN_NEXTAFTERF128 ^^^
+}
+#endif // _CCCL_HAS_FLOAT128()
+
+// Admitting __float128 promotes mixed calls like nextafter(__float128, double) to __float128, rather than converting
+// the __float128 argument to double. Other extended floating point types are left out, so their mixed calls resolve
+// as before
+template <class _Tp>
+inline constexpr bool __is_nextafter_promotable_v =
+  is_arithmetic_v<_Tp>
+#if _CCCL_HAS_FLOAT128()
+  || is_same_v<_Tp, __float128>
+#endif // _CCCL_HAS_FLOAT128()
+  ;
+
+template <class _A1, class _A2, enable_if_t<__is_nextafter_promotable_v<_A1> && __is_nextafter_promotable_v<_A2>, int> = 0>
 _CCCL_API inline __promote_t<_A1, _A2> nextafter(_A1 __x, _A2 __y) noexcept
 {
   using __result_type = __promote_t<_A1, _A2>;
@@ -987,7 +1067,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hrint(__x);),
+    (return hrint(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::rint(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -1014,9 +1094,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_round)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_roundf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_roundf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_ROUNDF128(...) __builtin_roundf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_roundf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_roundf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_roundf128 on device
@@ -1114,9 +1194,9 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_CHECK_BUILTIN(builtin_trunc)
 
 #if _CCCL_HAS_FLOAT128()
-#  if _CCCL_CHECK_BUILTIN(builtin_truncf128)
+#  if _CCCL_CHECK_BUILTIN(builtin_truncf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #    define _CCCL_BUILTIN_TRUNCF128(...) __builtin_truncf128(__VA_ARGS__)
-#  endif // _CCCL_CHECK_BUILTIN(builtin_truncf128)
+#  endif // _CCCL_CHECK_BUILTIN(builtin_truncf128) && !_CCCL_COMPILER(CLANG, <, 19)
 #endif // _CCCL_HAS_FLOAT128()
 
 // nvcc doesn't implement __builtin_truncf128 on device
@@ -1178,7 +1258,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return htrunc(__x);),
+    (return htrunc(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::trunc(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()

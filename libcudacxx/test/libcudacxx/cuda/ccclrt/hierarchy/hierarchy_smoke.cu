@@ -13,11 +13,13 @@
 #include <cuda/launch>
 #include <cuda/std/cstddef>
 
+#include <functional>
 #include <iostream>
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
 
+#include "test_macros.h"
 #include "testing.cuh"
 
 namespace cg = cooperative_groups;

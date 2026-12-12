@@ -99,7 +99,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 {
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_53,
-    (return __hfma(__x, __y, __z);),
+    (return __hfma(__x, __y, __z);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::fma(
       ::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y), ::cuda::std::__nvfp16_to_float(__z)));))
 }

@@ -14,6 +14,8 @@ devcontainer-utils-post-attach-command;
 # GitHub can require authentication to clone a public repository.
 if [[ -n "${GH_TOKEN:-}" ]]; then
     gh auth setup-git;
+    # Send the token on the first request: git's retry after a 401 fails with HTTP 400.
+    git config --global http.https://github.com/.proactiveAuth basic;
 fi
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
     echo "::endgroup::"

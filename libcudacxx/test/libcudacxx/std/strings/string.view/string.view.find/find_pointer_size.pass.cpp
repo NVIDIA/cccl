@@ -17,6 +17,7 @@
 #include <cuda/std/utility>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class SV>
 TEST_FUNC constexpr void test_find(const SV& sv, const typename SV::value_type* str, typename SV::size_type x)

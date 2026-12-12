@@ -14,6 +14,7 @@
 #include <cuda/std/utility>
 
 #include "../types.h"
+#include "test_macros.h"
 
 struct Sent
 {

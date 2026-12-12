@@ -16,8 +16,6 @@
 
 #include <cuda/std/concepts>
 
-#include "test_macros.h"
-
 struct Foo
 {};
 

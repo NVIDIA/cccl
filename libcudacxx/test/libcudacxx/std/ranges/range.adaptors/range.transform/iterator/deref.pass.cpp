@@ -11,10 +11,10 @@
 
 // transform_view::<iterator>::operator*
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "../types.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {

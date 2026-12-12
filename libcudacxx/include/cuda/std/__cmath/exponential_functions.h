@@ -113,7 +113,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _Tp exp(_Tp __x) noexcept
 {
   {
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({ // NOLINT(cccl-avoid-adl)
                         float __xf = ::cuda::std::__nvfp16_to_float(__x);
                         __xf       = ::expf(__xf);
                         auto __ret_repr =
@@ -143,7 +143,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp(__x);),
+    (return hexp(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::expf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -275,8 +275,8 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_FREXPF128
   return _CCCL_BUILTIN_FREXPF128(__x, __e);
 #  else // ^^^ _CCCL_BUILTIN_FREXPF128 ^^^ / vvv !_CCCL_BUILTIN_FREXPF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_frexp(__x, __e);)
-  return ::cuda::std::__frexp_fp128_impl(__x, __e);
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
+    (return ::__nv_fp128_frexp(__x, __e);), (return ::cuda::std::__frexp_fp128_impl(__x, __e);))
 #  endif // ^^^ !_CCCL_BUILTIN_FREXPF128 ^^^
 }
 #endif // _CCCL_HAS_FLOAT128()
@@ -305,6 +305,15 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
 #  define _CCCL_BUILTIN_LDEXPF128(...) __builtin_ldexpf128(__VA_ARGS__)
 #endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
+
+// Clang can lower binary128 scaling to ldexpl, whose ABI differs on x86-64.
+#if _CCCL_COMPILER(CLANG)
+#  if _CCCL_COMPILER(CLANG, <, 19) || !_CCCL_HOST_ARCH(X86_64) || !defined(__is_target_environment)
+#    undef _CCCL_BUILTIN_LDEXPF128
+#  elif !__is_target_environment(gnu)
+#    undef _CCCL_BUILTIN_LDEXPF128
+#  endif
+#endif // _CCCL_COMPILER(CLANG)
 
 // clang-cuda can not call the host builtin on device, and nvcc doesn't implement __builtin_ldexpf128 on device
 #if (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
@@ -418,8 +427,8 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_LDEXPF128
   return _CCCL_BUILTIN_LDEXPF128(__x, __e);
 #  else // ^^^ _CCCL_BUILTIN_LDEXPF128 ^^^ / vvv !_CCCL_BUILTIN_LDEXPF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_ldexp(__x, __e);)
-  return ::cuda::std::__ldexp_fp128_impl(__x, __e);
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
+    (return ::__nv_fp128_ldexp(__x, __e);), (return ::cuda::std::__ldexp_fp128_impl(__x, __e);))
 #  endif // ^^^ !_CCCL_BUILTIN_LDEXPF128 ^^^
 }
 #endif // _CCCL_HAS_FLOAT128()
@@ -499,7 +508,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp2(__x);),
+    (return hexp2(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::exp2f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()

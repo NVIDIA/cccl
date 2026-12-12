@@ -11,10 +11,10 @@
 #include <cuda/iterator>
 #include <cuda/memory>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <typename Pointer>
 TEST_FUNC void test_overlaps(

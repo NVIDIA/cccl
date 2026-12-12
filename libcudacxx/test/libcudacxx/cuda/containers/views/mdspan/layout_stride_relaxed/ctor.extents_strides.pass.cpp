@@ -15,10 +15,11 @@
 // Effects: Direct-non-list-initializes extents_ with e, strides_ with s, and offset_ with offset.
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
-#include "../ConvertibleToIntegral.h"
 #include "test_macros.h"
 
 using cuda::std::intptr_t;

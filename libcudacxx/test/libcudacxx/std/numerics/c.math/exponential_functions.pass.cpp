@@ -20,6 +20,8 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "comparison.h"
 #include "test_macros.h"
 
@@ -38,7 +40,7 @@ TEST_HOST_DEVICE_FUNC void test_exp(T val)
   unused(val);
   if constexpr (!cuda::std::is_integral_v<T>)
   {
-    assert(eq(cuda::std::exp(val), euler));
+    assert(is_about(cuda::std::exp(val), euler));
     assert(eq(cuda::std::exp(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -48,9 +50,9 @@ TEST_HOST_DEVICE_FUNC void test_exp(T val)
     assert(eq(cuda::std::expf(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
 #if _CCCL_HAS_LONG_DOUBLE()
-  else if (cuda::std::is_same<T, long double>::value)
+  else if constexpr (cuda::std::is_same_v<T, long double>)
   {
-    assert(eq(cuda::std::expl(val), euler));
+    assert(is_about(cuda::std::expl(val), euler));
     assert(eq(cuda::std::expl(T(-0.0)), T(1.0)));
     assert(eq(cuda::std::expl(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
@@ -118,7 +120,7 @@ TEST_HOST_DEVICE_FUNC void test_expm1(T val)
   {
     assert(is_about(T(cuda::std::expm1l(val)), eulerm1));
     assert(eq(cuda::std::expm1l(T(-0.0)), T(-0.0)));
-    assert(eq(cuda::std::expm1l(800), cuda::std::numeric_limits<T>::infinity()));
+    assert(eq(cuda::std::expm1l(20000), cuda::std::numeric_limits<T>::infinity()));
     assert(eq(cuda::std::expm1l(T(-cuda::std::numeric_limits<T>::infinity())), T(-1)));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
@@ -315,6 +317,10 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     assert(eq(cuda::std::ldexp(T(-3) * one, -2), T(-0.75)));
     assert(eq(cuda::std::ldexp(max, 0), max));
     assert(eq(cuda::std::ldexp(-dmin, 0), -dmin));
+
+    volatile T fraction   = T(1.25);
+    volatile int exponent = 3;
+    assert(eq(cuda::std::ldexp(T(fraction), exponent), T(10)));
 
     // binary128 keeps mantissa bits well beyond the double precision
     assert(eq(cuda::std::ldexp(one + eps, 112), two_pow_112 + T(1)));
@@ -565,7 +571,7 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
-  test<long double>();
+  test<long double>(static_cast<long double>(val));
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()

@@ -156,29 +156,31 @@ namespace detail
 {
 template <CacheLoadModifier MODIFIER, typename T, int... Is>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-UnrolledThreadLoadImpl(T const* src, T* dst, ::cuda::std::integer_sequence<int, Is...>)
+unrolled_thread_load_impl(T const* src, T* dst, ::cuda::std::integer_sequence<int, Is...>)
 {
   ((dst[Is] = _CUB::ThreadLoad<MODIFIER>(src + Is)), ...);
 }
 
 template <typename RandomAccessIterator, typename T, int... Is>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-UnrolledCopyImpl(RandomAccessIterator src, T* dst, ::cuda::std::integer_sequence<int, Is...>)
+unrolled_copy_impl(RandomAccessIterator src, T* dst, ::cuda::std::integer_sequence<int, Is...>)
 {
   ((dst[Is] = src[Is]), ...);
 }
 } // namespace detail
 
+//! Deprecated [Since 3.7]
 template <int Count, CacheLoadModifier MODIFIER, typename T>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledThreadLoad(T const* src, T* dst)
+CCCL_DEPRECATED _CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledThreadLoad(T const* src, T* dst)
 {
-  _CUB::detail::UnrolledThreadLoadImpl<MODIFIER>(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
+  _CUB::detail::unrolled_thread_load_impl<MODIFIER>(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
 }
 
+//! Deprecated [Since 3.7]
 template <int Count, typename RandomAccessIterator, typename T>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledCopy(RandomAccessIterator src, T* dst)
+CCCL_DEPRECATED _CCCL_DEVICE_API _CCCL_FORCEINLINE void UnrolledCopy(RandomAccessIterator src, T* dst)
 {
-  _CUB::detail::UnrolledCopyImpl(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
+  _CUB::detail::unrolled_copy_impl(src, dst, ::cuda::std::make_integer_sequence<int, Count>{});
 }
 
 //! Define a uint4 (16B) ThreadLoad specialization for the given Cache load modifier
@@ -366,7 +368,10 @@ ThreadLoadVolatilePointer(const T* ptr, ::cuda::std::false_type /*is_primitive*/
 
   T retval;
   VolatileWord* words = reinterpret_cast<VolatileWord*>(&retval);
-  _CUB::UnrolledCopy<VOLATILE_MULTIPLE>(reinterpret_cast<const volatile VolatileWord*>(ptr), words);
+  _CUB::detail::unrolled_copy_impl(
+    reinterpret_cast<const volatile VolatileWord*>(ptr),
+    words,
+    ::cuda::std::make_integer_sequence<int, VOLATILE_MULTIPLE>{});
   return retval;
 }
 
@@ -389,8 +394,8 @@ ThreadLoad(T const* ptr, detail::constant_t<MODIFIER> /*modifier*/, ::cuda::std:
   constexpr int DEVICE_MULTIPLE = sizeof(T) / sizeof(DeviceWord);
 
   DeviceWord words[DEVICE_MULTIPLE];
-  _CUB::UnrolledThreadLoad<DEVICE_MULTIPLE, CacheLoadModifier(MODIFIER)>(
-    reinterpret_cast<const DeviceWord*>(ptr), words);
+  _CUB::detail::unrolled_thread_load_impl<CacheLoadModifier(MODIFIER)>(
+    reinterpret_cast<const DeviceWord*>(ptr), words, ::cuda::std::make_integer_sequence<int, DEVICE_MULTIPLE>{});
   return *reinterpret_cast<T*>(words);
 }
 
@@ -411,7 +416,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE detail::it_value_t<RandomAccessIterator> Thre
     using LoadWord              = typename UnitWord<T>::VolatileWord;
     constexpr int LOAD_MULTIPLE = sizeof(T) / sizeof(LoadWord);
     alignas(T) LoadWord words[LOAD_MULTIPLE]; // avoid default constructing a T
-    _CUB::UnrolledCopy<LOAD_MULTIPLE>(reinterpret_cast<const volatile LoadWord*>(::cuda::std::to_address(itr)), words);
+    _CUB::detail::unrolled_copy_impl(
+      reinterpret_cast<const volatile LoadWord*>(::cuda::std::to_address(itr)),
+      words,
+      ::cuda::std::make_integer_sequence<int, LOAD_MULTIPLE>{});
     // TODO(bgruber): start the lifetime of T here once cuda::std::start_lifetime_as is available
     return *reinterpret_cast<T*>(words);
   }
@@ -421,8 +429,10 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE detail::it_value_t<RandomAccessIterator> Thre
     // NOLINTNEXTLINE(bugprone-sizeof-expression)
     constexpr int LOAD_MULTIPLE = sizeof(T) / sizeof(LoadWord);
     LoadWord words[LOAD_MULTIPLE];
-    _CUB::UnrolledThreadLoad<LOAD_MULTIPLE, MODIFIER>(
-      reinterpret_cast<const LoadWord*>(::cuda::std::to_address(itr)), words);
+    _CUB::detail::unrolled_thread_load_impl<MODIFIER>(
+      reinterpret_cast<const LoadWord*>(::cuda::std::to_address(itr)),
+      words,
+      ::cuda::std::make_integer_sequence<int, LOAD_MULTIPLE>{});
     return *reinterpret_cast<T*>(words);
   }
 }

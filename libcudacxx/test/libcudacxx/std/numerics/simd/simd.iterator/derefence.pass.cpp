@@ -16,7 +16,6 @@
 // [simd.iterator], dereference and subscript for __simd_iterator.
 
 #include <cuda/std/cassert>
-#include <cuda/std/iterator>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 

@@ -80,6 +80,10 @@ namespace cuda::experimental::stf
  * (e.g. `cudaGraphAddMemAllocNode`). This allocator should generally not be used
  * directly, but used within an allocator with a more advanced strategy
  * (caching, heap allocation, ...)
+ *
+ * @note This allocator does not lock the context graph itself. Allocation and
+ * deallocation from graph tasks happen while the caller holds `graph_mutex`;
+ * any new caller that mutates the graph must preserve that invariant.
  */
 class uncached_graph_allocator : public block_allocator_interface
 {
@@ -94,38 +98,39 @@ public:
 
     void* result = nullptr;
 
-    const size_t graph_stage                   = ctx.stage();
-    const cudaGraph_t graph                    = ctx.graph();
-    const ::std::vector<cudaGraphNode_t> nodes = reserved::join_with_graph_nodes(ctx, prereqs, graph_stage);
-    cudaGraphNode_t out                        = nullptr;
+    const size_t graph_stage = ctx.stage();
+    const cudaGraph_t graph  = ctx.graph();
+    const ::std::vector<cudaGraphNode_t> nodes =
+      ::cuda::experimental::stf::reserved::join_with_graph_nodes(ctx, prereqs, graph_stage);
+    cudaGraphNode_t out = nullptr;
 
     if (memory_node.is_host())
     {
-      cuda_try(cudaMallocHost(&result, s));
+      ::cuda::experimental::stf::cuda_try(::cudaMallocHost(&result, s));
       // If adding the node throws, the buffer is released with that exception in flight: a failing
       // free leaks it and is reported, it cannot become a second exception.
       SCOPE(fail)
       {
         sump::notify->*[&] {
-          cuda_try<cudaFreeHost>(result);
+          ::cuda::experimental::stf::cuda_try<cudaFreeHost>(result);
         };
       };
-      out = cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
+      out = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
     }
     else
     {
-      if (getenv("USE_CUDA_MALLOC"))
+      if (::getenv("USE_CUDA_MALLOC"))
       {
         // Same order as the host branch: allocate first, then add the node, so a failure in
         // either step leaves neither an orphan node in the graph nor an unreachable buffer.
-        cuda_try(cudaMalloc(&result, s));
+        ::cuda::experimental::stf::cuda_try(::cudaMalloc(&result, s));
         SCOPE(fail)
         {
           sump::notify->*[&] {
-            cuda_try<cudaFree>(result);
+            ::cuda::experimental::stf::cuda_try<cudaFree>(result);
           };
         };
-        out = cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
+        out = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
       }
       else
       {
@@ -134,27 +139,28 @@ public:
       assert(s > 0);
     }
 
-    reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "alloc");
+    ::cuda::experimental::stf::reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "alloc");
     return result;
   }
 
   _CCCL_HOST_API void deallocate(
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t /*sz*/) override
   {
-    const cudaGraph_t graph                    = ctx.graph();
-    const size_t graph_stage                   = ctx.stage();
-    cudaGraphNode_t out                        = nullptr;
-    const ::std::vector<cudaGraphNode_t> nodes = reserved::join_with_graph_nodes(ctx, prereqs, graph_stage);
+    const cudaGraph_t graph  = ctx.graph();
+    const size_t graph_stage = ctx.stage();
+    cudaGraphNode_t out      = nullptr;
+    const ::std::vector<cudaGraphNode_t> nodes =
+      ::cuda::experimental::stf::reserved::join_with_graph_nodes(ctx, prereqs, graph_stage);
     if (memory_node.is_host())
     {
       // fprintf(stderr, "TODO deallocate host memory (graph_ctx)\n");
-      out = cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
+      out = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(graph, nodes.data(), nodes.size());
     }
     else
     {
-      out = cuda_try<cudaGraphAddMemFreeNode>(graph, nodes.data(), nodes.size(), ptr);
+      out = ::cuda::experimental::stf::cuda_try<cudaGraphAddMemFreeNode>(graph, nodes.data(), nodes.size(), ptr);
     }
-    reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
+    ::cuda::experimental::stf::reserved::fork_from_graph_node(ctx, out, graph, graph_stage, prereqs, "dealloc");
   }
 
   // Allocations are graph nodes: only work ordered after the node may use them.
@@ -182,40 +188,42 @@ private:
     size_t s,
     const ::std::vector<cudaGraphNode_t>& input_nodes)
   {
-    static const int ndevices = cuda_try<cudaGetDeviceCount>();
+    static const int ndevices = ::cuda::experimental::stf::cuda_try<cudaGetDeviceCount>();
     // We need to declare who may access this buffer
     ::std::vector<cudaMemAccessDesc> desc(ndevices);
-    for (const int peer : each(0, ndevices))
+    for (const int peer : ::cuda::experimental::stf::each(0, ndevices))
     {
       desc[peer].location.type = cudaMemLocationTypeDevice;
       desc[peer].location.id   = peer;
       desc[peer].flags         = cudaMemAccessFlagsProtReadWrite;
     }
 
-    // Parameter structure for cudaGraphAddMemAllocNode - most values are constants.
-    static cudaMemAllocNodeParams params = [] {
-      cudaMemAllocNodeParams result{};
-      result.poolProps.allocType               = cudaMemAllocationTypePinned;
-      result.poolProps.handleTypes             = cudaMemHandleTypeNone;
-      result.poolProps.location                = {.type = cudaMemLocationTypeDevice, .id = 0};
-      result.poolProps.win32SecurityAttributes = nullptr;
+    // Parameter structure for cudaGraphAddMemAllocNode - most values are
+    // constants. This MUST be a local, not a function-local static: the driver
+    // writes the resulting device pointer back into params.dptr (read below),
+    // so a shared static would let two graph contexts allocating concurrently
+    // read each other's dptr -> silent wrong-pointer/data corruption.
+    cudaMemAllocNodeParams params{};
+    params.poolProps.allocType               = cudaMemAllocationTypePinned;
+    params.poolProps.handleTypes             = cudaMemHandleTypeNone;
+    params.poolProps.location                = {.type = cudaMemLocationTypeDevice, .id = 0};
+    params.poolProps.win32SecurityAttributes = nullptr;
 #if _CCCL_CTK_AT_LEAST(12, 3)
-      result.poolProps.maxSize = 0;
+    params.poolProps.maxSize = 0;
 #endif // _CCCL_CTK_AT_LEAST(12, 3)
-      result.accessDescs     = nullptr;
-      result.accessDescCount = 0;
-      result.bytesize        = 0;
-      result.dptr            = nullptr;
-      return result;
-    }();
+    params.accessDescs     = nullptr;
+    params.accessDescCount = 0;
+    params.bytesize        = 0;
+    params.dptr            = nullptr;
 
     // Set only the variable parameters
-    params.poolProps.location.id = device_ordinal(memory_node);
+    params.poolProps.location.id = ::cuda::experimental::stf::device_ordinal(memory_node);
     params.accessDescs           = desc.data();
     params.accessDescCount       = size_t(ndevices);
     params.bytesize              = s;
 
-    out = cuda_try<cudaGraphAddMemAllocNode>(graph, input_nodes.data(), input_nodes.size(), &params);
+    out = ::cuda::experimental::stf::cuda_try<cudaGraphAddMemAllocNode>(
+      graph, input_nodes.data(), input_nodes.size(), &params);
 
     return params.dptr;
   }
@@ -248,32 +256,32 @@ class graph_ctx : public backend_ctx<graph_ctx>
   {
   public:
     _CCCL_HOST_API impl(async_resources_handle _async_resources = async_resources_handle(nullptr))
-        : backend_impl(mv(_async_resources))
+        : backend_impl(::cuda::experimental::stf::mv(_async_resources))
         , _graph(shared_cuda_graph())
     {
-      reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
+      ::cuda::experimental::stf::reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
     }
 
     // Note that graph contexts with an explicit graph passed by the user cannot use stages
     _CCCL_HOST_API impl(cudaGraph_t g, async_resources_handle _async_resources = async_resources_handle(nullptr))
-        : backend_impl(mv(_async_resources))
+        : backend_impl(::cuda::experimental::stf::mv(_async_resources))
         , _graph(wrap_cuda_graph(g))
         , explicit_graph(true)
     {
-      reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
+      ::cuda::experimental::stf::reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
     }
 
     // Constructor with explicit graph, user stream, and async resources
     _CCCL_HOST_API impl(cudaGraph_t g,
                         cudaStream_t user_stream,
                         async_resources_handle _async_resources = async_resources_handle(nullptr))
-        : backend_impl(mv(_async_resources))
+        : backend_impl(::cuda::experimental::stf::mv(_async_resources))
         , submitted_stream(user_stream)
         , _graph(wrap_cuda_graph(g))
         , explicit_graph(true)
         , blocking_finalize(false)
     {
-      reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
+      ::cuda::experimental::stf::reserved::backend_ctx_setup_allocators<impl, uncached_graph_allocator>(*this);
     }
 
     _CCCL_HIDE_FROM_ABI ~impl() override = default;
@@ -286,7 +294,8 @@ class graph_ctx : public backend_ctx<graph_ctx>
     // Due to circular dependencies, we need to define it here, and not in backend_ctx_untyped
     _CCCL_HOST_API void update_uncached_allocator(block_allocator_untyped custom) override
     {
-      reserved::backend_ctx_update_uncached_allocator(*this, mv(custom));
+      ::cuda::experimental::stf::reserved::backend_ctx_update_uncached_allocator(
+        *this, ::cuda::experimental::stf::mv(custom));
     }
 
     _CCCL_HOST_API cudaGraph_t graph() const override
@@ -357,11 +366,11 @@ public:
   /// @brief This type is copyable, assignable, and movable. However, copies have reference semantics.
   ///@{
   _CCCL_HOST_API graph_ctx(async_resources_handle handle = async_resources_handle(nullptr))
-      : backend_ctx<graph_ctx>(::std::make_shared<impl>(mv(handle)))
+      : backend_ctx<graph_ctx>(::std::make_shared<impl>(::cuda::experimental::stf::mv(handle)))
   {}
 
   _CCCL_HOST_API graph_ctx(cudaStream_t user_stream, async_resources_handle handle = async_resources_handle(nullptr))
-      : backend_ctx<graph_ctx>(::std::make_shared<impl>(mv(handle)))
+      : backend_ctx<graph_ctx>(::std::make_shared<impl>(::cuda::experimental::stf::mv(handle)))
   {
     auto& state = this->state();
 
@@ -373,13 +382,13 @@ public:
 
   /// @brief Constructor taking a user-provided graph. User code is not supposed to destroy the graph later.
   _CCCL_HOST_API graph_ctx(cudaGraph_t g, async_resources_handle handle = async_resources_handle(nullptr))
-      : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, mv(handle)))
+      : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, ::cuda::experimental::stf::mv(handle)))
   {}
 
   /// @brief Constructor with explicit graph, support stream, and async resources
   _CCCL_HOST_API
   graph_ctx(cudaGraph_t g, cudaStream_t user_stream, async_resources_handle handle = async_resources_handle(nullptr))
-      : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, user_stream, mv(handle)))
+      : backend_ctx<graph_ctx>(::std::make_shared<impl>(g, user_stream, ::cuda::experimental::stf::mv(handle)))
   {}
   ///@}
 
@@ -392,7 +401,12 @@ public:
   _CCCL_HOST_API auto task(exec_place e_place, task_dep<Deps>... deps)
   {
     return graph_task<Deps...>(
-      *this, get_graph(), this->state().graph_mutex, get_graph_stage(), mv(e_place), mv(deps)...);
+      *this,
+      get_graph(),
+      this->state().graph_mutex,
+      get_graph_stage(),
+      ::cuda::experimental::stf::mv(e_place),
+      ::cuda::experimental::stf::mv(deps)...);
   }
 
   // submit a new stage : this will submit a graph in a stream that we return
@@ -435,7 +449,7 @@ public:
 
     if (state.blocking_finalize)
     {
-      cuda_try(cudaStreamSynchronize(state.submitted_stream));
+      ::cuda::experimental::stf::cuda_try(::cudaStreamSynchronize(state.submitted_stream));
     }
   }
 
@@ -462,7 +476,7 @@ public:
     // Only for the latest graph ... Will also do write-back and cleanup
     instantiate();
 
-    cuda_try(cudaGraphLaunch(*state.exec_graph, state.submitted_stream));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphLaunch(*state.exec_graph, state.submitted_stream));
 
     state.submitted = true;
     set_phase(backend_ctx_untyped::phase::submitted);
@@ -521,7 +535,7 @@ public:
 
     auto& state = this->state();
 
-    if (getenv("CUDASTF_DISPLAY_GRAPH_INFO"))
+    if (::getenv("CUDASTF_DISPLAY_GRAPH_INFO"))
     {
       display_graph_info(get_graph());
     }
@@ -537,16 +551,16 @@ public:
     size_t nedges;
     size_t nnodes;
 
-    cuda_try(cudaGraphGetNodes(*g, nullptr, &nnodes));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(*g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
     cuda_try(cudaGraphGetEdges(*g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(*g, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(*g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 
     auto& state = this->state();
 
-    if (getenv("CUDASTF_DUMP_GRAPHS"))
+    if (::getenv("CUDASTF_DUMP_GRAPHS"))
     {
       static int instantiated_graph = 0;
       print_to_dot("instantiated_graph" + ::std::to_string(instantiated_graph++) + ".dot");
@@ -574,7 +588,7 @@ public:
     }
     else
     {
-      state.exec_graph = reserved::graph_instantiate(*g);
+      state.exec_graph = ::cuda::experimental::stf::reserved::graph_instantiate(*g);
     }
 
     // Update the statistics associated to the context
@@ -597,17 +611,17 @@ public:
   _CCCL_HOST_API void display_graph_info(cudaGraph_t g)
   {
     size_t numNodes;
-    cuda_try(cudaGraphGetNodes(g, nullptr, &numNodes));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(g, nullptr, &numNodes));
 
     size_t numEdges;
 #if _CCCL_CTK_AT_LEAST(13, 0)
     cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &numEdges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, &numEdges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &numEdges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 
     cuuint64_t mem_attr;
-    cuda_try(cudaDeviceGetGraphMemAttribute(0, cudaGraphMemAttrUsedMemHigh, &mem_attr));
+    ::cuda::experimental::stf::cuda_try(::cudaDeviceGetGraphMemAttribute(0, cudaGraphMemAttrUsedMemHigh, &mem_attr));
 
     // fprintf(stderr, "INSTANTIATING graph %p with %ld nodes %ld edges - MEM %ld\n", g, numNodes, numEdges,
     // mem_attr);
@@ -617,7 +631,7 @@ public:
   _CCCL_HOST_API void print_to_dot(const ::std::string& filename,
                                    enum cudaGraphDebugDotFlags flags = cudaGraphDebugDotFlags(0)) const
   {
-    cuda_try(cudaGraphDebugDotPrint(get_graph(), filename.c_str(), flags));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphDebugDotPrint(get_graph(), filename.c_str(), flags));
   }
 
   template <typename T>
@@ -627,23 +641,23 @@ public:
     {
       // A token has no content to materialize: only synchronize the host with
       // the work the token depends on, and return void.
-      host_launch(ldata.read()).set_symbol("wait")->*[] {};
+      this->host_launch(ldata.read()).set_symbol("wait")->*[] {};
 
       /* This forces the completion of the host callback, so that the host
        * thread can use it as a synchronization point for dynamic control flow */
-      cuda_try<cudaStreamSynchronize>(fence());
+      ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(fence());
     }
     else
     {
       typename owning_container_of<T>::type out;
 
-      host_launch(ldata.read()).set_symbol("wait")->*[&](auto data) {
+      this->host_launch(ldata.read()).set_symbol("wait")->*[&](auto data) {
         out = owning_container_of<T>::get_value(data);
       };
 
       /* This forces the completion of the host callback, so that the host
        * thread can use the content for dynamic control flow */
-      cuda_try<cudaStreamSynchronize>(fence());
+      ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(fence());
 
       return out;
     }
@@ -666,13 +680,15 @@ private:
 
     auto prereq_fence = state.insert_fence(*get_dot());
 
-    const size_t graph_stage             = state.graph_stage;
-    ::std::vector<cudaGraphNode_t> nodes = reserved::join_with_graph_nodes(bctx, prereq_fence, graph_stage);
+    const size_t graph_stage = state.graph_stage;
+    ::std::vector<cudaGraphNode_t> nodes =
+      ::cuda::experimental::stf::reserved::join_with_graph_nodes(bctx, prereq_fence, graph_stage);
 
     // Create an empty graph node
-    const cudaGraphNode_t n = cuda_try<cudaGraphAddEmptyNode>(get_graph(), nodes.data(), nodes.size());
+    const cudaGraphNode_t n =
+      ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(get_graph(), nodes.data(), nodes.size());
 
-    reserved::fork_from_graph_node(*this, n, get_graph(), graph_stage, prereq_fence, "fence");
+    ::cuda::experimental::stf::reserved::fork_from_graph_node(*this, n, get_graph(), graph_stage, prereq_fence, "fence");
 
     return nullptr; // for conformity with the stream version
   }
@@ -689,7 +705,7 @@ private:
       if (*pGraphExec)
       {
         sump::notify->*[&] {
-          cuda_try<cudaGraphExecDestroy>(*pGraphExec);
+          ::cuda::experimental::stf::cuda_try<cudaGraphExecDestroy>(*pGraphExec);
         };
       }
       delete pGraphExec;
@@ -697,7 +713,8 @@ private:
 
     ::std::shared_ptr<cudaGraphExec_t> res(new cudaGraphExec_t{}, cudaGraphExecDeleter);
 
-    cuda_try<cudaGraphInstantiateWithFlags>(res.get(), g, cudaGraphInstantiateFlagAutoFreeOnLaunch);
+    ::cuda::experimental::stf::cuda_try<cudaGraphInstantiateWithFlags>(
+      res.get(), g, cudaGraphInstantiateFlagAutoFreeOnLaunch);
 
     return res;
   }
@@ -716,7 +733,7 @@ private:
       if (*pGraph)
       {
         sump::notify->*[&] {
-          cuda_try<cudaGraphDestroy>(*pGraph);
+          ::cuda::experimental::stf::cuda_try<cudaGraphDestroy>(*pGraph);
         };
       }
       delete pGraph;
@@ -724,7 +741,7 @@ private:
 
     ::std::shared_ptr<cudaGraph_t> res(new cudaGraph_t{}, cudaGraphDeleter);
 
-    cuda_try(cudaGraphCreate(res.get(), 0));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphCreate(res.get(), 0));
 
     return res;
   }
@@ -752,11 +769,11 @@ private:
     size_t nedges;
     size_t nnodes;
 
-    cuda_try(cudaGraphGetNodes(g, nullptr, &nnodes));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
     cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 
     cudaGraphExec_t local_exec_graph = nullptr;
@@ -781,7 +798,7 @@ private:
         continue;
       }
       cudaGraphExec_t& prev_e = *prev_e_ptr;
-      if (reserved::try_updating_executable_graph(prev_e, g))
+      if (::cuda::experimental::stf::reserved::try_updating_executable_graph(prev_e, g))
       {
         local_exec_graph = prev_e;
 
@@ -804,7 +821,7 @@ private:
       local_exec_graph = *e_graph_ptr;
     }
 
-    cuda_try(cudaGraphLaunch(local_exec_graph, state.submitted_stream));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphLaunch(local_exec_graph, state.submitted_stream));
 
     return state.submitted_stream;
   }
@@ -826,7 +843,7 @@ public:
 UNITTEST("movable graph_ctx")
 {
   graph_ctx ctx;
-  const graph_ctx ctx2 = mv(ctx);
+  const graph_ctx ctx2 = ::cuda::experimental::stf::mv(ctx);
 };
 
 UNITTEST("copyable graph_ctx")
@@ -840,7 +857,7 @@ UNITTEST("movable graph_task<>")
 {
   graph_ctx ctx;
   graph_task<> t           = ctx.task();
-  const graph_task<> t_cpy = mv(t);
+  const graph_task<> t_cpy = ::cuda::experimental::stf::mv(t);
 };
 
 UNITTEST("set_symbol on graph_task and graph_task<>")
@@ -854,15 +871,15 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
   auto lX = ctx.logical_data(X);
   auto lY = ctx.logical_data(Y);
 
-  cuda_safe_call(pin_memory(X));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(X));
   SCOPE(exit)
   {
-    unpin_memory(X);
+    ::cuda::experimental::stf::unpin_memory(X);
   };
-  cuda_safe_call(pin_memory(Y));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(Y));
   SCOPE(exit)
   {
-    unpin_memory(Y);
+    ::cuda::experimental::stf::unpin_memory(Y);
   };
   // SCOPE(success), since finalize() may throw: a failing step leaves the context alone and its
   // own exception propagates, instead of an exit guard aborting while unwinding.
@@ -880,7 +897,7 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
     {
       t.end();
     };
-    ::std::ignore = cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
+    ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
   }
 
   {
@@ -891,7 +908,7 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
     {
       t2.end();
     };
-    ::std::ignore = cuda_try<cudaGraphAddEmptyNode>(t2.get_graph(), nullptr, 0);
+    ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(t2.get_graph(), nullptr, 0);
   }
 };
 
@@ -911,15 +928,15 @@ _CCCL_HOST_API inline void unit_test_graph_stage()
     A[i] = 1.0 * static_cast<double>(i);
   }
 
-  cuda_safe_call(pin_memory(A));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(A));
 
-  auto lA = ctx.logical_data(make_slice(A.data(), N));
+  auto lA = ctx.logical_data(::cuda::experimental::stf::make_slice(A.data(), N));
 
   for (size_t k = 0; k < NITER; k++)
   {
-    ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+    ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
         ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-              A(i) = cos(A(i));
+              A(i) = ::cos(A(i));
             };
 
     ctx.change_stage();
@@ -935,15 +952,15 @@ _CCCL_HOST_API inline void unit_test_graph_stage()
       Ai_ref = cos(Ai_ref);
     }
 
-    EXPECT(fabs(A[i] - Ai_ref) < 0.01);
+    EXPECT(::fabs(A[i] - Ai_ref) < 0.01);
   }
 
-  unpin_memory(A);
+  ::cuda::experimental::stf::unpin_memory(A);
 }
 
 UNITTEST("graph with stage")
 {
-  unit_test_graph_stage();
+  ::cuda::experimental::stf::reserved::unit_test_graph_stage();
 };
 
 _CCCL_HOST_API inline void unit_test_graph_empty_stage()
@@ -959,15 +976,15 @@ _CCCL_HOST_API inline void unit_test_graph_empty_stage()
     A[i] = 1.0 * static_cast<double>(i);
   }
 
-  cuda_safe_call(pin_memory(A));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(A));
 
   auto lA = ctx.logical_data(A);
 
   for (size_t k = 0; k < NITER; k++)
   {
-    ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+    ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
         ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-              A(i) = cos(A(i));
+              A(i) = ::cos(A(i));
             };
 
     ctx.change_stage();
@@ -988,12 +1005,12 @@ _CCCL_HOST_API inline void unit_test_graph_empty_stage()
     EXPECT(fabs(A[i] - Ai_ref) < 0.01);
   }
 
-  unpin_memory(A);
+  ::cuda::experimental::stf::unpin_memory(A);
 }
 
 UNITTEST("graph with empty stage")
 {
-  unit_test_graph_empty_stage();
+  ::cuda::experimental::stf::reserved::unit_test_graph_empty_stage();
 };
 
 _CCCL_HOST_API inline void unit_test_graph_stage_2()
@@ -1009,7 +1026,7 @@ _CCCL_HOST_API inline void unit_test_graph_stage_2()
     A[i] = 1.0 * static_cast<double>(i);
   }
 
-  cuda_safe_call(pin_memory(A));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(A));
 
   auto lA = ctx.logical_data(A);
 
@@ -1017,16 +1034,16 @@ _CCCL_HOST_API inline void unit_test_graph_stage_2()
   {
     if ((k % 2) == 0)
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+      ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-                A(i) = cos(A(i));
+                A(i) = ::cos(A(i));
               };
     }
     else
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
+      ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-                A(i) = sin(A(i));
+                A(i) = ::sin(A(i));
               };
     }
 
@@ -1046,12 +1063,12 @@ _CCCL_HOST_API inline void unit_test_graph_stage_2()
     EXPECT(fabs(A[i] - Ai_ref) < 0.01);
   }
 
-  unpin_memory(A);
+  ::cuda::experimental::stf::unpin_memory(A);
 }
 
 UNITTEST("graph with stage 2")
 {
-  unit_test_graph_stage_2();
+  ::cuda::experimental::stf::reserved::unit_test_graph_stage_2();
 };
 
 _CCCL_HOST_API inline void unit_test_graph_stage_3()
@@ -1069,8 +1086,8 @@ _CCCL_HOST_API inline void unit_test_graph_stage_3()
     B[i] = -1.0 * static_cast<double>(i);
   }
 
-  cuda_safe_call(pin_memory(A));
-  cuda_safe_call(pin_memory(B));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(A));
+  ::cuda::experimental::stf::cuda_safe_call(::cuda::experimental::stf::pin_memory(B));
 
   auto lA = ctx.logical_data(A);
   auto lB = ctx.logical_data(B);
@@ -1079,16 +1096,18 @@ _CCCL_HOST_API inline void unit_test_graph_stage_3()
   {
     if ((k % 2) == 0)
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw(), lB.read())
+      ctx.parallel_for(
+        blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw(), lB.read())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A, slice<const double> B) {
-                A(i) = cos(B(i));
+                A(i) = ::cos(B(i));
               };
     }
     else
     {
-      ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.read(), lB.rw())
+      ctx.parallel_for(
+        blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.read(), lB.rw())
           ->*[] _CCCL_HOST_DEVICE(size_t i, slice<const double> A, slice<double> B) {
-                B(i) = sin(A(i));
+                B(i) = ::sin(A(i));
               };
     }
 
@@ -1117,13 +1136,13 @@ _CCCL_HOST_API inline void unit_test_graph_stage_3()
     EXPECT(fabs(B[i] - Bi_ref) < 0.01);
   }
 
-  unpin_memory(A);
-  unpin_memory(B);
+  ::cuda::experimental::stf::unpin_memory(A);
+  ::cuda::experimental::stf::unpin_memory(B);
 }
 
 UNITTEST("graph with stage 3")
 {
-  unit_test_graph_stage_3();
+  ::cuda::experimental::stf::reserved::unit_test_graph_stage_3();
 };
 
 _CCCL_HOST_API inline void unit_test_launch_graph()
@@ -1138,7 +1157,7 @@ _CCCL_HOST_API inline void unit_test_launch_graph()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-    for (auto i : t.apply_partition(shape(A)))
+    for (auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1153,7 +1172,7 @@ _CCCL_HOST_API inline void unit_test_launch_graph()
 
 UNITTEST("basic launch test (graph_ctx)")
 {
-  unit_test_launch_graph();
+  ::cuda::experimental::stf::reserved::unit_test_launch_graph();
 };
 
 _CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
@@ -1164,7 +1183,7 @@ _CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
     graph_ctx ctx;
     auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
     ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-      for (auto i : t.apply_partition(shape(A)))
+      for (auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
       {
         A(i) = 2 * i;
       }
@@ -1175,7 +1194,7 @@ _CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
 
 UNITTEST("create many graph ctxs")
 {
-  unit_test_launch_many_graph_ctx();
+  ::cuda::experimental::stf::reserved::unit_test_launch_many_graph_ctx();
 };
 } // end namespace reserved
 

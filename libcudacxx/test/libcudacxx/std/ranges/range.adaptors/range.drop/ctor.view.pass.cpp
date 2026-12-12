@@ -13,9 +13,11 @@
 
 // constexpr explicit drop_view(V base, range_difference_t<V> count); // explicit since C++23
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "test_convertible.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

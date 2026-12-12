@@ -17,6 +17,9 @@
 // <cuda/ptxs/shfl_sync.h>
 
 #include <cuda/ptxs/shfl_sync.h>
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

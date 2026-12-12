@@ -55,7 +55,11 @@ try
       launch
 #if !TUNE_BASE
       ,
+#  if USES_LOOKAHEAD()
+      cuda::execution::tune(policy_selector<T>{})
+#  else // USES_LOOKAHEAD()
       cuda::execution::tune(policy_selector<accum_t>{})
+#  endif // USES_LOOKAHEAD()
 #endif // !TUNE_BASE
     );
     _CCCL_TRY_RUNTIME_API(

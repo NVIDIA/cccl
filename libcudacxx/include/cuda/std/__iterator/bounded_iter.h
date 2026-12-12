@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -247,6 +248,17 @@ struct pointer_traits<__bounded_iter<_Iterator>>
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <class _Iterator>
+struct pointer_traits<::cuda::std::__bounded_iter<_Iterator>>
+    : ::cuda::std::pointer_traits<::cuda::std::__bounded_iter<_Iterator>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HAS_HOST_STD_LIB()
 
 #include <cuda/std/__cccl/epilogue.h>
 

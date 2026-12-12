@@ -11,7 +11,10 @@
 // fpmp trigonometric functions in radians and in units of pi (sincos and sincospi return two
 // values and are not measured here).
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(sin, cuda::sin(a), ::sin(a), (fpb::lin(-1e4, 1e4)), FPB_PERF_DEFAULT)
 FPB_OP1(cos, cuda::cos(a), ::cos(a), (fpb::lin(-1e4, 1e4)), FPB_PERF_DEFAULT)

@@ -22,13 +22,13 @@
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstdint>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 

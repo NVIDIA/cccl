@@ -89,19 +89,19 @@ public:
 
   /*! The size of the first shift used in the generation algorithm.
    */
-  static const size_t shift1 = S1;
+  static constexpr size_t shift1 = S1;
 
   /*! The size of the second shift used in the generation algorithm.
    */
-  static const size_t shift2 = S2;
+  static constexpr size_t shift2 = S2;
 
   /*! The smallest value this \p xor_combine_engine may potentially produce.
    */
-  static const result_type min = 0;
+  static constexpr result_type min = 0;
 
   /*! The largest value this \p xor_combine_engine may potentially produce.
    */
-  static const result_type max = detail::xor_combine_engine_max<Engine1, S1, Engine2, S2, result_type>::value;
+  static constexpr result_type max = detail::xor_combine_engine_max<Engine1, S1, Engine2, S2, result_type>::value;
 
   // constructors and seeding functions
 
