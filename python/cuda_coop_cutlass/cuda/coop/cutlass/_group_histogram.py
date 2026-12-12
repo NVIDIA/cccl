@@ -110,17 +110,18 @@ def histogram(
         :meth:`~cuda.coop.cutlass.ThreadData.from_fn` converts a payload to
         one of the five. For one sample per thread, pass a payload of one
         item. A register tensor or ``TensorSSA`` is read as a payload.
-        A host integer must fit the sample type before conversion.
 
         A Python ``int`` in a payload without a declared dtype is inferred
-        as ``Int32``. A value outside the ``Int32`` range, such as ``1 << 40``,
-        raises ``ValueError`` when the kernel is compiled.
+        as ``Int32``. A Python or NumPy integer outside the range of the
+        sample type, such as ``1 << 40`` for ``Int32``, raises ``ValueError``
+        when the kernel is compiled.
 
-        Each sample must be at least 0 and less than ``bins``. Nothing
-        checks this when the kernel is compiled or while it runs. A sample
-        outside the range is still used as an index. With ``"atomic"`` it
-        adds one to memory outside the counters. With ``"sort"`` it can
-        change the counts of other bins or overwrite other memory.
+        Each sample must be at least 0 and less than ``bins``. A Python or
+        NumPy integer outside this range raises ``ValueError`` when the
+        kernel is compiled. Nothing checks a value computed at run time. It
+        is still used as an index. With ``"atomic"`` it adds one to memory
+        outside the counters. With ``"sort"`` it can change the counts of
+        other bins or overwrite other memory.
     bins : int
         The number of bins, a positive Python integer.
     bins_per_thread : int, optional
@@ -136,10 +137,12 @@ def histogram(
         a NumPy ``dtype``. The default is ``Int32``, and Python ``int``
         means ``Int32`` too. Another type is rejected when the kernel is
         compiled. The choice is independent of the element type of
-        ``samples``. The counts of one call fit all four types. When the
-        kernel adds the counts of several calls, choose a type that holds
-        the totals. Passing a number such as ``counter_dtype=1`` raises
-        ``TypeError`` when the kernel is compiled.
+        ``samples``. The counts of one call fit all four types. To add the
+        counts of several tiles, use
+        :func:`~cuda.coop.cutlass.histogram_composite`, whose counters take
+        a type that holds the totals. Passing a number such as
+        ``counter_dtype=1`` raises ``TypeError`` when the kernel is
+        compiled.
     algorithm : {"atomic", "sort"}, optional
         A Python string. ``"atomic"``, the default, adds one to a bin's
         counter for each sample with an atomic addition. ``"sort"``

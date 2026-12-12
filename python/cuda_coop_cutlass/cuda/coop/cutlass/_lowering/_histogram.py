@@ -15,6 +15,7 @@ address to CUB and probes the primitive's own scratch type.
 
 import hashlib
 from dataclasses import dataclass, replace
+from numbers import Integral
 
 from cuda.coop.cutlass._planning import (
     Algorithm,
@@ -351,7 +352,12 @@ for _kind, _headers in (
     )
 
 
-def _histogram_samples(samples):
+def _histogram_samples(samples, bins, primitive):
+    """Resolve the samples and reject a host integer outside ``[0, bins)``.
+
+    A traced value has no host number to check, so it stays unchecked.
+    """
+
     sample_type, values = _types.resolve_thread_data_value_type(
         samples,
         allowed=_SAMPLES,
@@ -359,10 +365,21 @@ def _histogram_samples(samples):
         scope="cuda.coop.cutlass",
         resolve_type=_resolve_type,
     )
-    return sample_type, tuple(
+    converted = tuple(
         _types.as_provider_scalar(value, sample_type, name="histogram sample")
         for value in values
     )
+    for index, value in enumerate(values):
+        if (
+            isinstance(value, Integral)
+            and not isinstance(value, bool)
+            and not 0 <= int(value) < bins
+        ):
+            raise ValueError(
+                f"cuda.coop.cutlass.{primitive} sample {index}={int(value)} "
+                f"must be at least 0 and less than bins={bins}"
+            )
+    return sample_type, converted
 
 
 def _counter_type(selector):
@@ -397,7 +414,7 @@ def provider_histogram(
     """
 
     counter_type = _counter_type(counter_dtype)
-    sample_type, values = _histogram_samples(samples)
+    sample_type, values = _histogram_samples(samples, bins, "histogram")
     request = _CubHistogramRequest(
         _make_histogram_plan(
             group=group,
@@ -472,7 +489,9 @@ def provider_histogram_composite(
 ):
     """Add samples directly into the caller's shared counter array."""
 
-    sample_type, values = _histogram_samples(samples)
+    sample_type, values = _histogram_samples(
+        samples, bins, "histogram_composite"
+    )
     counter_type = _resolve_type(
         counters.element_type, allowed=_COUNTERS, feature="counters"
     )
