@@ -41,16 +41,17 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::reduce
 {
+// Only the accumulator's own overloads may add a term. ADL could select a user's operator+= instead.
 template <typename Accum, typename It, typename Op>
 _CCCL_CONCEPT can_accumulate_transformed =
-  _CCCL_REQUIRES_EXPR((Accum, It, Op), Accum& sum, It& in, int& index, Op& op)((sum += op(in[index])));
+  _CCCL_REQUIRES_EXPR((Accum, It, Op), Accum& sum, It& in, int& index, Op& op)((sum.operator+=(op(in[index]))));
 
 template <typename Accum, typename It, typename Op>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void accumulate_transformed(Accum& sum, It& in, int& index, Op& op)
 {
   if constexpr (can_accumulate_transformed<Accum, It, Op>)
   {
-    sum += op(in[index]);
+    sum.operator+=(op(in[index]));
   }
   else
   {

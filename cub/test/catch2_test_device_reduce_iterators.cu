@@ -41,6 +41,19 @@ struct float_convertible
   {
     return value;
   }
+
+  // Neither overload should participate in the internal accumulation for cuda::std::plus<float>.
+  template <typename Accum, typename It>
+  friend __device__ void accumulate_transformed(Accum& sum, It&, int&, cuda::std::identity&)
+  {
+    sum += 42.0f;
+  }
+
+  template <typename Accum>
+  friend __device__ Accum& operator+=(Accum& sum, float_convertible item)
+  {
+    return sum += item.value + 1.0f;
+  }
 };
 
 CUB_TEST("Device reduce reads proxy references before applying the transform", "[reduce][device]", CUB_SMALL)
@@ -57,7 +70,7 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
     REQUIRE(output[0] == 1.0f + sum);
   }
 
-  SECTION("gpu-to-gpu")
+  SECTION("gpu-to-gpu ignores unrelated overloads found by ADL")
   {
     auto env = cuda::std::execution::env{
       c2h::default_stream_ref(), cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)};
@@ -100,6 +113,7 @@ CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CU
 {
   const int num_items = GENERATE(17, 8193);
   c2h::device_vector<int> input(2 * num_items, 3);
+  input[1] = 100; // The stride must skip this element.
   c2h::device_vector<int> output(1);
   const volatile int* ptr = thrust::raw_pointer_cast(input.data());
 
