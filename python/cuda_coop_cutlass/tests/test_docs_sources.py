@@ -48,6 +48,9 @@ _UNIQUE_MARKER_OPTIONS = ("start-after", "end-before")
 _GITHUB_BLOB = re.compile(
     r"https://github\.com/NVIDIA/cccl/blob/([^/\s>?#][^\s>?#]*)"
 )
+_GITHUB_REPO_LINK = re.compile(
+    r"https://github\.com/NVIDIA/cccl/(blob|tree)/[^/\s>?#]+/([^\s>?#`]+)"
+)
 # Every directive that documents an object: the autodoc family and
 # hand-written ``py:`` entries.
 _AUTODOC = re.compile(r"^\s*\.\. (auto\w+|py:\w+)::")
@@ -303,6 +306,25 @@ def test_api_automodules_restore_public_module() -> None:
     page = api.relative_to(_REPO_ROOT).as_posix()
     header = f"{page}: add '{_PUBLIC_MODULE}' after"
     assert not missing, "\n  ".join([header, *missing])
+
+
+def test_docs_use_github_links_instead_of_download_role() -> None:
+    hits = []
+    for page in sorted(_DOCS_ROOT.rglob("*.rst")):
+        rel = page.relative_to(_REPO_ROOT).as_posix()
+        for num, line in enumerate(
+            _rst_lines(page.read_text(encoding="utf-8")), 1
+        ):
+            if ":download:" in line:
+                hits.append(f"{rel}:{num}: replace :download: with GitHub link")
+            for kind, repo_rel in _GITHUB_REPO_LINK.findall(line):
+                target = _REPO_ROOT / repo_rel
+                ok = target.is_file() if kind == "blob" else target.is_dir()
+                if not ok:
+                    hits.append(
+                        f"{rel}:{num}: missing {kind} target {repo_rel}"
+                    )
+    assert not hits, "\n".join(hits)
 
 
 # The remaining tests run the checkers on small inputs with known mistakes.

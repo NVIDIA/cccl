@@ -56,7 +56,8 @@ In the Python kernel, each of those facts has one source:
 * The scratch comes from the compiler.
 
 :ref:`The top of the API reference <cuda_coop-module>` describes how every
-primitive is called.
+primitive is called, and the :doc:`Guide for CUB C++ developers
+<cub_cpp_developers>` compares the C++ and Python models side by side.
 
 .. _coop-concepts-groups:
 .. _groups-and-thread-data:
