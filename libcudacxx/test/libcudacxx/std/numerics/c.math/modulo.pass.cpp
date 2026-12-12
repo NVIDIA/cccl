@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -26,6 +29,16 @@ TEST_FUNC void test_fmod(T val)
 {
   using ret = cuda::std::conditional_t<cuda::std::is_integral_v<T>, double, T>;
   static_assert(cuda::std::is_same_v<decltype(cuda::std::fmod(T{}, T{})), ret>);
+
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // Use runtime operands so that constant folding cannot hide an incorrect library call.
+    volatile T dividend = T(5.5);
+    volatile T divisor  = T(2);
+    assert(eq(cuda::std::fmod(T(dividend), T(divisor)), T(1.5)));
+  }
+#endif // _CCCL_HAS_FLOAT128()
 
   const T x = T(13.23456789);
   const T y = T(3.456789123);
@@ -188,6 +201,31 @@ TEST_FUNC void test_fmod(T val)
     assert(is_about(cuda::std::fmodl(x, y), (x - quotient * y)));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  else if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // fmod is exact, so these compare with eq
+    const T one  = T(1);
+    const T eps  = cuda::std::numeric_limits<T>::epsilon();
+    const T min  = cuda::std::numeric_limits<T>::min();
+    const T dmin = cuda::std::numeric_limits<T>::denorm_min();
+
+    assert(eq(cuda::std::fmod(one + eps, one), eps));
+
+    // a zero result has the sign of x
+    assert(eq(cuda::std::fmod(T(-3), one), T(0)));
+    assert(cuda::std::signbit(cuda::std::fmod(T(-3), one)));
+    assert(eq(cuda::std::fmod(T(3), -one), T(0)));
+    assert(!cuda::std::signbit(cuda::std::fmod(T(3), -one)));
+
+    // subnormal divisors and results: min is 2^112 smallest subnormals, and 2^112 mod 3 is 1
+    assert(eq(cuda::std::fmod(min, T(3) * dmin), dmin));
+    assert(eq(cuda::std::fmod(-min, T(3) * dmin), -dmin));
+    assert(eq(cuda::std::fmod(min, -T(3) * dmin), dmin));
+    // min divided by the largest subnormal leaves the smallest one
+    assert(eq(cuda::std::fmod(min, min - dmin), dmin));
+  }
+#endif // _CCCL_HAS_FLOAT128()
 }
 
 template <typename T>
@@ -309,7 +347,7 @@ TEST_FUNC void test(const float val)
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
-  test<long double>();
+  test<long double>(static_cast<long double>(val));
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if !_CCCL_TILE_COMPILATION()
@@ -320,6 +358,9 @@ TEST_FUNC void test(const float val)
   test<__nv_bfloat16>(val);
 #  endif // _LIBCUDACXX_HAS_NVBF16()
 #endif // !_CCCL_TILE_COMPILATION()
+#if _CCCL_HAS_FLOAT128()
+  test_fmod<__float128>(val);
+#endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
   test<int>(static_cast<int>(val));
