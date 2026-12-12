@@ -509,12 +509,17 @@ class _CacheWithRegisteredKeyFunctions:
     arguments using the registered key functions.
     """
 
-    def __call__(self, func: Callable) -> Callable:
+    def __call__(
+        self, func: Callable | None = None, *, copy_result: Callable | None = None
+    ) -> Callable:
         """
         Decorator to cache the result of the decorated function.
 
         Args:
             func: The function whose result is to be cached.
+            copy_result: Optional callback taking the cached result and original
+                factory arguments. The cached result stays private so callers
+                can independently bind the copies returned by the callback.
 
         Notes
         -----
@@ -522,6 +527,9 @@ class _CacheWithRegisteredKeyFunctions:
         the cache key. Explicit AOT builds include their normalized target
         compute capabilities without querying a device.
         """
+        if func is None:
+            return functools.partial(self, copy_result=copy_result)
+
         cache_name = func.__qualname__
 
         @functools.wraps(func)
@@ -581,7 +589,10 @@ class _CacheWithRegisteredKeyFunctions:
                 finally:
                     _thread_local.factory_device_info = previous_device_info
                 cache[cache_key] = result
-            return cache[cache_key]
+            result = cache[cache_key]
+            if copy_result is not None:
+                return copy_result(result, *args, **kwargs)
+            return result
 
         inner.cache_clear = lambda: _clear_wrapper_caches(cache_name)  # type: ignore[attr-defined]
 

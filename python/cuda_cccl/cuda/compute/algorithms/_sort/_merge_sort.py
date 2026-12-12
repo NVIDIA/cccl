@@ -16,7 +16,7 @@ from ..._utils.protocols import (
     validate_and_get_stream,
 )
 from ..._utils.temp_storage_buffer import TempStorageBuffer
-from ...op import OpAdapter, make_op_adapter
+from ...op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ...typing import DeviceArrayLike, IteratorT, Operator
 
 
@@ -27,9 +27,9 @@ class _MergeSort(Serializable):
         "d_in_values_cccl",
         "d_out_keys_cccl",
         "d_out_values_cccl",
-        "op_adapter",
         "op_cccl",
         "build_results",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -58,11 +58,11 @@ class _MergeSort(Serializable):
         self.d_in_values_cccl = cccl.to_cccl_input_iter(d_in_values)
         self.d_out_keys_cccl = cccl.to_cccl_output_iter(d_out_keys)
         self.d_out_values_cccl = cccl.to_cccl_output_iter(d_out_values)
-        self.op_adapter = op
 
         # Compile the op - merge_sort expects int8 return (comparison)
         value_type = cccl.get_value_type(d_in_keys)
         self.op_cccl = op.compile((value_type, value_type), types.int8)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceMergeSortBuildResult,
@@ -83,6 +83,15 @@ class _MergeSort(Serializable):
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+
+    def _copy_for_factory(self, *, op: Operator, **kwargs) -> _MergeSort:
+        executor = self._copy_descriptors(bound_build_result=self._bound_build_result)
+        rebind_op_state(executor.op_cccl, op)
+        executor._args_with_unset_state = ()
+        return executor
+
     def __call__(
         self,
         *,
@@ -92,9 +101,21 @@ class _MergeSort(Serializable):
         d_out_keys: DeviceArrayLike,
         d_out_values: DeviceArrayLike | None,
         num_items: int,
-        op: Operator,
+        op: Operator | _Unchanged = UNCHANGED,
         stream=None,
     ):
+        """``op`` defaults to ``UNCHANGED``: omit it to reuse whatever was
+        last bound (construction, or a previous call that passed it),
+        skipping its re-derivation entirely.
+
+        A stateful comparator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
+        """
+        if self._args_with_unset_state and op is UNCHANGED:
+            raise ValueError(
+                "Pass op explicitly to set the merge sort comparator state"
+            )
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
@@ -111,8 +132,9 @@ class _MergeSort(Serializable):
         if present_out_values:
             set_cccl_iterator_state(self.d_out_values_cccl, d_out_values)
 
-        op_adapter = make_op_adapter(op)
-        self.op_cccl.state = op_adapter.get_state()
+        if op is not UNCHANGED:
+            rebind_op_state(self.op_cccl, op)
+            self._args_with_unset_state = ()
 
         stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
@@ -139,7 +161,7 @@ class _MergeSort(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_MergeSort._copy_for_factory)
 def make_merge_sort(
     *,
     d_in_keys: DeviceArrayLike | IteratorT,
@@ -165,6 +187,9 @@ def make_merge_sort(
         d_out_keys: Device array to store the sorted keys
         d_out_values: Device array to store the sorted values
         op: The comparison operator for sorting. The signature is  ``(T, T) -> int8``, where ``T`` is the input data type. See notes below.
+            Keep any captured device arrays alive at their bound addresses
+            until every launch using them has completed, including calls
+            that omit ``op``.
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
@@ -172,7 +197,7 @@ def make_merge_sort(
             architecture is used.
 
     Returns:
-        A callable object that can be used to perform the merge sort
+        A callable merge sort executor with bindings independent of other factory results.
 
     .. important::
 
@@ -255,6 +280,5 @@ def merge_sort(
         d_out_keys=d_out_keys,
         d_out_values=d_out_values,
         num_items=num_items,
-        op=op,
         stream=stream,
     )

@@ -15,15 +15,16 @@ from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import (
     get_value_type,
     set_cccl_iterator_state,
-    to_cccl_value_state,
+    set_cccl_value_state,
 )
+from .._proxy import ProxyValue
 from .._serialization import BUILD_RESULTS, ITER, OP, VALUE, Serializable
 from .._utils.protocols import (
     get_data_pointer,
     validate_and_get_stream,
 )
 from .._utils.temp_storage_buffer import TempStorageBuffer
-from ..op import OpAdapter, make_op_adapter
+from ..op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ..typing import DeviceArrayLike, GpuStruct, IteratorT, Operator
 
 
@@ -37,6 +38,7 @@ class _SegmentedReduce(Serializable):
         "end_offsets_in_cccl",
         "h_init_cccl",
         "op_cccl",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -69,6 +71,7 @@ class _SegmentedReduce(Serializable):
         value_type = get_value_type(h_init)
 
         self.op_cccl = op.compile((value_type, value_type), value_type)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceSegmentedReduceBuildResult,
@@ -91,6 +94,22 @@ class _SegmentedReduce(Serializable):
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = (
+            ("op", "h_init") if self.op_cccl.state else ("h_init",)
+        )
+
+    def _copy_for_factory(
+        self, *, op: Operator, h_init: np.ndarray | GpuStruct, **kwargs
+    ) -> _SegmentedReduce:
+        executor = self._copy_descriptors(bound_build_result=self._bound_build_result)
+        rebind_op_state(executor.op_cccl, op)
+        executor.h_init_cccl = cccl.to_cccl_value(h_init)
+        executor._args_with_unset_state = (
+            ("h_init",) if isinstance(h_init, ProxyValue) else ()
+        )
+        return executor
+
     def __call__(
         self,
         *,
@@ -100,11 +119,29 @@ class _SegmentedReduce(Serializable):
         num_segments: int,
         start_offsets_in,
         end_offsets_in,
-        op: Callable | OpAdapter,
-        h_init,
+        op: Callable | OpAdapter | _Unchanged = UNCHANGED,
+        h_init=UNCHANGED,
         max_segment_size: int | None = None,
         stream=None,
     ):
+        """``op``/``h_init`` default to ``UNCHANGED``: omit them to reuse
+        whatever was last bound (construction, or a previous call that
+        passed them), skipping their re-derivation entirely.
+
+        After cloning or deserializing, pass ``h_init`` and any stateful ``op``
+        explicitly before omitting them on later calls.
+        """
+        args_with_unset_state = self._args_with_unset_state
+        if args_with_unset_state:
+            if h_init is UNCHANGED and "h_init" in args_with_unset_state:
+                raise ValueError(
+                    "Pass h_init explicitly to set the segmented reduction initializer"
+                )
+            if op is UNCHANGED and "op" in args_with_unset_state:
+                raise ValueError(
+                    "Pass op explicitly to set the segmented reduction operator state"
+                )
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
@@ -128,7 +165,7 @@ class _SegmentedReduce(Serializable):
 
                 warnings.warn(
                     "max_segment_size is not used by the v2 backend and will be ignored",
-                    stacklevel=4,
+                    stacklevel=2,
                 )
 
         set_cccl_iterator_state(self.d_in_cccl, d_in)
@@ -136,10 +173,16 @@ class _SegmentedReduce(Serializable):
         set_cccl_iterator_state(self.start_offsets_in_cccl, start_offsets_in)
         set_cccl_iterator_state(self.end_offsets_in_cccl, end_offsets_in)
 
-        op_adapter = make_op_adapter(op)
-        self.op_cccl.state = op_adapter.get_state()
+        # Publish the new operator state only after the initializer update succeeds.
+        op_state = make_op_adapter(op).get_state() if op is not UNCHANGED else None
 
-        self.h_init_cccl.state = to_cccl_value_state(h_init)
+        if h_init is not UNCHANGED:
+            set_cccl_value_state(self.h_init_cccl, h_init)
+
+        if op_state is not None:
+            self.op_cccl.state = op_state
+        if args_with_unset_state:
+            self._args_with_unset_state = ()
 
         stream_handle = validate_and_get_stream(stream)
 
@@ -166,7 +209,7 @@ class _SegmentedReduce(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_SegmentedReduce._copy_for_factory)
 def make_segmented_reduce(
     *,
     d_in: DeviceArrayLike | IteratorT,
@@ -203,7 +246,7 @@ def make_segmented_reduce(
             architecture is used.
 
     Returns:
-        A callable object that can be used to perform the reduction
+        A callable reduction executor with independent operator and initializer state.
     """
     op_adapter = make_op_adapter(op)
     return _SegmentedReduce(
@@ -285,8 +328,6 @@ def segmented_reduce(
         num_segments=num_segments,
         start_offsets_in=start_offsets_in,
         end_offsets_in=end_offsets_in,
-        op=op,
-        h_init=h_init,
         max_segment_size=max_segment_size,
         stream=stream,
     )

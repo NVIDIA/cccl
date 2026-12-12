@@ -334,8 +334,16 @@ class Serializable:
 
     def _clone(self: _S, device_id: None | int, cc: None | int) -> _S:
         """Copy per-call descriptors, optionally binding code on the current device."""
+        obj = self._copy_descriptors(bound_build_result=None)
+        if device_id is not None:
+            assert cc is not None
+            obj._bind_to_device(device_id, cc)
+        return obj
+
+    def _copy_descriptors(self: _S, *, bound_build_result: Any) -> _S:
+        """Copy mutable descriptors and reuse an existing loaded result."""
         obj = type(self).__new__(type(self))
-        obj._bound_build_result = None
+        obj._bound_build_result = bound_build_result
         for attr, kind in self.__serialization_schema__:
             value = getattr(self, attr)
             if isinstance(kind, _SubObject) and isinstance(value, Serializable):
@@ -349,9 +357,6 @@ class Serializable:
                 value = kind.read(codec.Reader(w.getvalue()), obj)
             setattr(obj, attr, value)
         obj._after_deserialize()
-        if device_id is not None:
-            assert cc is not None
-            obj._bind_to_device(device_id, cc)
         return obj
 
     def serialize(self) -> bytes:

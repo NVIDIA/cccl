@@ -13,7 +13,7 @@ from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import set_cccl_iterator_state
 from .._serialization import BUILD_RESULTS, ITER, OP, Serializable
 from .._utils import protocols
-from ..op import OpAdapter, make_op_adapter
+from ..op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ..typing import DeviceArrayLike, IteratorT, Operator
 
 
@@ -24,6 +24,7 @@ class _UnaryTransform(Serializable):
         "d_out_cccl",
         "op_cccl",
         "build_results",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -47,6 +48,7 @@ class _UnaryTransform(Serializable):
         in_type = cccl.get_value_type(d_in)
         out_type = cccl.get_value_type(d_out)
         self.op_cccl = op.compile((in_type,), out_type)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceUnaryTransform,
@@ -63,25 +65,38 @@ class _UnaryTransform(Serializable):
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+
     def __call__(
         self,
         *,
         d_in,
         d_out,
-        op: Callable | OpAdapter,
+        op: Callable | OpAdapter | _Unchanged = UNCHANGED,
         num_items: int,
         stream=None,
     ):
+        """``op`` defaults to ``UNCHANGED``: omit it to reuse whatever was
+        last bound (construction, or a previous call that passed it),
+        skipping its re-derivation entirely.
+
+        A stateful operator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
+        """
+        if self._args_with_unset_state and op is UNCHANGED:
+            raise ValueError("Pass op explicitly to set the transform operator state")
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
 
-        op_adapter = make_op_adapter(op)
-
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
-        self.op_cccl.state = op_adapter.get_state()
+        if op is not UNCHANGED:
+            rebind_op_state(self.op_cccl, op)
+            self._args_with_unset_state = ()
 
         stream_handle = protocols.validate_and_get_stream(stream)
         loaded_build_result.compute(
@@ -102,6 +117,7 @@ class _BinaryTransform(Serializable):
         "d_out_cccl",
         "op_cccl",
         "build_results",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -129,6 +145,7 @@ class _BinaryTransform(Serializable):
         in2_type = cccl.get_value_type(d_in2)
         out_type = cccl.get_value_type(d_out)
         self.op_cccl = op.compile((in1_type, in2_type), out_type)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceBinaryTransform,
@@ -147,16 +164,29 @@ class _BinaryTransform(Serializable):
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+
     def __call__(
         self,
         *,
         d_in1,
         d_in2,
         d_out,
-        op: Callable | OpAdapter,
+        op: Callable | OpAdapter | _Unchanged = UNCHANGED,
         num_items: int,
         stream=None,
     ):
+        """``op`` defaults to ``UNCHANGED``: omit it to reuse whatever was
+        last bound (construction, or a previous call that passed it),
+        skipping its re-derivation entirely.
+
+        A stateful operator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
+        """
+        if self._args_with_unset_state and op is UNCHANGED:
+            raise ValueError("Pass op explicitly to set the transform operator state")
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
@@ -166,8 +196,9 @@ class _BinaryTransform(Serializable):
         set_cccl_iterator_state(self.d_in2_cccl, d_in2)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
-        op_adapter = make_op_adapter(op)
-        self.op_cccl.state = op_adapter.get_state()
+        if op is not UNCHANGED:
+            rebind_op_state(self.op_cccl, op)
+            self._args_with_unset_state = ()
 
         stream_handle = protocols.validate_and_get_stream(stream)
         loaded_build_result.compute(
@@ -181,7 +212,18 @@ class _BinaryTransform(Serializable):
         return None
 
 
-@cache_with_registered_key_functions
+def _copy_transform_for_factory(
+    transform: _UnaryTransform | _BinaryTransform, *, op: Operator, **kwargs
+) -> _UnaryTransform | _BinaryTransform:
+    executor = transform._copy_descriptors(
+        bound_build_result=transform._bound_build_result
+    )
+    rebind_op_state(executor.op_cccl, op)
+    executor._args_with_unset_state = ()
+    return executor
+
+
+@cache_with_registered_key_functions(copy_result=_copy_transform_for_factory)
 def make_unary_transform(
     *,
     d_in: DeviceArrayLike | IteratorT,
@@ -215,7 +257,7 @@ def make_unary_transform(
             architecture is used.
 
     Returns:
-        A callable object that performs the transformation.
+        A callable transform executor with independent operator state.
     """
     op_adapter = make_op_adapter(op)
     return _UnaryTransform(
@@ -223,7 +265,7 @@ def make_unary_transform(
     )
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_copy_transform_for_factory)
 def make_binary_transform(
     *,
     d_in1: DeviceArrayLike | IteratorT,
@@ -259,7 +301,7 @@ def make_binary_transform(
             architecture is used.
 
     Returns:
-        A callable object that performs the transformation.
+        A callable transform executor with independent operator state.
     """
     op_adapter = make_op_adapter(op)
     return _BinaryTransform(
