@@ -22,6 +22,7 @@
 
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/deferred_parameter.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/has_uva.cuh>
@@ -42,14 +43,18 @@
 #include <cub/util_runs_on.cuh>
 #include <cub/util_temporary_storage.cuh>
 
+#include <cuda/__argument/argument.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
+#include <cuda/__numeric/mul_overflow.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_empty.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 
 // TODO(bgruber): included for backward compatibility, remove in CCCL 4.0
 #include <cub/device/dispatch/dispatch_segmented_radix_sort.cuh> // IWYU pragma: export
@@ -64,14 +69,29 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::radix_sort
 {
-template <typename PolicySelector, SortOrder Order, typename KeyT, typename ValueT, typename OffsetT, typename DecomposerT>
+// KernelNumItemsT is OffsetT for an immediate number of items. For a deferred number of items, it is the type of the
+// kernel argument from which the kernels read the number of items.
+template <typename PolicySelector,
+          SortOrder Order,
+          typename KeyT,
+          typename ValueT,
+          typename OffsetT,
+          typename DecomposerT,
+          typename KernelNumItemsT = OffsetT>
 struct DeviceRadixSortKernelSource
 {
   // PolicySelector must be stateless, so we can pass the type to the kernel
   static_assert(::cuda::std::is_empty_v<PolicySelector>);
 
-  CUB_DEFINE_KERNEL_GETTER(RadixSortSingleTileKernel,
-                           DeviceRadixSortSingleTileKernel<PolicySelector, Order, KeyT, ValueT, OffsetT, DecomposerT>);
+  // The number of items of a onesweep portion. For a deferred number of items, the kernel computes it on the device.
+  using onesweep_num_items_t =
+    ::cuda::std::conditional_t<::cuda::std::is_same_v<KernelNumItemsT, OffsetT>,
+                               int,
+                               deferred_portion_num_items<KernelNumItemsT, OffsetT, int>>;
+
+  CUB_DEFINE_KERNEL_GETTER(
+    RadixSortSingleTileKernel,
+    DeviceRadixSortSingleTileKernel<PolicySelector, Order, KeyT, ValueT, OffsetT, DecomposerT, KernelNumItemsT>);
 
   CUB_DEFINE_KERNEL_GETTER(RadixSortUpsweepKernel,
                            DeviceRadixSortUpsweepKernel<PolicySelector, false, Order, KeyT, OffsetT, DecomposerT>);
@@ -89,8 +109,9 @@ struct DeviceRadixSortKernelSource
     RadixSortAltDownsweepKernel,
     DeviceRadixSortDownsweepKernel<PolicySelector, true, Order, KeyT, ValueT, OffsetT, DecomposerT>);
 
-  CUB_DEFINE_KERNEL_GETTER(RadixSortHistogramKernel,
-                           DeviceRadixSortHistogramKernel<PolicySelector, Order, KeyT, OffsetT, DecomposerT>);
+  CUB_DEFINE_KERNEL_GETTER(
+    RadixSortHistogramKernel,
+    DeviceRadixSortHistogramKernel<PolicySelector, Order, KeyT, OffsetT, DecomposerT, KernelNumItemsT>);
 
   CUB_DEFINE_KERNEL_GETTER(RadixSortExclusiveSumKernel, DeviceRadixSortExclusiveSumKernel<PolicySelector, OffsetT>);
 
@@ -100,7 +121,10 @@ struct DeviceRadixSortKernelSource
 
   CUB_DEFINE_KERNEL_GETTER(
     RadixSortOnesweepKernel,
-    DeviceRadixSortOnesweepKernel<PolicySelector, Order, KeyT, ValueT, OffsetT, int, int, DecomposerT>);
+    DeviceRadixSortOnesweepKernel<PolicySelector, Order, KeyT, ValueT, OffsetT, int, int, DecomposerT, onesweep_num_items_t>);
+
+  // Only used for a deferred number of items
+  CUB_DEFINE_KERNEL_GETTER(RadixSortCopyKernel, DeviceRadixSortCopyKernel<KeyT, ValueT, OffsetT, KernelNumItemsT>);
 
   CUB_RUNTIME_FUNCTION static constexpr size_t KeySize()
   {
@@ -1325,16 +1349,22 @@ template <typename KeyT,
           typename OffsetT,
           typename DecomposerT,
           typename KernelSource,
-          typename KernelLauncherFactory>
+          typename KernelLauncherFactory,
+          typename KernelNumItemsT = OffsetT>
 struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
+
+  // The host cannot read a deferred number of items. It uses the upper bound for the temporary storage size and the
+  // grid sizes. The kernels read the number of items, and blocks without items return immediately.
+  static constexpr bool is_num_items_deferred = !::cuda::std::is_same_v<KernelNumItemsT, OffsetT>;
 
   void* d_temp_storage;
   size_t& temp_storage_bytes;
   DoubleBuffer<KeyT>& d_keys; // current buffer holds unsorted input keys, updated before returning to caller
   DoubleBuffer<ValueT>& d_values; // current buffer holds unsorted input keys, updated before returning to caller
-  OffsetT num_items;
+  OffsetT num_items; // for a deferred number of items: the upper bound
+  KernelNumItemsT kernel_num_items; // for an immediate number of items: equal to num_items
   int begin_bit; // the beginning least-significant bit index for key comparison
   int end_bit; // the one-past-the-end least-significant bit index for key comparison
   bool can_overwrite_source_buffer;
@@ -1376,7 +1406,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                   d_keys.Alternate(),
                   d_values.Current(),
                   d_values.Alternate(),
-                  num_items,
+                  kernel_num_items,
                   begin_bit,
                   end_bit,
                   decomposer)))
@@ -1397,6 +1427,57 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Update selector
+    d_keys.selector ^= 1;
+    d_values.selector ^= 1;
+
+    return cudaSuccess;
+  }
+
+  // Copies a deferred number of items on the device. The host only knows the upper bound.
+  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_deferred_copy()
+  {
+    // can_overwrite_source_buffer == false here
+    // Return the number of temporary bytes if requested
+    if (d_temp_storage == nullptr)
+    {
+      temp_storage_bytes = 1;
+      return cudaSuccess;
+    }
+
+    constexpr int copy_block_threads = 256;
+    // Launch sufficient blocks to copy the upper bound of items in one sweep, but not more than the device can run at
+    // the same time. The threads of all blocks stride over the actual items.
+    constexpr int max_copy_blocks_per_sm = 8;
+    const int max_copy_blocks            = max_copy_blocks_per_sm * static_cast<int>(device_descr.__max_sm_count());
+    const int copy_blocks                = static_cast<int>(
+      (::cuda::std::min) (::cuda::ceil_div(num_items, static_cast<OffsetT>(copy_block_threads)),
+                          static_cast<OffsetT>(max_copy_blocks)));
+
+    _CUB_LOG_KERNEL_LAUNCH("copy_kernel", copy_blocks, 1, 1, copy_block_threads, 0, stream, "");
+
+    if (const auto error = CubDebug(
+          launcher_factory(copy_blocks, copy_block_threads, 0, stream)
+            .doit(kernel_source.RadixSortCopyKernel(),
+                  d_keys.Current(),
+                  d_keys.Alternate(),
+                  d_values.Current(),
+                  d_values.Alternate(),
+                  kernel_num_items)))
+    {
+      return error;
+    }
+
+    // Check for failure to launch
+    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    {
+      return error;
+    }
+
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
+    {
+      return error;
+    }
+
     d_keys.selector ^= 1;
     d_values.selector ^= 1;
 
@@ -1748,19 +1829,36 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     const PortionOffsetT max_num_blocks = ::cuda::ceil_div(
       static_cast<int>((::cuda::std::min) (num_items, static_cast<OffsetT>(portion_size))), onesweep_tile_items);
 
-    const size_t value_size         = keys_only ? 0 : kernel_source.ValueSize();
+    const size_t value_size = keys_only ? 0 : kernel_source.ValueSize();
+
+    // No input limits the upper bound of a deferred number of items, so the sizes below can overflow. The limit for
+    // each size also keeps their sum representable.
+    constexpr size_t max_allocation_size = (::cuda::std::numeric_limits<size_t>::max)() / 8;
+    bool are_sizes_representable         = true;
+    const auto checked_mul               = [&](size_t lhs, size_t rhs) -> size_t {
+      const auto product      = ::cuda::mul_overflow(lhs, rhs);
+      are_sizes_representable = are_sizes_representable && !product.overflow && product.value <= max_allocation_size;
+      return product.value;
+    };
+    const size_t num_counters    = checked_mul(static_cast<size_t>(num_portions), static_cast<size_t>(num_passes));
+    const size_t num_extra_items = can_overwrite_source_buffer || num_passes <= 1 ? 0 : static_cast<size_t>(num_items);
+
     const size_t allocation_sizes[] = {
       // bins
-      num_portions * num_passes * radix_digits * sizeof(OffsetT),
+      checked_mul(checked_mul(num_counters, static_cast<size_t>(radix_digits)), sizeof(OffsetT)),
       // lookback
-      max_num_blocks * radix_digits * sizeof(AtomicOffsetT),
+      static_cast<size_t>(max_num_blocks) * radix_digits * sizeof(AtomicOffsetT),
       // extra key buffer
-      can_overwrite_source_buffer || num_passes <= 1 ? 0 : num_items * kernel_source.KeySize(),
+      checked_mul(num_extra_items, kernel_source.KeySize()),
       // extra value buffer
-      can_overwrite_source_buffer || num_passes <= 1 ? 0 : num_items * value_size,
+      checked_mul(num_extra_items, value_size),
       // counters
-      num_portions * num_passes * sizeof(AtomicOffsetT),
+      checked_mul(num_counters, sizeof(AtomicOffsetT)),
     };
+    if (!are_sizes_representable)
+    {
+      return CubDebug(cudaErrorInvalidValue);
+    }
     constexpr int num_allocations      = sizeof(allocation_sizes) / sizeof(allocation_sizes[0]);
     void* allocations[num_allocations] = {};
     if (const auto error = _CUB::detail::alias_temporaries<num_allocations>(
@@ -1848,7 +1946,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
     if (const auto error = CubDebug(
           launcher_factory(histo_blocks_per_sm * num_sms, histo_block_threads, 0, stream, use_pdl)
-            .doit(histogram_kernel, d_bins, d_keys.Current(), num_items, begin_bit, end_bit, decomposer)))
+            .doit(histogram_kernel, d_bins, d_keys.Current(), kernel_num_items, begin_bit, end_bit, decomposer)))
     {
       return error;
     }
@@ -1924,6 +2022,31 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
         auto onesweep_kernel = kernel_source.RadixSortOnesweepKernel();
 
+        // For a deferred number of items, portion_num_items and num_blocks are upper bounds. The kernel computes the
+        // number of items in the portion, and blocks without items return immediately. The portion can start after
+        // the end of the input, so the kernel advances the input pointers only if the portion has items.
+        const auto kernel_portion_num_items = [&] {
+          if constexpr (is_num_items_deferred)
+          {
+            return deferred_portion_num_items<KernelNumItemsT, OffsetT, PortionOffsetT>{
+              kernel_num_items, static_cast<OffsetT>(portion * portion_size), portion_num_items};
+          }
+          else
+          {
+            return portion_num_items;
+          }
+        }();
+        const OffsetT input_offset = [&]() -> OffsetT {
+          if constexpr (is_num_items_deferred)
+          {
+            return 0;
+          }
+          else
+          {
+            return portion * portion_size;
+          }
+        }();
+
         if (const auto error = CubDebug(
               launcher_factory(num_blocks, onesweep_block_threads, 0, stream, use_pdl)
                 .doit(
@@ -1933,10 +2056,10 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                   portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * radix_digits) : nullptr,
                   d_bins + (((portion * num_passes) + pass) * radix_digits),
                   d_keys.Alternate(),
-                  kernel_source.AdvanceKeys(d_keys.Current(), portion * portion_size),
+                  kernel_source.AdvanceKeys(d_keys.Current(), input_offset),
                   d_values.Alternate(),
-                  kernel_source.AdvanceValues(d_values.Current(), portion * portion_size),
-                  portion_num_items,
+                  kernel_source.AdvanceValues(d_values.Current(), input_offset),
+                  kernel_portion_num_items,
                   current_bit,
                   num_bits,
                   decomposer)))
@@ -1983,14 +2106,21 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     // Check if simple copy suffices (can_overwrite_source_buffer == false at this point)
     if (begin_bit == end_bit)
     {
-      bool has_uva = false;
-      if (const auto error = _CUB::detail::HasUVA(has_uva))
+      if constexpr (is_num_items_deferred)
       {
-        return error;
+        return invoke_deferred_copy();
       }
-      if (has_uva)
+      else
       {
-        return invoke_copy();
+        bool has_uva = false;
+        if (const auto error = _CUB::detail::HasUVA(has_uva))
+        {
+          return error;
+        }
+        if (has_uva)
+        {
+          return invoke_copy();
+        }
       }
     }
 
@@ -2001,15 +2131,32 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return invoke_single_tile(kernel_source.RadixSortSingleTileKernel(), policy.single_tile);
     }
 
+    // Only onesweep supports a deferred number of items. The upsweep and downsweep kernels need the number of items
+    // on the host to divide the items between their blocks. This is a compile-time check, so it also applies if the
+    // upper bound uses the single-tile path above.
+    if constexpr (is_num_items_deferred)
+    {
+      static_assert(PolicyGetter{}().algorithm == RadixSortAlgorithm::onesweep,
+                    "cub::DeviceRadixSort with a deferred num_items requires a tuning policy selecting "
+                    "cub::RadixSortAlgorithm::onesweep");
+    }
+
 #if _CCCL_COMPILER(GCC, <, 10)
     // gcc 7-9 fail to use `policy` in a constant expression, so we just compute it again inplace
     if CUB_DETAIL_CONSTEXPR_ISH (PolicyGetter{}().algorithm == RadixSortAlgorithm::onesweep)
-#else // _CCCL_COMPILER(GCC, <, 10)
-    if CUB_DETAIL_CONSTEXPR_ISH (policy.algorithm == RadixSortAlgorithm::onesweep)
-#endif // _CCCL_COMPILER(GCC, <, 10)
     {
+      CUB_DETAIL_STATIC_ISH_ASSERT(PolicyGetter{}().onesweep.min_blocks_per_sm >= 0,
+                                   "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
       return invoke_onesweep(policy);
     }
+#else // _CCCL_COMPILER(GCC, <, 10)
+    if CUB_DETAIL_CONSTEXPR_ISH (policy.algorithm == RadixSortAlgorithm::onesweep)
+    {
+      CUB_DETAIL_STATIC_ISH_ASSERT(
+        policy.onesweep.min_blocks_per_sm >= 0, "RadixSortPolicy: onesweep.min_blocks_per_sm must be nonnegative");
+      return invoke_onesweep(policy);
+    }
+#endif // _CCCL_COMPILER(GCC, <, 10)
     else
     {
       return invoke_passes(
@@ -2023,20 +2170,31 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
   }
 };
 
+// NumItemsT is the offset type, or a cuda::args::deferred that wraps the source of the number of items
 template <SortOrder Order,
           typename KeyT,
           typename ValueT,
-          typename OffsetT,
+          typename NumItemsT,
           typename DecomposerT    = identity_decomposer_t,
-          typename PolicySelector = policy_selector_from_types<KeyT, ValueT, OffsetT>,
-          typename KernelSource = DeviceRadixSortKernelSource<PolicySelector, Order, KeyT, ValueT, OffsetT, DecomposerT>,
+          typename PolicySelector = policy_selector_from_types<KeyT,
+                                                               ValueT,
+                                                               _CUB::detail::num_items_offset_t<NumItemsT>,
+                                                               ::cuda::args::__is_deferred_v<NumItemsT>>,
+          typename KernelSource   = DeviceRadixSortKernelSource<
+            PolicySelector,
+            Order,
+            KeyT,
+            ValueT,
+            _CUB::detail::num_items_offset_t<NumItemsT>,
+            DecomposerT,
+            _CUB::detail::parameter_from_host_t<_CUB::detail::num_items_offset_t<NumItemsT>, NumItemsT>>,
           typename KernelLauncherFactory = CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY>
 CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   void* d_temp_storage,
   size_t& temp_storage_bytes,
   DoubleBuffer<KeyT>& d_keys,
   DoubleBuffer<ValueT>& d_values,
-  OffsetT num_items,
+  NumItemsT num_items,
   int begin_bit,
   int end_bit,
   bool can_overwrite_source_buffer,
@@ -2047,6 +2205,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {})
 {
+  using offset_t           = _CUB::detail::num_items_offset_t<NumItemsT>;
+  using kernel_num_items_t = _CUB::detail::parameter_from_host_t<offset_t, NumItemsT>;
+
+  // The host computes the temporary storage size and the grid sizes. It cannot read a deferred number of items.
+  static_assert(!::cuda::args::__is_deferred_v<NumItemsT> || ::cuda::args::__traits<NumItemsT>::has_bounds,
+                "cub::DeviceRadixSort requires an upper bound for a deferred num_items, for example: "
+                "cuda::args::deferred{d_num_items, cuda::args::bounds(min_num_items, max_num_items)}");
+
   experimental::DeviceDescription description;
 
   if (const auto error = CubDebug(runs_on.concrete_description(launcher_factory, d_temp_storage, description)))
@@ -2058,12 +2224,15 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   _CUB::detail::log_dispatch("DeviceRadixSort", cc, policy_selector(cc));
 
-  dispatch_impl<KeyT, ValueT, OffsetT, DecomposerT, KernelSource, KernelLauncherFactory> impl{
+  const kernel_num_items_t kernel_num_items = _CUB::detail::make_num_items_kernel_arg(num_items);
+
+  dispatch_impl<KeyT, ValueT, offset_t, DecomposerT, KernelSource, KernelLauncherFactory, kernel_num_items_t> impl{
     d_temp_storage,
     temp_storage_bytes,
     d_keys,
     d_values,
-    num_items,
+    _CUB::detail::num_items_upper_bound(num_items),
+    kernel_num_items,
     begin_bit,
     end_bit,
     can_overwrite_source_buffer,
