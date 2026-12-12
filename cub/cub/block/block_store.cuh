@@ -720,7 +720,7 @@ class BlockStore
 
   _CCCL_HOST_DEVICE_API static constexpr auto temp_storage_helper()
   {
-    if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
+    if constexpr (ItemsPerThread == 1 || Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
                   || Algorithm == BLOCK_STORE_VECTORIZE)
     {
       return NullType{};
@@ -839,8 +839,12 @@ public:
   template <typename OutputIteratorT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Store(OutputIteratorT block_itr, T (&items)[ItemsPerThread])
   {
-    if constexpr (Algorithm == BLOCK_STORE_DIRECT)
+    if constexpr (Algorithm == BLOCK_STORE_DIRECT
+                  || (ItemsPerThread == 1
+                      && (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
+                          || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)))
     {
+      // Single-item threads have identical blocked, striped, and warp-striped layouts, skipping SMEM transpose.
       _CUB::StoreDirectBlocked(linear_tid, block_itr, items);
     }
     else if constexpr (Algorithm == BLOCK_STORE_STRIPED)
@@ -929,8 +933,12 @@ public:
   template <typename OutputIteratorT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Store(OutputIteratorT block_itr, T (&items)[ItemsPerThread], int valid_items)
   {
-    if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_VECTORIZE)
+    if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_VECTORIZE
+                  || (ItemsPerThread == 1
+                      && (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
+                          || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)))
     {
+      // Single-item transpose shares the direct blocked layout, skipping SMEM transpose and valid_items broadcast.
       _CUB::StoreDirectBlocked(linear_tid, block_itr, items, valid_items);
     }
     else if constexpr (Algorithm == BLOCK_STORE_STRIPED)
