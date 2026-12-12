@@ -530,6 +530,27 @@ _CCCL_HOST_DEVICE_API constexpr __fpemu_uint128& __fpemu_uint128::operator>>=(in
 }
 #endif // native vs emulated 128-bit
 
+// The high and low 64-bit halves of a 128-bit value. A native value is split by shifts:
+// nvcc and NVRTC 13.4 and 13.5 miscompile a bit_cast of a __uint128_t to two words when only
+// one of them is read, and a pointer cast would violate strict aliasing.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_hi64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value >> 64);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__hi_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_lo64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__lo_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
 #undef _CCCL_FPEMU_MAX
 #if _CCCL_DEVICE_COMPILATION() && !defined(__CUDA_LIBDEVICE__)
 // Global-scope qualifier: inside namespace cuda an
