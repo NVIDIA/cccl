@@ -161,7 +161,7 @@ struct Data
   {}
 };
 
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
+TEST_FUNC constexpr bool test()
 {
   // convert the value
   {
@@ -231,9 +231,9 @@ void test_exceptions()
 int main(int, char**)
 {
   test();
-#if TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#if defined(_CCCL_BUILTIN_ADDRESSOF)
   static_assert(test());
-#endif // TEST_STD_VER > 2017 && defined(_CCCL_BUILTIN_ADDRESSOF)
+#endif // defined(_CCCL_BUILTIN_ADDRESSOF)
 #if TEST_HAS_EXCEPTIONS()
   NV_IF_TARGET(NV_IS_HOST, (test_exceptions();))
 #endif // TEST_HAS_EXCEPTIONS()
