@@ -552,7 +552,7 @@ CUB_TEST("c2h checked host memory resource creates writable host buffers", "[c2h
 CUB_TEST("c2h count-and-value host buffers can be copied immediately", "[c2h][buffers][host_resource][copy]", CUB_SMALL)
 {
   const auto stream     = c2h::make_current_device_stream();
-  const auto check_copy = [&](auto num_items, auto& value, const auto& expected) {
+  const auto check_copy = [&](auto count, auto& fill_value, const auto& expected) {
     using value_t = typename cuda::std::decay_t<decltype(expected)>::value_type;
 
     // make device allocation before host launch
@@ -564,7 +564,7 @@ CUB_TEST("c2h count-and-value host buffers can be copied immediately", "[c2h][bu
     });
 
     // allocate host buffer and populate with requested value
-    const auto h_items = c2h::make_host_buffer<value_t>(stream, num_items, value);
+    const auto h_items = c2h::make_host_buffer<value_t>(stream, count, fill_value);
 
     // copy into preallocated device buffer, allowing driver to read the host buffer
     // out of stream order, and requiring it to finish reading before API call returns
