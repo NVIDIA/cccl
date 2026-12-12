@@ -18,17 +18,15 @@
 constexpr std::string_view format_template = R"XXX(
 #define DIFF_T {0}
 #define OP_ALIGNMENT {1}
-#define OP_SIZE {2}
-#define VALUE_T {3}
-#define DEREF {4}
-#define ADVANCE {5}
+#define VALUE_T {2}
+#define DEREF {3}
+#define ADVANCE {4}
 
 // Kernel Source
-{6}
+{5}
 
 #undef DIFF_T
 #undef OP_ALIGNMENT
-#undef OP_SIZE
 #undef VALUE_T
 #undef DEREF
 #undef ADVANCE
@@ -43,7 +41,8 @@ std::string make_kernel_input_iterator(
   std::string_view deref,
   std::string_view advance)
 {
-  const std::string iter_def = std::format(R"XXX(
+  const std::string iter_def = std::format(
+    R"XXX(
 extern "C" __device__ void DEREF(const void *self_ptr, void* result);
 extern "C" __device__ void ADVANCE(void *self_ptr, const void* offset);
 struct __align__(OP_ALIGNMENT) {0} {{
@@ -69,12 +68,13 @@ struct __align__(OP_ALIGNMENT) {0} {{
       result += diff;
       return result;
   }}
-  char data[OP_SIZE];
+  {1};
 }};
 )XXX",
-                                           iterator_name);
+    iterator_name,
+    make_storage_member(size, alignment));
 
-  return std::format(format_template, diff_t, alignment, size, value_t, deref, advance, iter_def);
+  return std::format(format_template, diff_t, alignment, value_t, deref, advance, iter_def);
 };
 
 std::string make_kernel_input_iterator(
@@ -98,11 +98,12 @@ std::string make_kernel_output_iterator(
   std::string_view deref,
   std::string_view advance)
 {
-  const std::string iter_def = std::format(R"XXX(
+  const std::string iter_def = std::format(
+    R"XXX(
 extern "C" __device__ void DEREF(void *self_ptr, const void* x);
 extern "C" __device__ void ADVANCE(void *self_ptr, const void* offset);
 struct __align__(OP_ALIGNMENT) {0}_state_t {{
-  char data[OP_SIZE];
+  {1};
 }};
 struct {0}_proxy_t {{
   __device__ {0}_proxy_t operator=(VALUE_T x) {{
@@ -135,9 +136,10 @@ struct {0} {{
   {0}_state_t state;
 }};
 )XXX",
-                                           iterator_name);
+    iterator_name,
+    make_storage_member(size, alignment));
 
-  return std::format(format_template, diff_t, alignment, size, value_t, deref, advance, iter_def);
+  return std::format(format_template, diff_t, alignment, value_t, deref, advance, iter_def);
 };
 
 std::string make_kernel_output_iterator(

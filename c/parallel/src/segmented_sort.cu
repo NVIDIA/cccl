@@ -558,10 +558,10 @@ try
 #include <cub/detail/choose_offset.cuh> // used in three_way_partition kernel
 
 struct __align__({2}) storage_t {{
-  char data[{1}];
+  {1};
 }};
 struct __align__({4}) items_storage_t {{
-  char data[{3}];
+  {3};
 }};
 {5}
 {6}
@@ -583,9 +583,9 @@ static_assert(
   "Host generated and JIT compiled three-way partition policy mismatch");
 )XXX",
     jit_template_header_contents, // 0
-    keys_in_it.value_type.size, // 1
+    make_storage_member(keys_in_it.value_type.size, keys_in_it.value_type.alignment), // 1
     keys_in_it.value_type.alignment, // 2
-    values_in_it.value_type.size, // 3
+    make_storage_member(values_in_it.value_type.size, values_in_it.value_type.alignment), // 3
     values_in_it.value_type.alignment, // 4
     keys_in_iterator_src, // 5
     values_in_iterator_src, // 6

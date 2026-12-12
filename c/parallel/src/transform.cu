@@ -283,10 +283,10 @@ try
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
 {0}
 struct __align__({2}) input_storage_t {{
-  char data[{1}];
+  {1};
 }};
 struct __align__({4}) output_storage_t {{
-  char data[{3}];
+  {3};
 }};
 {5}
 {6}
@@ -297,9 +297,9 @@ using namespace cub::detail::transform;
 static_assert(device_transform_policy()(detail::current_tuning_cc()) == {9}, "Host generated and JIT compiled policy mismatch");
 )XXX",
     jit_template_header_contents, // 0
-    input_it.value_type.size, // 1
+    make_storage_member(input_it.value_type.size, input_it.value_type.alignment), // 1
     input_it.value_type.alignment, // 2
-    output_it.value_type.size, // 3
+    make_storage_member(output_it.value_type.size, output_it.value_type.alignment), // 3
     output_it.value_type.alignment, // 4
     input_iterator_src, // 5
     output_iterator_src, // 6
@@ -573,13 +573,13 @@ try
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
 {0}
 struct __align__({2}) input1_storage_t {{
-  char data[{1}];
+  {1};
 }};
 struct __align__({4}) input2_storage_t {{
-  char data[{3}];
+  {3};
 }};
 struct __align__({6}) output_storage_t {{
-  char data[{5}];
+  {5};
 }};
 {7}
 {8}
@@ -591,11 +591,11 @@ using namespace cub::detail::transform;
 static_assert(device_transform_policy()(detail::current_tuning_cc()) == {12}, "Host generated and JIT compiled policy mismatch");
 )XXX",
     jit_template_header_contents, // 0
-    input1_it.value_type.size, // 1
+    make_storage_member(input1_it.value_type.size, input1_it.value_type.alignment), // 1
     input1_it.value_type.alignment, // 2
-    input2_it.value_type.size, // 3
+    make_storage_member(input2_it.value_type.size, input2_it.value_type.alignment), // 3
     input2_it.value_type.alignment, // 4
-    output_it.value_type.size, // 5
+    make_storage_member(output_it.value_type.size, output_it.value_type.alignment), // 5
     output_it.value_type.alignment, // 6
     input1_iterator_src, // 7
     input2_iterator_src, // 8
