@@ -1023,7 +1023,21 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 [[nodiscard]] _CCCL_API _Tp nexttoward(_Tp __x, long double __y) noexcept
 {
-  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::nexttowardf(::cuda::std::__nvfp16_to_float(__x), __y));
+  // Stepping in float and rounding back would return __x, so step with nextafter towards the infinity on the side of
+  // __y. The values of _Tp are exact in long double, so the comparisons are exact
+  const long double __x_ld = ::cuda::std::__nvfp16_to_float(__x);
+  if (__y != __y)
+  {
+    // returns a quiet NaN
+    return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::__nvfp16_to_float(__x) + static_cast<float>(__y));
+  }
+  if (__x_ld == __y)
+  {
+    // returning y gives nexttoward(0, -0.0L) the sign of y
+    return ::cuda::std::__nvfp16_from_float<_Tp>(static_cast<float>(__y));
+  }
+  constexpr float __inf = ::cuda::std::numeric_limits<float>::infinity();
+  return ::cuda::std::nextafter(__x, ::cuda::std::__nvfp16_from_float<_Tp>(__x_ld < __y ? __inf : -__inf));
 }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 

@@ -381,11 +381,25 @@ TEST_FUNC void test_nexttoward(T val)
   static_assert(cuda::std::is_same_v<decltype(cuda::std::nexttoward(T{}, 0.0L)), ret>);
 
   assert(eq(cuda::std::nexttoward(cuda::std::nexttoward(val, 10.0L), -10.0L), val));
+  if constexpr (!cuda::std::is_integral_v<T> && !cuda::std::is_same_v<T, long double>)
+  {
+    // val is only known at run time, which keeps the calls from being evaluated by the compiler
+    const T one = val / val;
+    const T eps = one * cuda::std::numeric_limits<T>::epsilon();
+    assert(eq(cuda::std::nexttoward(one, 2.0L), one + eps));
+    assert(eq(cuda::std::nexttoward(one, 0.0L), one - eps / T(2)));
+    assert(eq(cuda::std::nexttoward(-one, -2.0L), -one - eps));
+    assert(eq(cuda::std::nexttoward(one, 1.0L), one));
+    assert(
+      eq(cuda::std::nexttoward(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<long double>::infinity()),
+         cuda::std::numeric_limits<T>::infinity()));
+    assert(cuda::std::isnan(cuda::std::nexttoward(one, cuda::std::numeric_limits<long double>::quiet_NaN())));
+  }
   if constexpr (cuda::std::is_same_v<T, float>)
   {
     assert(eq(cuda::std::nexttowardf(cuda::std::nexttowardf(val, 10.0L), -10.0L), val));
   }
-  else if constexpr (cuda::std::is_same_v<T, float>)
+  else if constexpr (cuda::std::is_same_v<T, long double>)
   {
     assert(eq(cuda::std::nexttowardl(cuda::std::nexttowardl(val, 10.0L), -10.0L), val));
   }
