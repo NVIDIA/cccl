@@ -17,7 +17,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -92,6 +92,7 @@ public:
   {}
 
   //! Moves the payload out of `other` with the mutex of `other` locked. The mutex itself stays where it is.
+  // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved) -- release() moves the payload out
   _CCCL_HOST_API monitor(::std::conditional_t<::std::is_move_constructible_v<T>, monitor, __disabled>&& other)
       : payload(other.release())
   {}
@@ -181,13 +182,13 @@ struct __ut_monitor_mutex
   inline static int held  = 0;
   inline static int locks = 0;
 
-  void lock()
+  _CCCL_HOST_API void lock()
   {
     ++held;
     ++locks;
   }
 
-  void unlock()
+  _CCCL_HOST_API void unlock()
   {
     --held;
   }
@@ -199,19 +200,19 @@ struct __ut_monitor_shared_mutex
   inline static int exclusive = 0;
   inline static int shared    = 0;
 
-  void lock()
+  _CCCL_HOST_API void lock()
   {
     ++exclusive;
   }
 
-  void unlock() {}
+  _CCCL_HOST_API void unlock() {}
 
-  void lock_shared()
+  _CCCL_HOST_API void lock_shared()
   {
     ++shared;
   }
 
-  void unlock_shared() {}
+  _CCCL_HOST_API void unlock_shared() {}
 };
 
 UNITTEST("monitor picks the lock from the parameter of the function")
@@ -363,6 +364,7 @@ UNITTEST("monitor moves the payload with the source locked, and no mutex")
   // ::std::mutex cannot move: only the payload does
   monitor<move_only> a(::std::make_unique<int>(42));
   monitor<move_only> b(::std::move(a));
+  // NOLINTNEXTLINE(bugprone-use-after-move) -- a moved-from monitor stays usable, and this checks it
   EXPECT((a->*value) == -1);
   EXPECT((b->*value) == 42);
 
@@ -376,6 +378,7 @@ UNITTEST("monitor moves the payload with the source locked, and no mutex")
   e = ::std::move(d);
   EXPECT(__ut_monitor_mutex::locks == 3); // the source, then the destination
   EXPECT(__ut_monitor_mutex::held == 0);
+  // NOLINTNEXTLINE(bugprone-use-after-move) -- same
   EXPECT((d->*value) == -1);
   EXPECT((e->*value) == 1);
 };
