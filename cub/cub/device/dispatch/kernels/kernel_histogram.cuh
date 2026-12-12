@@ -31,6 +31,7 @@
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_pointer.h>
@@ -42,6 +43,11 @@
 #include <nv/target>
 
 CUB_NAMESPACE_BEGIN
+
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its declaration
+#endif // ARM64 Clang
+
 namespace detail::histogram
 {
 template <typename LevelT, typename OffsetT, typename SampleT>
@@ -76,9 +82,9 @@ struct Transforms
       // Wrap the native input pointer with CacheModifiedInputIterator
       // or Directly use the supplied input iterator type
       using WrappedLevelIteratorT =
-        ::cuda::std::_If<::cuda::std::is_pointer_v<LevelIteratorT>,
-                         CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
-                         LevelIteratorT>;
+        ::cuda::std::conditional_t<::cuda::std::is_pointer_v<LevelIteratorT>,
+                                   CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
+                                   LevelIteratorT>;
 
       const WrappedLevelIteratorT wrapped_levels(d_levels);
 
@@ -111,11 +117,11 @@ struct Transforms
     // rule: 2^l * 2^r = 2^(l + r) to determine a sufficiently large type to hold the
     // multiplication result.
     // If CommonT used to be a 128-bit wide integral type already, we use CommonT's arithmetic
-    using IntArithmeticT = ::cuda::std::_If< //
+    using IntArithmeticT = ::cuda::std::conditional_t< //
       sizeof(SampleT) + sizeof(CommonT) <= sizeof(uint32_t), //
       uint32_t, //
 #if _CCCL_HAS_INT128()
-      ::cuda::std::_If< //
+      ::cuda::std::conditional_t< //
         (::cuda::std::is_same_v<CommonT, __int128_t> || //
          ::cuda::std::is_same_v<CommonT, __uint128_t>), //
         CommonT, //
@@ -130,9 +136,9 @@ struct Transforms
     template <typename T>
     using is_integral_excl_int128 =
 #if _CCCL_HAS_INT128()
-      ::cuda::std::_If<::cuda::std::is_same_v<T, __int128_t> || ::cuda::std::is_same_v<T, __uint128_t>,
-                       ::cuda::std::false_type,
-                       ::cuda::std::is_integral<T>>;
+      ::cuda::std::conditional_t<::cuda::std::is_same_v<T, __int128_t> || ::cuda::std::is_same_v<T, __uint128_t>,
+                                 ::cuda::std::false_type,
+                                 ::cuda::std::is_integral<T>>;
 #else // ^^^ _CCCL_HAS_INT128() ^^^ / vvv !_CCCL_HAS_INT128() vvv
       ::cuda::std::is_integral<T>;
 #endif // !_CCCL_HAS_INT128()

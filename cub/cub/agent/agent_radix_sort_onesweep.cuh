@@ -216,10 +216,10 @@ struct AgentRadixSortOnesweep
                 "RadixSortPolicy: the number of threads owning digits, 2^onesweep.radix_bits / "
                 "ceil(2^onesweep.radix_bits / onesweep.threads_per_block), must be a multiple of 32");
 
-  using BlockRadixRankT = ::cuda::std::_If<
+  using BlockRadixRankT = ::cuda::std::conditional_t<
     RANK_ALGORITHM == RADIX_RANK_MATCH_EARLY_COUNTS_ATOMIC_OR,
     BlockRadixRankMatchEarlyCounts<BLOCK_THREADS, RADIX_BITS, false, SCAN_ALGORITHM, WARP_MATCH_ATOMIC_OR, RANK_NUM_PARTS>,
-    ::cuda::std::_If<
+    ::cuda::std::conditional_t<
       RANK_ALGORITHM == RADIX_RANK_MATCH,
       BlockRadixRankMatch<BLOCK_THREADS, RADIX_BITS, false, SCAN_ALGORITHM>,
       BlockRadixRankMatchEarlyCounts<BLOCK_THREADS, RADIX_BITS, false, SCAN_ALGORITHM, WARP_MATCH_ANY, RANK_NUM_PARTS>>>;
