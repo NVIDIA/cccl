@@ -272,6 +272,13 @@ void test_scan_mixed_types()
   REQUIRE(float_output[1] == 6.5f); // out: 6.0f  in: 2 accum: 8.5f
   REQUIRE(float_output[2] == 8.5f); // out: 8.0f  in: 3 accum: 11.5f
   REQUIRE(float_output[3] == 11.5f); // out: 11.f  in: 4 accum: 15.5f
+
+  // float + int init_value should use float accumulator (https://wg21.link/P2322)
+  thrust::inclusive_scan(float_input.begin(), float_input.end(), float_output.begin(), 0, ::cuda::std::plus<>{});
+  REQUIRE(float_output[0] == 1.5f); // in: 1.5 accum: 1.5f out: 1.5f
+  REQUIRE(float_output[1] == 4.0f); // in: 2.5 accum: 4.0f out: 4.0f
+  REQUIRE(float_output[2] == 7.5f); // in: 3.5 accum: 7.5f out: 7.5f
+  REQUIRE(float_output[3] == 12.0f); // in: 4.5 accum: 12.f out: 12.f
 }
 TEST_CASE("TestScanMixedTypesHost", "[scan]")
 {
@@ -974,6 +981,21 @@ TEST_CASE("TestScanEdgeCases", "[scan]")
     REQUIRE(d_output.end() == r);
 
     const thrust::device_vector<int> expected = {3, 6};
+    REQUIRE(d_output == expected);
+  }
+
+  // Test 8: inclusive_scan with large array and an init of a different type than the input
+  {
+    const int n = 10000;
+    thrust::device_vector<float> d_input(n, 0.5f);
+    thrust::device_vector<float> d_output(n);
+
+    auto r = thrust::inclusive_scan(d_input.begin(), d_input.end(), d_output.begin(), 0, ::cuda::std::plus<>{});
+    REQUIRE(d_output.end() == r);
+
+    thrust::host_vector<float> expected(n);
+    using thrust::placeholders::_1;
+    thrust::tabulate(expected.begin(), expected.end(), (_1 + 1) * 0.5f);
     REQUIRE(d_output == expected);
   }
 }
