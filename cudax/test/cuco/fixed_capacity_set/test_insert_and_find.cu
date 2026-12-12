@@ -31,26 +31,6 @@ using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
 using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
 using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>;
 
-// Input `i` finds the stored key `key_scale * i` when `i < num_stored`, and the sentinel otherwise.
-// It reports an insertion only when `num_existing <= i < num_stored`.
-template <class Key>
-struct matches_insert_and_find
-{
-  const Key* found{};
-  const int* inserted{};
-  int num_existing{};
-  int num_stored{};
-  Key sentinel{};
-  int key_scale = 1;
-
-  [[nodiscard]] _CCCL_DEVICE_API bool operator()(int i) const noexcept
-  {
-    const bool stored      = i < num_stored;
-    const Key expected_key = stored ? static_cast<Key>(key_scale * i) : sentinel;
-    return found[i] == expected_key && inserted[i] == static_cast<int>(i >= num_existing && stored);
-  }
-};
-
 C2H_TEST("fixed_capacity_set insert_and_find", "[container]", key_types, cg_sizes, bucket_sizes, probing_kinds)
 {
   using key_type                              = c2h::get<0, TestType>;
