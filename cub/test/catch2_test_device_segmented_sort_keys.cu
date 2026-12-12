@@ -262,15 +262,6 @@ try
   }
   else
   {
-    if constexpr (selected_algorithm == test_algorithm::lrb)
-    {
-      cuda::compute_capability cc{};
-      REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
-      if (!cub::detail::segmented_sort_lrb::can_use_lrb<cuda::std::uint8_t>(cc))
-      {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
-      }
-    }
     using key_t              = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
     using segment_offset_t   = std::int64_t;
     using offset_t           = c2h::get<0, TestType>;
@@ -341,15 +332,6 @@ try
   }
   else
   {
-    if constexpr (selected_algorithm == test_algorithm::lrb)
-    {
-      cuda::compute_capability cc{};
-      REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
-      if (!cub::detail::segmented_sort_lrb::can_use_lrb<cuda::std::uint8_t>(cc))
-      {
-        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
-      }
-    }
     using key_t                      = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
     using segment_offset_t           = std::int32_t;
     using offset_t                   = c2h::get<0, TestType>;

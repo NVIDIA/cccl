@@ -106,12 +106,18 @@ struct agent_group_merge
   static_assert(policy.min_items_per_thread >= 9 && policy.max_items_per_thread <= 15,
                 "GroupMerge groups support IPT 9..15");
 
-  // Dynamic shared memory for key exchange/merging, including one prefetch slot per group.
+  // Dynamic shared memory for key exchange/merging in the first bin_count bins, including one prefetch slot per group.
+  // A block group indexes its storage by the items per thread of the bin it sorts, so a prefix of the first thread row
+  // needs less than the whole kernel. The warp layout always reserves the largest items per thread.
   template <typename Key>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes() noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes(int bin_count = expansion::size) noexcept
   {
+    const int items_per_thread =
+      is_warp || bin_count >= expansion::ipt_choices
+        ? policy.max_items_per_thread
+        : policy.min_items_per_thread + bin_count - 1;
     return sizeof(Key)
-         * ((policy.threads_per_block * policy.max_items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
+         * ((policy.threads_per_block * items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
   }
 
   // Synchronize the scheduling group: one full warp or the whole block.
