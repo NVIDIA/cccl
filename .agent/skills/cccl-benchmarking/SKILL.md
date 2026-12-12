@@ -7,4 +7,5 @@ Read `docs/cub/benchmarking.rst` before building, running, or comparing benchmar
 `docs/cub/`, it applies to Thrust and libcu++ benchmarks too.
 
 Always run benchmark binaries with `-d 0 --stopping-criterion entropy --md <filename>.md --json <filename>.json`, and
-keep both the markdown and JSON files for later processing (e.g. with `nvbench_compare.py`).
+keep both the markdown and JSON files for later processing.
+Compare benchmark results with `nvbench_compare_robust.py`.
