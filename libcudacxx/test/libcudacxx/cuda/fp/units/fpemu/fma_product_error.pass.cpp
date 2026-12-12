@@ -75,6 +75,8 @@ int main(int, char**)
   // the same far from 1
   test_product_error(0x1.0000000000001p+500, 0x1.0000000000003p-480);
   test_product_error(0x1.00000002p-300, 0x1.00000006p-200);
+  // a subnormal product error: 2^-1042, whose bits are 0x0000000100000000
+  test_product_error(0x1.0000000000001p-469, 0x1.0000000000001p-469);
   // ordinary products
   test_product_error(0.1, 0.3);
   test_product_error(1.2345, 2.3456);

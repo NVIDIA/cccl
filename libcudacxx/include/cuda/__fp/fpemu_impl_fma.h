@@ -216,13 +216,12 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
       {
         // Exact cancellation (a*b + c == 0 with opposite effective signs)
         // must yield -0 under round-toward-negative. The rounding-independent
-        // core packs an exact zero to +0 (r.mantissa == 0); a misaligned
-        // remainder can also surface as a tiny artifact. Both map to -0 here.
-        // A genuine underflow keeps a nonzero core mantissa and stays +0.
+        // core packs an exact zero to +0 (r.mantissa == 0), which maps to -0
+        // here. A nonzero result, including a subnormal one such as 2^-1042,
+        // keeps its value.
         const bool __opposite_signs = ((__a.sign ^ __b.sign) != __c.sign);
         const bool __exact_zero     = (__r.mantissa == 0) && ((__result << 1) == 0);
-        const bool __tiny_artifact  = (__result == UINT64_C(0x0000000100000000));
-        if (__opposite_signs && (__exact_zero || __tiny_artifact))
+        if (__opposite_signs && __exact_zero)
         {
           __fpbits64_unpacked __zneg;
           __zneg.sign     = 1U << 31;
