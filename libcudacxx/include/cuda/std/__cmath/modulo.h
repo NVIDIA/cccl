@@ -220,8 +220,8 @@ _CCCL_REQUIRES(is_same_v<_Tp, __float128>)
 #  ifdef _CCCL_BUILTIN_FMODF128
   return _CCCL_BUILTIN_FMODF128(__x, __y);
 #  else // ^^^ _CCCL_BUILTIN_FMODF128 ^^^ / vvv !_CCCL_BUILTIN_FMODF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_fmod(__x, __y);)
-  return ::cuda::std::__fmod_fp128_impl(__x, __y);
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
+    (return ::__nv_fp128_fmod(__x, __y);), (return ::cuda::std::__fmod_fp128_impl(__x, __y);))
 #  endif // ^^^ !_CCCL_BUILTIN_FMODF128 ^^^
 }
 #endif // _CCCL_HAS_FLOAT128()
@@ -303,9 +303,9 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   const _Tp __integral_part = ::cuda::std::trunc(__x);
   *__y                      = __integral_part;
-  return __heq(__integral_part, __x)
+  return __heq(__integral_part, __x) // NOLINT(cccl-avoid-adl)
          ? ::cuda::std::copysign(::cuda::std::__nvfp16_from_float<_Tp>(0.0f), __x)
-         : __hsub(__x, __integral_part);
+         : __hsub(__x, __integral_part); // NOLINT(cccl-avoid-adl)
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 

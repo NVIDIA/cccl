@@ -18,7 +18,6 @@
 // };
 
 #include <cuda/std/__memory_>
-#include <cuda/std/__new_>
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>

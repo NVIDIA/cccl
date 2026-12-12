@@ -11,7 +11,10 @@
 #include <cuda/memory_resource>
 #include <cuda/stream>
 
+#include <utility>
+
 #include <testing.cuh>
+#include <utility.cuh>
 
 #include "../test_resource.cuh"
 

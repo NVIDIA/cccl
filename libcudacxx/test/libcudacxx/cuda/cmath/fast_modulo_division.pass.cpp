@@ -11,6 +11,7 @@
 // error: clocks are not supported in tile mode
 
 #include <cuda/cmath>
+#include <cuda/std/cassert>
 #include <cuda/std/chrono>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>

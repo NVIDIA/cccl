@@ -10,7 +10,6 @@
 #ifndef TEST_CMATH_COMPARISON_H
 #define TEST_CMATH_COMPARISON_H
 
-#include <cuda/numeric>
 #include <cuda/std/type_traits>
 
 #include "cuda_fp_types.h"
@@ -76,7 +75,7 @@ TEST_FUNC bool is_about(long double x, long double y)
 #if _CCCL_HAS_FLOAT128()
 TEST_FUNC bool is_about(__float128 x, __float128 y)
 {
-  return cuda::isclose(x, y, 1.e-30f);
+  return (cuda::std::fabs((x - y) / (x + y)) < __float128(1.e-30));
 }
 #endif // _CCCL_HAS_FLOAT128()
 

@@ -11,9 +11,15 @@
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include "test_macros.h"
 

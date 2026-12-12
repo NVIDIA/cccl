@@ -15,8 +15,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   cuda::std::ptrdiff_t i = reinterpret_cast<cuda::std::ptrdiff_t>(nullptr);

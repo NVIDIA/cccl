@@ -61,9 +61,9 @@ template <class _Iter>
 struct __move_iter_category_base<_Iter>
 {
   using iterator_category =
-    _If<derived_from<__iterator_traits_category_or_concept_t<_Iter>, random_access_iterator_tag>,
-        random_access_iterator_tag,
-        __iterator_traits_category_or_concept_t<_Iter>>;
+    conditional_t<derived_from<__iterator_traits_category_or_concept_t<_Iter>, random_access_iterator_tag>,
+                  random_access_iterator_tag,
+                  __iterator_traits_category_or_concept_t<_Iter>>;
 };
 
 template <class _Iter, class _Sent>
@@ -83,14 +83,14 @@ template <class _Iter>
 struct __move_iter_category_base<_Iter, enable_if_t<__has_iter_category<iterator_traits<_Iter>>>>
 {
   using iterator_category =
-    _If<derived_from<__iterator_traits_category_or_concept_t<_Iter>, random_access_iterator_tag>,
-        random_access_iterator_tag,
-        __iterator_traits_category_or_concept_t<_Iter>>;
+    conditional_t<derived_from<__iterator_traits_category_or_concept_t<_Iter>, random_access_iterator_tag>,
+                  random_access_iterator_tag,
+                  __iterator_traits_category_or_concept_t<_Iter>>;
 };
 
 template <class _Iter, class _Sent>
-_CCCL_CONCEPT __move_iter_comparable =
-  _CCCL_REQUIRES_EXPR((_Iter, _Sent))(_Satisfies(convertible_to, bool) declval<const _Iter&>() == declval<_Sent>());
+_CCCL_CONCEPT __move_iter_comparable = _CCCL_REQUIRES_EXPR((_Iter, _Sent))(
+  _Satisfies(convertible_to, bool)::cuda::std::declval<const _Iter&>() == ::cuda::std::declval<_Sent>());
 
 template <class _Iter>
 inline constexpr bool __noexcept_move_iter_iter_move =

@@ -186,7 +186,7 @@ extern __fn_ptr_t<__type_list<_Ret, _Args...>> __as_type_list_v<_Ret(_Args...)>;
 //! \li `R(As...)`, for any function type `R(As...)`. The resulting type is
 //!     `_Fn<R, As...>`.
 template <class _List>
-using __as_type_list _CCCL_NODEBUG = decltype(__detail::__as_type_list_v<_List>());
+using __as_type_list _CCCL_NODEBUG = decltype(::cuda::std::__detail::__as_type_list_v<_List>());
 
 #  endif // if _CCCL_CUDA_COMPILER(NVCC, >=, 12, 9)
 
@@ -225,7 +225,7 @@ _CCCL_API inline auto __type_callable_fn(void*) -> false_type;
 //! otherwise.
 template <class _Fn, class... _Ts>
 using __type_callable _CCCL_NODEBUG =
-  decltype(__detail::__type_callable_fn(static_cast<__type_list<_Fn, _Ts...>*>(nullptr)));
+  decltype(::cuda::std::__detail::__type_callable_fn(static_cast<__type_list<_Fn, _Ts...>*>(nullptr)));
 
 //! \brief A composition of two meta-callables that will attempt to call the
 //! first, and if that fails, call the second.
@@ -239,7 +239,8 @@ template <class _TryFn, class _CatchFn>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_try_catch
 {
   template <class... _Ts>
-  using __call _CCCL_NODEBUG = __type_call<_If<__type_callable<_TryFn, _Ts...>::value, _TryFn, _CatchFn>, _Ts...>;
+  using __call _CCCL_NODEBUG =
+    __type_call<conditional_t<__type_callable<_TryFn, _Ts...>::value, _TryFn, _CatchFn>, _Ts...>;
 };
 
 //! \brief A pair of types
@@ -402,22 +403,23 @@ namespace __detail
 template <size_t _Np>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn;
 
-#  define _M0(_N) , class _CCCL_PP_CAT(_, _N)
+#  define _M0(_N) , class _##_N
 // Nest through the __type_call alias. EDG-based front ends (nvcc, NVRTC, NVHPC) parse directly nested dependent
 // member template-ids like `typename _Fn::template __call<...>` in time exponential in the nesting depth.
 #  define _M1(_N) __type_call < _Fn,
-#  define _M2(_N) , _CCCL_PP_CAT(_, _N)
-#  define _M3(_N) _M2(_CCCL_PP_DEC(_N)) >
+#  define _M2(_N) , _##_N
+#  define _M3(_N) _M2(_N) >
 
-#  define _LIBCUDACXX_TYPE_FOLD_LEFT(_N)                                                                       \
-    template <>                                                                                                \
-    struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn<_N>                                               \
-    {                                                                                                          \
-      template <class _Fn, class _State _CCCL_PP_REPEAT(_N, _M0)>                                              \
-      using __call _CCCL_NODEBUG = _CCCL_PP_REPEAT(_N, _M1) _State _CCCL_PP_REPEAT(_N, _M3, _N, _CCCL_PP_DEC); \
+#  define _LIBCUDACXX_TYPE_FOLD_LEFT(_N)                                                                    \
+    template <>                                                                                             \
+    struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn<_N>                                            \
+    {                                                                                                       \
+      template <class _Fn, class _State _CCCL_PP_REPEAT(_N, _M0)>                                           \
+      using __call _CCCL_NODEBUG = _CCCL_PP_REPEAT(_N, _M1) _State _CCCL_PP_REPEAT_REVERSE_NESTED(_N, _M3); \
     };
 
-_CCCL_PP_REPEAT_REVERSE(_CCCL_PP_INC(_CCCL_META_UNROLL_LIMIT), _LIBCUDACXX_TYPE_FOLD_LEFT)
+_LIBCUDACXX_TYPE_FOLD_LEFT(_CCCL_META_UNROLL_LIMIT)
+_CCCL_PP_REPEAT_REVERSE(_CCCL_META_UNROLL_LIMIT, _LIBCUDACXX_TYPE_FOLD_LEFT)
 
 template <size_t _Np>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn
@@ -427,7 +429,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_fold_left_fn
     __type_call<__type_fold_left_fn<_CCCL_META_UNROLL_LIMIT>,
                 _Fn,
                 __type_call_indirect<__type_fold_left_fn<_Np - _CCCL_META_UNROLL_LIMIT>, _Fn, _State, _Rest...> //
-                  _CCCL_PP_REPEAT(_CCCL_META_UNROLL_LIMIT, _M2, 0, _CCCL_PP_INC)>;
+                  _CCCL_PP_REPEAT(_CCCL_META_UNROLL_LIMIT, _M2)>;
 };
 
 template <class _Init, class _Fn>
@@ -456,7 +458,7 @@ template <class _Ty>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __type_remove_fn
 {
   template <class _Uy>
-  using __call _CCCL_NODEBUG = _If<is_same_v<_Ty, _Uy>, __type_list<>, __type_list<_Uy>>;
+  using __call _CCCL_NODEBUG = conditional_t<is_same_v<_Ty, _Uy>, __type_list<>, __type_list<_Uy>>;
 };
 } // namespace __detail
 
@@ -518,8 +520,8 @@ _CCCL_API inline auto __type_iota_fn(integer_sequence<_Ty, _Is...>*)
 //! \brief Return a \c __type_list of \c _Size integral constants starting at
 //! \c _Start and incrementing by \c _Stride.
 template <class _Ty, _Ty _Start, _Ty _Size, _Ty _Stride = _Ty(1)>
-using __type_iota _CCCL_NODEBUG =
-  decltype(__detail::__type_iota_fn<_Ty, _Start, _Stride>(static_cast<make_integer_sequence<_Ty, _Size>*>(nullptr)));
+using __type_iota _CCCL_NODEBUG = decltype(::cuda::std::__detail::__type_iota_fn<_Ty, _Start, _Stride>(
+  static_cast<make_integer_sequence<_Ty, _Size>*>(nullptr)));
 
 #endif // _CCCL_DOXYGEN_INVOKED
 

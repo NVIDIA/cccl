@@ -337,7 +337,7 @@ TEST_FUNC void test(const float val)
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
-  test<long double>();
+  test<long double>(static_cast<long double>(val));
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if !_CCCL_TILE_COMPILATION()

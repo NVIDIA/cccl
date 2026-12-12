@@ -111,20 +111,18 @@
   ((_CCCL_HAS_SIMD_8BIT_PTX() || _CCCL_HAS_SIMD_8BIT_INTRINSICS()) && _CCCL_CUDA_COMPILATION() \
    && !_CCCL_TILE_COMPILATION())
 
-// 8-bit arithmetic and saturating addition are supported on SM107f in PTX ISA 9.4
+// 8-bit arithmetic and packed saturating arithmetic are natively supported on:
+//   - SM120f in PTX ISA 9.2
+//   - SM107f in PTX ISA 9.4
 #if __cccl_ptx_isa >= 940ULL
-#  define _CCCL_DISPATCH_SIMD_8BIT_TARGET(...) \
+#  define _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(...) \
     NV_DISPATCH_TARGET(NV_HAS_FEATURE_SM_107f, (__VA_ARGS__), NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
 #else
-#  define _CCCL_DISPATCH_SIMD_8BIT_TARGET(...) NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
+#  define _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(...) NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__VA_ARGS__))
 #endif
 
-// TODO(fbusato): CTK 13.5 produces non-optimal code for SIMD saturation intrinsics on SM107f and SM120f
-#define _CCCL_HAS_SIMD_SAT_INTRINSICS() 0
-#define _CCCL_HAS_SIMD_SAT_PTX()        (__cccl_ptx_isa >= 920ULL)
-#define _CCCL_HAS_SIMD_SAT()                                                                 \
-  ((_CCCL_HAS_SIMD_SAT_PTX() || _CCCL_HAS_SIMD_SAT_INTRINSICS()) && _CCCL_CUDA_COMPILATION() \
-   && !_CCCL_TILE_COMPILATION())
+#define _CCCL_HAS_SIMD_SAT_PTX() (__cccl_ptx_isa >= 920ULL)
+#define _CCCL_HAS_SIMD_SAT()     (_CCCL_HAS_SIMD_SAT_PTX() && _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION())
 
 // TODO(fbusato): CTK 13.4 produces non-optimal code for SIMD VABSDIFF intrinsics
 #define _CCCL_HAS_SIMD_VABSDIFF_INTRINSICS() 0
