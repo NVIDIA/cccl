@@ -31,6 +31,7 @@
 #include <cuda/__functional/address_stability.h>
 #include <cuda/__functional/always_true_false.h>
 #include <cuda/__functional/call_or.h>
+#include <cuda/__functional/return_constant.h>
 #include <cuda/__iterator/zip_function.h>
 #include <cuda/__iterator/zip_iterator.h>
 #include <cuda/__nvtx/nvtx.h>
@@ -57,18 +58,6 @@ THRUST_NAMESPACE_END
 CUB_NAMESPACE_BEGIN
 namespace detail
 {
-template <typename T>
-struct __return_constant
-{
-  T value;
-
-  template <typename... Args>
-  _CCCL_HOST_DEVICE_API auto operator()(Args&&...) const -> T
-  {
-    return value;
-  }
-};
-
 template <typename Inputs, typename TransformOp>
 inline constexpr bool __is_cuda_zip_transform = false;
 
@@ -89,7 +78,7 @@ CUB_NAMESPACE_END
 namespace cuda
 {
 template <typename T>
-struct proclaims_copyable_arguments<_CUB::detail::__return_constant<T>> : ::cuda::std::true_type
+struct proclaims_copyable_arguments<::cuda::__return_constant<T>> : ::cuda::std::true_type
 {};
 } // namespace cuda
 
@@ -549,7 +538,7 @@ struct DeviceTransform
       ::cuda::std::move(output),
       num_items,
       ::cuda::always_true{},
-      detail::__return_constant<Value>{::cuda::std::move(value)},
+      ::cuda::__return_constant<Value>{::cuda::std::move(value)},
       env);
   }
 
