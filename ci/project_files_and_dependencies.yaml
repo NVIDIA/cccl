@@ -53,7 +53,8 @@ projects:
     matrix_project: "libcudacxx"
     lite_dependencies: [c2h]
     full_dependencies: [libcudacxx_public]
-    include_regexes: ["libcudacxx/"]
+    # lib/fp is built from the libcu++ headers by a libcu++ test.
+    include_regexes: ["libcudacxx/", "lib/fp/"]
     exclude_project_files: [libcudacxx_public]
 
   cub_public:
