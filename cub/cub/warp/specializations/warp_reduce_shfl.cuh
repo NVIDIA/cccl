@@ -327,20 +327,18 @@ struct WarpReduceShfl
         }
       }
       // All logical lanes being valid does not fill the shuffle width for a non-power-of-two group.
-      constexpr bool full_shuffle = is_power_of_two && AllValidLanes && ::cuda::is_trivially_copyable_v<T>;
-      constexpr bool use_xor      = Broadcast && full_shuffle && ;
-      if constexpr (full_shuffle)
+      if constexpr (is_power_of_two && AllValidLanes && ::cuda::is_trivially_copyable_v<T>)
       {
-        FullShuffleReduce<use_xor>(reduce_value, reduction_op);
+        FullShuffleReduce<Broadcast>(reduce_value, reduction_op);
       }
       else
       {
         // Keep the last_lane clamp: invalid lanes may not exist in an incomplete physical warp.
         ShuffleReduce(reduce_value, reduction_op, last_lane);
-      }
-      if constexpr (Broadcast && !use_xor)
-      {
-        return _CUB::ShuffleIndex<shuffle_threads>(reduce_value, 0, member_mask);
+        if constexpr (Broadcast)
+        {
+          return _CUB::ShuffleIndex<shuffle_threads>(reduce_value, 0, member_mask);
+        }
       }
       return reduce_value;
     }
