@@ -394,6 +394,11 @@ TEST_FUNC void test_nexttoward(T val)
       eq(cuda::std::nexttoward(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<long double>::infinity()),
          cuda::std::numeric_limits<T>::infinity()));
     assert(cuda::std::isnan(cuda::std::nexttoward(one, cuda::std::numeric_limits<long double>::quiet_NaN())));
+    if constexpr (cuda::std::numeric_limits<T>::digits < cuda::std::numeric_limits<double>::digits)
+    {
+      // T can not represent this destination, so it must not be converted to T before the comparison
+      assert(eq(cuda::std::nexttoward(one, 1.0L + static_cast<long double>(static_cast<float>(eps)) / 4), one + eps));
+    }
   }
   if constexpr (cuda::std::is_same_v<T, float>)
   {
