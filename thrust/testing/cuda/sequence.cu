@@ -115,9 +115,9 @@ TEST_CASE("TestSequenceHalfIntegerIndex", "[sequence]")
   thrust::sequence(output.begin(), output.end(), one, __float2half_rn(0.5f));
   REQUIRE(__half2float(output.back()) == 32768.0f);
 
-  // The float FMA rounds 2049 + 2^-24 to 2049, which rounds to the even half value 2048.
+  // 2049 + 2^-24 is just above the midpoint between 2048 and 2050.
   thrust::sequence(output.begin(), output.begin() + 2050, __float2half_rn(0x1p-24f), one);
-  REQUIRE(__half2float(output[2049]) == 2048.0f);
+  REQUIRE(__half2float(output[2049]) == 2050.0f);
 
   // Rounding the product before adding -16384 would give 1008/1024 instead of 1009/1024.
   thrust::sequence(output.begin(), output.begin() + 16370, __float2half_rn(-16384.0f), __float2half_rn(0x1.004p0f));
@@ -125,5 +125,24 @@ TEST_CASE("TestSequenceHalfIntegerIndex", "[sequence]")
 
   thrust::sequence(output.begin(), output.begin() + 3, __float2half_rn(-65504.0f), __float2half_rn(65504.0f));
   REQUIRE(__half2float(output[2]) == 65504.0f);
+}
+
+TEST_CASE("TestSequenceHalfFiniteLimit", "[sequence]")
+{
+  // Rounding 65520 - 2^-24 to float first would turn a finite half result into infinity.
+  thrust::device_vector<__half> output(4096);
+  thrust::sequence(output.begin(), output.end(), __float2half_rn(-0x1p-24f), __float2half_rn(16.0f));
+  REQUIRE(__half2float(output.back()) == 65504.0f);
+}
+
+TEST_CASE("TestSequenceHalfLargeIndex", "[sequence]")
+{
+  // The initial value cancels the product at 2^24. Rounding the next index to float loses a whole step.
+  constexpr int index = 1 << 24;
+  thrust::device_vector<__half> output(index + 2);
+  thrust::sequence(output.begin(), output.end(), __float2half_rn(-16384.0f), __float2half_rn(0x1p-10f));
+  REQUIRE(__half2float(output[index - 1]) == -0x1p-10f);
+  REQUIRE(__half2float(output[index]) == 0.0f);
+  REQUIRE(__half2float(output[index + 1]) == 0x1p-10f);
 }
 #endif // _CCCL_HAS_NVFP16()

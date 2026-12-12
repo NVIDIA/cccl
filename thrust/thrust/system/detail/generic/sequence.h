@@ -19,7 +19,7 @@
 
 #if _CCCL_HAS_NVFP16()
 #  include <cuda/std/__cmath/fma.h>
-#  include <cuda/std/__floating_point/nvfp16.h>
+#  include <cuda/std/__floating_point/cast.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #endif // _CCCL_HAS_NVFP16()
 
@@ -48,11 +48,10 @@ struct compute_sequence_value
 #if _CCCL_HAS_NVFP16()
     else if constexpr (::cuda::std::is_same_v<T, __half>)
     {
-      // Converting the index to half would overflow at 65520, even for a zero step.
-      // Round the float FMA result to half; the float rounding can affect ties.
-      const float value = ::cuda::std::fma(
-        ::cuda::std::__nvfp16_to_float(step), static_cast<float>(i), ::cuda::std::__nvfp16_to_float(init));
-      return ::cuda::std::__nvfp16_from_float<T>(value);
+      // A float can lose an index above 2^24 or round a result to the midpoint between two half values.
+      const double value = ::cuda::std::fma(
+        ::cuda::std::__fp_cast<double>(step), static_cast<double>(i), ::cuda::std::__fp_cast<double>(init));
+      return ::cuda::std::__fp_cast<T>(value);
     }
 #endif // _CCCL_HAS_NVFP16()
     else
