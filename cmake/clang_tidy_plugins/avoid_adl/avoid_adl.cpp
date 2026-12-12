@@ -135,12 +135,12 @@ AST_MATCHER_P(NamespaceDecl, ignoringInlineNamespaces, DeclarationMatcher, Inner
 //
 //    Critical: don't desugar here!
 //
-//    E.g. if we have a namespace-scope alias called traits inside cuda::std, we want
-//    ::cuda::std::traits::construct(...), even if the underlying type lives in
+//    E.g. if we call a function pointer through a namespace-scope alias called traits
+//    inside cuda::std, we want ::cuda::std::traits::callback(...), even if the type lives in
 //    other_ns. There is no ::other_ns::traits alias. We must not search template
 //    arguments, because they don't determine the namespace:
 //
-// other_ns::Box<typename T::nested_type>::call(); // Still needs ::other_ns::Box<...>::call().
+// other_ns::Box<typename T::nested_type>::callback(); // The prefix belongs to other_ns.
 [[nodiscard]] std::pair<NestedNameSpecifier, const Type*> find_written_qualifiers(NestedNameSpecifier qualifier)
 {
   auto root        = qualifier;
@@ -197,6 +197,26 @@ AST_MATCHER_P(NamespaceDecl, ignoringInlineNamespaces, DeclarationMatcher, Inner
   return ctx->isRecord() || ctx->isFunctionOrMethod() || caller.Equals(get_non_inline_namespace_context(*ctx));
 }
 
+// A type-qualified call can invoke a static member function even when its target is dependent.
+// Only check the type's qualification if lookup finds a callable data member.
+[[nodiscard]] bool refers_to_data_member(const Expr& callee, ASTContext& ctx)
+{
+  const auto is_data_member = [](const NamedDecl* decl) {
+    return isa<VarDecl, VarTemplateDecl, FieldDecl>(decl->getUnderlyingDecl());
+  };
+
+  if (const auto* ref = dyn_cast<DeclRefExpr>(&callee))
+  {
+    return is_data_member(ref->getDecl());
+  }
+  if (const auto* lookup = dyn_cast<UnresolvedLookupExpr>(&callee))
+  {
+    return llvm::any_of(lookup->decls(), is_data_member);
+  }
+  const auto* ref = cast<DependentScopeDeclRefExpr>(&callee);
+  return llvm::any_of(HeuristicResolver{ctx}.resolveDeclRefExpr(ref), is_data_member);
+}
+
 // Find the declaration for an unqualified call's fixit prefix, or nullptr if unknown.
 //
 // call: Call expression whose declaration we need.
@@ -246,7 +266,7 @@ AST_MATCHER_P(NamespaceDecl, ignoringInlineNamespaces, DeclarationMatcher, Inner
 //   }
 // }
 //
-// The fixit produces (::cub::traits::call)().
+// If call is a function pointer, the fixit produces (::cub::traits::call)().
 [[nodiscard]] std::optional<FixItHint> try_make_fixit(const Expr& callee, const SourceManager& SM, const NamedDecl* decl)
 {
   // E.g. ADL might only find unknown_function(value) when we instantiate the template.
@@ -490,8 +510,8 @@ public:
           //   namespace detail {
           //             ^----^ <-- correct caller namespace.
           //
-          //     struct traits { static void call(); };
-          //     void example() { traits::call(); }
+          //     struct traits { static void (*callback)(); };
+          //     void example() { traits::callback(); }
           //
           //   }
           // }
@@ -522,34 +542,11 @@ public:
       return;
     }
 
-    // We need to qualify ordinary function calls. But for calls through a type, we also need
-    // to check which namespace the type belongs to. For example, the allocator_traits
-    // interface:
-    //
-    // // a type ("allocator_traits", not "T") dependent function call
-    // allocator_traits<T>::construct(...);
-    //
-    // In this case we should only require qualification if the type comes from outside our
-    // immediate namespace. E.g. if we are:
-    //
-    // namespace cuda::std::ranges {
-    //
-    // // Outside of our immediate namespace, because it is "above". This should be
-    // // "::cuda::std::allocator_traits<T>::allocate(...)".
-    // std::allocator_traits<T>::allocate(...);
-    //
-    // namespace nested {
-    // struct foo { static void g(); };
-    //        ^-^ <-- declaration.
-    // }
-    //
-    // // Outside of our immediate namespace, because it is "below". This should be
-    // // "::cuda::std::ranges::nested::foo::g()".
-    // nested::foo::g();
-    // ^----^ <-- root.
-    // ^---------^ <-- type.
-    //
-    // }
+    if (qualifier->getKind() != NestedNameSpecifier::Kind::Namespace && !refers_to_data_member(callee, ctx))
+    {
+      return;
+    }
+
     const auto [root, type]       = find_written_qualifiers(*qualifier);
     const auto* const declaration = type ? find_type_declaration(*type, ctx) : nullptr;
 
