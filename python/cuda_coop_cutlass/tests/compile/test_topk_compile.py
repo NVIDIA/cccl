@@ -34,6 +34,8 @@ def _compile(
     block=64,
     bad=None,
     static_k=None,
+    warp_width=None,
+    register=False,
 ):
     """Compile one selection form while varying one input constraint.
 
@@ -57,7 +59,12 @@ def _compile(
         keys[0], keys[1] = dtype(7), dtype(3)
         for item in cutlass.range_constexpr(values.items_per_thread):
             values[item] = cutlass.Float64(item)
-        group = coop.this_warp() if bad == "group" else coop.this_block()
+        if cutlass.const_expr(warp_width is not None):
+            group = coop.this_warp()
+            if cutlass.const_expr(warp_width < 32):
+                group = group.group_by(warp_width)
+        else:
+            group = coop.this_thread() if bad == "group" else coop.this_block()
         k = count if static_k is None else static_k
         valid = count if partial else None
         if cutlass.const_expr(bad == "uint64"):
@@ -70,7 +77,7 @@ def _compile(
             valid = cutlass.Uint64(count)
         if cutlass.const_expr(bad == "scalar"):
             keys = cutlass.Int32(3)
-        if cutlass.const_expr(bad == "register"):
+        if cutlass.const_expr(register):
             keys = cute.make_rmem_tensor(2, dtype)
             keys.fill(dtype(3))
         if cutlass.const_expr(pairs):
@@ -103,6 +110,29 @@ def test_entrypoints(mode, pairs, partial):
     assert _compile(mode=mode, pairs=pairs, partial=partial) is not None
 
 
+@pytest.mark.parametrize(
+    "width,mode,pairs,dtype,partial,register",
+    (
+        (32, "min", False, cutlass.Int8, False, False),
+        (16, "max", True, cutlass.Float32, False, True),
+        (32, "min", True, cutlass.Int64, True, False),
+        (16, "max", False, cutlass.Uint16, True, False),
+    ),
+)
+def test_warp_entrypoints(width, mode, pairs, dtype, partial, register):
+    assert (
+        _compile(
+            warp_width=width,
+            mode=mode,
+            pairs=pairs,
+            dtype=dtype,
+            partial=partial,
+            register=register,
+        )
+        is not None
+    )
+
+
 @pytest.mark.parametrize("dtype", tuple(ALL_PROVIDER_TYPES))
 def test_key_types(dtype):
     assert _compile(dtype=dtype, pairs=True, partial=True) is not None
@@ -116,7 +146,7 @@ def test_static_counts(k):
 @pytest.mark.parametrize(
     "bad,pairs,message",
     (
-        ("group", False, "this_block"),
+        ("group", False, "group"),
         ("uint64", False, "integer"),
         ("float", False, "integer"),
         ("bool", False, "integer"),
@@ -145,4 +175,4 @@ def test_multidimensional_block_rejected():
 
 
 def test_register_conversion():
-    assert _compile(bad="register") is not None
+    assert _compile(register=True) is not None

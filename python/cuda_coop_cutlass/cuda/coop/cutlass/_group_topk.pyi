@@ -6,8 +6,8 @@
 
 Every overload returns ThreadData, including for CuTe register inputs.
 Register overloads return ``ThreadData[Any]`` because their element type is
-known only during kernel tracing. Only the selected blocked prefix of each
-result is defined at runtime.
+known only during kernel tracing. Block results use a blocked prefix. Warp
+results use a striped prefix.
 """
 
 from typing import Any, TypeAlias, overload
@@ -22,6 +22,8 @@ from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     NumericScalar,
+    TraceInteger,
+    WarpGroup,
     _RegisterPayload,
 )
 
@@ -52,6 +54,7 @@ def topk_min_keys(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]: ...
@@ -62,8 +65,31 @@ def topk_min_keys(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
+) -> ThreadData[_KeyT]: ...
+@overload
+def topk_min_keys(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> ThreadData[Any]: ...
+@overload
+def topk_min_keys(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
 def topk_min_pairs(
@@ -73,6 +99,7 @@ def topk_min_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
@@ -84,6 +111,7 @@ def topk_min_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
@@ -95,6 +123,7 @@ def topk_min_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
@@ -106,8 +135,57 @@ def topk_min_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+@overload
+def topk_min_pairs(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+@overload
+def topk_min_pairs(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
+@overload
+def topk_min_pairs(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+@overload
+def topk_min_pairs(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
 ) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
 @overload
 def topk_max_keys(
@@ -116,6 +194,7 @@ def topk_max_keys(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]: ...
@@ -126,8 +205,31 @@ def topk_max_keys(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
+) -> ThreadData[_KeyT]: ...
+@overload
+def topk_max_keys(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> ThreadData[Any]: ...
+@overload
+def topk_max_keys(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
 def topk_max_pairs(
@@ -137,6 +239,7 @@ def topk_max_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
@@ -148,6 +251,7 @@ def topk_max_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
@@ -159,6 +263,7 @@ def topk_max_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
@@ -170,6 +275,55 @@ def topk_max_pairs(
     /,
     *,
     k: _Count,
+    max_k: None = None,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+@overload
+def topk_max_pairs(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+@overload
+def topk_max_pairs(
+    group: WarpGroup,
+    keys: _RegisterPayload,
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
+@overload
+def topk_max_pairs(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+@overload
+def topk_max_pairs(
+    group: WarpGroup,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    max_k: TraceInteger | None = None,
+    valid_items: _Count | None = None,
+    temp_storage: None = None,
 ) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...

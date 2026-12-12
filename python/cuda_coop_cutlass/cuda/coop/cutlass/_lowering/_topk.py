@@ -4,6 +4,7 @@
 
 """Lower TopK plans to calls into a generated C++ wrapper.
 
+WarpBitonicTopK selects a sorted, striped prefix in registers.
 CUB has no public BlockTopK class. A shared ``cub::BlockTopKCoop`` shim wraps
 ``cub::detail::block_topk``. It has one method for each min/max, keys/pairs,
 and full/partial-tile form, and it checks counts before CUB narrows them to
@@ -41,7 +42,11 @@ from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 
 _SCOPE = "cuda.coop.cutlass"
-_HEADER = "cub/block/block_topk.cuh"
+_HEADERS = (
+    "cub/block/block_topk.cuh",
+    "cub/warp/warp_bitonic_topk.cuh",
+    "cuda/std/functional",
+)
 _resolve_type = _types.make_provider_type_resolver(
     scope=_SCOPE, root_scope=_SCOPE, namespace="thread_group"
 )
@@ -87,11 +92,12 @@ def _make_topk_plan(
     selection,
     k,
     valid_items,
+    max_k=None,
     temp_storage=None,
 ):
-    """Plan selection and attach the block scratch policy.
+    """Plan selection and attach scratch controls to block calls.
 
-    Shared planning checks the one-dimensional block, tile size, and static
+    Shared planning checks group geometry, tile size, and static
     count bounds. Each count stays static or runtime: static values are
     embedded in the wrapper, runtime values become 64-bit parameters, and an
     omitted ``valid_items`` selects the full-tile method. Scratch must match
@@ -105,6 +111,7 @@ def _make_topk_plan(
         value_dtype=value_type,
         items_per_thread=items,
         selection=selection,
+        max_k=max_k,
         k=_count_binding(k, "k"),
         valid_items=_count_binding(valid_items, "valid_items", optional=True),
     )
@@ -115,6 +122,10 @@ def _make_topk_plan(
         ),
         launch,
     ).require_supported()
+    if plan.target is GroupLoweringTarget.CUB_WARP:
+        if temp_storage is not None:
+            raise ValueError("TopK temp_storage applies only to block groups")
+        return plan
     return replace(
         plan,
         temp_storage=replace(
@@ -157,17 +168,18 @@ class _CubTopKRequest:
         """Check the selected C++ method, payload types, and scratch policy.
 
         Match min/max, keys/pairs, and full/partial variants to the plan.
-        Require one-dimensional template dimensions and matching result
-        dtypes/extents. Check the exact scratch layout and its reuse barrier.
+        Check block dimensions or logical warp width, result types and
+        extents, and the storage contract for the chosen primitive.
         """
 
         self.plan.require_supported()
         if (
-            self.plan.target is not GroupLoweringTarget.CUB_BLOCK
+            self.plan.target
+            not in (GroupLoweringTarget.CUB_BLOCK, GroupLoweringTarget.CUB_WARP)
             or not isinstance(self.plan.call.operation, GroupTopKSemantics)
             or not isinstance(self.plan.implementation, Algorithm)
         ):
-            raise ValueError("TopK requires a shared CUB block plan")
+            raise ValueError("TopK requires a CUB block or warp plan")
         p, specialization = self.operation, self.implementation
         if p.key_dtype not in _types.ALL_PROVIDER_TYPES or (
             p.value_dtype is not None
@@ -178,9 +190,14 @@ class _CubTopKRequest:
         tile = (
             "full" if p.valid_items.kind is BindingKind.OMITTED else "partial"
         )
-        if (
-            specialization.struct_name != "BlockTopKCoop"
-            or specialization.method_name != f"{p.selection}_{payload}_{tile}"
+        expected_class, expected_method = (
+            ("BlockTopKCoop", f"{p.selection}_{payload}_{tile}")
+            if self.is_block
+            else ("detail::WarpBitonicTopK", "TopK")
+        )
+        if (specialization.struct_name, specialization.method_name) != (
+            expected_class,
+            expected_method,
         ):
             raise ValueError("TopK implementation does not match its plan")
         args = specialization.template_arguments
@@ -195,15 +212,6 @@ class _CubTopKRequest:
             )
         ):
             raise ValueError("TopK template payload does not match its plan")
-        dimensions = self.plan.participation.exact_block_dim
-        if (
-            dimensions is None
-            or dimensions[1:] != (1, 1)
-            or args.get("BLOCK_DIM_X") != dimensions[0]
-        ):
-            raise ValueError(
-                "TopK requires matching one-dimensional block dimensions"
-            )
         expected = (
             (p.key_dtype,)
             if p.value_dtype is None
@@ -220,6 +228,27 @@ class _CubTopKRequest:
         ):
             raise ValueError("TopK result extent does not match its plan")
         storage, sync = self.plan.temp_storage, self.plan.synchronization
+        if not self.is_block:
+            if (
+                args.get("LOGICAL_WARP_THREADS")
+                != self.plan.topology.logical_width
+            ):
+                raise ValueError("TopK warp width does not match its plan")
+            if (
+                storage.ownership is not StorageOwnership.NONE
+                or sync.storage_reuse_barrier is not SynchronizationScope.NONE
+            ):
+                raise ValueError("warp TopK requires no shared scratch")
+            return
+        dimensions = self.plan.participation.exact_block_dim
+        if (
+            dimensions is None
+            or dimensions[1:] != (1, 1)
+            or args.get("BLOCK_DIM_X") != dimensions[0]
+        ):
+            raise ValueError(
+                "TopK requires matching one-dimensional block dimensions"
+            )
         if (
             storage is None
             or not storage.exact_layout_required
@@ -245,6 +274,10 @@ class _CubTopKRequest:
         return self.plan.implementation
 
     @property
+    def is_block(self):
+        return self.plan.target is GroupLoweringTarget.CUB_BLOCK
+
+    @property
     def cpp_type(self):
         """Spell the C++ type used by calls and layout probes."""
 
@@ -259,7 +292,7 @@ class _CubTopKRequest:
                 values.append(str(value))
             else:
                 raise TypeError(f"Unsupported TopK template argument {name}")
-        return f"::cub::BlockTopKCoop<{', '.join(values)}>"
+        return f"::cub::{self.implementation.struct_name}<{', '.join(values)}>"
 
     @property
     def scratch_requirement_key(self):
@@ -286,6 +319,35 @@ class _CubTopKRequest:
         return hash(self.plan.artifact_key)
 
 
+def _warp_call(request, payload_args, k, valid):
+    """Check wide counts before converting them to CUB's positive int counts."""
+
+    maximum = request.implementation.template_arguments["MAX_K"]
+    tile_size = (
+        request.plan.topology.logical_width * request.operation.items_per_thread
+    )
+    comparator = next(
+        p.cpp
+        for p in request.implementation.parameters[0]
+        if p.name == "compare_op"
+    )
+    args = [*payload_args, f"{comparator}{{}}", "static_cast<int>(selected)"]
+    if request.operation.valid_items.kind is not BindingKind.OMITTED:
+        args.append(f"static_cast<int>({valid})")
+    return [
+        f"  if ({k} < 0 || {k} > {maximum}ll || "
+        f"{valid} < 0 || {valid} > {tile_size}ll) {{",
+        '    asm volatile("trap;");',
+        "  }",
+        f"  const long long selected = {k} < {valid} ? {k} : {valid};",
+        "  if (selected != 0) {",
+        # CUB requires the constructor argument but does not use shared memory.
+        "    typename implementation_type::TempStorage storage;",
+        f"    implementation_type(storage).TopK({', '.join(args)});",
+        "  }",
+    ]
+
+
 def _render_topk(request):
     """Render copied inputs, wide count arguments, and output pointers.
 
@@ -293,9 +355,8 @@ def _render_topk(request):
     values. An omitted valid count becomes the tile size. The shared C++ class
     checks bounds before narrowing and skips selection for zero counts.
 
-    After checking scratch size and alignment, call the selected
-    ``BlockTopKCoop`` method and apply the configured reuse barrier. Copy the
-    local arrays to separate outputs; only the selected prefix is defined.
+    Block calls check shared scratch and apply its reuse barrier. Warp calls
+    use the CUB register network. Copy each result to its output payload.
     """
 
     request.__post_init__()
@@ -316,64 +377,78 @@ def _render_topk(request):
             f"  result_{name}[{i}] = {name}[{i}];"
             for i in range(p.items_per_thread)
         )
-    args = [name for name, _ in payloads]
+    payload_args = [name for name, _ in payloads]
+    counts = []
     for name, binding in (("k", p.k), ("valid_items", p.valid_items)):
         if binding.kind is BindingKind.RUNTIME:
             params.append(f"long long {name}")
-            args.append(name)
+            counts.append(name)
         else:
             value = (
-                p.items_per_thread
-                * request.plan.participation.exact_block_dim[0]
+                p.items_per_thread * request.plan.topology.logical_width
                 if binding.kind is BindingKind.OMITTED
                 else binding.value
             )
-            args.append(f"{value}ll")
-    params.extend(
-        (
-            "unsigned int storage_address",
-            "int storage_bytes",
-            "int storage_auto_sync",
+            counts.append(f"{value}ll")
+    if request.is_block:
+        params.extend(
+            (
+                "unsigned int storage_address",
+                "int storage_bytes",
+                "int storage_auto_sync",
+            )
         )
-    )
     params.extend(
         f"{_types.TYPE_SPECIFICATIONS[dtype].cpp_type}* result_{name}"
         for name, dtype in payloads
     )
+    if request.is_block:
+        args = ", ".join((*payload_args, *counts))
+        call_lines = [
+            "  using storage_type = typename implementation_type::TempStorage;",
+            (
+                "  if (storage_bytes <= 0 || (unsigned long long)storage_bytes "
+                "< sizeof(storage_type) ||"
+            ),
+            "      (storage_address & (alignof(storage_type) - 1u)) != 0u) {",
+            '    asm volatile("trap;");',
+            "  }",
+            "  auto* const generic_address =",
+            "      __cvta_shared_to_generic(storage_address);",
+            "  auto& storage = "
+            "*reinterpret_cast<storage_type*>(generic_address);",
+            (
+                "  implementation_type(storage)."
+                f"{request.implementation.method_name}({args});"
+            ),
+            "  if (storage_auto_sync != 0) { __syncthreads(); }",
+        ]
+    else:
+        call_lines = _warp_call(request, payload_args, *counts)
     return [
         f"void {request.symbol_name}({', '.join(params)}) {{",
         f"  using implementation_type = {request.cpp_type};",
-        "  using storage_type = typename implementation_type::TempStorage;",
-        (
-            "  if (storage_bytes <= 0 || (unsigned long long)storage_bytes "
-            "< sizeof(storage_type) ||"
-        ),
-        "      (storage_address & (alignof(storage_type) - 1u)) != 0u) {",
-        '    asm volatile("trap;");',
-        "  }",
-        "  auto* const generic_address =",
-        "      __cvta_shared_to_generic(storage_address);",
-        "  auto& storage = *reinterpret_cast<storage_type*>(generic_address);",
         *inputs,
-        (
-            "  implementation_type(storage)."
-            f"{request.implementation.method_name}({', '.join(args)});"
-        ),
-        "  if (storage_auto_sync != 0) { __syncthreads(); }",
+        *call_lines,
         *outputs,
         "}",
     ]
 
 
+def _scratch_probe(request):
+    if request.is_block:
+        return _rendering.make_scratch_layout_probe(
+            request.scratch_requirement_key,
+            f"typename {request.cpp_type}::TempStorage",
+        )
+    return None
+
+
 _rendering.register_bundle_renderer(
     "cub_group_topk",
     render=_render_topk,
-    include_lines=(f"#include <{_HEADER}>",),
-    cccl_headers=((f"#include <{_HEADER}>", _HEADER),),
-    scratch_layout_probe=lambda request: _rendering.make_scratch_layout_probe(
-        request.scratch_requirement_key,
-        f"typename {request.cpp_type}::TempStorage",
-    ),
+    cccl_headers=tuple((f"#include <{header}>", header) for header in _HEADERS),
+    scratch_layout_probe=_scratch_probe,
 )
 
 
@@ -389,7 +464,16 @@ def _typed_item(value, dtype):
 
 
 def provider_topk(
-    *, group, launch, keys, values, selection, k, valid_items, temp_storage
+    *,
+    group,
+    launch,
+    keys,
+    values,
+    selection,
+    k,
+    valid_items,
+    temp_storage,
+    max_k=None,
 ):
     """Emit selection with independently typed key and value outputs.
 
@@ -409,7 +493,7 @@ def provider_topk(
     Parameters
     ----------
     group : ThreadGroup
-        Complete one-dimensional block participating in selection.
+        Complete block or physical or logical warp participating in selection.
     launch : LaunchFacts
         Exact compiler-provided dimensions for shared planning.
     keys : ThreadData
@@ -419,10 +503,11 @@ def provider_topk(
     selection : str
         Normalized min or max selector.
     k : integer
-        Requested selected-item count across the whole block, static or
-        runtime.
+        Static or runtime selected-item count across the group.
+    max_k : integer or None
+        Compile-time limit on the number of selected items for a warp.
     valid_items : integer or None
-        Input-prefix length across the block. None selects the full tile.
+        Input-prefix length across the group. None selects the full tile.
     temp_storage : TempStorage or None
         Optional descriptor for the block's deferred scratch allocation.
 
@@ -452,6 +537,7 @@ def provider_topk(
         selection=selection,
         k=k,
         valid_items=valid_items,
+        max_k=max_k,
         temp_storage=temp_storage,
     )
     request = _CubTopKRequest(plan)
@@ -473,19 +559,20 @@ def provider_topk(
     snapshot = _state.snapshot_active_session_state()
     try:
         _state.register_request(request)
-        descriptor = (
-            TempStorage(auto_sync=True)
-            if temp_storage is None
-            else temp_storage
-        )
-        arguments.extend(
-            _storage.register_deferred_temp_storage_event(
-                descriptor,
-                primitive_name="topk",
-                requirement_key=request.scratch_requirement_key,
+        if request.is_block:
+            descriptor = (
+                TempStorage(auto_sync=True)
+                if temp_storage is None
+                else temp_storage
             )
-        )
-        parameter_types.extend((Uint32, Int32, Int32))
+            arguments.extend(
+                _storage.register_deferred_temp_storage_event(
+                    descriptor,
+                    primitive_name="topk",
+                    requirement_key=request.scratch_requirement_key,
+                )
+            )
+            parameter_types.extend((Uint32, Int32, Int32))
         arguments.extend(tensor.iterator.llvm_ptr for tensor in tensors)
         parameter_types.extend([llvm.PointerType.get(0)] * len(tensors))
         ffi(

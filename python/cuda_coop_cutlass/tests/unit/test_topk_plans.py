@@ -111,11 +111,40 @@ def test_storage_controls(sharing, auto_sync):
     )
 
 
-def test_group_and_dimensions():
-    with pytest.raises((ValueError, NotImplementedError), match="this_block"):
-        _request(group=this_warp())
+def test_block_dimensions():
     with pytest.raises(ValueError, match="one-dimensional"):
         _request(launch=LaunchFacts(exact_block_dim=(8, 4, 2)))
+
+
+def test_warp_specialization_identity():
+    group = this_warp().group_by(8)
+    base = _request(group=group, items=4, k=7, max_k=8)
+    wider = _request(group=group, items=4, k=7, max_k=16)
+    other_group = _request(
+        group=this_warp().group_by(16), items=4, k=7, max_k=16
+    )
+    assert (
+        len({base.symbol_name, wider.symbol_name, other_group.symbol_name}) == 3
+    )
+    source = _rendering.render_bundle_source([base, wider, other_group])
+    assert "WarpBitonicTopK" in source
+    assert "__syncthreads()" not in source
+
+
+@pytest.mark.parametrize("maximum", (0, 7, 24, True, 16.0))
+def test_invalid_warp_max_k(maximum):
+    with pytest.raises((TypeError, ValueError), match="max_k"):
+        _request(group=this_warp().group_by(8), items=2, k=1, max_k=maximum)
+
+
+def test_warp_k_must_fit_maximum():
+    with pytest.raises(ValueError, match="k"):
+        _request(group=this_warp().group_by(8), items=2, k=9, max_k=8)
+
+
+def test_block_rejects_max_k():
+    with pytest.raises((TypeError, ValueError), match="max_k"):
+        _request(max_k=32)
 
 
 def test_result_mismatch():
@@ -164,3 +193,16 @@ def test_failed_storage_restores_session(monkeypatch):
         )
     assert restored == [saved]
     assert keys.values("topk") == (3, 1)
+
+
+def test_bundle_requires_only_the_selected_topk_headers():
+    block = _request()
+    warp = _request(group=this_warp())
+    block_headers = {"cub/block/block_topk.cuh"}
+    warp_headers = {"cub/warp/warp_bitonic_topk.cuh", "cuda/std/functional"}
+    assert set(_rendering.bundle_headers([block])) == block_headers
+    assert set(_rendering.bundle_headers([warp])) == warp_headers
+    assert (
+        set(_rendering.bundle_headers([block, warp]))
+        == block_headers | warp_headers
+    )
