@@ -467,7 +467,7 @@ private:
     if (X_index <= (3 * mant_dig) / bin_width)
     {
       const double scale_down = ::cuda::std::ldexpf(0.5f, 1 - ((2 * mant_dig) - bin_width));
-      const double scale_up   = ::cuda::std::ldexpf(0.5f, 1 - ((2 * mant_dig) - bin_width));
+      const double scale_up   = ::cuda::std::ldexpf(0.5f, 1 + ((2 * mant_dig) - bin_width));
       const int scaled = (::cuda::std::max) ((::cuda::std::min) (Fold, ((3 * mant_dig) / bin_width) - X_index), 0);
       if (X_index == 0)
       {
@@ -594,6 +594,7 @@ public:
   {
     const auto temp = -other;
     binned_add(temp);
+    return *this;
   }
 
   _CCCL_DEVICE_API friend bool

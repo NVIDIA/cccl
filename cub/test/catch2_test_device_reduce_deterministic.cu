@@ -455,3 +455,35 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     REQUIRE(h_expected == h_output);
   }
 }
+
+CUB_TEST("Deterministic Device reduce handles large double values and overflow", "[reduce][deterministic]", CUB_SMALL)
+{
+  constexpr int num_items = 1024;
+  constexpr double inf    = cuda::std::numeric_limits<double>::infinity();
+
+  struct test_case
+  {
+    double input;
+    double expected;
+  };
+
+  const auto test = GENERATE_COPY(
+    (test_case{0x1p100, 0x1p110}),
+    (test_case{-0x1p100, -0x1p110}),
+    (test_case{0x1p1000, 0x1p1010}),
+    (test_case{-0x1p1000, -0x1p1010}),
+    (test_case{0x1p1014, inf}),
+    (test_case{-0x1p1014, -inf}));
+
+  const cuda::constant_iterator<double> input(test.input);
+  c2h::device_vector<double> d_output(1);
+
+  const auto env   = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  const auto error = cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<double>{}, 0.0, env);
+
+  REQUIRE(error == cudaSuccess);
+
+  const double output = d_output[0];
+  CAPTURE(test.input, test.expected, output);
+  REQUIRE(output == test.expected);
+}
