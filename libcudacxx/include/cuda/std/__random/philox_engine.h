@@ -28,11 +28,14 @@
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -49,6 +52,7 @@
 #endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+_CCCL_BEGIN_NAMESPACE_ABI_VER4_BUMP
 
 //! @class philox_engine
 //! @brief A philox_engine random number engine produces unsigned integer
@@ -246,12 +250,11 @@ public:
   //! @return A new random number.
   _CCCL_HOST_DEVICE_API constexpr result_type operator()() noexcept
   {
-    ++__j_;
-    if (__j_ == word_count)
+    __j_ = (__j_ + 1) % word_count;
+    if (__j_ == 0)
     {
       __philox();
       __increment_counter();
-      __j_ = 0;
     }
     return __y_[__j_];
   }
@@ -264,7 +267,7 @@ public:
   {
     // Advance __j_ until we are at n - 1
     auto __advance = ::cuda::std::min(__z, static_cast<unsigned long long>(word_count - 1 - __j_));
-    __j_ += static_cast<size_t>(__advance);
+    __j_ += static_cast<uint32_t>(__advance);
     __z -= __advance;
 
     // Increment the big integer counter, handling overflow
@@ -296,7 +299,7 @@ public:
     {
       __philox();
       __increment_counter();
-      __j_ = static_cast<size_t>(__remainder - 1);
+      __j_ = static_cast<uint32_t>(__remainder - 1);
     }
   }
 
@@ -434,16 +437,18 @@ public:
     }
 
     // input current position
-    __is >> __parsed.__j_;
+    size_t __index{};
+    __is >> __index;
 
     // restore flags
     __is.flags(__flags);
 
     if (!__is.fail())
     {
-      if (__parsed.__j_ < word_count)
+      if (__index < word_count)
       {
-        __e = __parsed;
+        __parsed.__j_ = static_cast<uint32_t>(__index);
+        __e           = __parsed;
       }
       else
       {
@@ -456,6 +461,8 @@ public:
 #endif // _CCCL_HOSTED()
 
 private:
+  using __word_type _CCCL_NODEBUG = conditional_t<word_count == 4 && word_size == 32, uint32_t, result_type>;
+
   _CCCL_HOST_DEVICE_API constexpr void __increment_counter() noexcept
   {
     // Increment the big integer __x_ by 1, handling overflow.
@@ -493,13 +500,13 @@ private:
     return pair{__hi & max(), __lo & max()};
   }
 
-  static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo(result_type __a, result_type __b) noexcept
+  static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo(__word_type __a, __word_type __b) noexcept
   {
     if constexpr (word_size == 32 || word_size == 64)
     {
       using _Up       = __make_nbit_uint_t<word_size>;
-      auto __hi       = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
-      const auto __lo = (__a * __b) & max();
+      auto __hi       = static_cast<__word_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
+      const auto __lo = static_cast<__word_type>((__a * __b) & max());
       return pair{__hi, __lo};
     }
     else
@@ -508,11 +515,34 @@ private:
     }
   }
 
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+  [[nodiscard]] _CCCL_DEVICE_API static uint32_t __xor3_32(uint32_t __a, uint32_t __b, uint32_t __c) noexcept
+  {
+    uint32_t __result;
+    asm("lop3.b32 %0, %1, %2, %3, 0x96;" : "=r"(__result) : "r"(__a), "r"(__b), "r"(__c));
+    return __result;
+  }
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+
+  _CCCL_HOST_DEVICE_API static constexpr result_type __xor3(result_type __a, result_type __b, result_type __c) noexcept
+  {
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+    if constexpr (word_size == 32)
+    {
+      _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+      {
+        NV_IF_TARGET(NV_IS_DEVICE, (return __xor3_32(__a, __b, __c);))
+      }
+    }
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+    return __a ^ __b ^ __c;
+  }
+
   _CCCL_HOST_DEVICE_API constexpr void __philox() noexcept
   {
     // Only two variants are allowed, n=2 or n=4
-    array<result_type, word_count> __S     = __x_;
-    array<result_type, word_count / 2> __K = __k_;
+    auto __S = __x_;
+    auto __K = __k_;
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (size_t __j = 0; __j < round_count; ++__j)
@@ -527,12 +557,12 @@ private:
       }
       else // word_count == 4
       {
-        array<result_type, word_count> __V = {__S[2], __S[1], __S[0], __S[3]};
+        array<__word_type, word_count> __V = {__S[2], __S[1], __S[0], __S[3]};
         auto [__hi0, __lo0]                = __mulhilo(__V[0], multipliers[0]);
         auto [__hi2, __lo2]                = __mulhilo(__V[2], multipliers[1]);
-        __S[0]                             = __hi0 ^ __K[0] ^ __V[1];
+        __S[0]                             = __xor3(__hi0, __K[0], __V[1]);
         __S[1]                             = __lo0;
-        __S[2]                             = __hi2 ^ __K[1] ^ __V[3];
+        __S[2]                             = __xor3(__hi2, __K[1], __V[3]);
         __S[3]                             = __lo2;
         __K[0]                             = (__K[0] + round_consts[0]) & max();
         __K[1]                             = (__K[1] + round_consts[1]) & max();
@@ -543,15 +573,15 @@ private:
 
   // The counter X, a big integer stored as word_count w-bit words.
   // The least significant word is __x_[0].
-  array<result_type, word_count> __x_ = {};
+  array<__word_type, word_count> __x_ = {};
   // K is the "Key", storing the seed
-  array<result_type, word_count / 2> __k_ = {};
+  array<__word_type, word_count / 2> __k_ = {};
   // The output buffer Y
   // Each time __j_ reaches word_count, we generate word_count new values and store them in __y_.
-  array<result_type, word_count> __y_ = {};
+  array<__word_type, word_count> __y_ = {};
   // Each generation produces n random numbers, which are returned one at a time.
   // __j_ cycles through [0, n-1].
-  size_t __j_ = 0;
+  uint32_t __j_ = 0;
 
 }; // end philox_engine
 
@@ -570,6 +600,7 @@ using philox4x32 = philox_engine<uint_fast32_t, 32, 4, 10, 0xCD9E8D57, 0x9E3779B
 using philox4x64 =
   philox_engine<uint_fast64_t, 64, 4, 10, 0xCA5A826395121157, 0x9E3779B97F4A7C15, 0xD2E7470EE14C6C93, 0xBB67AE8584CAA73B>;
 
+_CCCL_END_NAMESPACE_ABI_VER4_BUMP
 _CCCL_END_NAMESPACE_CUDA_STD
 
 #ifdef _LIBCUDACXX_POP_MACRO_max
