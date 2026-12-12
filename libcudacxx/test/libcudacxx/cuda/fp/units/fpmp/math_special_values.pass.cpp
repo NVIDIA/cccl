@@ -355,6 +355,40 @@ TEST_HOST_DEVICE_FUNC void test_exp_hyperbolic_edges()
 #endif // !TEST_HAS_CUDA_FAST_MATH
 }
 
+// At fpmp2_accuracy::low, arguments at the top of the range. (max, half an ulp of max) and
+// (max, 2^-18 max) are finite limbs that sum to an infinity, which the renormalization of the
+// argument leaves as they are. The limbs of (max, -17.5 ulp(max)) sum to max - 17.5 ulp(max),
+// which rounds to max - 17 ulp(max), but a two-sum that recovers max from that and
+// -17.5 ulp(max) rounds it to an infinity.
+
+template <class T, class F>
+TEST_HOST_DEVICE_FUNC void test_low_hyperbolic_top()
+{
+  using nl         = cuda::std::numeric_limits<F>;
+  const F maxn     = (cuda::std::numeric_limits<F>::max)();
+  const F ulp      = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits);
+  const T top[]    = {T(maxn, F(0.5) * ulp), T(maxn, maxn * F(0x1p-18f))};
+  const T top_last = T(maxn);
+  for (int i = 0; i < 2; ++i)
+  {
+    const T x = top[i];
+    assert(is_pos_inf(sinh(x)) && is_neg_inf(sinh(-x)) && is_pos_inf(cosh(x)) && is_pos_inf(cosh(-x)));
+    assert(tanh(x) == T(1.0f) && tanh(-x) == T(-1.0f));
+    assert(is_finite(asinh(x)) && is_finite(asinh(-x)) && is_finite(acosh(x)));
+    assert(asinh(x) >= asinh(top_last) && acosh(x) >= acosh(top_last));
+  }
+  const T tie[]      = {T(maxn, F(-17.5) * ulp), T(F(-17.5) * ulp, maxn)};
+  const T tie_normal = T(maxn - F(17) * ulp, F(-0.5) * ulp);
+  for (int i = 0; i < 2; ++i)
+  {
+    const T x = tie[i];
+    assert(is_pos_inf(sinh(x)) && is_neg_inf(sinh(-x)) && is_pos_inf(cosh(x)) && is_pos_inf(cosh(-x)));
+    assert(tanh(x) == T(1.0f) && tanh(-x) == T(-1.0f));
+    assert(same_limbs(asinh(x), asinh(tie_normal)) && same_limbs(asinh(-x), asinh(-tie_normal)));
+    assert(same_limbs(acosh(x), acosh(tie_normal)));
+  }
+}
+
 // ---- inverse trigonometric and the quadrants of atan2 ---------------------------
 
 TEST_HOST_DEVICE_FUNC void test_inverse_trig()
@@ -649,7 +683,8 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(atan(q)), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(sin(-q)), -0.24740395925452294));
     assert(approx_eq(static_cast<double>(atan(-q)), -0.24497866312686414));
-    // exp, exp2, exp10 and cosh take the size and the sign of such a pair from the sum of its limbs
+    // exp, exp2 and exp10 take the size of such a pair from the sum of its limbs; cosh is
+    // renormalized like sinh
     assert(approx_eq(static_cast<double>(exp(q)), 1.2840254166877414));
     assert(approx_eq(static_cast<double>(exp2(q)), 1.189207115002721));
     assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
@@ -671,6 +706,9 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(exp(T(0.0f, 3.0f))), 20.085536923187668));
   assert(approx_eq(static_cast<double>(exp10(T(1.0f, 0.5f))), 31.622776601683793));
   assert(approx_eq(static_cast<double>(cosh(T(0.0f, -50.0f))), 2.592352764293536e+21));
+  // limbs that cancel: (2^25, 2 - 2^25) is 2, which the high limb is far from
+  assert(approx_eq(static_cast<double>(cosh(T(0x1p25f, 2.0f - 0x1p25f))), 3.7621956910836314));
+  assert(approx_eq(static_cast<double>(cosh(T(-0x1p25f, 0x1p25f - 2.0f))), 3.7621956910836314));
   assert(approx_eq(static_cast<double>(sin(T(0.0f, 3.0f))), 0.1411200080598672));
   assert(approx_eq(static_cast<double>(acosh(T(0.0f, 1.5f))), 0.9624236501192069));
   // acosh decides x < 1 on both limbs: (1 - 2^-24, 2^-23) is 1 + 2^-24, and (1, -2^-30) is below 1
@@ -789,12 +827,15 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
     assert(approx_eq(static_cast<double>(exp10(q)), 1.7782794100389228));
     assert(approx_eq(static_cast<double>(atan2(q, D(1.0))), 0.24497866312686414));
     assert(approx_eq(static_cast<double>(atan2(D(1.0), -q)), 1.8157749899217608));
-    // these add the limbs of their argument, so they need no repair
     assert(approx_eq(static_cast<double>(sinh(q)), 0.2526123168081683));
+    assert(approx_eq(static_cast<double>(cosh(q)), 1.0314130998795732));
     assert(approx_eq(static_cast<double>(tanh(q)), 0.24491866240370913));
     assert(approx_eq(static_cast<double>(asinh(q)), 0.24746646154726346));
     assert(approx_eq(static_cast<double>(atanh(q)), 0.25541281188299536));
+    assert(approx_eq(static_cast<double>(sinh(-q)), -0.2526123168081683));
+    assert(approx_eq(static_cast<double>(atanh(-q)), -0.25541281188299536));
     assert(approx_eq(static_cast<double>(acosh(q + D(1.0))), 0.6931471805599453));
+    // these add the limbs of their argument, so they need no repair
     assert(approx_eq(static_cast<double>(sinpi(q)), 0.7071067811865476));
     assert(approx_eq(static_cast<double>(cospi(q)), 0.7071067811865476));
   }
@@ -807,6 +848,14 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(approx_eq(static_cast<double>(acos(v)), 1.0471975511965979));
   assert(approx_eq(static_cast<double>(atan(v)), 0.4636476090008061));
   assert(approx_eq(static_cast<double>(atan2(D(1.0), v)), 1.1071487177940904));
+  assert(approx_eq(static_cast<double>(sinh(v)), 0.5210953054937474));
+  assert(approx_eq(static_cast<double>(cosh(v)), 1.1276259652063807));
+  // limbs that cancel: (2^54, 2 - 2^54) is 2, which the high limb is far from
+  assert(approx_eq(static_cast<double>(cosh(D(0x1p54, 2.0 - 0x1p54))), 3.7621956910836314));
+  assert(approx_eq(static_cast<double>(cosh(D(-0x1p54, 0x1p54 - 2.0))), 3.7621956910836314));
+  assert(approx_eq(static_cast<double>(tanh(v)), 0.46211715726000974));
+  assert(approx_eq(static_cast<double>(asinh(v)), 0.48121182505960347));
+  assert(approx_eq(static_cast<double>(atanh(v)), 0.5493061443340549));
   assert(approx_eq(static_cast<double>(atan2(v, D(1.0))), 0.4636476090008061));
   assert(approx_eq(static_cast<double>(log(v)), -0.6931471805599453));
   assert(approx_eq(static_cast<double>(expm1(v)), 0.6487212707001282));
@@ -1095,6 +1144,8 @@ int main(int, char**)
   test_exp_hyperbolic_edges<cuda::fp32mp2>();
   test_exp_hyperbolic_edges<cuda::fp32mp2_low>();
   test_exp_hyperbolic_edges<cuda::fp32mp2_high>();
+  test_low_hyperbolic_top<cuda::fp32mp2_low, float>();
+  test_low_hyperbolic_top<cuda::fp64mp2_low, double>();
   test_inverse_trig();
   test_trig();
   test_trig_zero<cuda::fp32mp2>();

@@ -1057,12 +1057,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ----------------------------------------------------------------------
 #    if _CCCL_DEVICE_COMPILATION() && defined(_CCCL_FPMP_CUDA_FP128_INTRINSICS) \
       && (defined(_CCCL_FLOAT128_CPP_SPELLING_ENABLED) || defined(__FLOAT128_C_SPELLING_ENABLED__))
-#      define _CCCL_FPMP_SINHQ(x)         __nv_fp128_sinh(x)
-#      define _CCCL_FPMP_COSHQ(x)         __nv_fp128_cosh(x)
-#      define _CCCL_FPMP_TANHQ(x)         __nv_fp128_tanh(x)
-#      define _CCCL_FPMP_ASINHQ(x)        __nv_fp128_asinh(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        __nv_fp128_acosh(x)
-#      define _CCCL_FPMP_ATANHQ(x)        __nv_fp128_atanh(x)
 #      define _CCCL_FPMP_SQRTQ(x)         __nv_fp128_sqrt(x)
 #      define _CCCL_FPMP_POWQ(x, y)       __nv_fp128_pow((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      __nv_fp128_fmod((x), (y))
@@ -1091,12 +1085,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // matching this host-only branch.
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 1) && _CCCL_HOST_COMPILATION()
-#      define _CCCL_FPMP_SINHQ(x)         sinhq(x)
-#      define _CCCL_FPMP_COSHQ(x)         coshq(x)
-#      define _CCCL_FPMP_TANHQ(x)         tanhq(x)
-#      define _CCCL_FPMP_ASINHQ(x)        asinhq(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        acoshq(x)
-#      define _CCCL_FPMP_ATANHQ(x)        atanhq(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtq(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powq((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodq((x), (y))
@@ -1120,12 +1108,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LDOUBLE128 == 1) && _CCCL_HOST_COMPILATION() \
       && (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 0)
-#      define _CCCL_FPMP_SINHQ(x)         sinhl(x)
-#      define _CCCL_FPMP_COSHQ(x)         coshl(x)
-#      define _CCCL_FPMP_TANHQ(x)         tanhl(x)
-#      define _CCCL_FPMP_ASINHQ(x)        asinhl(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        acoshl(x)
-#      define _CCCL_FPMP_ATANHQ(x)        atanhl(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtl(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powl((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodl((x), (y))
@@ -1155,12 +1137,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // reference is effectively fp64-accurate on this target).
 // ----------------------------------------------------------------------
 #    elif _CCCL_DEVICE_COMPILATION()
-#      define _CCCL_FPMP_SINHQ(x)         ((__fpmp_fp128)::sinh((double) (x)))
-#      define _CCCL_FPMP_COSHQ(x)         ((__fpmp_fp128)::cosh((double) (x)))
-#      define _CCCL_FPMP_TANHQ(x)         ((__fpmp_fp128)::tanh((double) (x)))
-#      define _CCCL_FPMP_ASINHQ(x)        ((__fpmp_fp128)::asinh((double) (x)))
-#      define _CCCL_FPMP_ACOSHQ(x)        ((__fpmp_fp128)::acosh((double) (x)))
-#      define _CCCL_FPMP_ATANHQ(x)        ((__fpmp_fp128)::atanh((double) (x)))
 #      define _CCCL_FPMP_SQRTQ(x)         ((__fpmp_fp128)::sqrt((double) (x)))
 #      define _CCCL_FPMP_POWQ(x, y)       ((__fpmp_fp128)::pow((double) (x), (double) (y)))
 #      define _CCCL_FPMP_FMODQ(x, y)      ((__fpmp_fp128)::fmod((double) (x), (double) (y)))
@@ -1178,7 +1154,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // None of the four branches matched, so the bodies below would expand to undefined
 // _CCCL_FPMP_*Q macros. The auto-detection above cannot produce this; forcing
 // CCCL_FPMP_FP128_MATH_FALLBACK=1 on a pass with no binary128 math backend can.
-#    ifndef _CCCL_FPMP_SINHQ
+#    ifndef _CCCL_FPMP_POWQ
 #      error \
         "CCCL_FPMP_FP128_MATH_FALLBACK is on but this compilation pass has no binary128 math backend (no <quadmath.h>, no 128-bit long double, no device fp128 intrinsics). Leave the knob unset to get the binary64 bodies, or provide a backend."
 #    endif
