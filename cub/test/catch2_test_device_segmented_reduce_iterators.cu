@@ -5,6 +5,8 @@
 
 #include <cub/device/device_segmented_reduce.cuh>
 
+#include <thrust/iterator/transform_iterator.h>
+
 #include <cuda/iterator>
 #include <cuda/std/functional>
 
@@ -26,6 +28,72 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Sum, device_segmented_sum);
 using custom_t           = c2h::custom_type_t<c2h::accumulateable_t, c2h::equal_comparable_t>;
 using iterator_type_list = c2h::type_list<type_pair<custom_t>, type_pair<std::int64_t>>;
 using offsets            = c2h::type_list<std::int32_t, std::uint32_t>;
+
+struct segment_value
+{
+  int value;
+
+  __host__ __device__ segment_value(int i)
+      : value(i)
+  {}
+
+  __host__ __device__ virtual operator int() const
+  {
+    return value;
+  }
+};
+
+struct indexed_value final : segment_value
+{
+  using segment_value::segment_value;
+
+  __host__ __device__ operator int() const override
+  {
+    return value + 1;
+  }
+};
+
+struct make_indexed_value
+{
+  __host__ __device__ indexed_value operator()(int i) const
+  {
+    return indexed_value{i};
+  }
+};
+
+CUB_TEST("Device segmented reduce avoids slicing derived values in partial tiles",
+         "[segmented][reduce][device]",
+         CUB_SMALL)
+{
+  // Slicing an indexed value to segment_value loses the +1 for every affected item.
+  using iterator =
+    thrust::transform_iterator<make_indexed_value, cuda::counting_iterator<int>, indexed_value, segment_value>;
+  const iterator first{cuda::counting_iterator<int>{0}, make_indexed_value{}};
+  const int size        = GENERATE(33, 257, 1025, 4609);
+  const bool fixed_size = GENERATE(false, true);
+  CAPTURE(size, fixed_size);
+  constexpr int init         = 5;
+  constexpr int num_segments = 3;
+  c2h::device_vector<int> segment_offsets;
+  c2h::device_vector<int> output(num_segments, -1);
+
+  if (fixed_size)
+  {
+    segment_offsets = {0, size, 2 * size, 3 * size};
+    device_segmented_reduce(first, output.data(), num_segments, size, cuda::std::plus<int>{}, init);
+  }
+  else
+  {
+    segment_offsets = {1, 1, 18, 18 + size};
+    auto ptr        = thrust::raw_pointer_cast(segment_offsets.data());
+    device_segmented_reduce(first, output.data(), num_segments, ptr, ptr + 1, cuda::std::plus<int>{}, init);
+  }
+
+  c2h::host_vector<int> expected(num_segments);
+  compute_segmented_problem_reference(
+    cuda::counting_iterator<int>{1}, segment_offsets, cuda::std::plus<int>{}, init, expected.begin());
+  REQUIRE(expected == output);
+}
 
 CUB_TEST("Device segmented reduce works with fancy input iterators",
          "[reduce][device]",

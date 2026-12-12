@@ -1,12 +1,17 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/host_vector.h>
+#include <thrust/iterator/permutation_iterator.h>
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/iterator>
 
 #include <cstddef>
+
+#if _CCCL_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _CCCL_HAS_NVFP16()
 
 #include <unittest/unittest.h>
 
@@ -118,3 +123,18 @@ TEST_CASE("TestReduceLargeInput", "[reduce]")
   REQUIRE(num_items == d_result[0]);
 }
 #endif
+
+#if _CCCL_HAS_NVFP16() && !defined(__CUDA_NO_HALF_CONVERSIONS__)
+TEST_CASE("TestReduceHalfProxyToFloat", "[reduce]")
+{
+  thrust::device_vector<__half> input(8193, __float2half_rn(1.0f));
+
+  REQUIRE(thrust::reduce(input.begin(), input.end(), 0.0f) == 8193.0f);
+  REQUIRE(thrust::reduce(input.rbegin(), input.rend(), 0.0f) == 8193.0f);
+
+  input[5] = __float2half_rn(0.5f);
+  thrust::device_vector<int> indices{1, 3, 5};
+  const auto first = thrust::make_permutation_iterator(input.begin(), indices.begin());
+  REQUIRE(thrust::reduce(first, first + 3, 0.0f) == 2.5f);
+}
+#endif // _CCCL_HAS_NVFP16() && !defined(__CUDA_NO_HALF_CONVERSIONS__)
