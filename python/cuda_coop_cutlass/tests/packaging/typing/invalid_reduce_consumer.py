@@ -41,9 +41,9 @@ coop.sum(  # expected-error: [call-overload]
     warp, scalar, algorithm="raking"
 )
 coop.sum(coop.this_grid(), scalar)  # expected-error: [arg-type]
-coop.sum(
-    coop.this_thread(),  # expected-error: [arg-type]
-    scalar,
+coop.sum(block, scalar, initial_value=1)  # expected-error: [arg-type]
+coop.reduce(  # expected-error: [call-overload]
+    coop.this_thread(), scalar, binary_op="max"
 )
 coop.sum(
     coop.this_cluster(),  # expected-error: [arg-type]
@@ -58,3 +58,12 @@ coop.sum(
     scalar,
     temp_storage=coop.TempStorage(),
 )
+coop.sum(coop.this_thread(), np.float64(1))  # expected-error: [arg-type]
+coop.sum(coop.this_thread(), True)  # expected-error: [arg-type]
+coop.sum(
+    coop.this_thread(),
+    1,
+    initial_value=np.float32(3),  # expected-error: [arg-type]
+)
+wide = coop.ThreadData(items_per_thread=2, dtype=np.float64)
+coop.sum(coop.this_thread(), wide)  # expected-error: [arg-type]

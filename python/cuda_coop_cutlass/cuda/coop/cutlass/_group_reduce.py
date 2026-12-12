@@ -7,7 +7,7 @@
 Each thread passes one scalar or a payload, and every item of every payload
 goes into the result. The thread with rank 0 in the group receives it: the
 first thread of a block, lane 0 of a warp, and the first lane of each group
-of lanes.
+of lanes. With ``this_thread()``, each calling thread sums its own items.
 
 .. figure:: visualizations/reduce.svg
    :alt: Eight threads hold the values 1 to 16, two each. Each thread adds
@@ -21,8 +21,7 @@ of lanes.
    holds that result.
 
 ``reduce`` takes the operator as ``binary_op``, and ``sum`` is ``reduce``
-with addition. There are seven built-in operators. Each has a name, other
-names that mean the same, and functions that select it:
+with addition. The table lists the seven built-in block and warp operators.
 
 .. list-table::
    :header-rows: 1
@@ -62,8 +61,11 @@ Both functions take these controls:
    * - Control
      - Groups
      - What it does
+   * - ``initial_value``
+     - Individual threads
+     - Includes the calling thread's seed once in its sum.
    * - ``valid_items``
-     - All
+     - Blocks and warps
      - Reduces the scalars of the first ``valid_items`` threads of the
        group.
    * - ``algorithm``
@@ -111,8 +113,8 @@ from ._thread_data import (
     _as_payload,
 )
 from ._thread_group import _require_complete_warp_partition
-from ._typing import BlockGroup, WarpGroup, _RegisterPayload
-from ._validation import _validate_temp_storage
+from ._typing import BlockGroup, SingleThreadGroup, WarpGroup, _RegisterPayload
+from ._validation import _is_dtype_selector, _validate_temp_storage
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
@@ -169,7 +171,7 @@ def _normalize_algorithm(algorithm):
 
 
 def reduce(
-    group: BlockGroup | WarpGroup,
+    group: SingleThreadGroup | BlockGroup | WarpGroup,
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
@@ -177,23 +179,29 @@ def reduce(
     | DeviceOperator
     | Callable[[object, object], object]
     | None = None,
+    initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
     """Combine a group's values into one result with an operator.
 
-    The operator combines every value the group's threads pass, or the
-    values of the first ``valid_items`` threads. The thread with rank 0 in
-    the group receives the result.
+    With ``this_thread()``, the caller sums its own values. In a block or
+    warp group, the operator combines the values of every thread or the
+    first ``valid_items`` threads. Rank 0 receives the group result.
 
     Parameters
     ----------
     group : ThreadGroup
-        ``this_block()``, ``this_warp()``, or ``this_warp().group_by(n)``
-        with ``n`` of 1, 2, 4, 8, 16 or 32, or from 17 to 31. Every thread
-        of the group makes the call, on every trip of a loop that contains
-        it. A warp group needs a block whose size is a multiple of 32.
+        With ``this_thread()``, each caller sums its own items. A thread
+        may call it inside a branch and in a partial warp. It uses
+        registers and requires no synchronization.
+
+        For a collective, pass ``this_block()``, ``this_warp()``, or
+        ``this_warp().group_by(n)`` with ``n`` of 1, 2, 4, 8, 16 or 32,
+        or from 17 to 31. Every thread of the group makes the call on
+        every trip of a loop that contains it. A warp group needs a block
+        whose size is a multiple of 32.
 
         A group of 17 to 31 lanes is lanes 0 to ``n - 1`` of each warp.
         Make it with ``group_by(n, exhaustive=False)`` and put the call
@@ -203,13 +211,15 @@ def reduce(
     value : scalar, ThreadData, CuTe register tensor or TensorSSA
         One scalar per thread or a payload. Every item of a payload goes
         into the result. A register tensor or ``TensorSSA`` is read as a
-        payload. A scalar or an item has one of the ten element types
+        payload. For ``this_thread()``, the element type is ``Int32`` or
+        ``Float32``. Block and warp groups accept the ten element types
         listed under :ref:`ThreadData <coop-thread-data>`. A Python integer
         passed as the scalar is taken as ``Int32`` and a Python float as
         ``Float32``.
     binary_op : str, function or DeviceOperator, optional
-        The operator, sum by default. A Python value: a name or a function
-        from the table of operators under
+        With ``this_thread()``, addition is the only operator. For blocks
+        and warps, addition is the default. Choose a name or function
+        from the table under
         :ref:`Reduction <coop-cutlass-reduce>`. The three bitwise operators
         need an integer type. On floats, ``"min"`` and ``"max"`` follow
         ``fmin`` and ``fmax``: a number wins over NaN, and the result is
@@ -220,9 +230,18 @@ def reduce(
         associative function on the element type of ``value``. Any other
         function is rejected when the kernel is compiled, Python's ``min``
         and ``max`` included: write ``"min"`` and ``"max"``.
+    initial_value : scalar, optional
+        Each calling thread may supply its own seed, included once in
+        its sum. A CuTe or NumPy scalar must have the same element type
+        as the items. An ``Int32`` sum accepts a Python ``int`` seed. A
+        ``Float32`` sum converts a Python ``int`` or ``float`` seed to
+        ``Float32``. Finite literals must fit the element type's range. With
+        one item and no seed, the caller receives that item. For blocks
+        and warps, leave ``initial_value`` at ``None``.
     valid_items : int or CuTe integer, optional
-        The number of threads whose values go into the result, counted from
-        rank 0. It is from one to the group's size and the same in every
+        For blocks and warps. The number of threads whose values go into
+        the result, counted from rank 0. It is from one to the group's
+        size and the same in every
         thread. ``valid_items`` needs a scalar from each thread, so pass
         ``values[0]`` for a payload of one item. Every thread still makes
         the call. A Python count out of range is rejected when the kernel
@@ -248,21 +267,26 @@ def reduce(
     Returns
     -------
     CuTe scalar
-        The result, in the element type of ``value``. Only the thread with
+        With ``this_thread()``, every caller holds its own sum. For a
+        block or warp, only the thread with
         rank 0 in the group holds it: the first thread of a block, lane 0
         of a warp, the first lane of each group of lanes. The value in
-        every other thread is undefined. The input keeps its values.
+        every other thread is undefined. The result has the element type
+        of ``value``, and the input keeps its values.
 
     Notes
     -----
     A reduction regroups its operations, so the operator must be
-    associative. Floating-point results can differ from a sequential loop,
-    and integer results are computed in the element type.
+    associative. A floating-point sum can differ from a sequential loop.
+    The seed takes part in the reduction, so adding it to a finished sum
+    can also round differently. Integer results use the element type.
 
     See Also
     --------
+    :cpp:func:`cub::ThreadReduce`
+        The CUB function for sums over one thread's items.
     :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
-        The CUB classes behind the call.
+        The CUB classes for block and warp reductions.
 
     Examples
     --------
@@ -301,10 +325,14 @@ def reduce(
 
     if not isinstance(group, ThreadGroup):
         raise TypeError(f"{_SCOPE}.reduce group must be a ThreadGroup")
-    if group.kind not in {"block", "warp", "threads_within_warp"}:
+    if group.kind not in {"thread", "block", "warp", "threads_within_warp"}:
         raise NotImplementedError(
-            f"{_SCOPE}.reduce requires a block, physical warp, "
+            f"{_SCOPE}.reduce requires a thread, block, physical warp, "
             "or logical warp group"
+        )
+    if initial_value is not None and group.kind != "thread":
+        raise ValueError(
+            f"{_SCOPE}.reduce initial_value requires this_thread()"
         )
     if temp_storage is not None:
         if group.kind != "block":
@@ -314,11 +342,32 @@ def reduce(
             )
         _validate_temp_storage("reduce", temp_storage)
     op = normalize_operator(binary_op)
-    algorithm = _normalize_algorithm(algorithm)
-    valid_binding = _classify_valid_items(valid_items)
+    if group.kind == "thread":
+        if op != "sum":
+            raise NotImplementedError(
+                f"{_SCOPE}.reduce this_thread() supports only sum"
+            )
+        if valid_items is not None or algorithm is not None:
+            raise ValueError(
+                f"{_SCOPE}.reduce this_thread() does not accept "
+                "valid_items or algorithm"
+            )
+        if _is_dtype_selector(value):
+            raise TypeError(
+                f"{_SCOPE}.reduce this_thread() value must be a scalar value "
+                "or a register payload"
+            )
+
     value = _as_payload(
         value, primitive="reduce", name="value", allow_scalar=True
     )
+    if group.kind == "thread":
+        from ._lowering._reduce import provider_thread_sum
+
+        return provider_thread_sum(value, initial_value=initial_value)
+
+    algorithm = _normalize_algorithm(algorithm)
+    valid_binding = _classify_valid_items(valid_items)
     launch = current_kernel_launch_facts()
     _require_complete_warp_partition(
         group, feature="reduce", exact_block_dim=launch.exact_block_dim
@@ -338,10 +387,11 @@ def reduce(
 
 
 def sum(
-    group: BlockGroup | WarpGroup,
+    group: SingleThreadGroup | BlockGroup | WarpGroup,
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
+    initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
@@ -354,16 +404,31 @@ def sum(
     Returns
     -------
     CuTe scalar
-        The sum, in the element type of ``value``. Only the thread with
-        rank 0 in the group holds it. The input keeps its values.
+        The sum, in the element type of ``value``. Each caller holds its
+        own thread sum. Rank 0 holds a block or warp sum.
 
     See Also
     --------
+    :cpp:func:`cub::ThreadReduce`
+        The CUB function for sums over one thread's items.
     :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
-        The CUB classes behind the call.
+        The CUB classes for block and warp reductions.
 
     Examples
     --------
+    Sum each thread's items with its own seed, then sum those results
+    across the block.
+
+    `Full example and test on GitHub
+    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_reduce_documentation.py>`__
+
+    .. literalinclude::
+        ../../../python/cuda_coop_cutlass/tests/runtime/test_reduce_documentation.py
+        :language: python
+        :start-after: # cutlass-thread-reduce-example-begin
+        :end-before: # cutlass-thread-reduce-example-end
+        :dedent: 4
+
     ``total`` below is the sum of every item in a block of 64 threads.
 
     `Full example and test on GitHub
@@ -379,6 +444,7 @@ def sum(
     return reduce(
         group,
         value,
+        initial_value=initial_value,
         temp_storage=temp_storage,
         valid_items=valid_items,
         algorithm=algorithm,

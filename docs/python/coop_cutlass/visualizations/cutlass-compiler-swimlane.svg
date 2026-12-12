@@ -95,7 +95,7 @@
       <path d="M 323.0 742.6 H 322.5 Q 317.6 742.6 317.6 748.5 V 821.5 Q 317.6 827.4 322.5 827.4 H 323.0 Z" fill="#4f8433"/>
       <text x="332.0" y="769.0" font-size="14.5px" font-weight="bold" fill="#172b3a">6. Finalize scratch &amp; calls</text>
       <text x="332.0" y="790.0" font-size="13px" font-weight="normal" fill="#33475b">Allocate scratch via SmemAllocator,</text>
-      <text x="332.0" y="808.5" font-size="13px" font-weight="normal" fill="#33475b">mark convergent, record link inputs.</text>
+      <text x="332.0" y="808.5" font-size="13px" font-weight="normal" fill="#33475b">mark group calls, record link inputs.</text>
     </g>
     <g data-node="7. Lower kernel to LTO-IR">
       <rect x="32.0" y="874.0" width="261.0" height="86.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
