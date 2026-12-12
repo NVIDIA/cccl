@@ -119,6 +119,10 @@ TEST_CASE("TestSequenceHalfIntegerIndex", "[sequence]")
   thrust::sequence(output.begin(), output.begin() + 2050, __float2half_rn(0x1p-24f), one);
   REQUIRE(__half2float(output[2049]) == 2048.0f);
 
+  // Rounding the product before adding -16384 would give 1008/1024 instead of 1009/1024.
+  thrust::sequence(output.begin(), output.begin() + 16370, __float2half_rn(-16384.0f), __float2half_rn(0x1.004p0f));
+  REQUIRE(__half2float(output[16369]) == 1009.0f / 1024.0f);
+
   thrust::sequence(output.begin(), output.begin() + 3, __float2half_rn(-65504.0f), __float2half_rn(65504.0f));
   REQUIRE(__half2float(output[2]) == 65504.0f);
 }
