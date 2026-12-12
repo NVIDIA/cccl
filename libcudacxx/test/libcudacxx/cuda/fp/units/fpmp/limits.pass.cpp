@@ -10,7 +10,9 @@
 //  cover every reported characteristic (integer traits and the exact power-of-two
 //  hi/lo components of min()/max()/lowest()/epsilon(), plus cv-qualified and
 //  accuracy-variant forwarding). The run_test() then exercises the value members
-//  at runtime.
+//  at runtime, and neighbors() checks them against nextafter: epsilon() is the
+//  step at 1, denorm_min() the step at 0 and below min(), and max() and lowest()
+//  are the neighbors of the infinities.
 //
 //===----------------------------------------------------------------------===//
 
@@ -125,9 +127,34 @@ TEST_HOST_DEVICE_FUNC bool run_test()
   return c_eps32 && c_eps64 && c_inf32 && c_nan64 && c_low64;
 }
 
+// The limits as nextafter has them, in the format of 2 * digits(FpType) significand digits.
+template <class T>
+TEST_HOST_DEVICE_FUNC void neighbors()
+{
+  const T zero(0.0);
+  const T one(1.0);
+  assert(nextafter(one, T(2.0)) - one == nl<T>::epsilon());
+  assert(one - nextafter(one, zero) == nl<T>::epsilon() / T(2.0));
+  assert(nextafter(nl<T>::max(), nl<T>::infinity()) == nl<T>::infinity());
+  assert(nextafter(nl<T>::infinity(), zero) == nl<T>::max());
+  assert(nextafter(nl<T>::lowest(), -nl<T>::infinity()) == -nl<T>::infinity());
+  assert(nextafter(-nl<T>::infinity(), zero) == nl<T>::lowest());
+  assert(nextafter(nl<T>::max(), zero) < nl<T>::max());
+#if !TEST_HAS_CUDA_FAST_MATH
+  // --use_fast_math flushes subnormal float limbs to zero on the device (FTZ).
+  assert(nextafter(zero, one) == nl<T>::denorm_min());
+  assert(nextafter(zero, -one) == -nl<T>::denorm_min());
+  assert(nl<T>::min() - nextafter(nl<T>::min(), zero) == nl<T>::denorm_min());
+#endif // !TEST_HAS_CUDA_FAST_MATH
+}
+
 TEST_HOST_DEVICE_FUNC void test()
 {
   assert(run_test());
+  neighbors<cuda::fp32mp2>();
+  neighbors<cuda::fp32mp2_high>();
+  neighbors<cuda::fp64mp2>();
+  neighbors<cuda::fp64mp2_high>();
 }
 
 int main(int, char**)

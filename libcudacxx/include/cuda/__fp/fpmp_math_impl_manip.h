@@ -185,8 +185,6 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
   *__res_lo         = __flip ? -__x_lo : __x_lo;
 }
 
-/* nextafter has no dedicated fp32mp2 kernel: the fallback macro composes it over
- * double, and the fp64mp2 body follows. */
 /*
  * ====================================================================
  * nextafter(x, y) - next representable value toward y
@@ -195,31 +193,197 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
 
 /*
  * --------------------------------------------------------------------
- * Next representable nextafter(x, y) (fp32mp2) - double fallback
+ * Next representable nextafter(x, y) (fp32mp2 and fp64mp2) - exact on the limb pair
+ * --------------------------------------------------------------------
+ * The neighbor of x toward y in the binary format that numeric_limits<fpmp2> describes, with
+ * 2p significand digits (p = 24 for fp32mp2, 53 for fp64mp2). The binade [2^e, 2^(e+1)) holds
+ * the multiples of q = 2^(e-2p+1), and the range below min() = 2^(emin+p) holds the multiples
+ * of the limb type's denorm_min. nextafter(1, 2) - 1 is therefore epsilon(), and the step from
+ * min() toward zero is denorm_min(), as numeric_limits has them. The step from a power of two
+ * toward zero is that of the binade below, half the step away from zero.
+ *
+ * A pair can also hold values between those grid points, where the last bit of its low limb
+ * is below q: a sparse pair such as (1, 2^-60), a pair of 2p + 1 digits such as
+ * (1, 2^(-p-1) + 2^-2p), and max(), which lies half a step above the largest grid point. Such
+ * an x moves to the nearest grid point toward y, and an x on the grid moves by one step. A y
+ * between x and that point is the result itself, so that the result never passes y and a loop
+ * that steps toward y ends on it.
+ *
+ * The high limb is a multiple of q, which is 2^-p of its ulp or denorm_min, so the step is taken
+ * on the low limb, and on its bits: the digits below q are masked off and q is added to or
+ * subtracted from the integer that is left. That is exact for a normal and a subnormal limb
+ * alike, and no subnormal q passes through an addition. Fast2Sum then renormalizes the pair.
+ *
+ * The operands are pairs with hi = RN(hi + lo), and with a zero low limb under a high limb that
+ * is not finite: the step reads the digits of x, and x is compared with y limb by limb.
+ * nextafter in fpmp_math.h brings its operands to that form (__fpmp2_normalized_arg).
+ *
+ * The special operands:
+ *
+ *   nextafter(NaN, y), nextafter(x, NaN)  ->  NaN
+ *   nextafter(x, y) with x == y           ->  y, so nextafter(+0, -0) is -0
+ *   nextafter(+-0, y)                     ->  +-denorm_min, with the sign of y
+ *   nextafter(+-inf, y)                   ->  +-max()
+ *   the largest grid point away from 0    ->  +-max()
+ *   nextafter(+-max(), +-inf)             ->  +-inf
+ *   a zero result                         ->  the sign of x
+ *
+ * --use_fast_math flushes subnormal fp32mp2 limbs on the device. The step is lost there, and
+ * x returned, where an operand or the result has a subnormal limb or |x| is below min(). The
+ * other results are the same as without it.
  * --------------------------------------------------------------------
  */
-_CCCL_FPMP_MATH_FALLBACK_2A(nextafter)
+// The unsigned integer that holds the bits of a limb.
+template <typename _FpType>
+using __fpmp_limb_bits_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, uint32_t, uint64_t>;
 
-/*
- * --------------------------------------------------------------------
- * Next representable nextafter(x, y) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_nextafter(
-  const double __x_hi,
-  const double __x_lo,
-  const double __y_hi,
-  const double __y_lo,
-  double* __res_hi,
-  double* __res_lo) noexcept
+/* The number of digits of a nonnegative limb below 2^shift * denorm_min. The last digit of the
+ * limb has the exponent of denorm_min for a subnormal limb and one more per step of the
+ * exponent field; the count runs from there up to 2^shift * denorm_min. */
+template <typename _FpType>
+_CCCL_FPMP_CORE_API int __fpmp2_nextafter_cut_digits(const __fpmp_limb_bits_t<_FpType> __mag, const int __shift) noexcept
 {
-  ::cuda::__fpmp2_from_double(
-    ::cuda::std::nextafter(::cuda::__fpmp2_to_double(__x_hi, __x_lo), ::cuda::__fpmp2_to_double(__y_hi, __y_lo)),
-    __res_hi,
-    __res_lo);
+  constexpr int __p = ::cuda::std::numeric_limits<_FpType>::digits;
+  const int __field = static_cast<int>(__mag >> (__p - 1));
+  return __shift - (__field > 0 ? __field - 1 : 0);
 }
 
-_CCCL_FPMP_MATH_DISPATCH_2A(nextafter)
+/* The bits of a nonnegative limb cut to a multiple of 2^shift * denorm_min. With p or more
+ * digits to cut the whole limb lies below it. */
+template <typename _FpType>
+_CCCL_FPMP_CORE_API __fpmp_limb_bits_t<_FpType>
+__fpmp2_nextafter_cut(const __fpmp_limb_bits_t<_FpType> __mag, const int __shift) noexcept
+{
+  using __bits_t    = __fpmp_limb_bits_t<_FpType>;
+  constexpr int __p = ::cuda::std::numeric_limits<_FpType>::digits;
+  const int __cut   = ::cuda::__fpmp2_nextafter_cut_digits<_FpType>(__mag, __shift);
+  if (__cut <= 0)
+  {
+    return __mag;
+  }
+  if (__cut >= __p)
+  {
+    return __bits_t(0);
+  }
+  return __mag & ~((__bits_t(1) << __cut) - 1);
+}
+
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void __fpmp2_nextafter(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __y_hi,
+  const _FpType __y_lo,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  using __limits             = ::cuda::std::numeric_limits<_FpType>;
+  using __bits_t             = __fpmp_limb_bits_t<_FpType>;
+  constexpr int __p          = __limits::digits; // 24, 53
+  constexpr int __bias       = __limits::max_exponent - 1; // 127, 1023
+  constexpr int __denorm_exp = __limits::min_exponent - __p; // -149, -1074: the exponent of denorm_min
+  constexpr __bits_t __sign  = __bits_t(1) << (sizeof(_FpType) * 8 - 1);
+  constexpr __bits_t __frac  = (__bits_t(1) << (__p - 1)) - 1;
+
+  if (::cuda::std::isnan(__x_hi) || ::cuda::std::isnan(__y_hi))
+  {
+    *__res_hi = __x_hi + __y_hi;
+    *__res_lo = _FpType(0);
+    return;
+  }
+  if (__x_hi == __y_hi && __x_lo == __y_lo)
+  {
+    *__res_hi = __y_hi;
+    *__res_lo = __y_lo;
+    return;
+  }
+  const bool __up = (__x_hi < __y_hi) || (__x_hi == __y_hi && __x_lo < __y_lo);
+  if (__x_hi == _FpType(0))
+  {
+    *__res_hi = __up ? __limits::denorm_min() : -__limits::denorm_min();
+    *__res_lo = _FpType(0);
+    return;
+  }
+
+  // numeric_limits<fpmp2>::max(): the largest limb and the largest low limb below half its ulp
+  const _FpType __max_hi = (::cuda::std::numeric_limits<_FpType>::max)();
+  const _FpType __max_lo = __max_hi * ::cuda::__fpmp_pow2<_FpType>(-(__p + 1));
+  const bool __neg       = ::cuda::std::signbit(__x_hi);
+  if (::cuda::std::isinf(__x_hi))
+  {
+    *__res_hi = __neg ? -__max_hi : __max_hi;
+    *__res_lo = __neg ? -__max_lo : __max_lo;
+    return;
+  }
+
+  // The magnitude a = |x|, which moves away from zero or toward it.
+  const _FpType __a_hi = __neg ? -__x_hi : __x_hi;
+  const _FpType __a_lo = __neg ? -__x_lo : __x_lo;
+  const bool __away    = __up != __neg;
+
+  /* The step q is that of the binade the result lies in: one below that of a_hi where a_hi is
+   * a power of two and a is below it (a negative low limb), or equal to it on the way toward
+   * zero. Below min() it is denorm_min, which also covers a subnormal a_hi. */
+  const __bits_t __hi_bits = ::cuda::std::bit_cast<__bits_t>(__a_hi);
+  const __bits_t __lo_bits = ::cuda::std::bit_cast<__bits_t>(__a_lo);
+  const __bits_t __lo_mag  = __lo_bits & ~__sign;
+  const bool __lo_neg      = __lo_mag != 0 && (__lo_bits & __sign) != 0;
+  const bool __below       = (__hi_bits & __frac) == 0 && (__lo_mag == 0 ? !__away : __lo_neg);
+  const int __e            = static_cast<int>(__hi_bits >> (__p - 1)) - __bias - (__below ? 1 : 0);
+  const int __q_exp        = (__e - 2 * __p + 1 > __denorm_exp) ? __e - 2 * __p + 1 : __denorm_exp;
+  const int __q_shift      = __q_exp - __denorm_exp;
+  const __bits_t __q_bits =
+    (__q_shift >= __p - 1) ? static_cast<__bits_t>(__q_exp + __bias) << (__p - 1) : __bits_t(1) << __q_shift;
+
+  /* The new low limb g, as sign and magnitude: |a_lo| cut to a multiple of q, then moved by q.
+   * Where |a_lo| grows, the cut limb moves up by q, which is 2^cut in the integer of its bits
+   * (a carry into the exponent field is the next power of two). Where it shrinks, the cut limb
+   * is the grid point already if digits were cut; otherwise the grid point below it is the cut
+   * of the limb just before it, which holds across a power of two as well. A zero a_lo on the
+   * way toward zero becomes -q. */
+  const __bits_t __t_mag = ::cuda::__fpmp2_nextafter_cut<_FpType>(__lo_mag, __q_shift);
+  __bits_t __g_mag;
+  bool __g_neg = __lo_neg;
+  if (__away != __lo_neg)
+  {
+    const int __cut = ::cuda::__fpmp2_nextafter_cut_digits<_FpType>(__t_mag, __q_shift);
+    __g_mag         = (__t_mag == 0) ? __q_bits : __t_mag + (__bits_t(1) << (__cut > 0 ? __cut : 0));
+  }
+  else if (__t_mag != __lo_mag)
+  {
+    __g_mag = __t_mag;
+  }
+  else if (__t_mag != 0)
+  {
+    __g_mag = ::cuda::__fpmp2_nextafter_cut<_FpType>(__t_mag - 1, __q_shift);
+  }
+  else
+  {
+    __g_mag = __q_bits;
+    __g_neg = true;
+  }
+  const _FpType __g = ::cuda::std::bit_cast<_FpType>(__g_mag | (__g_neg ? __sign : __bits_t(0)));
+
+  _FpType __r_lo;
+  _FpType __r_hi = ::cuda::__fpmp_fast_two_sum(__a_hi, __g, &__r_lo);
+  if (::cuda::std::isinf(__r_hi))
+  {
+    // Past the largest grid point: max() lies between it and the infinity.
+    const bool __from_max = __a_hi == __max_hi && __a_lo == __max_lo;
+    __r_lo                = __from_max ? _FpType(0) : __max_lo;
+    __r_hi                = __from_max ? __r_hi : __max_hi;
+  }
+  if (__neg)
+  {
+    __r_hi = -__r_hi;
+    __r_lo = -__r_lo;
+  }
+
+  const bool __past = __up ? (__r_hi > __y_hi || (__r_hi == __y_hi && __r_lo > __y_lo))
+                           : (__r_hi < __y_hi || (__r_hi == __y_hi && __r_lo < __y_lo));
+  *__res_hi         = __past ? __y_hi : __r_hi;
+  *__res_lo         = __past ? __y_lo : __r_lo;
+}
 
 /*
  * ====================================================================

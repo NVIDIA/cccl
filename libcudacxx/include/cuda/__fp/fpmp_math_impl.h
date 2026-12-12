@@ -709,7 +709,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
  * defined for the per-family headers to invoke and are undefined again at the end
  * of the include block in fpmp_math.h. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
-#  undef _CCCL_FPMP_MATH_FALLBACK_2A
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 
@@ -723,22 +722,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
       __mp2_t __result(__r);                                                             \
       *__res_hi = __result.hi();                                                         \
       *__res_lo = __result.lo();                                                         \
-    }
-
-#  define _CCCL_FPMP_MATH_FALLBACK_2A(name)                                                                            \
-    _CCCL_FPMP_CORE_API void __internal_fpmp2_##name(                                                                  \
-      const float __x_hi,                                                                                              \
-      const float __x_lo,                                                                                              \
-      const float __y_hi,                                                                                              \
-      const float __y_lo,                                                                                              \
-      float* __res_hi,                                                                                                 \
-      float* __res_lo) noexcept                                                                                        \
-    {                                                                                                                  \
-      using __mp2_t = fpmp2<float>;                                                                                    \
-      double __r = ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)), static_cast<double>(__mp2_t(__y_hi, __y_lo))); \
-      __mp2_t __result(__r);                                                                                           \
-      *__res_hi = __result.hi();                                                                                       \
-      *__res_lo = __result.lo();                                                                                       \
     }
 
 #  define _CCCL_FPMP_MATH_FALLBACK_1A_RETLL(name)                                                              \

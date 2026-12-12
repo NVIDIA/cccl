@@ -127,7 +127,7 @@
     - modf(x,*i): Split into integer and fractional parts - exact on the limb pair
     - logb(x)   : Extract exponent - exact on the limb pair
     - ilogb(x)  : Extract exponent as int - exact on the limb pair
-    - nextafter(x,y): Next representable value - placeholder
+    - nextafter(x,y): Next representable value - exact on the limb pair
 
     Min/Max/Difference:
     - fmax(x,y) : Maximum - dedicated fp32mp2 optimization (lexicographic compare on (hi, lo), NaN-aware)
@@ -602,6 +602,19 @@
       agree or lo is zero (-0 is kept), else the sign of the larger
       limb, +0 when they cancel.
 
+    nextafter(x, y) for fp32mp2 and fp64mp2:
+      Exact on the limb pair, no FP64 for fp32mp2.  The neighbor of x
+      toward y among the numbers of 2p significand digits that
+      numeric_limits<fpmp2> describes: a step of epsilon() at 1, half
+      of it below a power of two, denorm_min() below min().  A pair
+      between grid points moves to the nearer one toward y, and a y
+      between x and its neighbor is the result.  The step is applied
+      to the low limb, cut to the grid by masking its bits, and the
+      pair renormalized with Fast2Sum (fpmp_math_impl_manip.h).  Both
+      operands are renormalized first, at every level: the pairs
+      (1, -u) and (1 - u, 0) hold one value and step alike.  A pair
+      that fpmp_isnan reports is a NaN operand.
+
     fp64mp2 implementations:
     - exp, exp2, exp10, expm1, log, log2, log10, log1p, cbrt, rcbrt, sin, cos, tan, sincos,
       asin, acos, atan and atan2 are the double-double kernels described above, the same on
@@ -657,7 +670,6 @@
 /* Cleanup: undefine the fallback-body and dispatch factory macros so they don't
  * leak into headers/translation units that include this file. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
-#  undef _CCCL_FPMP_MATH_FALLBACK_2A
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 #  undef _CCCL_FPMP_MATH_ONLY_FP32_FP64
@@ -901,6 +913,36 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
   else
   {
     ::cuda::__fpmp2_norm_arg(__x, __x_hi, __x_lo);
+  }
+}
+
+/*
+ * An operand of nextafter, which steps on the digits of the pair and compares x with y limb by
+ * limb, so it needs the one pair with hi = RN(hi + lo) for each value. The operands of
+ * fpmp2_accuracy::low need not be normalized, and at the other levels |lo| <= ulp(hi)/2 admits
+ * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a tie. So a pair of two
+ * finite limbs is renormalized at every level, which leaves a pair of that form as it is. A pair
+ * with a non-finite limb becomes the sum of its limbs with a zero low limb: the infinity or the
+ * NaN of a low limb under a finite high limb, and a NaN for two infinities of opposite sign, as
+ * fpmp_isnan has it. A zero low limb is left alone, so that a zero keeps its sign.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  *__x_hi = __x.hi();
+  *__x_lo = __x.lo();
+  if (__x.lo() != _FpType(0))
+  {
+    if (::cuda::std::isfinite(__x.hi()) && ::cuda::std::isfinite(__x.lo()))
+    {
+      *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+    }
+    else
+    {
+      *__x_hi = __x.hi() + __x.lo();
+      *__x_lo = _FpType(0);
+    }
   }
 }
 
@@ -1750,8 +1792,10 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
 nextafter(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_nextafter(__x.hi(), __x.lo(), __y.hi(), __y.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __y_hi, __y_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_normalized_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_normalized_arg(__y, &__y_hi, &__y_lo);
+  ::cuda::__fpmp2_nextafter(__x_hi, __x_lo, __y_hi, __y_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
