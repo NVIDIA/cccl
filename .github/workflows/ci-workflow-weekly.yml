@@ -75,6 +75,7 @@ jobs:
         with:
           inference_api_key: ${{ secrets.NVINFERENCE_API_KEY }}
           run_id: ${{ github.run_id }}
+          compare_with_previous_run: true
 
       - name: Render GitHub verbose failure analysis summary
         if: ${{ !cancelled() && steps.analyze.outcome == 'success' }}
