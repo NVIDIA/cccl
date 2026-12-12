@@ -10,6 +10,7 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cmath>
 #include <cstddef>
 #include <iostream>
 #include <vector>
@@ -28,7 +29,7 @@ class data_block
 public:
   data_block(size_t beg, size_t end, size_t ghost_size)
       : ghost_size(ghost_size)
-      , block_size(end - beg + 1)
+      , block_size(end - beg)
       , array(new T[block_size + (2 * ghost_size)])
       , left_interface(new T[ghost_size])
       , right_interface(new T[ghost_size])
@@ -165,11 +166,12 @@ int main(int argc, char** argv)
 
     double* Un_vals  = Un[b].get_array();
     double* Un1_vals = Un1[b].get_array();
-    // Attention, unusual loop: index goes all through BLOCK_SIZE inclusive.
-    for (size_t local_idx = 0; local_idx <= BLOCK_SIZE; local_idx++)
+    // Initialize the block and its two ghost cells (periodic domain)
+    for (size_t local_idx = 0; local_idx < BLOCK_SIZE + 2; local_idx++)
     {
-      Un_vals[local_idx]  = U0[(beg + local_idx - 1) % TOTAL_SIZE];
-      Un1_vals[local_idx] = U0[(beg + local_idx - 1) % TOTAL_SIZE];
+      const size_t global_idx = (beg + local_idx + TOTAL_SIZE - 1) % TOTAL_SIZE;
+      Un_vals[local_idx]      = U0[global_idx];
+      Un1_vals[local_idx]     = U0[global_idx];
     }
   }
 
@@ -201,6 +203,18 @@ int main(int argc, char** argv)
     }
   }
 
+  // The stencil preserves the sum of the elements over the periodic domain
+  double sum = 0.0;
+  for (size_t b = 0; b < NBLOCKS; b++)
+  {
+    ctx.host_launch(Un[b].handle.read())->*[&](auto s) {
+      for (size_t i = 1; i <= BLOCK_SIZE; i++)
+      {
+        sum += s(i);
+      }
+    };
+  }
+
   ctx.submit();
 
   if (argc > 1)
@@ -210,4 +224,6 @@ int main(int argc, char** argv)
   }
 
   ctx.finalize();
+
+  EXPECT(fabs(sum - 1.0) < 1e-10);
 }
