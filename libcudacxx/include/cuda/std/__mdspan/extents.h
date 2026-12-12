@@ -143,6 +143,7 @@ inline constexpr size_t __count_dynamic_v = (size_t{0} + ... + static_cast<size_
 template <class _TDynamic, class _TStatic, class _Tp>
 _CCCL_API constexpr void __assert_matches_static([[maybe_unused]] _Tp& __provided, [[maybe_unused]] _TStatic __expected)
 {
+  // NOLINTNEXTLINE(bugprone-branch-clone): Both assertions expand to a no-op when disabled.
   if constexpr (is_same_v<_TStatic, size_t>)
   {
     _CCCL_ASSERT(static_cast<_TDynamic>(__provided) == static_cast<_TDynamic>(__expected),
