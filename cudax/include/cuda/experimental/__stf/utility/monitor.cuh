@@ -177,7 +177,7 @@ private:
   }
 
   template <typename M>
-  [[nodiscard]] _CCCL_HOST_API static ::std::scoped_lock<M> __read_lock(M& m, long)
+  [[nodiscard]] _CCCL_HOST_API static auto __read_lock(M& m, long)
   {
     return ::std::scoped_lock<M>(m);
   }
