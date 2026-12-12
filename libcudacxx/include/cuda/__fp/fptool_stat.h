@@ -279,8 +279,10 @@
 #include <cuda/std/__limits/numeric_limits.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_assignable.h>
+#include <cuda/std/__type_traits/is_constructible.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integer.h>
-#include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/declval.h>
@@ -775,6 +777,18 @@ inline constexpr bool __fpmp2_stat_div_assignable_v<
   _Tp,
   ::cuda::std::void_t<decltype(::cuda::std::declval<_Base&>() /= ::cuda::std::declval<const _Tp&>())>> = true;
 
+// Does fpmp2<_FpType> take the scalar _Tp by a deduced parameter? It takes a double into a
+// float pair, and binary128, by a fixed parameter type instead; fpmp2_stat declares those
+// constructors separately, and keeping them out of its deduced ones leaves one candidate
+// per source.
+template <class _Tp, class _FpType>
+inline constexpr bool __fpmp2_stat_deduced_scalar_v =
+  ::cuda::std::is_arithmetic_v<_Tp> && !(::cuda::std::is_same_v<_Tp, double> && __fpmp2_is_fp32_v<_FpType>)
+#if _CCCL_FPMP_FP128_ENABLE == 1
+  && !::cuda::std::is_same_v<_Tp, __fpmp_fp128>
+#endif // _CCCL_FPMP_FP128_ENABLE == 1
+  ;
+
 //! @brief Statistics-collecting drop-in replacement for `fpmp2`
 //!
 //! Wraps an `fpmp2<_FpType, _TypeAcc>` and mirrors its arithmetic, comparison and
@@ -919,9 +933,29 @@ public:
       : __stat_v_{base_type{__other.as_fpmp2()}}
   {}
 
-  //! @brief Implicit conversion from a single limb, leaving `lo` zero
-  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat(_FpType __f) noexcept
-      : __stat_v_{__f}
+  // Scalars convert as they convert into the wrapped type: implicitly where `fpmp2` converts
+  // implicitly, explicitly where it is only constructible. The parameter is deduced where
+  // `fpmp2` deduces it, because a limb-typed parameter would admit every arithmetic type
+  // through a standard conversion (double -> float, long long -> double) and drop the low
+  // limb of a source that needs both. The sources `fpmp2` takes by a fixed parameter type
+  // have a constructor of the same shape below, so that a class type converting to one of
+  // them constructs the wrapper wherever it constructs `fpmp2`. The wrapped value is
+  // initialized with parentheses, as the constraints test it: braces would reject a source
+  // that reaches a constructor of `fpmp2` through a narrowing conversion.
+
+  //! @brief Implicit conversion from a scalar that `fpmp2` converts from implicitly
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, base_type>)
+  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat(_Tp __v) noexcept
+      : __stat_v_(__v)
+  {}
+
+  //! @brief Explicit conversion from a scalar that `fpmp2` is constructible from only explicitly
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND(!::cuda::std::is_convertible_v<_Tp, base_type>)
+                   _CCCL_AND ::cuda::std::is_constructible_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API constexpr explicit fpmp2_stat(_Tp __v) noexcept
+      : __stat_v_(__v)
   {}
 
   //! @brief Construct a double-float from a double, splitting it into the two limbs
@@ -930,6 +964,15 @@ public:
   _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2_stat(double __d) noexcept
       : __stat_v_{__d}
   {}
+
+  //! @brief Assignment from a scalar, through the wrapped type's own assignment
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)
+  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat& operator=(_Tp __v) noexcept
+  {
+    __stat_v_ = __v;
+    return *this;
+  }
 
 #if _CCCL_FPMP_FP128_ENABLE == 1
   //! @brief Construct a double-double from a binary128 value
@@ -974,21 +1017,6 @@ public:
   _CCCL_FPMP_FP128_API explicit operator _Float128() const = delete;
 #  endif // _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
 #endif // _CCCL_FPMP_FP128_ENABLE == 1
-
-  //! @brief Construct from any standard integer type
-  _CCCL_TEMPLATE(class _Tp)
-  _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
-  _CCCL_HOST_DEVICE_API _CCCL_FPMP_EXPLICIT fpmp2_stat(_Tp __i) noexcept
-      : __stat_v_{__i}
-  {}
-
-  //! @brief Construct from `bool` or a character type, which `__cccl_is_integer_v`
-  //! excludes but `double` accepts
-  _CCCL_TEMPLATE(class _Tp)
-  _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND(!::cuda::std::__cccl_is_integer_v<_Tp>))
-  _CCCL_HOST_DEVICE_API _CCCL_FPMP_EXPLICIT fpmp2_stat(_Tp __i) noexcept
-      : __stat_v_{__i}
-  {}
 
 #if _CCCL_HAS_INT128()
   // Deleted for the same reason as in fpmp2: a 128-bit integer would silently truncate.
@@ -1194,8 +1222,8 @@ public:
     __trace<__fpmp2_stat_binop::__add>(__x, __as_base(__c), __stat_v_);
     return *this;
   }
-  // A scalar the wrapped type rejects must not reach operator+=(const fpmp2_stat&) through the
-  // implicit single-limb constructor, which would narrow it.
+  // A scalar the wrapped type rejects is refused here, by name, rather than by a failed
+  // conversion to the operator+=(const fpmp2_stat&) argument.
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!__fpmp2_stat_add_assignable_v<base_type, _Tp>))
   _CCCL_HOST_DEVICE_API fpmp2_stat& operator+=(const _Tp&) = delete;
