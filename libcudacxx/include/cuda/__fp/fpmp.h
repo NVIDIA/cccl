@@ -222,6 +222,7 @@
 #include <cuda/__fp/fpmp_impl_cvt.h>
 #include <cuda/__fp/fpmp_impl_divsqrt.h>
 #include <cuda/__fp/fpmp_impl_muladd.h>
+#include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -1406,7 +1407,12 @@ private:
       // A double that does not round to a finite float gives the infinity or the NaN as the
       // head and a +0 tail. Neither a cast of a finite double beyond the float range nor the
       // difference of two infinities is a constant expression for every compiler, and the
-      // difference would make the tail an infinity or a NaN.
+      // difference would make the tail an infinity or a NaN. The NaN is taken first: an
+      // ordered comparison with a NaN is not a constant expression for every compiler either.
+      if (::cuda::std::isnan(__d))
+      {
+        return fpmp2{(_FpType) __d, _FpType{0}};
+      }
       constexpr double __overflow = 0x1.ffffffp+127; // the least double that rounds to +inf
       if (__d >= __overflow)
       {
@@ -1417,10 +1423,6 @@ private:
         return fpmp2{-::cuda::std::numeric_limits<_FpType>::infinity(), _FpType{0}};
       }
       const _FpType __hi = (_FpType) __d;
-      if (__d != __d)
-      {
-        return fpmp2{__hi, _FpType{0}};
-      }
       return fpmp2{__hi, (_FpType) (__d - (double) __hi)};
     }
     else

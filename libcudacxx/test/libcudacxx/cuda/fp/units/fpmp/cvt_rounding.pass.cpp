@@ -43,6 +43,7 @@
 #include <cuda/fpmp>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
+#include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
@@ -457,7 +458,7 @@ TEST_HOST_DEVICE_FUNC void test_constant_evaluation()
   static_assert(constant_split<MP2>(0x1.ffffffp+127, inf, 0.0f), ""); // the float overflow threshold
   static_assert(constant_split<MP2>(0x1.fffffe8p+127, 0x1.fffffep+127f, 0x1p+102f), ""); // below it
   constexpr MP2 nan(::cuda::std::numeric_limits<double>::quiet_NaN());
-  static_assert(nan.hi() != nan.hi() && nan.lo() == 0.0f, "");
+  static_assert(::cuda::std::isnan(nan.hi()) && nan.lo() == 0.0f, "");
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST() // signbit is usable in a constant expression
   static_assert(::cuda::std::signbit(MP2(-0.0).hi()) && !::cuda::std::signbit(MP2(-0.0).lo()), "");
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
