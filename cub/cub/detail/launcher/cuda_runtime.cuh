@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/check_streams_device_is_current.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/max_sm_occupancy.cuh>
 #include <cub/detail/policy_wrapper.cuh>
@@ -64,7 +65,23 @@ struct TripleChevronFactory
     }
   }
 
-  CUB_RUNTIME_FUNCTION THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron operator()(
+  // Wraps thrust's triple_chevron so the stream-device check can return a cudaError_t from doit.
+  struct launcher
+  {
+    THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron inner;
+
+    template <class K, class... Args>
+    [[nodiscard]] CUB_RUNTIME_FUNCTION ::cudaError_t doit(K kernel, Args const&... args) const
+    {
+      if (const auto error = CubDebug(_CUB::detail::check_streams_device_is_current(inner.stream)))
+      {
+        return error;
+      }
+      return inner.doit(kernel, args...);
+    }
+  };
+
+  [[nodiscard]] CUB_RUNTIME_FUNCTION launcher operator()(
     dim3 grid,
     dim3 block,
     ::cuda::std::size_t shared_mem,
@@ -73,8 +90,8 @@ struct TripleChevronFactory
     dim3 cluster_dim      = dim3{0, 0, 0}) const
   {
     __assert_pdl_allowed(dependent_launch);
-    return THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
-      grid, block, shared_mem, stream, dependent_launch, cluster_dim);
+    return launcher{THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
+      grid, block, shared_mem, stream, dependent_launch, cluster_dim)};
   }
 
   template <class T = void>
