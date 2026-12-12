@@ -118,7 +118,7 @@ TEST_FUNC constexpr bool test()
 
 int main(int, char**)
 {
-  assert(test());
+  assert(test()); // NOLINT(misc-static-assert)
   static_assert(test());
   return 0;
 }

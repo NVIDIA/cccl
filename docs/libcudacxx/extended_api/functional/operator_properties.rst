@@ -16,13 +16,15 @@ Associativity
 
    namespace cuda {
 
-   template <class Op, class T, class Enable = void>
+   template <class Op, class T>
    inline constexpr bool is_associative_v;
 
    } // namespace cuda
 
 Determines whether a binary operator ``Op`` is associative for type ``T``, meaning ``op(op(a, b), c) == op(a, op(b, c))``
 for all values ``a``, ``b``, ``c`` of type ``T``. This allows the implementation to reorder operations.
+
+The trait defaults to ``false`` for an operator and type without a specialization.
 
 **Supported operators and types:**
 
@@ -81,13 +83,15 @@ Commutativity
 
    namespace cuda {
 
-   template <class Op, class T, class Enable = void>
+   template <class Op, class T>
    inline constexpr bool is_commutative_v;
 
    } // namespace cuda
 
 Determines whether a binary operator ``Op`` is commutative for type ``T``, meaning ``op(a, b) == op(b, a)``
 for all values ``a``, ``b`` of type ``T``.
+
+The trait defaults to ``false`` for an operator and type without a specialization.
 
 **Supported operators and types:**
 
