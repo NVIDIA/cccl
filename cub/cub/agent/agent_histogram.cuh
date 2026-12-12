@@ -405,10 +405,27 @@ struct AgentHistogram
     // The vectorized load can only load whole tiles if the samples per thread are a multiple of the vector size
     if constexpr (NumActiveChannels == 1 && samples_per_thread % vec_size == 0)
     {
-      using AliasedVecs = VecT[vecs_per_thread];
-      const WrappedVecsIteratorT d_wrapped_vecs(reinterpret_cast<VecT*>(d_native_samples + block_offset));
-      // Load using a wrapped vec iterator
-      BlockLoadVecT{temp_storage.vec_load}.Load(d_wrapped_vecs, reinterpret_cast<AliasedVecs&>(samples));
+      if constexpr (NumChannels == 1
+                    && (AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED
+                        || AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_DIRECT))
+      {
+        constexpr bool striped = AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED;
+        constexpr int load_threads = striped ? threads_per_block : 1;
+
+        using AliasedSamples = SampleT[samples_per_thread];
+        const auto thread_offset = striped ? 0 : threadIdx.x * samples_per_thread;
+
+        _CUB::detail::load_direct_striped_vectorized_aligned<load_threads, vec_size, load_modifier>(
+          striped ? static_cast<int>(threadIdx.x) : 0,
+          d_native_samples + block_offset + thread_offset,
+          reinterpret_cast<AliasedSamples&>(samples));
+      }
+      else
+      {
+        using AliasedVecs = VecT[vecs_per_thread];
+        const WrappedVecsIteratorT d_wrapped_vecs(reinterpret_cast<VecT*>(d_native_samples + block_offset));
+        BlockLoadVecT{temp_storage.vec_load}.Load(d_wrapped_vecs, reinterpret_cast<AliasedVecs&>(samples));
+      }
     }
     else
     {
