@@ -270,6 +270,7 @@
 //! @note Instrumentation costs a handful of atomics per operation, so a `_stat` type is
 //! meant for analysis runs rather than production ones.
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__fp/fpmp.h>
 #include <cuda/__fp/fpmp_limits.h> // IWYU pragma: keep
 #include <cuda/__fp/fptool_common.h>
@@ -583,30 +584,30 @@ __fpmp2_stat_accumulate(fpmp2_stat_value* __slot, _FpType __hi, _FpType __lo) no
 
   if (__is_nan)
   {
-    ::atomicAdd(&__slot->nan_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->nan_count}.fetch_add(1);
   }
   if (__is_inf)
   {
-    ::atomicAdd(&__slot->inf_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->inf_count}.fetch_add(1);
   }
   // Infinities of opposite signs: the value the pair stands for is a NaN, which usually
   // means an overflow the algorithm did not expect.
   if (__p_hi.__exp_is_max && __p_hi.__mant_is_zero && __p_lo.__exp_is_max && __p_lo.__mant_is_zero
       && __p_hi.__sign != __p_lo.__sign)
   {
-    ::atomicAdd(&__slot->infnan_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->infnan_count}.fetch_add(1);
   }
   if (__is_denorm)
   {
-    ::atomicAdd(&__slot->denorm_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->denorm_count}.fetch_add(1);
   }
   if (__is_zero)
   {
-    ::atomicAdd(&__slot->zero_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->zero_count}.fetch_add(1);
   }
   if (__is_finite && !__hi_is_zero && __lo_is_zero)
   {
-    ::atomicAdd(&__slot->zero_lo_count, 1ull);
+    ::cuda::atomic_counter_ref{__slot->zero_lo_count}.fetch_add(1);
   }
 
   // The exponent of the pair is the one of the limb that leads it. `hi` leads any pair the
@@ -622,15 +623,15 @@ __fpmp2_stat_accumulate(fpmp2_stat_value* __slot, _FpType __hi, _FpType __lo) no
 
   if (__is_finite && !__is_zero)
   {
-    ::atomicMax(&__slot->max_exp, __pair_exp);
-    ::atomicMin(&__slot->min_exp, __pair_exp);
+    ::cuda::atomic_counter_ref{__slot->max_exp}.fetch_max(__pair_exp);
+    ::cuda::atomic_counter_ref{__slot->min_exp}.fetch_min(__pair_exp);
 
     // A tail heavier than the head it corrects, which includes a zero `hi` carrying a
     // non-zero `lo`. One integer compare of the sign-cleared encodings, no branch needed to
     // exclude a zero `lo`: its magnitude is zero and cannot exceed anything.
     if (__p_lo.__mag > __p_hi.__mag)
     {
-      ::atomicAdd(&__slot->invert_count, 1ull);
+      ::cuda::atomic_counter_ref{__slot->invert_count}.fetch_add(1);
     }
 
     // The gap describes how the two limbs are placed relative to each other, which needs
@@ -645,12 +646,12 @@ __fpmp2_stat_accumulate(fpmp2_stat_value* __slot, _FpType __hi, _FpType __lo) no
       constexpr int __digits = ::cuda::std::numeric_limits<_FpType>::digits;
 
       const int __gap      = __p_hi.__exp_ilogb - __p_lo.__exp_ilogb - __digits;
-      const int __prev_min = ::atomicMin(&__slot->min_hi_lo_gap, __gap);
-      ::atomicMax(&__slot->max_hi_lo_gap, __gap);
+      const int __prev_min = ::cuda::atomic_counter_ref{__slot->min_hi_lo_gap}.fetch_min(__gap);
+      ::cuda::atomic_counter_ref{__slot->max_hi_lo_gap}.fetch_max(__gap);
 
       if (__gap < 0)
       {
-        ::atomicAdd(&__slot->overlap_count, 1ull);
+        ::cuda::atomic_counter_ref{__slot->overlap_count}.fetch_add(1);
       }
 
       // Best-effort sample of the tightest pair seen, see the note in the file documentation.
@@ -672,22 +673,22 @@ _CCCL_DEVICE_API inline void __fpmp2_stat_note_binop(
 {
   fpmp2_stat_data& __data = __fpmp2_stat_device_data<>;
 
-  ::atomicAdd(&__data.ops_count, 1ull);
+  ::cuda::atomic_counter_ref{__data.ops_count}.fetch_add(1);
   if constexpr (_Kind == __fpmp2_stat_binop::__add)
   {
-    ::atomicAdd(&__data.add_count, 1ull);
+    ::cuda::atomic_counter_ref{__data.add_count}.fetch_add(1);
   }
   else if constexpr (_Kind == __fpmp2_stat_binop::__sub)
   {
-    ::atomicAdd(&__data.sub_count, 1ull);
+    ::cuda::atomic_counter_ref{__data.sub_count}.fetch_add(1);
   }
   else if constexpr (_Kind == __fpmp2_stat_binop::__mul)
   {
-    ::atomicAdd(&__data.mul_count, 1ull);
+    ::cuda::atomic_counter_ref{__data.mul_count}.fetch_add(1);
   }
   else
   {
-    ::atomicAdd(&__data.div_count, 1ull);
+    ::cuda::atomic_counter_ref{__data.div_count}.fetch_add(1);
   }
 
   const __fpmp2_stat_summary __s_x = ::cuda::__fpmp2_stat_accumulate(&__data.arg[0], __x.hi(), __x.lo());
@@ -703,14 +704,14 @@ _CCCL_DEVICE_API inline void __fpmp2_stat_note_binop(
 
     if (!__s_r.__is_finite)
     {
-      ::atomicAdd(&__data.overflow_count, 1ull);
+      ::cuda::atomic_counter_ref{__data.overflow_count}.fetch_add(1);
     }
     else if (__s_r.__is_zero)
     {
       // Only an additive operation can reach zero by cancelling; a multiplicative one has
       // nothing to cancel, so its zero is an underflow. See the metrics reference in the
       // file documentation.
-      ::atomicAdd(__is_additive ? &__data.full_cancel_count : &__data.underflow_count, 1ull);
+      ::cuda::atomic_counter_ref{__is_additive ? __data.full_cancel_count : __data.underflow_count}.fetch_add(1);
     }
     else if (__is_additive)
     {
@@ -735,7 +736,7 @@ _CCCL_DEVICE_API inline void __fpmp2_stat_note_binop(
       const int __larger = (__s_x.__exp > __s_y.__exp) ? __s_x.__exp : __s_y.__exp;
       if (__larger - __s_r.__exp > __threshold)
       {
-        ::atomicAdd(&__data.partial_cancel_count, 1ull);
+        ::cuda::atomic_counter_ref{__data.partial_cancel_count}.fetch_add(1);
       }
     }
   }

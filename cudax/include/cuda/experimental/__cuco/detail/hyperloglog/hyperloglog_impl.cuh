@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/__algorithm/copy.h>
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__container/buffer.h>
 #include <cuda/__device/attributes.h>
 #include <cuda/__driver/driver_api.h>
@@ -56,7 +57,6 @@
 
 #include <cuda/experimental/__cuco/detail/hyperloglog/finalizer.cuh>
 #include <cuda/experimental/__cuco/detail/hyperloglog/kernels.cuh>
-#include <cuda/experimental/__cuco/detail/utility/atomic.cuh>
 #include <cuda/experimental/__cuco/detail/utility/strong_type.cuh>
 
 #include <cooperative_groups.h>
@@ -605,7 +605,7 @@ private:
   //! @param __value New value
   _CCCL_DEVICE_API constexpr void __update_max(int __i, __register_type __value) noexcept
   {
-    (void) detail::__atomic_fetch_max<_Scope>(&__sketch[__i], __value);
+    ::cuda::atomic_counter_ref<__register_type, _Scope>{__sketch[__i]}.fetch_max(__value);
   }
 
   //! @brief Try expanding the shmem partition for a given kernel beyond 48KB if necessary.

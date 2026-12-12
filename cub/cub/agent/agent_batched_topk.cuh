@@ -27,6 +27,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -279,7 +280,7 @@ struct agent_batched_topk_worker_per_segment
       if (threadIdx.x == 0u)
       {
         // Add to large segment queue
-        const auto large_segment_queue_idx            = ::atomicAdd(&d_counters->large_segments_count, 1ull);
+        const auto large_segment_queue_idx = ::cuda::atomic_counter_ref{d_counters->large_segments_count}.fetch_add(1);
         d_large_segments_ids[large_segment_queue_idx] = static_cast<num_segments_val_t>(segment_id);
         d_large_segments_tile_offsets[large_segment_queue_idx] =
           static_cast<LargeSegmentTileOffsetT>(::cuda::ceil_div(segment_size, multi_worker_per_segment_tile_size));
@@ -384,7 +385,7 @@ struct agent_batched_topk_worker_per_segment
       if (threadIdx.x == 0u)
       {
         ::__threadfence();
-        const auto retirement_count = ::atomicAdd(&d_counters->retirement_count, 1u);
+        const auto retirement_count = ::cuda::atomic_counter_ref{d_counters->retirement_count}.fetch_add(1);
         is_last_block               = retirement_count == (gridDim.x - 1u);
       }
       // This sync also makes sure that the shared memory can be reused.
