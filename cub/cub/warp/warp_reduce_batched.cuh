@@ -209,8 +209,8 @@ public:
     static_assert(max_out_per_thread == 1,
                   "For Batches > LogicalWarpThreads (or Batches == 0), use ReduceToStriped() or ReduceToBlocked()");
 
-    // ReduceToStriped supplies the output value.
-    ::cuda::std::array<T, 1> output; // NOLINT(cppcoreguidelines-pro-type-member-init)
+    // Lanes without an owned batch still return a value.
+    auto output = ::cuda::std::array<T, 1>();
     // ReduceToBlocked() and ReduceToStriped() do the same for max_out_per_thread == 1.
     ReduceToStriped(inputs, output, reduction_op);
     return output[0];
