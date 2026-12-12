@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 214" role="img" aria-labelledby="title desc">
+<title id="title">An exchange of 256 values for 128 threads</title>
+<desc id="desc">A tile named values holds 0 to 255. With block_threads of 128, each thread owns two items. The result, named blocked, holds for thread 0 the values at positions 0 and 128, for thread 1 the values at positions 1 and 129, and so on to thread 127 with 127 and 255. So blocked begins 0, 128, 1, 129, 2, 130.</desc>
+<rect width="760" height="214" rx="12" fill="#f7f9fc"/>
+<g font-family="sans-serif">
+<text font-family="monospace" x="30" y="60" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">values</text>
+<rect x="150" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="173.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<rect x="196" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="219.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<rect x="242" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="265.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<text x="311" y="61" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="334" y="40" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="357.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">127</text>
+<rect x="396" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="419.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">128</text>
+<rect x="442" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="465.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">129</text>
+<rect x="488" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="511.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">130</text>
+<text x="557" y="61" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="580" y="40" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="603.0" y="60" font-size="12.5" text-anchor="middle" fill="#172b3a">255</text>
+<text x="242" y="31" font-size="12" text-anchor="middle" fill="#44556b">positions 0 to 127</text>
+<text x="442" y="31" font-size="12" text-anchor="middle" fill="#44556b">positions 128 to 255</text>
+<text font-family="monospace" x="30" y="170" font-size="15" text-anchor="start" fill="#172b3a" font-weight="bold">blocked</text>
+<rect x="145" y="128" width="102" height="60" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="196" y="143" font-size="11.5" text-anchor="middle" fill="#44556b">thread 0</text>
+<rect x="150" y="150" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="173.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">0</text>
+<line x1="173.0" y1="71" x2="173.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<rect x="196" y="150" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="219.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">128</text>
+<line x1="419.0" y1="71" x2="219.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<rect x="255" y="128" width="102" height="60" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="306" y="143" font-size="11.5" text-anchor="middle" fill="#44556b">thread 1</text>
+<rect x="260" y="150" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="283.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">1</text>
+<line x1="219.0" y1="71" x2="283.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<rect x="306" y="150" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="329.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">129</text>
+<line x1="465.0" y1="71" x2="329.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<rect x="365" y="128" width="102" height="60" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="416" y="143" font-size="11.5" text-anchor="middle" fill="#44556b">thread 2</text>
+<rect x="370" y="150" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="393.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">2</text>
+<line x1="265.0" y1="71" x2="393.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<rect x="416" y="150" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="439.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">130</text>
+<line x1="511.0" y1="71" x2="439.0" y2="127" stroke="#68798b" stroke-width="1.2"/>
+<text x="494" y="171" font-size="18" text-anchor="middle" fill="#44556b">…</text>
+<rect x="521" y="128" width="102" height="60" rx="6" fill="#ffffff" stroke="#68798b" stroke-width="1.2"/>
+<text x="572" y="143" font-size="11.5" text-anchor="middle" fill="#44556b">thread 127</text>
+<rect x="526" y="150" width="46" height="30" fill="#c9eaf0" stroke="#68798b" stroke-width="1.2"/>
+<text x="549.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">127</text>
+<rect x="572" y="150" width="46" height="30" fill="#fff0bd" stroke="#68798b" stroke-width="1.2"/>
+<text x="595.0" y="170" font-size="12.5" text-anchor="middle" fill="#172b3a">255</text>
+</g>
+</svg>

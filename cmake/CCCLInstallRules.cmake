@@ -1,8 +1,16 @@
 # Bring in CMAKE_INSTALL_* vars
 include(GNUInstallDirs)
 
-# CCCL has no installable binaries, no need to build before installing:
-set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
+# The Tile install includes a compiled provider and a generated TileLib.
+if (CCCL_ENABLE_TILE_COOP)
+  # Register the check before the component directory installs below.
+  include(
+    "${CMAKE_CURRENT_LIST_DIR}/../tile/cpp/cmake/check-package-inputs.cmake"
+  )
+  cuda_coop_tile_install_input_check()
+else()
+  set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
+endif()
 
 # Usage:
 # cccl_generate_install_rules(PROJECT_NAME DEFAULT_ENABLE

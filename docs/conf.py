@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.abspath("_ext"))
 for _pkg in (
     "../python/cuda_cccl",
     "../python/cuda_coop_cutlass",
+    "../python/cuda_coop_tile",
     "../python/cuda_stf",
 ):
     python_package_path = os.path.abspath(_pkg)
@@ -116,6 +117,8 @@ templates_path = ["_templates"]
 # Exclude patterns
 exclude_patterns = [
     "_build",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
     "_repo",
     "tools",
     "VERSION.md",
@@ -168,6 +171,10 @@ html_static_path = ["_static"] if os.path.exists("_static") else []
 if os.path.exists("img"):
     html_static_path.append("img")
 
+# The Tile explorers keep their scripts with the Tile pages.
+if os.path.exists("tile/_static"):
+    html_static_path.append("tile/_static")
+
 html_js_files = ["deduplicate_toc.js"]
 
 html_title = "CUDA Core Compute Libraries"
@@ -215,6 +222,8 @@ autodoc_default_options = {
 autodoc_type_hints = "description"
 autodoc_type_aliases = {
     "Operator": "Operator",
+    # cuda.coop.tile signatures name the cuTile type, which is mocked here.
+    "Tile": "Tile",
 }
 
 # Set Python domain primary for intersphinx
@@ -222,6 +231,8 @@ primary_domain = "py"
 
 # Mock imports for Python documentation - these modules may not be installed
 autodoc_mock_imports = [
+    # cuda.coop.tile loads cuTile when a primitive is first accessed.
+    "cuda.tile",
     "cutlass",
     "cuda.coop.cutlass._compiler._runtime",
     "numba",
@@ -297,6 +308,27 @@ autosummary_generate = True
 autoclass_content = "class"
 
 
+def _show_public_tile_type(app, what, name, obj, options, signature, return_annotation):
+    """Print the cuTile tile type by its public name in signatures.
+
+    cuda.coop.tile imports the type from a private cuTile module, and the
+    mocked import prints that path where an annotation is a union. Inside a
+    tuple or a union, the alias above prints as its forward reference.
+    """
+    if not name.startswith("cuda.coop.tile."):
+        return None
+
+    def public(text):
+        if not text:
+            return text
+        for private in ("cuda.tile._stub.Tile", "TypeAliasForwardRef('Tile')"):
+            text = text.replace(private, "Tile")
+        return text
+
+    return public(signature), public(return_annotation)
+
+
 def setup(app):
+    app.connect("autodoc-process-signature", _show_public_tile_type)
     if os.path.exists("_static/custom.css"):
         app.add_css_file("custom.css")
