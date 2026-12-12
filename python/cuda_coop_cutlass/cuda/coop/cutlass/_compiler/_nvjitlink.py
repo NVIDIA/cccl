@@ -20,6 +20,30 @@ def read_link_input(path: Path, digest: str | None) -> bytes:
     return data
 
 
+def load_nvjitlink():
+    """Load the Windows device linker selected by CUDA Pathfinder."""
+
+    from cuda.pathfinder import load_nvidia_dynamic_lib
+
+    load_nvidia_dynamic_lib("nvJitLink")
+    from cuda.bindings import nvjitlink
+
+    # CuTe emits current NVVM IR even for pre-Blackwell targets, and
+    # nvJitLink 13.5 adds the public -nvvm-latest option to read it.
+    try:
+        major, minor = nvjitlink.version()
+    except nvjitlink.nvJitLinkError as exc:
+        raise RuntimeError(f"nvJitLink version query failed: {exc}") from exc
+    if major != 13 or minor < 5:
+        raise RuntimeError(
+            "CuTe caller LTO-IR on Windows requires nvJitLink 13.5 or "
+            f"newer in the CUDA 13 series, but the loaded library is "
+            f"{major}.{minor}"
+        )
+
+    return nvjitlink, (major, minor)
+
+
 def link_lto(
     caller: bytes,
     paths: tuple[tuple[str, str | None], ...],
@@ -30,22 +54,7 @@ def link_lto(
 ) -> bytes:
     """Link the caller and the ordered device libraries for the target SM."""
 
-    from cuda.pathfinder import load_nvidia_dynamic_lib
-
-    # Provider compilation has selected the toolkit matching the CUDA headers.
-    # Let the bindings use that same DLL, including in wheel installations.
-    load_nvidia_dynamic_lib("nvJitLink")
-    from cuda.bindings import nvjitlink
-
-    # CuTe emits current NVVM IR even for pre-Blackwell targets, and
-    # nvJitLink 13.5 adds the public -nvvm-latest option to read it.
-    major, minor = nvjitlink.version()
-    if major != 13 or minor < 5:
-        raise RuntimeError(
-            "CuTe caller LTO-IR on Windows requires nvJitLink 13.5 or "
-            f"newer in the CUDA 13 series, but the loaded library is "
-            f"{major}.{minor}"
-        )
+    nvjitlink, _ = load_nvjitlink()
 
     options = [f"-arch={arch}", "-lto", "-nvvm-latest"]
     if ptxas_options:

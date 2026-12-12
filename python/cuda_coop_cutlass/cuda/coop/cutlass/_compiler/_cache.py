@@ -339,9 +339,7 @@ def materialize_pack_artifact(blob: bytes) -> str:
     """Give CuTe a stable local link path identified by the packed bytes."""
 
     digest = hashlib.sha256(blob).hexdigest()
-    path = os.path.join(
-        ensure_cache_dir("cuda.coop.cutlass"), f"aot-{digest}.ltoir"
-    )
+    path = artifact_path(f"aot-{digest}", scope="cuda.coop.cutlass")
     expected = _CachedBundle(path, len(blob), digest)
     with artifact_lock(path, scope="cuda.coop.cutlass"):
         if not _cached_artifact_is_valid(expected):

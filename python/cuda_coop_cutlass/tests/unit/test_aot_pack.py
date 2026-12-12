@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import cutlass
 import pytest
 
+from cuda import pathfinder
 from cuda.bindings import nvjitlink
 from cuda.coop.cutlass import _aot_pack, aot
 from cuda.coop.cutlass._compiler._types import ScratchLayout
@@ -31,6 +32,7 @@ def record(blob=_BLOB):
 
 @pytest.fixture
 def pack(tmp_path, monkeypatch):
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(nvjitlink, "version", lambda: (13, 1))
     monkeypatch.setattr(
         cutlass, "CUDA_VERSION", SimpleNamespace(major=13, minor=3)
@@ -76,6 +78,29 @@ def test_incompatible_cute_toolchain_is_a_miss(monkeypatch, pack, major, minor):
         pytest.raises(aot.PackMissError, match="incompatible"),
     ):
         _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS))
+
+
+@pytest.mark.parametrize(
+    ("producer_minor", "cute_minor", "dll_minor", "compatible"),
+    [(5, 4, 5, True), (6, 6, 5, False), (4, 4, 4, False)],
+)
+def test_windows_pack_uses_the_system_device_linker(
+    monkeypatch, tmp_path, producer_minor, cute_minor, dll_minor, compatible
+):
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(
+        cutlass, "CUDA_VERSION", SimpleNamespace(major=13, minor=cute_minor)
+    )
+    loaded = []
+    monkeypatch.setattr(pathfinder, "load_nvidia_dynamic_lib", loaded.append)
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, dll_minor))
+    pack = tmp_path / "pack"
+    with aot.capture(pack):
+        _aot_pack.record(_KEY, _ARCH, _BLOB, _LAYOUTS, (13, producer_minor))
+    with aot.use(pack):
+        hit = _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS))
+    assert (hit is not None) == compatible
+    assert loaded == ["nvJitLink"]
 
 
 def test_failed_conflicting_and_empty_captures_leave_no_pack(tmp_path):
