@@ -191,6 +191,12 @@ visualization pages draw what the primitives do:
        :func:`~cuda.coop.cutlass.merge_sort_pairs`
      - Puts the keys held by a group's threads in order.
      - :doc:`Merge Sort <visualizations/merge-sort>`
+   * - :ref:`Warp bitonic sorting <coop-cutlass-bitonic-sort>`
+     - :func:`~cuda.coop.cutlass.bitonic_sort_keys`,
+       :func:`~cuda.coop.cutlass.bitonic_sort_pairs`
+     - Sorts striped keys and their associated values within a warp or
+       group of lanes.
+     - :doc:`Warp Bitonic Sort <visualizations/bitonic-sort>`
    * - :ref:`Radix sorting and ranking <coop-cutlass-radix>`
      - :func:`~cuda.coop.cutlass.radix_sort_keys`,
        :func:`~cuda.coop.cutlass.radix_sort_pairs`,

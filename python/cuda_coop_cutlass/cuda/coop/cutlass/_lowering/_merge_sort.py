@@ -17,15 +17,10 @@ wrappers declare shared arrays with one scratch slice per logical warp.
 """
 
 import hashlib
-import math
 from dataclasses import dataclass, replace
-from numbers import Integral
-
-import numpy as np
 
 from cuda.coop.cutlass._planning import (
     Algorithm,
-    ArgumentBinding,
     BindingKind,
     CxxOperator,
     Dependency,
@@ -38,51 +33,15 @@ from cuda.coop.cutlass._planning import (
     make_group_primitive_call,
     plan_group_primitive,
 )
-from cutlass._mlir.dialects import llvm
-from cutlass.base_dsl.typing import Int32, Int64, Uint32
-from cutlass.cute.ffi import ffi
+from cutlass.base_dsl.typing import Int64
 
-from .._compiler import _rendering, _state, _storage, _types
+from .._compiler import _rendering
 from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
 from .._temp_storage import TempStorage
-from .._thread_data import ThreadData, _make_rmem_tensor
+from . import _sort
 
-_SCOPE = "cuda.coop.cutlass"
 _LESS = "::cuda::std::less<KeyT>"
 _GREATER = "::cuda::std::greater<KeyT>"
-_resolve_type = _types.make_provider_type_resolver(
-    scope=_SCOPE, root_scope=_SCOPE, namespace="thread_group"
-)
-
-
-def _valid_binding(value):
-    """Classify an omitted, static, or runtime valid-item count.
-
-    Reject Boolean counts, non-integer runtime values, and unsigned 64-bit
-    runtime values. Every accepted runtime count then fits the signed 64-bit
-    ABI. Shared planning checks static counts; the checked C++ class checks
-    runtime bounds before narrowing to int.
-    """
-
-    if value is None:
-        return ArgumentBinding.omitted()
-    if isinstance(value, (bool, np.bool_)):
-        raise TypeError("Merge Sort valid_items must be an integer")
-    if isinstance(value, Integral):
-        return ArgumentBinding.static(int(value))
-    type_specification = TYPE_SPECIFICATIONS.get(
-        _types.canonical_dsl_type(value)
-    )
-    if (
-        type_specification is None
-        or type_specification.token[0] not in {"i", "u"}
-        or type_specification.token == "u64"
-    ):
-        raise TypeError(
-            "Merge Sort valid_items requires a signed integer up to 64 bits "
-            "or an unsigned integer up to 32 bits"
-        )
-    return ArgumentBinding.runtime()
 
 
 def _make_merge_sort_plan(
@@ -107,7 +66,7 @@ def _make_merge_sort_plan(
 
     if not isinstance(descending, bool):
         raise TypeError("Merge Sort descending must be a compile-time bool")
-    valid = _valid_binding(valid_items)
+    valid = _sort.valid_binding(valid_items, feature="Merge Sort")
     partial = valid.kind is not BindingKind.OMITTED
     primitive = make_block_merge_sort_semantics(
         key_dtype=key_type,
@@ -291,19 +250,7 @@ class _CubMergeSortRequest:
     def cpp_type(self):
         """Spell the C++ type used by calls and layout probes."""
 
-        arguments = []
-        for name, value in self.implementation.ordered_template_arguments:
-            if name in {"KeyT", "ValueT"} and value in TYPE_SPECIFICATIONS:
-                arguments.append(TYPE_SPECIFICATIONS[value].cpp_type)
-            elif isinstance(value, (int, str)) and not isinstance(value, bool):
-                arguments.append(str(value))
-            else:
-                raise TypeError(
-                    f"Unsupported Merge Sort template argument {name}"
-                )
-        return (
-            f"::cub::{self.implementation.struct_name}<{', '.join(arguments)}>"
-        )
+        return _sort.cpp_type(self.implementation)
 
     @property
     def scratch_requirement_key(self):
@@ -349,18 +296,10 @@ def _render_merge_sort(request):
 
     request.__post_init__()
     key_cpp = TYPE_SPECIFICATIONS[request.key_type].cpp_type
-    params, inputs, outputs = [], [], []
     names = [("keys", request.key_type)]
     if request.value_type is not None:
         names.append(("values", request.value_type))
-    for name, dtype in names:
-        cpp = TYPE_SPECIFICATIONS[dtype].cpp_type
-        params.extend(f"{cpp} {name}{i}" for i in range(request.items))
-        items = ", ".join(f"{name}{i}" for i in range(request.items))
-        inputs.append(f"  {cpp} {name}[{request.items}] = {{{items}}};")
-        outputs.extend(
-            f"  result_{name}[{i}] = {name}[{i}];" for i in range(request.items)
-        )
+    params, inputs, outputs = _sort.render_payloads(names, request.items)
     args = [name for name, _ in names]
     args.append(request.operation.primitive.compare_operator.cpp + "{}")
     if request.partial:
@@ -470,44 +409,6 @@ _rendering.register_bundle_renderer(
 )
 
 
-def _typed_value(value, dtype, *, sentinel=False):
-    """Convert a payload item or sentinel without losing dtype checks.
-
-    NumPy and runtime CuTe scalars must match the payload dtype. Plain Python
-    int and float literals convert to it when in range; floats cannot convert
-    to integers. Floating dtypes accept infinities. Reject a NaN sentinel when
-    its host value is known. Runtime sentinel ordering remains the caller's
-    responsibility.
-    """
-
-    if isinstance(value, np.generic):
-        if _types.canonical_dsl_type(value) is not dtype:
-            raise TypeError(
-                "Merge Sort scalar dtype does not match payload dtype"
-            )
-        value = value.item()
-    if sentinel and type(value) is float and math.isnan(value):
-        raise ValueError(
-            "cuda.coop.cutlass.Merge Sort oob_default must not be NaN"
-        )
-    converted = _types.coerce_plain_scalar(
-        value,
-        dtype,
-        name="Merge Sort oob_default" if sentinel else "Merge Sort item",
-        scope=_SCOPE,
-        allow_nonfinite=True,
-    )
-    if converted is not _types._NOT_PLAIN_SCALAR:
-        return converted
-    if _types.canonical_dsl_type(value) is not dtype:
-        raise TypeError(
-            "Merge Sort oob_default dtype does not match keys dtype"
-            if sentinel
-            else "Merge Sort item dtype mismatch"
-        )
-    return dtype(value)
-
-
 def provider_merge_sort(
     *,
     group,
@@ -530,17 +431,9 @@ def provider_merge_sort(
     rollback does not remove emitted IR or register allocations.
     """
 
-    payloads = [keys] if values is None else [keys, values]
-    resolved = [
-        _types.resolve_thread_data_value_type(
-            payload,
-            allowed=ALL_PROVIDER_TYPES,
-            feature="merge_sort",
-            scope=_SCOPE,
-            resolve_type=_resolve_type,
-        )
-        for payload in payloads
-    ]
+    payloads, resolved = _sort.resolve_payloads(
+        keys, values, feature="merge_sort"
+    )
     key_type = resolved[0][0]
     plan = _make_merge_sort_plan(
         group=group,
@@ -553,56 +446,18 @@ def provider_merge_sort(
         temp_storage=temp_storage,
     )
     request = _CubMergeSortRequest(plan)
-    arguments, parameter_types = [], []
-    for dtype, items in resolved:
-        arguments.extend(_typed_value(item, dtype) for item in items)
-        parameter_types.extend([dtype] * len(items))
+    controls = []
     if request.partial:
         if request.operation.valid_items.kind is BindingKind.RUNTIME:
-            arguments.append(Int64(valid_items))
-            parameter_types.append(Int64)
-        arguments.append(_typed_value(oob_default, key_type, sentinel=True))
-        parameter_types.append(key_type)
-    tensors = [
-        _make_rmem_tensor(payload.items_per_thread, dtype, payload.alignment)
-        for payload, (dtype, _) in zip(payloads, resolved)
-    ]
-    snapshot = _state.snapshot_active_session_state()
-    try:
-        _state.register_request(request)
-        if request.is_block:
-            descriptor = (
-                TempStorage(auto_sync=True)
-                if temp_storage is None
-                else temp_storage
-            )
-            arguments.extend(
-                _storage.register_deferred_temp_storage_event(
-                    descriptor,
-                    primitive_name="merge_sort",
-                    requirement_key=request.scratch_requirement_key,
-                )
-            )
-            parameter_types.extend((Uint32, Int32, Int32))
-        arguments.extend(tensor.iterator.llvm_ptr for tensor in tensors)
-        parameter_types.extend([llvm.PointerType.get(0)] * len(tensors))
-        ffi(
-            name=request.symbol_name,
-            params_types=parameter_types,
-            return_type=None,
-        )(*arguments)
-        results = tuple(
-            ThreadData(
-                payload.items_per_thread,
-                dtype=_types.thread_data_output_dtype(payload, dtype),
-                values=[
-                    dtype(tensor[i]) for i in range(payload.items_per_thread)
-                ],
-                alignment=payload.alignment,
-            )
-            for payload, (dtype, _), tensor in zip(payloads, resolved, tensors)
+            controls.append((Int64, Int64(valid_items)))
+        controls.append(
+            (key_type, _sort.typed_value(oob_default, key_type, sentinel=True))
         )
-        return results[0] if values is None else results
-    except BaseException:
-        _state.restore_active_session_state(snapshot)
-        raise
+    return _sort.emit_sort(
+        request,
+        payloads,
+        resolved,
+        controls,
+        feature="Merge Sort",
+        block_storage=temp_storage,
+    )

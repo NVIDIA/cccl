@@ -1292,11 +1292,14 @@ _rendering.register_bundle_renderer(
     render=_render_cub_load_store,
     scratch_layout_probe=_scratch_layout_probe,
     include_lines=("#include <cuda/std/cstdint>",),
-    cccl_headers=(
-        ("cub/block/block_load.cuh", "cub/block/block_load.cuh"),
-        ("cub/block/block_store.cuh", "cub/block/block_store.cuh"),
-        ("cub/warp/warp_load.cuh", "cub/warp/warp_load.cuh"),
-        ("cub/warp/warp_store.cuh", "cub/warp/warp_store.cuh"),
+    cccl_headers=tuple(
+        (f"#include <{header}>", header)
+        for header in (
+            "cub/block/block_load.cuh",
+            "cub/block/block_store.cuh",
+            "cub/warp/warp_load.cuh",
+            "cub/warp/warp_store.cuh",
+        )
     ),
 )
 
