@@ -1,7 +1,8 @@
 name: Backport merged pull request
 on:
-  pull_request_target:
-    types: [closed]
+  # A merged pull request is a push to main. GitHub blocks `pull_request_target` by default.
+  push:
+    branches: [main]
   issue_comment:
     types: [created]
 permissions:
@@ -17,18 +18,25 @@ jobs:
     # Only run when pull request is merged
     # or when a comment containing `/backport` is created by a maintainer
     if: >
-      (
-        github.event_name == 'pull_request_target' &&
-        github.event.pull_request.merged
-      ) || (
+      github.event_name == 'push' || (
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request &&
         contains(fromJSON('["MEMBER", "COLLABORATOR", "OWNER"]'), github.event.comment.author_association) &&
         contains(github.event.comment.body, '/backport')
       )
     steps:
+      - name: Find the pull request that this push merged
+        id: merged
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=$GITHUB_REF_NAME&sort=updated&direction=desc&per_page=100"
+          --jq '.[] | select(.merge_commit_sha == env.GITHUB_SHA) | "number=\(.number)"' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
       - name: Create backport pull requests
+        if: github.event_name == 'issue_comment' || steps.merged.outputs.number
         uses: korthout/backport-action@2e830a1d0b8269505846ddd407a70876913ad1f8  # v4
         with:
           merge_commits: 'skip'
+          source_pr_number: ${{ steps.merged.outputs.number }}
