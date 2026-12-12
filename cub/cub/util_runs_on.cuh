@@ -199,9 +199,9 @@ private:
 struct __get_runs_on_t
 {
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Env)
-  _CCCL_REQUIRES(::cuda::std::execution::__queryable_with<_Env, __get_runs_on_t>)
-  [[nodiscard]] _CCCL_NODEBUG_API constexpr decltype(auto) _CCCL_STATIC_CALL_OPERATOR(const _Env& __env) noexcept
+  _CCCL_TEMPLATE(class Env)
+  _CCCL_REQUIRES(::cuda::std::execution::__queryable_with<Env, __get_runs_on_t>)
+  [[nodiscard]] _CCCL_NODEBUG_API constexpr decltype(auto) _CCCL_STATIC_CALL_OPERATOR(const Env& __env) noexcept
   {
     static_assert(noexcept(__env.query(__get_runs_on_t{})), "The RunsOn guarantee must be queryable without throwing");
     return __env.query(__get_runs_on_t{});

@@ -63,9 +63,8 @@ class year_month_day
 
     const int __era      = (__yr >= 0 ? __yr : __yr - 399) / 400;
     const unsigned __yoe = static_cast<unsigned>(__yr - (__era * 400)); // [0, 399]
-    const unsigned __doy = static_cast<unsigned>(
-      (((153 * (__mth + static_cast<unsigned>(__mth > 2 ? -3 : 9))) + 2) / 5) + __day - 1); // [0,
-                                                                                            // 365]
+    // [0, 365]
+    const unsigned __doy = (((153 * (__mth + static_cast<unsigned>(__mth > 2 ? -3 : 9))) + 2) / 5) + __day - 1;
     const unsigned __doe = (__yoe * 365) + (__yoe / 4) - (__yoe / 100) + __doy; // [0, 146096]
     return days{(__era * 146097) + static_cast<int>(__doe) - 719468};
   }

@@ -756,7 +756,7 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
   _CCCL_DEVICE_API void operator()(AlignedPtr aligned_ptr) const
   {
     using T         = typename AlignedPtr::value_type;
-    const char* src = aligned_ptr.__ptr_ + offset * sizeof(T);
+    const char* src = aligned_ptr.__ptr_ + (offset * sizeof(T));
     char* dst       = smem;
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(src), "");
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(dst), "");
@@ -774,8 +774,8 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
       ::cuda::device::__bulk_load_unaligned_ignore_oob(dst, src, unsigned{sizeof(T)} * valid_items, head_padding, &bar);
     total_copied += bytes_to_copy;
 
-    smem += TilePadding + int{sizeof(T)} * tile_size;
-    _CCCL_ASSERT(bytes_to_copy <= unsigned{sizeof(T)} * tile_size + BulkCopyAlignment, "");
+    smem += TilePadding + (int{sizeof(T)} * tile_size);
+    _CCCL_ASSERT(bytes_to_copy <= (unsigned{sizeof(T)} * tile_size) + BulkCopyAlignment, "");
   }
 };
 #endif // __cccl_ptx_isa >= 920
@@ -886,6 +886,7 @@ struct ublkcp_load_in_vec_op
     // natural alignment on bigger types (e.g. 32 bytes). If input is narrower, we will waste a few (0-16)
     // registers
     constexpr ::cuda::std::size_t in_vec_align = (::cuda::std::max) (alignof(T), alignof(int4));
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     ::cuda::__uninitialized<T[StoreVecSize], in_vec_align> in_vec;
     constexpr int in_vec_bytes = int{sizeof(T)} * StoreVecSize;
     // since store_vec_size is pow2, sizeof(T) is pow2, in_vec_bytes must be pow2
@@ -1149,10 +1150,10 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
     // .ignore_oob protects the first and last tiles from reading before/past the allocation. For all other tiles,
     // head_padding and tail_padding are always 0, so this degenerates to an ordinary full-tile bulk copy. This lets
     // every block, regardless of position in the grid, share the same single code path.
-    if (cuda::device::__block_elect_one())
+    if (::cuda::device::__block_elect_one())
     {
       _CCCL_IKET_RANGE_PUSH(BarrierSetup);
-      ptx::mbarrier_init(&bar, 1);
+      ::cuda::ptx::mbarrier_init(&bar, 1);
       _CCCL_IKET_RANGE_POP();
 
       char* smem                         = smem_base;
@@ -1169,7 +1170,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       _CCCL_IKET_RANGE_POP();
 
       _CCCL_IKET_RANGE_PUSH(ExpectTx);
-      ptx::mbarrier_arrive_expect_tx(ptx::sem_relaxed, ptx::scope_cta, ptx::space_shared, &bar, total_copied);
+      ::cuda::ptx::mbarrier_arrive_expect_tx(ptx::sem_relaxed, ptx::scope_cta, ptx::space_shared, &bar, total_copied);
       _CCCL_IKET_RANGE_POP();
 
       // Triggering the next kernel launch here led to slowdowns in the non .ignore_oob path (see comments there), but
@@ -1336,6 +1337,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         // must fully unroll to make sure register index is static
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
         using res_array_t = output_t[store_vec_size];
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
         ::cuda::__uninitialized<res_array_t, sizeof(output_t) * store_vec_size> res;
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)

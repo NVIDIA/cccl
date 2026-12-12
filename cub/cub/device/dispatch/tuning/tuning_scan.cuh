@@ -1044,41 +1044,39 @@ struct policy_selector
     {
       return get_sm120_fallback_lookahead_policy();
     }
-    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    // tunings from cub/benchmarks/bench/scan/exclusive/sum.lookahead.cu
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0}
+        && accum_is_primitive_or_trivially_copy_constructible)
     {
-      // tunings from cub/benchmarks/bench/scan/exclusive/sum.lookahead.cu
-      if (accum_is_primitive_or_trivially_copy_constructible)
+      switch (input_value_size)
       {
-        switch (input_value_size)
-        {
-          case 2:
-            if (input_type == type_t::other)
-            {
-              // wrps_6.lbi_8.ipt_104.lbs_2.bis_2 ()  1.249803  1.041534  1.270719  1.566667
-              return ScanLookaheadPolicy{6, 104 - 2, 8, 2};
-            }
+        case 2:
+          if (input_type == type_t::other)
+          {
+            // wrps_6.lbi_8.ipt_104.lbs_2.bis_2 ()  1.249803  1.041534  1.270719  1.566667
+            return ScanLookaheadPolicy{6, 104 - 2, 8, 2};
+          }
+          break;
+        case 4:
+          if (input_type == type_t::float32)
+          {
+            // wrps_3.lbi_8.ipt_120.lbs_2.bis_-2 ()  1.127914  1.060261  1.129389  1.169118
+            return ScanLookaheadPolicy{3, 120 - 1, 8, 2};
+          }
+          // wrps_4.lbi_5.ipt_88.lbs_-2.bis_-2 ()  1.079626  1.013468  1.090259  1.206897
+          return ScanLookaheadPolicy{4, 88 - 1, 5, -2};
+        case 8:
+          if (input_type == type_t::float64)
+          {
             break;
-          case 4:
-            if (input_type == type_t::float32)
-            {
-              // wrps_3.lbi_8.ipt_120.lbs_2.bis_-2 ()  1.127914  1.060261  1.129389  1.169118
-              return ScanLookaheadPolicy{3, 120 - 1, 8, 2};
-            }
-            // wrps_4.lbi_5.ipt_88.lbs_-2.bis_-2 ()  1.079626  1.013468  1.090259  1.206897
-            return ScanLookaheadPolicy{4, 88 - 1, 5, -2};
-          case 8:
-            if (input_type == type_t::float64)
-            {
-              break;
-            }
-            // wrps_2.lbi_7.ipt_88.lbs_-2.bis_-2 ()  1.032518  0.993770  1.029765  1.046025
-            return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
-          case 16:
-            // wrps_2.lbi_8.ipt_40.lbs_-1.bis_2 ()  0.997  1.012  1.088  1.116  1.122
-            return ScanLookaheadPolicy{2, 40 - 1, 8, -1};
-          default:
-            break;
-        }
+          }
+          // wrps_2.lbi_7.ipt_88.lbs_-2.bis_-2 ()  1.032518  0.993770  1.029765  1.046025
+          return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
+        case 16:
+          // wrps_2.lbi_8.ipt_40.lbs_-1.bis_2 ()  0.997  1.012  1.088  1.116  1.122
+          return ScanLookaheadPolicy{2, 40 - 1, 8, -1};
+        default:
+          break;
       }
     }
     if (cc >= ::cuda::compute_capability{10, 0})
@@ -1202,155 +1200,141 @@ struct policy_selector
     const auto default_delay =
       _CUB::detail::default_delay_constructor_policy(accum_is_primitive_or_trivially_copy_constructible);
 
-    if (cc >= ::cuda::compute_capability{10, 0})
+    if (cc >= ::cuda::compute_capability{10, 0} && operation_t == op_kind_t::plus
+        && primitive_accum_t == primitive_accum::yes)
     {
-      if (operation_t == op_kind_t::plus && primitive_accum_t == primitive_accum::yes)
+      if (offset_size == 4)
       {
-        if (offset_size == 4)
+        switch (input_value_size)
         {
-          switch (input_value_size)
-          {
-            case 1:
-              // ipt_18.tpb_512.ns_768.dcid_7.l2w_820.trp_1.ld_0 1.188818  1.005682  1.173041  1.305288
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                512,
-                18,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 768, 820});
-            case 2:
-              // ipt_13.tpb_512.ns_1384.dcid_7.l2w_720.trp_1.ld_0 1.128443  1.002841  1.119688  1.307692
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                512,
-                13,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1384, 720});
-            case 4:
-              // ipt_22.tpb_384.ns_1904.dcid_6.l2w_830.trp_1.ld_0 1.148442  0.997167  1.139902  1.462651
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                384,
-                22,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter, 1904, 830});
-            case 8:
-              // ipt_23.tpb_416.ns_772.dcid_5.l2w_710.trp_1.ld_0 1.089468  1.015581  1.085630  1.264583
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                416,
-                23,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 772, 710});
-            default:
-              break;
-          }
+          case 1:
+            // ipt_18.tpb_512.ns_768.dcid_7.l2w_820.trp_1.ld_0 1.188818  1.005682  1.173041  1.305288
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              512,
+              18,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 768, 820});
+          case 2:
+            // ipt_13.tpb_512.ns_1384.dcid_7.l2w_720.trp_1.ld_0 1.128443  1.002841  1.119688  1.307692
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              512,
+              13,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1384, 720});
+          case 4:
+            // ipt_22.tpb_384.ns_1904.dcid_6.l2w_830.trp_1.ld_0 1.148442  0.997167  1.139902  1.462651
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              384,
+              22,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter, 1904, 830});
+          case 8:
+            // ipt_23.tpb_416.ns_772.dcid_5.l2w_710.trp_1.ld_0 1.089468  1.015581  1.085630  1.264583
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              416,
+              23,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 772, 710});
+          default:
+            break;
         }
-        else if (offset_size == 8)
+      }
+      else if (offset_size == 8)
+      {
+        switch (input_value_size)
         {
-          switch (input_value_size)
-          {
-            case 1:
-              // ipt_14.tpb_384.ns_228.dcid_7.l2w_775.trp_1.ld_1 1.107210  1.000000  1.100637  1.307692
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                384,
-                14,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_CA,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 228, 775});
-            case 2:
-              // todo(gonidelis): Regresses for large inputs. Find better tuning.
-              // ipt_13.tpb_288.ns_1520.dcid_5.l2w_895.trp_1.ld_1 1.080934  0.983509  1.077724  1.305288
+          case 1:
+            // ipt_14.tpb_384.ns_228.dcid_7.l2w_775.trp_1.ld_1 1.107210  1.000000  1.100637  1.307692
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              384,
+              14,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_CA,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 228, 775});
+          case 2:
+            // todo(gonidelis): Regresses for large inputs. Find better tuning.
+            // ipt_13.tpb_288.ns_1520.dcid_5.l2w_895.trp_1.ld_1 1.080934  0.983509  1.077724  1.305288
+            break;
+          case 4:
+            // ipt_19.tpb_416.ns_956.dcid_7.l2w_550.trp_1.ld_1 1.146142  0.994350  1.137459  1.455636
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              416,
+              19,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_CA,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 956, 550});
+          case 8:
+            if (accum_type == type_t::float64)
+            {
               break;
-            case 4:
-              // ipt_19.tpb_416.ns_956.dcid_7.l2w_550.trp_1.ld_1 1.146142  0.994350  1.137459  1.455636
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                416,
-                19,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_CA,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 956, 550});
-            case 8:
-              if (accum_type == type_t::float64)
-              {
-                break;
-              }
-              // ipt_22.tpb_320.ns_328.dcid_2.l2w_965.trp_1.ld_0 1.080133  1.000000  1.075577  1.248963
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                320,
-                22,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backoff, 328, 965});
-            default:
-              break;
-          }
+            }
+            // ipt_22.tpb_320.ns_328.dcid_2.l2w_965.trp_1.ld_0 1.080133  1.000000  1.075577  1.248963
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              320,
+              22,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backoff, 328, 965});
+          default:
+            break;
         }
       }
     }
 
-    if (cc >= ::cuda::compute_capability{9, 0})
+    if (cc >= ::cuda::compute_capability{9, 0} && primitive_op_t == primitive_op::yes)
     {
-      if (primitive_op_t == primitive_op::yes)
+      if (primitive_accum_t == primitive_accum::yes)
       {
-        if (primitive_accum_t == primitive_accum::yes)
+        switch (accum_size)
         {
-          switch (accum_size)
-          {
-            case 1:
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                192,
-                22,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 168, 1140});
-            case 2:
-              return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                512,
-                12,
-                accum_size,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_STORE_WARP_TRANSPOSE,
-                BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 376, 1125});
-            case 4:
-              if (accum_type == type_t::float32)
-              {
-                return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                  128,
-                  24,
-                  accum_size,
-                  BLOCK_LOAD_WARP_TRANSPOSE,
-                  LOAD_DEFAULT,
-                  BLOCK_STORE_WARP_TRANSPOSE,
-                  BLOCK_SCAN_WARP_SCANS,
-                  LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 688, 1140});
-              }
+          case 1:
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              192,
+              22,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 168, 1140});
+          case 2:
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              512,
+              12,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 376, 1125});
+          case 4:
+            if (accum_type == type_t::float32)
+            {
               return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
                 128,
                 24,
@@ -1359,20 +1343,20 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 648, 1245});
-            case 8:
-              if (accum_type == type_t::float64)
-              {
-                return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-                  224,
-                  24,
-                  accum_size,
-                  BLOCK_LOAD_WARP_TRANSPOSE,
-                  LOAD_DEFAULT,
-                  BLOCK_STORE_WARP_TRANSPOSE,
-                  BLOCK_SCAN_WARP_SCANS,
-                  LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 576, 1215});
-              }
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 688, 1140});
+            }
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              128,
+              24,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 648, 1245});
+          case 8:
+            if (accum_type == type_t::float64)
+            {
               return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
                 224,
                 24,
@@ -1381,28 +1365,37 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 632, 1290});
-            default:
-              break;
-          }
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 576, 1215});
+            }
+            return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+              224,
+              24,
+              accum_size,
+              BLOCK_LOAD_WARP_TRANSPOSE,
+              LOAD_DEFAULT,
+              BLOCK_STORE_WARP_TRANSPOSE,
+              BLOCK_SCAN_WARP_SCANS,
+              LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 632, 1290});
+          default:
+            break;
         }
+      }
 
 #if _CCCL_HAS_INT128()
-        if (primitive_accum_t == primitive_accum::no && accum_size == 16
-            && (accum_type == type_t::int128 || accum_type == type_t::uint128))
-        {
-          return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
-            576,
-            21,
-            accum_size,
-            BLOCK_LOAD_WARP_TRANSPOSE,
-            LOAD_DEFAULT,
-            BLOCK_STORE_WARP_TRANSPOSE,
-            BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 860, 630});
-        }
-#endif
+      if (primitive_accum_t == primitive_accum::no && accum_size == 16
+          && (accum_type == type_t::int128 || accum_type == type_t::uint128))
+      {
+        return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
+          576,
+          21,
+          accum_size,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_STORE_WARP_TRANSPOSE,
+          BLOCK_SCAN_WARP_SCANS,
+          LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 860, 630});
       }
+#endif
     }
 
     // Keep sm_86 aligned with legacy policy_hub behavior: policy_hub resets to default policy for 86.

@@ -56,8 +56,8 @@ public:
     shared_managed_memory_pool&& __other) noexcept
       : __shared_memory_pool_base(::cuda::std::move(__other))
   {}
-  shared_managed_memory_pool& operator=(const shared_managed_memory_pool&) = default;
-  shared_managed_memory_pool& operator=(shared_managed_memory_pool&&)      = default;
+  _CCCL_HIDE_FROM_ABI shared_managed_memory_pool& operator=(const shared_managed_memory_pool&) = default;
+  _CCCL_HIDE_FROM_ABI shared_managed_memory_pool& operator=(shared_managed_memory_pool&&)      = default;
 
   //! @brief Constructs an empty shared managed memory pool.
   _CCCL_HOST_API explicit shared_managed_memory_pool(no_init_t) noexcept

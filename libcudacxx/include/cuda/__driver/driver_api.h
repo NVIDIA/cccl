@@ -123,7 +123,7 @@ _CCCL_HOST_API inline void __throw_if_failed(
 
 [[nodiscard]] _CCCL_HOST_API inline int __getVersion()
 {
-  static const int __version = []() {
+  static const int __version = [] {
     int __v;
     auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuDriverGetVersion);
     _CCCLRT_TRY_DRIVER_FUNCTION(__driver_fn, "Failed to check CUDA driver version", &__v);
@@ -396,7 +396,7 @@ _CCCL_HOST_API inline void __memcpyBatchAsync(
     "Failed to perform a memcpy with attributes",
     reinterpret_cast<::CUdeviceptr*>(__dsts),
     reinterpret_cast<::CUdeviceptr*>(__srcs),
-    const_cast<::cuda::std::size_t*>(__sizes),
+    const_cast<::cuda::std::size_t*>(__sizes), // NOLINT(cppcoreguidelines-pro-type-const-cast)
     __count,
     __attributes,
     __attribute_indices,

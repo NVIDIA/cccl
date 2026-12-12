@@ -226,6 +226,7 @@ Checks:
   - 'portability-*'
   - '-portability-template-virtual-member-function'
   - '-portability-avoid-pragma-once'
+  - '-portability-no-assembler'
 
   - 'google-*'
   # There are probably instances where this is useful, but a lot of these come from

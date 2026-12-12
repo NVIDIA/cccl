@@ -77,7 +77,7 @@ public:
 
   [[nodiscard]] _CCCL_API const _Tp* operator->() const noexcept
   {
-    return ::cuda::std::addressof((operator*()));
+    return ::cuda::std::addressof(operator*());
   }
 
   _CCCL_API istream_iterator& operator++()
