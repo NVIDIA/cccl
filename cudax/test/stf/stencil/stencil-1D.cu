@@ -204,13 +204,14 @@ int main(int argc, char** argv)
   }
 
   // The stencil preserves the sum of the elements over the periodic domain
-  double sum = 0.0;
+  // One accumulator per block, as the host tasks of different blocks are independent
+  ::std::vector<double> block_sum(NBLOCKS, 0.0);
   for (size_t b = 0; b < NBLOCKS; b++)
   {
-    ctx.host_launch(Un[b].handle.read())->*[&](auto s) {
+    ctx.host_launch(Un[b].handle.read())->*[&block_sum, b](auto s) {
       for (size_t i = 1; i <= BLOCK_SIZE; i++)
       {
-        sum += s(i);
+        block_sum[b] += s(i);
       }
     };
   }
@@ -225,5 +226,10 @@ int main(int argc, char** argv)
 
   ctx.finalize();
 
+  double sum = 0.0;
+  for (size_t b = 0; b < NBLOCKS; b++)
+  {
+    sum += block_sum[b];
+  }
   EXPECT(fabs(sum - 1.0) < 1e-10);
 }
