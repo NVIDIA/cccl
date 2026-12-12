@@ -57,6 +57,16 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_FMODF128(...) __builtin_fmodf128(__VA_ARGS__)
 #endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_fmodf128)
 
+// With -fno-math-errno Clang can lower binary128 remainder to fmodl, whose ABI differs on x86-64.
+// LLVM 19 and later use fmodf128 on x86-64 GNU/Linux.
+#if _CCCL_COMPILER(CLANG)
+#  if _CCCL_COMPILER(CLANG, <, 19) || !_CCCL_HOST_ARCH(X86_64) || !defined(__is_target_environment)
+#    undef _CCCL_BUILTIN_FMODF128
+#  elif !__is_target_environment(gnu)
+#    undef _CCCL_BUILTIN_FMODF128
+#  endif
+#endif // _CCCL_COMPILER(CLANG)
+
 // clang-cuda can not call the host builtin on device, and nvcc doesn't implement __builtin_fmodf128 on device
 #if (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
 #  undef _CCCL_BUILTIN_FMODF128
