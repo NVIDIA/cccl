@@ -357,12 +357,7 @@ TEST_FUNC void test_nextafter(T val)
 
   assert(eq(cuda::std::nextafter(val, val), ret(val)));
 
-  // __half and __nv_bfloat16 are skipped. They step in float and round back, so they don't move by one ulp
-  if constexpr (cuda::std::is_floating_point_v<T>
-#if _CCCL_HAS_FLOAT128()
-                || cuda::std::is_same_v<T, __float128>
-#endif // _CCCL_HAS_FLOAT128()
-  )
+  if constexpr (!cuda::std::is_integral_v<T>)
   {
     test_nextafter_edge_cases(val);
   }
