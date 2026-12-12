@@ -693,17 +693,19 @@ _CCCL_HOST_DEVICE_API auto determine_threads_items_vsmem(PolicyGetter)
                             vsmem_helper_t::vsmem_per_block};
 }
 
-template <typename KeysInputIteratorT,
-          typename UniqueOutputIteratorT,
-          typename ValuesInputIteratorT,
-          typename AggregatesOutputIteratorT,
-          typename NumRunsOutputIteratorT,
-          typename EqualityOpT,
-          typename ReductionOpT,
-          typename OffsetT,
-          typename AccumT         = ::cuda::std::__accumulator_t<ReductionOpT, it_value_t<ValuesInputIteratorT>>,
-          typename KeyT           = non_void_value_t<UniqueOutputIteratorT, it_value_t<KeysInputIteratorT>>,
-          typename PolicySelector = policy_selector_from_types<AccumT, KeyT, it_value_t<ValuesInputIteratorT>>>
+template <
+  typename KeysInputIteratorT,
+  typename UniqueOutputIteratorT,
+  typename ValuesInputIteratorT,
+  typename AggregatesOutputIteratorT,
+  typename NumRunsOutputIteratorT,
+  typename EqualityOpT,
+  typename ReductionOpT,
+  typename OffsetT,
+  typename AccumT = ::cuda::std::__accumulator_t<ReductionOpT, it_value_t<ValuesInputIteratorT>>,
+  typename KeyT   = non_void_value_t<UniqueOutputIteratorT, it_value_t<KeysInputIteratorT>>,
+  typename PolicySelector =
+    policy_selector_from_types<AccumT, KeyT, it_value_t<ValuesInputIteratorT>, KeysInputIteratorT, ValuesInputIteratorT>>
 #if _CCCL_HAS_CONCEPTS()
   requires reduce_by_key::reduce_by_key_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()

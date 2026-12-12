@@ -1052,6 +1052,7 @@ struct policy_selector
   int accum_size;
   type_t accum_t;
   int value_size; //!< Size of the input values. 0 means unknown, in which case accum_size is assumed.
+  bool input_synthesizing = false;
 
 private:
   // Input values smaller than the accumulator are promoted (e.g. 1-byte values summed with plus<> into an int)
@@ -1892,7 +1893,10 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
     -> ReduceByKeyPolicy
   {
-    return ReduceByKeyPolicy{ReduceByKeyAlgorithm::lookback, get_lookback_policy(cc)};
+    auto policy = ReduceByKeyPolicy{ReduceByKeyAlgorithm::lookback, get_lookback_policy(cc)};
+    policy.lookback.load_algorithm =
+      _CUB::detail::load_algorithm_for_input(policy.lookback.load_algorithm, input_synthesizing);
+    return policy;
   }
 };
 
@@ -1921,13 +1925,18 @@ struct policy_selector_from_hub
   }
 };
 
-template <class AccumT, class KeyT, class ValueT = AccumT>
+template <class AccumT, class KeyT, class ValueT = AccumT, class KeyIteratorT = void, class ValueIteratorT = void>
 struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
     -> ReduceByKeyPolicy
   {
-    return policy_selector{int{sizeof(KeyT)}, int{sizeof(AccumT)}, classify_type<AccumT>, int{sizeof(ValueT)}}(cc);
+    return policy_selector{
+      int{sizeof(KeyT)},
+      int{sizeof(AccumT)},
+      classify_type<AccumT>,
+      int{sizeof(ValueT)},
+      ::cuda::__is_synthesizing_iterator_v<KeyIteratorT> && ::cuda::__is_synthesizing_iterator_v<ValueIteratorT>}(cc);
   }
 };
 } // namespace detail::reduce_by_key
