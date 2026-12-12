@@ -32,26 +32,25 @@ CUB_NAMESPACE_BEGIN
 
 //! @rst
 //!
-//! The ``WarpReduceBroadcast`` class provides :ref:`collective <collective-primitives>` methods for computing a
-//! parallel reduction of items partitioned across a warp. In contrast to `WarpReduce`, it returns the
-//! result in every participating lane.
-//!
-//! The functionality requires a commutative operator. See
-//! `https://nvidia.github.io/cccl/unstable/libcudacxx/extended_api/functional/operator_properties.html#commutativity`
-//! for details on commutative operators. For a custom operator, specializing ``cuda::is_commutative_v<Op, T>``
+//! ``WarpReduceBroadcast`` provides :ref:`collective <collective-primitives>` methods that reduce the items
+//! in each logical warp and return its result to every lane in that warp. Each lane contributes one value
+//! or a fixed-size range of values.
 //!
 //! Constraints
 //! +++++++++++
 //!
-//! - The number of participating threads in the warp must be a power of two in the range [1, 32].
-//! - The operator must be commutative.
+//! - Each hardware warp is partitioned into groups of ``LogicalWarpThreads`` consecutive lanes.
+//!   The group size must be a power of two from 1 through 32. All lanes in a group must call the collective.
+//! - The reduction can regroup and reorder operands. The operator must be commutative. For a custom commutative
+//!   operator, specialize this trait as described in :ref:`libcudacxx-extended-api-functional-operator-properties`.
 //!
 //! Example
 //! +++++++
 //!
-//! Each group of eight lanes sums its thread indices. Every lane in each group receives 28, 92, 156, or 220, respectively.
+//! Launch this kernel with one block of 32 threads. Each group of eight lanes sums its thread indices.
+//! Lanes 0 through 7 each write 28. The next three groups write 92, 156, and 220, respectively.
 //!
-//! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_broadcast.cu
+//! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_broadcast_api.cu
 //!    :language: c++
 //!    :start-after: example-begin warp-reduce-broadcast
 //!    :end-before: example-end warp-reduce-broadcast
@@ -59,7 +58,22 @@ CUB_NAMESPACE_BEGIN
 //! Performance Considerations
 //! ++++++++++++++++++++++++++
 //!
+//! See *Performance Considerations* in :cpp:class:`cub::WarpReduce` for the supported hardware reductions
+//! and warp votes. These instructions already return the result to every participating lane.
+//!
+//! The performance of `WarpReduceBroadcast` differs from `WarpReduce` in the following ways:
+//!
+//! - **Commutative Operator**: The XOR shuffle path exchanges partial results between pairs of lanes. After
+//!   `log2(LogicalWarpThreads)`` steps, every lane has the result. It can be slightly slower than `WarpReduce`.
+//! - **Non-Commutative Operator**: The reduction is computed in the same way `WarpReduce` and needs one additional
+//!   broadcast from that lane.
+//!
 //! @endrst
+//!
+//! @tparam T
+//!   The value type of the reduction.
+//! @tparam LogicalWarpThreads
+//!   The number of lanes in each logical warp. The default is 32.
 template <typename T, int LogicalWarpThreads = detail::warp_threads>
 class WarpReduceBroadcast
 {
@@ -88,8 +102,7 @@ public:
   }
 
   //! @rst
-  //! Each lane first computes the sum of its own items. The logical warp then computes the
-  //! sum of the per-lane results.
+  //! Compute the sum of the values contributed by all lanes in the logical warp.
   //! @endrst
   //!
   //! @tparam InputRangeType
@@ -121,8 +134,7 @@ public:
   }
 
   //! @rst
-  //! Each lane first computes the minimum of its own items. The logical warp then computes the
-  //! minimum of the per-lane results.
+  //! Compute the minimum of the values contributed by all lanes in the logical warp.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
@@ -156,8 +168,7 @@ public:
   }
 
   //! @rst
-  //! Each lane first computes the maximum of its own items. The logical warp then computes the
-  //! maximum of the per-lane results.
+  //! Compute the maximum of the values contributed by all lanes in the logical warp.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
@@ -176,9 +187,7 @@ public:
   }
 
   //! @rst
-  //! Combine one value from each lane of the logical warp with ``reduction_op``.
-  //! The operator must be associative. For a non-commutative operator, the warp combines
-  //! the per-lane values in increasing lane order.
+  //! Compute the reduction of the values contributed by all lanes in the logical warp.
   //! @endrst
   //!
   //! @tparam ReductionOp
@@ -198,10 +207,7 @@ public:
   }
 
   //! @rst
-  //! Each lane first combines its items with ``reduction_op``. The logical warp then combines the
-  //! per-lane results with the same operator.
-  //! The operator must be associative. For a non-commutative operator, the warp combines
-  //! the per-lane values in increasing lane order.
+  //! Compute the reduction of the values contributed by all lanes in the logical warp.
   //! @endrst
   //!
   //! @tparam InputRangeType

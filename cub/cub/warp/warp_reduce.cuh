@@ -57,7 +57,7 @@ CUB_NAMESPACE_BEGIN
 //! ++++++++++++++++++++++++++
 //!
 //! The implementation uses warp-level shuffle, warp redux, vote instructions, and specialized paths, without relying on
-//! shared memory.
+//! shared memory. A single-lane logical warp needs no shuffle.
 //!
 //! Hardware Warp Redux Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
