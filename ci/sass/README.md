@@ -25,8 +25,7 @@ marks every project dirty. A docs-only or CI-only change therefore starts no
 comparison.
 
 `[skip-sass-diff]` in the commit summary stops every comparison that would
-otherwise run. Like every other skip tag, it blocks the merge until it is
-removed.
+otherwise run. It blocks the merge until it is removed.
 
 ## Scripts
 
@@ -191,6 +190,19 @@ Only the diffs, the report and the metadata are uploaded. The disassembly
 itself is not: a run writes three complete copies of it, and over 82 targets
 and six architectures that reaches several GB. To read the SASS itself, run
 `sass_diff.sh` and open the local artifact directory, which keeps every file.
+
+## Approval of a SASS change
+
+Branch protection requires the commit status `SASS approval` on the head commit
+of a pull request. CI sets it to `success` when no comparison runs or when no
+target changed. When a target changed, CI sets it to `pending`, and the status
+links to the PR comment.
+
+To approve the change, someone with write access who is not the PR author posts
+the command from the PR comment: `/sass diff ok <SHA>`, with the full SHA of the
+PR head. `.github/workflows/sass-diff-approve.yml` then sets the status to
+`success`. The approval is for one comparison: a new commit needs a new approval,
+and so does a new comparison of the same commit ("Re-run all jobs").
 
 ## Triage of the differences
 
