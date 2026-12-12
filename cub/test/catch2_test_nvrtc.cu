@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cuda/std/bit>
+
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -53,6 +55,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/block/block_scan.cuh>
     #include <cub/block/block_shuffle.cuh>
     #include <cub/block/block_store.cuh>
+    #include <cub/block/block_topk.cuh>
     #include <cub/block/radix_rank_sort_operations.cuh>
     #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
     #include <cub/device/dispatch/kernels/kernel_for_each.cuh>
@@ -451,6 +454,51 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
         atomicAdd(errors, 1);
       }
     }
+
+    struct alignas(16) topk_payload
+    {
+      unsigned long long id;
+      unsigned long long complement;
+
+      topk_payload() = delete;
+      __device__ explicit topk_payload(int index)
+          : id((1ull << 40) + static_cast<unsigned>(index)), complement(~id)
+      {}
+    };
+
+    extern "C" __global__ void test_block_topk(int* output)
+    {
+      using topk_t =
+        cub::detail::block_topk<float, 64, 2, topk_payload, cub::detail::block_topk_algorithm::warp_select>;
+      __shared__ topk_t::TempStorage storage;
+      topk_t selector(storage);
+      const int first = static_cast<int>(threadIdx.x) * 2;
+      for (int phase = 0; phase < 2; ++phase)
+      {
+        const int k = phase == 0 ? 17 : 37;
+        const int valid = 97 + static_cast<int>(blockIdx.x);
+        topk_payload values[2] = {topk_payload{first}, topk_payload{first + 1}};
+        float keys[2] = {static_cast<float>(first), static_cast<float>(first + 1)};
+        if (phase == 0)
+        {
+          selector.max_pairs<false>(keys, values, k, valid);
+        }
+        else
+        {
+          selector.min_pairs<true>(keys, values, k, 128);
+        }
+        const int slice = (phase * 2) + static_cast<int>(blockIdx.x);
+        for (int i = 0; i < 2 && first + i < k; ++i)
+        {
+          const int out = 2 * ((slice * 37) + first + i);
+          output[out] = __float_as_int(keys[i]);
+          const int index = static_cast<int>(keys[i]);
+          const topk_payload expected(index);
+          output[out + 1] = values[i].id == expected.id && values[i].complement == expected.complement ? index : -1;
+        }
+        __syncthreads();
+      }
+    }
 )asdf";
   const char* name = "test";
 
@@ -529,6 +577,31 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     const int actual   = h_ptr[i];
     const int expected = tile_size - i - 1;
     REQUIRE(actual == expected);
+  }
+
+  CUfunction topk_kernel{};
+  REQUIRE(CUDA_SUCCESS == cuModuleGetFunction(&topk_kernel, module, "test_block_topk"));
+  void* topk_args[] = {&d_ptr};
+  REQUIRE(CUDA_SUCCESS == cuLaunchKernel(topk_kernel, 2, 1, 1, 64, 1, 1, 0, nullptr, topk_args, nullptr));
+  REQUIRE(CUDA_SUCCESS == cuCtxSynchronize());
+  constexpr int output_ints = 2 * 2 * 37 * 2;
+  static_assert(output_ints <= tile_size);
+  REQUIRE(CUDA_SUCCESS == cuMemcpyDtoH(h_ptr, d_ptr, output_ints * sizeof(int)));
+  for (int slice = 0; slice < 4; ++slice)
+  {
+    const int k            = slice < 2 ? 17 : 37;
+    const int first_winner = slice < 2 ? 97 + slice - k : 0;
+    bool seen[37]{};
+    for (int i = 0; i < k; ++i)
+    {
+      const int out   = 2 * ((37 * slice) + i);
+      const int index = h_ptr[out + 1];
+      REQUIRE(index >= first_winner);
+      REQUIRE(index < first_winner + k);
+      REQUIRE_FALSE(seen[index - first_winner]);
+      seen[index - first_winner] = true;
+      REQUIRE(cuda::std::bit_cast<float>(h_ptr[out]) == static_cast<float>(index));
+    }
   }
 
   REQUIRE(CUDA_SUCCESS == cuMemFree(d_ptr));
