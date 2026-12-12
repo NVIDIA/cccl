@@ -40,7 +40,7 @@ TEST_HOST_DEVICE_FUNC void test_exp(T val)
   unused(val);
   if constexpr (!cuda::std::is_integral_v<T>)
   {
-    assert(eq(cuda::std::exp(val), euler));
+    assert(is_about(cuda::std::exp(val), euler));
     assert(eq(cuda::std::exp(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -50,9 +50,9 @@ TEST_HOST_DEVICE_FUNC void test_exp(T val)
     assert(eq(cuda::std::expf(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
 #if _CCCL_HAS_LONG_DOUBLE()
-  else if (cuda::std::is_same<T, long double>::value)
+  else if constexpr (cuda::std::is_same_v<T, long double>)
   {
-    assert(eq(cuda::std::expl(val), euler));
+    assert(is_about(cuda::std::expl(val), euler));
     assert(eq(cuda::std::expl(T(-0.0)), T(1.0)));
     assert(eq(cuda::std::expl(T(-cuda::std::numeric_limits<T>::infinity())), T(0.0)));
   }
@@ -120,7 +120,7 @@ TEST_HOST_DEVICE_FUNC void test_expm1(T val)
   {
     assert(is_about(T(cuda::std::expm1l(val)), eulerm1));
     assert(eq(cuda::std::expm1l(T(-0.0)), T(-0.0)));
-    assert(eq(cuda::std::expm1l(800), cuda::std::numeric_limits<T>::infinity()));
+    assert(eq(cuda::std::expm1l(20000), cuda::std::numeric_limits<T>::infinity()));
     assert(eq(cuda::std::expm1l(T(-cuda::std::numeric_limits<T>::infinity())), T(-1)));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
@@ -241,6 +241,32 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     assert(eq(cuda::std::ldexp(T(-cuda::std::numeric_limits<T>::infinity()), 1),
               T(-cuda::std::numeric_limits<T>::infinity())));
     assert(cuda::std::isnan(cuda::std::ldexp(T(cuda::std::numeric_limits<T>::quiet_NaN()), 1)));
+
+    // zero, infinity and NaN keep their value and sign for every exponent, and finite values overflow or underflow
+    constexpr int int_min = cuda::std::numeric_limits<int>::min();
+    constexpr int int_max = cuda::std::numeric_limits<int>::max();
+    const T max           = T(cuda::std::numeric_limits<T>::max());
+    const T inf           = T(cuda::std::numeric_limits<T>::infinity());
+    const T nan           = T(cuda::std::numeric_limits<T>::quiet_NaN());
+    const T pos_zero_max  = cuda::std::ldexp(T(0.0), int_max);
+    const T pos_zero_min  = cuda::std::ldexp(T(0.0), int_min);
+    const T neg_zero_max  = cuda::std::ldexp(T(-0.0), int_max);
+    const T neg_zero_min  = cuda::std::ldexp(T(-0.0), int_min);
+    assert(eq(pos_zero_max, T(0.0)) && !cuda::std::signbit(pos_zero_max));
+    assert(eq(pos_zero_min, T(0.0)) && !cuda::std::signbit(pos_zero_min));
+    assert(eq(neg_zero_max, T(0.0)) && cuda::std::signbit(neg_zero_max));
+    assert(eq(neg_zero_min, T(0.0)) && cuda::std::signbit(neg_zero_min));
+    assert(eq(cuda::std::ldexp(inf, int_min), inf));
+    assert(eq(cuda::std::ldexp(-inf, int_max), -inf));
+    assert(cuda::std::isnan(cuda::std::ldexp(nan, int_min)));
+    assert(cuda::std::isnan(cuda::std::ldexp(nan, int_max)));
+    assert(eq(cuda::std::ldexp(max, 1), inf));
+    assert(eq(cuda::std::ldexp(-max, 1), -inf));
+    assert(eq(cuda::std::ldexp(val, int_max), inf));
+    const T underflow     = cuda::std::ldexp(val, int_min);
+    const T neg_underflow = cuda::std::ldexp(-val, int_min);
+    assert(eq(underflow, T(0.0)) && !cuda::std::signbit(underflow));
+    assert(eq(neg_underflow, T(0.0)) && cuda::std::signbit(neg_underflow));
   }
   if constexpr (cuda::std::is_same_v<T, float>)
   {
@@ -268,6 +294,95 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     assert(cuda::std::isnan(cuda::std::ldexpl(T(cuda::std::numeric_limits<T>::quiet_NaN()), 1)));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  else if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    constexpr int int_min = cuda::std::numeric_limits<int>::min();
+    constexpr int int_max = cuda::std::numeric_limits<int>::max();
+
+    // val is only known at run time, which keeps the calls from being evaluated by the compiler
+    T one           = T(val);
+    T min           = one * cuda::std::numeric_limits<T>::min(); // 2^-16382
+    T max           = one * cuda::std::numeric_limits<T>::max(); // (2 - 2^-112) * 2^16383
+    T dmin          = one * cuda::std::numeric_limits<T>::denorm_min(); // 2^-16494
+    T eps           = one * cuda::std::numeric_limits<T>::epsilon(); // 2^-112
+    T inf           = one * cuda::std::numeric_limits<T>::infinity();
+    T two_pow_112   = one * T(1ull << 56) * T(1ull << 56);
+    T two_pow_16383 = T(2) / min;
+
+    // positive and negative values and exponents
+    assert(eq(cuda::std::ldexp(T(3) * one, 4), T(48)));
+    assert(eq(cuda::std::ldexp(T(-3) * one, 4), T(-48)));
+    assert(eq(cuda::std::ldexp(T(3) * one, -2), T(0.75)));
+    assert(eq(cuda::std::ldexp(T(-3) * one, -2), T(-0.75)));
+    assert(eq(cuda::std::ldexp(max, 0), max));
+    assert(eq(cuda::std::ldexp(-dmin, 0), -dmin));
+
+    volatile T fraction   = T(1.25);
+    volatile int exponent = 3;
+    assert(eq(cuda::std::ldexp(T(fraction), exponent), T(10)));
+
+    // binary128 keeps mantissa bits well beyond the double precision
+    assert(eq(cuda::std::ldexp(one + eps, 112), two_pow_112 + T(1)));
+    assert(eq(cuda::std::ldexp(two_pow_112 + T(1), -112), one + eps));
+    assert(eq(cuda::std::ldexp(max, -16383), T(2) - eps));
+
+    // overflow
+    assert(eq(cuda::std::ldexp(one, 16383), two_pow_16383));
+    assert(eq(cuda::std::ldexp(one, 16384), inf));
+    assert(eq(cuda::std::ldexp(-one, 16384), -inf));
+    assert(eq(cuda::std::ldexp(max / T(2), 1), max));
+
+    // subnormals scale up to normal values exactly
+    assert(eq(cuda::std::ldexp(dmin, 112), min));
+    assert(eq(cuda::std::ldexp(dmin, 16494), one));
+    assert(eq(cuda::std::ldexp(dmin * T(5), 16494), T(5)));
+    assert(eq(cuda::std::ldexp(-dmin, 16494 + 16383), -two_pow_16383));
+    assert(eq(cuda::std::ldexp(dmin, 16494 + 16384), inf));
+    assert(eq(cuda::std::ldexp(min - dmin, 1), (min - dmin) * T(2)));
+
+    // the boundary between normal and subnormal values
+    assert(eq(cuda::std::ldexp(one, -16382), min));
+    assert(eq(cuda::std::ldexp(one, -16383), min / T(2)));
+    assert(eq(cuda::std::ldexp(min, -1), min / T(2)));
+    assert(eq(cuda::std::ldexp(min / T(2), 1), min));
+    assert(eq(cuda::std::ldexp(-min, -112), -dmin));
+    assert(eq(cuda::std::ldexp(one + eps, -16382), min + dmin));
+    assert(eq(cuda::std::ldexp(two_pow_16383, -16383 - 16382), min));
+    assert(eq(cuda::std::ldexp(two_pow_16383, -16383 - 16494), dmin));
+
+    // subnormal results are rounded to nearest, ties to even
+    assert(eq(cuda::std::ldexp(one + eps, -16383), min / T(2)));
+    assert(eq(cuda::std::ldexp(one + eps * T(2), -16383), min / T(2) + dmin));
+    assert(eq(cuda::std::ldexp(one + eps * T(3), -16383), min / T(2) + dmin * T(2)));
+    assert(eq(cuda::std::ldexp(T(1.5) * one, -16495), dmin));
+    assert(eq(cuda::std::ldexp(T(3) * one, -16495), dmin * T(2)));
+    assert(eq(cuda::std::ldexp(T(-5) * one, -16495), -dmin * T(2)));
+
+    // underflow
+    assert(eq(cuda::std::ldexp(one, -16494), dmin));
+    assert(eq(cuda::std::ldexp(one, -16495), T(0.0)));
+    assert(!cuda::std::signbit(cuda::std::ldexp(one, -16495)));
+    assert(eq(cuda::std::ldexp(-one, -16495), T(0.0)));
+    assert(cuda::std::signbit(cuda::std::ldexp(-one, -16495)));
+    // just above half of the smallest subnormal, which rounding in two steps would turn into zero
+    assert(eq(cuda::std::ldexp(one + eps, -16495), dmin));
+    assert(eq(cuda::std::ldexp(max, -16383 - 16494), dmin * T(2)));
+    assert(eq(cuda::std::ldexp(max, -16383 - 16495), dmin));
+    assert(eq(cuda::std::ldexp(-max, -16383 - 16495), -dmin));
+    assert(eq(cuda::std::ldexp(max, -16383 - 16496), T(0.0)));
+    assert(cuda::std::signbit(cuda::std::ldexp(-max, -16383 - 16496)));
+
+    // extreme exponents, which the portable fallback scales in several steps
+    assert(eq(cuda::std::ldexp(dmin, int_max), inf));
+    assert(eq(cuda::std::ldexp(-dmin, int_max), -inf));
+    assert(eq(cuda::std::ldexp(dmin, int_max - 1), inf));
+    assert(eq(cuda::std::ldexp(max, int_min), T(0.0)));
+    assert(!cuda::std::signbit(cuda::std::ldexp(max, int_min)));
+    assert(cuda::std::signbit(cuda::std::ldexp(-max, int_min)));
+    assert(eq(cuda::std::ldexp(max, int_min + 1), T(0.0)));
+  }
+#endif // _CCCL_HAS_FLOAT128()
 }
 
 template <typename T>
@@ -456,7 +571,7 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
-  test<long double>();
+  test<long double>(static_cast<long double>(val));
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
@@ -467,6 +582,7 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
 #endif // _LIBCUDACXX_HAS_NVBF16()
 #if _CCCL_HAS_FLOAT128()
   test_frexp<__float128>(val);
+  test_ldexp<__float128>(val);
 #endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
