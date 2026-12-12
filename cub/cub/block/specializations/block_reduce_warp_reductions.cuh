@@ -20,7 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/detail/null_type.cuh>
+#include <cub/detail/constant.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
 #include <cub/util_arch.cuh>
@@ -89,7 +89,7 @@ struct BlockReduceWarpReductions
 
   static_assert(WarpAggregateThreshold >= -1, "WarpAggregateThreshold must be -1, 0, or positive");
 
-  using WarpReduceInternal = typename WarpReduce<T, logical_warp_size>::InternalWarpReduce;
+  using WarpReduceInternal _CCCL_NODEBUG = WarpReduce<T, logical_warp_size>;
 
   /// Shared memory storage layout type
   struct _TempStorage
@@ -212,11 +212,10 @@ struct BlockReduceWarpReductions
         const T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
 
         constexpr int logical_lanes = ::cuda::next_power_of_two(warps);
-        NullType dummy_storage;
-        WarpReduceShfl<T, logical_lanes> warp_reduce(dummy_storage);
+        WarpReduceShfl<T, logical_lanes> warp_reduce{};
 
         constexpr bool all_lanes_valid = FullTile && (warps == logical_lanes);
-        warp_aggregate                 = warp_reduce.template Reduce<all_lanes_valid>(val, num_warps, reduction_op);
+        warp_aggregate = warp_reduce.Reduce(val, num_warps, reduction_op, bool_constant_v<all_lanes_valid>);
       }
       return warp_aggregate;
     }
@@ -272,8 +271,11 @@ struct BlockReduceWarpReductions
         : num_valid - warp_offset;
 
     // Warp reduction in every warp
-    const T warp_aggregate = WarpReduceInternal(temp_storage.warp_reduce[warp_id])
-                               .template Reduce<(FullTile && even_warp_multiple)>(input, warp_num_valid, reduction_op);
+    WarpReduceInternal warp_reduce(temp_storage.warp_reduce[warp_id]);
+    const T warp_aggregate =
+      (FullTile && even_warp_multiple)
+        ? warp_reduce.Reduce(input, reduction_op)
+        : warp_reduce.Reduce(input, reduction_op, warp_num_valid);
 
     // Update outputs and block_aggregate with warp-wide aggregates from lane-0s
     // The atomic accumulation of warp aggregates is only valid for addition
