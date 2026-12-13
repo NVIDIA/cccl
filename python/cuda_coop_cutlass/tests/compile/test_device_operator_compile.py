@@ -322,9 +322,19 @@ def test_callback_signature_must_be_binary_and_closed(signature):
 
 
 @pytest.mark.parametrize("dtype", (cutlass.Float16, cutlass.BFloat16))
-@pytest.mark.parametrize("signature", ("return-dtype", "return-body"))
+@pytest.mark.parametrize(
+    "signature", ("one-argument", "unannotated", "return-dtype", "return-body")
+)
 def test_16_bit_float_callback_keeps_its_type(dtype, signature):
-    """Reject a promoted result, which the Uint16 call ABI cannot show."""
+    """Check the callback signature and result behind the Uint16 ABI."""
+
+    @cute.jit
+    def unary(a) -> dtype:
+        return a
+
+    @cute.jit
+    def unannotated(a, b):
+        return a + b
 
     @cute.jit
     def wrong_return(a, b) -> cutlass.Float32:
@@ -334,9 +344,12 @@ def test_16_bit_float_callback_keeps_its_type(dtype, signature):
     def promoted_body(a, b) -> dtype:
         return cutlass.Float32(a) + cutlass.Float32(b)
 
-    callback = {"return-dtype": wrong_return, "return-body": promoted_body}[
-        signature
-    ]
+    callback = {
+        "one-argument": unary,
+        "unannotated": unannotated,
+        "return-dtype": wrong_return,
+        "return-body": promoted_body,
+    }[signature]
     with pytest.raises(TypeError, match="return"):
         coop.compile_operator(callback, dtype, arch="sm_80")
     assert get_current_env_manager() is None

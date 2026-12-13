@@ -220,7 +220,7 @@ def test_nan_only_valid_prefix(dtype, operation, group_kind, runtime):
 
 @pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("operation", ("min", "max"))
-@pytest.mark.parametrize("group_kind", ("warp", "block"))
+@pytest.mark.parametrize("group_kind", ("warp", "logical", "block"))
 def test_number_wins_over_nan(dtype, operation, group_kind):
     """Reduce and scan with ``fmin`` and ``fmax`` semantics."""
 
@@ -229,14 +229,18 @@ def test_number_wins_over_nan(dtype, operation, group_kind):
         thread = cute.arch.thread_idx()[0]
         if cutlass.const_expr(group_kind == "warp"):
             group = coop.this_warp()
+        elif cutlass.const_expr(group_kind == "logical"):
+            group = coop.this_warp().group_by(8)
         else:
             group = coop.this_block()
         value = cute.make_tensor(source, cute.make_layout(64))[thread]
         total = coop.reduce(group, value, binary_op=operation)
-        output = cute.make_tensor(destination, cute.make_layout(128))
+        prefix = coop.reduce(group, value, binary_op=operation, valid_items=5)
+        output = cute.make_tensor(destination, cute.make_layout(192))
         output[thread] = coop.inclusive_scan(group, value, scan_op=operation)
         if group.rank() == 0:
             output[64 + thread] = total
+            output[128 + thread] = prefix
 
     @cute.jit
     def launch(source: cute.Pointer, destination: cute.Pointer):
@@ -244,10 +248,10 @@ def test_number_wins_over_nan(dtype, operation, group_kind):
 
     source = np.arange(64).astype(dtype)
     source[::3] = np.nan
-    observed = np.zeros(128, dtype=dtype)
+    observed = np.zeros(192, dtype=dtype)
     with device_array(source) as src, device_array(observed) as dst:
         launch(src, dst)
-    width = 32 if group_kind == "warp" else 64
+    width = {"warp": 32, "logical": 8, "block": 64}[group_kind]
     rows = source.astype(np.float64).reshape(-1, width)
     function = np.fmin if operation == "min" else np.fmax
     np.testing.assert_array_equal(
@@ -255,7 +259,11 @@ def test_number_wins_over_nan(dtype, operation, group_kind):
         function.accumulate(rows, axis=1).reshape(-1),
     )
     np.testing.assert_array_equal(
-        observed[64::width].astype(np.float64), function.reduce(rows, axis=1)
+        observed[64:128:width].astype(np.float64), function.reduce(rows, axis=1)
+    )
+    np.testing.assert_array_equal(
+        observed[128::width].astype(np.float64),
+        function.reduce(rows[:, :5], axis=1),
     )
 
 

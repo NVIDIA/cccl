@@ -334,8 +334,8 @@ def radix_sort_keys(
     Notes
     -----
     A sort makes one pass for every four bits it compares, and one more for
-    any bits left over. A whole 32-bit key takes eight passes, a whole
-    64-bit key sixteen, and a range of six bits two.
+    any bits left over. A whole key takes four passes for 16 bits, eight
+    for 32 bits and sixteen for 64 bits. A range of six bits takes two.
 
     With floating-point keys, ``-0.0`` and ``+0.0`` are equal
     and keep their input order. NaN keys are compared by the bits of their

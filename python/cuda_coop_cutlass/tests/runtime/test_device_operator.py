@@ -180,13 +180,19 @@ def test_compile_operator_example():
     np.testing.assert_array_equal(scanned, expected)
 
 
-@pytest.mark.parametrize("dtype", (np.int32, np.float16, np.float32))
+@pytest.mark.parametrize(
+    "dtype", (np.int32, np.float16, ml_dtypes.bfloat16, np.float32)
+)
 @pytest.mark.parametrize("warp", (False, True), ids=("block", "logical-warp"))
 @pytest.mark.parametrize("operation", ("reduce", "inclusive", "exclusive"))
 def test_scalar_callback_values(dtype, warp, operation):
     scalar_type = cutlass_dtype(dtype)
     callback = coop.compile_operator(_callback(dtype=scalar_type), scalar_type)
-    source = values_for(dtype, _THREADS, shift=19)
+    if dtype is ml_dtypes.bfloat16:
+        # Keep all partial sums exact through any grouping of the inputs.
+        source = (np.arange(_THREADS) % 5 - 2).astype(dtype)
+    else:
+        source = values_for(dtype, _THREADS, shift=19)
     observed = _run(_launcher(operation, callback, warp=warp), source)
     np.testing.assert_array_equal(
         observed, _expected(source, operation, warp=warp)
