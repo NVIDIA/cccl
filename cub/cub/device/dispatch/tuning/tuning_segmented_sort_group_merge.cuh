@@ -39,7 +39,8 @@ struct group_merge_policy
   int max_threads_per_segment;
   int min_items_per_thread;
   int max_items_per_thread;
-  int grid_size_multiplier; // Launch SM count * grid_size_multiplier blocks.
+  // Launch at most SM count * grid_size_multiplier blocks; dispatch launches one wave of resident blocks.
+  int grid_size_multiplier;
   int min_resident_blocks_per_sm; // Compiler launch-bounds target, not the grid size.
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool

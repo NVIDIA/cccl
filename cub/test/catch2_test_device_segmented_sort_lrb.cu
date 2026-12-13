@@ -879,8 +879,10 @@ static void check_kernel_retry(
     }
   }
   d_out = retry;
+  // The wave of one SM is a reduced grid.
+  unsigned grid_size = 0;
   REQUIRE(capacity::configure_sort_kernel<kernel_t, Order, Key, long long*, long long*>(
-            cub::detail::TripleChevronFactory{}, policy_getter_t{})
+            grid_size, 1, cub::detail::TripleChevronFactory{}, policy_getter_t{})
           == cudaSuccess);
   REQUIRE(
     capacity::launch_sort_kernel<kernel_t, Order>(
@@ -889,7 +891,7 @@ static void check_kernel_retry(
       d_ends,
       d_in,
       thrust::raw_pointer_cast(d_out.data()),
-      1,
+      grid_size,
       stream,
       cub::detail::TripleChevronFactory{},
       policy_getter_t{})
@@ -904,6 +906,49 @@ static void check_kernel_retries(Args&&... args)
   check_kernel_retry<0, Order>(args...);
   check_kernel_retry<1, Order>(args...);
   check_kernel_retry<2, Order>(args...);
+}
+
+// Compare the configured grid with an independent occupancy query for one sorting kernel.
+template <int KernelIndex>
+static void check_sort_kernel_grid_size(int sm_count)
+{
+  using kernels_t        = capacity::group_merge_sort_kernels_t<int>;
+  using kernel_t         = typename kernels_t::template kernel_t<KernelIndex>;
+  using policy_getter_t  = cub::detail::policy_getter<typename kernel_t::policy_selector, sm90_cc>;
+  using implementation_t = typename kernel_t::template implementation_t<policy_getter_t>;
+  const cub::detail::TripleChevronFactory launcher_factory{};
+  unsigned grid_size = 0;
+  REQUIRE(capacity::configure_sort_kernel<kernel_t, cub::SortOrder::Ascending, int, long long*, long long*>(
+            grid_size, sm_count, launcher_factory, policy_getter_t{})
+          == cudaSuccess);
+  int occupancy = 0;
+  REQUIRE(launcher_factory.MaxSmOccupancy(
+            occupancy,
+            capacity::sort_kernel<kernel_t, cub::SortOrder::Ascending, int, long long*, long long*>,
+            implementation_t::policy.threads_per_block,
+            static_cast<int>(implementation_t::template scratch_bytes<int>()))
+          == cudaSuccess);
+  const int grid_size_multiplier = implementation_t::policy.grid_size_multiplier;
+  CAPTURE(KernelIndex, sm_count, occupancy, grid_size_multiplier);
+  REQUIRE(occupancy > 0);
+  REQUIRE(grid_size == static_cast<unsigned>(sm_count * (std::min) (occupancy, grid_size_multiplier)));
+}
+
+// More blocks than one resident wave cannot run at the same time, and each one rebuilds the bin prefix.
+CUB_TEST("Sort kernel grids are one wave of resident blocks capped by the policy multiplier",
+         "[segmented][sort][device]",
+         CUB_SMALL)
+{
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (!capacity::can_use_lrb<int>(cc))
+  {
+    SKIP("LRB requires a compiled SM90-or-newer target.");
+  }
+  const int sm_count = GENERATE(1, 7);
+  check_sort_kernel_grid_size<0>(sm_count);
+  check_sort_kernel_grid_size<1>(sm_count);
+  check_sort_kernel_grid_size<2>(sm_count);
 }
 
 // Exercise capacity boundaries and all launch groups, including repeated work and radix overflow.
