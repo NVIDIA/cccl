@@ -100,11 +100,16 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
 
 struct base_value
 {
+  __host__ __device__ virtual ~base_value();
+
   __host__ __device__ virtual int get() const
   {
     return 4;
   }
 };
+
+// NVCC 12 warns about execution space annotations on a destructor defaulted on its first declaration.
+__host__ __device__ inline base_value::~base_value() = default;
 
 struct derived_value final : base_value
 {
@@ -175,9 +180,22 @@ CUB_TEST("Device reduce preserves the subscript expression for scalar input", "[
   REQUIRE(output[0] == 3 * n);
 }
 
+struct read_lvalue
+{
+  __host__ __device__ int operator()(const volatile int& value) const
+  {
+    return value;
+  }
+
+  __host__ __device__ int operator()(const int&&) const
+  {
+    return 0;
+  }
+};
+
 CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CUB_SMALL)
 {
-  const int num_items = GENERATE(17, 1025, 8193);
+  const int num_items = GENERATE(17, 257, 1025, 8193);
   c2h::device_vector<int> input(2 * num_items, 3);
   input[1] = 100; // The stride must skip this element.
   c2h::device_vector<int> output(1);
@@ -189,6 +207,10 @@ CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CU
 
   device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, cuda::std::negate<int>{}, 1);
   REQUIRE(output[0] == 1 - (3 * num_items));
+
+  // A value loaded from a volatile reference must still reach the transform as an lvalue in the tail.
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_lvalue{}, 0);
+  REQUIRE(output[0] == 3 * num_items);
 }
 
 /**

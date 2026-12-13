@@ -346,15 +346,14 @@ struct AgentReduceImpl
       thread_offset += NumThreads;
     }
 
-    using item_t       = _CUB::detail::load_item_t<InputT, decltype(d_in[block_offset + thread_offset])>;
-    const auto consume = [&](const InputT& item) {
-      thread_aggregate = reduction_op(thread_aggregate, transform_op(item));
-    };
-
-    // Consume the reference before any temporary proxy that owns it is destroyed.
+    using item_t = _CUB::detail::load_item_t<InputT, decltype(d_in[block_offset + thread_offset])>;
     while (thread_offset < valid_items)
     {
-      consume(static_cast<item_t>(d_in[block_offset + thread_offset])); // NOLINT(bugprone-misplaced-widening-cast)
+      // Keep a borrowed value alive through the entire operation and pass a const lvalue even for a value load.
+      thread_aggregate = reduction_op(
+        thread_aggregate,
+        transform_op(static_cast<const InputT&>(
+          static_cast<item_t>(d_in[block_offset + thread_offset])))); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
   }

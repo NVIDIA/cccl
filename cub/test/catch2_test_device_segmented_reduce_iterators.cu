@@ -37,11 +37,16 @@ struct segment_value
       : value(i)
   {}
 
+  __host__ __device__ virtual ~segment_value();
+
   __host__ __device__ virtual operator int() const
   {
     return value;
   }
 };
+
+// NVCC 12 warns about execution space annotations on a destructor defaulted on its first declaration.
+__host__ __device__ inline segment_value::~segment_value() = default;
 
 struct indexed_value final : segment_value
 {
@@ -69,7 +74,7 @@ CUB_TEST("Device segmented reduce avoids slicing derived values in partial tiles
   using iterator =
     thrust::transform_iterator<make_indexed_value, cuda::counting_iterator<int>, indexed_value, segment_value>;
   const iterator first{cuda::counting_iterator<int>{0}, make_indexed_value{}};
-  const int size        = GENERATE(33, 257, 1025, 4609);
+  const int size        = GENERATE(2, 33, 257, 1025, 4609);
   const bool fixed_size = GENERATE(false, true);
   CAPTURE(size, fixed_size);
   constexpr int init         = 5;
