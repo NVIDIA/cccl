@@ -41,9 +41,15 @@ namespace linalg
 {
 _CCCL_BEGIN_NAMESPACE_CPO(__conj_if_needed)
 
+// [linalg.helpers.concepts]: conj-if-needed uses the conj found by argument-dependent lookup only, so that it works
+// for cuda::std::complex, std::complex, thrust::complex and user-defined complex types alike. This deleted overload
+// hides every other conj from ordinary lookup.
+template <class _Type>
+void conj(const _Type&) = delete;
+
 // Need newline for concept emulation :_(
 template <class _Type>
-_CCCL_CONCEPT _HasConj = _CCCL_REQUIRES_EXPR((_Type), _Type __a)(static_cast<void>(::cuda::std::conj(__a)));
+_CCCL_CONCEPT _HasConj = _CCCL_REQUIRES_EXPR((_Type), const _Type& __a)(static_cast<void>(conj(__a)));
 
 struct __fn
 {
@@ -56,7 +62,7 @@ struct __fn
     }
     else
     {
-      return ::cuda::std::conj(__t);
+      return conj(__t);
     }
   }
 };
