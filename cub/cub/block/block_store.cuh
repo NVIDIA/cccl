@@ -718,12 +718,6 @@ class BlockStore
                   || (BLOCK_THREADS % detail::warp_threads == 0),
                 "Threads per block must be a multiple of warp_threads for this BlockStoreAlgorithm");
 
-  //! @brief Storage of the transposing algorithms; local to `temp_storage_helper()` it would inherit hidden visibility
-  struct transpose_temp_storage : block_exchange::TempStorage
-  {
-    volatile int valid_items; // Temporary storage for partially-full block guard
-  };
-
   _CCCL_HOST_DEVICE_API static constexpr auto temp_storage_helper()
   {
     if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
@@ -734,7 +728,7 @@ class BlockStore
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
                        || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
-      return transpose_temp_storage{};
+      return typename block_exchange::TempStorage{};
     }
   }
 
@@ -942,24 +936,12 @@ public:
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE)
     {
       block_exchange(temp_storage).BlockedToStriped(items);
-      if (linear_tid == 0)
-      {
-        // Move through volatile smem as a workaround to prevent RF spilling on subsequent loads
-        temp_storage.valid_items = valid_items;
-      }
-      __syncthreads();
-      _CUB::StoreDirectStriped<BLOCK_THREADS>(linear_tid, block_itr, items, temp_storage.valid_items);
+      _CUB::StoreDirectStriped<BLOCK_THREADS>(linear_tid, block_itr, items, valid_items);
     }
     else if constexpr (Algorithm == BLOCK_STORE_WARP_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
       block_exchange(temp_storage).BlockedToWarpStriped(items);
-      if (linear_tid == 0)
-      {
-        // Move through volatile smem as a workaround to prevent RF spilling on subsequent loads
-        temp_storage.valid_items = valid_items;
-      }
-      __syncthreads();
-      _CUB::StoreDirectWarpStriped(linear_tid, block_itr, items, temp_storage.valid_items);
+      _CUB::StoreDirectWarpStriped(linear_tid, block_itr, items, valid_items);
     }
   }
 
