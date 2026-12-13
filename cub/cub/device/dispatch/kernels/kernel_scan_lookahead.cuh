@@ -339,11 +339,11 @@ struct lookahead_scan_closure
   {
     if constexpr (load_4b_words_from_smem)
     {
-      warpspeed::squadLoadSmemUnalignedWords(squad, regs, smemTile);
+      _CUB::detail::warpspeed::squadLoadSmemUnalignedWords(squad, regs, smemTile);
     }
     else
     {
-      warpspeed::squadLoadSmem(squad, regs, smemTile);
+      _CUB::detail::warpspeed::squadLoadSmem(squad, regs, smemTile);
     }
   }
 

@@ -212,7 +212,7 @@ squadLoadSmemUnalignedWords(Squad squad, AccumT (&outReg)[ElemPerThread], const 
       const word_t hi = ptrWords[w + 1];
       // the next 4 bytes of this thread's items
       const auto unpacked =
-        ::cuda::std::bit_cast<smem_4b_word_items<InputT>>(__funnelshift_r(lo, hi, misalignment * CHAR_BIT));
+        ::cuda::std::bit_cast<smem_4b_word_items<InputT>>(::__funnelshift_r(lo, hi, misalignment * CHAR_BIT));
       for (int k = 0; k < elemPerWord; ++k)
       {
         outReg[(w * elemPerWord) + k] = unpacked.items[k];
