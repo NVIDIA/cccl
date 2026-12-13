@@ -21,6 +21,7 @@ enum class failure
 {
   none,
   cuda_error,
+  cuda_error_success,
   bad_alloc,
   logic_error
 };
@@ -37,6 +38,8 @@ struct test_memory_resource
         return;
       case failure::cuda_error:
         throw cuda::cuda_error{cudaErrorInvalidValue, "invalid value"};
+      case failure::cuda_error_success:
+        throw cuda::cuda_error{cudaSuccess, "success"};
       case failure::bad_alloc:
         throw std::bad_alloc{};
       case failure::logic_error:
@@ -70,6 +73,11 @@ CUB_TEST_CASE("Temporary storage allocation maps exceptions", "[temporary_storag
   mr.error = failure::cuda_error;
   CHECK(cub::detail::temporary_storage::allocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorInvalidValue);
 
+  mr.error = failure::cuda_error_success;
+  d_temp_storage = nullptr;
+  CHECK(cub::detail::temporary_storage::allocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorUnknown);
+  CHECK(d_temp_storage == nullptr);
+
   mr.error = failure::bad_alloc;
   CHECK(cub::detail::temporary_storage::allocate(stream, d_temp_storage, storage_bytes, mr)
         == cudaErrorMemoryAllocation);
@@ -88,6 +96,9 @@ CUB_TEST_CASE("Temporary storage deallocation maps exceptions", "[temporary_stor
 
   mr.error = failure::cuda_error;
   CHECK(cub::detail::temporary_storage::deallocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorInvalidValue);
+
+  mr.error = failure::cuda_error_success;
+  CHECK(cub::detail::temporary_storage::deallocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorUnknown);
 
   mr.error = failure::bad_alloc;
   CHECK(cub::detail::temporary_storage::deallocate(stream, d_temp_storage, storage_bytes, mr)

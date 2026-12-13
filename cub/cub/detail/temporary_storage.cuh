@@ -360,10 +360,14 @@ allocate(::cuda::stream_ref stream, void*& d_temp_storage, size_t temp_storage_b
     d_temp_storage = mr.allocate(stream, temp_storage_bytes, alignof(::cuda::std::max_align_t));
     return cudaSuccess;
   }
+#if _CCCL_HOSTED()
   _CCCL_CATCH (const ::cuda::cuda_error& __err)
   {
-    return __err.status();
+    // A resource that throws has failed, even if the exception carries cudaSuccess: an operation that did not
+    // complete must not be reported as successful.
+    return __err.status() == cudaSuccess ? cudaErrorUnknown : __err.status();
   }
+#endif // _CCCL_HOSTED()
   _CCCL_CATCH (const ::std::bad_alloc& __err)
   {
     static_cast<void>(__err);
@@ -384,10 +388,14 @@ deallocate(::cuda::stream_ref stream, void* d_temp_storage, size_t temp_storage_
     mr.deallocate(stream, d_temp_storage, temp_storage_bytes, alignof(::cuda::std::max_align_t));
     return cudaSuccess;
   }
+#if _CCCL_HOSTED()
   _CCCL_CATCH (const ::cuda::cuda_error& __err)
   {
-    return __err.status();
+    // A resource that throws has failed, even if the exception carries cudaSuccess: an operation that did not
+    // complete must not be reported as successful.
+    return __err.status() == cudaSuccess ? cudaErrorUnknown : __err.status();
   }
+#endif // _CCCL_HOSTED()
   _CCCL_CATCH (const ::std::bad_alloc& __err)
   {
     static_cast<void>(__err);
