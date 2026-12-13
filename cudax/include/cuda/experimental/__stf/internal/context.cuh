@@ -2008,6 +2008,49 @@ UNITTEST("get_stream graph")
   ctx.finalize();
 };
 
+UNITTEST("move logical_data_untyped")
+{
+  // A class that owns a logical data handle
+  struct holder
+  {
+    logical_data_untyped h;
+  };
+
+  auto run = [](auto ctx) {
+    const int N = 16;
+    double X[N] = {};
+    double Y[N] = {};
+    double Z[N] = {};
+
+    // Move a handle directly
+    logical_data_untyped h1 = ctx.logical_data(X);
+    const int id1           = h1.get_unique_id();
+    const logical_data_untyped h2(mv(h1));
+    EXPECT(h2.is_initialized());
+    EXPECT(h2.get_unique_id() == id1);
+    EXPECT(!h1.is_initialized()); // NOLINT(bugprone-use-after-move)
+
+    // The move still works when the context holds several handles
+    logical_data_untyped h3 = ctx.logical_data(Y);
+    const int id3           = h3.get_unique_id();
+    const logical_data_untyped h4(mv(h3));
+    EXPECT(h4.get_unique_id() == id3);
+    EXPECT(h4.get_unique_id() != h2.get_unique_id());
+
+    // A class that contains a handle is movable
+    holder a{ctx.logical_data(&Z[0], N)};
+    const int ida  = a.h.get_unique_id();
+    const holder b = mv(a);
+    EXPECT(b.h.get_unique_id() == ida);
+
+    ctx.finalize();
+  };
+
+  run(stream_ctx{});
+  run(graph_ctx{});
+  run(context{});
+};
+
 UNITTEST("get_stream graph through a generic context")
 {
   context ctx = graph_ctx();
