@@ -43,6 +43,10 @@
 
 #include <nv/target>
 
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 700
+#  error "CUB requires at least SM70 (Volta)"
+#endif // __CUDA_ARCH__ < 700
+
 CUB_NAMESPACE_BEGIN
 
 /******************************************************************************
@@ -129,19 +133,17 @@ template <unsigned int Delay, unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay()
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, ({
-                 if (Delay > 0)
-                 {
-                   if (gridDim.x < GridThreshold)
-                   {
-                     ::__threadfence_block();
-                   }
-                   else
-                   {
-                     ::__nanosleep(Delay);
-                   }
-                 }
-               }));
+  if constexpr (Delay > 0)
+  {
+    if (gridDim.x < GridThreshold)
+    {
+      ::__threadfence_block();
+    }
+    else
+    {
+      ::__nanosleep(Delay);
+    }
+  }
   _CCCL_IKET_RANGE_POP();
 }
 
@@ -149,19 +151,17 @@ template <unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay(unsigned int ns)
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, ({
-                 if (ns > 0)
-                 {
-                   if (gridDim.x < GridThreshold)
-                   {
-                     ::__threadfence_block();
-                   }
-                   else
-                   {
-                     ::__nanosleep(ns);
-                   }
-                 }
-               }));
+  if (ns > 0)
+  {
+    if (gridDim.x < GridThreshold)
+    {
+      ::__threadfence_block();
+    }
+    else
+    {
+      ::__nanosleep(ns);
+    }
+  }
   _CCCL_IKET_RANGE_POP();
 }
 
@@ -169,38 +169,38 @@ template <unsigned int Delay>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay()
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, (::__nanosleep(Delay);));
+  ::__nanosleep(Delay);
   _CCCL_IKET_RANGE_POP();
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay(unsigned int ns)
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, (::__nanosleep(ns);));
+  ::__nanosleep(ns);
   _CCCL_IKET_RANGE_POP();
 }
 
 template <unsigned int Delay = 350, unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting()
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::delay<Delay, GridThreshold>();), (__threadfence_block();));
+  _CUB::detail::delay<Delay, GridThreshold>();
 }
 
 template <unsigned int GridThreshold = 500>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting(unsigned int ns)
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::delay<GridThreshold>(ns);), (__threadfence_block();));
+  _CUB::detail::delay<GridThreshold>(ns);
 }
 
 template <unsigned int Delay = 350>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting()
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::always_delay(Delay);), (__threadfence_block();));
+  _CUB::detail::always_delay(Delay);
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting(unsigned int ns)
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::always_delay(ns);), (__threadfence_block();));
+  _CUB::detail::always_delay(ns);
 }
 
 template <unsigned int L2WriteLatency>
@@ -208,10 +208,7 @@ struct no_delay_constructor_t
 {
   struct delay_t
   {
-    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()()
-    {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (), (__threadfence_block();));
-    }
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()() {}
   };
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE no_delay_constructor_t(unsigned int /* seed */)
@@ -232,13 +229,9 @@ struct reduce_by_key_delay_constructor_t
   {
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()()
     {
-      NV_DISPATCH_TARGET(
-        NV_IS_EXACTLY_SM_80,
-        (_CUB::detail::delay<Delay, GridThreshold>();),
-        NV_PROVIDES_SM_70,
-        (_CUB::detail::delay<0, GridThreshold>();),
-        NV_IS_DEVICE,
-        (__threadfence_block();));
+      NV_IF_ELSE_TARGET(NV_IS_EXACTLY_SM_80,
+                        (_CUB::detail::delay<Delay, GridThreshold>();),
+                        (_CUB::detail::delay<0, GridThreshold>();));
     }
   };
 
@@ -754,9 +747,7 @@ private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::enable_if_t<(Order == MemoryOrder::acquire_release), TxnWord>
   LoadStatus(TxnWord* ptr)
   {
-    // For pre-volta we hoist the memory barrier to outside the loop, i.e., after reading a valid state
-    NV_IF_ELSE_TARGET(
-      NV_PROVIDES_SM_70, (return _CUB::detail::load_acquire(ptr);), (return _CUB::detail::load_relaxed(ptr);));
+    return _CUB::detail::load_acquire(ptr);
   }
 
 public:
@@ -824,12 +815,6 @@ public:
       TxnWord alias   = LoadStatus<Order>(d_tile_descriptors + TILE_STATUS_PADDING + tile_idx);
       tile_descriptor = reinterpret_cast<TileDescriptor&>(alias);
       _CCCL_IKET_RANGE_POP();
-    }
-
-    // For pre-Volta and load acquire we emit relaxed loads in LoadStatus and hoist the threadfence here
-    if constexpr (Order == MemoryOrder::acquire_release)
-    {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (), (__threadfence();));
     }
 
     status = tile_descriptor.status;
