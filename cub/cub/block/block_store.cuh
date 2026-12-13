@@ -718,6 +718,12 @@ class BlockStore
                   || (BLOCK_THREADS % detail::warp_threads == 0),
                 "Threads per block must be a multiple of warp_threads for this BlockStoreAlgorithm");
 
+  //! @brief Storage of the transposing algorithms; local to `temp_storage_helper()` it would inherit hidden visibility
+  struct transpose_temp_storage : block_exchange::TempStorage
+  {
+    volatile int valid_items; // Temporary storage for partially-full block guard
+  };
+
   _CCCL_HOST_DEVICE_API static constexpr auto temp_storage_helper()
   {
     if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
@@ -728,11 +734,7 @@ class BlockStore
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
                        || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
-      struct _TempStorage : block_exchange::TempStorage
-      {
-        volatile int valid_items; // Temporary storage for partially-full block guard
-      };
-      return _TempStorage{};
+      return transpose_temp_storage{};
     }
   }
 
