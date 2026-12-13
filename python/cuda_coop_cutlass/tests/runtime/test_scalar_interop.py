@@ -246,7 +246,10 @@ def test_number_wins_over_nan(dtype, operation, group_kind):
     def launch(source: cute.Pointer, destination: cute.Pointer):
         kernel(source, destination).launch(grid=1, block=64)
 
+    # The full reduction must pick a value outside the first five lanes.
     source = np.arange(64).astype(dtype)
+    if operation == "min":
+        source = -source
     source[::3] = np.nan
     observed = np.zeros(192, dtype=dtype)
     with device_array(source) as src, device_array(observed) as dst:

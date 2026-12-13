@@ -350,7 +350,13 @@ def test_16_bit_float_callback_keeps_its_type(dtype, signature):
         "return-dtype": wrong_return,
         "return-body": promoted_body,
     }[signature]
-    with pytest.raises(TypeError, match="return"):
+    message = {
+        "one-argument": "two scalar arguments",
+        "unannotated": "return annotation of",
+        "return-dtype": "return annotation of",
+        "return-body": "return value must match",
+    }[signature]
+    with pytest.raises(TypeError, match=message):
         coop.compile_operator(callback, dtype, arch="sm_80")
     assert get_current_env_manager() is None
 
