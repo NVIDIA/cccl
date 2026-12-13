@@ -22,13 +22,13 @@
 #include "test_macros.h"
 
 template <class T>
-TEST_HOST_DEVICE_FUNC bool close(T got, T expected)
+TEST_FUNC bool close(T got, T expected)
 {
   return cuda::std::fabs(got - expected) <= T(4) * cuda::std::numeric_limits<T>::epsilon() * cuda::std::fabs(expected);
 }
 
 template <class T>
-TEST_HOST_DEVICE_FUNC void test_subnormal()
+TEST_FUNC void test_subnormal()
 {
   // all operands are small multiples of the smallest subnormal
   const T tiny = cuda::std::numeric_limits<T>::denorm_min();
@@ -38,7 +38,7 @@ TEST_HOST_DEVICE_FUNC void test_subnormal()
   assert(q.imag() == T(29) / T(7));
 }
 
-TEST_HOST_DEVICE_FUNC void test_float()
+TEST_FUNC void test_float()
 {
   // b * d used to overflow, although the quotient is about 7.2e14
   const cuda::std::complex<float> q = cuda::std::complex<float>(-1.7737263e-11f, -3.14090799e+38f)
@@ -53,7 +53,7 @@ TEST_HOST_DEVICE_FUNC void test_float()
   assert(close(r.imag(), 2.24882163e-21f));
 }
 
-TEST_HOST_DEVICE_FUNC void test_double()
+TEST_FUNC void test_double()
 {
   const cuda::std::complex<double> q = cuda::std::complex<double>(1.69725417e+308, -4.55830752e-287)
                                      / cuda::std::complex<double>(1.17963378e+105, 3.34123343e+180);
